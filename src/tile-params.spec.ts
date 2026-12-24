@@ -1,0 +1,296 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { SHADES } from './hex-map.js';
+import type { TerrainTile } from './terrain-tile.js';
+import { Land } from './tile-land.js';
+import { TILE_LIBRARY, tileIn } from './tile-library.js';
+import { lookOf } from './tile-look.js';
+import { landPainter, paintSample, piecesOf } from './tile-paint.js';
+import { paramsOf, usefulParams } from './tile-params.js';
+import type { Pixels } from './tile-pixels.js';
+import { TILE_PARAMS, TILE_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
+import { recipeOf, hexScene, wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
+import { BUILTIN_TILE_IDS, TILE_SET_IDS } from './tile-sets.js';
+import { letterMap, seenAs, type At, type Seen } from './testing/letter-map.js';
+import { changedBetween, differencesOutside, differingPieces, firstDifference, paintedOnce, wholePicture } from './testing/picture-compare.js';
+
+const readable = (raw: object): TileRecipe => recipeOf(readTileRecipe(raw).recipe!);
+/** A square as large as a prop can be. */
+const BLOCK = readable({ ground: { base: '#806040' }, props: [{ amount: 7, shapes: [{ kind: 'rect', w: 24, h: 24, color: '#ff0000' }] }] });
+/** Darker than any ground of the library. */
+const DARKEST = readable({ height: 1, ground: { base: '#1c1828', layers: [{ pattern: 'blotches', color: '#262038', size: 6, amount: 3 }, { pattern: 'dots', color: '#8d86b8', size: 5, amount: 1 }] } });
+
+function sceneOf(rows: readonly string[], tiles: Readonly<Record<string, TerrainTile>>, side = TILE_SIDE, sight: Seen | null = null): TileScene {
+  const looks = Object.values(tiles).map((tile, i) => lookOf(recipeOf(tile, {}, i), side));
+  return { ...hexScene(seenAs(letterMap(rows, tiles), sight)), side, looks };
+}
+
+function painted(scene: TileScene, box: PixelBox = wholeBox(scene)): Pixels {
+  return landPainter(new Land(scene))(box);
+}
+
+const square = (size: number) => Array.from({ length: size }, () => 'a'.repeat(size));
+
+/** How many props stand on 14 × 14 cells of `tile`, the large ones of those that grow alone. */
+function standing(tile: TerrainTile): number {
+  const land = new Land(sceneOf(square(14), { a: tile }));
+  return Array.from({ length: 14 * 14 }, (_, cell) => land.propsOf(cell).length + (land.relief?.standingOn(cell).filter(({ prop, height }) => height > prop.tallest / 4).length ?? 0)).reduce((sum, count) => sum + count, 0);
+}
+
+/** How light a picture is on average, from 0 to 255. */
+function lightness({ data }: Pixels): number {
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue;
+    sum += data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
+    count++;
+  }
+  return sum / count;
+}
+
+/** The mean of each part of the colours of a picture. */
+function meanColor({ data }: Pixels): number[] {
+  return [0, 1, 2].map(k => data.reduce((sum, value, i) => (i % 4 === k ? sum + value : sum), 0) / (data.length / 4));
+}
+
+describe('the density of a terrain', () => {
+  it.each(['forest', 'town', 'mountain'] as const)('puts more props on a dense %s than on a normal one, and fewer on a sparse one, the full one too', kind => {
+    const [sparse, normal, dense] = TILE_PARAMS.density.map(density => standing({ kind, density }));
+    expect(dense).toBeGreaterThan(normal * 1.3);
+    expect(sparse).toBeLessThan(normal * 0.75);
+  });
+
+  it('counts for a recipe of its own, whose amounts are at their most', () => {
+    const full = { ...BLOCK, props: BLOCK.props.map(prop => ({ ...prop, amount: 9 })) };
+    expect(standing({ ...full, density: 'dense' })).toBeGreaterThan(standing(full) * 1.5);
+  });
+});
+
+describe('the size of the props of a terrain', () => {
+  const propsOf = (recipe: TileRecipe) => lookOf(recipe, TILE_SIDE).props.map(({ width, height }) => [width * TILE_SIDE, height * TILE_SIDE].map(Math.round));
+
+  it('draws pixels and shapes three quarters and one and a half times as large', () => {
+    expect(propsOf({ ...TILE_LIBRARY.town, size: 'small' })).toEqual([[7, 7]]);
+    expect(propsOf({ ...TILE_LIBRARY.town, size: 'large' })).toEqual([[14, 14]]);
+    expect(propsOf({ ...BLOCK, size: 'large' })).toEqual([[36, 36]]);
+    const red = (size: TileParams['size']) => {
+      const { pixels: { data } } = lookOf({ ...BLOCK, size }, TILE_SIDE).props[0].sprite;
+      return data.filter((value, i) => i % 4 === 0 && value > 150).length;
+    };
+    expect(red('large')).toBe(36 * 36);
+    expect(red('small')).toBe(18 * 18);
+  });
+
+  it('leaves a prop too small to lose a row as it is, but draws it larger', () => {
+    expect(propsOf({ ...TILE_LIBRARY.grass, size: 'small' })).toEqual([[5, 3], [7, 7]]);
+    expect(propsOf({ ...TILE_LIBRARY.grass, size: 'large' })[0]).toEqual([8, 5]);
+  });
+
+  it('keeps the shape of a prop of several shapes: a row shorter than the others, a line drawn backwards', () => {
+    const shapes = [{ kind: 'pixels', x: 4, y: 8, rows: ['oooo', 'o', ''], palette: { o: '#ffffff' } }, { kind: 'line', x: 12, y: 12, w: -8, h: 0, color: '#ffffff' }];
+    const { sprite } = lookOf({ ...readable({ ground: { base: '#000000' }, props: [{ shapes }] }), size: 'large' }, TILE_SIDE).props[0];
+    const row = (y: number) => Array.from({ length: 36 }, (_, x) => x).filter(x => sprite.pixels.data[((y + sprite.rim) * sprite.pixels.width + x + sprite.rim) * 4] === 255);
+    expect([row(12), row(14), row(18)]).toEqual([[6, 7, 8, 9, 10, 11], [6], Array.from({ length: 13 }, (_, i) => 6 + i)]);
+  });
+
+  it('makes the tallest mountain higher or lower', () => {
+    const highest = (size: TileParams['size']) => {
+      const { relief } = new Land(sceneOf(square(14), { a: { kind: 'mountain', size } }));
+      return Math.max(...Array.from({ length: 14 * 14 }, (_, cell) => relief!.standingOn(cell).map(({ height }) => height)).flat());
+    };
+    expect(highest('large')).toBeGreaterThan(80);
+    expect(highest('small')).toBeLessThan(50);
+  });
+
+  it('shows in the sample of the legend, a prop larger than the sample included', () => {
+    const red = (size: TileParams['size']) => paintSample({ ...BLOCK, props: [{ ...BLOCK.props[0], amount: 2 }], size }).data.filter((value, i) => i % 4 === 0 && value > 150).length;
+    expect(red('large')).toBeGreaterThan(TILE_SIDE * TILE_SIDE * 0.9);
+    expect(red('small')).toBe(18 * 18);
+  });
+});
+
+describe('the tone of a terrain', () => {
+  const inTone = (recipe: TileRecipe, tone: TileParams['tone']) => paintSample({ ...recipe, tone });
+
+  /** Liquids so red that a warm tone cannot make them redder, what is as blue as a cold one already, and what is as dark, half of its sample the ground it stands on. */
+  const ENDS = { dark: ['obsidianWall'], warm: ['lavaSea', 'lavaRiver', 'bloodLake'], cold: ['cyberspace'] };
+
+  it.each(Object.entries(TILE_LIBRARY))('draws %s darker, paler, warmer and colder', (name, recipe) => {
+    const plain = paintSample(recipe);
+    expect(lightness(inTone(recipe, 'dark'))).toBeLessThan(lightness(plain) * (ENDS.dark.includes(name) ? 0.95 : 0.85));
+    expect(lightness(inTone(recipe, 'pale'))).toBeGreaterThan(lightness(plain));
+    const warmth = (image: Pixels) => meanColor(image)[0] - meanColor(image)[2];
+    if (!ENDS.warm.includes(name)) expect(warmth(inTone(recipe, 'warm'))).toBeGreaterThan(warmth(plain));
+    // Water is as blue as that already.
+    if (!recipe.liquid && !ENDS.cold.includes(name)) expect(warmth(inTone(recipe, 'cold'))).toBeLessThan(warmth(plain));
+  });
+
+  it('colours the line of a strip', () => {
+    const lineIn = (tone: TileParams['tone']) => lookOf({ ...TILE_LIBRARY.cobbledRoad, strip: { width: 6, line: '#c08040' }, tone }, TILE_SIDE).band!.line;
+    expect(lineIn('normal')).toEqual([0xc0, 0x80, 0x40]);
+    expect(lineIn('cold')).toEqual([0x9b, 0x86, 0x7a]);
+  });
+
+  it('is all there is to change of a wall, and colours its front, its edges, its line and its tower', () => {
+    expect(usefulParams(TILE_LIBRARY.colonyBarrier)).toEqual(['tone']);
+    const wall = { rises: 9, teeth: 3, face: '#c08040', edge: '#c08040', tower: { width: 3, height: 3, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['o'], palette: { o: '#c08040' } }] } } as const;
+    const { band } = lookOf({ ...TILE_LIBRARY.colonyBarrier, strip: { width: 3, line: '#c08040', wall }, tone: 'cold' }, TILE_SIDE);
+    expect([band?.line, band?.wall?.face, band?.wall?.edge, band?.wall?.line]).toEqual([null, [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a]]);
+    const { pixels, rim } = band!.wall!.tower!.sprite;
+    expect([...pixels.data.slice((rim * pixels.width + rim) * 4, (rim * pixels.width + rim) * 4 + 3)]).toEqual([0x9b, 0x86, 0x7a]);
+  });
+
+  it('colours the ground, the pixels, the shapes and the top of a mountain, and the outline with them', () => {
+    const recipe = readable({
+      ground: { base: '#c08040', layers: [{ pattern: 'dots', color: '#c08040' }] },
+      props: [{ shapes: [{ kind: 'pixels', rows: ['o'], palette: { o: '#c08040' } }, { kind: 'rect', color: '#c08040' }, { kind: 'peak', color: '#c08040', top: '#c08040' }] }],
+    });
+    const cold = readable({ ...recipe, ground: { base: '#9b867a', layers: [{ pattern: 'dots', color: '#9b867a' }] }, props: [{ shapes: [{ kind: 'pixels', rows: ['o'], palette: { o: '#9b867a' } }, { kind: 'rect', color: '#9b867a' }, { kind: 'peak', color: '#9b867a', top: '#9b867a' }] }] });
+    expect(inTone(recipe, 'cold').data).toEqual(paintSample(cold).data);
+    expect(lookOf({ ...recipe, tone: 'cold' }, TILE_SIDE).line).toEqual(lookOf(cold, TILE_SIDE).line);
+  });
+
+  it.each([...Object.entries(TILE_LIBRARY), ['a darker look', DARKEST] as const])('keeps %s in the dark tone apart seen now, some and many days ago, and never', (_name, recipe) => {
+    const shown = (shade: number) => {
+      const scene = sceneOf(square(6), { a: { ...recipe, tone: 'dark' } }, TILE_SIDE, new Map(Array.from({ length: 36 }, (_, cell) => [cell, shade])));
+      return lightness(painted(scene, { left: 48, top: 48, right: 96, bottom: 96 }));
+    };
+    const unseen = lightness(painted(sceneOf(square(6), { a: recipe }, TILE_SIDE, new Map()), { left: 48, top: 48, right: 96, bottom: 96 }));
+    const [now, faded, old] = Object.values(SHADES).map(shown);
+    expect(now).toBeGreaterThan(faded * 1.15);
+    expect(faded).toBeGreaterThan(old * 1.1);
+    expect(now).toBeGreaterThan(unseen * 1.5);
+  });
+});
+
+describe('a recipe whose prop names its picture', () => {
+  const written = { ground: { base: '#806040' }, props: [{ part: 'bare_tree', color: '#ff7f50', amount: 5 }] };
+  const recipe = readable(written);
+
+  it('takes each parameter as any other does', () => {
+    expect(usefulParams(recipe)).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge']);
+    const [sparse, normal, dense] = TILE_PARAMS.density.map(density => standing(readTileRecipe({ ...written, density }).recipe));
+    expect(dense).toBeGreaterThan(normal * 1.3);
+    expect(sparse).toBeLessThan(normal * 0.75);
+    const wide = (size: TileParams['size']) => Math.round(lookOf({ ...recipe, size }, TILE_SIDE).props[0].width * TILE_SIDE);
+    expect(TILE_PARAMS.size.map(wide)).toEqual([14, 18, 27]);
+    const dark = lookOf({ ...recipe, tone: 'dark' }, TILE_SIDE).props[0].sprite.pixels;
+    expect(lightness(dark)).toBeLessThan(lightness(lookOf(recipe, TILE_SIDE).props[0].sprite.pixels) * 0.85);
+  });
+});
+
+describe('the layout of a terrain', () => {
+  const propsOf = (layout: TileParams['layout']) => {
+    const land = new Land(sceneOf(square(14), { a: { kind: 'town', layout } }));
+    return Array.from({ length: 14 * 14 }, (_, cell) => land.propsOf(cell)).flat();
+  };
+  const ways = (values: readonly number[]) => new Set(values.map(value => Math.round(value * TILE_SIDE))).size;
+
+  it('stands as many props in rows as scattered, each straight below another', () => {
+    const [rows, scattered] = [propsOf('rows'), propsOf('scattered')];
+    expect(rows.length / scattered.length).toBeCloseTo(1, 0);
+    expect(rows.length).toBeGreaterThan(14 * 14);
+    const [across, down] = [ways(rows.map(({ x }) => x)), ways(rows.map(({ foot }) => foot))];
+    expect(across * down).toBeLessThan(rows.length * 1.5);
+    expect(ways(scattered.map(({ x }) => x))).toBeGreaterThan(across * 3);
+  });
+});
+
+describe('what stands on the land around it', () => {
+  const rows = ['ggggggg', 'gggtggg', 'ggttttg', 'gggttgg', 'ggggggg'];
+  const mapOf = (tile: TerrainTile) => new Land(sceneOf(rows, { g: { kind: 'grass' }, t: tile }));
+  const cells = (land: Land, id: number) => [...land.scene.terrain].flatMap((terrain, cell) => (terrain === id ? [cell] : []));
+
+  it('leaves the land as it is without the terrain, but for what stands there', () => {
+    const [around, meadow] = [mapOf({ kind: 'town', land: 'around' }), new Land(sceneOf(rows.map(row => row.replaceAll('t', 'g')), { g: { kind: 'grass' }, t: { kind: 'town' } }))];
+    const bare = (land: Land) => wholePicture(new Land({ ...land.scene, looks: land.scene.looks.map(look => ({ ...look, props: [], growing: [] })) }));
+    expect(bare(around).data).toEqual(bare(meadow).data);
+    expect(cells(around, 1).every(cell => around.propsOf(cell).length > 0)).toBe(true);
+  });
+
+  const groundOf = (tile: TerrainTile, beside: TerrainTile) => new Land(sceneOf(['bbb', 'btb', 'bbb'], { b: beside, t: tile })).scene.ground[4] === 0 ? 'around' : 'own';
+
+  it.each(TILE_SET_IDS)('is a settlement or a large building of the %s style', set => {
+    expect((['town', 'structure'] as const).map(kind => paramsOf(tileIn({ set, scale: 'region' }, kind)).land)).toEqual(['around', 'around']);
+  });
+
+  it('stands on land and on a look of its own, but not on water, what is built or what runs in a band', () => {
+    const town = { kind: 'town' } as const;
+    const kindsOf = (ground: 'around' | 'own') => BUILTIN_TILE_IDS.filter(kind => kind !== 'town' && groundOf(town, { kind }) === ground);
+    expect(kindsOf('around')).toEqual(['grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'graveyard', 'beach', 'desert', 'snow', 'swamp', 'barren']);
+    expect(kindsOf('own')).toEqual(['road', 'track', 'square', 'structure', 'wall', 'gate', 'fence', 'industry', 'ruins', 'sea', 'lake', 'river', 'void']);
+    expect([groundOf(town, { kind: 'plain' }), groundOf(town, BLOCK)]).toEqual(['around', 'around']);
+    expect([groundOf(town, { kind: 'grass', edge: 'straight' }), groundOf(town, { ...BLOCK, liquid: true }), groundOf(town, { ...BLOCK, strip: { width: 5 } })]).toEqual(['own', 'own', 'own']);
+  });
+
+  it('has no straight edges, on its own ground without land beside it either', () => {
+    const island = (edge: 'normal' | 'straight') => wholePicture(new Land(sceneOf(['wwwww', 'wtttw', 'wwwww'], { w: { kind: 'sea' }, t: { kind: 'town', edge } })));
+    expect(firstDifference(island('straight'), island('normal'))).toBeNull();
+  });
+
+  it('is repainted all over once a cell far off gives it other land', () => {
+    const landOf = (letter: string) => new Land(sceneOf(['wwwwwwwwwwww', `${letter}tttttttttts`, 'wwwwwwwwwwww'], { w: { kind: 'sea' }, s: { kind: 'snow' }, g: { kind: 'grass' }, d: { kind: 'desert' }, t: { kind: 'town' } }));
+    const [before, next] = [landOf('g'), landOf('d')];
+    const box = changedBetween(before, next)!;
+    const { count, outside } = differencesOutside(box, wholePicture(before), wholePicture(next));
+    expect(outside).toEqual([]);
+    expect(count).toBeGreaterThan(5 * 200);
+  });
+
+  it('shows its own ground where it is set to', () => {
+    const own = mapOf({ kind: 'town', land: 'own' });
+    expect([...own.scene.ground]).toEqual([...own.scene.terrain]);
+    expect([...mapOf({ kind: 'town', land: 'around' }).scene.ground].every(terrain => terrain === 0)).toBe(true);
+  });
+});
+
+describe('usefulParams', () => {
+  it('leaves out how what is not there stands, and what does not change what is', () => {
+    expect(usefulParams(TILE_LIBRARY.sea)).toEqual(['tone', 'edge']);
+    expect(usefulParams(TILE_LIBRARY.mountain)).toEqual(['density', 'size', 'tone', 'edge']);
+    expect(usefulParams({ ...TILE_LIBRARY.castleRuins, liquid: true })).toEqual(['density', 'size', 'layout', 'tone', 'edge']);
+    expect(usefulParams({ ...TILE_LIBRARY.castleRuins, strip: { width: 5 } })).toEqual(['density', 'size', 'layout', 'tone', 'edge']);
+  });
+
+  it('leaves out how densely things stand of which each cell has one', () => {
+    expect(usefulParams({ ...TILE_LIBRARY.town, layout: 'each' })).toEqual(['size', 'layout', 'land', 'tone']);
+  });
+
+  it('has edges for what stands on its own ground alone', () => {
+    expect(usefulParams({ ...TILE_LIBRARY.town, land: 'own' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge']);
+    expect(usefulParams({ ...TILE_LIBRARY.town, land: 'around' })).toEqual(['density', 'size', 'layout', 'land', 'tone']);
+    expect(usefulParams({ ...TILE_LIBRARY.mountain, land: 'around' })).toContain('edge');
+  });
+});
+
+describe.each([24, 8, 4, 2])('a map of changed looks with cells of %i pixels', side => {
+  const SIZE = side === TILE_SIDE ? 16 : 24;
+  const looks: Readonly<Record<string, TerrainTile>> = {
+    'large thick mountains': { kind: 'mountain', density: 'dense', size: 'large' },
+    'small sparse mountains': { kind: 'mountain', density: 'sparse', size: 'small' },
+    'a large thick forest': { kind: 'forest', density: 'dense', size: 'large', tone: 'dark' },
+    'blocks larger than a cell': { ...BLOCK, size: 'large' },
+    'a village in rows on the land around': { kind: 'town', layout: 'rows', land: 'around' },
+    'a thick city on its own ground': { kind: 'town', density: 'dense', land: 'own' },
+    'large pieces': { ...BLOCK, props: [{ name: '', amount: 7, part: 'bamboo', color: '#ff7f50' }], size: 'large' },
+  };
+  const rows = (hole: At | null) => Array.from({ length: SIZE }, (_, r) => Array.from({ length: SIZE }, (_, c) => ((hole?.[0] === c && hole[1] === r) || (c * 7 + r * 5) % 43 === 0 ? 'g' : 'a')).join(''));
+  const mapOf = (tile: TerrainTile, hole: At | null) => sceneOf(rows(hole), { a: tile, g: { kind: 'grass' } }, side);
+  const withoutHole = paintedOnce(name => new Land(mapOf(looks[name], null)));
+  beforeAll(() => Object.keys(looks).forEach(withoutHole));
+
+  it.each(Object.keys(looks))('is painted the same in pieces as at once: %s', name => {
+    const { land: { scene }, picture } = withoutHole(name);
+    expect(differingPieces(landPainter(new Land(scene)), [...piecesOf(wholeBox(scene), () => 48 * 13)].reverse(), picture)).toEqual([]);
+  });
+
+  const holes: readonly At[] = [[8, 8], [5, 10], [11, 7]];
+  it.each(Object.keys(looks).flatMap(name => holes.map(hole => [name, hole] as const)))('is repainted wherever it differs once a cell changes: %s at %j', (name, hole) => {
+    const before = withoutHole(name);
+    const next = new Land(mapOf(looks[name], hole));
+    const box = changedBetween(before.land, next)!;
+    const { count, outside } = differencesOutside(box, before.picture, wholePicture(next));
+    expect(outside).toEqual([]);
+    expect(count).toBeGreaterThan(0);
+  });
+});

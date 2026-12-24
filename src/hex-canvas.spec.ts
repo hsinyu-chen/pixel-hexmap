@@ -1,0 +1,287 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HexCanvas, WATER_CANVASES } from './hex-canvas.js';
+import { SHADES, type HexMap } from './hex-map.js';
+import { pageTurn } from './page-turn.js';
+import { fakeCanvas, type CanvasPut } from './testing/fake-canvas.js';
+import { letterMap, seenAs } from './testing/letter-map.js';
+import { countPageTurns, type PageTurns } from './testing/page-turns.js';
+import { firstDifference, joinedPicture } from './testing/picture-compare.js';
+import type { TileKind } from './terrain-tile.js';
+import { movingBox } from './tile-change.js';
+import { Land } from './tile-land.js';
+import { paintMap, waterPainter } from './tile-paint.js';
+import type { Pixels } from './tile-pixels.js';
+import { hexScene, pictureSize, type PixelBox } from './tile-scene.js';
+
+const SIZE = 20;
+/** The row of the lake and its first column. */
+const LAKE = { row: 9, col: 8 };
+
+/** 20 × 20 cells of grass with a lake in the middle; `kind` is how the grass looks. */
+function lakeIn(kind: TileKind = 'grass', lake = 'wwww'): HexMap {
+  const wet = 'g'.repeat(LAKE.col) + lake + 'g'.repeat(SIZE - LAKE.col - lake.length);
+  return letterMap(Array.from({ length: SIZE }, (_, row) => (row === LAKE.row ? wet : 'g'.repeat(SIZE))), { g: kind, w: 'lake' });
+}
+
+/** 10 × 10 cells of mountains but for lakes in `holes`. */
+function mountains(...holes: readonly number[]): HexMap {
+  return letterMap(Array.from({ length: 10 }, (_, r) => Array.from({ length: 10 }, (_, c) => (holes.includes(r * 10 + c) ? 'w' : 'm')).join('')), { m: 'mountain', w: 'lake' });
+}
+
+/** What a canvas shows after `puts` on it. */
+const shown = (puts: readonly CanvasPut[]): Pixels => joinedPicture(puts[0].canvas, puts);
+
+const pictures = new Map<string, Pixels>();
+/** The whole picture of `map` painted at once, the one painted before for a map that is the same. */
+function expected(map: HexMap): Pixels {
+  const key = JSON.stringify(map);
+  const picture = pictures.get(key) ?? paintMap(hexScene(map));
+  pictures.set(key, picture);
+  return picture;
+}
+
+describe('HexCanvas', () => {
+  let puts: CanvasPut[];
+  let turns: PageTurns;
+  let canvas: HTMLCanvasElement;
+  /** What it was told of the water, in order. */
+  let told: (PixelBox | null)[];
+  let hex: HexCanvas;
+
+  beforeAll(() => {
+    for (const map of [lakeIn(), mountains(), mountains(33), mountains(33, 76)]) expected(map);
+  });
+
+  beforeEach(() => {
+    puts = fakeCanvas();
+    turns = countPageTurns();
+    canvas = document.createElement('canvas');
+    told = [];
+    hex = new HexCanvas(canvas, box => told.push(box));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const show = (map: HexMap) => hex.show(hexScene(map));
+
+  /** Gives the page its turns, but no more than any picture here takes, until `reached`. */
+  async function until(reached: () => boolean): Promise<void> {
+    for (let i = 0; i < 5000 && !reached(); i++) await pageTurn();
+    expect(reached()).toBe(true);
+  }
+
+  /** Makes every look at the clock `ms` later than the one before; returns what it says. */
+  function tickingClock(ms: number): () => number {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now += ms);
+    return () => now;
+  }
+
+  it('paints the whole map piece by piece, leaving the page a turn after each', async () => {
+    tickingClock(6);
+    await show(lakeIn());
+    expect(puts.length).toBeGreaterThan(10);
+    expect(turns.asked).toBeGreaterThanOrEqual(puts.length);
+    expect({ width: canvas.width, height: canvas.height }).toEqual(pictureSize(hexScene(lakeIn())));
+    expect(firstDifference(shown(puts), expected(lakeIn()))).toBeNull();
+  });
+
+  it('shows what it painted every tenth of a second, not after each piece', async () => {
+    const clock = tickingClock(6);
+    const times: number[] = [];
+    const add = puts.push.bind(puts);
+    vi.spyOn(puts, 'push').mockImplementation((...put) => {
+      times.push(clock());
+      return add(...put);
+    });
+    await show(lakeIn());
+    const shows = [...new Set(times)];
+    expect(shows.length).toBeGreaterThan(3);
+    expect(shows.slice(1, -1).every((time, i) => time - shows[i] >= 100)).toBe(true);
+    expect(puts.length).toBeGreaterThan(5 * shows.length);
+    expect(firstDifference(shown(puts), expected(lakeIn()))).toBeNull();
+  });
+
+  it('repaints only around what changed, and nothing when nothing did', async () => {
+    await show(lakeIn());
+    const first = puts.length;
+    await show(lakeIn());
+    expect(puts).toHaveLength(first);
+
+    const drier = lakeIn('grass', 'www');
+    await show(drier);
+    const again = puts.slice(first);
+    expect(again.reduce((sum, { width, height }) => sum + width * height, 0)).toBeLessThan(canvas.width * canvas.height / 10);
+    expect(firstDifference(shown(puts), expected(drier))).toBeNull();
+  });
+
+  it('empties the canvas for a map of another size alone', async () => {
+    const sized = vi.spyOn(HTMLCanvasElement.prototype, 'width', 'set');
+    await show(mountains());
+    await show(mountains(33));
+    expect(sized).toHaveBeenCalledTimes(1);
+    const first = puts.length;
+    await show(lakeIn());
+    expect(sized).toHaveBeenCalledTimes(2);
+    expect(firstDifference(shown(puts.slice(first)), expected(lakeIn()))).toBeNull();
+  });
+
+  it('drops a picture half painted for the newer one, and still ends with all of that', async () => {
+    tickingClock(30);
+    const dropped = show(lakeIn());
+    await until(() => puts.length > 2);
+    const snow = seenAs(lakeIn('snow'), new Map([[0, SHADES.now], [1, SHADES.now], [(LAKE.row + 1) * SIZE, SHADES.now]]));
+    await Promise.all([dropped, show(snow)]);
+    expect(firstDifference(shown(puts), expected(snow))).toBeNull();
+  });
+
+  it.each([
+    ['the same', [33]],
+    ['another', [33, 76]],
+    ['the one painted', []],
+  ])('ends with all of the newest map, %s, when it comes while the one before is still looked through for what differs', async (_case, newest) => {
+    const showsAll = async (...holes: readonly number[]) => {
+      await show(mountains(...holes));
+      expect(firstDifference(shown(puts), expected(mountains(...holes)))).toBeNull();
+    };
+    await showsAll();
+    const first = puts.length;
+    tickingClock(10);
+    const dropped = show(mountains(33));
+    for (let i = 0; i < 5; i++) await pageTurn();
+    expect(puts).toHaveLength(first);
+    vi.mocked(performance.now).mockRestore();
+    await showsAll(...newest);
+    await dropped;
+    await showsAll();
+  });
+
+  it('repaints with the lines between the cells once they are turned on, piece by piece', async () => {
+    await show(lakeIn());
+    const first = puts.length;
+    tickingClock(6);
+    const lined = { ...lakeIn(), gridLines: true };
+    await show(lined);
+    expect(puts.length - first).toBeGreaterThan(10);
+    expect(firstDifference(shown(puts.slice(first)), expected(lined))).toBeNull();
+  });
+
+  it('says when a map could not be painted, and paints all of the next one', async () => {
+    await show(lakeIn());
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementationOnce(() => { throw new Error('lost'); });
+    await expect(show(lakeIn('grass', 'www'))).rejects.toThrow('lost');
+    const first = puts.length;
+    await show(lakeIn('grass', 'ww'));
+    expect(firstDifference(shown(puts.slice(first)), expected(lakeIn('grass', 'ww')))).toBeNull();
+  });
+
+  it('stops at the next piece once it is told to', async () => {
+    tickingClock(30);
+    const painting = show(lakeIn());
+    await until(() => puts.length > 2);
+    const count = puts.length;
+    hex.stop();
+    await painting;
+    expect(puts).toHaveLength(count);
+    expect(told).toEqual([null]);
+  });
+
+  describe('the moving water', () => {
+    const waves = () => Array.from({ length: WATER_CANVASES }, () => document.createElement('canvas'));
+
+    /** The box of the water of `map`, and its later frames. */
+    function expectedWater(map: HexMap) {
+      const land = new Land(hexScene(map));
+      const box = movingBox(land)!;
+      return { box, frames: waterPainter(land)(box)! };
+    }
+
+    function expectFrames(canvases: readonly HTMLCanvasElement[], map: HexMap): void {
+      const { box, frames } = expectedWater(map);
+      expect(canvases).toHaveLength(frames.length);
+      canvases.forEach((wave, i) => {
+        expect([wave.width, wave.height]).toEqual([box.right - box.left, box.bottom - box.top]);
+        expect(firstDifference(shown(puts.filter(put => put.canvas === wave)), frames[i]), `frame ${i + 1}`).toBeNull();
+      });
+    }
+
+    it('is told with the last piece of the picture, and painted in all its later frames', async () => {
+      tickingClock(30);
+      const lastPieces: number[] = [];
+      hex = new HexCanvas(canvas, box => {
+        told.push(box);
+        lastPieces.push(puts.length);
+      });
+      await show(lakeIn());
+      expect(told).toEqual([null, expectedWater(lakeIn()).box]);
+      expect(lastPieces).toEqual([0, puts.length]);
+      const canvases = waves();
+      expect(await hex.moveWater(canvases)).toBe(true);
+      expectFrames(canvases, lakeIn());
+    });
+
+    const isByLake = (col: number, row: number) => col >= LAKE.col - 1 && col <= LAKE.col + 4 && Math.abs(row - LAKE.row) <= 1;
+    it.each([
+      ['a map without water', () => lakeIn('grass', '')],
+      ['one without water in clear sight', () => seenAs(lakeIn(), new Map(Array.from({ length: SIZE * SIZE }, (_, i) => [i, isByLake(i % SIZE, Math.floor(i / SIZE)) ? SHADES.faded : SHADES.now])))],
+      ['one with cells too small for waves', () => letterMap(['w'.repeat(700)], { w: 'sea' })],
+    ])('is none on %s', async (_case, map) => {
+      await show(map());
+      expect(told).toEqual([null, null]);
+      expect(await hex.moveWater(waves())).toBe(false);
+    });
+
+    it('is stopped before the picture changes, its pixels let go, and is the new one once that is done', async () => {
+      await show(lakeIn());
+      const old = waves();
+      await hex.moveWater(old);
+      told = [];
+      const count = puts.length;
+      tickingClock(30);
+      const next = lakeIn('snow', 'www');
+      const painting = show(next);
+      await until(() => puts.length > count);
+      expect(told).toEqual([null]);
+      expect(old.map(({ width }) => width)).toEqual([0, 0, 0]);
+      expect(await hex.moveWater(waves())).toBe(false);
+      vi.mocked(performance.now).mockRestore();
+      await painting;
+      expect(told).toEqual([null, expectedWater(next).box]);
+      const canvases = waves();
+      expect(await hex.moveWater(canvases)).toBe(true);
+      expectFrames(canvases, next);
+    });
+
+    it('goes on through a map that shows the same', async () => {
+      await show(lakeIn());
+      const canvases = waves();
+      const moving = hex.moveWater(canvases);
+      await show(lakeIn());
+      expect(await moving).toBe(true);
+      expect(told).toHaveLength(2);
+      expectFrames(canvases, lakeIn());
+    });
+
+    it.each([
+      ['it', () => hex.stopWater()],
+      ['all', () => hex.stop()],
+    ])('can be stopped half painted by stopping %s, and starts anew after', async (_case, stop) => {
+      await show(lakeIn());
+      const canvases = waves();
+      tickingClock(30);
+      const moving = hex.moveWater(canvases);
+      const count = puts.length;
+      await until(() => puts.length > count);
+      stop();
+      expect(canvases.map(({ width }) => width)).toEqual([0, 0, 0]);
+      expect(await moving).toBe(false);
+      const again = waves();
+      expect(await hex.moveWater(again)).toBe(true);
+      expectFrames(again, lakeIn());
+    });
+  });
+});

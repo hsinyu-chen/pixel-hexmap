@@ -1,0 +1,193 @@
+import { Peak, peakTones, summitsOf, type DrawnRoom, type PeakForm } from './tile-peak.js';
+import { emptyPixels, mixed, rgbOf, type Pixels, type Rgb } from './tile-pixels.js';
+import { TILE_SIDE, type BoxShape, type BoxShapeKind, type PeakShape, type PixelShape, type TilePicture } from './tile-recipe.js';
+
+/** Room around a prop's canvas for its outline, its glow and its shadow. */
+export const RIM = 2;
+const LIT: Rgb = [255, 250, 225];
+const SHADED: Rgb = [10, 8, 30];
+export const SHADOW: Rgb = [10, 16, 10];
+const OUTLINE_KEPT = 0.38;
+const SHADOW_ALPHA = 56;
+/** The light around a glowing shape one and two pixels off it. */
+const GLOW_ALPHAS = [110, 45];
+const MIN_SHADED_SIDE = 4;
+const MIN_ROUNDED_SIDE = 7;
+
+/** A prop drawn once: its picture, {@link RIM} wider than the prop on every side. */
+export interface Sprite {
+  readonly pixels: Pixels;
+  /** The room around the prop inside the picture, in the picture's pixels. */
+  readonly rim: number;
+}
+
+/** Whether a point of a shape's box is in the shape, `u` and `v` from 0 to 1 across and down the box. */
+const INSIDE: Readonly<Record<Exclude<BoxShapeKind, 'line'>, (u: number, v: number) => boolean>> = {
+  rect: () => true,
+  ellipse: (u, v) => (u * 2 - 1) ** 2 + (v * 2 - 1) ** 2 <= 1,
+  dome: (u, v) => (u * 2 - 1) ** 2 + (v - 1) ** 2 <= 1,
+  triangle: (u, v) => Math.abs(u - 0.5) <= v / 2,
+  triangle_down: (u, v) => Math.abs(u - 0.5) <= (1 - v) / 2,
+  diamond: (u, v) => Math.abs(u - 0.5) + Math.abs(v - 0.5) <= 0.5,
+};
+
+/** Who draws the edge of a pixel: a `shape` gets an outline, `own` pixels and a `glow` bring their own look. */
+type Edge = 'shape' | 'own' | 'glow';
+
+/** A peak that stands at one size is drawn the plain way, so that it keeps to its box. */
+const PLAIN_PEAK: PeakForm = { seed: 0, kind: 'horn', blunt: 0 };
+
+/** `prop`, on ground of the colour `ground`, as a picture at `side` pixels a cell: its shapes shaded from the upper left, outlined and with a shadow at its foot. */
+export function drawSprite(prop: TilePicture, ground: Rgb, side: number): Sprite {
+  const canvas = new PropCanvas(prop.width, prop.height);
+  for (const shape of prop.shapes) {
+    if (shape.kind === 'pixels') canvas.pixels(shape);
+    else if (shape.kind === 'peak') {
+      for (const summit of summitsOf(shape, prop, 1, PLAIN_PEAK)) canvas.peak(new Peak(summit, peakTones(shape, ground), 1), prop.width / 2 + summit.x, prop.height + summit.foot);
+    } else canvas.box(shape);
+  }
+  const scale = side / TILE_SIDE;
+  const pixels = canvas.finished();
+  return scale === 1 ? { pixels, rim: RIM } : { pixels: shrunk(pixels, scale), rim: RIM * scale };
+}
+
+/** `shapes` of a canvas `width` × `height` drawn `scale` times as large, their outlines and light as wide as ever. */
+export function drawEnlarged(shapes: readonly BoxShape[], { width, height }: { readonly width: number; readonly height: number }, scale: number): Sprite {
+  const canvas = new PropCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+  for (const shape of shapes) canvas.box(scaledShape(shape, scale));
+  return { pixels: canvas.finished(), rim: RIM };
+}
+
+/** `shape` with its box `scale` times as large, on whole pixels and at least one across. */
+export function scaledShape<S extends BoxShape | PeakShape>(shape: S, scale: number): S {
+  const scaled = (length: number) => Math.round(length * scale);
+  const [w, h] = [scaled(shape.w), scaled(shape.h)];
+  return { ...shape, x: scaled(shape.x), y: scaled(shape.y), ...(shape.kind === 'line' ? { w, h } : { w: Math.max(1, w), h: Math.max(1, h) }) };
+}
+
+/** How far past `scale` times the canvas {@link drawEnlarged} draws once its height is rounded, up to a whole pixel more, and put on whole pixels. */
+export function enlargedRoom({ width, height }: { readonly width: number; readonly height: number }): DrawnRoom {
+  return { aside: RIM + width / height / 2 + 1, above: RIM + 1.5, below: RIM + 0.5 };
+}
+
+class PropCanvas {
+  private readonly out: Pixels;
+  private readonly edges = new Map<number, Edge>();
+
+  constructor(private readonly width: number, private readonly height: number) {
+    this.out = emptyPixels(width + 2 * RIM, height + 2 * RIM);
+  }
+
+  box(shape: BoxShape): void {
+    if (shape.kind === 'line') this.line(shape);
+    else this.fill(shape, INSIDE[shape.kind]);
+  }
+
+  /** Draws `peak` with the middle of its foot at `x`, `foot`, over the canvas's edge where its outline needs the room. */
+  peak(peak: Peak, x: number, foot: number): void {
+    const [middle, top] = [Math.floor(x), Math.round(foot) - peak.rows + 1];
+    for (let row = 0; row < peak.rows; row++) {
+      if (peak.isShadow(row)) continue;
+      for (let i = -peak.west[row]; i <= peak.east[row]; i++) {
+        this.put(middle + i, top + row, peak.colorAt(i, row), 'own', 1);
+      }
+    }
+  }
+
+  private fill({ x, y, w, h, color, glow }: BoxShape, inside: (u: number, v: number) => boolean): void {
+    const base = rgbOf(color);
+    const on = (i: number, j: number) => i >= 0 && j >= 0 && i < w && j < h && inside((i + 0.5) / w, (j + 0.5) / h);
+    const shaded = !glow && w >= MIN_SHADED_SIDE && h >= MIN_SHADED_SIDE;
+    const rounded = w >= MIN_ROUNDED_SIDE;
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        if (!on(i, j)) continue;
+        let tone = base;
+        if (shaded) {
+          if (!on(i + 1, j + 1) || (rounded && !on(i + 2, j + 1))) tone = mixed(base, SHADED, 0.3);
+          else if (!on(i - 1, j - 1) || (rounded && !on(i - 1, j - 2) && !on(i - 2, j - 1))) tone = mixed(base, LIT, 0.35);
+        }
+        this.put(x + i, y + j, tone, glow ? 'glow' : 'shape');
+      }
+    }
+  }
+
+  private line({ x, y, w, h, color, glow }: BoxShape): void {
+    const tone = rgbOf(color);
+    const steps = Math.max(1, Math.abs(w), Math.abs(h));
+    for (let i = 0; i <= steps; i++) this.put(Math.round(x + w * i / steps), Math.round(y + h * i / steps), tone, glow ? 'glow' : 'shape');
+  }
+
+  pixels({ x, y, rows, palette }: PixelShape): void {
+    const colors = new Map(Object.entries(palette).map(([char, color]) => [char, rgbOf(color)]));
+    rows.forEach((row, j) => {
+      for (let i = 0; i < row.length; i++) {
+        const color = colors.get(row[i]);
+        if (color) this.put(x + i, y + j, color, 'own');
+      }
+    });
+  }
+
+  /** The picture with its outline, glow and shadow, each only where nothing else is drawn. */
+  finished(): Pixels {
+    const { width } = this.out;
+    const foot = Math.max(0, ...[...this.edges.keys()].map(at => Math.floor(at / width)));
+    for (const [at, edge] of this.edges) {
+      if (edge === 'shape') this.around(at, 1, (near, tone) => this.set(near, mixed([0, 0, 0], tone, OUTLINE_KEPT), 255));
+    }
+    for (const [i, alpha] of GLOW_ALPHAS.entries()) {
+      for (const [at, edge] of this.edges) {
+        if (edge === 'glow') this.around(at, i + 1, (near, tone) => this.set(near, tone, alpha));
+      }
+    }
+    for (const at of this.edges.keys()) {
+      if (Math.floor(at / width) === foot) this.set(at + width, SHADOW, SHADOW_ALPHA);
+    }
+    return this.out;
+  }
+
+  /** Calls `paint` for the pixels `reach` away from the one at `at` along the rows and columns, with that one's colour. */
+  private around(at: number, reach: number, paint: (near: number, tone: Rgb) => void): void {
+    const { data, width } = this.out;
+    const tone: Rgb = [data[at * 4], data[at * 4 + 1], data[at * 4 + 2]];
+    for (const step of [-1, 1, -width, width]) paint(at + step * reach, tone);
+  }
+
+  /** Paints the empty pixel at index `at`. */
+  private set(at: number, [r, g, b]: Rgb, alpha: number): void {
+    const { data } = this.out;
+    if (data[at * 4 + 3] === 0) data.set([r, g, b, alpha], at * 4);
+  }
+
+  /** Paints a pixel of the canvas, or of the `room` around it. */
+  private put(x: number, y: number, [r, g, b]: Rgb, edge: Edge, room = 0): void {
+    if (x < -room || y < -room || x >= this.width + room || y >= this.height + room) return;
+    const at = (y + RIM) * this.out.width + x + RIM;
+    this.out.data.set([r, g, b, 255], at * 4);
+    this.edges.set(at, edge);
+  }
+}
+
+/** `pixels` at `scale` of its size, below 1, each pixel the mean of the area it covers. */
+function shrunk({ width, height, data }: Pixels, scale: number): Pixels {
+  const out = emptyPixels(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+  for (let y = 0; y < out.height; y++) {
+    const [top, bottom] = [Math.floor(y * height / out.height), Math.ceil((y + 1) * height / out.height)];
+    for (let x = 0; x < out.width; x++) {
+      const [left, right] = [Math.floor(x * width / out.width), Math.ceil((x + 1) * width / out.width)];
+      const sum = [0, 0, 0, 0];
+      for (let j = top; j < bottom; j++) {
+        for (let i = left; i < right; i++) {
+          const at = (j * width + i) * 4;
+          const alpha = data[at + 3];
+          for (let k = 0; k < 3; k++) sum[k] += data[at + k] * alpha;
+          sum[3] += alpha;
+        }
+      }
+      if (sum[3] === 0) continue;
+      const count = (bottom - top) * (right - left);
+      out.data.set([sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3], sum[3] / count], (y * out.width + x) * 4);
+    }
+  }
+  return out;
+}

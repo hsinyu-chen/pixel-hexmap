@@ -1,0 +1,9 @@
+/** What draws maps and samples of looks, with every built-in look. */
+export { HexCanvas, WATER_CANVASES, putPixels } from './hex-canvas.js';
+export { pageTurn } from './page-turn.js';
+export { variesByStyle } from './tile-library.js';
+export { paintMap, paintSample } from './tile-paint.js';
+export { paramsOf, usefulParams } from './tile-params.js';
+export { colorOf, lightness, mixed, rgbOf, type Pixels, type Rgb } from './tile-pixels.js';
+export { hexScene, pictureSize, pixelsPerCell, recipeOf, type PixelBox, type TileScene } from './tile-scene.js';
+export { SHADOW, drawSprite, type Sprite } from './tile-sprite.js';

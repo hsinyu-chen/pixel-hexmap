@@ -1,0 +1,256 @@
+import { describe, expect, it } from 'vitest';
+import { TILE_LIBRARY } from './tile-library.js';
+import { TILE_LIMITS, TILE_PATTERNS, readTileRecipe, type TileRecipe } from './tile-recipe.js';
+
+const GROUND = { base: '#1b2e1a' };
+const BOX = { kind: 'rect', x: 1, y: 2, w: 3, h: 4, color: '#ffffff' };
+
+/** `raw` read, none of whose props names its picture. */
+function read(raw: unknown): { recipe: TileRecipe; problems: string[] } {
+  const { recipe, problems } = readTileRecipe(raw);
+  if (!recipe) throw new Error('no recipe');
+  return { recipe: recipe as TileRecipe, problems: problems.map(({ path, message }) => `${path.join('.')}: ${message}`) };
+}
+
+/** The one prop, drawn of shapes, of a recipe whose other parts are sound. */
+function readProp(prop: object) {
+  const { recipe, problems } = read({ ground: GROUND, props: [{ shapes: [BOX], ...prop }] });
+  return { prop: recipe.props[0], problems };
+}
+
+describe('readTileRecipe', () => {
+  it('reads every part of a recipe as written', () => {
+    const recipe = {
+      height: 7,
+      liquid: true,
+      ground: { base: '#1b2e1a', layers: [{ pattern: 'blotches', color: '#2d4c2d', size: 6, amount: 4 }] },
+      props: [{
+        name: 'red mushroom',
+        amount: 6,
+        width: 14,
+        height: 18,
+        grows: false,
+        shapes: [
+          { ...BOX, glow: true },
+          { kind: 'line', x: 0, y: 9, w: -5, h: -4, color: '#e0d7c6', glow: false },
+          { kind: 'pixels', x: 0, y: 0, rows: ['.o.', 'ooo'], palette: { o: '#b32424' } },
+        ],
+      }],
+    };
+    expect(readTileRecipe(recipe)).toEqual({ recipe, problems: [] });
+  });
+
+  it('fills in what a recipe leaves out', () => {
+    expect(read({ ground: { base: '#ABC', layers: [{ pattern: 'dots', color: '#123456' }] }, props: [{ shapes: [{ kind: 'dome', color: '#fff' }] }] })).toEqual({
+      recipe: {
+        height: 5,
+        liquid: false,
+        ground: { base: '#aabbcc', layers: [{ pattern: 'dots', color: '#123456', size: 5, amount: 4 }] },
+        props: [{ name: '', amount: 5, width: 24, height: 24, grows: false, shapes: [{ kind: 'dome', x: 0, y: 0, w: 1, h: 1, color: '#ffffff', glow: false }] }],
+      },
+      problems: [],
+    });
+  });
+
+  it('reads each built-in tile unchanged, without a problem', () => {
+    for (const [name, tile] of Object.entries(TILE_LIBRARY)) expect(readTileRecipe(tile), name).toEqual({ recipe: tile, problems: [] });
+  });
+
+  it.each([
+    ['a list', []],
+    ['a number', 7],
+    ['nothing', null],
+    ['no ground', { height: 3 }],
+    ['a ground without a colour', { ground: { layers: [] } }],
+    ['a ground of a colour that is none', { ground: { base: 'javascript:alert(1)' } }],
+  ])('gives no recipe for %s, saying why', (_case, raw) => {
+    const { recipe, problems } = readTileRecipe(raw);
+    expect(recipe).toBeNull();
+    expect(problems.length).toBeGreaterThan(0);
+  });
+
+  it('moves a number out of its range to the nearest one in it', () => {
+    const { prop, problems } = readProp({ amount: 1e9, width: 1e12, height: -4 });
+    expect(prop).toMatchObject({ amount: 9, width: 24, height: 3 });
+    expect(problems).toEqual([
+      'props.0.amount: `amount` is from 1 to 9; 9 is taken.',
+      'props.0.width: `width` is from 3 to 24; 24 is taken.',
+      'props.0.height: `height` is from 3 to 24; 3 is taken.',
+    ]);
+    const shape = readProp({ shapes: [{ ...BOX, x: -99, w: 99, h: -9 }] }).prop.shapes[0];
+    expect(shape).toMatchObject({ x: -24, w: 24, h: 1 });
+  });
+
+  it('reads a mountain with and without a colour of its top, and a prop that grows', () => {
+    const peak = { kind: 'peak', x: 0, y: 1, w: 20, h: 12, color: '#7a2a22' };
+    const { prop, problems } = readProp({ grows: true, shapes: [{ ...peak, top: '#FA3' }, peak, BOX] });
+    expect(prop).toMatchObject({ grows: true, shapes: [{ ...peak, top: '#ffaa33' }, peak, BOX] });
+    expect(prop.shapes[1]).not.toHaveProperty('top');
+    expect(problems).toEqual([]);
+  });
+
+  it('draws a mountain without a top of a colour that is none, and warns of light it cannot give', () => {
+    const { prop, problems } = readProp({ shapes: [{ kind: 'peak', w: NaN, h: '9', color: '#7a2a22', top: 'snow', glow: true }] });
+    expect(prop.shapes).toEqual([{ kind: 'peak', x: 0, y: 0, w: 1, h: 1, color: '#7a2a22' }]);
+    expect(problems.map(problem => problem.split(': ')[0]).sort()).toEqual(['glow', 'h', 'top', 'w'].map(key => `props.0.shapes.0.${key}`));
+  });
+
+  it('spreads a prop with pixels evenly though it asks to grow, and says so', () => {
+    const { prop, problems } = readProp({ grows: true, shapes: [BOX, { kind: 'pixels', rows: ['o'], palette: { o: '#fff' } }] });
+    expect(prop.grows).toBe(false);
+    expect(problems).toEqual(['props.0.grows: A prop with `pixels` cannot be drawn larger, so it is spread evenly instead.']);
+  });
+
+  it.each([NaN, 'yes', 1, []])('spreads a prop evenly for %s in place of true', value => {
+    const { prop, problems } = readProp({ grows: value });
+    expect(prop.grows).toBe(false);
+    expect(problems).toEqual(['props.0.grows: `grows` must be true or false.']);
+  });
+
+  it.each([NaN, Infinity, -Infinity, '9', [], {}])('takes the default for %s in place of a number', value => {
+    const { prop, problems } = readProp({ amount: value });
+    expect(prop.amount).toBe(5);
+    expect(problems).toEqual(['props.0.amount: `amount` must be a number from 1 to 9; 5 is taken.']);
+  });
+
+  it('reads a strip, moves its width into its range, and leaves out what cannot be one', () => {
+    const strip = (written: unknown, liquid = false) => {
+      const { recipe, problems } = read({ ground: GROUND, liquid, strip: written });
+      return [recipe.strip, ...problems.map(problem => problem.split(': ')[0])];
+    };
+    expect(strip({ width: 4, line: '#ffffff' })).toEqual([{ width: 4, line: '#ffffff' }]);
+    expect(strip({})).toEqual([{ width: 6 }]);
+    expect(strip({ width: 1 })).toEqual([{ width: 3 }, 'strip.width']);
+    expect(strip({ line: 'white', wide: 3 })).toEqual([{ width: 6 }, 'strip.wide', 'strip.line']);
+    expect(strip(4)).toEqual([undefined, 'strip']);
+    expect(strip({ width: 4 }, true)).toEqual([undefined, 'strip']);
+    expect(strip(null)).toEqual([undefined]);
+  });
+
+  it('reads a wall with its tower, fills in what it leaves out, and leaves out what stands on it, with a warning', () => {
+    const tower = { width: 12, height: 18, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['oo'], palette: { o: '#aa0000' } }] };
+    const wall = { rises: 9, face: '#111111', edge: '#eeeeee', teeth: 5, tower };
+    expect(read({ ground: GROUND, strip: { width: 4, line: '#00ffff', wall } })).toMatchObject({ recipe: { props: [], strip: { width: 4, line: '#00ffff', wall } }, problems: [] });
+    expect(read({ ground: GROUND, strip: { wall: {} } })).toMatchObject({ recipe: { strip: { width: 6, wall: { rises: 8, teeth: 0 } } }, problems: [] });
+    expect(read({ ground: GROUND, strip: { width: 4 } }).recipe.strip).toEqual({ width: 4 });
+
+    const { recipe, problems } = read({ ground: GROUND, props: [{ shapes: [BOX] }], strip: { wall: { rises: 40, teeth: -1, face: 'red', gate: 2, tower: { shapes: [], amount: 3 } } } });
+    expect(recipe.props).toEqual([]);
+    expect(recipe.strip?.wall).toEqual({ rises: 12, teeth: 0 });
+    expect(problems.map(problem => problem.split(': ')[0])).toEqual(['strip.wall.gate', 'strip.wall.face', 'strip.wall.tower.amount', 'strip.wall.tower.shapes', 'strip.wall.rises', 'strip.wall.teeth', 'props']);
+    expect([read({ ground: GROUND, strip: { width: 1, wall: {} } }).recipe.strip?.width, read({ ground: GROUND, strip: { width: 1 } }).recipe.strip?.width]).toEqual([1, 3]);
+    expect(read({ ground: GROUND, liquid: true, strip: { wall } }).recipe.strip).toBeUndefined();
+  });
+
+  it('reads a gate with a picture for each way the wall runs, and leaves out one without its front and what else stands on it, with a warning', () => {
+    const picture = { width: 12, height: 18, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['oo'], palette: { o: '#aa0000' } }] };
+    const gateOf = (raw: object) => {
+      const { recipe, problems } = read({ ground: GROUND, ...raw });
+      return [recipe.gate, ...problems.map(problem => problem.split(': ')[0])];
+    };
+    expect(gateOf({ gate: { across: picture } })).toEqual([{ across: picture }]);
+    expect(gateOf({ gate: { across: picture, down: picture, slanted: { ...picture, width: 40 } } })).toEqual([{ across: picture, down: picture, slanted: { ...picture, width: 32 } }, 'gate.slanted.width']);
+    expect(gateOf({ gate: { down: picture, up: picture } })).toEqual([undefined, 'gate.up', 'gate.across']);
+    const full = { width: 32, height: 32, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: Array<string>(32).fill('o'.repeat(32)), palette: { o: '#808080' } }, { ...BOX, x: 26, y: 26, w: 32, h: 32 }] };
+    expect(gateOf({ gate: { across: full } })).toEqual([{ across: { ...full, shapes: [full.shapes[0], expect.objectContaining({ x: 26, y: 26, w: 32, h: 32 })] } }]);
+    expect(gateOf({ gate: true })).toEqual([undefined, 'gate']);
+    expect(gateOf({ gate: null })).toEqual([undefined]);
+    expect(gateOf({ gate: { across: picture }, liquid: true })).toEqual([undefined, 'gate']);
+    expect(gateOf({ gate: { across: picture }, strip: { width: 5 } })).toEqual([undefined, 'gate']);
+    const { recipe, problems } = read({ ground: GROUND, gate: { across: picture }, props: [{ shapes: [BOX] }] });
+    expect([recipe.props, problems.map(problem => problem.split(': ')[0])]).toEqual([[], ['props']]);
+  });
+
+  it('leaves out a layer, a shape or a prop it does not know, names an object inherits included', () => {
+    const { recipe, problems } = read({
+      ground: { base: '#000000', layers: [{ pattern: 'constructor', color: '#ffffff' }, { pattern: 'dots', color: 'red' }, 'dots', { pattern: 'cracks', color: '#ffffff' }] },
+      props: [{ shapes: [{ ...BOX, kind: 'toString' }, { ...BOX, kind: '__proto__' }] }, { shapes: [{ ...BOX, color: '#12' }, BOX] }, null],
+    });
+    expect(recipe.ground.layers.map(({ pattern }) => pattern)).toEqual(['cracks']);
+    expect(recipe.props.map(({ shapes }) => shapes.length)).toEqual([1]);
+    expect(problems.map(problem => problem.split(': ')[0])).toEqual([
+      'ground.layers.0.pattern', 'ground.layers.1.color', 'ground.layers.2', 'props.0.shapes.0.kind', 'props.0.shapes.1.kind', 'props.0.shapes', 'props.1.shapes.0.color', 'props.2',
+    ]);
+  });
+
+  it('never reads a field an object inherits', () => {
+    const raw: unknown = Object.create({ ground: GROUND });
+    expect(readTileRecipe(raw).recipe).toBeNull();
+  });
+
+  it('keeps no list over its limit, and reports each once', () => {
+    const many = <T>(item: T): T[] => Array.from({ length: 100_000 }, () => item);
+    const layer = { pattern: 'dots', color: '#ffffff' };
+    const { recipe, problems } = read({ ground: { base: '#000000', layers: many(layer) }, props: many({ shapes: many(BOX) }) });
+    expect(recipe.ground.layers).toHaveLength(TILE_LIMITS.layers);
+    expect(recipe.props).toHaveLength(TILE_LIMITS.props);
+    expect(recipe.props[0].shapes).toHaveLength(TILE_LIMITS.shapes);
+    expect(problems).toHaveLength(2 + TILE_LIMITS.props);
+  });
+
+  it('cuts pixels to the canvas and the palette, and draws nothing for a character without a colour', () => {
+    const colors = Object.fromEntries([...'abcdefghijklmnop'].map(key => [key, '#ffffff']));
+    const { prop, problems } = readProp({ shapes: [{ kind: 'pixels', rows: ['a'.repeat(1_000_000), 7, 'z.', ...Array.from({ length: 50 }, () => 'a')], palette: { ...colors } }] });
+    const [shape] = prop.shapes;
+    if (shape.kind !== 'pixels') throw new Error('no pixels');
+    expect([shape.rows.length, shape.rows[0].length, shape.rows[1], Object.keys(shape.palette).length]).toEqual([TILE_LIMITS.side, TILE_LIMITS.side, '', TILE_LIMITS.colors]);
+    expect(problems).toHaveLength(5);
+    expect(problems.at(-1)).toContain('draw nothing: z');
+  });
+
+  it('reads how thick, how large and in what tone it is drawn, and adds none that is left out', () => {
+    const params = { density: 'dense', size: 'small', tone: 'cold' };
+    expect(read({ ground: GROUND, ...params })).toEqual({ recipe: expect.objectContaining(params), problems: [] });
+    const { recipe, problems } = read({ ground: GROUND, density: null });
+    expect(['density', 'size', 'tone'].some(key => key in recipe)).toBe(false);
+    expect(problems).toEqual([]);
+  });
+
+  describe('a prop that names its picture', () => {
+    const LEFT_OUT = 'Left out: beside `part` a prop takes only color, amount and name.';
+    /** The props of a recipe with `props`, and what is wrong in them. */
+    const readPieces = (...props: unknown[]) => {
+      const { recipe, problems } = readTileRecipe({ ground: GROUND, props });
+      return { props: recipe!.props, problems: problems.map(({ path, message }) => [path.slice(1).join('.'), message]) };
+    };
+
+    it('is read as written, and with the amount any prop has where it is left out', () => {
+      expect(readPieces({ part: 'bare_tree', color: '#F75', amount: 3, name: 'coral' }, { part: 'rock' })).toEqual({
+        props: [{ part: 'bare_tree', color: '#ff7755', amount: 3, name: 'coral' }, { part: 'rock', amount: 5, name: '' }],
+        problems: [],
+      });
+    });
+
+    it.each(['oak', 'constructor', '__proto__', 'Rock', '', 7, ['rock']])('is left out alone for the unknown name %j, saying which there are', part => {
+      const { props, problems } = readPieces({ part }, { part: 'rock' });
+      expect(props).toEqual([{ part: 'rock', amount: 5, name: '' }]);
+      expect(problems).toEqual([['0.part', expect.stringMatching(/^`part` must be one of tree, pine, .*, reactor\.$/)]]);
+    });
+
+    it('takes none of the keys of a drawn prop, with a warning at each', () => {
+      const { props, problems } = readPieces({ part: 'rock', width: 99, height: 6, grows: true, shapes: [{ ...BOX, color: 'red' }] });
+      expect(props).toEqual([{ part: 'rock', amount: 5, name: '' }]);
+      expect(problems).toEqual(['width', 'height', 'grows', 'shapes'].map(key => [`0.${key}`, LEFT_OUT]));
+    });
+
+    it('keeps the colours it is drawn in for a colour that is none, with a warning, and for an empty one', () => {
+      const { props, problems } = readPieces({ part: 'rock', color: 'pink', amount: 12 }, { part: 'rock', color: null });
+      expect(props).toEqual([{ part: 'rock', amount: 9, name: '' }, { part: 'rock', amount: 5, name: '' }]);
+      expect(problems.map(([path]) => path)).toEqual(['0.color', '0.amount']);
+    });
+
+    it('is a drawn one where the name is empty', () => {
+      expect(readProp({ part: null })).toEqual({ prop: expect.objectContaining({ shapes: [{ ...BOX, glow: false }] }), problems: [] });
+    });
+  });
+
+  it('warns of a key it does not know', () => {
+    expect(read({ ground: GROUND, colour: 'red' }).problems).toEqual(['colour: Unknown key.']);
+  });
+});
+
+describe('TILE_PATTERNS', () => {
+  it('has the eight patterns of the recipe format', () => {
+    expect(TILE_PATTERNS).toEqual(['grains', 'blotches', 'waves', 'cracks', 'bricks', 'plates', 'stripes', 'dots']);
+  });
+});

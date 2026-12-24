@@ -1,0 +1,56 @@
+{
+  "name": "pixel-hexmap",
+  "version": "0.1.0",
+  "description": "Draws pixel-art hexagon maps from plain data: no image files, no server, in the browser and in Node.",
+  "keywords": [
+    "hexagon",
+    "hex-grid",
+    "hexmap",
+    "map",
+    "tiles",
+    "pixel-art",
+    "procedural",
+    "canvas",
+    "worldbuilding"
+  ],
+  "license": "MIT",
+  "author": "hsinyu.chen",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./draw": "./dist/draw.js",
+    "./testing": "./dist/testing/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "vitest": ">=4"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "happy-dom": "^21.0.4",
+    "typescript": "~5.9",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

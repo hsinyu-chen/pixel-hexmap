@@ -1,0 +1,156 @@
+import { sheetSpan, type GridSize } from './hex-layout.js';
+import { SHADES, UNSEEN, assertHexMap, type HexMap, type TerrainLook } from './hex-map.js';
+import { withPictures } from './library/piece-pictures.js';
+import { UNKNOWN_TILE_KIND, isBuiltinLook, isOwnLook, isTileKind, styleOf, type TerrainTile } from './terrain-tile.js';
+import { shownGround, type Footing } from './tile-ground.js';
+import { tileIn } from './tile-library.js';
+import { lookOf, type TileLook } from './tile-look.js';
+import { paramsOf, standsAround } from './tile-params.js';
+import { colorOf, rgbOf } from './tile-pixels.js';
+import { TILE_SIDE, changingParams, type TileRecipe } from './tile-recipe.js';
+import { assertTileStyle, isLandKind, type TileStyle } from './tile-sets.js';
+
+/** The grounds of the terrains without a look of their own, in order, starting over after the last: dark enough for the white marks on them, neighbours told apart. */
+export const TERRAIN_PALETTE = [
+  '#76834a',
+  '#8a6656',
+  '#5d8a7c',
+  '#3a5f42',
+  '#66635f',
+  '#a3895a',
+  '#2f5878',
+  '#5488a3',
+  '#ab9f7c',
+  '#715b8c',
+  '#8a4a58',
+  '#2f6b6a',
+] as const;
+
+const PLAIN_HEIGHT = 5;
+
+/** The most pixels of a picture, and the most along one side, which every browser draws. */
+const MOST_PIXELS = 4_000_000;
+const MOST_ALONG = 16_384;
+const MIN_SIDE = 2;
+
+/** What the picture of a map is painted from. Of a cell never seen it holds nothing but that. */
+export interface TileScene {
+  readonly cols: number;
+  readonly rows: number;
+  /** The side of a cell in pixels, even, so that the picture's edges lie on whole pixels. */
+  readonly side: number;
+  /** The looks of the terrains, by their index. */
+  readonly looks: readonly TileLook[];
+  /** What tells the look of a terrain from another's, by its index. */
+  readonly keys: readonly string[];
+  /** By a cell's row-major index: the index of its terrain, or {@link UNSEEN}. */
+  readonly terrain: Int16Array;
+  /** By a cell's row-major index: the index of the terrain whose ground shows there, another than its own where that stands on the land around it; or {@link UNSEEN}. */
+  readonly ground: Int16Array;
+  /** By a cell's row-major index: one of `SHADES`. */
+  readonly shade: Uint8Array;
+  /** The cells seen that have a marker, which the props keep off as far as there is room beside it. */
+  readonly marked: ReadonlySet<number>;
+  /** The outlines of the cells show. */
+  readonly gridLines: boolean;
+}
+
+/** A part of a picture in its pixels, `right` and `bottom` just past the last. */
+export interface PixelBox {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/**
+ * What `look` is drawn with on a map in `style`: its own recipe, or the one the style has for its name with what it changes of that. A plain one, and
+ * one that could not be read, has the colour of the palette at `index`, with a little grain. The same object each time where nothing is changed.
+ */
+export function recipeOf(look: TerrainLook, style: TileStyle = {}, index = 0): TileRecipe {
+  const tile = tileOf(look);
+  const plain = () => plainRecipe(TERRAIN_PALETTE[index % TERRAIN_PALETTE.length]);
+  if (isOwnLook(tile)) return tile ? withPictures(tile) : plain();
+  if (tile && !isTileKind(tile.kind)) throw new Error(`"${String(tile.kind)}": ${UNKNOWN_TILE_KIND}`);
+  const drawnIn = tile ? styleOf(tile, style) : style;
+  assertTileStyle(drawnIn);
+  const recipe = isBuiltinLook(tile) ? tileIn(drawnIn, tile.kind) : plain();
+  const changes = changingParams(tile ?? {});
+  return Object.keys(changes).length > 0 ? { ...recipe, ...changes } : recipe;
+}
+
+function tileOf(look: TerrainLook): TerrainTile | undefined {
+  return typeof look === 'string' ? { kind: look } : look;
+}
+
+function plainRecipe(base: string): TileRecipe {
+  return {
+    height: PLAIN_HEIGHT,
+    liquid: false,
+    ground: { base, layers: [{ pattern: 'grains', color: tinted(base, -12), size: 1, amount: 2 }, { pattern: 'grains', color: tinted(base, 12), size: 1, amount: 2 }] },
+    props: [],
+  };
+}
+
+/** `color` with `by` added to each of its parts. */
+function tinted(color: string, by: number): string {
+  const [r, g, b] = rgbOf(color);
+  return colorOf([r + by, g + by, b + by]);
+}
+
+/** The pixels a cell of a map of `cols` × `rows` takes along its side: {@link TILE_SIDE}, or fewer for a map too large for that. */
+export function pixelsPerCell({ cols, rows }: GridSize): number {
+  const { width, height } = sheetSpan({ cols, rows });
+  const most = Math.min(TILE_SIDE, Math.sqrt(MOST_PIXELS / (width * height)), MOST_ALONG / width, MOST_ALONG / height);
+  return Math.max(MIN_SIDE, Math.floor(most / 2) * 2);
+}
+
+/** What the picture of `map` is painted from; throws where the map does not hold together or names what does not exist. */
+export function hexScene(map: HexMap): TileScene {
+  assertHexMap(map);
+  assertTileStyle(map);
+  const { cols, rows, shades, keepClear = [], gridLines = false } = map;
+  const side = pixelsPerCell(map);
+  const recipes = map.looks.map((look, i) => recipeOf(look, map, i));
+  const terrain = Int16Array.from(map.cells);
+  return {
+    cols,
+    rows,
+    side,
+    looks: recipes.map(recipe => lookOf(recipe, side)),
+    keys: recipes.map((recipe, i) => `${i} ${JSON.stringify(recipe)}`),
+    terrain,
+    ground: shownGround(terrain, map, recipes.map((recipe, i) => ({ footing: footingOf(tileOf(map.looks[i]), recipe), height: recipe.height }))),
+    shade: Uint8Array.from(terrain, (of, cell) => (shades && of !== UNSEEN ? shades[cell] : SHADES.now)),
+    marked: new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN)),
+    gridLines,
+  };
+}
+
+function footingOf(tile: TerrainTile | undefined, recipe: TileRecipe): Footing {
+  if (standsAround(recipe)) return 'around';
+  if (recipe.liquid || recipe.strip || recipe.gate || paramsOf(recipe).edge === 'straight') return 'built';
+  return isOwnLook(tile) || !tile || isLandKind(tile.kind) ? 'land' : 'built';
+}
+
+export function pictureSize({ cols, rows, side }: TileScene): { readonly width: number; readonly height: number } {
+  const { width, height } = sheetSpan({ cols, rows });
+  return { width: width * side, height: height * side };
+}
+
+export function wholeBox(scene: TileScene): PixelBox {
+  const { width, height } = pictureSize(scene);
+  return { left: 0, top: 0, right: width, bottom: height };
+}
+
+/** The smallest box around `a` and `b` inside the picture of `scene`; null when both are. */
+export function joinedBox(a: PixelBox | null, b: PixelBox | null, scene: TileScene): PixelBox | null {
+  if (!a || !b) return a ?? b;
+  const { width, height } = pictureSize(scene);
+  return {
+    left: Math.min(a.left, b.left),
+    top: Math.min(a.top, b.top),
+    right: Math.min(width, Math.max(a.right, b.right)),
+    bottom: Math.min(height, Math.max(a.bottom, b.bottom)),
+  };
+}
