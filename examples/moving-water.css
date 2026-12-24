@@ -1,0 +1,28 @@
+.hexmap {
+  position: relative;
+  width: max-content;
+}
+
+.hexmap canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.hexmap .wave {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  animation: 1.8s steps(1) infinite;
+}
+
+.hexmap .wave-1 { animation-name: wave-1; }
+.hexmap .wave-2 { animation-name: wave-2; }
+.hexmap .wave-3 { animation-name: wave-3; }
+
+@keyframes wave-1 { 25% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes wave-2 { 50% { opacity: 1; } 75% { opacity: 0; } }
+@keyframes wave-3 { 75% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hexmap .wave { display: none; }
+}

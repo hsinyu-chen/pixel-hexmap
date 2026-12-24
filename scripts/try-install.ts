@@ -1,0 +1,26 @@
+// Installs the packed package into an empty project and uses it there as the README does: `npm run try-install`.
+import { execSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const project = mkdtempSync(join(tmpdir(), 'pixel-hexmap-'));
+const run = (command: string, cwd = project) => execSync(command, { cwd, stdio: ['ignore', 'inherit', 'inherit'] });
+
+try {
+  run(`npm pack --pack-destination "${project}"`, process.cwd());
+  const [packed] = readdirSync(project);
+  writeFileSync(join(project, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+  run(`npm install --no-audit --no-fund "./${packed}" "${join(process.cwd(), 'node_modules/pngjs')}"`);
+
+  copyFileSync('examples/node.ts', join(project, 'node.ts'));
+  run('node node.ts');
+  if (statSync(join(project, 'map.png')).size < 1000) throw new Error('The map is no picture.');
+
+  copyFileSync('examples/browser.ts', join(project, 'browser.ts'));
+  writeFileSync(join(project, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: 'ES2022', module: 'NodeNext', types: [] }, files: ['browser.ts'] }));
+  run(`node "${join(process.cwd(), 'node_modules/typescript/bin/tsc')}"`);
+  console.log('Installed, drawn and type-checked in an empty project.');
+} finally {
+  rmSync(project, { recursive: true, force: true });
+}

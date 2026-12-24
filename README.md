@@ -1,0 +1,378 @@
+# pixel-hexmap
+
+English | [繁體中文](README.zh-TW.md)
+
+<img src="docs/hero.png" width="876" alt="An island with mountains, a river, a walled city and a port, cut into four slices: medieval, xianxia, gothic and cyberpunk.">
+
+Give it a hexagon map, one kind of terrain for each cell, and it draws the map as pixel art: borders that blend, mountains that grow into ranges, roads, rivers and walls that run on from cell to cell, houses, moving water, fog. There are no image files and no dependencies, and it works in the browser and in Node.
+
+- 26 kinds of terrain in 12 styles, each with up to six settings, for maps of a region and maps of a village.
+- Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
+- The same map gives the same picture, every time.
+
+## Install
+
+```sh
+npm install github:<owner>/pixel-hexmap
+```
+
+It is built while it is installed. npm 12 installs from git only when told to: add `--allow-git=root`. pnpm asks you to allow its build, and says how.
+
+The package is ESM with types, for any current browser and Node 22 or later.
+
+| Import | What is in it |
+|---|---|
+| `pixel-hexmap` | The names of everything, the reading and checking of looks, where the hexagons are. Small: use it where maps are only read or written. |
+| `pixel-hexmap/draw` | What draws, with the built-in looks. |
+| `pixel-hexmap/testing` | Helps to test a page that draws maps. Needs `vitest`. |
+
+## A map in the browser
+
+`cells` has a number for each cell, row by row from the top left: which of the `looks` it has. In rows 1, 3, 5 and so on, counted from 0, the hexagons stand half a cell further right. `gridLines: true` shows the outlines of the cells.
+
+<!-- examples/browser.ts#map -->
+```ts
+import { HexCanvas, hexScene } from 'pixel-hexmap/draw';
+
+const rows = [
+  '000000000000',
+  '000112211100',
+  '001223344210',
+  '012234444210',
+  '012552772210',
+  '001256666210',
+  '000122221100',
+  '000000000000',
+];
+
+const canvas = document.createElement('canvas');
+canvas.style.imageRendering = 'pixelated';
+document.body.append(canvas);
+
+await new HexCanvas(canvas).show(hexScene({
+  cols: rows[0].length,
+  rows: rows.length,
+  cells: [...rows.join('')].map(Number),
+  looks: ['sea', 'beach', 'grass', 'forest', 'mountain', 'town', 'road', 'hills'],
+}));
+```
+
+## A map in Node
+
+`paintMap` gives the pixels as RGBA, for any library that writes images; here [pngjs](https://www.npmjs.com/package/pngjs).
+
+<!-- examples/node.ts#map -->
+```ts
+import { writeFileSync } from 'node:fs';
+import { hexScene, paintMap } from 'pixel-hexmap/draw';
+import { PNG } from 'pngjs';
+
+const rows = [
+  '0000000000',
+  '0001221000',
+  '0012332100',
+  '0122332210',
+  '0012442100',
+  '0001221000',
+  '0000000000',
+];
+
+const { width, height, data } = paintMap(hexScene({
+  cols: rows[0].length,
+  rows: rows.length,
+  cells: [...rows.join('')].map(Number),
+  looks: ['sea', 'beach', 'grass', 'forest', 'town'],
+  set: 'eastern',
+}));
+
+const png = new PNG({ width, height });
+png.data.set(data);
+writeFileSync('map.png', PNG.sync.write(png));
+```
+
+## Kinds of terrain
+
+<img src="docs/looks.png" width="876" alt="A sample of each of the 26 kinds of terrain, with its name.">
+
+`road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road over water is a bridge. A `gate` goes between two cells of a wall. A `town` and a `structure` stand on the land around them. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
+
+## Styles
+
+<img src="docs/styles.png" width="948" alt="The same coast in each of the 12 styles, with their names.">
+
+`set` picks the style of the map: `hexScene({ …, set: 'gothic' })`.
+
+## Maps of a village
+
+With `scale: 'village'` a cell holds one house instead of a part of a town. `medieval` has looks of its own for this; the other styles draw houses as they do on any map and borrow the garden, the square, the fence and the graveyard.
+
+<img src="docs/village.png" width="588" alt="A village by the sea: houses with gardens around a square with a keep, fields, tracks and a fenced graveyard.">
+
+## Settings
+
+A look can be a name, a name with settings, or a recipe of your own.
+
+<!-- examples/looks.ts#use -->
+```ts
+const scene = hexScene({
+  cols: 3,
+  rows: 2,
+  cells: [0, 1, 1, 2, 1, 3],
+  looks: [
+    'forest',                                            // a name
+    vineyard,                                            // a recipe
+    { kind: 'town', density: 'dense', size: 'large' },   // a name with settings
+    { kind: 'forest', set: 'gothic' },                   // a name in a style of its own
+  ],
+});
+```
+
+<img src="docs/settings.png" width="876" alt="Every value of every setting, each on a small map.">
+
+| Setting | Values | What it changes |
+|---|---|---|
+| `density` | `sparse` `normal` `dense` | how many things stand there |
+| `size` | `small` `normal` `large` | how large they are |
+| `layout` | `scattered` `rows` `each` | whether they are strewn about, in rows, or one to a cell |
+| `land` | `around` `own` | whether they stand on the land around them or on ground of their own |
+| `tone` | `normal` `dark` `pale` `warm` `cold` | all of the colours |
+| `edge` | `normal` `straight` | whether the border wanders or runs straight |
+
+Not every setting makes a difference to every look; `usefulParams(recipeOf('town'))` lists those that do.
+
+## A look of your own
+
+A look is a recipe: a ground with patterns, and up to three things that stand on it. A thing is one of the ready-made pictures, in any colour, or drawn from shapes or pixels.
+
+<!-- examples/looks.ts#recipe -->
+```ts
+import { readTileRecipe } from 'pixel-hexmap';
+
+const { recipe: vineyard, problems } = readTileRecipe({
+  height: 4,
+  ground: {
+    base: '#9a8a55',
+    layers: [
+      { pattern: 'stripes', color: '#7d7043', size: 5, amount: 4 },
+      { pattern: 'grains', color: '#b3a46c', size: 1, amount: 2 },
+    ],
+  },
+  layout: 'rows',
+  props: [
+    { part: 'bush', color: '#7a3b78', amount: 8 },
+    {
+      name: 'windmill',
+      amount: 2,
+      width: 11,
+      height: 14,
+      shapes: [{
+        kind: 'pixels',
+        rows: [
+          'l.......l..',
+          '.l.....l...',
+          '..l.o.l....',
+          '...lol.....',
+          '..orlro....',
+          '..olrlo....',
+          '.ol...lo...',
+          '.lwwwvwl...',
+          'l.owwvo.l..',
+          '..owwvo....',
+          '.owwwvvo...',
+          '.owwkvvo...',
+          '.owwkvvo...',
+          '.ooooooo...',
+        ],
+        palette: { o: '#3a2a22', r: '#b4472f', w: '#e9dcc0', v: '#c4b290', k: '#6b4426', l: '#fff6de' },
+      }],
+    },
+  ],
+});
+for (const { path, message } of problems) console.warn(path.join('.'), message);
+```
+
+<img src="docs/own-look.png" width="696" alt="Rows of purple bushes with three windmills between them, beside a forest and a town.">
+
+`readTileRecipe` takes anything, a file that somebody else wrote included. It leaves out what it cannot read and moves numbers into their range, and says so in `problems`; what is missing takes its usual value. The recipe is `null` only when there is no ground to draw.
+
+| Field | |
+|---|---|
+| `ground.base` | the colour of the ground, `#rrggbb` |
+| `ground.layers` | up to 6 patterns over it: `pattern` (`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`), `color`, `size` 1–16, `amount` 1–9 |
+| `height` | 0–9; where two terrains meet, the higher one lies over the lower one |
+| `liquid` | a bank and foam where land meets it; its `waves` move |
+| `props` | up to 3 things: `part` with a `color`, or `width`, `height` and `shapes`; `amount` 1–9; with `grows` those with `shapes` stand taller further inside, as mountains do, but not with `pixels` |
+| `strip` | it runs through its cells as a road does: `width` in tenths of a cell, `line`, and `wall` to stand up as one |
+| `gate` | what stands in the middle of a gate: a picture `across`, and for other directions `down` and `slanted` |
+
+The settings above go into a recipe as well. [`recipe.schema.json`](recipe.schema.json) has every field and its range as a JSON Schema, for an editor or for a language model.
+
+<img src="docs/pieces.png" width="940" alt="The 47 ready-made pictures, with their names.">
+
+## A style of your own
+
+A style is a recipe for each kind of terrain. A kind you leave out is drawn as in `medieval`.
+
+<!-- examples/style.ts#style -->
+```ts
+import { readTileRecipe, type OwnTileSet, type WrittenRecipe } from 'pixel-hexmap';
+import { hexScene } from 'pixel-hexmap/draw';
+
+function recipe(written: object): WrittenRecipe {
+  const { recipe, problems } = readTileRecipe(written);
+  if (!recipe || problems.length > 0) throw new Error(JSON.stringify(problems));
+  return recipe;
+}
+
+const [paper, ink, faded, red] = ['#e6d3a8', '#5b4028', '#c9ae7c', '#a8432e'];
+const grain = { pattern: 'grains', color: '#dbc594', size: 1, amount: 3 };
+
+const parchment: OwnTileSet = {
+  sea: recipe({ height: 0, liquid: true, ground: { base: '#c3b489', layers: [{ pattern: 'waves', color: '#8f7d55', size: 9, amount: 4 }] } }),
+  grass: recipe({ height: 3, ground: { base: paper, layers: [grain] }, props: [{ part: 'tuft', color: faded, amount: 2 }] }),
+  beach: recipe({ height: 2, ground: { base: '#efe0ba', layers: [grain] } }),
+  forest: recipe({ height: 4, ground: { base: '#dcc695', layers: [grain] }, props: [{ part: 'tree', color: '#8a7546', amount: 8 }] }),
+  hills: recipe({ height: 5, ground: { base: '#dfca9b', layers: [{ pattern: 'waves', color: faded, size: 12, amount: 4 }] } }),
+  mountain: recipe({
+    height: 8,
+    ground: { base: '#cfb888', layers: [grain] },
+    props: [{ name: 'peak', amount: 6, width: 24, height: 20, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 20, color: '#a98d5f', top: '#f5e9cb' }] }],
+  }),
+  road: recipe({ height: 3, ground: { base: '#b08d58' }, strip: { width: 3, line: ink } }),
+  town: recipe({ height: 3, land: 'around', ground: { base: paper }, props: [{ part: 'house', color: red, amount: 7 }] }),
+};
+
+const drawnOnPaper = (map: Parameters<typeof hexScene>[0]) => hexScene({ ...map, set: parchment });
+```
+
+<img src="docs/own-style.png" width="792" alt="An island drawn as an old map on parchment, in browns with red roofs.">
+
+## Fog
+
+A cell with `UNSEEN` in place of its look is fog, and the picture gives nothing away of it. `shades` darkens what was seen some time ago. `keepClear` keeps the middle of cells free, for a marker you draw there. Here `map` is a map of your own, whose `cells` are an ordinary array, and `daysSince` says of each cell that was seen how long ago that is.
+
+<!-- examples/fog.ts#fog -->
+```ts
+import { SHADES, UNSEEN } from 'pixel-hexmap';
+import { hexScene } from 'pixel-hexmap/draw';
+
+const shadeOf = (days: number) => (days < 1 ? SHADES.now : days < 14 ? SHADES.faded : SHADES.old);
+
+const scene = hexScene({
+  ...map,
+  cells: map.cells.map((look, cell) => (daysSince.has(cell) ? look : UNSEEN)),
+  shades: map.cells.map((_, cell) => shadeOf(daysSince.get(cell) ?? 0)),
+  keepClear: [here],
+});
+```
+
+<img src="docs/fog.png" width="876" alt="A part of the island in fog: bright near where somebody stands, darker where they were before.">
+
+## Moving water
+
+`HexCanvas` tells you which part of the picture has water that can move. `moveWater` then paints the later frames, each on a canvas of its own, and a few lines of CSS show them in turn.
+
+<!-- examples/moving-water.ts#water -->
+```ts
+import { HexCanvas, WATER_CANVASES, hexScene } from 'pixel-hexmap/draw';
+
+const frame = document.createElement('div');
+frame.className = 'hexmap';
+const canvas = document.createElement('canvas');
+frame.append(canvas);
+document.body.append(frame);
+
+const waves = Array.from({ length: WATER_CANVASES }, (_, i) => {
+  const wave = document.createElement('canvas');
+  wave.className = `wave wave-${i + 1}`;
+  return wave;
+});
+
+const painter = new HexCanvas(canvas, async box => {
+  for (const wave of waves) wave.remove();
+  if (!box) return;
+  for (const { style } of waves) [style.left, style.top] = [`${box.left}px`, `${box.top}px`];
+  if (await painter.moveWater(waves)) frame.append(...waves);
+});
+await painter.show(hexScene(map));
+```
+
+<!-- examples/moving-water.css -->
+```css
+.hexmap {
+  position: relative;
+  width: max-content;
+}
+
+.hexmap canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.hexmap .wave {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  animation: 1.8s steps(1) infinite;
+}
+
+.hexmap .wave-1 { animation-name: wave-1; }
+.hexmap .wave-2 { animation-name: wave-2; }
+.hexmap .wave-3 { animation-name: wave-3; }
+
+@keyframes wave-1 { 25% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes wave-2 { 50% { opacity: 1; } 75% { opacity: 0; } }
+@keyframes wave-3 { 75% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hexmap .wave { display: none; }
+}
+```
+
+If you show the picture at another size than its own, set the place and size of the waves in percent of it.
+
+## Clicks and changes
+
+`drawnCellAt` says which cell a point is in. After a change call `show` again with a new scene: it finds what differs and paints only that, piece by piece, so that the page stays responsive. A newer `show` ends the one before. This goes on from the example above.
+
+<!-- examples/moving-water.ts#click -->
+```ts
+import { drawnCellAt, sheetSpan } from 'pixel-hexmap';
+
+const cells = [...map.cells];
+canvas.addEventListener('click', ({ offsetX, offsetY }) => {
+  const { width, height } = sheetSpan(map);
+  const cell = drawnCellAt(map, { x: offsetX / canvas.clientWidth * width, y: offsetY / canvas.clientHeight * height });
+  if (cell === null) return;
+  cells[cell] = map.looks.indexOf('forest');
+  void painter.show(hexScene({ ...map, cells }));
+});
+```
+
+`stop()` ends all painting, when you take the canvas away for one. To show the same map again after it, make a new `HexCanvas`.
+
+## Large maps
+
+A cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2 pixels, so that a picture has at most 4 million pixels and no side over 16,384, which every browser can draw; `pixelsPerCell` says how many a cell has. Below 24 the water stands still. From about a million cells, or 8,000 along one side, even 2 pixels are more than these limits.
+
+## Limits
+
+- Pass recipes and names from elsewhere through `readTileRecipe` or `readTerrainTile` first. `hexScene` throws for a map that does not hold together, but does not check recipes.
+- `moveWater` takes exactly `WATER_CANVASES` canvases.
+- What `hexScene` returns is only for the other functions; its fields may change.
+- Until 1.0 a minor version may change the format; the [changelog](CHANGELOG.md) says so.
+
+## Work on it
+
+```sh
+npm install
+npm test
+npm run lint
+npm run pictures
+```
+
+`npm run pictures` draws the pictures of this page anew. The code on this page is taken from [`examples/`](examples), which the tests run. The scripts need Node 22.18 or later.
+
+## Licence
+
+[MIT](LICENSE)

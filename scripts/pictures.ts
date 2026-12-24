@@ -1,0 +1,135 @@
+// Draws the pictures of the READMEs into docs/, with the built package: `npm run pictures`.
+import { BUILTIN_TILE_IDS, SHADES, TILE_PARAMS, TILE_PIECES, TILE_SET_IDS, UNSEEN, drawnCentre, type BuiltinTileId, type HexMap, type KindTile, type TileKind, type TileSetId } from 'pixel-hexmap';
+import { drawSprite, hexScene, paintMap, recipeOf, rgbOf } from 'pixel-hexmap/draw';
+import { vineyard } from '../examples/looks.ts';
+import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
+import { scene as paperScene } from '../examples/style.ts';
+import { LETTER_HEIGHT, Sheet } from './sheet.ts';
+
+const picture = (map: HexMap) => paintMap(hexScene(map));
+
+/** The island in slanted slices, each in another style. */
+function hero(): void {
+  const slices: readonly TileSetId[] = ['medieval', 'xianxia', 'gothic', 'cyberpunk'];
+  const pictures = slices.map(set => picture({ ...ISLAND, set }));
+  const { width, height } = pictures[0];
+  const sheet = new Sheet(width, height);
+  const slant = 0.3;
+  const sliceOf = (x: number, y: number) => Math.min(slices.length - 1, Math.max(0, Math.floor((x + (y - height / 2) * slant) / width * slices.length)));
+  pictures.forEach((slice, i) => sheet.lay(slice, 0, 0, 1, (x, y) => sliceOf(x, y) === i && sliceOf(x + 2, y) === i));
+  sheet.save('docs/hero.png');
+}
+
+/** `items` in rows of `across`, each drawn by `draw` in the box of its own and named under it. */
+function gallery<T>(file: string, items: readonly T[], across: number, { width, height }: { readonly width: number; readonly height: number }, lines: (item: T) => readonly string[], draw: (sheet: Sheet, item: T, left: number, top: number) => void): void {
+  const [gap, lineHeight] = [12, LETTER_HEIGHT * 2 + 6];
+  const label = Math.max(...items.map(item => lines(item).length)) * lineHeight + 4;
+  const sheet = new Sheet(gap + across * (width + gap), gap + Math.ceil(items.length / across) * (height + label + gap));
+  items.forEach((item, i) => {
+    const [left, top] = [gap + i % across * (width + gap), gap + Math.floor(i / across) * (height + label + gap)];
+    draw(sheet, item, left, top);
+    lines(item).forEach((line, row) => sheet.label(line, left + width / 2, top + height + 6 + row * lineHeight));
+  });
+  sheet.save(file);
+}
+
+const PATCH = { cols: 5, rows: 4 };
+const PATCH_SIZE = { width: 132, height: 108 };
+/** The cells of a patch that lie in the kind it shows, by how that runs. */
+const FILLED = ['.###.', '####.', '#####', '.###.'];
+const RUNS: Readonly<Partial<Record<BuiltinTileId, readonly string[]>>> = {
+  road: ['...#.', '...#.', '.###.', '#....'],
+  track: ['...#.', '...#.', '.###.', '#....'],
+  river: ['.#...', '.##..', '...#.', '...##'],
+  wall: ['.###.', '#..#.', '#...#', '#####'],
+  fence: ['.###.', '#..#.', '#...#', '#####'],
+  gate: ['.....', '.....', '##G##', '.....'],
+  structure: ['.....', '.##..', '.###.', '.....'],
+  square: ['.....', '.##..', '.###.', '.....'],
+};
+
+/** A patch of grass with `kind` in it. */
+function patch(kind: TileKind, look: Omit<KindTile, 'kind'> = {}, rows: readonly string[] = RUNS[kind as BuiltinTileId] ?? FILLED, map: Partial<HexMap> = {}): HexMap {
+  return { ...PATCH, cells: [...rows.join('')].map(letter => '.#G'.indexOf(letter)), looks: ['grass', kind === 'gate' ? 'wall' : { kind, ...look }, 'gate'], ...map };
+}
+
+function looks(): void {
+  gallery('docs/looks.png', BUILTIN_TILE_IDS, 6, PATCH_SIZE, kind => [kind], (sheet, kind, left, top) => {
+    const isVillage = ['garden', 'square', 'fence', 'graveyard'].includes(kind);
+    sheet.lay(picture(patch(kind, {}, undefined, isVillage ? { scale: 'village' } : {})), left, top);
+  });
+}
+
+/** A corner of land with something of everything that differs most between the styles. */
+const CORNER = lettered([
+  '^^^ff...~~~~',
+  '^^^ff...b~~~',
+  '^^hhr.T..b~~',
+  'hh..r.TT.b~~',
+  '"=====CT.b~~',
+  '"".r.TT.b~~~',
+  '""..r.T.b~~~',
+  '"..fr...b~~~',
+]);
+
+function styles(): void {
+  const { width, height } = picture(CORNER);
+  gallery('docs/styles.png', TILE_SET_IDS, 3, { width, height }, set => [set], (sheet, set, left, top) => sheet.lay(picture({ ...CORNER, set }), left, top));
+}
+
+function pieces(): void {
+  const scale = 3;
+  gallery('docs/pieces.png', TILE_PIECES, 8, { width: 104, height: 66 }, piece => piece.split('_'), (sheet, piece, left, top) => {
+    const [prop] = recipeOf({ height: 1, liquid: false, ground: { base: '#14161c', layers: [] }, props: [{ name: piece, amount: 5, part: piece }] }).props;
+    const { pixels, rim } = drawSprite(prop, rgbOf('#5b8a45'), 24);
+    const fit = Math.min(scale, Math.floor(66 / prop.height));
+    sheet.lay(pixels, left + Math.round((104 - prop.width * fit) / 2) - rim * fit, top + 66 - (prop.height + rim) * fit, fit);
+  });
+}
+
+/** Each setting in all its values, on the kind that shows it best. */
+function settings(): void {
+  const shown = { density: 'forest', size: 'town', layout: 'town', land: 'town', tone: 'forest', edge: 'sea' } as const satisfies Record<keyof typeof TILE_PARAMS, TileKind>;
+  const items = Object.entries(shown).flatMap(([param, kind]) => TILE_PARAMS[param as keyof typeof TILE_PARAMS].map(value => ({ param, kind, value })));
+  gallery('docs/settings.png', items, 6, PATCH_SIZE, ({ param, value }) => [param, value], (sheet, { param, kind, value }, left, top) => {
+    sheet.lay(picture(patch(kind, { [param]: value })), left, top);
+  });
+}
+
+function villages(): void {
+  const { width, height } = picture(VILLAGE);
+  const sheet = new Sheet(width, height);
+  sheet.lay(picture({ ...VILLAGE, scale: 'village' }), 0, 0);
+  sheet.save('docs/village.png');
+}
+
+/** The looks and the style the README writes, twice their size. */
+function own(): void {
+  const vineyards = picture(lettered(['..ff......r...', '.ffVVVV...r...', '..VVVVVV..rr..', '.VVVVV..T..r..', '..VVVV.TTT.rr.', '.........T..r.'], { V: vineyard }));
+  const sheet = new Sheet(vineyards.width * 2, vineyards.height * 2);
+  sheet.lay(vineyards, 0, 0, 2);
+  sheet.save('docs/own-look.png');
+
+  const paper = paintMap(paperScene);
+  const paperSheet = new Sheet(paper.width * 2, paper.height * 2);
+  paperSheet.lay(paper, 0, 0, 2);
+  paperSheet.save('docs/own-style.png');
+}
+
+/** What somebody has seen of the island who looked around the city before going west. */
+function fog(): void {
+  const way = [[27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]].map(([col, row]) => drawnCentre(col, row));
+  const here = way[way.length - 1];
+  const cells = ISLAND.cells.map((look, cell) => {
+    const { x, y } = drawnCentre(cell % ISLAND.cols, Math.floor(cell / ISLAND.cols));
+    const far = (at: { readonly x: number; readonly y: number }) => Math.hypot(at.x - x, at.y - y);
+    const near = Math.min(...way.map(far));
+    return { look: near < 5 ? look : UNSEEN, shade: far(here) < 4 ? SHADES.now : near < 3.4 ? SHADES.faded : SHADES.old };
+  });
+  const seen = picture({ ...ISLAND, cells: cells.map(({ look }) => look), shades: cells.map(({ shade }) => shade) });
+  const sheet = new Sheet(seen.width, seen.height);
+  sheet.lay(seen, 0, 0);
+  sheet.save('docs/fog.png');
+}
+
+for (const draw of [hero, looks, styles, settings, pieces, villages, own, fog]) draw();

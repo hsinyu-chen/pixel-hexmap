@@ -1,0 +1,95 @@
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import { readFileSync } from 'node:fs';
+import { BOX_SHAPES, BUILTIN_TILE_IDS, TILE_LIMITS, TILE_PARAMS, TILE_PATTERNS, TILE_PIECES, TILE_SCALES, TILE_SET_IDS, readTileRecipe } from 'pixel-hexmap';
+import { recipeOf } from 'pixel-hexmap/draw';
+import { describe, expect, it } from 'vitest';
+
+type Json = string | number | boolean | readonly Json[] | { readonly [key: string]: Json };
+type Fields = Readonly<Record<string, Json>>;
+
+const schema = JSON.parse(readFileSync('recipe.schema.json', 'utf8')) as object;
+const validate = new Ajv2020({ strictTypes: false, strictRequired: false }).compile(schema);
+
+const COLOR = '#336699';
+const shapes: readonly Json[] = [
+  { kind: 'rect', x: 1, y: 1, w: 8, h: 8, color: COLOR, glow: true },
+  { kind: 'line', x: 1, y: 1, w: -8, h: 8, color: COLOR, glow: false },
+  { kind: 'peak', x: 1, y: 1, w: 20, h: 18, color: COLOR, top: '#ffffff' },
+  { kind: 'pixels', x: 1, y: 1, rows: ['ab.', ' ba'], palette: { a: COLOR, b: '#000' } },
+];
+const picture = { width: 12, height: 12, shapes };
+/** Recipes that between them have every field. */
+const RECIPES: readonly Fields[] = [
+  {
+    height: 4, liquid: false, ground: { base: '#abc', layers: [{ pattern: 'waves', color: COLOR, size: 4, amount: 4 }] },
+    props: [{ name: 'rock', part: 'rock', color: COLOR, amount: 4 }, { name: 'peak', amount: 4, width: 24, height: 20, grows: true, shapes: shapes.slice(0, 3) }, { shapes }],
+    density: 'dense', size: 'large', layout: 'rows', land: 'around', tone: 'warm', edge: 'straight',
+  },
+  { ground: { base: COLOR }, strip: { width: 4, line: COLOR } },
+  { ground: { base: COLOR }, strip: { width: 2, line: COLOR, wall: { rises: 8, face: COLOR, edge: COLOR, teeth: 3, tower: picture } } },
+  { ground: { base: COLOR }, gate: { across: { ...picture, width: 32 }, down: picture, slanted: picture } },
+];
+
+/** Numbers around the ends of every range, and how long lists are that are just full or one over. */
+const NUMBERS = [-33, -32, -25, -24, -1, 0, 1, 2, 3, 4, 9, 10, 12, 13, 16, 17, 24, 25, 32, 33, 1000];
+const LENGTHS = [1, 3, 4, 6, 7, 12, 13, 24, 25, 32, 33];
+
+/** `value` with each value in it, one at a time, changed: to either side of the ends of any range, to another type, left out, or beside a key that does not exist. */
+function* changed(value: Json): Generator<Json> {
+  yield* ['nothing', true, [], {}, ...NUMBERS].filter(other => JSON.stringify(other) !== JSON.stringify(value));
+  if (typeof value === 'string') yield* LENGTHS.map(length => 'a'.repeat(length));
+  if (Array.isArray(value)) {
+    for (const length of LENGTHS) yield Array<Json>(length).fill(value[0]);
+    for (const [i, item] of value.entries()) for (const other of changed(item)) yield value.map((same, at) => (at === i ? other : same));
+  } else if (typeof value === 'object') {
+    const fields = value as Fields;
+    yield { ...fields, unknown: 1 };
+    yield { ...fields, '.': COLOR };
+    yield { ...fields, '😀': COLOR };
+    for (const count of [12, 13]) yield Object.fromEntries([...'abcdefghijklm'].slice(0, count).map(key => [key, COLOR]));
+    for (const [key, field] of Object.entries(fields)) {
+      yield Object.fromEntries(Object.entries(fields).filter(([other]) => other !== key));
+      for (const other of changed(field)) yield { ...fields, [key]: other };
+    }
+  }
+}
+
+/** What the schema leaves to `readTileRecipe`: a prop with `pixels` that grows, and characters without a colour. */
+const BEYOND_SCHEMA = /cannot be drawn larger|Characters without a colour/;
+
+/** What the schema and `readTileRecipe` do not agree on; empty where they do. */
+function difference(recipe: Json): string[] {
+  const problems = readTileRecipe(recipe).problems.filter(({ message }) => !BEYOND_SCHEMA.test(message));
+  return validate(recipe) === (problems.length === 0) ? [] : [`${JSON.stringify(recipe)}: ${JSON.stringify(problems)} ${JSON.stringify(validate.errors?.[0])}`];
+}
+
+/** Every list of words in `node`, joined. */
+function wordsIn(node: unknown): string[] {
+  if (typeof node !== 'object' || node === null) return [];
+  return Object.entries(node).flatMap(([key, value]) => (key === 'enum' ? [(value as string[]).join()] : wordsIn(value)));
+}
+
+describe('recipe.schema.json', () => {
+  it('has the words of the package', () => {
+    const boxes = BOX_SHAPES.filter(kind => kind !== 'line');
+    expect(wordsIn(schema).sort()).toEqual([...Object.values(TILE_PARAMS), TILE_PATTERNS, TILE_PIECES, boxes, boxes].map(words => words.join()).sort());
+    expect([TILE_LIMITS.side, TILE_LIMITS.gateSide]).toEqual([24, 32]);
+  });
+
+  it('takes every built-in look and the recipes here', () => {
+    const builtIn = TILE_SET_IDS.flatMap(set => TILE_SCALES.flatMap(scale => BUILTIN_TILE_IDS.map(kind => recipeOf(kind, { set, scale }))));
+    for (const recipe of [...builtIn, ...RECIPES]) expect(validate(recipe), JSON.stringify([recipe, validate.errors])).toBe(true);
+  });
+
+  it.each(RECIPES.map((recipe, i) => [i, recipe] as const))('says what `readTileRecipe` says of recipe %i, whatever is changed in it', (_i, recipe) => {
+    const others = [...changed(recipe)];
+    expect(others.length).toBeGreaterThan(100);
+    expect(others.flatMap(difference)).toEqual([]);
+  });
+
+  it('says what `readTileRecipe` says of fields that do not go together', () => {
+    const pairs = RECIPES.flatMap(one => RECIPES.flatMap(other => [{ ...one, ...other }, { ...one, ...other, liquid: true }, { ...one, ...other, props: [] }, { ...one, ...other, props: [{ part: 'rock' }] }]));
+    expect(pairs.flatMap(difference)).toEqual([]);
+    expect(pairs.some(pair => !validate(pair))).toBe(true);
+  });
+});

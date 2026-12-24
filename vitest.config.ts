@@ -1,8 +1,18 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+const source = (file: string) => fileURLToPath(new URL(`src/${file}`, import.meta.url));
+
 export default defineConfig({
+  resolve: {
+    alias: [
+      { find: /^pixel-hexmap$/, replacement: source('index.ts') },
+      { find: 'pixel-hexmap/draw', replacement: source('draw.ts') },
+      { find: 'pixel-hexmap/testing', replacement: source('testing/index.ts') },
+    ],
+  },
   test: {
-    include: ['src/**/*.spec.ts'],
+    include: ['{src,test}/**/*.spec.ts'],
     // Some specs paint dozens of maps, which takes a slow machine many seconds.
     testTimeout: 60_000,
   },

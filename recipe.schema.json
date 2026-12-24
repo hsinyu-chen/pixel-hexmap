@@ -1,0 +1,374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A look of pixel-hexmap",
+  "description": "How a terrain looks. `readTileRecipe` takes a little more: it rounds fractions, and null is as good as nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [ "ground" ],
+  "properties": {
+    "height": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9,
+      "default": 5,
+      "description": "Where two terrains meet, the higher one lies over the lower one."
+    },
+    "liquid": { "type": "boolean", "default": false, "description": "It has a bank and foam where another terrain lies over it, and its `waves` move." },
+    "ground": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "base" ],
+      "properties": {
+        "base": { "$ref": "#/$defs/color" },
+        "layers": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/layer" }, "description": "Patterns over the base, the last one on top." }
+      }
+    },
+    "props": {
+      "type": "array",
+      "maxItems": 3,
+      "items": { "oneOf": [ { "$ref": "#/$defs/piece" }, { "$ref": "#/$defs/prop" } ] },
+      "description": "What stands on it. Nothing does on a wall and in a gate."
+    },
+    "strip": { "$ref": "#/$defs/strip", "description": "It runs through its cells as a strip, as roads and walls do. Not for a liquid." },
+    "gate": { "$ref": "#/$defs/gate", "description": "What stands in the middle of each cell of a gate. Not for a liquid or a strip." },
+    "density": { "enum": [ "sparse", "normal", "dense" ] },
+    "size": { "enum": [ "small", "normal", "large" ] },
+    "layout": { "enum": [ "scattered", "rows", "each" ] },
+    "land": { "enum": [ "around", "own" ] },
+    "tone": { "enum": [ "normal", "dark", "pale", "warm", "cold" ] },
+    "edge": { "enum": [ "normal", "straight" ] }
+  },
+  "allOf": [
+    {
+      "if": { "required": [ "liquid" ], "properties": { "liquid": { "const": true } } },
+      "then": { "properties": { "strip": false, "gate": false } }
+    },
+    { "if": { "required": [ "strip" ] }, "then": { "properties": { "gate": false } } },
+    {
+      "if": { "anyOf": [ { "required": [ "gate" ] }, { "required": [ "strip" ], "properties": { "strip": { "required": [ "wall" ] } } } ] },
+      "then": { "properties": { "props": { "maxItems": 0 } } }
+    }
+  ],
+  "$defs": {
+    "color": { "type": "string", "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "pattern", "color" ],
+      "properties": {
+        "pattern": { "enum": [ "grains", "blotches", "waves", "cracks", "bricks", "plates", "stripes", "dots" ] },
+        "color": { "$ref": "#/$defs/color" },
+        "size": { "type": "integer", "minimum": 1, "maximum": 16, "default": 5, "description": "From fine to coarse." },
+        "amount": { "type": "integer", "minimum": 1, "maximum": 9, "default": 4, "description": "From sparse to dense." }
+      }
+    },
+    "piece": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "part" ],
+      "properties": {
+        "part": {
+          "enum": [
+            "tree",
+            "pine",
+            "blossom_tree",
+            "bare_tree",
+            "twisted_tree",
+            "fallen_trunk",
+            "bamboo",
+            "bush",
+            "tuft",
+            "reeds",
+            "flowers",
+            "crops",
+            "cactus",
+            "lotus",
+            "mushrooms",
+            "umbrella_tree",
+            "bulb_tree",
+            "spore_pod",
+            "rock",
+            "boulder",
+            "standing_rock",
+            "drifting_rock",
+            "crater",
+            "crystals",
+            "leaning_crystals",
+            "skull",
+            "horned_skull",
+            "standing_stones",
+            "broken_column",
+            "broken_wall",
+            "rubble",
+            "graves",
+            "lantern",
+            "house",
+            "tower",
+            "hut",
+            "dome",
+            "barrel",
+            "jars",
+            "burning_drum",
+            "gear",
+            "pipes",
+            "tanks",
+            "console",
+            "hatch",
+            "scrap",
+            "reactor"
+          ],
+          "description": "The name of a ready-made picture."
+        },
+        "color": { "$ref": "#/$defs/color", "description": "The colour of its body; as it is drawn without one." },
+        "amount": { "type": "integer", "minimum": 1, "maximum": 9, "default": 5, "description": "From one in many cells to several in each." },
+        "name": { "description": "For whoever reads the look." }
+      },
+      "description": "A prop that is a ready-made picture."
+    },
+    "prop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "shapes" ],
+      "properties": {
+        "name": { "description": "For whoever reads the look." },
+        "amount": { "type": "integer", "minimum": 1, "maximum": 9, "default": 5, "description": "From one in many cells to several in each." },
+        "width": { "type": "integer", "minimum": 3, "maximum": 24, "default": 24, "description": "The width of its canvas in pixels; a cell is 24." },
+        "height": { "type": "integer", "minimum": 3, "maximum": 24, "default": 24 },
+        "grows": {
+          "type": "boolean",
+          "default": false,
+          "description": "It stands thicker and larger the further inside the terrain, as mountains do. Not with `pixels`."
+        },
+        "shapes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/shape24" },
+          "description": "Drawn one over the other, the first at the bottom."
+        }
+      },
+      "description": "A prop drawn of shapes."
+    },
+    "strip": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "width": { "type": "integer", "minimum": 3, "maximum": 9, "default": 6, "description": "In tenths of a cell; from 1 with a `wall`." },
+            "line": { "$ref": "#/$defs/color", "description": "The broken line along its middle; with a `wall` a whole one along its front." }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "wall" ],
+          "properties": {
+            "width": { "type": "integer", "minimum": 1, "maximum": 9, "default": 6 },
+            "line": { "$ref": "#/$defs/color", "description": "The broken line along its middle; with a `wall` a whole one along its front." },
+            "wall": { "$ref": "#/$defs/wall" }
+          }
+        }
+      ]
+    },
+    "wall": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rises": { "type": "integer", "minimum": 3, "maximum": 12, "default": 8, "description": "How high it stands, in pixels." },
+        "face": { "$ref": "#/$defs/color", "description": "Its front." },
+        "edge": { "$ref": "#/$defs/color", "description": "The edges of its top." },
+        "teeth": { "type": "integer", "minimum": 0, "maximum": 9, "default": 0, "description": "How many battlements a cell has." },
+        "tower": { "$ref": "#/$defs/picture24", "description": "What stands at its ends, corners and gates." }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "across" ],
+      "properties": {
+        "across": { "$ref": "#/$defs/picture32", "description": "Where the wall runs across the map." },
+        "down": { "$ref": "#/$defs/picture32", "description": "Where it runs down the map." },
+        "slanted": { "$ref": "#/$defs/picture32", "description": "Where it runs from the lower left to the upper right; mirrored for the other way." }
+      }
+    },
+    "picture24": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "shapes" ],
+      "properties": {
+        "width": { "type": "integer", "minimum": 3, "maximum": 24, "default": 24, "description": "The width of its canvas in pixels; a cell is 24." },
+        "height": { "type": "integer", "minimum": 3, "maximum": 24, "default": 24 },
+        "shapes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/shape24" },
+          "description": "Drawn one over the other, the first at the bottom."
+        }
+      }
+    },
+    "picture32": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "shapes" ],
+      "properties": {
+        "width": { "type": "integer", "minimum": 3, "maximum": 32, "default": 24, "description": "The width of its canvas in pixels; a cell is 24." },
+        "height": { "type": "integer", "minimum": 3, "maximum": 32, "default": 24 },
+        "shapes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/shape32" },
+          "description": "Drawn one over the other, the first at the bottom."
+        }
+      }
+    },
+    "shape24": {
+      "type": "object",
+      "required": [ "kind" ],
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "kind", "color" ],
+          "properties": {
+            "kind": { "enum": [ "rect", "ellipse", "dome", "triangle", "triangle_down", "diamond" ] },
+            "x": { "type": "integer", "minimum": -24, "maximum": 24, "default": 0, "description": "From the left of the canvas." },
+            "y": { "type": "integer", "minimum": -24, "maximum": 24, "default": 0, "description": "From its top." },
+            "w": { "type": "integer", "minimum": 1, "maximum": 24, "default": 1 },
+            "h": { "type": "integer", "minimum": 1, "maximum": 24, "default": 1 },
+            "color": { "$ref": "#/$defs/color" },
+            "glow": { "type": "boolean", "default": false, "description": "Unshaded, with a little light around it." }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "kind", "color" ],
+          "properties": {
+            "kind": { "const": "line" },
+            "x": { "type": "integer", "minimum": -24, "maximum": 24, "default": 0 },
+            "y": { "type": "integer", "minimum": -24, "maximum": 24, "default": 0 },
+            "w": { "type": "integer", "minimum": -24, "maximum": 24, "default": 1, "description": "How far its end is to the right of its start." },
+            "h": { "type": "integer", "minimum": -24, "maximum": 24, "default": 1, "description": "How far its end is below its start." },
+            "color": { "$ref": "#/$defs/color" },
+            "glow": { "type": "boolean", "default": false }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "kind", "color" ],
+          "properties": {
+            "kind": { "const": "peak" },
+            "x": { "type": "integer", "minimum": -24, "maximum": 24, "default": 0 },
+            "y": { "type": "integer", "minimum": -24, "maximum": 24, "default": 0 },
+            "w": { "type": "integer", "minimum": 1, "maximum": 24, "default": 1 },
+            "h": { "type": "integer", "minimum": 1, "maximum": 24, "default": 1 },
+            "color": { "$ref": "#/$defs/color" },
+            "top": { "$ref": "#/$defs/color", "description": "What covers its tip, snow for one." }
+          },
+          "description": "A mountain with its foot along the bottom of the box."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "kind", "rows", "palette" ],
+          "properties": {
+            "kind": { "const": "pixels" },
+            "x": { "type": "integer", "minimum": -24, "maximum": 24, "default": 0 },
+            "y": { "type": "integer", "minimum": -24, "maximum": 24, "default": 0 },
+            "rows": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 24,
+              "items": { "type": "string", "maxLength": 24 },
+              "description": "A character for each pixel; `.` and a space draw nothing."
+            },
+            "palette": {
+              "type": "object",
+              "maxProperties": 12,
+              "propertyNames": { "type": "string", "pattern": "^[!-\\-/-\\uD7FF\\uE000-\\uFFFF]$" },
+              "additionalProperties": { "$ref": "#/$defs/color" },
+              "description": "The colour of each character."
+            }
+          }
+        }
+      ]
+    },
+    "shape32": {
+      "type": "object",
+      "required": [ "kind" ],
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "kind", "color" ],
+          "properties": {
+            "kind": { "enum": [ "rect", "ellipse", "dome", "triangle", "triangle_down", "diamond" ] },
+            "x": { "type": "integer", "minimum": -32, "maximum": 32, "default": 0, "description": "From the left of the canvas." },
+            "y": { "type": "integer", "minimum": -32, "maximum": 32, "default": 0, "description": "From its top." },
+            "w": { "type": "integer", "minimum": 1, "maximum": 32, "default": 1 },
+            "h": { "type": "integer", "minimum": 1, "maximum": 32, "default": 1 },
+            "color": { "$ref": "#/$defs/color" },
+            "glow": { "type": "boolean", "default": false, "description": "Unshaded, with a little light around it." }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "kind", "color" ],
+          "properties": {
+            "kind": { "const": "line" },
+            "x": { "type": "integer", "minimum": -32, "maximum": 32, "default": 0 },
+            "y": { "type": "integer", "minimum": -32, "maximum": 32, "default": 0 },
+            "w": { "type": "integer", "minimum": -32, "maximum": 32, "default": 1, "description": "How far its end is to the right of its start." },
+            "h": { "type": "integer", "minimum": -32, "maximum": 32, "default": 1, "description": "How far its end is below its start." },
+            "color": { "$ref": "#/$defs/color" },
+            "glow": { "type": "boolean", "default": false }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "kind", "color" ],
+          "properties": {
+            "kind": { "const": "peak" },
+            "x": { "type": "integer", "minimum": -32, "maximum": 32, "default": 0 },
+            "y": { "type": "integer", "minimum": -32, "maximum": 32, "default": 0 },
+            "w": { "type": "integer", "minimum": 1, "maximum": 32, "default": 1 },
+            "h": { "type": "integer", "minimum": 1, "maximum": 32, "default": 1 },
+            "color": { "$ref": "#/$defs/color" },
+            "top": { "$ref": "#/$defs/color", "description": "What covers its tip, snow for one." }
+          },
+          "description": "A mountain with its foot along the bottom of the box."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "kind", "rows", "palette" ],
+          "properties": {
+            "kind": { "const": "pixels" },
+            "x": { "type": "integer", "minimum": -32, "maximum": 32, "default": 0 },
+            "y": { "type": "integer", "minimum": -32, "maximum": 32, "default": 0 },
+            "rows": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 32,
+              "items": { "type": "string", "maxLength": 32 },
+              "description": "A character for each pixel; `.` and a space draw nothing."
+            },
+            "palette": {
+              "type": "object",
+              "maxProperties": 12,
+              "propertyNames": { "type": "string", "pattern": "^[!-\\-/-\\uD7FF\\uE000-\\uFFFF]$" },
+              "additionalProperties": { "$ref": "#/$defs/color" },
+              "description": "The colour of each character."
+            }
+          }
+        }
+      ]
+    }
+  }
+}

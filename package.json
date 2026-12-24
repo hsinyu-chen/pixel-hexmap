@@ -21,10 +21,12 @@
     ".": "./dist/index.js",
     "./draw": "./dist/draw.js",
     "./testing": "./dist/testing/index.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./recipe.schema.json": "./recipe.schema.json"
   },
   "files": [
     "dist",
+    "recipe.schema.json",
     "CHANGELOG.md"
   ],
   "engines": {
@@ -35,7 +37,9 @@
     "prepare": "npm run build",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "pictures": "npm run build && node scripts/pictures.ts",
+    "try-install": "node scripts/try-install.ts"
   },
   "peerDependencies": {
     "vitest": ">=4"
@@ -47,8 +51,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@types/pngjs": "^6.0.5",
+    "ajv": "^8.20.0",
     "eslint": "^10.17.0",
     "happy-dom": "^21.0.4",
+    "pngjs": "^7.0.0",
     "typescript": "~5.9",
     "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"

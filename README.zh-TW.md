@@ -1,0 +1,378 @@
+# pixel-hexmap
+
+[English](README.md) | 繁體中文
+
+<img src="docs/hero.png" width="876" alt="一座有山、河、城牆與港口的島,切成四片:中世紀、仙俠、哥德、賽博龐克。">
+
+給它一張六角格地圖,每格是一種地形,它就畫成像素風的圖:相鄰的地形自然混在一起,山連成山脈,路、河、城牆一格接一格連成線,有房子、會動的水,還有霧。不需要圖檔,也沒有相依套件,瀏覽器和 Node 都能用。
+
+- 26 種地形、12 種風格,每種地形最多六項設定;可以畫一個地區,也可以畫一座村子。
+- 自己的圖樣和整套風格都是一份資料,有 47 個現成的小圖可以拿來組。
+- 同一張地圖每次畫出來都一樣。
+
+## 安裝
+
+```sh
+npm install github:<owner>/pixel-hexmap
+```
+
+安裝時會自動編譯。npm 12 預設不從 git 安裝,要加上 `--allow-git=root`。pnpm 會要你允許它編譯,並告訴你怎麼做。
+
+套件是附型別的 ESM,適用目前的各家瀏覽器與 Node 22 以上。
+
+| 匯入 | 內容 |
+|---|---|
+| `pixel-hexmap` | 所有的名稱、圖樣的讀取與檢查、六角格的位置。很小,只讀寫地圖的地方用這個。 |
+| `pixel-hexmap/draw` | 負責畫圖,包含內建圖樣。 |
+| `pixel-hexmap/testing` | 幫忙測試會畫地圖的頁面,需要 `vitest`。 |
+
+## 在瀏覽器畫一張地圖
+
+`cells` 從左上角起一列一列往下,每格一個數字:它用 `looks` 裡的第幾個圖樣。列從 0 算起,第 1、3、5…列的六角格往右半格。`gridLines: true` 會畫出格子的框線。
+
+<!-- examples/browser.ts#map -->
+```ts
+import { HexCanvas, hexScene } from 'pixel-hexmap/draw';
+
+const rows = [
+  '000000000000',
+  '000112211100',
+  '001223344210',
+  '012234444210',
+  '012552772210',
+  '001256666210',
+  '000122221100',
+  '000000000000',
+];
+
+const canvas = document.createElement('canvas');
+canvas.style.imageRendering = 'pixelated';
+document.body.append(canvas);
+
+await new HexCanvas(canvas).show(hexScene({
+  cols: rows[0].length,
+  rows: rows.length,
+  cells: [...rows.join('')].map(Number),
+  looks: ['sea', 'beach', 'grass', 'forest', 'mountain', 'town', 'road', 'hills'],
+}));
+```
+
+## 在 Node 畫一張地圖
+
+`paintMap` 回傳 RGBA 像素,交給任何能寫圖檔的函式庫都行;這裡用 [pngjs](https://www.npmjs.com/package/pngjs)。
+
+<!-- examples/node.ts#map -->
+```ts
+import { writeFileSync } from 'node:fs';
+import { hexScene, paintMap } from 'pixel-hexmap/draw';
+import { PNG } from 'pngjs';
+
+const rows = [
+  '0000000000',
+  '0001221000',
+  '0012332100',
+  '0122332210',
+  '0012442100',
+  '0001221000',
+  '0000000000',
+];
+
+const { width, height, data } = paintMap(hexScene({
+  cols: rows[0].length,
+  rows: rows.length,
+  cells: [...rows.join('')].map(Number),
+  looks: ['sea', 'beach', 'grass', 'forest', 'town'],
+  set: 'eastern',
+}));
+
+const png = new PNG({ width, height });
+png.data.set(data);
+writeFileSync('map.png', PNG.sync.write(png));
+```
+
+## 地形
+
+<img src="docs/looks.png" width="876" alt="26 種地形各一張樣本,附名稱。">
+
+`road`、`track`、`river`、`wall`、`fence` 會一格接一格連起來;路經過水面就成了橋。`gate` 放在兩格城牆之間。`town` 與 `structure` 站在周圍的土地上。`garden`、`square`、`fence`、`graveyard` 是給[村子](#畫一座村子)用的,圖上畫的就是村子裡的樣子;在其他地圖會分別畫成 `farmland`、`town`、`wall`、`ruins`。`plain` 或 `null` 是單一顏色,依它在 `looks` 的順序從十二色裡配一色。
+
+## 風格
+
+<img src="docs/styles.png" width="948" alt="同一段海岸用 12 種風格各畫一次,附名稱。">
+
+整張地圖的風格由 `set` 決定:`hexScene({ …, set: 'gothic' })`。
+
+## 畫一座村子
+
+寫 `scale: 'village'` 時,一格是一棟房子,而不是城鎮的一部分。`medieval` 有專為這種比例畫的圖樣;其他風格的房子和一般地圖相同,庭園、廣場、籬笆、墓地則借用中世紀的。
+
+<img src="docs/village.png" width="588" alt="海邊的村子:帶庭園的房子圍著廣場與城樓,有田地、小徑與圍起來的墓地。">
+
+## 設定
+
+圖樣可以是一個名稱、名稱加設定,或自己的一份配方。
+
+<!-- examples/looks.ts#use -->
+```ts
+const scene = hexScene({
+  cols: 3,
+  rows: 2,
+  cells: [0, 1, 1, 2, 1, 3],
+  looks: [
+    'forest',                                            // a name
+    vineyard,                                            // a recipe
+    { kind: 'town', density: 'dense', size: 'large' },   // a name with settings
+    { kind: 'forest', set: 'gothic' },                   // a name in a style of its own
+  ],
+});
+```
+
+<img src="docs/settings.png" width="876" alt="每項設定的每個值各畫一張小地圖。">
+
+| 設定 | 值 | 改變什麼 |
+|---|---|---|
+| `density` | `sparse` `normal` `dense` | 上面的東西有多少 |
+| `size` | `small` `normal` `large` | 東西有多大 |
+| `layout` | `scattered` `rows` `each` | 隨意散布、排成列,或一格一個 |
+| `land` | `around` `own` | 站在周圍的土地上,或自己的地面上 |
+| `tone` | `normal` `dark` `pale` `warm` `cold` | 全部的顏色 |
+| `edge` | `normal` `straight` | 邊界自然彎曲或筆直 |
+
+不是每項設定對每種圖樣都有差別;`usefulParams(recipeOf('town'))` 會列出有差別的。
+
+## 自己的圖樣
+
+圖樣是一份配方:有花紋的地面,加上最多三種站在上面的東西。東西可以是現成的小圖,顏色隨你換,也可以用形狀或像素自己畫。
+
+<!-- examples/looks.ts#recipe -->
+```ts
+import { readTileRecipe } from 'pixel-hexmap';
+
+const { recipe: vineyard, problems } = readTileRecipe({
+  height: 4,
+  ground: {
+    base: '#9a8a55',
+    layers: [
+      { pattern: 'stripes', color: '#7d7043', size: 5, amount: 4 },
+      { pattern: 'grains', color: '#b3a46c', size: 1, amount: 2 },
+    ],
+  },
+  layout: 'rows',
+  props: [
+    { part: 'bush', color: '#7a3b78', amount: 8 },
+    {
+      name: 'windmill',
+      amount: 2,
+      width: 11,
+      height: 14,
+      shapes: [{
+        kind: 'pixels',
+        rows: [
+          'l.......l..',
+          '.l.....l...',
+          '..l.o.l....',
+          '...lol.....',
+          '..orlro....',
+          '..olrlo....',
+          '.ol...lo...',
+          '.lwwwvwl...',
+          'l.owwvo.l..',
+          '..owwvo....',
+          '.owwwvvo...',
+          '.owwkvvo...',
+          '.owwkvvo...',
+          '.ooooooo...',
+        ],
+        palette: { o: '#3a2a22', r: '#b4472f', w: '#e9dcc0', v: '#c4b290', k: '#6b4426', l: '#fff6de' },
+      }],
+    },
+  ],
+});
+for (const { path, message } of problems) console.warn(path.join('.'), message);
+```
+
+<img src="docs/own-look.png" width="696" alt="一排排紫色灌木,中間有三座風車,旁邊是森林與小鎮。">
+
+`readTileRecipe` 什麼都收,包括別人寫的檔案。讀不懂的部分略過,超出範圍的數字拉回範圍內,並在 `problems` 說明;沒寫的用預設值。只有連地面都沒有時,配方才會是 `null`。
+
+| 欄位 | |
+|---|---|
+| `ground.base` | 地面的顏色,`#rrggbb` |
+| `ground.layers` | 疊在上面的花紋,最多 6 層:`pattern`(`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`)、`color`、`size` 1–16、`amount` 1–9 |
+| `height` | 0–9;兩種地形相接時,高的蓋在低的上面 |
+| `liquid` | 和陸地相接處有岸與泡沫;它的 `waves` 會動 |
+| `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels` |
+| `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成、`line`,要立起來成為牆就寫 `wall` |
+| `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted` |
+
+上面那幾項設定也可以寫進配方。[`recipe.schema.json`](recipe.schema.json) 用 JSON Schema 列出每個欄位與範圍,可以給編輯器或語言模型用。
+
+<img src="docs/pieces.png" width="940" alt="47 個現成的小圖,附名稱。">
+
+## 自己的風格
+
+一套風格就是每種地形各一份配方。沒寫到的地形照 `medieval` 畫。
+
+<!-- examples/style.ts#style -->
+```ts
+import { readTileRecipe, type OwnTileSet, type WrittenRecipe } from 'pixel-hexmap';
+import { hexScene } from 'pixel-hexmap/draw';
+
+function recipe(written: object): WrittenRecipe {
+  const { recipe, problems } = readTileRecipe(written);
+  if (!recipe || problems.length > 0) throw new Error(JSON.stringify(problems));
+  return recipe;
+}
+
+const [paper, ink, faded, red] = ['#e6d3a8', '#5b4028', '#c9ae7c', '#a8432e'];
+const grain = { pattern: 'grains', color: '#dbc594', size: 1, amount: 3 };
+
+const parchment: OwnTileSet = {
+  sea: recipe({ height: 0, liquid: true, ground: { base: '#c3b489', layers: [{ pattern: 'waves', color: '#8f7d55', size: 9, amount: 4 }] } }),
+  grass: recipe({ height: 3, ground: { base: paper, layers: [grain] }, props: [{ part: 'tuft', color: faded, amount: 2 }] }),
+  beach: recipe({ height: 2, ground: { base: '#efe0ba', layers: [grain] } }),
+  forest: recipe({ height: 4, ground: { base: '#dcc695', layers: [grain] }, props: [{ part: 'tree', color: '#8a7546', amount: 8 }] }),
+  hills: recipe({ height: 5, ground: { base: '#dfca9b', layers: [{ pattern: 'waves', color: faded, size: 12, amount: 4 }] } }),
+  mountain: recipe({
+    height: 8,
+    ground: { base: '#cfb888', layers: [grain] },
+    props: [{ name: 'peak', amount: 6, width: 24, height: 20, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 20, color: '#a98d5f', top: '#f5e9cb' }] }],
+  }),
+  road: recipe({ height: 3, ground: { base: '#b08d58' }, strip: { width: 3, line: ink } }),
+  town: recipe({ height: 3, land: 'around', ground: { base: paper }, props: [{ part: 'house', color: red, amount: 7 }] }),
+};
+
+const drawnOnPaper = (map: Parameters<typeof hexScene>[0]) => hexScene({ ...map, set: parchment });
+```
+
+<img src="docs/own-style.png" width="792" alt="畫成羊皮紙舊地圖的島,褐色調,紅屋頂。">
+
+## 霧
+
+格子不寫圖樣而寫 `UNSEEN`,就是霧,圖上看不出那裡有什麼。`shades` 讓一段時間以前看過的地方變暗。`keepClear` 讓格子的中間空著,留給你自己畫的標記。這裡的 `map` 是你自己的地圖,`cells` 要是一般的陣列;`daysSince` 記著每個看過的格子是幾天前看的。
+
+<!-- examples/fog.ts#fog -->
+```ts
+import { SHADES, UNSEEN } from 'pixel-hexmap';
+import { hexScene } from 'pixel-hexmap/draw';
+
+const shadeOf = (days: number) => (days < 1 ? SHADES.now : days < 14 ? SHADES.faded : SHADES.old);
+
+const scene = hexScene({
+  ...map,
+  cells: map.cells.map((look, cell) => (daysSince.has(cell) ? look : UNSEEN)),
+  shades: map.cells.map((_, cell) => shadeOf(daysSince.get(cell) ?? 0)),
+  keepClear: [here],
+});
+```
+
+<img src="docs/fog.png" width="876" alt="島的一部分在霧裡:有人站著的附近是亮的,走過的地方比較暗。">
+
+## 會動的水
+
+`HexCanvas` 會告訴你圖上哪個範圍有會動的水。`moveWater` 接著畫出後面幾個影格,一張 canvas 一個,再用幾行 CSS 輪流顯示。
+
+<!-- examples/moving-water.ts#water -->
+```ts
+import { HexCanvas, WATER_CANVASES, hexScene } from 'pixel-hexmap/draw';
+
+const frame = document.createElement('div');
+frame.className = 'hexmap';
+const canvas = document.createElement('canvas');
+frame.append(canvas);
+document.body.append(frame);
+
+const waves = Array.from({ length: WATER_CANVASES }, (_, i) => {
+  const wave = document.createElement('canvas');
+  wave.className = `wave wave-${i + 1}`;
+  return wave;
+});
+
+const painter = new HexCanvas(canvas, async box => {
+  for (const wave of waves) wave.remove();
+  if (!box) return;
+  for (const { style } of waves) [style.left, style.top] = [`${box.left}px`, `${box.top}px`];
+  if (await painter.moveWater(waves)) frame.append(...waves);
+});
+await painter.show(hexScene(map));
+```
+
+<!-- examples/moving-water.css -->
+```css
+.hexmap {
+  position: relative;
+  width: max-content;
+}
+
+.hexmap canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.hexmap .wave {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  animation: 1.8s steps(1) infinite;
+}
+
+.hexmap .wave-1 { animation-name: wave-1; }
+.hexmap .wave-2 { animation-name: wave-2; }
+.hexmap .wave-3 { animation-name: wave-3; }
+
+@keyframes wave-1 { 25% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes wave-2 { 50% { opacity: 1; } 75% { opacity: 0; } }
+@keyframes wave-3 { 75% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hexmap .wave { display: none; }
+}
+```
+
+圖不照原尺寸顯示時,水的位置與大小改用圖的百分比。
+
+## 點選與修改
+
+`drawnCellAt` 告訴你一個點在哪一格。改了地圖之後,用新的場景再呼叫一次 `show`:它會找出不同的地方,只重畫那裡,而且分段畫,頁面不會卡住。新的 `show` 會停下前一次。這段接在上面的例子後面。
+
+<!-- examples/moving-water.ts#click -->
+```ts
+import { drawnCellAt, sheetSpan } from 'pixel-hexmap';
+
+const cells = [...map.cells];
+canvas.addEventListener('click', ({ offsetX, offsetY }) => {
+  const { width, height } = sheetSpan(map);
+  const cell = drawnCellAt(map, { x: offsetX / canvas.clientWidth * width, y: offsetY / canvas.clientHeight * height });
+  if (cell === null) return;
+  cells[cell] = map.looks.indexOf('forest');
+  void painter.show(hexScene({ ...map, cells }));
+});
+```
+
+`stop()` 停下所有的繪圖,例如 canvas 要從頁面拿掉的時候。之後要再顯示同一張地圖,就建一個新的 `HexCanvas`。
+
+## 大地圖
+
+一格寬 24 像素。地圖太大時格子會縮小,最小 2 像素,讓一張圖不超過 400 萬像素、單邊不超過 16,384 像素,這是各家瀏覽器都畫得出來的大小;`pixelsPerCell` 會告訴你一格是幾像素。小於 24 時水不會動。大約從一百萬格、或單邊八千格起,就算每格 2 像素也會超過上限。
+
+## 限制
+
+- 外面來的配方與名稱先用 `readTileRecipe` 或 `readTerrainTile` 讀過。地圖本身有問題時 `hexScene` 會丟出錯誤,但它不檢查配方。
+- `moveWater` 要剛好 `WATER_CANVASES` 張 canvas。
+- `hexScene` 回傳的東西只給其他函式用,裡面的欄位可能會變。
+- 1.0 以前,次版本更新可能會改格式,[更新紀錄](CHANGELOG.md)會寫明。
+
+## 開發
+
+```sh
+npm install
+npm test
+npm run lint
+npm run pictures
+```
+
+`npm run pictures` 重畫這一頁的圖。這一頁的程式碼取自 [`examples/`](examples),測試會執行它們。這些指令稿需要 Node 22.18 以上。
+
+## 授權
+
+[MIT](LICENSE)

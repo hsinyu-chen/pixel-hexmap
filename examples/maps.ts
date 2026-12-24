@@ -1,0 +1,58 @@
+import { BUILTIN_TILE_IDS, type BuiltinTileId, type HexMap, type WrittenRecipe } from 'pixel-hexmap';
+
+/** The kind of terrain each letter of a map drawn with letters stands for. */
+export const LETTERS: Readonly<Record<string, BuiltinTileId>> = {
+  '~': 'sea', l: 'lake', r: 'river', b: 'beach', '.': 'grass', '"': 'farmland', o: 'garden', f: 'forest', h: 'hills', '^': 'mountain', '*': 'snow', s: 'swamp',
+  d: 'desert', x: 'barren', '=': 'road', '-': 'track', q: 'square', T: 'town', C: 'structure', '#': 'wall', G: 'gate', '|': 'fence', g: 'graveyard', I: 'industry', R: 'ruins',
+  ' ': 'void',
+};
+
+/** The map whose rows are `rows`, a letter a cell, with a look for every kind of terrain and those of `own`, by letters of their own. */
+export function lettered(rows: readonly string[], own: Readonly<Record<string, WrittenRecipe | null>> = {}): HexMap & { readonly cells: readonly number[] } {
+  const ownLetters = Object.keys(own);
+  const lookOf = (letter: string) => (letter in own ? BUILTIN_TILE_IDS.length + ownLetters.indexOf(letter) : BUILTIN_TILE_IDS.indexOf(LETTERS[letter]));
+  return { cols: rows[0].length, rows: rows.length, looks: [...BUILTIN_TILE_IDS, ...Object.values(own)], cells: [...rows.join('')].map(lookOf) };
+}
+
+export const ISLAND = lettered([
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+  '~~~~~~~~~~~***~~~~~~~~~~~bbb~~~~~~~~',
+  '~~~~~~~~~*******~~~~~~~bb.fbbb~~~~~~',
+  '~~~~~~***^^^^****~~~~~b..ffff.bb~~~~',
+  '~~~~b***^^^^^^^^*fffbb..fffRff.bb~~~',
+  '~~~b.ff^^^^^^^^^^ffff...ffffff..b~~~',
+  '~~b..fff^^h^^^^hhhff.....fff....b~~~',
+  '~~b.fff.hhhrhhIh.ff..####.......b~~~',
+  '~~bffff..hhr.h-......#TTT#..."""bb~~',
+  '~~~bff...."r..-.....#TTTT#....""..b~',
+  '~~~~b.......r..-====G==CTT#......b~~',
+  '~~~~b......=====....#T=TT#.......b~~',
+  '~~~b..TT====.r.......#=TT#..."".b~~~',
+  '~~~b."TT."..r........#G##...""".b~~~',
+  '~~b.""..lllll.....=====......dddb~~~',
+  '~~bss..lllllll...=.........dddddb~~~',
+  '~~bsss..lllll....=....ff..ddddddb~~~',
+  '~~bb.ss...r......=..ffff..dddxdb~~~~',
+  '~~~bb.....rf...TT=T.fff.bbddddb~~~~~',
+  '~~~~~bb...rffb.TTTTb..bb~~bbbb~~~~~~',
+  '~~~~~~~bbbrbb~~bTTb~~bb~~~~~~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
+]);
+
+/** Where a house is a cell. */
+export const VILLAGE = lettered([
+  '~~bb..ffffff...-......ff',
+  '~~b.."""fff...-....|||.f',
+  '~~bb.""""f..oT.-T..|gg|.',
+  '~~~b.."""...TT-oT.|ggg|.',
+  '~~~~b...T.Too.-.T..|gg|.',
+  '~~~bb..oT..TqqqT...|.|..',
+  '~~~bb...----qqCq--.T....',
+  '~~~b...-T.oTqqq..--T.o..',
+  '~~bb...-..T.T-To...---..',
+  '~~bb---..oT..-T...T..---',
+  '~~b...""".oT.-...T.."""f',
+  '~~bb.""""..T-..o...""""f',
+  '~~~b."""....-.......""ff',
+  '~~~bb..f...-.....f..."ff',
+]);

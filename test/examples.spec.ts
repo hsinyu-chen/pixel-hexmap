@@ -1,0 +1,87 @@
+// @vitest-environment happy-dom
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PNG } from 'pngjs';
+import { SHADES, UNSEEN, drawnCentre } from 'pixel-hexmap';
+import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/draw';
+import { fakeCanvas, firstDifference, joinedPicture, type CanvasPut } from 'pixel-hexmap/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ISLAND } from '../examples/maps.ts';
+
+/** Painting the island takes a slow machine many seconds. */
+const PATIENCE = { timeout: 50_000 };
+
+describe('the examples', () => {
+  let puts: CanvasPut[];
+
+  beforeEach(() => {
+    puts = fakeCanvas();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
+
+  const shownOn = (canvas: HTMLCanvasElement): Pixels => joinedPicture(canvas, puts.filter(put => put.canvas === canvas));
+
+  it('browser: puts a map on a canvas of the page', async () => {
+    await import('../examples/browser.ts');
+    const canvas = document.querySelector('body > canvas') as HTMLCanvasElement;
+    expect([canvas.width, canvas.height]).toEqual([12.5 * 24, 8.5 * 24]);
+    expect(shownOn(canvas).data.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
+  });
+
+  it('node: writes a map to a PNG file', async () => {
+    const before = process.cwd();
+    const folder = mkdtempSync(join(tmpdir(), 'pixel-hexmap-'));
+    process.chdir(folder);
+    try {
+      await import('../examples/node.ts');
+    } finally {
+      process.chdir(before);
+    }
+    const { width, height } = PNG.sync.read(readFileSync(join(folder, 'map.png')));
+    expect([width, height]).toEqual([10.5 * 24, 7.5 * 24]);
+  });
+
+  it('looks: has a recipe without problems and a map with it', async () => {
+    const { problems, scene } = await import('../examples/looks.ts');
+    expect(problems).toEqual([]);
+    expect(paintMap(scene).width).toBe(3.5 * 24);
+  });
+
+  it('style: draws a map in a style of its own', async () => {
+    const { scene } = await import('../examples/style.ts');
+    expect(paintMap(scene).width).toBe(16.5 * 24);
+  });
+
+  it('fog: hides what was not seen', async () => {
+    const { scene } = await import('../examples/fog.ts');
+    expect(scene.terrain.filter(terrain => terrain === UNSEEN)).toHaveLength(13);
+    expect([scene.shade[0], scene.shade[1], scene.shade[7]]).toEqual([SHADES.old, SHADES.faded, SHADES.now]);
+  });
+
+  it('moving water: lays the frames over the map once they are painted, and paints anew what a click changes', async () => {
+    const { canvas, cells, frame, painter, waves } = await import('../examples/moving-water.ts');
+    const areLaid = () => expect([frame.children.length, ...waves.map(({ width }) => width > 0)]).toEqual([1 + WATER_CANVASES, ...waves.map(() => true)]);
+    await vi.waitFor(areLaid, PATIENCE);
+    expect(firstDifference(shownOn(canvas), paintMap(hexScene(ISLAND)))).toBeNull();
+
+    const cell = 2 * ISLAND.cols + 3;
+    const { x, y } = drawnCentre(3, 2);
+    vi.spyOn(canvas, 'clientWidth', 'get').mockReturnValue(canvas.width / 2);
+    vi.spyOn(canvas, 'clientHeight', 'get').mockReturnValue(canvas.height / 2);
+    const click = new MouseEvent('click');
+    Object.assign(click, { offsetX: x * 12, offsetY: y * 12 });
+    canvas.dispatchEvent(click);
+    const changed = { ...ISLAND, cells: ISLAND.cells.map((look, i) => (i === cell ? ISLAND.looks.indexOf('forest') : look)) };
+    const expected = paintMap(hexScene(changed));
+    expect(cells).toEqual(changed.cells);
+    await vi.waitFor(() => expect(firstDifference(shownOn(canvas), expected)).toBeNull(), PATIENCE);
+    expect(frame.children).toHaveLength(1);
+    await vi.waitFor(areLaid, PATIENCE);
+    painter.stop();
+  });
+});
