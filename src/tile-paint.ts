@@ -11,7 +11,7 @@ import { RISES } from './tile-rises.js';
 import { wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
 import { summitsOf, type Pen, type Summit } from './tile-summits.js';
 import { clamp } from './tile-values.js';
-import { cornerOf, type WallPiece } from './tile-wall.js';
+import { cornerOf } from './tile-wall.js';
 import { WATER_FRAMES, swayed } from './tile-water.js';
 
 const FOG: Rgb = [14, 15, 20];
@@ -245,18 +245,24 @@ class Painter {
     const { scene, scene: { side, terrain, land: lands }, box, land } = this;
     const { relief, propReach: { drawn } } = land;
     const part = { left: box.left / side, top: box.top / side, right: box.right / side, bottom: box.bottom / side };
-    const standing: { readonly of: number; readonly thing: Standing | Grown | WallPiece }[] = [];
+    const standing: { readonly foot: number; readonly draw: () => void }[] = [];
+    const stand = <T extends { readonly foot: number }>(things: readonly T[], draw: (thing: T) => void) => {
+      for (const thing of things) standing.push({ foot: thing.foot, draw: () => draw(thing) });
+    };
     for (const cell of cellsReaching(scene, part, farthest(relief ? [drawn, relief.reach] : [drawn]))) {
       if (terrain[cell] === UNSEEN) continue;
-      for (const thing of [...land.propsOf(cell), ...relief?.standingOn(cell) ?? []]) standing.push({ of: lands[cell], thing });
-      for (const thing of [...land.wallsOf(cell), ...land.towersOf(cell)]) standing.push({ of: WALL, thing });
+      stand(land.propsOf(cell), prop => this.prop(prop, lands[cell]));
+      stand(relief?.standingOn(cell) ?? [], grown => this.grown(grown, lands[cell]));
+      stand(land.wallsOf(cell), piece => this.stamp(piece.pixels, piece, WALL));
+      stand(land.towersOf(cell), tower => this.prop(tower, WALL));
     }
     this.standers.fill(NOBODY);
-    for (const { of, thing } of standing.sort((a, b) => a.thing.foot - b.thing.foot)) {
-      if ('form' in thing) this.grown(thing, of);
-      else if ('pixels' in thing) this.stamp(thing.pixels, thing, of);
-      else this.stamp(thing.prop.sprite.pixels, cornerOf(thing, side), of);
-    }
+    for (const { draw } of standing.sort((a, b) => a.foot - b.foot)) draw();
+  }
+
+  /** Draws a prop of the land `of` where it stands. */
+  private prop(standing: Standing, of: number): void {
+    this.stamp(standing.prop.sprite.pixels, cornerOf(standing, this.scene.side), of);
   }
 
   /** Draws a grown prop of the land `of` part by part at its own size. */
