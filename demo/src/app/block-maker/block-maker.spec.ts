@@ -10,6 +10,8 @@ import { App } from '../app';
 import { MOST_ADDED } from '../blocks';
 import { MapState } from '../map-state';
 import { CONNECT, type Connection } from '../models/asking';
+import { LANGUAGE_MODELS, type LanguageModels } from '../models/built-in';
+import { fakeLanguageModels, type Availability } from '../models/fake-language-models';
 import { MODELS_DATABASE, SavedModels } from '../models/saved-models';
 import { packed } from '../share';
 
@@ -26,10 +28,7 @@ describe('BlockMaker', () => {
   /** What the model was asked, and how to answer it. */
   let asked: { readonly contents: LLMContent[]; readonly system: string; readonly answer: (chunk: LLMStreamChunk | Error) => void }[];
 
-  beforeEach(async () => {
-    for (const { id } of await storage.getAll()) await storage.delete(id);
-    fakeCanvas();
-    asked = [];
+  const open = async (languageModels?: LanguageModels) => {
     const provider: Connection['provider'] = {
       providerName: 'fake',
       async *generateContentStream(_settings, contents, system) {
@@ -40,13 +39,23 @@ describe('BlockMaker', () => {
       getCapabilities: () => ({ supportsContextCaching: false, supportsThinking: false, supportsStructuredOutput: true, isLocalProvider: false, supportsSpeedMetrics: false }),
       isConfigured: () => true,
     };
-    TestBed.configureTestingModule({ providers: [{ provide: CONNECT, useValue: () => Promise.resolve({ provider, settings: { apiKey: 'test-only-key' } }) }] });
+    TestBed.configureTestingModule({ providers: [
+      { provide: CONNECT, useValue: () => Promise.resolve({ provider, settings: { apiKey: 'test-only-key' } }) },
+      { provide: LANGUAGE_MODELS, useValue: languageModels },
+    ] });
     fixture = TestBed.createComponent(App);
     host = fixture.nativeElement as HTMLElement;
     document.body.append(host);
     state = TestBed.inject(MapState);
     await fixture.whenStable();
     await openTab(0);
+  };
+
+  beforeEach(async () => {
+    for (const { id } of await storage.getAll()) await storage.delete(id);
+    fakeCanvas();
+    asked = [];
+    await open();
   });
 
   afterEach(() => {
@@ -60,6 +69,15 @@ describe('BlockMaker', () => {
   const openTab = async (at: number) => {
     host.querySelectorAll<HTMLButtonElement>('[role=tab]')[at].click();
     await fixture.whenStable();
+  };
+  /** Opens the page anew in a browser whose own model is as `available` as it says. */
+  const visit = async (available: Availability) => {
+    fixture.destroy();
+    host.remove();
+    TestBed.resetTestingModule();
+    const browser = fakeLanguageModels(available);
+    await open(browser.api);
+    return browser;
   };
   const maker = () => host.querySelector<HTMLElement>('app-block-maker')!;
   const button = (text: string) => [...maker().querySelectorAll('button')].find(({ textContent }) => textContent.trim() === text);
@@ -298,6 +316,106 @@ describe('BlockMaker', () => {
     asked[0].answer(new TypeError('Failed to fetch'));
     await vi.waitFor(() => expect(maker().querySelector('.failed')).not.toBeNull());
     expect(await violations()).toEqual([]);
+  });
+
+  describe('with a model in the browser', () => {
+    const parts = () => maker().querySelector('app-choice');
+    const select = () => maker().querySelector('select')!;
+    const choose = async (id: string) => {
+      select().value = id;
+      select().dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    };
+
+    it('shows nothing of it where the browser has none', async () => {
+      expect(button('Use the one built in')).toBeUndefined();
+      await connected();
+      expect([...select().options].map(({ value }) => value)).toEqual(['Mine', 'Other']);
+    });
+
+    it('is ready with one press for somebody who has connected nothing', async () => {
+      const browser = await visit('available');
+      button('Use the one built in')!.focus();
+      await press('Use the one built in');
+      expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
+      expect(parts()).toBeNull();
+      expect([...maker().querySelectorAll('.notes li')].map(({ textContent }) => textContent).join()).toContain('needs no key and costs nothing');
+      await type('Glass');
+      await press('Draw it');
+      await vi.waitFor(() => expect(browser.asked).toEqual(['Terrain: Glass']));
+      browser.answer(JSON.stringify(GLASS));
+      await vi.waitFor(() => expect(state.block().name).toBe('Glass'));
+      expect(asked).toEqual([]);
+    });
+
+    it('draws no shapes with it, and as before with another model', async () => {
+      const browser = await visit('available');
+      await connected();
+      maker().querySelector<HTMLInputElement>('app-choice input[value=shapes]')!.click();
+      await choose('built-in');
+      expect(parts()).toBeNull();
+      await type('Glass');
+      await press('Draw it');
+      await vi.waitFor(() => expect(browser.asked.length).toBe(1));
+      expect(browser.systems.at(-1)).toBe(LOOK_PROMPTS.parts.system);
+      await press('Stop');
+      await choose('Mine');
+      expect(parts()!.querySelector<HTMLInputElement>('input:checked')!.value).toBe('shapes');
+    });
+
+    it('stays the chosen one until another is connected', async () => {
+      await visit('available');
+      await press('Use the one built in');
+      await TestBed.inject(SavedModels).refresh();
+      await fixture.whenStable();
+      expect(select().value).toBe('built-in');
+      await connected();
+      expect(select().value).toBe('Mine');
+    });
+
+    it('downloads only what somebody agreed to, and leaves them to their map meanwhile', async () => {
+      const browser = await visit('downloadable');
+      await press('Use the one built in');
+      expect(maker().textContent).toContain('about 4 GB');
+      expect([button('Draw it')!.disabled, browser.systems.length]).toEqual([true, 0]);
+      expect(await violations()).toEqual([]);
+      button('Download it')!.focus();
+      await press('Download it');
+      expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
+      browser.progress(0.437);
+      await fixture.whenStable();
+      expect(maker().querySelector('.clock')!.textContent).toBe('43% downloaded');
+      expect(maker().querySelector('progress')!.value).toBe(43);
+      expect(told()).toContain('You can go on with your map');
+      expect(await violations()).toEqual([]);
+      await openTab(2);
+      browser.progress(1);
+      await openTab(0);
+      expect(maker().querySelector('.clock')!.textContent).toBe('Getting it ready…');
+      browser.arrive();
+      await vi.waitFor(() => expect(button('Draw it')!.disabled).toBe(false));
+      expect(told()).toBe('The model is there now.');
+    });
+
+    it('waits for a download that another page began, without asking again', async () => {
+      const browser = await visit('downloading');
+      expect(browser.systems.length + browser.created).toBe(0);
+      await press('Use the one built in');
+      expect(button('Download it')).toBeUndefined();
+      browser.progress(0.5);
+      await fixture.whenStable();
+      expect(maker().querySelector('.clock')!.textContent).toBe('50% downloaded');
+    });
+
+    it('says so when the download fails, and lets it be tried again', async () => {
+      const browser = await visit('downloadable');
+      await press('Use the one built in');
+      await press('Download it');
+      browser.fail(new DOMException('no network', 'NetworkError'));
+      await vi.waitFor(() => expect(told()).toContain('could not download the model'));
+      await press('Download it');
+      expect(browser.created).toBe(2);
+    });
   });
 
   describe('with the settings open', () => {

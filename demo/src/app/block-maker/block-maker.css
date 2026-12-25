@@ -11,8 +11,13 @@ section, form {
   gap: 0.6rem;
 }
 
-section > button {
+form > button {
   justify-self: start;
+}
+
+progress {
+  width: 10rem;
+  accent-color: var(--accent);
 }
 
 form > input::placeholder {

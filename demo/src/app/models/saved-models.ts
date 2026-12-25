@@ -1,4 +1,5 @@
 import { DOCUMENT, Injectable, inject, linkedSignal, signal } from '@angular/core';
+import { BUILT_IN } from './built-in';
 
 /** The database of this browser that the library keeps the settings of each model in. */
 export const MODELS_DATABASE = 'pixel-hexmap-models';
@@ -18,11 +19,12 @@ export class SavedModels {
   /** This browser keeps what is saved on this page; not where its site data is blocked. */
   readonly areKept = signal(true);
   readonly all = signal<readonly SavedModel[]>([]);
-  /** The id of the model to ask: one that was just added, or else the same as before. */
+  /** The id of the model to ask, a saved one or {@link BUILT_IN}: one that was just added, or else the same as before. */
   readonly chosen = linkedSignal<readonly SavedModel[], string | undefined>({
     source: this.all,
     computation: (all, previous) => {
       const added = all.find(({ id }) => !previous?.source.some(known => known.id === id));
+      if (!added && previous?.value === BUILT_IN) return BUILT_IN;
       return (added ?? all.find(({ id }) => id === previous?.value) ?? all.at(0))?.id;
     },
   });

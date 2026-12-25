@@ -1,5 +1,6 @@
 import { DOCUMENT, InjectionToken, computed, inject, signal } from '@angular/core';
 import type { LLMProvider, LLMProviderConfig } from '@hcs/llm-core';
+import { BUILT_IN, BuiltIn } from './built-in';
 import { Unanswered, failureOf, type Failure } from './failure';
 import { SavedModels } from './saved-models';
 
@@ -35,6 +36,7 @@ const CUT_REASONS: readonly unknown[] = ['length', 'MAX_TOKENS', 'max_output_tok
 /** Asks the chosen model one thing at a time, and holds how that goes. Made where `inject` works. */
 export class Asking {
   private readonly connect = inject(CONNECT);
+  private readonly builtIn = inject(BuiltIn);
   private readonly models = inject(SavedModels);
   private readonly isSecure = inject(DOCUMENT).location.protocol === 'https:';
   private readonly running = signal<AbortController | null>(null);
@@ -55,7 +57,7 @@ export class Asking {
     const run = this.start();
     let connection: Connection | undefined;
     try {
-      const [found, asked] = await Promise.all([this.connect(id), question()]).catch(() => { throw new Unanswered('notLoaded'); });
+      const [found, asked] = await Promise.all([id === BUILT_IN ? this.builtIn.connection : this.connect(id), question()]).catch(() => { throw new Unanswered('notLoaded'); });
       if (!found) throw new Unanswered('gone');
       connection = found;
       const answer = await this.answerTo(asked, connection, run.signal);
