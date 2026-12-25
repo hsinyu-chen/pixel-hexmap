@@ -1,15 +1,17 @@
-import { Component, DOCUMENT, ElementRef, afterNextRender, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { Component, DOCUMENT, ElementRef, afterNextRender, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { BlockPicker } from './block-picker/block-picker';
+import { MOST_ADDED } from './blocks';
 import { Choice } from './choice/choice';
+import { LANGUAGES, Language, type LanguageId } from './language';
 import { MapStage } from './map-stage/map-stage';
 import { MapState, type Tool } from './map-state';
 import { RecipeEditor } from './recipe-editor/recipe-editor';
 import { packed, unpacked } from './share';
 import { START_MAPS, type StartMapId } from './start-maps';
 import { StylePicker } from './style-picker/style-picker';
-import { TerrainPicker } from './terrain-picker/terrain-picker';
 
-const TABS = { style: 'Style', paint: 'Paint', own: 'Your look' } as const;
-type Tab = keyof typeof TABS;
+const TABS = ['paint', 'style', 'recipe'] as const;
+type Tab = typeof TABS[number];
 
 const TOOLS: readonly Tool[] = ['explore', 'paint'];
 /** What a link starts the map with after its `#`. */
@@ -18,22 +20,24 @@ const TOLD_MS = 6000;
 
 @Component({
   selector: 'app-root',
-  imports: [Choice, MapStage, RecipeEditor, StylePicker, TerrainPicker],
+  imports: [BlockPicker, Choice, MapStage, RecipeEditor, StylePicker],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '(window:hashchange)': 'openLink()', '(window:keydown.control.z)': 'undo($event)', '(window:keydown.meta.z)': 'undo($event)' },
 })
 export class App {
   protected readonly state = inject(MapState);
+  protected readonly language = inject(Language);
+  protected readonly words = this.language.words;
   private readonly document = inject(DOCUMENT);
   private readonly stage = viewChild.required(MapStage);
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
 
-  protected readonly startMaps = (Object.keys(START_MAPS) as StartMapId[]).map(id => ({ id, label: START_MAPS[id].label }));
-  protected readonly tabs = (Object.keys(TABS) as Tab[]).map(id => ({ id, label: TABS[id] }));
-  protected readonly tab = signal<Tab>('style');
+  protected readonly startMaps = Object.keys(START_MAPS) as StartMapId[];
+  protected readonly otherLanguages = computed(() => (Object.keys(LANGUAGES) as LanguageId[]).filter(id => id !== this.language.id()).map(id => ({ id, name: LANGUAGES[id].name })));
+  protected readonly tabs = TABS;
+  protected readonly tab = signal<Tab>('paint');
   protected readonly tools = TOOLS;
-  protected readonly toolNames = { explore: 'walk', paint: 'paint' };
   protected readonly told = signal('');
   private silence: ReturnType<typeof setTimeout> | undefined;
 
@@ -45,10 +49,13 @@ export class App {
   }
 
   protected moveTab(event: Event, by: number): void {
-    const next = (this.tabs.findIndex(({ id }) => id === this.tab()) + by + this.tabs.length) % this.tabs.length;
-    this.tab.set(this.tabs[next].id);
-    this.tabButtons()[next].nativeElement.focus();
+    this.goToTab(TABS[(TABS.indexOf(this.tab()) + by + TABS.length) % TABS.length]);
     event.preventDefault();
+  }
+
+  protected goToTab(tab: Tab): void {
+    this.tab.set(tab);
+    this.tabButtons()[TABS.indexOf(tab)].nativeElement.focus();
   }
 
   protected undo(event: Event): void {
@@ -63,12 +70,16 @@ export class App {
     this.stage().zoomBy(step);
   }
 
+  protected start(id: StartMapId): void {
+    if (!this.state.show(START_MAPS[id]())) this.tell(this.words().mapTooRich(MOST_ADDED));
+  }
+
   protected async save(): Promise<void> {
     const png = await this.stage().png().catch((e: unknown) => {
       console.error('The picture could not be made.', e);
       return null;
     });
-    if (!png) return this.tell('This browser could not make the picture.');
+    if (!png) return this.tell(this.words().pictureFailed);
     const url = URL.createObjectURL(png);
     const link = this.document.createElement('a');
     link.href = url;
@@ -80,14 +91,14 @@ export class App {
   protected async share(): Promise<void> {
     const { defaultView, location } = this.document;
     const map = await packed(this.state.shared());
-    if (map === null) return this.tell('The recipe of your look is too long for a link.');
+    if (map === null) return this.tell(this.words().linkTooLong);
     // A bare `#` would go by the base of the page, which leaves out the name of its file.
     defaultView?.history.replaceState(null, '', `${location.pathname}${location.search}#${LINK_KEY}${map}`);
     try {
       await defaultView?.navigator.clipboard.writeText(location.href);
-      this.tell('The link to this map is copied.');
+      this.tell(this.words().linkCopied);
     } catch {
-      this.tell('The link to this map is in the address bar.');
+      this.tell(this.words().linkInBar);
     }
   }
 
@@ -96,10 +107,10 @@ export class App {
     if (!hash.startsWith(LINK_KEY)) return;
     const shared = await unpacked(hash.slice(LINK_KEY.length));
     if (shared) this.state.open(shared);
-    else this.tell('The map of this link could not be read; it may be cut off.');
+    else this.tell(this.words().linkBroken);
   }
 
-  private tell(message: string): void {
+  protected tell(message: string): void {
     this.told.set(message);
     clearTimeout(this.silence);
     this.silence = setTimeout(() => this.told.set(''), TOLD_MS);

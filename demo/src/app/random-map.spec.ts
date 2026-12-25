@@ -13,7 +13,7 @@ describe('randomMap', () => {
 
   it.each(seeds)('is an island whose rivers go down to the sea: seed %i', seed => {
     const map = randomMap(seed);
-    expect(() => hexScene({ ...map, looks: BUILTIN_TILE_IDS })).not.toThrow();
+    expect(() => hexScene(map)).not.toThrow();
     const kindOf = (cell: number) => BUILTIN_TILE_IDS[map.cells[cell]];
     expect(map.cells.filter((_, cell) => kindOf(cell) !== 'sea').length).toBeGreaterThan(100);
 

@@ -1,6 +1,7 @@
 import { Component, DOCUMENT, ElementRef, afterRenderEffect, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 import type { HexMap } from 'pixel-hexmap';
 import { HexCanvas, WATER_CANVASES, hexScene, type PixelBox } from 'pixel-hexmap/draw';
+import { Language } from '../language';
 
 /** The picture of a map, with the later frames of its water over it. */
 @Component({
@@ -16,6 +17,7 @@ export class HexMapView {
   readonly zoom = input(1);
 
   private readonly document = inject(DOCUMENT);
+  protected readonly words = inject(Language).words;
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly waves = viewChildren<ElementRef<HTMLCanvasElement>>('wave');
   protected readonly frames = Array.from({ length: WATER_CANVASES }, (_, i) => i + 1);

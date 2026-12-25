@@ -27,12 +27,12 @@ h2 {
   font-size: 0.9375rem;
 }
 
-button, select, textarea {
+button, select, input, textarea {
   color: inherit;
   font: inherit;
 }
 
-button, select {
+button, select, input[type=text] {
   padding: 0.4em 0.8em;
   border: 1px solid var(--line);
   border-radius: 2px;
@@ -75,6 +75,7 @@ code {
 }
 
 .note {
+  margin: 0;
   color: var(--faint-ink);
   font-size: 0.8125rem;
 }

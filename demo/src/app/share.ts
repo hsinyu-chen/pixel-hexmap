@@ -1,15 +1,15 @@
-import { BUILTIN_TILE_IDS, TILE_SCALES, readTerrainTile, type BuiltinTileId, type TileScale } from 'pixel-hexmap';
-import { isStyleId, type Changes, type StyleId } from './map-state';
-import { OWN, type StartMap } from './start-maps';
+import { TILE_SCALES, type GridSize, type TileScale } from 'pixel-hexmap';
+import { readBlocks, type Placed } from './blocks';
+import { isStyleId, type StyleId } from './map-state';
 
 /** A map with all that decides how it looks, as a link carries it. */
-export interface SharedMap extends StartMap {
+export interface SharedMap extends GridSize, Placed {
   readonly style: StyleId;
-  readonly changes: Readonly<Partial<Record<BuiltinTileId, Changes>>>;
-  /** The text of the look of one's own. */
-  readonly own: string;
+  readonly scale: TileScale;
   readonly gridLines: boolean;
   readonly fog: boolean;
+  /** The cells somebody walked over, the last one where they are. */
+  readonly walked: readonly number[];
 }
 
 const VERSION = 1;
@@ -19,7 +19,7 @@ const MOST_TEXT = 200_000;
 
 /** `map` as text for the end of a link; null for one that is too long to be read back. */
 export async function packed(map: SharedMap): Promise<string | null> {
-  const whole = new TextEncoder().encode(JSON.stringify({ v: VERSION, ...map, cells: map.cells.map(look => look.toString(36)).join('') }));
+  const whole = new TextEncoder().encode(JSON.stringify({ v: VERSION, ...map }));
   if (whole.length > MOST_TEXT) return null;
   const bytes = await through(whole, new CompressionStream('deflate-raw'));
   return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
@@ -56,31 +56,19 @@ async function through(bytes: Uint8Array<ArrayBuffer>, change: CompressionStream
 /** The map `raw` is, which anybody can have written; null where it does not hold together. */
 export function readShared(raw: unknown): SharedMap | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { v, cols, rows, cells, style, scale, changes, own, gridLines, fog, walked } = raw as Readonly<Record<string, unknown>>;
-  if (v !== VERSION || !isCount(cols) || !isCount(rows) || cols * rows > MOST_CELLS || typeof cells !== 'string' || typeof own !== 'string' || !isStyleId(style)) return null;
-  const count = cols * rows;
-  const looks = [...cells].map(char => parseInt(char, 36));
-  if (looks.length !== count || !looks.every(look => look >= 0 && look <= OWN)) return null;
-  const steps = Array.isArray(walked) ? walked.filter((cell): cell is number => Number.isInteger(cell) && cell >= 0 && cell < count).slice(-200) : [];
+  const { v, cols, rows, cells, blocks: list, style, scale, gridLines, fog, walked } = raw as Readonly<Record<string, unknown>>;
+  if (v !== VERSION || !isCount(cols) || !isCount(rows) || cols * rows > MOST_CELLS || !isStyleId(style)) return null;
+  const blocks = readBlocks(list);
+  const isBelow = (count: number) => (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < count;
+  if (!blocks || !Array.isArray(cells) || cells.length !== cols * rows || !cells.every(isBelow(blocks.length))) return null;
+  const steps = Array.isArray(walked) ? walked.filter(isBelow(cells.length)).slice(-200) : [];
   return {
-    cols, rows, cells: looks, style, own,
-    scale: TILE_SCALES.find((known): known is TileScale => known === scale) ?? 'region',
-    changes: readChanges(changes),
+    cols, rows, cells, blocks, style,
+    scale: TILE_SCALES.find(known => known === scale) ?? 'region',
     gridLines: gridLines === true,
     fog: fog === true,
     walked: steps.length > 0 ? steps : [0],
   };
-}
-
-function readChanges(raw: unknown): SharedMap['changes'] {
-  const given = typeof raw === 'object' && raw !== null ? raw as Readonly<Record<string, unknown>> : {};
-  return Object.fromEntries(BUILTIN_TILE_IDS.filter(kind => Object.hasOwn(given, kind)).flatMap(kind => {
-    const change = given[kind];
-    const { tile } = readTerrainTile({ ...(typeof change === 'object' ? change : {}), kind });
-    if (!tile || !('kind' in tile)) return [];
-    const { kind: _kind, ...changes } = tile;
-    return [[kind, changes]];
-  }));
 }
 
 function isCount(value: unknown): value is number {

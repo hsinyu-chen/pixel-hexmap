@@ -58,8 +58,17 @@ textarea {
   font-size: 0.8125rem;
 }
 
-.note {
-  margin: 0.4rem 0 0;
+.kept {
+  margin-top: 0.4rem;
+}
+
+.builtin {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+button {
+  justify-self: start;
 }
 
 summary {

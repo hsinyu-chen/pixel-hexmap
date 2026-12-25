@@ -1,5 +1,5 @@
 import { BUILTIN_TILE_IDS, drawnCentre, standsEast, type BuiltinTileId } from 'pixel-hexmap';
-import type { StartMap } from './start-maps';
+import type { NewMap } from './map-state';
 
 const COLS = 36;
 const ROWS = 22;
@@ -65,7 +65,7 @@ function wayBetween(from: number, to: number, cost: (cell: number) => number): n
 }
 
 /** An island of its own for each `seed`, with rivers down to the sea and roads between its towns. */
-export function randomMap(seed: number): StartMap {
+export function randomMap(seed: number): NewMap & { readonly cells: readonly number[] } {
   const random = randomFrom(seed);
   const [large, small, wet, warm] = [field(random, 8), field(random, 3), field(random, 6), field(random, 9)];
   const all = Array.from({ length: COLS * ROWS }, (_, cell) => cell);
@@ -113,5 +113,5 @@ export function randomMap(seed: number): StartMap {
     kinds[town] = 'structure';
     for (const beside of besides(town)) if (['grass', 'forest', 'beach', 'desert', 'swamp'].includes(kinds[beside])) kinds[beside] = random() < 0.7 ? 'town' : 'farmland';
   }
-  return { cols: COLS, rows: ROWS, cells: kinds.map(lookOf), scale: 'region', walked: towns.length > 0 ? towns : [Math.floor(COLS * ROWS / 2)] };
+  return { cols: COLS, rows: ROWS, cells: kinds.map(lookOf), looks: BUILTIN_TILE_IDS, walked: towns.length > 0 ? towns : [Math.floor(COLS * ROWS / 2)] };
 }

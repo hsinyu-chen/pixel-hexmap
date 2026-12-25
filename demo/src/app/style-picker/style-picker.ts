@@ -3,6 +3,7 @@ import { TILE_SCALES, TILE_SET_IDS, type HexMap } from 'pixel-hexmap';
 import { lettered } from '../../../../examples/maps';
 import { Choice } from '../choice/choice';
 import { HexMapView } from '../hex-map-view/hex-map-view';
+import { Language } from '../language';
 import { MapState, styleOf, type StyleId } from '../map-state';
 
 /** A corner of land with what differs most between the styles. */
@@ -19,7 +20,7 @@ const STYLE_IDS: readonly StyleId[] = [...TILE_SET_IDS, 'parchment'];
 })
 export class StylePicker {
   protected readonly state = inject(MapState);
+  protected readonly words = inject(Language).words;
   protected readonly scales = TILE_SCALES;
-  protected readonly scaleNames = { region: 'a stretch of land', village: 'one house' };
   protected readonly styles = computed(() => STYLE_IDS.map((id): { readonly id: StyleId; readonly map: HexMap } => ({ id, map: { ...CORNER, ...styleOf(id, 'region') } })));
 }

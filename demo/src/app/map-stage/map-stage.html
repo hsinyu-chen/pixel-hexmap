@@ -1,5 +1,5 @@
 <div #box class="scroll">
-  <div #surface class="surface" role="application" tabindex="0" aria-label="Map" aria-describedby="map-keys"
+  <div #surface class="surface" role="application" tabindex="0" [attr.aria-label]="words().map" aria-describedby="map-keys"
     [class.exploring]="state.tool() === 'explore'" [style.width.px]="span().width * side() * zoom()" [style.height.px]="span().height * side() * zoom()"
     (pointerdown)="press($event)" (pointermove)="move($event)" (pointerup)="release()" (pointercancel)="release()" (lostpointercapture)="release()" (pointerleave)="leave()"
     (click)="tap($event)" (keydown)="key($event)" (focus)="focus($event)">
@@ -17,5 +17,5 @@
     </svg>
   </div>
 </div>
-<p id="map-keys" class="visually-hidden">The arrow keys go from cell to cell, Enter does this there: {{ task() }}.</p>
+<p id="map-keys" class="visually-hidden">{{ words().mapKeys(task()) }}</p>
 <p class="told" aria-live="polite">{{ told() }}</p>

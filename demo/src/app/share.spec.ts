@@ -1,29 +1,57 @@
 import { TestBed } from '@angular/core/testing';
+import { BUILTIN_TILE_IDS, TILE_SET_IDS } from 'pixel-hexmap';
+import { recipeOf } from 'pixel-hexmap/draw';
 import { describe, expect, it } from 'vitest';
+import { BUILTIN_BLOCKS, MOST_ADDED, readLook } from './blocks';
 import { MapState } from './map-state';
-import { packed, readShared, unpacked } from './share';
+import { packed, readShared, unpacked, type SharedMap } from './share';
 
 describe('a link', () => {
   const state = () => TestBed.inject(MapState);
+  const VINEYARD = BUILTIN_TILE_IDS.length;
 
   it('carries the map with all that decides how it looks', async () => {
     const one = state();
     one.styleId.set('parchment');
-    one.change('forest', 'density', 'dense');
-    one.change('town', 'set', 'gothic');
+    one.set('density', 'dense');
+    one.copy();
+    one.set('set', 'gothic');
+    one.rename('黑森林 🌲');
+    one.copyAsRecipe();
+    one.paint([3], true);
     one.fog.set(true);
     one.walk(40);
-    one.ownText.set('{"ground": {"base": "#fff"}} 風車');
     const shared = one.shared();
     expect(await unpacked((await packed(shared))!)).toEqual(shared);
   });
 
+  it('carries more than 36 blocks', async () => {
+    const one = state();
+    for (let i = 0; i < 30; i++) {
+      one.copy();
+      one.rename(`Wood ${i}`);
+      one.paint([i], true);
+    }
+    const back = (await unpacked((await packed(one.shared()))!))!;
+    expect(back.cells.slice(0, 30).map(place => back.blocks[place].name)).toEqual(Array.from({ length: 30 }, (_, i) => `Wood ${i}`));
+  });
+
+  it('carries every built-in picture as a recipe unchanged', () => {
+    for (const set of TILE_SET_IDS) {
+      for (const kind of BUILTIN_TILE_IDS) {
+        const look = readLook(recipeOf(kind, { set }))!;
+        expect(recipeOf(look)).toEqual(recipeOf(kind, { set }));
+        expect(readLook(JSON.parse(JSON.stringify(look)))).toEqual(look);
+      }
+    }
+  });
+
   it('carries the recipe that is shown while another is half written', async () => {
     const one = state();
-    one.ownText.set('{"ground": {"base": "#ff0000"}}');
-    one.ownRecipe();
-    one.ownText.set('{"ground": ');
-    expect(JSON.parse((await unpacked((await packed(one.shared()))!))!.own)).toMatchObject({ ground: { base: '#ff0000' } });
+    one.take(VINEYARD);
+    one.writeRecipe('{"ground": {"base": "#ff0000"}}');
+    one.writeRecipe('{"ground": ');
+    expect((await unpacked((await packed(one.shared()))!))!.blocks[VINEYARD].look).toMatchObject({ ground: { base: '#ff0000' } });
   });
 
   it('is short enough to send', async () => {
@@ -35,36 +63,63 @@ describe('a link', () => {
   });
 
   it('gives nothing for a text that unpacks to more than any map takes', async () => {
+    const withText = (length: number): SharedMap => {
+      const { blocks, ...shared } = state().shared();
+      return { ...shared, blocks: [...blocks, { from: 'grass', number: 2, name: ' '.repeat(length), look: { kind: 'grass' } }] };
+    };
     const linkOf = async (length: number) => {
-      const map = JSON.stringify({ ...state().shared(), v: 1, cols: 1, rows: 1, cells: '0', own: ' '.repeat(length) });
-      const bytes = await new Response(new Blob([map]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+      const bytes = await new Response(new Blob([JSON.stringify({ v: 1, ...withText(length) })]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
       return btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+', '-').replaceAll('/', '_');
     };
     expect(await unpacked(await linkOf(1000))).not.toBeNull();
     expect(await unpacked(await linkOf(300_000))).toBeNull();
-    expect(await packed({ ...state().shared(), own: ' '.repeat(300_000) })).toBeNull();
+    expect(await packed(withText(300_000))).toBeNull();
   });
 
   describe('that somebody wrote', () => {
-    const good = { v: 1, cols: 2, rows: 2, cells: '00qq', style: 'gothic', scale: 'village', changes: {}, own: '{}', gridLines: false, fog: false, walked: [3] };
+    const sparse = { from: 'forest', number: 2, look: { kind: 'forest', density: 'sparse' } };
+    const good = { v: 1, cols: 2, rows: 2, cells: [0, 0, 26, 26], blocks: [...BUILTIN_BLOCKS, sparse], style: 'gothic', scale: 'village', gridLines: false, fog: false, walked: [3] };
 
     it.each<[string, object | null]>([
       ['nothing', null],
       ['another version', { ...good, v: 2 }],
       ['no columns', { ...good, cols: 0 }],
       ['too many cells', { ...good, cols: 1000, rows: 1000 }],
-      ['too few cells', { ...good, cells: '000' }],
-      ['a look that does not exist', { ...good, cells: '000r' }],
-      ['a cell that is no look', { ...good, cells: '000-' }],
+      ['too few cells', { ...good, cells: [0, 0, 0] }],
+      ['cells as a text', { ...good, cells: '0000' }],
+      ['a block that does not exist', { ...good, cells: [0, 0, 0, 27] }],
+      ['a cell that is no block', { ...good, cells: [0, 0, 0, -1] }],
+      ['no blocks', { ...good, blocks: undefined }],
+      ['too few blocks', { ...good, cells: [0, 0, 0, 0], blocks: BUILTIN_BLOCKS.slice(1) }],
+      ['too many blocks', { ...good, blocks: [...BUILTIN_BLOCKS, ...Array.from({ length: MOST_ADDED + 1 }, () => sparse)] }],
       ['a style that does not exist', { ...good, style: 'constructor' }],
     ])('is not read with %s', (_what, raw) => {
+      expect(readShared(good)).not.toBeNull();
       expect(readShared(raw)).toBeNull();
     });
 
     it('is read without what is wrong in it where it can be drawn all the same', () => {
-      const raw = { ...good, scale: 'town', walked: [9, -1, 'x', 1], changes: { forest: { density: 'dense', tone: 'loud' }, castle: { size: 'large' }, town: 7 } };
-      expect(readShared(raw)).toMatchObject({ cells: [0, 0, 26, 26], scale: 'region', walked: [1], changes: { forest: { density: 'dense' }, town: {} } });
-      expect(Object.keys(readShared(raw)!.changes)).toEqual(['forest', 'town']);
+      const blocks: unknown[] = [
+        ...good.blocks,
+        { from: 'vineyard', number: 1, name: ' My \n vines ', look: { ground: 'broken' } },
+        { from: 'vineyard', number: 1, look: { ground: { base: '#ffffff' } } },
+        { from: 'constructor', number: -3, name: 7, look: { ground: { base: '#000000' } } },
+        { from: 'sea', number: 2, name: 'x'.repeat(100), look: { kind: 'forest', tone: 'loud', size: 'large' } },
+        null,
+      ];
+      blocks[1] = { look: { kind: 'castle' } };
+      blocks[2] = { look: { kind: 'forest' }, name: 'Park' };
+      const read = readShared({ ...good, scale: 'town', walked: [9, -1, 'x', 1], cells: [0, 1, 27, 31], blocks })!;
+      expect(read).toMatchObject({ cells: [0, 1, 27, 31], scale: 'region', walked: [1] });
+      expect(read.blocks.slice(1, 3)).toEqual([BUILTIN_BLOCKS[1], { ...BUILTIN_BLOCKS[2], name: 'Park' }]);
+      expect(read.blocks.slice(26)).toMatchObject([
+        sparse,
+        { from: 'grass', number: 2, name: 'My vines', look: { kind: 'grass' } },
+        { from: 'vineyard', number: 1, look: { ground: { base: '#ffffff' } } },
+        { from: 'recipe', number: 1, name: undefined, look: { ground: { base: '#000000' } } },
+        { from: 'forest', number: 3, name: 'x'.repeat(40), look: { kind: 'forest', size: 'large' } },
+        { from: 'grass', number: 3, look: { kind: 'grass' } },
+      ]);
     });
   });
 });

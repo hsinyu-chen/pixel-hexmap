@@ -2,7 +2,8 @@ import { Component, ElementRef, afterRenderEffect, computed, inject, signal, vie
 import { drawnCellAt, drawnCentre, halfHeightAt, sheetSpan } from 'pixel-hexmap';
 import { pixelsPerCell } from 'pixel-hexmap/draw';
 import { HexMapView } from '../hex-map-view/hex-map-view';
-import { MapState, nameOf } from '../map-state';
+import { Language } from '../language';
+import { MapState } from '../map-state';
 
 /** The corners of a hexagon around its centre, in cells. */
 const CORNERS = [[0, -1], [0.5, -1], [0.5, 1], [0, 1], [-0.5, 1], [-0.5, -1]].map(([x, side]) => `${x},${side * halfHeightAt(x)}`).join(' ');
@@ -25,6 +26,8 @@ interface Point {
 })
 export class MapStage {
   protected readonly state = inject(MapState);
+  private readonly language = inject(Language);
+  protected readonly words = this.language.words;
   private readonly view = viewChild.required(HexMapView);
   private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
@@ -46,9 +49,10 @@ export class MapStage {
     const cell = this.marked();
     if (cell === null || cell >= this.state.cells().length) return '';
     const { cols } = this.state.size();
-    return `Column ${cell % cols + 1}, row ${Math.floor(cell / cols) + 1}: ${this.state.nameAt(cell)}`;
+    const block = this.state.blockAt(cell);
+    return this.words().cell(cell % cols + 1, Math.floor(cell / cols) + 1, block ? this.language.nameOf(block) : this.words().unseen);
   });
-  protected readonly task = computed(() => (this.state.tool() === 'explore' ? 'go there' : `paint ${nameOf(this.state.brush())}`));
+  protected readonly task = computed(() => (this.state.tool() === 'explore' ? this.words().goThere : this.words().paintWith(this.language.nameOf(this.state.block()))));
 
   /** The stroke drawn with the mouse: where it is, and whether it changed anything yet; null while none is. */
   private stroke: { at: Point; hasPainted: boolean } | null = null;

@@ -1,6 +1,6 @@
 :host {
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 26.5rem;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 27.5rem;
   height: 100dvh;
 }
 
@@ -36,6 +36,10 @@ nav {
   display: flex;
   gap: 0.35rem;
   margin-left: auto;
+}
+
+nav button {
+  white-space: nowrap;
 }
 
 .group {
@@ -163,6 +167,8 @@ aside {
   position: fixed;
   left: 50%;
   bottom: 4.5rem;
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
   margin: 0;
   padding: 0.6em 1em;
   transform: translateX(-50%);
@@ -170,6 +176,7 @@ aside {
   color: #2a2018;
   box-shadow: 0 4px 18px #000a;
   font-size: 0.875rem;
+  pointer-events: none;
 }
 
 .told:empty {
@@ -188,8 +195,15 @@ aside {
   }
 
   .top {
-    flex-wrap: nowrap;
     padding: 0.6rem 0.75rem;
+  }
+
+  nav {
+    flex: 1;
+  }
+
+  nav [lang] {
+    margin-left: auto;
   }
 
   h1 img {
@@ -215,5 +229,11 @@ aside {
 
   .panel {
     overflow: visible;
+  }
+
+  .told {
+    top: 0.75rem;
+    bottom: auto;
+    z-index: 2;
   }
 }

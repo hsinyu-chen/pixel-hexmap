@@ -1,40 +1,59 @@
 import { DOCUMENT, Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import {
-  BUILTIN_TILE_IDS, SHADES, UNSEEN, drawnCentre, isTileSetId, kindsAt, readTileRecipe,
-  type BuiltinTileId, type GridSize, type HexMap, type KindTile, type TerrainLook, type TileParam, type TileProblem, type TileScale, type TileSetId, type TileStyle, type WrittenRecipe,
+  BUILTIN_TILE_IDS, SHADES, UNSEEN, drawnCentre, isTileSetId, readTileRecipe,
+  type GridSize, type HexMap, type TileParam, type TileProblem, type TileScale, type TileSetId, type TileStyle, type WrittenRecipe,
 } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
-import { vineyard } from '../../../examples/looks';
 import { parchment } from '../../../examples/style';
+import { BUILTIN_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, placedOn, readLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
 import type { SharedMap } from './share';
-import { OWN, START_MAPS, type StartMapId } from './start-maps';
+import { START_MAPS } from './start-maps';
 import { written } from './written';
 
 /** The styles of the page: the built-in ones, and one that is written with the package. */
 export type StyleId = TileSetId | 'parchment';
-/** What a stroke on the map paints: a kind of terrain, or the look of one's own. */
-export type Brush = BuiltinTileId | 'own';
 export type Tool = 'paint' | 'explore';
-/** What is changed of a kind of terrain. */
-export type Changes = Omit<KindTile, 'kind'>;
 
-/** What is noted to come back to: of a stroke the cells alone, so that what was chosen since stays. */
-type Before = Pick<SharedMap, 'cells'> & Partial<SharedMap> & { readonly ownRecipe?: WrittenRecipe };
+/** A map with looks of its own, every cell of it seen, and the cells somebody walked over, the last one where they are. */
+export interface NewMap extends Pick<HexMap, 'cols' | 'rows' | 'cells' | 'looks' | 'scale'> {
+  readonly walked?: readonly number[];
+}
+
+/** The text of a recipe as somebody types it, the look that could last be read from it, and the block it is of. */
+interface Draft extends Pick<Block, 'from' | 'number' | 'look'> {
+  readonly text: string;
+}
+
+/** What is noted to come back to, only what the step after it changes; `writes` is the place of the block whose recipe that step writes. */
+type Before = Partial<SharedMap> & { readonly draft?: Draft | null; readonly writes?: number };
 
 /** How far somebody sees, and how far they remember well and at all, in cells. */
 const SIGHT = { now: 3, faded: 3.5, old: 4.5 };
 const MOST_UNDO = 100;
+const FIRST_CHOSEN = BUILTIN_TILE_IDS.indexOf('forest');
 
 /** What is on the page, and what can be done to it. */
 @Injectable({ providedIn: 'root' })
 export class MapState {
   readonly size = signal<GridSize>({ cols: 1, rows: 1 }, { equal: (a, b) => a.cols === b.cols && a.rows === b.rows });
+  /** For each cell the place of its block in {@link blocks}. */
   readonly cells = signal<readonly number[]>([0]);
   readonly styleId = signal<StyleId>('medieval');
   readonly scale = signal<TileScale>('region');
-  readonly changes = signal<Readonly<Partial<Record<BuiltinTileId, Changes>>>>({});
-  readonly ownText = signal(written(vineyard));
-  readonly brush = signal<Brush>('forest');
+  readonly blocks = signal<readonly Block[]>(BUILTIN_BLOCKS);
+  /** The place of the block to paint with, whose settings and recipe show. */
+  readonly chosen = linkedSignal<readonly Block[], number>({
+    source: this.blocks,
+    computation: (blocks, previous) => {
+      const was = previous?.source[previous.value];
+      const place = blocks.findIndex(({ from, number }) => from === was?.from && number === was.number);
+      return place < 0 ? FIRST_CHOSEN : place;
+    },
+  });
+  readonly block = computed(() => this.blocks()[this.chosen()]);
+  /** The chosen block is not one of those that are always there. */
+  readonly isAdded = computed(() => this.chosen() >= BUILTIN_BLOCKS.length);
+  readonly isFull = computed(() => this.blocks().length >= MOST_BLOCKS);
 
   readonly fog = signal(false);
   readonly waterMoves = signal(true);
@@ -51,20 +70,18 @@ export class MapState {
   readonly canUndo = computed(() => this.before().length > 0);
 
   readonly style = computed<TileStyle>(() => styleOf(this.styleId(), this.scale()));
-  readonly kinds = computed(() => kindsAt(this.scale()));
 
-  /** What {@link ownText} says, and what is wrong in it. */
-  readonly ownReading = computed(() => readRecipeText(this.ownText()));
-  /** The look of one's own as it could last be read. */
-  readonly ownRecipe = linkedSignal<WrittenRecipe | null, WrittenRecipe>({
-    source: () => this.ownReading().recipe,
-    computation: (recipe, previous) => recipe ?? previous?.value ?? vineyard!,
+  private readonly draft = signal<Draft | null>(null);
+  /** The recipe of the chosen block as text; null for a block with a built-in picture. */
+  readonly recipeText = computed(() => {
+    const { from, number, look } = this.block();
+    if ('kind' in look) return null;
+    const draft = this.draft();
+    return draft && draft.from === from && draft.number === number && isSameLook(draft.look, look) ? draft.text : written(look);
   });
 
-  readonly looks = computed<readonly TerrainLook[]>(() => [...BUILTIN_TILE_IDS.map(kind => this.lookOf(kind)), this.ownRecipe()]);
-
   readonly map = computed<HexMap>(() => {
-    const base = { ...this.size(), ...this.style(), looks: this.looks(), gridLines: this.gridLines() };
+    const base = { ...this.size(), ...this.style(), looks: this.blocks().map(({ look }) => look), gridLines: this.gridLines() };
     return this.fog() ? { ...base, ...this.seen(), keepClear: [this.here()] } : { ...base, cells: this.cells() };
   });
 
@@ -74,58 +91,111 @@ export class MapState {
     const centreOf = (cell: number) => drawnCentre(cell % cols, Math.floor(cell / cols));
     const way = this.walked().map(centreOf);
     const here = centreOf(this.here());
-    const seen = this.cells().map((look, cell) => {
+    const seen = this.cells().map((place, cell) => {
       const { x, y } = centreOf(cell);
       const near = Math.min(...way.map(at => Math.hypot(at.x - x, at.y - y)));
       const shade = Math.hypot(here.x - x, here.y - y) <= SIGHT.now ? SHADES.now : near <= SIGHT.faded ? SHADES.faded : SHADES.old;
-      return { look: near <= SIGHT.old ? look : UNSEEN, shade };
+      return { place: near <= SIGHT.old ? place : UNSEEN, shade };
     });
-    return { cells: seen.map(({ look }) => look), shades: seen.map(({ shade }) => shade) };
+    return { cells: seen.map(({ place }) => place), shades: seen.map(({ shade }) => shade) };
   });
 
   constructor() {
-    this.put(START_MAPS.island.make());
+    this.show(START_MAPS.island());
+    this.forget();
   }
 
-  /** The look of `kind` with what is changed of it. */
-  lookOf(kind: BuiltinTileId): KindTile {
-    return { kind, ...this.changes()[kind] };
-  }
-
-  change(kind: BuiltinTileId, key: TileParam | 'set', value: string | undefined): void {
-    this.changes.update(changes => ({ ...changes, [kind]: { ...changes[kind], [key]: value } }));
-  }
-
-  reset(kind: BuiltinTileId): void {
-    this.changes.update(changes => ({ ...changes, [kind]: undefined }));
-  }
-
-  /** Writes the recipe that `kind` is drawn with where one's own is edited, and takes that for the brush. */
-  copyToOwn(kind: BuiltinTileId): void {
-    this.ownText.set(written(recipeOf(this.lookOf(kind), this.style())));
-    this.take('own');
-  }
-
-  /** Takes `brush`, to paint with at once. */
-  take(brush: Brush): void {
-    this.brush.set(brush);
+  /** Takes the block at `place`, to paint with at once. A text that cannot be read is dropped once another block is taken. */
+  take(place: number): void {
+    if (place !== this.chosen()) this.draft.set(null);
+    this.chosen.set(place);
     this.tool.set('paint');
   }
 
-  start(id: StartMapId): void {
-    this.note({ ...this.size(), cells: this.cells(), scale: this.scale(), walked: this.walked() });
-    this.put(START_MAPS[id].make());
+  /** Adds a copy of the chosen block and takes it. */
+  copy(): void {
+    this.add(this.block().look);
   }
 
-  /** Paints `painted` with the brush, and says whether that changed anything. Where it `begins` a stroke, what was there is noted for {@link undo}. */
+  /** Adds a block with the recipe that the chosen one is drawn with in the style of the map, and takes it. */
+  copyAsRecipe(): void {
+    this.add(readLook(recipeOf(this.block().look, this.style()))!);
+  }
+
+  private add(look: BlockLook): void {
+    const blocks = this.blocks();
+    if (this.isFull()) return;
+    const added = copyOf(blocks, { ...this.block(), look });
+    this.note({ blocks });
+    this.blocks.set([...blocks, added]);
+    this.take(blocks.length);
+  }
+
+  /** Takes the chosen block away, if it is an added one; what stands in for it on the map is chosen instead. */
+  remove(): void {
+    if (!this.isAdded()) return;
+    const [gone, before] = [this.chosen(), { blocks: this.blocks(), cells: this.cells() }];
+    this.note(before);
+    this.put(without(before, gone));
+    this.chosen.set(standIn(before.blocks[gone].look));
+  }
+
+  /** Calls the chosen block `name`, or after what it comes from where nothing is in that. */
+  rename(name: string): void {
+    const read = readName(name);
+    if (read === this.block().name) return;
+    this.note({ blocks: this.blocks() });
+    this.replace({ name: read });
+  }
+
+  /** Changes a setting of the chosen block, in the place of a recipe half written; the style of the map counts without a `value` for `set`. */
+  set(key: TileParam | 'set', value: string | undefined): void {
+    this.changeLook(readLook({ ...this.block().look, [key]: value })!);
+  }
+
+  /** Takes every setting of the chosen block back, if it has a built-in picture. */
+  reset(): void {
+    const { look } = this.block();
+    if ('kind' in look) this.changeLook({ kind: look.kind });
+  }
+
+  /** Writes the recipe of the chosen block, if it has one; what is typed on end is one step to undo. */
+  writeRecipe(text: string): void {
+    const [{ from, number, look }, place] = [this.block(), this.chosen()];
+    if ('kind' in look) return;
+    if (this.before().at(-1)?.writes !== place) this.note({ blocks: this.blocks(), draft: this.draft(), writes: place });
+    const read = readLook(readRecipeText(text).recipe) ?? look;
+    if (read !== look) this.replace({ look: read });
+    this.draft.set({ from, number, look: read, text });
+  }
+
+  private changeLook(look: BlockLook): void {
+    this.note({ blocks: this.blocks(), draft: this.draft() });
+    this.replace({ look });
+    this.draft.set(null);
+  }
+
+  private replace(changed: Partial<Block>): void {
+    const chosen = this.chosen();
+    this.blocks.update(blocks => blocks.map((block, place) => (place === chosen ? { ...block, ...changed } : block)));
+  }
+
+  /** Puts `map` in the place of the one there is, with a block for each look it uses, as {@link placedOn} finds them. False, with nothing changed, where those would be too many. */
+  show({ cols, rows, cells, looks, scale = 'region', walked = [0] }: NewMap): boolean {
+    const placed = placedOn(this.blocks(), { cells, looks });
+    if (!placed) return false;
+    this.note({ ...this.size(), cells: this.cells(), blocks: this.blocks(), scale: this.scale(), walked: this.walked() });
+    this.put({ cols, rows, ...placed, scale, walked });
+    return true;
+  }
+
+  /** Paints `painted` with the chosen block, and says whether that changed anything. Where it `begins` a stroke, what was there is noted for {@link undo}. */
   paint(painted: readonly number[], begins: boolean): boolean {
-    const brush = this.brush();
-    const look = brush === 'own' ? OWN : BUILTIN_TILE_IDS.indexOf(brush);
-    const cells = this.cells();
-    if (painted.every(cell => cells[cell] === look)) return false;
+    const [cells, chosen] = [this.cells(), this.chosen()];
+    if (painted.every(cell => cells[cell] === chosen)) return false;
     if (begins) this.note({ cells });
     const changed = new Set(painted);
-    this.cells.set(cells.map((same, cell) => (changed.has(cell) ? look : same)));
+    this.cells.set(cells.map((same, cell) => (changed.has(cell) ? chosen : same)));
     return true;
   }
 
@@ -145,23 +215,21 @@ export class MapState {
     if (cell !== this.here()) this.walked.update(walked => [...walked, cell].slice(-200));
   }
 
-  /** The name of what is in `cell`, or of the fog over it. */
-  nameAt(cell: number): string {
-    const { cells } = this.map();
-    return cells[cell] === UNSEEN ? 'not seen yet' : nameOf(BUILTIN_TILE_IDS[cells[cell]] ?? 'own');
+  /** The block that shows in `cell`; null where fog lies over it. */
+  blockAt(cell: number): Block | null {
+    return this.blocks()[this.map().cells[cell]] ?? null;
   }
 
-  /** All that a link carries, with a recipe that can be read in place of one half written. */
+  /** All that a link carries. */
   shared(): SharedMap {
     return {
-      ...this.size(), cells: this.cells(), style: this.styleId(), scale: this.scale(), changes: this.changes(),
-      own: this.ownReading().recipe ? this.ownText() : written(this.ownRecipe()),
+      ...this.size(), cells: this.cells(), blocks: this.blocks(), style: this.styleId(), scale: this.scale(),
       gridLines: this.gridLines(), fog: this.fog(), walked: this.walked(),
     };
   }
 
   open(shared: SharedMap): void {
-    this.note({ ...this.shared(), own: this.ownText(), ownRecipe: this.ownRecipe() });
+    this.note(this.shared());
     this.put(shared);
   }
 
@@ -169,15 +237,14 @@ export class MapState {
     this.before.update(all => [...all.slice(1 - MOST_UNDO), before]);
   }
 
-  private put({ cols, rows, cells, scale, walked, style, changes, own, ownRecipe, gridLines, fog }: Before): void {
-    this.cells.set(cells);
+  private put({ cols, rows, cells, blocks, draft, scale, walked, style, gridLines, fog }: Before): void {
     if (cols !== undefined && rows !== undefined) this.size.set({ cols, rows });
+    if (cells !== undefined) this.cells.set(cells);
+    if (blocks !== undefined) this.blocks.set(blocks);
+    if (draft !== undefined) this.draft.set(draft);
     if (scale !== undefined) this.scale.set(scale);
     if (walked !== undefined) this.walked.set(walked);
     if (style !== undefined) this.styleId.set(style);
-    if (changes !== undefined) this.changes.set(changes);
-    if (own !== undefined) this.ownText.set(own);
-    if (ownRecipe !== undefined) this.ownRecipe.set(ownRecipe);
     if (gridLines !== undefined) this.gridLines.set(gridLines);
     if (fog !== undefined) this.fog.set(fog);
   }
@@ -191,15 +258,11 @@ export function styleOf(id: StyleId, scale: TileScale): TileStyle {
   return { set: id === 'parchment' ? parchment : id, scale };
 }
 
-export function nameOf(brush: Brush): string {
-  return brush === 'own' ? 'your look' : brush;
-}
-
-/** The recipe that `text` holds as JSON, with what is wrong in it. */
-export function readRecipeText(text: string): { readonly recipe: WrittenRecipe | null; readonly problems: readonly TileProblem[] } {
+/** What `text` holds: a recipe with what is wrong in it, or what keeps it from being JSON. */
+export function readRecipeText(text: string): { readonly recipe: WrittenRecipe | null; readonly problems: readonly TileProblem[]; readonly noJson?: string } {
   try {
     return readTileRecipe(JSON.parse(text));
   } catch (e) {
-    return { recipe: null, problems: [{ path: [], message: `This is no JSON yet: ${(e as Error).message}` }] };
+    return { recipe: null, problems: [], noJson: (e as Error).message };
   }
 }

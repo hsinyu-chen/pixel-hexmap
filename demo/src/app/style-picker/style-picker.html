@@ -1,14 +1,14 @@
 <fieldset class="styles">
-  <legend class="visually-hidden">Style of the map</legend>
+  <legend class="visually-hidden">{{ words().mapStyle }}</legend>
   @for (style of styles(); track style.id) {
     <label>
       <input type="radio" class="visually-hidden" name="style" [value]="style.id" [checked]="style.id === state.styleId()" (change)="state.styleId.set(style.id)">
       <span class="card">
         <span class="picture"><app-hex-map-view [map]="style.map" /></span>
-        <span class="name">{{ style.id }}</span>
+        <span class="name">{{ words().styles[style.id] }}</span>
       </span>
     </label>
   }
 </fieldset>
-<p class="note"><strong>parchment</strong> is no built-in style: the example of the README writes it, a recipe for each kind of terrain.</p>
-<app-choice label="One cell is" [options]="scales" [names]="scaleNames" [(value)]="state.scale" />
+<p class="note">{{ words().parchmentNote }}</p>
+<app-choice [label]="words().cellIs" [options]="scales" [names]="words().scales" [(value)]="state.scale" />

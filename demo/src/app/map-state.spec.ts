@@ -1,20 +1,41 @@
 import { TestBed } from '@angular/core/testing';
-import { BUILTIN_TILE_IDS, UNSEEN } from 'pixel-hexmap';
+import { BUILTIN_TILE_IDS, UNSEEN, type BuiltinTileId, type TerrainLook, type WrittenRecipe } from 'pixel-hexmap';
+import { recipeOf } from 'pixel-hexmap/draw';
 import { describe, expect, it } from 'vitest';
+import { MOST_ADDED, MOST_BLOCKS, type Block } from './blocks';
 import { MapState } from './map-state';
+import { readShared } from './share';
+import { START_MAPS } from './start-maps';
+
+const WHITE = '{"ground": {"base": "#ffffff"}}';
 
 describe('MapState', () => {
   const state = () => TestBed.inject(MapState);
+  const placeOf = (kind: BuiltinTileId) => BUILTIN_TILE_IDS.indexOf(kind);
+  const VINEYARD = BUILTIN_TILE_IDS.length;
+  const called = ({ from, number, name }: Block) => name ?? `${from} ${number}`;
+  const added = (one: MapState) => one.blocks().slice(BUILTIN_TILE_IDS.length).map(called);
+  const base = ({ look }: Block) => (look as WrittenRecipe).ground.base;
+  const cellsOf = (one: MapState, place: number) => one.cells().flatMap((at, cell) => (at === place ? [cell] : []));
+
+  it('starts with every kind of terrain, the vineyard, and the forest to paint with', () => {
+    const one = state();
+    expect(one.blocks().slice(0, VINEYARD).map(({ look }) => look)).toEqual(BUILTIN_TILE_IDS.map(kind => ({ kind })));
+    expect(added(one)).toEqual(['vineyard 1']);
+    expect(cellsOf(one, VINEYARD).length).toBeGreaterThan(3);
+    expect(called(one.block())).toBe('forest 1');
+    expect(one.canUndo()).toBe(false);
+  });
 
   it('takes a stroke back at once, and one that changed nothing with the one before it', () => {
     const one = state();
     const start = one.cells();
-    one.take('snow');
+    one.take(placeOf('snow'));
     one.paint([1, 2], true);
     one.paint([3], false);
     one.paint([1], true);
     one.styleId.set('oasis');
-    expect(one.cells()[2]).toBe(BUILTIN_TILE_IDS.indexOf('snow'));
+    expect(one.cells()[2]).toBe(placeOf('snow'));
     one.undo();
     expect(one.cells()).toBe(start);
     expect(one.canUndo()).toBe(false);
@@ -23,57 +44,328 @@ describe('MapState', () => {
 
   it('brings back the map that another took the place of', () => {
     const one = state();
-    const [size, cells] = [one.size(), one.cells()];
-    one.start('village');
-    expect([one.scale(), one.size()]).not.toEqual(['region', size]);
+    const before = one.shared();
+    const looks: TerrainLook[] = [{ kind: 'forest', density: 'sparse' }];
+    expect(one.show({ cols: 2, rows: 1, cells: [0, 0], looks, scale: 'village', walked: [1] })).toBe(true);
+    expect(one.shared()).toMatchObject({ cols: 2, rows: 1, cells: [27, 27], scale: 'village', walked: [1] });
     one.undo();
-    expect([one.scale(), one.size(), one.cells()]).toEqual(['region', size, cells]);
+    expect(one.shared()).toEqual(before);
   });
 
   it('brings back all that opening a link changed', () => {
     const one = state();
-    one.ownText.set('{"ground": {"base": "#123456"}}');
-    one.ownRecipe();
-    one.ownText.set('half written');
+    one.copy();
+    one.set('tone', 'dark');
     const before = one.shared();
-    one.open({ ...before, cols: 1, rows: 1, cells: [0], style: 'space', changes: { sea: { tone: 'dark' } }, own: '{"ground": {"base": "#abcdef"}}', fog: true, walked: [0] });
-    expect(one.ownRecipe().ground.base).toBe('#abcdef');
+    one.open({ ...before, cols: 1, rows: 1, cells: [0], style: 'space', blocks: before.blocks.slice(0, 26), fog: true, walked: [0] });
+    expect(called(one.block())).toBe('forest 1');
     one.undo();
     expect(one.shared()).toEqual(before);
-    expect(one.ownText()).toBe('half written');
-    expect(one.ownRecipe().ground.base).toBe('#123456');
   });
 
-  it('keeps the last recipe that could be read while another is written', () => {
+  describe('with a copy', () => {
+    it('sets it apart from what it is a copy of, on every cell painted with it', () => {
+      const one = state();
+      one.copy();
+      expect(called(one.block())).toBe('forest 2');
+      one.set('density', 'dense');
+      one.paint([0, 1], true);
+      one.take(placeOf('forest'));
+      one.paint([2], true);
+      expect(one.blocks()[one.cells()[0]].look).toEqual({ kind: 'forest', density: 'dense' });
+      expect(one.blocks()[one.cells()[2]].look).toEqual({ kind: 'forest' });
+      one.take(one.cells()[0]);
+      one.set('set', 'gothic');
+      expect(one.map().looks[one.cells()[1]]).toEqual({ kind: 'forest', set: 'gothic', density: 'dense' });
+      one.reset();
+      expect(one.block().look).toEqual({ kind: 'forest' });
+    });
+
+    it('sets a copied recipe apart, too', () => {
+      const one = state();
+      one.take(VINEYARD);
+      one.copy();
+      one.set('tone', 'dark');
+      expect([one.blocks()[VINEYARD].look, one.block().look].map(look => (look as WrittenRecipe).tone)).toEqual([undefined, 'dark']);
+      expect(JSON.parse(one.recipeText()!)).toMatchObject({ tone: 'dark' });
+    });
+
+    it('counts a setting put back to normal as none', () => {
+      const one = state();
+      one.set('size', 'large');
+      one.set('size', 'normal');
+      expect(one.block().look).toEqual({ kind: 'forest' });
+    });
+
+    it('gives each a name of its own', () => {
+      const one = state();
+      one.copy();
+      one.copy();
+      one.rename('  Dark \n wood ');
+      one.copy();
+      one.copy();
+      expect(added(one)).toEqual(['vineyard 1', 'forest 2', 'Dark wood', 'Dark wood 2', 'Dark wood 3']);
+      one.rename('x'.repeat(50));
+      expect(one.block().name).toBe('x'.repeat(40));
+      one.copy();
+      expect(one.block().name).toBe(`${'x'.repeat(38)} 2`);
+      one.rename(' ');
+      expect(called(one.block())).toBe('forest 6');
+    });
+
+    it('makes one with the recipe of a built-in picture in the style of the map', () => {
+      const one = state();
+      one.styleId.set('gothic');
+      one.set('tone', 'dark');
+      expect(one.recipeText()).toBeNull();
+      const drawn = recipeOf(one.block().look, one.style());
+      one.copyAsRecipe();
+      expect(called(one.block())).toBe('forest 2');
+      expect(recipeOf(one.block().look)).toEqual(drawn);
+      expect(JSON.parse(one.recipeText()!)).toEqual(one.block().look);
+    });
+
+    it('takes no more than there is room for', () => {
+      const one = state();
+      for (let i = 0; i < MOST_ADDED + 5; i++) one.copy();
+      expect(one.blocks()).toHaveLength(MOST_BLOCKS);
+      const [before, blocks] = [one.shared(), one.blocks()];
+      one.copyAsRecipe();
+      expect(one.show({ cols: 1, rows: 1, cells: [0], looks: [{ kind: 'sea', tone: 'warm' }] })).toBe(false);
+      expect(one.shared()).toEqual(before);
+      expect(one.blocks()).toBe(blocks);
+    });
+  });
+
+  describe('that removes a block', () => {
+    it('gives the cells of a kind with settings back to that kind, and leaves the others with theirs', () => {
+      const one = state();
+      one.take(placeOf('swamp'));
+      one.copy();
+      const swamp2 = one.chosen();
+      one.paint([0], true);
+      one.take(placeOf('sea'));
+      one.copy();
+      one.paint([1], true);
+      one.take(swamp2);
+      const fields = cellsOf(one, VINEYARD);
+      one.remove();
+      expect(added(one)).toEqual(['vineyard 1', 'sea 2']);
+      expect(called(one.block())).toBe('swamp 1');
+      expect(one.cells().slice(0, 2).map(place => called(one.blocks()[place]))).toEqual(['swamp 1', 'sea 2']);
+      expect(cellsOf(one, VINEYARD)).toEqual(fields);
+    });
+
+    it('turns the cells of a recipe to grass', () => {
+      const one = state();
+      const fields = cellsOf(one, VINEYARD);
+      one.take(VINEYARD);
+      one.remove();
+      expect(new Set(fields.map(cell => one.cells()[cell]))).toEqual(new Set([placeOf('grass')]));
+      expect(called(one.block())).toBe('grass 1');
+      expect(added(one)).toEqual([]);
+    });
+
+    it('keeps those that are always there', () => {
+      const one = state();
+      one.remove();
+      expect(one.blocks()).toHaveLength(VINEYARD + 1);
+      expect(one.canUndo()).toBe(false);
+    });
+  });
+
+  it.each<[string, (one: MapState) => void, string]>([
+    ['a copy', one => one.copy(), 'forest 1'],
+    ['a copy as a recipe', one => one.copyAsRecipe(), 'forest 1'],
+    ['a removal', one => one.remove(), 'grass 1'],
+    ['a name', one => one.rename('Wine'), 'vineyard 1'],
+    ['a setting', one => one.set('size', 'large'), 'vineyard 1'],
+    ['a recipe', one => ['{', WHITE.slice(0, -1), WHITE].forEach(text => one.writeRecipe(text)), 'vineyard 1'],
+  ])('takes back %s, and chooses the forest where the chosen block is gone', (what, act, chosen) => {
     const one = state();
-    one.ownText.set('{"ground": {"base": "#123456"}}');
-    expect(one.ownRecipe().ground.base).toBe('#123456');
-    one.ownText.set('{"ground": {"base": "#12');
-    expect(one.ownReading().problems).toHaveLength(1);
-    expect(one.ownRecipe().ground.base).toBe('#123456');
+    if (!what.startsWith('a copy')) one.take(VINEYARD);
+    const before = one.shared();
+    act(one);
+    expect(one.shared()).not.toEqual(before);
+    one.undo();
+    expect(one.shared()).toEqual(before);
+    expect(called(one.block())).toBe(chosen);
+    expect(one.canUndo()).toBe(false);
   });
 
-  it('edits a copy of a built-in look with what is changed of it', () => {
+  it('takes the reset of settings back', () => {
     const one = state();
-    one.change('forest', 'tone', 'dark');
-    one.copyToOwn('forest');
-    expect(one.brush()).toBe('own');
-    expect(one.ownReading().problems).toEqual([]);
-    expect(one.ownRecipe().tone).toBe('dark');
+    one.set('density', 'dense');
+    one.reset();
+    one.undo();
+    expect(one.block().look).toEqual({ kind: 'forest', density: 'dense' });
   });
 
-  it('hides under the fog what nobody came near, and walks until a brush is taken', () => {
+  describe('where a recipe is written', () => {
+    it('keeps the last look that could be read, and the text as it is typed', () => {
+      const one = state();
+      one.take(VINEYARD);
+      for (const text of [WHITE, WHITE.slice(0, 20), '']) {
+        one.writeRecipe(text);
+        expect(one.recipeText()).toBe(text);
+        expect(base(one.block())).toBe('#ffffff');
+      }
+    });
+
+    it('goes back to what could be read once another block is chosen', () => {
+      const one = state();
+      one.take(VINEYARD);
+      one.writeRecipe(WHITE);
+      one.writeRecipe('{"ground": ');
+      one.take(VINEYARD);
+      expect(one.recipeText()).toBe('{"ground": ');
+      one.take(placeOf('sea'));
+      one.take(VINEYARD);
+      expect(JSON.parse(one.recipeText()!)).toMatchObject({ ground: { base: '#ffffff' } });
+    });
+
+    it('keeps a half-written text through the undo of a stroke, and drops it with its own', () => {
+      const one = state();
+      one.take(VINEYARD);
+      const before = one.recipeText();
+      one.writeRecipe('{');
+      one.paint([0], true);
+      one.undo();
+      expect(one.recipeText()).toBe('{');
+      one.undo();
+      expect(one.recipeText()).toBe(before);
+    });
+
+    describe('and only half', () => {
+      const HALF = '{"ground": {"base": "#12';
+      const halfWritten = () => {
+        const one = state();
+        one.take(VINEYARD);
+        one.writeRecipe(WHITE);
+        one.writeRecipe(HALF);
+        return one;
+      };
+
+      it('keeps the text while other maps are loaded, and when they are undone', () => {
+        const one = halfWritten();
+        one.show(START_MAPS.random());
+        expect(one.recipeText()).toBe(HALF);
+        one.show(START_MAPS.village());
+        expect(one.recipeText()).toBe(HALF);
+        one.undo();
+        one.undo();
+        expect(one.recipeText()).toBe(HALF);
+      });
+
+      it('keeps the text through a link that has the same block, and brings it back after one with another', () => {
+        const one = halfWritten();
+        const link = JSON.stringify({ v: 1, ...one.shared() });
+        one.open(readShared(JSON.parse(link))!);
+        expect(one.recipeText()).toBe(HALF);
+        one.open(readShared(JSON.parse(link.replace('#ffffff', '#abcdef')))!);
+        expect(JSON.parse(one.recipeText()!)).toMatchObject({ ground: { base: '#abcdef' } });
+        one.undo();
+        expect(one.recipeText()).toBe(HALF);
+        expect(base(one.block())).toBe('#ffffff');
+      });
+
+      it('keeps the text through a new name and its undo', () => {
+        const one = halfWritten();
+        one.rename('Wine');
+        expect(one.recipeText()).toBe(HALF);
+        one.undo();
+        expect(one.recipeText()).toBe(HALF);
+      });
+
+      it('writes a setting in its place, which undo takes back', () => {
+        const one = halfWritten();
+        one.set('tone', 'dark');
+        expect(JSON.parse(one.recipeText()!)).toMatchObject({ ground: { base: '#ffffff' }, tone: 'dark' });
+        one.set('tone', 'normal');
+        expect(JSON.parse(one.recipeText()!)).toEqual(one.block().look);
+        one.undo();
+        one.undo();
+        expect(one.recipeText()).toBe(HALF);
+        expect(base(one.block())).toBe('#ffffff');
+      });
+
+      it('gives the text to no other block of the same content', () => {
+        const one = state();
+        one.take(VINEYARD);
+        one.writeRecipe(WHITE);
+        one.copy();
+        const same = one.chosen();
+        one.take(VINEYARD);
+        one.writeRecipe(HALF);
+        one.set('tone', 'dark');
+        one.take(same);
+        one.undo();
+        expect(one.chosen()).toBe(same);
+        expect(JSON.parse(one.recipeText()!)).toEqual(one.block().look);
+      });
+    });
+
+    it('takes back only what was typed since anything else was done', () => {
+      const one = state();
+      one.take(VINEYARD);
+      one.writeRecipe(WHITE);
+      one.set('tone', 'dark');
+      one.writeRecipe(WHITE.replace('ffffff', '000000'));
+      one.undo();
+      expect(one.block().look).toMatchObject({ ground: { base: '#ffffff' }, tone: 'dark' });
+    });
+  });
+
+  describe('with a map that brings its looks', () => {
+    it('takes the blocks that are there, adds what is missing once, and nothing the second time', () => {
+      const one = state();
+      one.take(placeOf('forest'));
+      one.set('tone', 'dark');
+      const looks: TerrainLook[] = ['sea', { kind: 'forest', tone: 'dark', size: 'normal' }, { kind: 'forest', density: 'sparse' }, JSON.parse(WHITE), 'desert', { density: 'sparse', kind: 'forest' }];
+      const map = { cols: 5, rows: 1, cells: [0, 1, 2, 3, 5], looks };
+      one.show(map);
+      expect(one.cells().map(place => called(one.blocks()[place]))).toEqual(['sea 1', 'forest 1', 'forest 2', 'recipe 1', 'forest 2']);
+      expect(added(one)).toEqual(['vineyard 1', 'forest 2', 'recipe 1']);
+      const before = one.blocks();
+      one.show(map);
+      expect(one.blocks()).toEqual(before);
+    });
+
+    it('takes the block of a kind as it is set for one without settings, and adds one with others', () => {
+      const one = state();
+      one.set('density', 'dense');
+      one.copy();
+      one.reset();
+      const before = one.blocks();
+      one.show({ cols: 3, rows: 1, cells: [0, 1, 2], looks: ['forest', { kind: 'forest' }, { kind: 'forest', density: 'normal' }] });
+      expect(one.cells()).toEqual([placeOf('forest'), placeOf('forest'), placeOf('forest')]);
+      expect(one.blocks()).toEqual(before);
+      one.show({ cols: 1, rows: 1, cells: [0], looks: [{ kind: 'forest', density: 'sparse' }] });
+      expect(called(one.blocks()[one.cells()[0]])).toBe('forest 3');
+    });
+
+    it('gives what has no look the colour it has on that map', () => {
+      const one = state();
+      one.show({ cols: 3, rows: 1, cells: [0, 1, 2], looks: ['plain', null, undefined] });
+      expect(one.cells().map(place => base(one.blocks()[place]))).toEqual([0, 1, 2].map(index => recipeOf('plain', {}, index).ground.base));
+      const dark: TerrainLook = { kind: 'plain', tone: 'dark' };
+      one.show({ cols: 1, rows: 1, cells: [1], looks: ['sea', dark] });
+      expect(recipeOf(one.blocks()[one.cells()[0]].look)).toEqual(recipeOf(dark, {}, 1));
+    });
+  });
+
+  it('hides under the fog what nobody came near, and walks until a block is taken', () => {
     const one = state();
     one.fog.set(true);
     expect(one.tool()).toBe('explore');
-    const seen = () => Array.from(one.map().cells).filter(look => look !== UNSEEN).length;
+    const seen = () => Array.from(one.map().cells).filter(place => place !== UNSEEN).length;
     const before = seen();
     one.walk(0);
     expect(seen()).toBeGreaterThan(before);
     expect(one.map().keepClear).toEqual([0]);
-    expect(one.nameAt(0)).toBe('sea');
-    expect(one.nameAt(one.cells().length - 1)).toBe('not seen yet');
-    one.take('road');
+    expect(one.blockAt(0)?.from).toBe('sea');
+    expect(one.blockAt(one.cells().length - 1)).toBeNull();
+    one.take(placeOf('road'));
     expect(one.tool()).toBe('paint');
   });
 });

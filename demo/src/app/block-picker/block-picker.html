@@ -1,0 +1,52 @@
+<p class="note">{{ words().choose }}</p>
+
+<fieldset class="blocks">
+  <legend class="visually-hidden">{{ words().blocks }}</legend>
+  @for (card of cards(); track card.key) {
+    <label [title]="card.name">
+      <input type="radio" class="visually-hidden" name="block" [value]="card.key" [checked]="card.place === state.chosen()" (change)="state.take(card.place)">
+      <span class="card">
+        <app-tile-sample [recipe]="card.recipe" />
+        <span class="name">{{ card.name }}</span>
+      </span>
+    </label>
+  }
+</fieldset>
+
+<section class="chosen" [attr.aria-label]="name()">
+  <label class="field">
+    <span>{{ words().name }}</span>
+    <input #field type="text" autocomplete="off" [maxLength]="longestName" [value]="name()" [placeholder]="plainName()" (change)="rename(field)">
+  </label>
+  <div class="actions">
+    <button type="button" [disabled]="state.isFull()" (click)="copy()">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 5.5h8v8h-8zM10.5 2.5h-8v8" /></svg>{{ words().copy }}
+    </button>
+    <button #editButton type="button" (click)="editRecipe.emit()">{{ words().editRecipe }}</button>
+    @if (state.isAdded()) {
+      <button type="button" class="remove" (click)="remove()">{{ words().remove }}</button>
+    }
+  </div>
+  <p class="note">{{ state.isFull() ? words().full(most) : words().copyHelp }}</p>
+
+  <header>
+    <h2>{{ words().everyOne(name()) }}</h2>
+    @if (settings().isChanged) {
+      <button type="button" class="plain" (click)="reset()">{{ words().reset }}</button>
+    }
+  </header>
+  @for (choice of settings().choices; track choice.key) {
+    <app-choice [label]="words().settings[choice.key]" [options]="choice.options" [names]="words().values[choice.key]" [value]="choice.value" (valueChange)="set(choice.key, $event)" />
+  }
+  @if (settings().set !== null) {
+    <label class="field">
+      <span>{{ words().settings.set }}</span>
+      <select #chosenSet (change)="set('set', chosenSet.value)">
+        <option value="" [selected]="settings().set === ''">{{ words().asTheMap }}</option>
+        @for (style of styles; track style) {
+          <option [value]="style" [selected]="style === settings().set">{{ words().styles[style] }}</option>
+        }
+      </select>
+    </label>
+  }
+</section>

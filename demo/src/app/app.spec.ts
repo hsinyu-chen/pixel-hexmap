@@ -1,9 +1,10 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import axe from 'axe-core';
-import { drawnCentre, sheetSpan } from 'pixel-hexmap';
+import { BUILTIN_TILE_IDS, drawnCentre, sheetSpan, type BuiltinTileId } from 'pixel-hexmap';
 import { fakeCanvas, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
+import { MOST_ADDED } from './blocks';
 import { MapState } from './map-state';
 import { packed } from './share';
 
@@ -25,6 +26,7 @@ describe('App', () => {
   afterEach(() => {
     fixture.destroy();
     location.hash = '';
+    localStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -34,8 +36,17 @@ describe('App', () => {
     await fixture.whenStable();
   }
   const surface = () => host.querySelector<HTMLElement>('.surface')!;
+  const placeOf = (kind: BuiltinTileId) => BUILTIN_TILE_IDS.indexOf(kind);
+  const names = () => all('.blocks .name').map(({ textContent }) => textContent);
+  const status = () => host.querySelector('[role=status]')!.textContent;
 
-  it.each(['Style', 'Paint', 'Your look'])('has nothing axe finds, with %s open', async tab => {
+  it.each([
+    ['English', 'Paint'], ['English', 'Style'], ['English', 'Recipe'],
+    ['中文', '畫地圖'], ['中文', '風格'], ['中文', '配方'],
+  ])('has nothing axe finds in %s, with %s open', async (language, tab) => {
+    if (language === '中文') await click('nav button', language);
+    await click('.actions button');
+    if (language === '中文') state.copyAsRecipe();
     await click('[role=tab]', tab);
     await click('.toggle input');
     // Without a layout nothing can be said of colours.
@@ -57,8 +68,8 @@ describe('App', () => {
       surface().dispatchEvent(new PointerEvent(type, { clientX: 10 + x * 10, clientY: 20 + y * 10, button: 0, buttons, pointerType }));
     };
     const before = state.cells();
-    state.take('void');
-    const painted = () => state.cells().flatMap((look, cell) => (look !== before[cell] ? [cell] : []));
+    state.take(placeOf('void'));
+    const painted = () => state.cells().flatMap((place, cell) => (place !== before[cell] ? [cell] : []));
     at('pointerdown', 3, 0);
     at('pointermove', 9, 0);
     at('pointerup', 9, 0);
@@ -90,20 +101,24 @@ describe('App', () => {
     const { cols } = state.size();
     const here = state.here();
     expect(told()).toContain(`Column ${here % cols + 2}, row ${Math.floor(here / cols) + 1}: `);
-    state.take('swamp');
+    state.take(placeOf('swamp'));
     await press('Enter');
-    expect(told()).toContain('swamp');
+    expect(told()).toContain('Swamp');
   });
 
-  it('moves between the tabs with the arrow keys', async () => {
+  it('opens on Paint, and moves between the tabs with the arrow keys', async () => {
     const selected = () => host.querySelector('[role=tab][aria-selected=true]')!.textContent;
-    all('[role=tab]', 'Style')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    expect(all('[role=tab]').map(({ textContent }) => textContent)).toEqual(['Paint', 'Style', 'Recipe']);
+    expect(selected()).toBe('Paint');
+    all('[role=tab]', 'Paint')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     await fixture.whenStable();
-    expect(selected()).toBe('Your look');
+    expect(selected()).toBe('Recipe');
   });
 
   it('tells what is wrong in the recipe', async () => {
-    await click('[role=tab]', 'Your look');
+    await click('.blocks input[value="vineyard 1"]');
+    await click('[role=tab]', 'Recipe');
+    expect(host.querySelector('h2')!.textContent).toBe('Recipe of “Vineyard”');
     const text = host.querySelector('textarea')!;
     text.value = '{"ground": {"base": "#123456"}, "props": [{"part": "rock", "amount": 80}]}';
     text.dispatchEvent(new Event('input'));
@@ -111,13 +126,89 @@ describe('App', () => {
     expect(all('.problems li')[0].textContent.replace(/\s+/g, ' ').trim()).toBe('props.0.amount amount is from 1 to 9; 9 is taken.');
   });
 
-  it('changes every cell of a kind by its settings', async () => {
-    await click('[role=tab]', 'Paint');
-    await click('.brushes input[value=forest]');
+  it('says so when the recipe is no JSON, and opens one for a block with a built-in picture', async () => {
+    await click('.actions button', 'Edit its recipe');
+    expect(document.activeElement).toBe(all('[role=tab]', 'Recipe')[0]);
+    expect(host.querySelector('textarea')).toBeNull();
+    await click('#panel button', 'New block');
+    expect(host.querySelector('h2')!.textContent).toBe('Recipe of “Forest 2”');
+    const text = host.querySelector('textarea')!;
+    expect(document.activeElement).toBe(text);
+    text.value = '';
+    text.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(all('.problems li')[0].textContent).toContain('This is not JSON yet: ');
+    expect(host.querySelector('textarea')).toBe(text);
+  });
+
+  it('copies a block, sets the copy apart, names it and removes it', async () => {
+    await click('.blocks input[value="forest 1"]');
+    expect(all('.actions button', 'Remove')).toEqual([]);
+    await click('.actions button', 'Copy');
+    expect(names().slice(2, 5)).toEqual(['Forest', 'Forest 2', 'Hills']);
+    expect(status()).toContain('“Forest 2” is added.');
+    expect(host.querySelector('h2')!.textContent).toBe('Every “Forest 2” on the map');
     await click('app-choice input[value=dense]');
-    expect(state.changes()).toEqual({ forest: { density: 'dense' } });
-    await click('.settings button', 'Reset');
-    expect(state.lookOf('forest')).toEqual({ kind: 'forest' });
+    expect(state.blocks().filter(({ from }) => from === 'forest').map(({ look }) => look)).toEqual([{ kind: 'forest' }, { kind: 'forest', density: 'dense' }]);
+
+    const field = host.querySelector<HTMLInputElement>('.field input')!;
+    const write = async (name: string) => {
+      field.value = name;
+      field.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    };
+    await write('Thicket');
+    expect(names()).toContain('Thicket');
+    await write('');
+    expect([field.value, state.block().name]).toEqual(['Forest 2', undefined]);
+    await write('Forest 2 ');
+    expect(state.block().name).toBeUndefined();
+
+    await click('.chosen header button', 'Reset');
+    expect(state.block().look).toEqual({ kind: 'forest' });
+    expect(document.activeElement).toBe(all('.actions button', 'Edit its recipe')[0]);
+    await click('.actions button', 'Remove');
+    expect(names()).not.toContain('Forest 2');
+    expect(status()).toBe('“Forest 2” is removed. Its cells are “Forest” now.');
+    expect(document.activeElement).toBe(all('.actions button', 'Edit its recipe')[0]);
+  });
+
+  it('hides the copies of what the scale has no use for, but not the chosen one', async () => {
+    state.scale.set('village');
+    state.take(placeOf('garden'));
+    state.copy();
+    state.scale.set('region');
+    await fixture.whenStable();
+    expect(names().filter(name => name.startsWith('Garden'))).toEqual(['Garden 2']);
+    state.take(placeOf('grass'));
+    await fixture.whenStable();
+    expect(names().filter(name => name.startsWith('Garden'))).toEqual([]);
+  });
+
+  it('says that there is no room for more blocks', async () => {
+    // The village needs the vineyard.
+    await click('.blocks input[value="vineyard 1"]');
+    state.remove();
+    for (let i = 0; i < MOST_ADDED; i++) state.copy();
+    await fixture.whenStable();
+    expect(all<HTMLButtonElement>('.actions button', 'Copy')[0].disabled).toBe(true);
+    const before = state.cells();
+    await click('.bar button', 'Village');
+    expect(state.cells()).toBe(before);
+    expect(status()).toContain('no more than 60');
+  });
+
+  it('changes to the other language, but for the names somebody gave', async () => {
+    state.copy();
+    state.copy();
+    state.rename('Thicket');
+    await fixture.whenStable();
+    const button = all('nav button', '中文')[0];
+    button.focus();
+    await click('nav button', '中文');
+    expect(names().slice(2, 5)).toEqual(['森林', '森林 2', 'Thicket']);
+    expect(document.documentElement.lang).toBe('zh-TW');
+    expect(document.activeElement!.textContent.trim()).toBe('English');
   });
 
   it('makes a link to the page as it was opened, its file named', async () => {
@@ -136,7 +227,7 @@ describe('App', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     await vi.waitFor(async () => {
       await fixture.whenStable();
-      expect(host.querySelector('[role=status]')!.textContent).toContain('could not be read');
+      expect(status()).toContain('could not be read');
     });
   });
 });
