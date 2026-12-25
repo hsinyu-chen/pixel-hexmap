@@ -1,5 +1,5 @@
 import { AMOUNT_WORDS, HEIGHT_WORDS, MOST_SHAPES, NO_PATTERN, type LookWay } from './look-prompts.js';
-import { colorOf, lightness, mixed, rgbOf, type Rgb } from './tile-pixels.js';
+import { BLACK, colorOf, lightness, mixed, rgbOf, type Rgb } from './tile-pixels.js';
 import { BOX_SHAPES, TILE_SIDE, readTileRecipe, type TileLayer, type TileProp, type WrittenRecipe } from './tile-recipe.js';
 import { drawSprite } from './tile-sprite.js';
 import { SHADOW } from './tile-summits.js';
@@ -7,7 +7,6 @@ import { isRecord } from './tile-values.js';
 
 type Raw = Readonly<Record<string, unknown>>;
 
-const DARKER: Rgb = [0, 0, 0];
 const LIGHTER: Rgb = [255, 255, 240];
 
 /** The fewest pixels a drawn thing is made out by, the light around it included. */
@@ -66,7 +65,7 @@ function boxShapesOf(shapes: unknown): unknown[] | undefined {
 
 /** Soft patches and grains a little darker and lighter than `base`. */
 function grainOf(base: string): TileLayer[] {
-  const dark = colorOf(mixed(rgbOf(base), DARKER, 0.13));
+  const dark = colorOf(mixed(rgbOf(base), BLACK, 0.13));
   const light = colorOf(mixed(rgbOf(base), LIGHTER, 0.11));
   return [
     { pattern: 'blotches', color: dark, size: 5, amount: 1 },

@@ -7,6 +7,9 @@ export const SHADE: Rgb = [14, 10, 14];
 /** The colour of the shadow of what stands on the ground. */
 export const SHADOW: Rgb = [10, 16, 10];
 
+/** How high what rises stands at most at its normal size, in pixels at 24 a cell. */
+export const TALLEST = 66;
+
 /** The outlines of what rises, by what makes each its own. */
 export const FORM_KINDS = ['horn', 'leaning', 'left shoulder', 'right shoulder', 'twin'] as const;
 export type FormKind = typeof FORM_KINDS[number];

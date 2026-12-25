@@ -8,6 +8,7 @@ import { TILE_SIDE } from './tile-recipe.js';
 import { MARKER_ROOM, Relief } from './tile-relief.js';
 import type { TileScene } from './tile-scene.js';
 import { RIM as SPRITE_RIM, type PropSprite } from './tile-sprite.js';
+import { chosen, remembered } from './tile-values.js';
 import { Mason, towersIn, wallReach, type WallPiece } from './tile-wall.js';
 
 /** How far a terrain reaches over a lower one, in cells, and how wide the line between two cells is. */
@@ -53,11 +54,7 @@ interface HexTable {
   readonly line: Uint8Array;
 }
 
-const tables = new Map<number, HexTable>();
-
-function hexTable(side: number): HexTable {
-  const known = tables.get(side);
-  if (known) return known;
+const hexTable = remembered((side): HexTable => {
   const count = 2 * side * side;
   const table: HexTable = { col: new Int8Array(count), row: new Int8Array(count), line: new Uint8Array(count) };
   for (let at = 0; at < count; at++) {
@@ -68,9 +65,8 @@ function hexTable(side: number): HexTable {
     const corner = nearestHexagons(i / side, j / side);
     table.line[at] = side >= LEAST_LINED_SIDE && corner.second.distance - corner.nearest.distance < LINE_WIDTH ? 1 : 0;
   }
-  tables.set(side, table);
   return table;
-}
+});
 
 interface NearHexagon {
   readonly col: number;
@@ -165,8 +161,8 @@ const REACH = { aside: 1, up: drawnCentre(0, 0).y - CELL_REACH.north };
 
 /** Which of `props` stands at a point of their spread. */
 function propAt(props: readonly LookProp[], i: number, j: number): LookProp {
-  const chosen = i * TURN.x + j * TURN.y;
-  return props.find(({ upTo }) => chosen - Math.floor(chosen) < upTo) ?? props[props.length - 1];
+  const at = i * TURN.x + j * TURN.y;
+  return chosen(props, at - Math.floor(at));
 }
 
 /** Where `prop` has its foot when its middle is at `y`, or a little north of it for a high one. */
@@ -274,13 +270,19 @@ export class Land {
     const { on, far, edge, isBridge, onLine } = spotAmong(bands, land, x, y, warpX * sway, warpY * sway);
     if (on >= 0) {
       const others = found.terrain;
-      found.terrain = bands[on].terrain;
-      found.lip = Infinity;
-      found.inside = Infinity;
+      this.findOnly(bands[on].terrain);
       if (land > 0) this.meet(others, edge);
     }
     found.onLine = onLine;
     for (let i = 0; i < bands.length; i++) this.meet(bands[i].terrain, far[i], isBridge[i]);
+  }
+
+  /** Notes `terrain` as what the pixel shows, with no border near. */
+  private findOnly(terrain: number): void {
+    const { found } = this;
+    found.terrain = terrain;
+    found.lip = Infinity;
+    found.inside = Infinity;
   }
 
   /** Counts `other` as `far` off the pixel of the border found so far. */
@@ -307,9 +309,7 @@ export class Land {
     found.onLine = false;
     if (filling.length === 0 && !faint) return 0;
     if (filling.length === 1 && !faint) {
-      found.terrain = filling[0];
-      found.lip = Infinity;
-      found.inside = Infinity;
+      this.findOnly(filling[0]);
       return 1;
     }
     const off = this.offsetOf(cell, px, py);
@@ -341,9 +341,7 @@ export class Land {
     }
     if (rest === 0) {
       if (faint) return reach > 0 ? Math.min(reach, this.landOffGrid((px + 0.5) / this.scene.side, (py + 0.5) / this.scene.side)) : 0;
-      found.terrain = filling[filling.length - 1];
-      found.lip = Infinity;
-      found.inside = Infinity;
+      this.findOnly(filling[filling.length - 1]);
       return 1;
     }
     const teeth = OVERLAP + (hash(px >> 1, py >> 1, SALT.teeth) - 0.5) * 0.07 + (hash(px, py, SALT.tooth) - 0.5) * 0.03;
@@ -367,7 +365,7 @@ export class Land {
 
   /** Finds the border at a point off the grid that no land on it reaches between the two lands nearest to it, and gives how much they count there. */
   private landOffGrid(x: number, y: number): number {
-    const { scene, scene: { ground, looks }, found } = this;
+    const { scene, scene: { ground, looks } } = this;
     let [land, near, other, next] = [UNSEEN, Infinity, UNSEEN, Infinity];
     for (const at of cellsIn(scene, { west: x - OFF_GRID_PULL - 1, north: y - OFF_GRID_PULL, east: x + OFF_GRID_PULL, south: y + OFF_GRID_PULL })) {
       if (ground[at] === UNSEEN || looks[ground[at]].band) continue;
@@ -379,9 +377,7 @@ export class Land {
       } else if (ground[at] !== land && far < next) [other, next] = [ground[at], far];
     }
     if (near >= OFF_GRID_PULL) return 0;
-    found.terrain = land;
-    found.lip = Infinity;
-    found.inside = Infinity;
+    this.findOnly(land);
     if (other !== UNSEEN) this.meet(other, (next - near) / 2);
     return Math.min(1, (OFF_GRID_PULL - near) / RUNS_OUT);
   }

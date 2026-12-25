@@ -1,11 +1,11 @@
 import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
-import { TALLEST } from './tile-peak.js';
-import { emptyPixels, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
-import { TILE_SIDE, type BoxShape, type RiseShape, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
+import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
+import { MAX_LEVEL, TILE_SIDE, type BoxShape, type RiseShape, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
-import { drawEnlarged, drawSized, type PropSprite, type Sprite } from './tile-sprite.js';
-import type { RiseRule } from './tile-summits.js';
+import { drawScaled, drawSized, type PropSprite, type Sprite } from './tile-sprite.js';
+import { TALLEST, type RiseRule } from './tile-summits.js';
+import { remembered, shared } from './tile-values.js';
 
 /** A recipe made ready to draw at one number of pixels a cell. */
 export interface TileLook {
@@ -104,7 +104,6 @@ const STEPS_TO_DOUBLE = 5;
 
 /** How many of a prop stand on a cell by its amount, from 1. */
 const PER_CELL = [0.12, 0.25, 0.4, 0.6, 0.85, 1.4, 2.2, 3.4, 5];
-const MOST_AMOUNT = 9;
 /** The most of a cell its props cover, in cells squared, counted by their canvases; the terrain's density counts on top, so a full one can still be denser. */
 const MOST_COVERED = 1.15;
 const MIN_COVER = 0.05;
@@ -117,7 +116,6 @@ const FULL_WIDTH = 8.4;
 const LANES = { width: 7, off: 4.5 / TILE_SIDE, side: TILE_SIDE / 2 } as const;
 /** The ground under a gate, which it hides. */
 const GATE_BAND: BandLook = { half: 0.2, isStrip: true, wanders: false, line: null, lanes: null, wall: null };
-const BLACK: Rgb = [0, 0, 0];
 const LIT: Rgb = [255, 255, 240];
 const FROTH: Rgb = [240, 250, 250];
 /** How much lighter than its liquid foam must be to show on it. */
@@ -137,7 +135,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
   const picture = (drawn: TilePicture, scale = SIZE_SCALES[size]) => drawSized(drawn, base, side, ink, scale);
   const layers = ground.layers.map(({ pattern, color, size, amount }, i) => {
     const covers = PATTERN_COVERS[pattern];
-    const cover = Math.max(MIN_COVER, amount / MOST_AMOUNT);
+    const cover = Math.max(MIN_COVER, amount / MAX_LEVEL);
     const salt = LAYER_SALT * (i + 1);
     return { color: ink(color), covers: (x: number, y: number, frame: number) => covers(x, y, size, cover, salt, frame) };
   }).reverse();
@@ -167,7 +165,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
       }
       return base;
     },
-    props: spread.map((prop, i) => ({ ...prop, upTo: sum(counts.slice(0, i + 1)) / total })),
+    props: shared(spread, counts),
     spacing: 1 / Math.sqrt(total * Math.min(1, MOST_COVERED / covered) * crowding),
     layout,
     gate: gate ? gateOf(gate, picture) : null,
@@ -218,11 +216,10 @@ function foamOver(base: Rgb, layers: TileRecipe['ground']['layers'], ink: Ink): 
 
 /** `props` on ground of the colour `ground`, `scale` times as large and `crowding` times as many. */
 function growingProps(props: readonly TileProp[], ground: Rgb, ink: Ink, scale: number, crowding: number): GrowingProp[] {
-  const counts = props.map(({ amount }) => PER_CELL[amount - 1]);
-  return props.map(({ width, height, amount, shapes }, i) => {
+  return shared(props, props.map(({ amount }) => PER_CELL[amount - 1])).map(({ width, height, amount, shapes, upTo }) => {
     const rule = RISES[shapes.find(isRise)?.kind ?? 'peak'];
     return {
-      upTo: sum(counts.slice(0, i + 1)) / sum(counts),
+      upTo,
       width,
       height,
       tallest: Math.min(TALLEST, rule.widest * height / width) * scale,
@@ -238,7 +235,7 @@ function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; r
   const parts: GrowingPart[] = [];
   let boxes: BoxShape[] = [];
   const close = () => {
-    if (boxes.length > 0) parts.push({ drawnAt: drawnOnce(boxes, canvas, ink) });
+    if (boxes.length > 0) parts.push({ drawnAt: drawnOnce(boxes, canvas, ground, ink) });
     boxes = [];
   };
   for (const shape of shapes) {
@@ -252,14 +249,9 @@ function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; r
 }
 
 /** Draws `shapes` once for each size, to a whole pixel of the canvas's height. */
-function drawnOnce(shapes: readonly BoxShape[], canvas: { readonly width: number; readonly height: number }, ink: Ink): (scale: number) => Sprite {
-  const drawn = new Map<number, Sprite>();
-  return scale => {
-    const height = Math.max(1, Math.round(canvas.height * scale));
-    let sprite = drawn.get(height);
-    if (!sprite) drawn.set(height, sprite = drawEnlarged(shapes, canvas, height / canvas.height, ink));
-    return sprite;
-  };
+function drawnOnce(shapes: readonly BoxShape[], canvas: { readonly width: number; readonly height: number }, ground: Rgb, ink: Ink): (scale: number) => Sprite {
+  const drawn = remembered(height => drawScaled({ ...canvas, shapes }, ground, ink, height / canvas.height));
+  return scale => drawn(Math.max(1, Math.round(canvas.height * scale)));
 }
 
 function sum(values: readonly number[]): number {

@@ -4,7 +4,7 @@ import { cellsReaching, farthest } from './tile-box.js';
 import { CORNER_SHARE, DARK, Land, type Standing } from './tile-land.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
-import { emptyPixels, mixed, type Pixels, type Rgb } from './tile-pixels.js';
+import { BLACK, emptyPixels, mixed, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type TileRecipe } from './tile-recipe.js';
 import { boxOf, type Grown } from './tile-relief.js';
 import { RISES } from './tile-rises.js';
@@ -16,7 +16,6 @@ import { WATER_FRAMES, swayed } from './tile-water.js';
 
 const FOG: Rgb = [14, 15, 20];
 const FOG_LINE: Rgb = mixed(FOG, [70, 78, 96], 0.28);
-const BLACK: Rgb = [0, 0, 0];
 
 /** Widths along a border, in pixels at {@link TILE_SIDE} a cell: the outline and the rim of the upper terrain, its shadow on the lower one, and the banks around a liquid. */
 const OUTLINE = 1.1;

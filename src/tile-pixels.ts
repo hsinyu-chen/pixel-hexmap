@@ -9,6 +9,9 @@ export interface Pixels {
 
 export type Rgb = readonly [r: number, g: number, b: number];
 
+/** What colours are darkened with. */
+export const BLACK: Rgb = [0, 0, 0];
+
 /** Gives what a colour of a recipe is drawn in. */
 export type Ink = (color: string) => Rgb;
 

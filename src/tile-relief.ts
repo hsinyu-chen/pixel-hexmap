@@ -7,8 +7,8 @@ import { TILE_SIDE } from './tile-recipe.js';
 import { RISES } from './tile-rises.js';
 import type { TileScene } from './tile-scene.js';
 import { RIM } from './tile-sprite.js';
-import { FORM_KINDS, summitsOf, type Form, type RiseRule } from './tile-summits.js';
-import { clamp } from './tile-values.js';
+import { FORM_KINDS, TALLEST, summitsOf, type Form, type RiseRule } from './tile-summits.js';
+import { chosen, clamp } from './tile-values.js';
 
 /** How deep inside its land counts as deepest, in cells, and how far around a cell the deepest one is looked for. */
 const MOST_DEEP = 3;
@@ -18,9 +18,9 @@ const HALF_CELL = 0.56;
 /** The part of the way in from the edge where nothing stands. */
 const BARE = 0.15;
 /** The smallest that stands, as a share of a prop's tallest. */
-const SMALLEST = 6 / 66;
+const SMALLEST = 6 / TALLEST;
 /** The height of a small prop over the least its rule gives, as such shares: by chance, and by how far inside it stands. */
-const LOW_HEIGHT = { chance: 5 / 66, inside: 6 / 66 };
+const LOW_HEIGHT = { chance: 5 / TALLEST, inside: 6 / TALLEST };
 /** The share of a prop's height that chance decides, about 1 with the least. */
 const SIZE = { least: 0.72, chance: 0.5 };
 
@@ -290,10 +290,6 @@ function bluntness(size: number): number {
 
 function seedOf(i: number, j: number, salt: number): number {
   return Math.floor(hash(i, j, salt) * 65_536);
-}
-
-function chosen(props: readonly GrowingProp[], chance: number): GrowingProp {
-  return props.find(({ upTo }) => chance < upTo) ?? props[props.length - 1];
 }
 
 /** Whether a foot at `x`, `y` is in front of or behind the slopes of `peak`, close enough to be lost in them. */

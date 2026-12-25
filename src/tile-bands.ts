@@ -116,9 +116,6 @@ interface Stretch {
  * edge of the map goes on over it.
  */
 export class Bands {
-  private readonly courses = new Map<string, readonly Course[]>();
-  private readonly gateEnds = new Map<string, ReadonlyMap<number, GateEnd>>();
-
   /** The bands of `scene`; null when none of its terrains lies in one. */
   static of(scene: TileScene): Bands | null {
     return scene.looks.some(look => look.band) ? new Bands(scene) : null;
@@ -133,7 +130,7 @@ export class Bands {
     const cells = [at, ...SIDES.map((_, side) => beside(at, side))];
     return terrains.flatMap(terrain => {
       const look = looks[terrain].band;
-      return look ? [{ terrain, look, courses: cells.flatMap(near => this.coursesOf(near, terrain, look)) }] : [];
+      return look ? [{ terrain, look, courses: cells.flatMap(near => this.coursesOf(near, terrain)) }] : [];
     });
   }
 
@@ -179,14 +176,7 @@ export class Bands {
   }
 
   /** By the side it leaves by, where `wall` ends on either side of the gate in a cell: as near as what stands there leaves the way free. */
-  private gateEndsIn(at: At, wall: number): ReadonlyMap<number, GateEnd> {
-    const key = `${at.col},${at.row},${wall}`;
-    let ends = this.gateEnds.get(key);
-    if (!ends) this.gateEnds.set(key, ends = this.newGateEnds(at, wall));
-    return ends;
-  }
-
-  private newGateEnds(at: At, wall: number): ReadonlyMap<number, GateEnd> {
+  private readonly gateEndsIn = byPlace((at, wall): ReadonlyMap<number, GateEnd> => {
     const ends = new Map<number, GateEnd>();
     const look = this.lookOf(wall);
     const stretch = this.isOnGrid(at) && this.isGate(this.cellOf(at), wall) && this.stretchOf(at, wall, look);
@@ -206,7 +196,7 @@ export class Bands {
       ends.set(side, { at: left[0], here: [], next: left });
     }
     return ends;
-  }
+  });
 
   /** Where `wall` ends in the last cell of it, as near to where it would by itself as what stands there leaves the ways beside it free, or just there where nothing would; null in any other cell, and by the dark, where the wall may go on. */
   private endIn(at: At, wall: number): WallEnd | null {
@@ -222,7 +212,7 @@ export class Bands {
   private clearOfWays(cells: readonly At[], look: BandLook): (point: Point) => boolean {
     const near = new Map([...cells, ...cells.flatMap(at => ALL_SIDES.map(side => beside(at, side)))].map(at => [`${at.col},${at.row}`, at]));
     const ways = this.scene.looks.flatMap(({ band }, terrain): Band[] => {
-      const courses = band && this.isWay(terrain) ? [...near.values()].flatMap(at => this.coursesOf(at, terrain, band)) : [];
+      const courses = band && this.isWay(terrain) ? [...near.values()].flatMap(at => this.coursesOf(at, terrain)) : [];
       return band && courses.length > 0 ? [{ terrain, look: band, courses }] : [];
     });
     const { width, height, below } = postOf(look);
@@ -469,15 +459,7 @@ export class Bands {
     return ALL_SIDES.filter(side => sides.includes(side) || (!this.isOnGrid(beside(at, side)) && isWide(at) && isWide(beside(at, side))));
   }
 
-  private coursesOf(at: At, terrain: number, look: BandLook): readonly Course[] {
-    const key = `${at.col},${at.row},${terrain}`;
-    let courses = this.courses.get(key);
-    if (!courses) {
-      courses = this.carries(at, terrain) ? this.newCourses(at, terrain, look) : [];
-      this.courses.set(key, courses);
-    }
-    return courses;
-  }
+  private readonly coursesOf = byPlace((at, terrain): readonly Course[] => (this.carries(at, terrain) ? this.newCourses(at, terrain, this.lookOf(terrain)) : []));
 
   private newCourses(at: At, terrain: number, look: BandLook): Course[] {
     const own = this.isStripOffGrid(at, terrain) ? terrain : this.terrainAt(at);
@@ -823,6 +805,17 @@ function acrossIn(sides: readonly number[]): number[] {
 function middleSide(sides: readonly number[]): number | null {
   const first = sides.length === 2 && sides.find(side => sides.includes(turned(side, 2)));
   return typeof first === 'number' ? turned(first, 1) : null;
+}
+
+/** `of` for a cell and a terrain, asked once for each two. */
+function byPlace<T>(of: (at: At, terrain: number) => T): (at: At, terrain: number) => T {
+  const known = new Map<string, T>();
+  return (at, terrain) => {
+    const key = `${at.col},${at.row},${terrain}`;
+    let found = known.get(key);
+    if (found === undefined) known.set(key, found = of(at, terrain));
+    return found;
+  };
 }
 
 function beside({ col, row }: At, side: number): At {

@@ -14,3 +14,24 @@ export function assertWhole(counts: Readonly<Record<string, number>>, least: num
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+/** `of` for the whole numbers from 0, asked once for each: what it gave is given again. It never gives undefined. */
+export function remembered<T>(of: (key: number) => T): (key: number) => T {
+  const known: T[] = [];
+  return key => {
+    const found = known[key];
+    return found === undefined ? known[key] = of(key) : found;
+  };
+}
+
+/** `items` each with the part of all of them, by their `counts`, that is this one or one before it. */
+export function shared<T>(items: readonly T[], counts: readonly number[]): (T & { readonly upTo: number })[] {
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  let sum = 0;
+  return items.map((item, i) => ({ ...item, upTo: (sum += counts[i]) / total }));
+}
+
+/** The one of `items` that `chance`, from 0 to 1, falls on. */
+export function chosen<T extends { readonly upTo: number }>(items: readonly T[], chance: number): T {
+  return items.find(({ upTo }) => chance < upTo) ?? items[items.length - 1];
+}

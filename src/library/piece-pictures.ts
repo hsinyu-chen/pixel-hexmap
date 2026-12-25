@@ -1,4 +1,4 @@
-import { colorOf, lightness, mixed, rgbOf, type Rgb } from '../tile-pixels.js';
+import { BLACK, colorOf, lightness, mixed, rgbOf, type Rgb } from '../tile-pixels.js';
 import type { PieceProp, PixelShape, TileProp, TileRecipe, WrittenRecipe } from '../tile-recipe.js';
 import { PIECE_PICTURES } from './pieces.js';
 import { drawn } from './tile-parts.js';
@@ -6,7 +6,6 @@ import { drawn } from './tile-parts.js';
 const OUTLINE = 'o';
 
 const WHITE: Rgb = [255, 255, 255];
-const BLACK: Rgb = [0, 0, 0];
 /** The least lightness of a body: on a darker one the shading would not show. */
 const DARKEST = 46;
 

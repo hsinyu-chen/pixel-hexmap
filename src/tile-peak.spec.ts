@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PEAK, TALLEST } from './tile-peak.js';
+import { PEAK } from './tile-peak.js';
 import { rgbOf } from './tile-pixels.js';
 import type { PeakShape } from './tile-recipe.js';
-import { FORM_KINDS, SHADOW, summitsOf, type FormKind, type Pen } from './tile-summits.js';
+import { FORM_KINDS, SHADOW, TALLEST, summitsOf, type FormKind, type Pen } from './tile-summits.js';
 import { drawnRows, type DrawnRow } from './testing/drawn-rows.js';
 
 const SHAPE: PeakShape = { kind: 'peak', x: 0, y: 0, w: 24, h: 15, color: '#808080', top: '#ff00ff' };

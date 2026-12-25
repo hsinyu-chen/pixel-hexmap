@@ -1,6 +1,6 @@
 import { hash, noise } from './tile-noise.js';
 import { mixed } from './tile-pixels.js';
-import { LIGHT, SHADE, drawRows, type RiseRule } from './tile-summits.js';
+import { LIGHT, SHADE, TALLEST, drawRows, type RiseRule } from './tile-summits.js';
 
 /** The outline is a bell with a flat top: the higher `flatness`, the flatter and the steeper beside it. It ends where all but `cut` of the height is under it. */
 const BELL = { flatness: 2.8, cut: 0.1 };
@@ -28,8 +28,8 @@ function bell(down: number): number {
 export const MOUND: RiseRule = {
   widest: 96,
   spread: 0.7,
-  high: { least: 34 / 66, perCell: 8 / 66 },
-  low: { least: 16 / 66, kept: 0.6 },
+  high: { least: 34 / TALLEST, perCell: 8 / TALLEST },
+  low: { least: 16 / TALLEST, kept: 0.6 },
   keepsToLand: true,
   halfSpan: ({ width }) => width / 2 * (1 + LOPSIDED) * (1 + UNEVEN.share / 2),
   // Its middle and its edges rounded to whole pixels.

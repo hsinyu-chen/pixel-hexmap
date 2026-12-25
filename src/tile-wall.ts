@@ -7,6 +7,7 @@ import type { TileLook, WallLook } from './tile-look.js';
 import { emptyPixels, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE } from './tile-recipe.js';
 import { pictureSize } from './tile-scene.js';
+import { remembered } from './tile-values.js';
 
 /** How many rows of the ground a piece of a wall stands on: everything on those rows is in front of all the pieces north of it, and behind those south of it. */
 const PIECE_ROWS = 4;
@@ -77,8 +78,6 @@ export class Mason {
   private readonly height: number;
   /** The {@link FOOTING} of each pixel of the map, and of the rows south of it that a wall can stand on and still show. */
   private readonly footings: Uint8Array;
-  private readonly bands = new Map<number, Band | null>();
-  private readonly besideGates = new Map<number, boolean>();
 
   /** The one for `terrain` of `land`; null for one that is no wall. */
   static of(land: Land, terrain: number): Mason | null {
@@ -235,22 +234,14 @@ export class Mason {
     return terrain !== UNSEEN && this.land.bands?.isWay(terrain) === true;
   }
 
-  private isByGate(cell: number): boolean {
-    let is = this.besideGates.get(cell);
-    if (is === undefined) {
-      is = [cell, ...this.land.around(cell).beside].some(at => at >= 0 && this.land.bands?.isGate(at, this.terrain));
-      this.besideGates.set(cell, is);
-    }
-    return is;
-  }
+  private readonly isByGate = remembered(cell => [cell, ...this.land.around(cell).beside].some(at => at >= 0 && this.land.bands?.isGate(at, this.terrain)));
 
   /** The band of the wall near a cell; null for none, and in the dark. */
   private bandAt(cell: number): Band | null {
-    if (!this.isInSight(cell)) return null;
-    let band = this.bands.get(cell);
-    if (band === undefined) this.bands.set(cell, band = this.land.around(cell).bands.find(({ terrain }) => terrain === this.terrain) ?? null);
-    return band;
+    return this.isInSight(cell) ? this.bandNear(cell) : null;
   }
+
+  private readonly bandNear = remembered(cell => this.land.around(cell).bands.find(({ terrain }) => terrain === this.terrain) ?? null);
 }
 
 /** Whether the shape of a prop, without its shadow, covers a pixel. */

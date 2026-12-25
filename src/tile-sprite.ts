@@ -1,11 +1,10 @@
-import { emptyPixels, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
+import { BLACK, emptyPixels, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type BoxShape, type BoxShapeKind, type PixelShape, type RiseShape, type TilePicture } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
-import { SHADOW, summitsOf, type Form, type Pen, type Summit } from './tile-summits.js';
+import { LIGHT, SHADOW, summitsOf, type Form, type Pen, type Summit } from './tile-summits.js';
 
 /** Room around a prop's canvas for its outline, its glow and its shadow. */
 export const RIM = 2;
-const LIT: Rgb = [255, 250, 225];
 const SHADED: Rgb = [10, 8, 30];
 const OUTLINE_KEPT = 0.38;
 const SHADOW_ALPHA = 56;
@@ -53,8 +52,15 @@ export function drawSprite(prop: TilePicture, ground: Rgb, side: number): Sprite
 
 /** What {@link drawSprite} draws, with its colours in `ink` and `size` times as large; its width and height are in cells. */
 export function drawSized(prop: TilePicture, ground: Rgb, side: number, ink: Ink, size: number): PropSprite {
-  const scale = Math.min(prop.width, prop.height) <= LEAST_SHRUNK_SIDE ? Math.max(1, size) : size;
-  const [width, height] = [prop.width, prop.height].map(length => Math.round(length * scale));
+  const { pixels, rim } = drawScaled(prop, ground, ink, Math.min(prop.width, prop.height) <= LEAST_SHRUNK_SIDE ? Math.max(1, size) : size);
+  const fit = side / TILE_SIDE;
+  const sprite = fit === 1 ? { pixels, rim } : { pixels: shrunk(pixels, fit), rim: rim * fit };
+  return { sprite, width: (pixels.width - 2 * rim) / TILE_SIDE, height: (pixels.height - 2 * rim) / TILE_SIDE };
+}
+
+/** `prop` `scale` times as large at {@link TILE_SIDE} pixels a cell, its outlines and light as wide as ever. */
+export function drawScaled(prop: TilePicture, ground: Rgb, ink: Ink, scale: number): Sprite {
+  const [width, height] = [prop.width, prop.height].map(length => Math.max(1, Math.round(length * scale)));
   const canvas = new PropCanvas(width, height, ink);
   for (const shape of prop.shapes) {
     if (shape.kind === 'pixels') canvas.pixels(shape, scale);
@@ -63,16 +69,6 @@ export function drawSized(prop: TilePicture, ground: Rgb, side: number, ink: Ink
       for (const summit of summitsOf(scaledShape(shape, scale), canvas, 1, PLAIN)) draw(summit, 1, canvas.penFor(summit));
     } else canvas.box(shape, scale);
   }
-  const fit = side / TILE_SIDE;
-  const pixels = canvas.finished();
-  const sprite = fit === 1 ? { pixels, rim: RIM } : { pixels: shrunk(pixels, fit), rim: RIM * fit };
-  return { sprite, width: width / TILE_SIDE, height: height / TILE_SIDE };
-}
-
-/** `shapes` of a canvas `width` × `height` drawn `scale` times as large, their outlines and light as wide as ever. */
-export function drawEnlarged(shapes: readonly BoxShape[], { width, height }: { readonly width: number; readonly height: number }, scale: number, ink: Ink): Sprite {
-  const canvas = new PropCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)), ink);
-  for (const shape of shapes) canvas.box(shape, scale);
   return { pixels: canvas.finished(), rim: RIM };
 }
 
@@ -115,7 +111,7 @@ class PropCanvas {
         let tone = base;
         if (shaded) {
           if (!on(i + 1, j + 1) || (rounded && !on(i + 2, j + 1))) tone = mixed(base, SHADED, 0.3);
-          else if (!on(i - 1, j - 1) || (rounded && !on(i - 1, j - 2) && !on(i - 2, j - 1))) tone = mixed(base, LIT, 0.35);
+          else if (!on(i - 1, j - 1) || (rounded && !on(i - 1, j - 2) && !on(i - 2, j - 1))) tone = mixed(base, LIGHT, 0.35);
         }
         this.put(x + i, y + j, tone, glow ? 'glow' : 'shape');
       }
@@ -147,7 +143,7 @@ class PropCanvas {
     const { width } = this.out;
     const foot = Math.max(0, ...[...this.edges.keys()].map(at => Math.floor(at / width)));
     for (const [at, edge] of this.edges) {
-      if (edge === 'shape') this.around(at, 1, (near, tone) => this.set(near, mixed([0, 0, 0], tone, OUTLINE_KEPT), 255));
+      if (edge === 'shape') this.around(at, 1, (near, tone) => this.set(near, mixed(BLACK, tone, OUTLINE_KEPT), 255));
     }
     for (const [i, alpha] of GLOW_ALPHAS.entries()) {
       for (const [at, edge] of this.edges) {

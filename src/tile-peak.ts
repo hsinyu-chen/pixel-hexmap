@@ -1,14 +1,12 @@
 import { hash, noise } from './tile-noise.js';
 import { mixed, type Rgb } from './tile-pixels.js';
-import { LIGHT, SHADE, SHADOW, drawRows, type RiseRule } from './tile-summits.js';
+import { LIGHT, SHADE, SHADOW, TALLEST, drawRows, type RiseRule } from './tile-summits.js';
 import { clamp } from './tile-values.js';
 
 /** What is left of each part of a peak's `top` colour on its shaded side. */
 const TOP_SHADED = [0.75, 0.79, 0.84] as const;
 /** The least height of a peak with a coloured top. */
 const LEAST_WITH_TOP = 17;
-/** How high a peak of normal size stands at most; a higher one has no more of it in its coloured top. */
-export const TALLEST = 66;
 
 /** How far a summit tilts at most: the part of its half width one side gives to the other. */
 const LEAN = { slight: 0.075, strong: 0.44 };
@@ -24,8 +22,8 @@ const SALT = { lean: 3, left: 5, right: 6, ridge: 7, top: 8, vein: 12, topEdge: 
 export const PEAK: RiseRule = {
   widest: 132,
   spread: 0.4,
-  high: { least: 16 / 66, perCell: 18 / 66 },
-  low: { least: 6 / 66, kept: 1 },
+  high: { least: 16 / TALLEST, perCell: 18 / TALLEST },
+  low: { least: 6 / TALLEST, kept: 1 },
   keepsToLand: false,
   halfSpan: ({ width, blunt, leaning }) => width / 2 * (1 + blunt * BLUNT_WIDER) * (1 + (leaning ? LEAN.strong : LEAN.slight)),
   // Its rough outline and its shadow, with its middle and its edges rounded to whole pixels.
@@ -51,6 +49,7 @@ export const PEAK: RiseRule = {
       const half = width * scale / 2 * (1 + blunt * BLUNT_WIDER);
       // The row the coloured top ends about.
       const topRow = topLit && tall > LEAST_WITH_TOP
+        // One higher than those of normal size has no more of it in its coloured top.
         ? height * (0.26 + Math.min(TALLEST, tall) / 190) * (1 - blunt * 0.5) + (hash(seed, 9, SALT.top) - 0.5) * 2
         : 0;
       /** The colour of the coloured top, which hangs down its sides in tongues; null below it. */
