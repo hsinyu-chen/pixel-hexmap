@@ -22,9 +22,10 @@ const CITY_LOOKS = {
   curved: { height: 5, liquid: false, ground: paved('#a89c84'), props: [], buildings: { form: 'curved', walls: ['#f1e8d6'], roofs: ['#6f818f', '#5c6d7b'], beams: '#8a3a2c', storeys: 1, width: 12 } },
   flat: { height: 5, liquid: false, ground: paved('#4a4c52'), props: [], layout: 'rows', buildings: { form: 'flat', walls: ['#8d9092', '#8a6f63'], signs: ['#a34b3c'], storeys: 3, width: 11 } },
   tower: { height: 5, liquid: false, ground: paved('#171925'), props: [], buildings: { form: 'tower', walls: ['#14151f', '#1f2030'], windows: ['#e9f2ff'], signs: ['#2de2e6', '#a03cd8'], storeys: 12, width: 8 } },
+  spire: { height: 5, liquid: false, ground: paved('#3d3e44'), props: [], buildings: { form: 'spire', walls: ['#6c7a8b', '#343e4c'], roofs: ['#55606f', '#7a2f36'], windows: ['#ffc861'], storeys: 12, width: 10 } },
 } as const satisfies Readonly<Record<string, TileRecipe>>;
 
-const FORMS = ['gabled', 'curved', 'flat', 'tower'] as const;
+const FORMS = ['gabled', 'curved', 'flat', 'tower', 'spire'] as const;
 type Form = typeof FORMS[number];
 
 /** `c` is the city, `n` the same with nothing over it; `?` was never seen. */
@@ -168,6 +169,25 @@ describe('City', () => {
     }
     const clear = landOf(ALL, form, { marked: MARKED });
     expect(differencesOutside(changedBetween(before, clear)!, was, wholePicture(clear)).outside).toEqual([]);
+  });
+
+  it('has spires that are darker at the foot, most of them running to a point, and towers of which none does', () => {
+    const shapesOf = (form: Form) => {
+      const land = landOf(Array.from({ length: 16 }, () => 'c'.repeat(16)), form);
+      return housesOf(land).flatMap(house => {
+        const { pixels: { width, height, data } } = land.city!.pieceOf(house);
+        const rows = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => (y * width + x) * 4).filter(i => data[i + 3] === 255)).filter(row => row.length > 0);
+        const bright = (row: readonly number[]) => row.reduce((sum, i) => sum + data[i] + data[i + 1] + data[i + 2], 0) / row.length;
+        // Where a wall or the edge of the land cuts a house off, its top says nothing.
+        return rows.length > 24 ? [{ isPointed: rows[0].length <= 2 && rows[6].length < rows[14].length, isDarkBelow: bright(rows.at(-4)!) < bright(rows[Math.floor(rows.length / 2)]) }] : [];
+      });
+    };
+    const [spires, towers] = [shapesOf('spire'), shapesOf('tower')];
+    expect(spires.length).toBeGreaterThan(50);
+    const share = (houses: typeof spires, is: (house: typeof spires[number]) => boolean) => houses.filter(is).length / houses.length;
+    expect(share(spires, ({ isPointed }) => isPointed)).toBeGreaterThan(0.5);
+    expect(share(spires, ({ isDarkBelow }) => isDarkBelow)).toBeGreaterThan(0.9);
+    expect(share(towers, ({ isPointed }) => isPointed)).toBeLessThan(0.1);
   });
 
   it('changes little for a changed cell', () => {

@@ -122,7 +122,7 @@ export interface TileGate {
 
 /** The buildings of a city, which cover all of its land but the lanes between them. */
 export interface TileBuildings {
-  /** `gabled`: with a pitched roof, about half of them their gable to the front. `curved`: with a tiled roof that is flatter towards its upturned eaves, some with a second one over it. `flat`: with a flat roof. `tower`: high, the more so the further inside, with a haze of light at the foot. */
+  /** `gabled`: with a pitched roof, about half of them their gable to the front. `curved`: with a tiled roof that is flatter towards its upturned eaves, some with a second one over it. `flat`: with a flat roof. `tower`: high, the more so the further inside, with a haze of light at the foot. `spire`: as high, but slender and dark at the foot, most of them running to a point. */
   readonly form: BuildingForm;
   /** The colours of the walls, one for each building by chance. */
   readonly walls: readonly string[];

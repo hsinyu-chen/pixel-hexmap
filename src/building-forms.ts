@@ -236,14 +236,18 @@ function drawFlat(building: Building, look: CityLook, put: Put): void {
   }
 }
 
+/** How high a tower is, the more so the further inside the city, with now and then one far over the others. */
+function towerHeight({ inside }: Building, { storeys, scale }: CityLook, dice: Dice): number {
+  const high = storeys * (0.75 + inside * STOREY) * (0.45 + dice(1) ** 2 * 1.1) * scale;
+  return dice(2) < 0.14 * inside ? high * 1.6 + 8 : high;
+}
+
 function drawTower(building: Building, look: CityLook, put: Put): void {
-  const { x, width, foot, room, inside } = building;
-  const { signs, line, scale, storeys } = look;
+  const { x, width, foot, room } = building;
+  const { signs, line } = look;
   const dice = diceOf(building);
   const [body, roof] = [pick(look.walls, dice(3)), pick(look.roofs, dice(15))];
-  let high = storeys * (0.75 + inside * STOREY) * (0.45 + dice(1) ** 2 * 1.1) * scale;
-  if (dice(2) < 0.14 * inside) high = high * 1.6 + 8;
-  high = Math.max(4, Math.min(Math.round(high), room - 4));
+  const high = Math.max(4, Math.min(Math.round(towerHeight(building, look, dice)), room - 4));
   const [glow, sign, crowd] = [hazeAt(look, x, foot), pick(signs, dice(4)), 0.05 + dice(5) * 0.22];
   const shaded = width - Math.max(1, Math.floor(width * 0.35));
   const [isSlab, taper, edge] = [dice(6) < 0.35, dice(7) < 0.25 && width > 6 ? 1 : 0, dice(20) ** 1.6];
@@ -277,6 +281,35 @@ function drawTower(building: Building, look: CityLook, put: Put): void {
   }
 }
 
+/** A tower in its own dark outline, darkest at its foot: over a narrower top storey most run to a point, the others end between two pinnacles. */
+function drawSpire(building: Building, look: CityLook, put: Put): void {
+  const { x, width, foot, room } = building;
+  const { line } = look;
+  const dice = diceOf(building);
+  const [wall, roof] = [pick(look.walls, dice(3)), roofOf(building, look, dice)];
+  const half = (width - 1) / 2;
+  const top = Math.max(6, Math.min(Math.round(towerHeight(building, look, dice)) + width, room - 2));
+  const isPointed = dice(6) < 0.6;
+  const eave = top - Math.min(isPointed ? Math.round(width * (1.2 + dice(7) * 0.9)) : 3, top >> 1);
+  const ledge = width > 6 ? Math.round(eave * (0.55 + dice(8) * 0.25)) : eave;
+  for (let up = 0; up <= top; up++) {
+    // How far the storey goes to either side of the middle, its outline the last pixel of that.
+    const reach = up <= ledge ? half : up <= eave || !isPointed ? half - (ledge < eave ? 1 : 0) : half * (top - up) / (top - eave);
+    for (let i = 0; i < width; i++) {
+      const out = Math.abs(i - half);
+      if (out > reach + 0.5 || (up > eave && !isPointed && out < reach - 0.5)) continue;
+      const isRoof = up > eave;
+      let color = isRoof ? roof : wall;
+      if (up === ledge || up === eave) color = mixed(wall, PALE, 0.3);
+      else if (!isRoof && (i & 1) === 1 && (eave - up) % 5 > 2 && hash(x + i, foot * 64 + Math.floor((eave - up) / 5), SALT.floor) < 0.16) color = windowOf(look, wall, true, dice(12));
+      else if (i > half) color = mixed(color, DARK, 0.4);
+      else if (i < half - reach + 2) color = mixed(color, PALE, 0.22);
+      if (out > reach - 0.5 && (isRoof ? isPointed && reach >= 1 : true)) color = mixed(color, line, isRoof || i > half ? 0.8 : 0.45);
+      put(i, up, mixed(color, line, 0.7 * Math.max(0, 1 - up / Math.max(8, eave * 0.45))));
+    }
+  }
+}
+
 /** Trodden lanes, a little lighter than the ground. */
 const trodden: FormRule['pave'] = (ground, x, y, isLane) => (isLane ? mixed(ground, mixed(ground, PALE, hash(x, y, SALT.lane) < 0.25 ? 0.22 : 0.11), 0.8) : ground);
 
@@ -293,4 +326,5 @@ export const BUILDING_RULES: Readonly<Record<BuildingForm, FormRule>> = {
   curved: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 5, lowest: 6, draw: drawCurved, pave: trodden },
   flat: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 7, lowest: 6, draw: drawFlat, pave: ground => ground },
   tower: { lanes: { quarter: 72, closed: 0.25, widest: 18, squares: 0.12 }, rises: true, deep: 7, lowest: 7, draw: drawTower, pave: lit },
+  spire: { lanes: { quarter: 72, closed: 0.25, widest: 12, squares: 0.08 }, rises: true, deep: 7, lowest: 7, draw: drawSpire, pave: ground => ground },
 };

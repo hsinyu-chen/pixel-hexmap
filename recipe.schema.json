@@ -162,9 +162,10 @@
             "gabled",
             "curved",
             "flat",
-            "tower"
+            "tower",
+            "spire"
           ],
-          "description": "`gabled`: with a pitched roof, about half of them their gable to the front. `curved`: with a tiled roof that is flatter towards its upturned eaves, some with a second one over it. `flat`: with a flat roof. `tower`: high, the more so the further inside, with a haze of light at the foot."
+          "description": "`gabled`: with a pitched roof, about half of them their gable to the front. `curved`: with a tiled roof that is flatter towards its upturned eaves, some with a second one over it. `flat`: with a flat roof. `tower`: high, the more so the further inside, with a haze of light at the foot. `spire`: as high, but slender and dark at the foot, most of them running to a point."
         },
         "walls": {
           "type": "array",
