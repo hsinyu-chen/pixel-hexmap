@@ -1,8 +1,8 @@
 import { DOCUMENT, InjectionToken, computed, inject, signal } from '@angular/core';
 import type { LLMProvider, LLMProviderConfig } from '@hcs/llm-core';
-import { BUILT_IN, BuiltIn } from './built-in';
+import { BuiltIn } from './built-in';
 import { Unanswered, failureOf, type Failure } from './failure';
-import { SavedModels } from './saved-models';
+import { BUILT_IN, SavedModels } from './saved-models';
 
 /** The way to one model: what speaks to it, and the settings the visitor gave it. */
 export interface Connection {
@@ -10,10 +10,13 @@ export interface Connection {
   readonly settings: LLMProviderConfig;
 }
 
-/** Finds the way to the model that is saved under an id; undefined when it is there no more. */
+/** Finds the way to the model of an id; undefined when it is there no more. */
 export const CONNECT = new InjectionToken<(id: string) => Promise<Connection | undefined>>('CONNECT', {
   providedIn: 'root',
-  factory: () => async id => (await import('./connections')).connect(id),
+  factory: () => {
+    const builtIn = inject(BuiltIn);
+    return async id => (id === BUILT_IN ? builtIn.connection : (await import('./connections')).connect(id));
+  },
 });
 
 /** What is asked of a model, and how its answer is read. */
@@ -36,7 +39,6 @@ const CUT_REASONS: readonly unknown[] = ['length', 'MAX_TOKENS', 'max_output_tok
 /** Asks the chosen model one thing at a time, and holds how that goes. Made where `inject` works. */
 export class Asking {
   private readonly connect = inject(CONNECT);
-  private readonly builtIn = inject(BuiltIn);
   private readonly models = inject(SavedModels);
   private readonly isSecure = inject(DOCUMENT).location.protocol === 'https:';
   private readonly running = signal<AbortController | null>(null);
@@ -57,7 +59,7 @@ export class Asking {
     const run = this.start();
     let connection: Connection | undefined;
     try {
-      const [found, asked] = await Promise.all([id === BUILT_IN ? this.builtIn.connection : this.connect(id), question()]).catch(() => { throw new Unanswered('notLoaded'); });
+      const [found, asked] = await Promise.all([this.connect(id), question()]).catch(() => { throw new Unanswered('notLoaded'); });
       if (!found) throw new Unanswered('gone');
       connection = found;
       const answer = await this.answerTo(asked, connection, run.signal);

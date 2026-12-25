@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { inject } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { BrowserIndexedDBStorage, type LLMContent, type LLMStreamChunk } from '@hcs/llm-core';
 import axe from 'axe-core';
@@ -10,9 +11,9 @@ import { App } from '../app';
 import { MOST_ADDED } from '../blocks';
 import { MapState } from '../map-state';
 import { CONNECT, type Connection } from '../models/asking';
-import { LANGUAGE_MODELS, type LanguageModels } from '../models/built-in';
-import { fakeLanguageModels, type Availability } from '../models/fake-language-models';
-import { MODELS_DATABASE, SavedModels } from '../models/saved-models';
+import { BuiltIn, LANGUAGE_MODELS, type Availability, type LanguageModels } from '../models/built-in';
+import { fakeLanguageModels } from '../models/fake-language-models';
+import { BUILT_IN, MODELS_DATABASE, SavedModels } from '../models/saved-models';
 import { packed } from '../share';
 
 const GLASS = {
@@ -40,7 +41,13 @@ describe('BlockMaker', () => {
       isConfigured: () => true,
     };
     TestBed.configureTestingModule({ providers: [
-      { provide: CONNECT, useValue: () => Promise.resolve({ provider, settings: { apiKey: 'test-only-key' } }) },
+      {
+        provide: CONNECT,
+        useFactory: () => {
+          const { connection } = inject(BuiltIn);
+          return (id: string) => Promise.resolve(id === BUILT_IN ? connection : { provider, settings: { apiKey: 'test-only-key' } });
+        },
+      },
       { provide: LANGUAGE_MODELS, useValue: languageModels },
     ] });
     fixture = TestBed.createComponent(App);
@@ -377,7 +384,7 @@ describe('BlockMaker', () => {
       const browser = await visit('downloadable');
       await press('Use the one built in');
       expect(maker().textContent).toContain('about 4 GB');
-      expect([button('Draw it')!.disabled, browser.systems.length]).toEqual([true, 0]);
+      expect([button('Draw it')!.disabled, browser.createdFrom]).toEqual([true, []]);
       expect(await violations()).toEqual([]);
       button('Download it')!.focus();
       await press('Download it');
@@ -399,9 +406,10 @@ describe('BlockMaker', () => {
 
     it('waits for a download that another page began, without asking again', async () => {
       const browser = await visit('downloading');
-      expect(browser.systems.length + browser.created).toBe(0);
+      expect(browser.createdFrom).toEqual([]);
       await press('Use the one built in');
-      expect(button('Download it')).toBeUndefined();
+      await vi.waitFor(() => expect(maker().querySelector('progress')).not.toBeNull());
+      expect([button('Download it'), browser.createdFrom]).toEqual([undefined, ['downloading']]);
       browser.progress(0.5);
       await fixture.whenStable();
       expect(maker().querySelector('.clock')!.textContent).toBe('50% downloaded');
@@ -412,9 +420,96 @@ describe('BlockMaker', () => {
       await press('Use the one built in');
       await press('Download it');
       browser.fail(new DOMException('no network', 'NetworkError'));
-      await vi.waitFor(() => expect(told()).toContain('could not download the model'));
+      await vi.waitFor(() => expect(told()).toContain('Check your internet connection'));
+      expect(maker().querySelector('.told.failed')).not.toBeNull();
       await press('Download it');
-      expect(browser.created).toBe(2);
+      expect(told()).toContain('is downloading the model');
+      expect(browser.createdFrom.length).toBe(2);
+    });
+
+    describe('that another page began to download, and gave up', () => {
+      const givenUp = async () => {
+        const browser = await visit('downloading');
+        browser.available = 'downloadable';
+        return browser;
+      };
+      const isOffered = async (browser: Awaited<ReturnType<typeof visit>>) => {
+        await vi.waitFor(() => expect(button('Download it')).toBeDefined());
+        await new Promise(resolve => setTimeout(resolve));
+        expect(browser.createdFrom).toEqual([]);
+      };
+
+      it('downloads nothing by the button of the offer', async () => {
+        const browser = await givenUp();
+        await press('Use the one built in');
+        await isOffered(browser);
+      });
+
+      it('downloads nothing by the list of models', async () => {
+        const browser = await givenUp();
+        await connected();
+        await choose(BUILT_IN);
+        await isOffered(browser);
+      });
+
+      it('downloads nothing by the arrow keys, which choose every model they come by', async () => {
+        const browser = await givenUp();
+        await connected();
+        for (const id of ['Other', BUILT_IN, 'Other', BUILT_IN]) await choose(id);
+        await isOffered(browser);
+      });
+
+      it('downloads nothing by a sentence', async () => {
+        const browser = await visit('available');
+        await press('Use the one built in');
+        browser.available = 'downloadable';
+        await type('Glass');
+        await press('Draw it');
+        await vi.waitFor(() => expect(told()).toContain('has removed its model'));
+        await isOffered(browser);
+      });
+    });
+
+    it('tells of the last thing done: a download clears what was said before', async () => {
+      const browser = await visit('available');
+      await press('Use the one built in');
+      browser.available = 'downloadable';
+      await type('Glass');
+      await press('Draw it');
+      await vi.waitFor(() => expect(told()).toContain('has removed its model'));
+      await fixture.whenStable();
+      await press('Download it');
+      expect(told()).toContain('is downloading the model');
+      await connected();
+      await draw();
+      await answer();
+      expect(told()).toContain('“Glass” is added');
+      browser.arrive();
+      await vi.waitFor(() => expect(TestBed.inject(BuiltIn).isReady()).toBe(true));
+      await fixture.whenStable();
+      expect(told()).toContain('“Glass” is added');
+      await choose(BUILT_IN);
+      expect(told()).toBe('The model is there now.');
+      expect(maker().querySelector('.told.failed')).toBeNull();
+      await press('Draw it');
+      await vi.waitFor(() => expect(browser.asked.length).toBe(1));
+      await press('Stop');
+      expect(told()).toBe('');
+    });
+
+    it.each(['press', 'sentence'])('is gone like one that never was when the browser has none any more: found by a %s', async by => {
+      const browser = await visit(by === 'press' ? 'downloadable' : 'available');
+      await press('Use the one built in');
+      await type('Glass');
+      browser.available = 'unavailable';
+      button(by === 'press' ? 'Download it' : 'Draw it')!.focus();
+      await press(by === 'press' ? 'Download it' : 'Draw it');
+      await vi.waitFor(() => expect(told()).toContain('no model of its own any more'));
+      await fixture.whenStable();
+      expect([button('Use the one built in'), maker().querySelector('form'), browser.createdFrom]).toEqual([undefined, null, []]);
+      expect(document.activeElement).toBe(button('Connect a model'));
+      await connected();
+      expect([...select().options].map(({ value }) => value)).toEqual(['Mine', 'Other']);
     });
   });
 

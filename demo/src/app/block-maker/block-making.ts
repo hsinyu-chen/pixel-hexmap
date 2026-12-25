@@ -1,27 +1,34 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import type { TilePiece } from 'pixel-hexmap';
 import type { LookWay } from 'pixel-hexmap/prompt';
 import type { Block } from '../blocks';
 import { MapState } from '../map-state';
 import { Asking } from '../models/asking';
-import { BUILT_IN } from '../models/built-in';
-import { SavedModels } from '../models/saved-models';
+import { BuiltIn } from '../models/built-in';
+import type { Failure } from '../models/failure';
 
-/** What became of an answer: the block it was added as, no room for that, or another map opened before it came. */
-export type Outcome = { readonly added: Block; readonly says: string } | 'full' | 'dropped';
+/** What became of a sentence: the block it was added as, why there is none, no room for that, another map opened before it came, or it was stopped. */
+export type Outcome = { readonly added: Block; readonly says: string } | { readonly failure: Failure } | 'full' | 'dropped' | 'stopped';
 
 /** Makes blocks from sentences with a model of the visitor, and goes on with that while another tab shows. */
 @Injectable({ providedIn: 'root' })
 export class BlockMaking {
   private readonly state = inject(MapState);
-  private readonly models = inject(SavedModels);
+  private readonly builtIn = inject(BuiltIn);
   readonly asking = new Asking();
 
   readonly sentence = signal('');
   readonly way = signal<LookWay>('parts');
   /** The ways the model to ask can take: the one in the browser draws no good shapes. */
-  readonly ways = computed<readonly LookWay[]>(() => (this.models.chosen() === BUILT_IN ? ['parts'] : ['parts', 'shapes']));
-  readonly outcome = signal<Outcome | null>(null);
+  readonly ways = computed<readonly LookWay[]>(() => (this.builtIn.isChosen() ? ['parts'] : ['parts', 'shapes']));
+  /** That of the last sentence; null where something later is to be told, the {@link BuiltIn.news}. */
+  readonly outcome = linkedSignal<{ readonly news: unknown; readonly failure: Failure | null }, Outcome | null>({
+    source: () => ({ news: this.builtIn.news(), failure: this.asking.failure() }),
+    computation: ({ news, failure }, previous) => {
+      if (failure && failure !== previous?.source.failure) return { failure };
+      return news && news !== previous?.source.news ? null : previous?.value ?? null;
+    },
+  });
   /** The ready-made pictures that each sentence got last, to get others the next time. */
   private readonly partsOf = new Map<string, readonly TilePiece[]>();
 
@@ -36,9 +43,15 @@ export class BlockMaking {
     this.outcome.set(added === null ? 'full' : { added, says: made.says });
   }
 
+  stop(): void {
+    this.asking.stop();
+    this.outcome.set('stopped');
+  }
+
   /** Gives up the block that is being made, for a map that is opened in the place of the one it was meant for. */
   drop(): void {
-    this.outcome.set(this.asking.isRunning() ? 'dropped' : null);
-    this.asking.stop();
+    const wasAsking = this.asking.isRunning();
+    this.stop();
+    if (wasAsking) this.outcome.set('dropped');
   }
 }

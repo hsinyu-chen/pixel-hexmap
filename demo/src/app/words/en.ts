@@ -4,6 +4,7 @@ import type { LookWay } from 'pixel-hexmap/prompt';
 import type { Origin } from '../blocks';
 import type { SliderKey } from '../map-maker/map-maker';
 import type { StyleId, Tool } from '../map-state';
+import type { DownloadFailure } from '../models/built-in';
 import type { FailureKind } from '../models/failure';
 import type { RandomSettings } from '../random-map';
 import type { StartMapId } from '../start-maps';
@@ -60,7 +61,12 @@ export const EN = {
   downloadedSoFar: (percent: number) => `${percent}% downloaded`,
   gettingReady: 'Getting it ready…',
   downloaded: 'The model is there now.',
-  notDownloaded: 'The browser could not download the model. Check your internet connection and the free space on your disk, then try again.',
+  notDownloaded: {
+    noSpace: 'There is not enough free space on your disk for the model. Make room, then try again.',
+    noNetwork: 'The download broke off. Check your internet connection, then try again.',
+    notAllowed: 'The browser did not allow the download. You can try again.',
+    unknown: 'The model could not be downloaded. You can try again.',
+  } satisfies NamesOf<DownloadFailure>,
   aboutBuiltIn: 'Your words and the cost',
   builtInNotes: [
     'The model runs in this browser, and the words you type stay on this computer.',
@@ -103,6 +109,7 @@ export const EN = {
       notDone: 'The model in this browser could not do it. Try again, or use other words. If that does not help, restart the browser.',
       withheld: 'The browser held back the answer to this sentence. Use other words.',
       removed: 'The browser has removed its model, as it does when the disk is nearly full. You can download it again.',
+      absent: 'This browser has no model of its own any more. Connect one of yours, or choose another.',
     } satisfies NamesOf<FailureKind>;
   },
   aboutKeys: 'Your key, your words and the cost',

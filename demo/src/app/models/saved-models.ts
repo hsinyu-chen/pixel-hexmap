@@ -1,10 +1,12 @@
 import { DOCUMENT, Injectable, inject, linkedSignal, signal } from '@angular/core';
-import { BUILT_IN } from './built-in';
 
 /** The database of this browser that the library keeps the settings of each model in. */
 export const MODELS_DATABASE = 'pixel-hexmap-models';
 /** The one store in it, as `BrowserIndexedDBStorage` of the library calls it. */
 const STORE = 'configs';
+
+/** The id of the model that comes with the browser, beside those of the saved ones. */
+export const BUILT_IN = 'built-in';
 
 /** The settings of a model as far as they show in a list: no key, and no address. */
 export interface SavedModel {

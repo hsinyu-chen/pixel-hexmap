@@ -5,12 +5,13 @@ import type { Connection } from './asking';
  * by a page of the web; `incomplete` are settings without an address or a key; `refused` and `locked` want another key, the latter where the settings
  * have no place for one; `cut` ran into the longest answer allowed, `broken` lost the connection, `endless` went on and on; `gone` are settings that
  * are there no more, `notLoaded` is the part of the page that asks. Of the model
- * in the browser: `notDone` is all that went wrong in it, `withheld` an answer that the browser does not give out, `removed` a model that is there no more.
+ * in the browser: `notDone` is all that went wrong in it, `withheld` an answer that the browser does not give out, `removed` a model that can be downloaded
+ * again, and `absent` one that cannot.
  */
 export type FailureKind =
   | 'noService' | 'noServer' | 'noServerFromWeb' | 'incomplete' | 'refused' | 'locked' | 'service'
   | 'empty' | 'cut' | 'broken' | 'endless' | 'unreadable' | 'gone' | 'notLoaded'
-  | 'notDone' | 'withheld' | 'removed';
+  | 'notDone' | 'withheld' | 'removed' | 'absent';
 
 export interface Failure {
   readonly kind: FailureKind;

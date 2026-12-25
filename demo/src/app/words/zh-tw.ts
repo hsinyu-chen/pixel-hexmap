@@ -50,7 +50,12 @@ export const ZH_TW: Words = {
   downloadedSoFar: percent => `已下載 ${percent}%`,
   gettingReady: '準備中…',
   downloaded: '模型可以用了。',
-  notDownloaded: '瀏覽器沒有把模型下載下來。檢查網路與硬碟的剩餘空間，再試一次。',
+  notDownloaded: {
+    noSpace: '硬碟的剩餘空間不夠放這個模型。清出空間，再試一次。',
+    noNetwork: '下載中斷了。檢查網路，再試一次。',
+    notAllowed: '瀏覽器不允許這次下載。可以再試一次。',
+    unknown: '模型沒有下載成功。可以再試一次。',
+  },
   aboutBuiltIn: '輸入的文字與費用',
   builtInNotes: [
     '模型在這個瀏覽器裡執行，你打的字不會離開這台電腦。',
@@ -93,6 +98,7 @@ export const ZH_TW: Words = {
       notDone: '瀏覽器裡的模型沒有做成。再試一次，或換個說法。還是不行，就重新啟動瀏覽器。',
       withheld: '瀏覽器沒有給出這句話的回答。換個說法試試。',
       removed: '瀏覽器已經把模型移除了，硬碟快滿時會這樣。可以重新下載。',
+      absent: '這個瀏覽器已經沒有內建的模型了。接上你自己的，或選別的模型。',
     };
   },
   aboutKeys: '金鑰、輸入的文字與費用',

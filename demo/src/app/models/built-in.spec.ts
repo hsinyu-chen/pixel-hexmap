@@ -1,19 +1,26 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Asking, type Question } from './asking';
-import { BUILT_IN, BuiltIn, LANGUAGE_MODELS } from './built-in';
-import { fakeLanguageModels, type Availability } from './fake-language-models';
-import { SavedModels } from './saved-models';
+import { BuiltIn, LANGUAGE_MODELS, type Availability } from './built-in';
+import { fakeLanguageModels } from './fake-language-models';
+import { BUILT_IN, SavedModels } from './saved-models';
 
 const QUESTION: Question<string> = { system: 'Say it.', text: 'What?', schema: { type: 'object' }, read: answer => (answer ? JSON.stringify(answer) : null) };
 
 describe('BuiltIn', () => {
-  const visit = async (available?: Availability) => {
-    const browser = fakeLanguageModels(available ?? 'unavailable');
-    TestBed.configureTestingModule({ providers: [{ provide: LANGUAGE_MODELS, useValue: available && browser.api }] });
+  const settled = async () => {
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+  };
+  const visit = async (available: Availability) => {
+    const browser = fakeLanguageModels(available);
+    TestBed.configureTestingModule({ providers: [{ provide: LANGUAGE_MODELS, useValue: browser.api }] });
     const builtIn = TestBed.inject(BuiltIn);
     await new Promise(resolve => setTimeout(resolve));
-    TestBed.inject(SavedModels).chosen.set(BUILT_IN);
+    const models = TestBed.inject(SavedModels);
+    await models.refresh();
+    models.chosen.set(BUILT_IN);
+    await settled();
     const asking = TestBed.runInInjectionContext(() => new Asking());
     /** Asks, and gives the answer to come once the model has the question. */
     const ask = async (question = QUESTION) => {
@@ -21,16 +28,19 @@ describe('BuiltIn', () => {
       await vi.waitFor(() => expect(browser.asked.length).toBe(before + 1));
       return { answer };
     };
-    return { browser, builtIn, asking, ask };
+    return { browser, builtIn, models, asking, ask };
   };
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => vi.useRealTimers());
 
   it.each([
-    [undefined, 'absent'], ['unavailable', 'absent'], ['downloadable', 'downloadable'], ['downloading', 'elsewhere'], ['available', 'ready'],
+    [undefined, 'absent'], ['unavailable', 'absent'], ['downloadable', 'downloadable'], ['downloading', 'downloadable'], ['available', 'ready'],
   ] as const)('starts nothing by itself: %s is %s', async (available, step) => {
-    const { browser, builtIn } = await visit(available);
-    expect([builtIn.step(), browser.created]).toEqual([step, 0]);
+    const browser = fakeLanguageModels(available ?? 'unavailable');
+    TestBed.configureTestingModule({ providers: [{ provide: LANGUAGE_MODELS, useValue: available && browser.api }] });
+    const builtIn = TestBed.inject(BuiltIn);
+    await settled();
+    expect([builtIn.step(), browser.createdFrom]).toEqual([step, []]);
   });
 
   it('is not there in a browser that will not tell', async () => {
@@ -48,7 +58,8 @@ describe('BuiltIn', () => {
       browser.answer(`{"n": ${n}}`);
       expect(await answer).toBe(`{"n":${n}}`);
     }
-    expect(browser).toMatchObject({ systems: ['Say it.'], asked: ['What?', 'What?'], destroyed: 2 });
+    expect(browser).toMatchObject({ systems: ['Say it.'], asked: ['What?', 'What?'], basesDestroyed: 0, clonesDestroyed: 2 });
+    expect(new Set(browser.languages)).toEqual(new Set(['en']));
     expect(browser.options[0]).toEqual({ responseConstraint: QUESTION.schema, omitResponseConstraintInput: true, signal: expect.any(AbortSignal) });
   });
 
@@ -56,13 +67,13 @@ describe('BuiltIn', () => {
     ['withheld', new DOMException('filtered', 'NotReadableError'), 1],
     ['notDone', new DOMException('The model crashed', 'UnknownError'), 2],
     ['notDone', new TypeError('what'), 2],
-  ])('says why there is no answer: %s, and can be asked again', async (kind, error, created) => {
+  ])('says why there is no answer: %s, and can be asked again', async (kind, error, bases) => {
     const { browser, asking, ask } = await visit('available');
     const { answer } = await ask();
     browser.refuse(error);
     expect([await answer, asking.failure()]).toEqual([null, { kind }]);
     await ask();
-    expect([browser.created, browser.destroyed]).toEqual([created, 1]);
+    expect([browser.createdFrom.length, browser.basesDestroyed, browser.clonesDestroyed]).toEqual([bases, bases - 1, 1]);
   });
 
   it.each([['notDone', ' '], ['unreadable', '{"look": "Green gl']])('calls an answer without an end or a word %s', async (kind, text) => {
@@ -77,23 +88,111 @@ describe('BuiltIn', () => {
     const { answer } = await ask();
     asking.stop();
     expect([asking.isRunning(), browser.options[0].signal.aborted]).toEqual([false, true]);
-    expect([await answer, asking.failure(), browser.destroyed]).toEqual([null, null, 1]);
+    expect([await answer, asking.failure(), browser.clonesDestroyed, browser.basesDestroyed]).toEqual([null, null, 1, 0]);
+  });
+
+  it.each(['never comes', 'comes late', 'fails late'])('makes a new session after a stop, where the first one %s', async how => {
+    const { browser, asking, ask } = await visit('available');
+    browser.isSlow = true;
+    const first = asking.ask(() => Promise.resolve(QUESTION));
+    await vi.waitFor(() => expect(browser.createdFrom.length).toBe(1));
+    asking.stop();
+    expect(browser.signals[0]!.aborted).toBe(true);
+    if (how === 'comes late') browser.arrive();
+    if (how === 'fails late') browser.fail(new DOMException('no', 'UnknownError'));
+    if (how !== 'never comes') expect(await first).toBeNull();
+    browser.isSlow = false;
+    const { answer } = await ask();
+    browser.answer('{"n": 1}');
+    expect(await answer).toBe('{"n":1}');
+    expect([browser.createdFrom.length, asking.failure(), browser.basesDestroyed]).toEqual([2, null, how === 'comes late' ? 1 : 0]);
+    expect(browser.signals[1]!.aborted).toBe(false);
+  });
+
+  it('lets go of the model when another one is chosen, but not of an answer on its way', async () => {
+    const { browser, models, ask } = await visit('available');
+    const { answer } = await ask();
+    models.chosen.set('another');
+    await settled();
+    expect(browser.basesDestroyed).toBe(0);
+    browser.answer('{"n": 1}');
+    expect(await answer).toBe('{"n":1}');
+    expect(browser.basesDestroyed).toBe(1);
+    models.chosen.set(BUILT_IN);
+    await settled();
+    const next = await ask();
+    browser.answer('{"n": 2}');
+    await next.answer;
+    expect(browser.basesDestroyed).toBe(1);
+    models.chosen.set('another');
+    await settled();
+    expect([browser.createdFrom.length, browser.basesDestroyed]).toEqual([2, 2]);
+  });
+
+  it('lets go of the model when the page is left', async () => {
+    const { browser, ask } = await visit('available');
+    const { answer } = await ask();
+    browser.answer('{"n": 1}');
+    await answer;
+    window.dispatchEvent(new Event('pagehide'));
+    expect(browser.basesDestroyed).toBe(1);
+    await ask();
+    expect(browser.createdFrom.length).toBe(2);
+  });
+
+  it('lets go of the model five minutes after the last answer, and has it again for the next question', async () => {
+    const { browser, asking } = await visit('available');
+    vi.useFakeTimers();
+    const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * 60_000);
+    const answered = async () => {
+      const answer = asking.ask(() => Promise.resolve(QUESTION));
+      // Longer than a session is kept that nobody asks.
+      await minutes(6);
+      browser.answer('{"n": 1}');
+      expect(await answer).toBe('{"n":1}');
+    };
+    await answered();
+    await minutes(4.9);
+    await answered();
+    await minutes(4.9);
+    expect([browser.createdFrom.length, browser.basesDestroyed]).toEqual([1, 0]);
+    await minutes(0.2);
+    expect(browser.basesDestroyed).toBe(1);
+    await answered();
+    expect([browser.createdFrom.length, vi.getTimerCount()]).toEqual([2, 1]);
   });
 
   it('tells of a model that came until it is asked something', async () => {
     const { browser, builtIn, ask } = await visit('downloadable');
     const coming = builtIn.download();
+    await settled();
     browser.arrive();
     await coming;
-    expect([builtIn.step(), browser.destroyed]).toEqual(['downloaded', 1]);
+    expect([builtIn.step(), browser.basesDestroyed]).toEqual(['downloaded', 1]);
     await ask();
     expect(builtIn.step()).toBe('ready');
   });
 
-  it('downloads nothing for a question when the browser has removed the model', async () => {
-    const { browser, builtIn, asking } = await visit('available');
-    browser.available = 'downloadable';
-    expect(await asking.ask(() => Promise.resolve(QUESTION))).toBeNull();
-    expect([asking.failure(), builtIn.step(), browser.created]).toEqual([{ kind: 'removed' }, 'downloadable', 0]);
+  it.each([
+    ['noNetwork', new DOMException('Download failed', 'NetworkError')],
+    ['notAllowed', new DOMException('Requires a user gesture', 'NotAllowedError')],
+    ['noSpace', new DOMException('The device does not have enough space for the model', 'OperationError')],
+    ['noSpace', new DOMException('', 'QuotaExceededError')],
+    ['unknown', new DOMException('Something', 'OperationError')],
+  ])('says why a download failed as far as it is known: %s', async (why, error) => {
+    const { browser, builtIn } = await visit('downloadable');
+    const coming = builtIn.download();
+    await settled();
+    browser.fail(error);
+    await coming;
+    expect([builtIn.step(), builtIn.downloadFailure()]).toEqual(['failed', why]);
   });
+
+  it.each([['downloadable', 'removed', 'downloadable'], ['downloading', 'removed', 'downloadable'], ['unavailable', 'absent', 'gone']] as const)(
+    'downloads nothing for a question when the model is %s by then', async (available, kind, step) => {
+      const { browser, builtIn, asking } = await visit('available');
+      browser.available = available;
+      expect(await asking.ask(() => Promise.resolve(QUESTION))).toBeNull();
+      expect([asking.failure(), builtIn.step(), browser.createdFrom]).toEqual([{ kind }, step, []]);
+    });
 });

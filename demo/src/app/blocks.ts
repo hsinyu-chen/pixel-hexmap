@@ -50,8 +50,12 @@ export function readName(raw: unknown): string | undefined {
   return typeof raw === 'string' ? cut(raw.replace(/\s+/gu, ' ').trim(), LONGEST_NAME) || undefined : undefined;
 }
 
+/** `text` cut to `length`, at the end of a word unless that would take half of it. */
 function cut(text: string, length: number): string {
-  return [...text].slice(0, length).join('').trimEnd();
+  const letters = [...text];
+  if (letters.length <= length) return text;
+  const space = letters.lastIndexOf(' ', length);
+  return letters.slice(0, space > length / 2 ? space : length).join('').trimEnd();
 }
 
 function nextNumber(blocks: readonly Block[], from: Origin): number {

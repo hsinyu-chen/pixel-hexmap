@@ -445,6 +445,16 @@ describe('MapState', () => {
     expect(one.blocks()).toHaveLength(MOST_BLOCKS);
   });
 
+  it.each([
+    ['A junkyard of rusty metal and old machine parts', 'A junkyard of rusty metal and old'],
+    ['A junkyard of rusty metal and old engine parts', 'A junkyard of rusty metal and old engine'],
+    ['Glass '.repeat(2) + 'x'.repeat(40), 'Glass Glass ' + 'x'.repeat(28)],
+    ['綠洲 ' + '沙'.repeat(50), '綠洲 ' + '沙'.repeat(37)],
+  ])('cuts a long name at the end of a word where it can: %s', (sentence, name) => {
+    const one = state();
+    expect(one.addMade(one.block().look, sentence, one.moment())!.name).toBe(name);
+  });
+
   it('hides under the fog what nobody came near, and walks until a block is taken', () => {
     const one = onIsland();
     one.fog.set(true);
