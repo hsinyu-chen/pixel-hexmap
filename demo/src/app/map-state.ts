@@ -72,10 +72,10 @@ export class MapState {
   private readonly freshSeed = inject(FRESH_SEED);
   /** What the last random map was made with, and the next one is but for its seed; no link carries it. */
   readonly random = signal<RandomSettings>({ ...FIRST_RANDOM, seed: this.freshSeed() });
+  private readonly made = computed(() => placedOn(this.blocks(), randomMapOf(this.random()))!.cells);
   /** The map there is is the one of {@link random}, with nothing painted over. */
   readonly isRandom = computed(() => {
-    const cells = this.cells();
-    const made = placedOn(this.blocks(), randomMapOf(this.random()))!.cells;
+    const [cells, made] = [this.cells(), this.made()];
     return made.length === cells.length && made.every((place, cell) => place === cells[cell]);
   });
 

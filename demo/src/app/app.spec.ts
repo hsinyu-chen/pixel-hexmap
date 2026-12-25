@@ -425,18 +425,36 @@ describe('App', () => {
       const { violations } = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
       expect(violations.map(({ id }) => id)).toEqual([]);
     });
+
+    it('undoes nothing behind the box with the link', async () => {
+      vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+      const before = state.cells();
+      state.another();
+      const cells = state.cells();
+      await click('.top .main');
+      const box = host.querySelector('dialog')!;
+      await vi.waitFor(() => expect(box.open).toBe(true));
+      const undo = () => box.querySelector('button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      undo();
+      expect(state.cells()).toBe(cells);
+      box.close();
+      undo();
+      expect(state.cells()).toBe(before);
+    });
   });
 
-  it('opens the map of a link, and says so when it cannot', async () => {
-    const shared = { ...state.shared(), style: 'oasis' as const };
-    location.hash = `map=${await packed(shared)}`;
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  it('opens the map of a link that is pasted later, on Paint, and stays where it is when it cannot', async () => {
+    expect(selected()).toBe('Map');
+    location.hash = `map=${await packed({ ...state.shared(), style: 'oasis' })}`;
     await vi.waitFor(() => expect(state.styleId()).toBe('oasis'));
+    await fixture.whenStable();
+    expect(selected()).toBe('Paint');
+    await click('[role=tab]', 'Style');
     location.hash = 'map=xyz';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
     await vi.waitFor(async () => {
       await fixture.whenStable();
       expect(status()).toContain('could not be read');
     });
+    expect([selected(), state.styleId()]).toEqual(['Style', 'oasis']);
   });
 });

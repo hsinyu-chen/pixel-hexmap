@@ -59,6 +59,8 @@ describe('a link', () => {
 
   it('is short enough to send', async () => {
     const one = state();
+    expect(one.random().land).toBe('continent');
+    expect((await packed(one.shared()))!.length).toBeLessThan(1700);
     one.show(START_MAPS.island());
     expect((await packed(one.shared()))!.length).toBeLessThan(1500);
   });

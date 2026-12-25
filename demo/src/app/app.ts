@@ -39,14 +39,14 @@ export class App {
   protected readonly startMaps = Object.keys(START_MAPS) as StartMapId[];
   protected readonly otherLanguages = computed(() => (Object.keys(LANGUAGES) as LanguageId[]).filter(id => id !== this.language.id()).map(id => ({ id, name: LANGUAGES[id].name })));
   protected readonly tabs = TABS;
-  protected readonly tab = signal<Tab>(this.link() === null ? 'map' : 'paint');
+  protected readonly tab = signal<Tab>('map');
   protected readonly tools = TOOLS;
   protected readonly told = signal('');
   private silence: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     afterNextRender(async () => {
-      if (this.link() !== null && !await this.openLink()) this.tab.set('map');
+      await this.openLink();
       this.state.forget();
     });
   }
@@ -62,6 +62,7 @@ export class App {
   }
 
   protected undo(event: Event): void {
+    if (this.linkBox().nativeElement.open) return;
     // A field has an undo of its own.
     if (event.target instanceof Element && event.target.matches('textarea, input:not([type=radio], [type=checkbox], [type=range])')) return;
     event.preventDefault();
@@ -106,20 +107,14 @@ export class App {
     }
   }
 
-  /** The map in the address of the page as text; null where there is none. */
-  private link(): string | null {
+  /** Shows the map of the link in the address, if there is one, on the tab to paint on: the settings of Map are those of another. */
+  protected async openLink(): Promise<void> {
     const hash = this.document.location.hash.slice(1);
-    return hash.startsWith(LINK_KEY) ? hash.slice(LINK_KEY.length) : null;
-  }
-
-  /** Shows the map of the link, if there is one, and says whether it could. */
-  protected async openLink(): Promise<boolean> {
-    const link = this.link();
-    if (link === null) return false;
-    const shared = await unpacked(link);
-    if (shared) this.state.open(shared);
-    else this.tell(this.words().linkBroken);
-    return shared !== null;
+    if (!hash.startsWith(LINK_KEY)) return;
+    const shared = await unpacked(hash.slice(LINK_KEY.length));
+    if (!shared) return this.tell(this.words().linkBroken);
+    this.state.open(shared);
+    this.tab.set('paint');
   }
 
   protected tell(message: string): void {
