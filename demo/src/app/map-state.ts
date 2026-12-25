@@ -67,6 +67,9 @@ export class MapState {
   /** The cells walked over, the last one where the walker is. */
   readonly walked = signal<readonly number[]>([0]);
   readonly here = computed(() => this.walked()[this.walked().length - 1]);
+  private readonly opening = signal<object>({});
+  /** Another object each time the map is replaced, by a new one or by one that comes back; not when somebody paints or walks. */
+  readonly opened = this.opening.asReadonly();
 
   private readonly before = signal<readonly Before[]>([]);
   readonly canUndo = computed(() => this.before().length > 0);
@@ -300,7 +303,11 @@ export class MapState {
     if (blocks !== undefined) this.blocks.set(blocks);
     if (draft !== undefined) this.draft.set(draft);
     if (scale !== undefined) this.scale.set(scale);
-    if (walked !== undefined) this.walked.set(walked);
+    // Only a whole map comes with a walk.
+    if (walked !== undefined) {
+      this.walked.set(walked);
+      this.opening.set({});
+    }
     if (random !== undefined) this.random.set(random);
     if (style !== undefined) this.styleId.set(style);
     if (gridLines !== undefined) this.gridLines.set(gridLines);

@@ -1,4 +1,4 @@
-import { Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, computed, inject, signal, untracked, viewChild } from '@angular/core';
 import { drawnCellAt, drawnCentre, halfHeightAt, sheetSpan } from 'pixel-hexmap';
 import { pixelsPerCell } from 'pixel-hexmap/draw';
 import { HexMapView } from '../hex-map-view/hex-map-view';
@@ -58,17 +58,18 @@ export class MapStage {
   private stroke: { at: Point; hasPainted: boolean } | null = null;
   /** The last press was not one of the mouse. */
   private isTouched = false;
-  /** The point of the map in the middle of what shows, as shares of its width and height. */
-  private readonly middle = signal<Point>({ x: 0.5, y: 0.5 });
+  /** The point of the map in the middle of what shows, as shares of its width and height; the visitor has not chosen it for a map that `opens`. */
+  private readonly middle = signal<Point & { readonly opens: boolean }>({ x: 0.5, y: 0.5, opens: true });
 
   constructor() {
     // Comes before the effect that sets the zoom, so that it runs again once the map has its new size.
     afterRenderEffect({
       read: () => {
         this.zoom();
-        const { x, y } = this.middle();
+        const { x, y, opens } = this.middle();
         const box = this.box().nativeElement;
         box.scrollTo(x * box.scrollWidth - box.clientWidth / 2, y * box.scrollHeight - box.clientHeight / 2);
+        if (opens) untracked(() => this.showWalker());
       },
     });
     afterRenderEffect({
@@ -78,7 +79,14 @@ export class MapStage {
         const { width, height } = this.span();
         const fits = Math.min(box.clientWidth / (width * side), box.clientHeight / (height * side));
         this.zoom.set(Math.max(...ZOOMS.filter(zoom => zoom <= Math.max(1, fits))));
-        this.middle.set({ x: 0.5, y: 0.5 });
+        this.middle.set({ x: 0.5, y: 0.5, opens: true });
+      },
+    });
+    afterRenderEffect({
+      read: () => {
+        this.state.opened();
+        this.state.fog();
+        untracked(() => this.showWalker());
       },
     });
   }
@@ -86,7 +94,7 @@ export class MapStage {
   /** Shows the map the next size larger, or smaller for -1. */
   zoomBy(step: 1 | -1): void {
     const box = this.box().nativeElement;
-    this.middle.set({ x: (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth, y: (box.scrollTop + box.clientHeight / 2) / box.scrollHeight });
+    this.middle.set({ x: (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth, y: (box.scrollTop + box.clientHeight / 2) / box.scrollHeight, opens: false });
     this.zoom.update(zoom => ZOOMS[ZOOMS.indexOf(zoom) + step] ?? zoom);
   }
 
@@ -180,11 +188,31 @@ export class MapStage {
 
   private scrollToMark(): void {
     const mark = this.mark();
-    if (!mark) return;
-    const [surface, box] = [this.surface().nativeElement, this.box().nativeElement];
-    const [x, y] = [surface.offsetLeft + mark.x / this.span().width * surface.offsetWidth, surface.offsetTop + mark.y / this.span().height * surface.offsetHeight];
-    const room = 72;
-    const shift = (at: number, from: number, length: number) => Math.min(0, at - room - from) + Math.max(0, at + room - from - length);
-    box.scrollBy({ left: shift(x, box.scrollLeft, box.clientWidth), top: shift(y, box.scrollTop, box.clientHeight) });
+    if (mark) this.box().nativeElement.scrollBy(this.wayTo(mark, 72));
+  }
+
+  /** Puts the walker, if there is one, in the middle of what shows, unless their cell shows already. */
+  private showWalker(): void {
+    const at = this.walker();
+    if (!at) return;
+    const { left, top } = this.wayTo(at, this.side() * this.zoom() / 2);
+    if (left === 0 && top === 0) return;
+    const box = this.box().nativeElement;
+    const { x, y } = this.placeOf(at);
+    box.scrollTo(x - box.clientWidth / 2, y - box.clientHeight / 2);
+  }
+
+  /** How far to scroll until `at` shows, with `room` pixels around it. */
+  private wayTo(at: Point, room: number): { readonly left: number; readonly top: number } {
+    const box = this.box().nativeElement;
+    const { x, y } = this.placeOf(at);
+    const shift = (to: number, from: number, length: number) => Math.min(0, to - room - from) + Math.max(0, to + room - from - length);
+    return { left: shift(x, box.scrollLeft, box.clientWidth), top: shift(y, box.scrollTop, box.clientHeight) };
+  }
+
+  /** Where `at` lies in what can be scrolled, in pixels. */
+  private placeOf({ x, y }: Point): Point {
+    const surface = this.surface().nativeElement;
+    return { x: surface.offsetLeft + x / this.span().width * surface.offsetWidth, y: surface.offsetTop + y / this.span().height * surface.offsetHeight };
   }
 }
