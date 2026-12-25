@@ -137,6 +137,35 @@ describe('DescribedMap', () => {
     expect([isShown(), page.state.styleId(), told().includes('Your map is drawn. Undo'), button('Use this map instead')]).toEqual([true, 'oasis', true, undefined]);
   });
 
+  it.each<[string, () => Promise<void>, string]>([
+    ['is stopped', () => press('Stop'), ''],
+    ['fails', () => answer(new Error('no')), 'The service could not do it.'],
+  ])('keeps a map that waits while the next is drawn, and when that %s', async (_, end, why) => {
+    await connected();
+    await type('A river');
+    await draw();
+    page.state.another();
+    await answer();
+    await type('A desert');
+    await draw();
+    expect(button('Use this map instead')).toBeDefined();
+    await end();
+    expect([...maker().querySelectorAll('.told')].map(({ textContent, classList }) => [textContent.includes(ANSWER.plan), classList.contains('failed')])).toEqual([...(why ? [[false, true]] : []), [true, false]]);
+    expect(told()).toContain(why);
+    await press('Use this map instead');
+    expect(isShown()).toBe(true);
+    await draw();
+    await answer({ text: JSON.stringify(CASTLE_ANSWER) });
+    expect([isShown(CASTLE_ANSWER), told().includes(ANSWER.plan), told().includes(CASTLE_ANSWER.plan)]).toEqual([true, false, true]);
+  });
+
+  it('asks nothing for a key that is held down', async () => {
+    await connected();
+    await type('A river');
+    const isSent = (target: Element, repeat: boolean) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true }));
+    for (const target of [button('Draw the map')!, maker().querySelector('input[name=sentence]')!]) expect([isSent(target, false), isSent(target, true)]).toEqual([true, false]);
+  });
+
   it('is not given up for a block that is nowhere on the map and removed meanwhile', async () => {
     await connected();
     page.state.copy();
@@ -155,7 +184,8 @@ describe('DescribedMap', () => {
     await answer();
     for (const id of gone) await page.storage.delete(id);
     await page.refreshed();
-    expect([...maker().querySelectorAll('.told')].map(({ textContent, classList }) => [textContent.includes(ANSWER.plan), textContent.includes('can no longer be used'), classList.contains('failed')])).toEqual([[true, false, false], [false, true, true]]);
+    expect([...maker().querySelectorAll('.told')].map(({ textContent, classList }) => [textContent.includes(ANSWER.plan), textContent.includes('can no longer be used'), classList.contains('failed')])).toEqual([[false, true, true], [true, false, false]]);
+    expect(maker().querySelector('.tellings')!.nextElementSibling).toBe(button('Use this map instead'));
     expect(await violations()).toEqual([]);
     await press('Use this map instead');
     expect(isShown()).toBe(true);
@@ -307,7 +337,8 @@ describe('DescribedMap', () => {
       submit(blocks()).click();
       await vi.waitFor(() => expect(page.asked.length).toBe(2));
       await openTab(MAP);
-      expect([told().includes(ANSWER.plan), told().includes('is making your block'), button('Use this map instead') !== undefined]).toEqual([true, true, true]);
+      expect(told()).toMatch(/^The model is making your block\..*Your map is drawn/);
+      expect(maker().querySelector('.tellings')!.nextElementSibling).toBe(button('Use this map instead'));
     });
 
     it('has one choice of a model with them', async () => {

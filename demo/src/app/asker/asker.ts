@@ -9,14 +9,15 @@ import type { Making } from './making';
 
 /** One thing there is to tell, beside others. */
 interface Telling {
-  readonly about: 'outcome' | 'model' | 'asking';
+  /** Another one gets a box of its own, which is read out. */
+  readonly about: unknown;
   readonly lines: readonly string[];
   readonly hasFailed?: boolean;
   /** Shows already in another way, and is only read out. */
   readonly isSeen?: boolean;
 }
 
-/** A sentence to have something made from, by a model that the visitor connects here. What is in it shows below the sentence, `below` under the buttons and `told` after what is told. */
+/** A sentence to have something made from, by a model that the visitor connects here. What is in it shows below the sentence, `below` under the buttons and `told` under what is told of the answer. */
 @Component({
   selector: 'app-asker',
   imports: [ModelSettings, NgTemplateOutlet],
@@ -52,8 +53,8 @@ export class Asker {
   /** The library's screen shows, and no longer what a visitor is to know before they type a key. */
   protected readonly isInformed = signal(false);
 
-  /** All there is to tell, in the order it is read. */
-  protected readonly tellings = computed<readonly Telling[]>(() => [this.ofOutcome(), this.ofModel(), this.ofAsking()].filter(({ lines }) => lines.length > 0));
+  /** All there is to tell, in the order it is read; the answer last, with what `told` puts under it. */
+  protected readonly tellings = computed<readonly Telling[]>(() => [this.ofNoAnswer(), this.ofModel(), this.ofAsking(), this.ofAnswer()].filter(({ lines }) => lines.length > 0));
 
   constructor() {
     this.keepFocus();
@@ -71,25 +72,33 @@ export class Asker {
     void this.making().draw();
   }
 
-  private ofOutcome(): Telling {
-    const [words, making] = [this.words(), this.making()];
-    const outcome = making.outcome();
-    if (outcome === null) return { about: 'outcome', lines: [] };
-    if (outcome === 'dropped') return { about: 'outcome', lines: [words.dropped[making.what]] };
-    if ('answer' in outcome) return { about: 'outcome', lines: making.linesOf(outcome.answer) };
-    const { kind, says } = outcome.failure;
-    return { about: 'outcome', lines: [words.failures(this.document.location.origin)[kind], ...(says ? [words.serviceSays(says)] : [])], hasFailed: true };
+  /** Has a key that is held down send nothing: the focus may have come to a button that asks since it was pressed. */
+  protected holdBack(event: KeyboardEvent): void {
+    if (event.repeat && event.key === 'Enter') event.preventDefault();
+  }
+
+  private ofAnswer(): Telling {
+    const answer = this.making().answer();
+    return { about: answer, lines: answer === null ? [] : this.making().linesOf(answer) };
+  }
+
+  private ofNoAnswer(): Telling {
+    const [words, why] = [this.words(), this.making().noAnswer()];
+    if (why === null) return { about: why, lines: [] };
+    if (why === 'dropped') return { about: why, lines: [words.dropped[this.making().what]] };
+    if (why === 'full') return { about: why, lines: [words.noRoom] };
+    return { about: why, lines: [words.failures(this.document.location.origin)[why.kind], ...(why.says ? [words.serviceSays(why.says)] : [])], hasFailed: true };
   }
 
   private ofModel(): Telling {
-    const [words, outcome, news] = [this.words(), this.making().outcome(), this.making().news()];
+    const [words, why, news] = [this.words(), this.making().noAnswer(), this.making().news()];
     const about = 'model';
     switch (news) {
       case null: return { about, lines: [] };
       case 'unread': return { about, lines: [words.modelsUnread], hasFailed: true };
       case 'failed': return { about, lines: [words.notDownloaded[this.builtIn.downloadFailure()!]], hasFailed: true };
       case 'gone': {
-        const isTold = outcome !== null && typeof outcome === 'object' && 'failure' in outcome && (outcome.failure.kind === 'gone' || outcome.failure.kind === 'absent');
+        const isTold = why !== null && typeof why !== 'string' && (why.kind === 'gone' || why.kind === 'absent');
         return { about, lines: [...(isTold ? [] : [words.modelGone]), ...(this.mustChoose() ? [words.chooseToGoOn] : [])], hasFailed: !isTold };
       }
       default: return { about, lines: [words[news]] };

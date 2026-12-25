@@ -1,7 +1,7 @@
 <section aria-labelledby="describe">
   <h2 id="describe">{{ words().describe[making().what] }}</h2>
   @if (hasChoice()) {
-    <form (submit)="draw($event)">
+    <form (submit)="draw($event)" (keydown)="holdBack($event)">
       <input #sentence type="text" name="sentence" required autocomplete="off" aria-labelledby="describe" [maxLength]="longest" [placeholder]="words().example[making().what]"
         [value]="making().sentence()" (input)="making().sentence.set(sentence.value)">
       <ng-content />
@@ -59,10 +59,10 @@
       </div>
     }
   </div>
+  <ng-content select="[told]" />
   @if (models.isUnread()) {
     <button type="button" class="again" (click)="models.refresh()">{{ words().tryAgain }}</button>
   }
-  <ng-content select="[told]" />
   @if (hasChoice()) {
     <details>
       <summary>{{ usesBuiltIn() ? words().aboutBuiltIn : words().aboutKeys }}</summary>

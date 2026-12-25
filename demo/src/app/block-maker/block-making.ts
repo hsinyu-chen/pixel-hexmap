@@ -1,14 +1,16 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { TilePiece } from 'pixel-hexmap';
 import type { LookWay } from 'pixel-hexmap/prompt';
-import { Making } from '../asker/making';
-import type { Block } from '../blocks';
+import { Making, type Outcome } from '../asker/making';
+import { isSameLook, type Block } from '../blocks';
 import { Language } from '../language';
 import { MapState } from '../map-state';
-import type { Answered } from '../models/asking';
 
-/** The block that was added, with what the model says of it; `full` when there was no room left for it. */
-export type MadeBlock = { readonly added: Block; readonly says: string } | 'full';
+/** The block that was added, with what the model says of it. */
+export interface MadeBlock {
+  readonly added: Block;
+  readonly says: string;
+}
 
 /** Makes blocks from sentences. */
 @Injectable({ providedIn: 'root' })
@@ -24,23 +26,24 @@ export class BlockMaking extends Making<MadeBlock> {
   /** The ready-made pictures that each sentence got last, to get others the next time. */
   private readonly partsOf = new Map<string, readonly TilePiece[]>();
 
-  linesOf(made: MadeBlock): readonly string[] {
+  linesOf({ added, says }: MadeBlock): readonly string[] {
     const words = this.language.words();
-    if (made === 'full') return [words.noRoom];
-    return [words.made(this.language.nameOf(made.added)), ...(made.says ? [words.modelSays(made.says)] : [])];
+    // The number of a block that was removed goes to the next one.
+    const block = this.state.blocks().find(({ from, number, look }) => from === added.from && number === added.number && isSameLook(look, added.look));
+    return block ? [words.made(this.language.nameOf(block)), ...(says ? [words.modelSays(says)] : [])] : [];
   }
 
   override canDraw(): boolean {
     return super.canDraw() && !this.state.isFull();
   }
 
-  protected async make(sentence: string): Promise<Answered<MadeBlock> | null> {
+  protected async make(sentence: string): Promise<Outcome<MadeBlock> | null> {
     const [way, moment] = [this.ways().includes(this.way()) ? this.way() : 'parts', this.state.moment()] as const;
     const answered = await this.asking.ask(this.what, async () => (await import('./block-question')).blockQuestion(sentence, way, way === 'parts' ? this.partsOf.get(sentence) ?? [] : []));
     if (!answered || 'failure' in answered) return answered;
     const { look, says, parts } = answered.answer;
     if (way === 'parts') this.partsOf.set(sentence, parts);
     const added = this.state.addMade(look, sentence, moment);
-    return { answer: added === null ? 'full' : { added, says } };
+    return added === null ? { failure: 'full' } : { answer: { added, says } };
   }
 }

@@ -182,7 +182,34 @@ describe('BlockMaker', () => {
     await answer();
     await storage.delete('Mine');
     await refreshed();
-    expect([...maker().querySelectorAll('.told')].map(({ textContent, classList }) => [textContent.includes('is added'), classList.contains('failed')])).toEqual([[true, false], [false, true]]);
+    expect([...maker().querySelectorAll('.told')].map(({ textContent, classList }) => [textContent.includes('is added'), classList.contains('failed')])).toEqual([[false, true], [true, false]]);
+  });
+
+  it('does not tell of another block that has the number of the one that was removed', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    await answer();
+    page.state.remove();
+    expect(page.state.addMade({ kind: 'swamp' }, 'Bog', page.state.moment())).toMatchObject({ from: 'recipe', number: 1 });
+    await page.fixture.whenStable();
+    expect(told()).not.toContain('is added');
+  });
+
+  it('still tells of the block before when the next fails, below that, but not once it is gone', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    await answer();
+    await type('Ice');
+    await draw();
+    expect(told()).toMatch(/^The model is making your block\..*“Glass” is added/);
+    await answer(new Error('no'));
+    expect(told()).toMatch(/^The service could not do it\..*“Glass” is added/);
+    page.state.remove();
+    await page.fixture.whenStable();
+    expect(told()).toMatch(/^The service could not do it\./);
+    expect(told()).not.toContain('is added');
   });
 
   it('says why another model is to be chosen, too, after a block of one that was deleted meanwhile', async () => {
@@ -193,7 +220,7 @@ describe('BlockMaker', () => {
     await refreshed();
     await answer();
     expect([...maker().querySelectorAll('.told p')].map(({ textContent }) => textContent)).toEqual([
-      '“Glass” is added to your blocks.', 'The model says: Green glass that glows.', 'The model you had chosen can no longer be used.', 'Please choose another model.',
+      'The model you had chosen can no longer be used.', 'Please choose another model.', '“Glass” is added to your blocks.', 'The model says: Green glass that glows.',
     ]);
     await saved('Mine');
     expect([maker().querySelector('select')!.value, button('Draw it')!.disabled]).toEqual(['Mine', false]);
@@ -283,6 +310,11 @@ describe('BlockMaker', () => {
     expect(told()).toContain('no room left for it');
     expect(maker().textContent).toContain(`You have added ${MOST_ADDED} blocks`);
     expect(button('Draw it')!.disabled).toBe(true);
+
+    page.state.remove();
+    await type('Ice');
+    await draw();
+    expect(told()).not.toContain('no room left for it');
   });
 
   it('asks nothing without a sentence', async () => {
@@ -479,12 +511,12 @@ describe('BlockMaker', () => {
       await page.fixture.whenStable();
       expect(told()).toContain('“Glass” is added');
       await choose(BUILT_IN);
-      expect([...maker().querySelectorAll('.told')].map(({ textContent }) => textContent)).toEqual([expect.stringContaining('“Glass” is added'), 'The model is there now.']);
+      expect([...maker().querySelectorAll('.told')].map(({ textContent }) => textContent)).toEqual(['The model is there now.', expect.stringContaining('“Glass” is added')]);
       expect(maker().querySelector('.told.failed')).toBeNull();
       await press('Draw it');
       await vi.waitFor(() => expect(browser.asked.length).toBe(1));
       await press('Stop');
-      expect(told()).toBe('');
+      expect(told()).toMatch(/^“Glass” is added/);
     });
 
     describe('that is turned off', () => {

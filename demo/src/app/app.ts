@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, ElementRef, afterNextRender, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { BlockMaker } from './block-maker/block-maker';
 import { BlockMaking } from './block-maker/block-making';
 import { BlockPicker } from './block-picker/block-picker';
@@ -39,6 +39,7 @@ export class App {
   private readonly stage = viewChild.required(MapStage);
   private readonly linkBox = viewChild.required<ElementRef<HTMLDialogElement>>('linkBox');
   private readonly linkField = viewChild.required<ElementRef<HTMLInputElement>>('linkField');
+  private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
 
   protected readonly startMaps = Object.keys(START_MAPS) as StartMapId[];
@@ -50,6 +51,10 @@ export class App {
   private silence: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const measuring = new ResizeObserver(() => host.style.setProperty('--stage-height', `${this.main().nativeElement.offsetHeight}px`));
+    inject(DestroyRef).onDestroy(() => measuring.disconnect());
+    afterNextRender(() => measuring.observe(this.main().nativeElement));
     afterNextRender(async () => {
       await this.openLink();
       this.state.forget();
