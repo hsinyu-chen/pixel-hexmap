@@ -92,8 +92,9 @@ export function silhouetteOf(sprite: Sprite): Sprite {
   for (const at of solid) put(at, lightness(colorAt(at)) > mean ? UNKNOWN.light : UNKNOWN.dark);
   const isRim = (at: Point) => besides(at).some(isSolid);
   for (const gap of connected(all.filter(at => !isSolid(at)))) {
-    // A gap that would be nothing but rim is a pale blot: it stays open.
-    if (!gap.every(isRim)) for (const at of gap.filter(isRim)) put(at, UNKNOWN.rim);
+    const edge = gap.filter(isRim);
+    // A gap that would be more rim than opening is a pale blot, as between the struts of a lattice: it stays open.
+    if (edge.length * 2 < gap.length) for (const at of edge) put(at, UNKNOWN.rim);
   }
   return { ...sprite, pixels };
 }
@@ -101,7 +102,7 @@ export function silhouetteOf(sprite: Sprite): Sprite {
 const WHITE: Rgb = [255, 255, 255];
 const SOOT: Rgb = [34, 28, 30];
 const ASH: Rgb = [150, 142, 134];
-/** How much of its height a column loses along the top, at least and at most. */
+/** How much of its height a column loses along the top, at least and at most: the most is lost where the picture is high and full, since what stands alone at the top tells the kind and a low part would fall in two. */
 const BROKEN = { least: 0.03, most: 0.34 } as const;
 /** A piece that nothing holds is gone when it is higher over the foot than `above` of the height and no larger than `size` of the picture: smoke, or the tip of a spire. */
 const HANGING = { above: 0.4, size: 0.1 } as const;
@@ -124,9 +125,14 @@ export function ruinOf(sprite: Sprite): Sprite {
 
   const tops = new Map<number, number>();
   for (const { x, y } of solid) tops.set(x, Math.min(tops.get(x) ?? y, y));
+  const widths = Array.from({ length: foot + 1 }, (_, y) => ys.filter(other => other === y).length);
+  const widest = Math.max(...widths);
   const breaks = new Map([...tops].map(([x, highest]) => {
-    const bite = Math.max(0, noise(x / 4, 0, salt) * 1.8 - 0.8);
-    return [x, highest + Math.round((foot - highest) * (BROKEN.least + (BROKEN.most - BROKEN.least) * bite) + hash(x >> 1, 1, salt) * 2)];
+    const most = (foot - highest) * BROKEN.most;
+    const rows = widths.slice(highest, highest + Math.ceil(most) + 1);
+    const fullness = rows.reduce((total, width) => total + width, 0) / rows.length / widest;
+    const bite = Math.max(0, noise(x / 4, 0, salt) * 1.8 - 0.8) * fullness ** 2 * ((foot - highest) / (foot - top));
+    return [x, highest + Math.round((foot - highest) * BROKEN.least + most * bite + hash(x >> 1, 1, salt) * 2 * fullness)];
   }));
   const isGone = ({ x, y }: Point) => y < (breaks.get(x) ?? 0);
   const hangs = (part: readonly Point[]) => part.length < solid.length * HANGING.size && Math.max(...part.map(({ y }) => y)) < foot - (foot - top) * HANGING.above;

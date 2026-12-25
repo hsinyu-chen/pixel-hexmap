@@ -36,7 +36,6 @@ const DOME_AND_MINARET = pixelPicture({ o: '#4f2f1c', l: '#4cb4cc', m: '#2f8cac'
 ]);
 const CLAY_HOUSES = standing(OASIS_TILES.town, 'clay houses');
 const MARKET_TENT = standing(OASIS_TILES.town, 'market tent');
-const BRICK_KILN = standing(OASIS_TILES.industry, 'brick kiln');
 
 /** Clay walls and blue domes. */
 export const OASIS_PLACES = {
@@ -234,6 +233,35 @@ export const OASIS_PLACES = {
     '.owwvuowwwwookkkkkkoovvvvowwvuo.',
     '.oooooooooooooooooooooooooooooo.',
   ]),
-  factory: grouped([standing(OASIS_TILES.industry, 'hoist'), 17, 0], [BRICK_KILN, 0, 4], [BRICK_KILN, 9, 6], [standing(OASIS_TILES.industry, 'stone blocks'), 17, 9]),
+  factory: pixelPicture({ o: '#4f2f1c', w: '#fbe9c0', v: '#e6c88e', k: '#5a3420', s: '#f0ece6', t: '#cfc4b4', l: '#eab070', d: '#a0683a', m: '#cc8a4c', f: '#ff9a3c', y: '#ffe08a', h: '#a8713e', g: '#3a1f18', r: '#241410', q: '#ffe4a8', b: '#e0b070', c: '#b88848' }, [
+    '....................ss..........',
+    '...................sst..........',
+    '...................st...........',
+    '........ss........sst...........',
+    '.......sst.........s............',
+    '.......st..........t............',
+    '......sst..........o............',
+    '.......s..........olo...........',
+    '.......t.........olllo..........',
+    '......ooo........odddo..........',
+    '......olo.......olllllo.........',
+    '.....olllo..ooooollllloooooooooo',
+    '....odddddo.owwwolllllowvvvvvvvo',
+    '....olllllo.ooooodddddoooooooooo',
+    '....olllllo..owollllllmowvvhvvo.',
+    '...olllllllo.owolllllmmowvvvvvo.',
+    '...odddddddo.owolllllmmowvvvvvo.',
+    '..olllllllmmooodddddddddovoovvo.',
+    '..ollllllmmmooollggggmmdookkovo.',
+    '..olllllmmmmooolgrffrgddookkovo.',
+    '..oddggggdddooolgffffgddookkovo.',
+    '.ollgrffrgmddoodgffyfgddookkovo.',
+    '.ollgffffgdddollgfyyfgoqqoqbovo.',
+    '.ollgffyfgdddollgfyyooooooooooo.',
+    'odddgfyyfgddddooggggoqqboqqbooo.',
+    'olllgfyyfgddddo...ooooooooooooo.',
+    'ooooggggggooooo...oqqboqqboqqco.',
+    '..................ooooooooooooo.',
+  ]),
   ruins: grouped([standing(OASIS_TILES.ruins, 'pyramid'), 0, 0], [standing(OASIS_TILES.ruins, 'buried columns'), 17, 4], [standing(OASIS_TILES.ruins, 'fallen stones'), 7, 10]),
 } satisfies Places;

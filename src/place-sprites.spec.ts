@@ -54,6 +54,9 @@ describe('drawPlace', () => {
       expect(own(set), set).toEqual(expect.arrayContaining(['town', 'village', 'house', 'shop', 'inn', 'tower', 'factory', 'ruins']));
       expect(own(set).filter(kind => !STYLED.some(styled => styled === kind)), set).toEqual([]);
     }
+    for (const set of TILE_SET_IDS.filter(set => set !== 'medieval' && set !== 'modern')) {
+      expect(own(set), set).toEqual(expect.arrayContaining(['castle', 'palace', 'temple']));
+    }
   });
 
   it('has a town of its own in every style, higher than anything that stands on a terrain', () => {
@@ -103,6 +106,16 @@ describe('ruinOf', () => {
       }
     }
   });
+
+  it('leaves a good part of what stands alone at the top, and a low part in one piece', () => {
+    const laboratory = drawPlace('laboratory', 'medieval');
+    const { width, height } = marginsOf(laboratory);
+    const ruin = ruinOf(laboratory);
+    const above = (sprite: Sprite) => drawnOf(sprite).filter(({ y }) => y < height / 3).length;
+    expect(above(ruin)).toBeGreaterThan(above(laboratory) * 0.4);
+    const columns = new Set(drawnOf(ruin).filter(({ y }) => y === Math.round(height * 0.6)).map(({ x }) => x));
+    expect(columns.size).toBeGreaterThan(width * 0.9);
+  });
 });
 
 describe('silhouetteOf', () => {
@@ -115,6 +128,13 @@ describe('silhouetteOf', () => {
       expect(tones[2], kind).toBeGreaterThan(200);
       expect(mean(lightnessesOf(silhouette)), kind).toBeLessThan(120);
     }
+  });
+
+  it('leaves the gaps of a lattice open: its rows have the rim of its two sides and no more', () => {
+    const tower = drawPlace('tower', 'wasteland');
+    const { height } = marginsOf(tower);
+    const rim = drawnOf(silhouetteOf(tower)).filter(({ color: [r, g, b] }) => lightness([r, g, b]) > 200);
+    for (let row = Math.ceil(height * 0.6); row < height - 2; row++) expect(rim.filter(({ y }) => y === row).length, String(row)).toBeLessThanOrEqual(4);
   });
 
   it('keeps the opening of a cave darker than the rock around it', () => {
