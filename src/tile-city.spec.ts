@@ -7,6 +7,7 @@ import { LanePlan, planOf, type LaneRule } from './tile-lanes.js';
 import { Land } from './tile-land.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { usefulParams } from './tile-params.js';
+import { rgbOf } from './tile-pixels.js';
 import { TILE_PARAMS, TILE_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
 import { hexScene, wholeBox } from './tile-scene.js';
 
@@ -171,7 +172,8 @@ describe('City', () => {
     expect(differencesOutside(changedBetween(before, clear)!, was, wholePicture(clear)).outside).toEqual([]);
   });
 
-  it('has spires that are darker at the foot, most of them running to a point, and towers of which none does', () => {
+  it('has spires that are darker at the foot, with a few lit windows and a narrower top storey, most but not all of them running to a point, and towers of which none does', () => {
+    const [LIT] = CITY_LOOKS.spire.buildings.windows.map(rgbOf);
     const shapesOf = (form: Form) => {
       const land = landOf(Array.from({ length: 16 }, () => 'c'.repeat(16)), form);
       return housesOf(land).flatMap(house => {
@@ -179,13 +181,23 @@ describe('City', () => {
         const rows = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => (y * width + x) * 4).filter(i => data[i + 3] === 255)).filter(row => row.length > 0);
         const bright = (row: readonly number[]) => row.reduce((sum, i) => sum + data[i] + data[i + 1] + data[i + 2], 0) / row.length;
         // Where a wall or the edge of the land cuts a house off, its top says nothing.
-        return rows.length > 24 ? [{ isPointed: rows[0].length <= 2 && rows[6].length < rows[14].length, isDarkBelow: bright(rows.at(-4)!) < bright(rows[Math.floor(rows.length / 2)]) }] : [];
+        const widest = Math.max(...rows.map(row => row.length));
+        return rows.length > 24 ? [{
+          isPointed: rows[3].length < widest / 2,
+          isDarkBelow: bright(rows.at(-4)!) < bright(rows[Math.floor(rows.length / 2)]),
+          isStepped: rows.filter(row => row.length === widest - 2).length > 5,
+          lit: rows.flat().filter(i => LIT.every((part, at) => data[i + at] === part)).length / rows.flat().length,
+        }] : [];
       });
     };
     const [spires, towers] = [shapesOf('spire'), shapesOf('tower')];
     expect(spires.length).toBeGreaterThan(50);
     const share = (houses: typeof spires, is: (house: typeof spires[number]) => boolean) => houses.filter(is).length / houses.length;
     expect(share(spires, ({ isPointed }) => isPointed)).toBeGreaterThan(0.5);
+    expect(share(spires, ({ isPointed }) => isPointed)).toBeLessThan(0.75);
+    expect(share(spires, ({ isStepped }) => isStepped)).toBeGreaterThan(0.5);
+    expect(share(spires, ({ lit }) => lit > 0)).toBeGreaterThan(0.5);
+    expect(Math.max(...spires.map(({ lit }) => lit))).toBeLessThan(0.1);
     expect(share(spires, ({ isDarkBelow }) => isDarkBelow)).toBeGreaterThan(0.9);
     expect(share(towers, ({ isPointed }) => isPointed)).toBeLessThan(0.1);
   });

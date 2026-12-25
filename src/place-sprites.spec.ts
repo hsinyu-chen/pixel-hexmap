@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ashen } from './library/ironfaith-ashes.js';
 import { PLACE_KINDS, type PlaceKind } from './place-kinds.js';
 import { drawPlace, ruinOf, silhouetteOf } from './place-sprites.js';
 import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
@@ -74,6 +75,22 @@ describe('drawPlace', () => {
   it.each(TILE_SET_IDS)('draws in %s the kinds that go by the style as it builds, and the others alike in all', set => {
     const own = PLACE_KINDS.filter(kind => differs(drawPlace(kind, set), drawPlace(kind, 'medieval')));
     expect([...own].sort()).toEqual([...OWN[set]].sort());
+  });
+
+  it('keeps the hues of the shared pictures apart in the colours of ironfaith, all but gold duller than they were', () => {
+    const ash = (color: string) => {
+      const [shape] = ashen({ width: 1, height: 1, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['a'], palette: { a: color } }] }).shapes;
+      return rgbOf(shape.kind === 'pixels' ? shape.palette['a'] : '');
+    };
+    const spanOf = (rgb: readonly number[]) => Math.max(...rgb) - Math.min(...rgb);
+    const [red, gold, leaf, water, cream, grey] = ['#d8503c', '#ffd45a', '#76b84e', '#4c98cc', '#f0e2c4', '#9a9a9a'].map(ash);
+    expect(red[0] - red[1]).toBeGreaterThan(60);
+    expect(gold[0] - gold[2]).toBeGreaterThan(100);
+    expect(leaf[1] - leaf[2]).toBeGreaterThan(15);
+    expect(water[2] - water[0]).toBeGreaterThan(15);
+    expect(cream[0] - cream[2]).toBeGreaterThan(20);
+    expect(grey[2] - grey[0]).toBeGreaterThan(10);
+    for (const color of ['#d8503c', '#76b84e', '#4c98cc']) expect(spanOf(ash(color)), color).toBeLessThan(spanOf(rgbOf(color)));
   });
 
   it('says which word it does not know', () => {
