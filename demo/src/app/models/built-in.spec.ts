@@ -162,6 +162,42 @@ describe('BuiltIn', () => {
     expect([browser.createdFrom.length, vi.getTimerCount()]).toEqual([2, 1]);
   });
 
+  it('takes two presses for one, also while it still looks how far the model is', async () => {
+    const { browser, builtIn } = await visit('downloadable');
+    const presses = [builtIn.download(), builtIn.download()];
+    expect(builtIn.step()).toBe('downloading');
+    await settled();
+    expect(browser.createdFrom).toEqual(['downloadable']);
+    browser.arrive();
+    await Promise.all(presses);
+    expect([builtIn.step(), browser.createdFrom.length]).toEqual(['downloaded', 1]);
+  });
+
+  it('takes a press for its own while it looks whether another page downloads', async () => {
+    const { browser, builtIn, models } = await visit('downloadable');
+    models.chosen.set('another');
+    TestBed.tick();
+    models.chosen.set(BUILT_IN);
+    TestBed.tick();
+    void builtIn.download();
+    await settled();
+    expect([builtIn.step(), browser.createdFrom]).toEqual(['downloading', ['downloadable']]);
+  });
+
+  it.each([
+    ['is gone where the browser has none any more', 'unavailable', 'NetworkError', 'absent'],
+    ['can be tried again where there is no room', 'unavailable', 'QuotaExceededError', 'failed'],
+    ['can be tried again where the model is still to be had', 'downloadable', 'NetworkError', 'failed'],
+  ] as const)('%s after a download that failed', async (_, available, name, step) => {
+    const { browser, builtIn, models } = await visit('downloadable');
+    const coming = builtIn.download();
+    await settled();
+    browser.available = available;
+    browser.fail(new DOMException('', name));
+    await coming;
+    expect([builtIn.step(), models.hasBuiltIn(), models.chosen()]).toEqual([step, step === 'failed', step === 'failed' ? BUILT_IN : null]);
+  });
+
   it('tells of a model that came until it is asked something', async () => {
     const { browser, builtIn, ask } = await visit('downloadable');
     const coming = builtIn.download();
@@ -188,7 +224,7 @@ describe('BuiltIn', () => {
     expect([builtIn.step(), builtIn.downloadFailure()]).toEqual(['failed', why]);
   });
 
-  it.each([['downloadable', 'removed', 'downloadable'], ['downloading', 'removed', 'downloadable'], ['unavailable', 'absent', 'gone']] as const)(
+  it.each([['downloadable', 'removed', 'downloadable'], ['downloading', 'removed', 'downloadable'], ['unavailable', 'absent', 'absent']] as const)(
     'downloads nothing for a question when the model is %s by then', async (available, kind, step) => {
       const { browser, builtIn, asking } = await visit('available');
       browser.available = available;

@@ -1,4 +1,4 @@
-import { DOCUMENT, Injectable, inject, linkedSignal, signal } from '@angular/core';
+import { DOCUMENT, Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 
 /** The database of this browser that the library keeps the settings of each model in. */
 export const MODELS_DATABASE = 'pixel-hexmap-models';
@@ -14,20 +14,29 @@ export interface SavedModel {
   readonly name: string;
 }
 
-/** The models a visitor has connected, read without the library: that is loaded once one of them is to be asked or set. */
+/** The models there are to choose from and the chosen one. Those a visitor has connected are read without the library: that is loaded once one of them is to be asked or set. */
 @Injectable({ providedIn: 'root' })
 export class SavedModels {
   private readonly window = inject(DOCUMENT).defaultView;
   /** This browser keeps what is saved on this page; not where its site data is blocked. */
   readonly areKept = signal(true);
   readonly all = signal<readonly SavedModel[]>([]);
-  /** The id of the model to ask, a saved one or {@link BUILT_IN}: one that was just added, or else the same as before. */
-  readonly chosen = linkedSignal<readonly SavedModel[], string | undefined>({
-    source: this.all,
-    computation: (all, previous) => {
-      const added = all.find(({ id }) => !previous?.source.some(known => known.id === id));
-      if (!added && previous?.value === BUILT_IN) return BUILT_IN;
-      return (added ?? all.find(({ id }) => id === previous?.value) ?? all.at(0))?.id;
+  /** The browser has a model of its own to choose beside the saved ones. */
+  readonly hasBuiltIn = signal(false);
+  readonly isNone = computed(() => this.all().length === 0 && !this.hasBuiltIn());
+  /**
+   * The id of the model to ask, a saved one or {@link BUILT_IN}; undefined where none was ever chosen, and null once the chosen one is gone. No other
+   * takes its place unasked: another one can cost money, and gets the words of the visitor. One that was just connected is chosen.
+   */
+  readonly chosen = linkedSignal<{ readonly all: readonly SavedModel[]; readonly hasBuiltIn: boolean }, string | null | undefined>({
+    source: () => ({ all: this.all(), hasBuiltIn: this.hasBuiltIn() }),
+    computation: ({ all, hasBuiltIn }, previous) => {
+      const chosen = previous?.value;
+      if (typeof chosen === 'string' && !(chosen === BUILT_IN ? hasBuiltIn : all.some(({ id }) => id === chosen))) return null;
+      const added = all.filter(({ id }) => !previous?.source.all.some(known => known.id === id));
+      // Several at once are not what somebody just connected.
+      if (added.length === 0 || (chosen === null && added.length > 1)) return chosen;
+      return added[0].id;
     },
   });
 

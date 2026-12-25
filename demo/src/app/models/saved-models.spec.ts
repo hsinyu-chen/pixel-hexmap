@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { BrowserIndexedDBStorage } from '@hcs/llm-core';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MODELS_DATABASE, SavedModels } from './saved-models';
+import { BUILT_IN, MODELS_DATABASE, SavedModels } from './saved-models';
 
 describe('SavedModels', () => {
   beforeEach(() => {
@@ -40,9 +40,12 @@ describe('SavedModels', () => {
     open.mockRestore();
   });
 
-  it('chooses the one that was just added, and another when the chosen one is gone', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map(id => ({ id, name: id }));
+
+  it('chooses the first one for somebody who chose none, and the one that was just added', () => {
     const models = TestBed.inject(SavedModels);
-    const [a, b, c] = ['a', 'b', 'c'].map(id => ({ id, name: id }));
+    models.hasBuiltIn.set(true);
+    expect(models.chosen()).toBeUndefined();
     models.all.set([a, c]);
     expect(models.chosen()).toBe('a');
     models.all.set([a, b, c]);
@@ -50,9 +53,41 @@ describe('SavedModels', () => {
     models.chosen.set('c');
     models.all.set([a, { ...c, name: 'other' }]);
     expect(models.chosen()).toBe('c');
-    models.all.set([a]);
-    expect(models.chosen()).toBe('a');
+  });
+
+  it.each([
+    ['another', [a]], ['several others', [a, b]], ['none', []], ['another that came with that', [a, { id: 'd', name: 'd' }]],
+  ])('chooses no other one in the place of a saved one that is gone: with %s left', (_, left) => {
+    const models = TestBed.inject(SavedModels);
+    for (const hasBuiltIn of [true, false]) {
+      models.hasBuiltIn.set(hasBuiltIn);
+      models.all.set([a, b, c]);
+      models.chosen.set('c');
+      models.all.set(left);
+      expect([models.chosen(), models.isNone()]).toEqual([null, left.length === 0 && !hasBuiltIn]);
+    }
+  });
+
+  it.each([['none', []], ['one', [a]], ['several', [a, b]]])('chooses no saved one in the place of the one in the browser: with %s', (_, saved) => {
+    const models = TestBed.inject(SavedModels);
+    models.hasBuiltIn.set(true);
+    models.all.set(saved);
+    models.chosen.set(BUILT_IN);
+    models.hasBuiltIn.set(false);
+    expect(models.chosen()).toBeNull();
+    models.hasBuiltIn.set(true);
+    expect(models.chosen()).toBeNull();
+  });
+
+  it('chooses for somebody whose model is gone the one they connect next, but not among several that are back', () => {
+    const models = TestBed.inject(SavedModels);
+    models.all.set([a, b]);
+    models.chosen.set('b');
     models.all.set([]);
-    expect(models.chosen()).toBeUndefined();
+    expect(models.chosen()).toBeNull();
+    models.all.set([a, b]);
+    expect(models.chosen()).toBeNull();
+    models.all.set([a, b, c]);
+    expect(models.chosen()).toBe('c');
   });
 });

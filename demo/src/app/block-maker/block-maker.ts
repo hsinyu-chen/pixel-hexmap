@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DOCUMENT, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DOCUMENT, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { MOST_ADDED } from '../blocks';
 import { Choice } from '../choice/choice';
 import { Language } from '../language';
@@ -30,11 +30,16 @@ export class BlockMaker {
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly sentence = viewChild<ElementRef<HTMLInputElement>>('sentence');
+  private readonly model = viewChild<ElementRef<HTMLSelectElement>>('model');
   private readonly drawButton = viewChild<ElementRef<HTMLButtonElement>>('drawButton');
   private readonly connectButton = viewChild<ElementRef<HTMLButtonElement>>('connectButton');
   private readonly stopButton = viewChild<ElementRef<HTMLButtonElement>>('stopButton');
 
   protected readonly BUILT_IN = BUILT_IN;
+  /** The chosen model is gone, and there are others: which one is for the visitor to say. */
+  protected readonly mustChoose = computed(() => this.models.chosen() === null && !this.models.isNone());
+  /** There is a model to ask, or one to choose. */
+  protected readonly isConnected = computed(() => typeof this.models.chosen() === 'string' || this.mustChoose());
   /** The model in the browser is chosen and not there yet. */
   protected readonly isAwaited = computed(() => this.builtIn.isChosen() && !this.builtIn.isReady());
   protected readonly most = MOST_ADDED;
@@ -46,14 +51,17 @@ export class BlockMaker {
   protected readonly isInformed = signal(false);
 
   protected readonly hasFailed = computed(() => {
-    const [outcome, news] = [this.making.outcome(), this.builtIn.news()];
+    const [outcome, news] = [this.making.outcome(), this.making.news()];
     return outcome ? typeof outcome === 'object' && 'failure' in outcome : news === 'failed' || news === 'gone';
   });
-  /** What there is to tell of the last thing done, in the order it is read. */
+  /** What there is to tell, in the order it is read. */
   protected readonly told = computed<readonly string[]>(() => {
-    const [words, outcome, news] = [this.words(), this.making.outcome(), this.builtIn.news()];
+    if (this.asking.isRunning()) return [this.words().asking];
+    return this.mustChoose() ? [...this.toldLast(), this.words().chooseToGoOn] : this.toldLast();
+  });
+  private readonly toldLast = computed<readonly string[]>(() => {
+    const [words, outcome, news] = [this.words(), this.making.outcome(), this.making.news()];
     const failures = words.failures(this.document.location.origin);
-    if (this.asking.isRunning()) return [words.asking];
     switch (outcome) {
       case null: break;
       case 'full': return [words.noRoom];
@@ -65,7 +73,7 @@ export class BlockMaker {
     }
     switch (news) {
       case null: return [];
-      case 'gone': return [failures.absent];
+      case 'gone': return [words.modelGone];
       case 'failed': return [words.notDownloaded[this.builtIn.downloadFailure()]];
       default: return [words[news]];
     }
@@ -73,6 +81,13 @@ export class BlockMaker {
 
   constructor() {
     this.keepFocus();
+    // A list whose chosen option goes chooses another one by itself, and would show that.
+    afterRenderEffect(() => {
+      const select = this.model()?.nativeElement;
+      this.models.all();
+      this.models.hasBuiltIn();
+      if (select) select.value = this.models.chosen() ?? '';
+    });
   }
 
   protected draw(event: Event): void {

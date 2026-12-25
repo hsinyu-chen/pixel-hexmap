@@ -15,6 +15,7 @@ import { BuiltIn, LANGUAGE_MODELS, type Availability, type LanguageModels } from
 import { fakeLanguageModels } from '../models/fake-language-models';
 import { BUILT_IN, MODELS_DATABASE, SavedModels } from '../models/saved-models';
 import { packed } from '../share';
+import { BlockMaking } from './block-making';
 
 const GLASS = {
   look: 'Green glass that glows.', ground_color: '#2f6f6a', pattern: 'none', pattern_color: '#8ff0d8', liquid: false, height: 'low', edge: 'normal',
@@ -93,8 +94,8 @@ describe('BlockMaker', () => {
     button(text)!.click();
     await fixture.whenStable();
   };
-  const connected = async () => {
-    for (const name of ['Mine', 'Other']) await storage.save({ id: name, name, provider: 'openai', settings: {} });
+  const connected = async (names = ['Mine', 'Other']) => {
+    for (const name of names) await storage.save({ id: name, name, provider: 'openai', settings: {} });
     await TestBed.inject(SavedModels).refresh();
     await fixture.whenStable();
   };
@@ -102,6 +103,12 @@ describe('BlockMaker', () => {
     const field = maker().querySelector<HTMLInputElement>('input[name=sentence]')!;
     field.value = sentence;
     field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  };
+  const choose = async (id: string) => {
+    const select = maker().querySelector('select')!;
+    select.value = id;
+    select.dispatchEvent(new Event('change'));
     await fixture.whenStable();
   };
   /** Presses the button, and waits until the model has the question. */
@@ -238,6 +245,25 @@ describe('BlockMaker', () => {
     expect(state.blocks().some(({ name }) => name === 'Glass')).toBe(false);
   });
 
+  it('asks no other model in the place of one that was deleted', async () => {
+    await connected(['Mine', 'Other', 'Third']);
+    await choose('Other');
+    await type('Glass');
+    await storage.delete('Other');
+    await TestBed.inject(SavedModels).refresh();
+    await fixture.whenStable();
+    const select = maker().querySelector('select')!;
+    expect([select.selectedOptions[0].textContent, button('Draw it')!.disabled]).toEqual(['Choose a model', true]);
+    expect(told()).toContain('The model you had chosen can no longer be used.');
+    maker().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(asked).toEqual([]);
+    for (const id of ['Mine', 'Third']) await storage.delete(id);
+    await TestBed.inject(SavedModels).refresh();
+    await fixture.whenStable();
+    expect([maker().querySelector('form'), button('Connect a model') !== undefined]).toEqual([null, true]);
+  });
+
   it('stops, and hands the focus back', async () => {
     await connected();
     await type('Glass');
@@ -328,11 +354,6 @@ describe('BlockMaker', () => {
   describe('with a model in the browser', () => {
     const parts = () => maker().querySelector('app-choice');
     const select = () => maker().querySelector('select')!;
-    const choose = async (id: string) => {
-      select().value = id;
-      select().dispatchEvent(new Event('change'));
-      await fixture.whenStable();
-    };
 
     it('shows nothing of it where the browser has none', async () => {
       expect(button('Use the one built in')).toBeUndefined();
@@ -497,19 +518,84 @@ describe('BlockMaker', () => {
       expect(told()).toBe('');
     });
 
-    it.each(['press', 'sentence'])('is gone like one that never was when the browser has none any more: found by a %s', async by => {
-      const browser = await visit(by === 'press' ? 'downloadable' : 'available');
-      await press('Use the one built in');
+    describe('that is turned off', () => {
+      const GONE = ['The model you had chosen can no longer be used.', 'This browser has no model of its own any more.'];
+      /** What makes the page find out, by the state of the page then. */
+      const finds: Record<string, (browser: Awaited<ReturnType<typeof visit>>) => Promise<void>> = {
+        // Somebody comes back to it in the list.
+        'while nothing is asked': async browser => {
+          browser.available = 'unavailable';
+          TestBed.inject(SavedModels).chosen.set(undefined);
+          await fixture.whenStable();
+          TestBed.inject(SavedModels).chosen.set(BUILT_IN);
+        },
+        'at an asking': async browser => {
+          browser.available = 'unavailable';
+          button('Draw it')!.focus();
+          await press('Draw it');
+        },
+        'during a download': async browser => {
+          browser.available = 'downloadable';
+          await press('Draw it');
+          await vi.waitFor(() => expect(button('Download it')).toBeDefined());
+          await press('Download it');
+          browser.available = 'unavailable';
+          browser.fail(new DOMException('', 'NetworkError'));
+        },
+      };
+      const cases = Object.keys(finds).flatMap(when => [[], ['Mine'], ['Mine', 'Other']].map(saved => ({ when, saved, count: saved.length })));
+
+      it.each(cases)('is not replaced by another: $when, with $count others', async ({ when, saved }) => {
+        const browser = await visit('available');
+        if (saved.length > 0) await connected(saved);
+        await (saved.length > 0 ? choose(BUILT_IN) : press('Use the one built in'));
+        await type('Glass');
+        await finds[when](browser);
+        await vi.waitFor(() => expect(GONE.some(text => told().includes(text))).toBe(true));
+        await fixture.whenStable();
+        expect(await violations()).toEqual([]);
+        expect([asked, browser.asked, TestBed.inject(BlockMaking).sentence()]).toEqual([[], [], 'Glass']);
+        if (saved.length === 0) {
+          expect([maker().querySelector('form'), button('Use the one built in')]).toEqual([null, undefined]);
+          if (when === 'at an asking') expect(document.activeElement).toBe(button('Connect a model'));
+          await connected(['New']);
+          expect([select().value, maker().querySelector<HTMLInputElement>('input[name=sentence]')!.value]).toEqual(['New', 'Glass']);
+          return;
+        }
+        expect(told()).toContain('Please choose another one.');
+        expect([...select().options].map(({ textContent, selected }) => [textContent, selected])).toEqual([['Choose a model', true], ...saved.map(name => [name, false])]);
+        expect(maker().querySelector<HTMLInputElement>('input[name=sentence]')!.value).toBe('Glass');
+        expect(button('Draw it')!.disabled).toBe(true);
+        maker().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(asked).toEqual([]);
+        await choose(saved.at(-1)!);
+        expect([told().includes('Please choose'), button('Draw it')!.disabled]).toEqual([false, false]);
+        await draw();
+        expect(asked[0].contents[0].parts[0].text).toBe('Terrain: Glass');
+      });
+    });
+
+    it('does not take the place of a saved one that is gone', async () => {
+      const browser = await visit('available');
+      await connected(['Mine']);
       await type('Glass');
-      browser.available = 'unavailable';
-      button(by === 'press' ? 'Download it' : 'Draw it')!.focus();
-      await press(by === 'press' ? 'Download it' : 'Draw it');
-      await vi.waitFor(() => expect(told()).toContain('no model of its own any more'));
+      await storage.delete('Mine');
+      await TestBed.inject(SavedModels).refresh();
       await fixture.whenStable();
-      expect([button('Use the one built in'), maker().querySelector('form'), browser.createdFrom]).toEqual([undefined, null, []]);
-      expect(document.activeElement).toBe(button('Connect a model'));
-      await connected();
-      expect([...select().options].map(({ value }) => value)).toEqual(['Mine', 'Other']);
+      expect([...select().options].map(({ value }) => value)).toEqual(['', BUILT_IN]);
+      expect([select().value, button('Draw it')!.disabled, told()]).toEqual(['', true, 'The model you had chosen can no longer be used.Please choose another one.']);
+      expect([asked, browser.asked, browser.createdFrom]).toEqual([[], [], []]);
+    });
+
+    it('takes two presses of the download for one', async () => {
+      const browser = await visit('downloadable');
+      await press('Use the one built in');
+      const download = button('Download it')!;
+      download.click();
+      download.click();
+      await fixture.whenStable();
+      expect(browser.createdFrom).toEqual(['downloadable']);
     });
   });
 

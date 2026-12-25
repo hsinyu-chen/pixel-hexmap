@@ -40,10 +40,9 @@ const LONGEST_IDLE = 5 * 60_000;
 const EXPECTED: Expected = { expectedOutputs: [{ type: 'text', languages: ['en'] }] };
 
 /**
- * How far the model is: `gone` went while it was the chosen one, `downloaded` came while the page was open and was asked nothing yet, and `failed`
- * is a download that can be tried again.
+ * How far the model is: `downloaded` came while the page was open and was asked nothing yet, and `failed` is a download that can be tried again.
  */
-export type BuiltInStep = 'absent' | 'gone' | 'downloadable' | 'downloading' | 'failed' | 'downloaded' | 'ready';
+export type BuiltInStep = 'absent' | 'downloadable' | 'downloading' | 'failed' | 'downloaded' | 'ready';
 
 /** Why a download failed, as far as the browser tells. */
 export type DownloadFailure = 'noSpace' | 'noNetwork' | 'notAllowed' | 'unknown';
@@ -54,19 +53,20 @@ export class BuiltIn {
   private readonly api = inject(LANGUAGE_MODELS);
   private readonly models = inject(SavedModels);
   readonly step = signal<BuiltInStep>('absent');
-  /** There is one to choose. */
-  readonly isOffered = computed(() => this.step() !== 'absent' && this.step() !== 'gone');
   readonly isReady = computed(() => this.step() === 'ready' || this.step() === 'downloaded');
   readonly isChosen = computed(() => this.models.chosen() === BUILT_IN);
   /** The step there is, if it is one to tell the visitor of. */
   readonly news = computed(() => {
     const step = this.step();
-    if (step === 'gone') return step;
     return this.isChosen() && (step === 'downloading' || step === 'failed' || step === 'downloaded') ? step : null;
   });
   /** How much of the download is there. */
   readonly percent = signal(0);
   readonly downloadFailure = signal<DownloadFailure>('unknown');
+
+  private isFetching = false;
+  /** The visitor was told how much the download is, and pressed the button. */
+  private hasAgreed = false;
 
   /** What every question with the same system prompt goes on from; it keeps the model in memory. */
   private base: { readonly system: string; readonly session: LanguageModelSession } | undefined;
@@ -88,7 +88,7 @@ export class BuiltIn {
     if (!this.api) return;
     void this.look().then(found => this.settle(found));
     effect(() => {
-      if (this.isChosen()) void untracked(() => this.fetch(['downloading']));
+      if (this.isChosen()) void untracked(() => this.fetch());
       else if (this.asked?.aborted !== false) this.release();
     });
     const window = inject(DOCUMENT).defaultView!;
@@ -99,14 +99,18 @@ export class BuiltIn {
 
   /** Downloads the model; only for a press of a visitor who was told how much that is. */
   download(): Promise<void> {
-    return this.fetch(['downloadable', 'downloading', 'available']);
+    this.hasAgreed = true;
+    this.percent.set(0);
+    this.step.set('downloading');
+    return this.fetch();
   }
 
-  /** Waits until the model is there, if it is at one of `steps` now. */
-  private async fetch(steps: readonly Availability[]): Promise<void> {
-    if (this.step() === 'downloading') return;
+  /** Waits until the model is there, if a download goes on or the visitor has agreed to one, be it while this looks. */
+  private async fetch(): Promise<void> {
+    if (this.isFetching) return;
+    this.isFetching = true;
     try {
-      const session = await this.create(steps, {
+      const session = await this.create(found => found === 'downloading' || (found !== 'unavailable' && this.hasAgreed), {
         monitor: monitor => monitor.addEventListener('downloadprogress', event => {
           const { loaded, total } = event as ProgressEvent;
           this.percent.set(Math.floor(loaded / total * 100));
@@ -116,15 +120,21 @@ export class BuiltIn {
       this.step.set('downloaded');
     } catch (e) {
       if (e instanceof Unanswered) return;
-      this.downloadFailure.set(downloadFailureOf(e));
+      const failure = downloadFailureOf(e);
+      // A full disk makes the model unavailable, too, and room can be made.
+      if (failure !== 'noSpace' && await this.look() === 'unavailable') return this.settle('unavailable');
+      this.downloadFailure.set(failure);
       this.step.set('failed');
+    } finally {
+      this.isFetching = false;
+      this.hasAgreed = false;
     }
   }
 
-  /** The one way to a session. It would download a model that is not there, so it asks how far that is and goes on only from `steps`. */
-  private async create(steps: readonly Availability[], options: SessionOptions): Promise<LanguageModelSession> {
+  /** The one way to a session. It would download a model that is not there, so it asks how far that is and goes on only where it `may`. */
+  private async create(may: (found: Availability) => boolean, options: SessionOptions): Promise<LanguageModelSession> {
     const found = await this.look();
-    if (!steps.includes(found)) {
+    if (!may(found)) {
       this.settle(found);
       throw new Unanswered(found === 'unavailable' ? 'absent' : 'removed');
     }
@@ -140,11 +150,9 @@ export class BuiltIn {
   }
 
   private settle(found: Availability): void {
-    if (found === 'unavailable') {
-      const wasChosen = this.isChosen();
-      this.step.set(wasChosen ? 'gone' : 'absent');
-      if (wasChosen) this.models.chosen.set(this.models.all().at(0)?.id);
-    } else if (found !== 'available') this.step.set('downloadable');
+    this.models.hasBuiltIn.set(found !== 'unavailable');
+    if (found === 'unavailable') this.step.set('absent');
+    else if (found !== 'available') this.step.set('downloadable');
     else if (!this.isReady()) this.step.set('ready');
   }
 
@@ -184,7 +192,7 @@ export class BuiltIn {
     const giveUp = () => making.abort(signal.reason);
     signal.addEventListener('abort', giveUp);
     try {
-      const session = await this.create(['available'], { initialPrompts: [{ role: 'system', content: system }], signal: making.signal });
+      const session = await this.create(found => found === 'available', { initialPrompts: [{ role: 'system', content: system }], signal: making.signal });
       if (signal.aborted) session.destroy();
       signal.throwIfAborted();
       this.base = { system, session };

@@ -1,6 +1,6 @@
 <section aria-labelledby="describe">
   <h2 id="describe">{{ words().describe }}</h2>
-  @if (models.chosen() !== undefined) {
+  @if (isConnected()) {
     <form (submit)="draw($event)">
       <input #sentence type="text" name="sentence" required autocomplete="off" aria-labelledby="describe" [maxLength]="longest" [placeholder]="words().example"
         [value]="making.sentence()" (input)="making.sentence.set(sentence.value)">
@@ -11,11 +11,14 @@
       <label class="field">
         <span>{{ words().model }}</span>
         <select #model (change)="models.chosen.set(model.value)">
-          @for (saved of models.all(); track saved.id) {
-            <option [value]="saved.id" [selected]="saved.id === models.chosen()">{{ saved.name }}</option>
+          @if (mustChoose()) {
+            <option value="" disabled>{{ words().chooseModel }}</option>
           }
-          @if (builtIn.isOffered()) {
-            <option [value]="BUILT_IN" [selected]="builtIn.isChosen()">{{ words().builtIn }}</option>
+          @for (saved of models.all(); track saved.id) {
+            <option [value]="saved.id">{{ saved.name }}</option>
+          }
+          @if (models.hasBuiltIn()) {
+            <option [value]="BUILT_IN">{{ words().builtIn }}</option>
           }
         </select>
         <button type="button" class="plain" (click)="openSettings()">{{ models.all().length > 0 ? words().modelSettings : words().connect }}</button>
@@ -32,7 +35,7 @@
         }
       }
       <div class="actions">
-        <button #drawButton type="submit" class="main" [disabled]="state.isFull() || isAwaited()" [attr.aria-disabled]="asking.isRunning()">{{ words().draw }}</button>
+        <button #drawButton type="submit" class="main" [disabled]="state.isFull() || isAwaited() || mustChoose()" [attr.aria-disabled]="asking.isRunning()">{{ words().draw }}</button>
         @if (asking.isRunning()) {
           <button #stopButton type="button" (click)="making.stop()">{{ words().stop }}</button>
           <span class="clock">{{ asking.isThinking() ? words().thinkingFor(asking.seconds()) : words().drawingFor(asking.seconds()) }}</span>
@@ -44,11 +47,11 @@
     </form>
   } @else {
     <p class="note">{{ words().describeHelp }}</p>
-    @if (builtIn.isOffered()) {
+    @if (models.hasBuiltIn()) {
       <p class="note">{{ words().builtInHelp }}</p>
     }
     <div class="actions">
-      @if (builtIn.isOffered()) {
+      @if (models.hasBuiltIn()) {
         <button type="button" class="main" (click)="models.chosen.set(BUILT_IN)">{{ words().useBuiltIn }}</button>
       }
       <button #connectButton type="button" (click)="openSettings()">{{ words().connect }}</button>
@@ -59,7 +62,7 @@
       <p>{{ line }}</p>
     }
   </div>
-  @if (models.chosen() !== undefined) {
+  @if (isConnected()) {
     <details>
       <summary>{{ builtIn.isChosen() ? words().aboutBuiltIn : words().aboutKeys }}</summary>
       <ng-container [ngTemplateOutlet]="listed" [ngTemplateOutletContext]="{ $implicit: builtIn.isChosen() ? words().builtInNotes : keyNotes() }" />
