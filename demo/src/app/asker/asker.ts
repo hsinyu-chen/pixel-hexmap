@@ -7,7 +7,7 @@ import { ModelSettings } from '../models/model-settings';
 import { BUILT_IN, SavedModels } from '../models/saved-models';
 import type { Making } from './making';
 
-/** A sentence to have something made from, by a model that the visitor connects here. What is in it shows below the sentence, `below` under the buttons. */
+/** A sentence to have something made from, by a model that the visitor connects here. What is in it shows below the sentence, `below` under the buttons and `told` beside what is told. */
 @Component({
   selector: 'app-asker',
   imports: [ModelSettings, NgTemplateOutlet],
@@ -33,10 +33,9 @@ export class Asker {
 
   protected readonly BUILT_IN = BUILT_IN;
   /** There are models to choose from; the one in the browser alone is offered beside connecting one until somebody chose any. */
-  protected readonly hasChoice = computed(() => this.models.all().length > 0 || (this.models.hasBuiltIn() === true && this.models.chosen() !== null));
+  protected readonly hasChoice = computed(() => this.models.all().length > 0 || (this.making().takesBuiltIn && this.models.hasBuiltIn() === true && this.models.chosen() !== null));
   protected readonly mustChoose = computed(() => this.hasChoice() && this.models.toAsk() === null);
-  /** The model in the browser is chosen and not there yet. */
-  protected readonly isAwaited = computed(() => this.builtIn.isChosen() && !this.builtIn.isReady());
+  protected readonly usesBuiltIn = computed(() => this.making().takesBuiltIn && this.builtIn.isChosen());
   protected readonly longest = 300;
   protected readonly keyNotes = computed(() => this.words().keyNotes(this.document.location.host));
 
@@ -50,7 +49,8 @@ export class Asker {
   });
   /** What there is to tell, in the order it is read. */
   protected readonly told = computed<readonly string[]>(() => {
-    if (this.asking.isRunning()) return [this.words().asking];
+    const what = this.asking.what();
+    if (what) return [this.words().asking[what]];
     if (this.models.isUnread()) return [...this.toldLast(), this.words().modelsUnread];
     if (!this.models.isLost()) return this.toldLast();
     const [words, outcome] = [this.words(), this.making().outcome()];
@@ -62,7 +62,7 @@ export class Asker {
     const failures = words.failures(this.document.location.origin);
     switch (outcome) {
       case null: break;
-      case 'dropped': return [words.dropped];
+      case 'dropped': return [words.dropped[this.making().what]];
       case 'none': return [];
       default:
         if ('failure' in outcome) return [failures[outcome.failure.kind], ...(outcome.failure.says ? [words.serviceSays(outcome.failure.says)] : [])];
@@ -90,6 +90,11 @@ export class Asker {
   protected draw(event: Event): void {
     event.preventDefault();
     void this.making().draw();
+  }
+
+  /** Puts the focus on the sentence. */
+  focus(): void {
+    this.sentence()?.nativeElement.focus();
   }
 
   /** Hands the focus on from a button that goes, whatever made it go. */
@@ -133,6 +138,6 @@ export class Asker {
     void this.models.refresh();
     // The button that opened them, which a browser gives the focus back to, goes with the first model.
     const active = this.document.activeElement;
-    if (!active || active === this.document.body || this.dialog().nativeElement.contains(active)) this.sentence()?.nativeElement.focus();
+    if (!active || active === this.document.body || this.dialog().nativeElement.contains(active)) this.focus();
   }
 }

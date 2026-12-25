@@ -19,6 +19,9 @@ export const CONNECT = new InjectionToken<(id: string) => Promise<Connection | u
   },
 });
 
+/** What a model is asked to make on this page. */
+export type Made = 'block' | 'map';
+
 /** What is asked of a model, and how its answer is read. */
 export interface Question<T> {
   readonly system: string;
@@ -45,20 +48,22 @@ export class Asking {
   private readonly connect = inject(CONNECT);
   private readonly models = inject(SavedModels);
   private readonly isSecure = inject(DOCUMENT).location.protocol === 'https:';
-  private readonly running = signal<AbortController | null>(null);
+  private readonly running = signal<{ readonly what: Made; readonly run: AbortController } | null>(null);
   private clock: ReturnType<typeof setInterval> | undefined;
 
-  readonly isRunning = computed(() => this.running() !== null);
+  /** What is being made; null while nothing is. */
+  readonly what = computed(() => this.running()?.what ?? null);
+  readonly isRunning = computed(() => this.what() !== null);
   /** How long the model has been at it. */
   readonly seconds = signal(0);
   /** The model thinks, and has not begun to answer. */
   readonly isThinking = signal(false);
 
-  /** What comes of `question`, which is loaded once it is needed; null when it was stopped, or not asked at all. */
-  async ask<T>(question: () => Promise<Question<T>>): Promise<Answered<T> | null> {
+  /** What comes of `question` for `what`, which is loaded once it is needed; null when it was stopped, or not asked at all. */
+  async ask<T>(what: Made, question: () => Promise<Question<T>>): Promise<Answered<T> | null> {
     const id = this.models.toAsk();
     if (this.isRunning() || id === null) return null;
-    const run = this.start();
+    const run = this.start(what);
     let connection: Connection | undefined;
     try {
       const [found, asked] = await Promise.all([this.connect(id), question()]).catch(() => { throw new Unanswered('notLoaded'); });
@@ -78,13 +83,13 @@ export class Asking {
 
   /** Ends the question there is at once: nothing waits for the model to notice. */
   stop(): void {
-    const run = this.running();
-    if (run) this.end(run);
+    const running = this.running();
+    if (running) this.end(running.run);
   }
 
-  private start(): AbortController {
+  private start(what: Made): AbortController {
     const [run, began] = [new AbortController(), Date.now()];
-    this.running.set(run);
+    this.running.set({ what, run });
     this.isThinking.set(false);
     this.seconds.set(0);
     this.clock = setInterval(() => this.seconds.set(Math.floor((Date.now() - began) / 1000)), 1000);
@@ -94,7 +99,7 @@ export class Asking {
   private end(run: AbortController): void {
     // Also closes the connection of an answer that was given up halfway.
     run.abort();
-    if (this.running() !== run) return;
+    if (this.running()?.run !== run) return;
     clearInterval(this.clock);
     this.running.set(null);
   }

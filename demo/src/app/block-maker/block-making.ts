@@ -11,6 +11,8 @@ export type MadeBlock = { readonly added: Block; readonly says: string } | 'full
 /** Makes blocks from sentences. */
 @Injectable({ providedIn: 'root' })
 export class BlockMaking extends Making<MadeBlock> {
+  readonly what = 'block';
+  readonly takesBuiltIn = true;
   readonly way = signal<LookWay>('parts');
   /** The ways the model to ask can take: the one in the browser draws no good shapes. */
   readonly ways = computed<readonly LookWay[]>(() => (this.builtIn.isChosen() ? ['parts'] : ['parts', 'shapes']));
@@ -29,7 +31,7 @@ export class BlockMaking extends Making<MadeBlock> {
 
   protected async make(sentence: string): Promise<Answered<MadeBlock> | null> {
     const [way, moment] = [this.ways().includes(this.way()) ? this.way() : 'parts', this.state.moment()] as const;
-    const answered = await this.asking.ask(async () => (await import('./block-question')).blockQuestion(sentence, way, way === 'parts' ? this.partsOf.get(sentence) ?? [] : []));
+    const answered = await this.asking.ask(this.what, async () => (await import('./block-question')).blockQuestion(sentence, way, way === 'parts' ? this.partsOf.get(sentence) ?? [] : []));
     if (!answered || 'failure' in answered) return answered;
     const { look, says, parts } = answered.answer;
     if (way === 'parts') this.partsOf.set(sentence, parts);

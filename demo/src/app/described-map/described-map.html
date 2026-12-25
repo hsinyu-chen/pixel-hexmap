@@ -1,0 +1,6 @@
+<app-asker [making]="making">
+  <p class="note">{{ words().smallModels }}</p>
+  @if (making.waiting()) {
+    <button ngProjectAs="[told]" type="button" (click)="showWaiting()">{{ words().showWaiting }}</button>
+  }
+</app-asker>

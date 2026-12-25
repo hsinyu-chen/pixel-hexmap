@@ -416,7 +416,7 @@ describe('App', () => {
       vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
       const address = location.href;
       await click('.top .main');
-      const box = host.querySelector('dialog')!;
+      const box = host.querySelector<HTMLDialogElement>('dialog[aria-labelledby=link-title]')!;
       await vi.waitFor(() => expect(box.open).toBe(true));
       const field = box.querySelector('input')!;
       expect(await unpacked(LINK.exec(field.value)![2])).toEqual(state.shared());
@@ -432,7 +432,7 @@ describe('App', () => {
       state.another();
       const cells = state.cells();
       await click('.top .main');
-      const box = host.querySelector('dialog')!;
+      const box = host.querySelector<HTMLDialogElement>('dialog[aria-labelledby=link-title]')!;
       await vi.waitFor(() => expect(box.open).toBe(true));
       const undo = () => box.querySelector('button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
       undo();

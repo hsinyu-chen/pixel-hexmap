@@ -1,7 +1,7 @@
 import { computed, inject, linkedSignal, signal } from '@angular/core';
 import { Language } from '../language';
 import { MapState } from '../map-state';
-import { Asking, type Answered } from '../models/asking';
+import { Asking, type Answered, type Made } from '../models/asking';
 import { BuiltIn } from '../models/built-in';
 import { SavedModels } from '../models/saved-models';
 
@@ -17,9 +17,13 @@ export abstract class Making<T> {
   protected readonly asking = inject(Asking);
   private readonly models = inject(SavedModels);
 
+  abstract readonly what: Made;
+  /** The model in the browser can make it as well. */
+  abstract readonly takesBuiltIn: boolean;
+
   readonly sentence = signal('');
   /** What there is to tell of the models: that the chosen one is gone, or how far the one in the browser is. */
-  readonly news = computed(() => (this.models.isLost() ? 'gone' as const : this.builtIn.news()));
+  readonly news = computed(() => (this.models.isLost() ? 'gone' as const : this.takesBuiltIn ? this.builtIn.news() : null));
   /** That of the last sentence; null where something later is to be told, the {@link news}. */
   readonly outcome = linkedSignal<unknown, Outcome<T> | null>({
     source: this.news,
@@ -34,7 +38,7 @@ export abstract class Making<T> {
 
   /** All is there that a sentence needs. */
   canDraw(): boolean {
-    return this.models.toAsk() !== null && (!this.builtIn.isChosen() || this.builtIn.isReady());
+    return this.models.toAsk() !== null && (!this.builtIn.isChosen() || (this.takesBuiltIn && this.builtIn.isReady()));
   }
 
   async draw(): Promise<void> {
@@ -47,7 +51,8 @@ export abstract class Making<T> {
 
   /** Gives up what is being made, for a map that is opened in the place of the one it was meant for. */
   drop(): void {
-    this.outcome.set(this.asking.isRunning() ? 'dropped' : 'none');
-    this.asking.stop();
+    const isAsked = this.asking.what() === this.what;
+    this.outcome.set(isAsked ? 'dropped' : 'none');
+    if (isAsked) this.asking.stop();
   }
 }

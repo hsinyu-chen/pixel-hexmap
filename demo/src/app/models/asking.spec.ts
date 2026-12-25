@@ -18,7 +18,7 @@ describe('Asking', () => {
   let asking: Asking;
 
   const answers = (...chunks: LLMStreamChunk[]) => { stream = async function* () { yield* chunks; }; };
-  const ask = () => asking.ask(() => Promise.resolve(QUESTION));
+  const ask = () => asking.ask('block', () => Promise.resolve(QUESTION));
 
   beforeEach(async () => {
     const provider: Connection['provider'] = {
@@ -118,7 +118,7 @@ describe('Asking', () => {
     let load: (question: Question<string>) => void = () => undefined;
     const sent = vi.fn<Stream>();
     stream = sent;
-    const answer = asking.ask(() => new Promise<Question<string>>(resolve => { load = resolve; }));
+    const answer = asking.ask('block', () => new Promise<Question<string>>(resolve => { load = resolve; }));
     asking.stop();
     expect(asking.isRunning()).toBe(false);
     load(QUESTION);

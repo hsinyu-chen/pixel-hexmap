@@ -1,8 +1,8 @@
 <section aria-labelledby="describe">
-  <h2 id="describe">{{ words().describe }}</h2>
+  <h2 id="describe">{{ words().describe[making().what] }}</h2>
   @if (hasChoice()) {
     <form (submit)="draw($event)">
-      <input #sentence type="text" name="sentence" required autocomplete="off" aria-labelledby="describe" [maxLength]="longest" [placeholder]="words().example"
+      <input #sentence type="text" name="sentence" required autocomplete="off" aria-labelledby="describe" [maxLength]="longest" [placeholder]="words().example[making().what]"
         [value]="making().sentence()" (input)="making().sentence.set(sentence.value)">
       <ng-content />
       <div class="field">
@@ -15,12 +15,15 @@
             <option [value]="saved.id">{{ saved.name }}</option>
           }
           @if (models.hasBuiltIn()) {
-            <option [value]="BUILT_IN">{{ words().builtIn }}</option>
+            <option [value]="BUILT_IN" [disabled]="!making().takesBuiltIn">{{ words().builtIn }}</option>
           }
         </select>
         <button type="button" class="plain" (click)="openSettings()">{{ models.all().length > 0 ? words().modelSettings : words().connect }}</button>
       </div>
-      @if (isAwaited()) {
+      @if (builtIn.isChosen() && !usesBuiltIn()) {
+        <p class="note">{{ words().builtInBlocksOnly }}</p>
+      }
+      @if (usesBuiltIn() && !builtIn.isReady()) {
         @if (builtIn.step() === 'downloading') {
           <div class="actions">
             <progress max="100" [value]="builtIn.percent()" [attr.aria-label]="words().downloading"></progress>
@@ -32,7 +35,7 @@
         }
       }
       <div class="actions">
-        <button #drawButton type="submit" class="main" [disabled]="!making().canDraw()" [attr.aria-disabled]="asking.isRunning()">{{ words().draw }}</button>
+        <button #drawButton type="submit" class="main" [disabled]="!making().canDraw()" [attr.aria-disabled]="asking.isRunning()">{{ words().draw[making().what] }}</button>
         @if (asking.isRunning()) {
           <button #stopButton type="button" (click)="asking.stop()">{{ words().stop }}</button>
           <span class="clock">{{ asking.isThinking() ? words().thinkingFor(asking.seconds()) : words().drawingFor(asking.seconds()) }}</span>
@@ -41,18 +44,18 @@
       <ng-content select="[below]" />
     </form>
   } @else {
-    <p class="note">{{ words().describeHelp }}</p>
+    <p class="note">{{ words().describeHelp[making().what] }}</p>
     @if (models.hasBuiltIn()) {
-      <p class="note">{{ words().builtInHelp }}</p>
+      <p class="note">{{ making().takesBuiltIn ? words().builtInHelp : words().builtInBlocksOnly }}</p>
     }
     <div class="actions">
-      @if (models.hasBuiltIn()) {
+      @if (models.hasBuiltIn() && making().takesBuiltIn) {
         <button type="button" class="main" (click)="models.choose(BUILT_IN)">{{ words().useBuiltIn }}</button>
       }
       <button #connectButton type="button" (click)="openSettings()">{{ words().connect }}</button>
     </div>
   }
-  <div class="told" aria-live="polite" [class.failed]="hasFailed()" [class.visually-hidden]="asking.isRunning()">
+  <div class="told" aria-live="polite" [class.failed]="hasFailed()" [class.visually-hidden]="asking.what() === making().what">
     @for (line of told(); track $index) {
       <p>{{ line }}</p>
     }
@@ -60,10 +63,11 @@
   @if (models.isUnread()) {
     <button type="button" class="again" (click)="models.refresh()">{{ words().tryAgain }}</button>
   }
+  <ng-content select="[told]" />
   @if (hasChoice()) {
     <details>
-      <summary>{{ builtIn.isChosen() ? words().aboutBuiltIn : words().aboutKeys }}</summary>
-      <ng-container [ngTemplateOutlet]="listed" [ngTemplateOutletContext]="{ $implicit: builtIn.isChosen() ? words().builtInNotes : keyNotes() }" />
+      <summary>{{ usesBuiltIn() ? words().aboutBuiltIn : words().aboutKeys }}</summary>
+      <ng-container [ngTemplateOutlet]="listed" [ngTemplateOutletContext]="{ $implicit: usesBuiltIn() ? words().builtInNotes : keyNotes() }" />
     </details>
   }
 </section>

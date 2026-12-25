@@ -1,19 +1,11 @@
-import 'fake-indexeddb/auto';
-import { inject } from '@angular/core';
-import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { BrowserIndexedDBStorage, type LLMContent, type LLMStreamChunk } from '@hcs/llm-core';
-import axe from 'axe-core';
+import { TestBed } from '@angular/core/testing';
 import { BUILTIN_TILE_IDS } from 'pixel-hexmap';
 import { LOOK_PROMPTS } from 'pixel-hexmap/prompt';
-import { fakeCanvas } from 'pixel-hexmap/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../app';
+import { describe, expect, it, vi } from 'vitest';
+import { askerPage } from '../asker/asker-page';
 import { MOST_ADDED } from '../blocks';
-import { MapState } from '../map-state';
-import { CONNECT, type Connection } from '../models/asking';
-import { BuiltIn, LANGUAGE_MODELS, type Availability, type LanguageModels } from '../models/built-in';
-import { fakeLanguageModels } from '../models/fake-language-models';
-import { BUILT_IN, MODELS_DATABASE, SavedModels } from '../models/saved-models';
+import { BuiltIn, type Availability } from '../models/built-in';
+import { BUILT_IN, SavedModels } from '../models/saved-models';
 import { packed } from '../share';
 import { BlockMaking } from './block-making';
 
@@ -23,115 +15,8 @@ const GLASS = {
 };
 
 describe('BlockMaker', () => {
-  const storage = new BrowserIndexedDBStorage(MODELS_DATABASE);
-  let fixture: ComponentFixture<App>;
-  let host: HTMLElement;
-  let state: MapState;
-  /** What the model was asked, and how to answer it. */
-  let asked: { readonly contents: LLMContent[]; readonly system: string; readonly answer: (chunk: LLMStreamChunk | Error) => void }[];
-
-  const open = async (languageModels?: LanguageModels) => {
-    const provider: Connection['provider'] = {
-      providerName: 'fake',
-      async *generateContentStream(_settings, contents, system) {
-        const chunk = await new Promise<LLMStreamChunk | Error>(answer => asked.push({ contents, system, answer }));
-        if (chunk instanceof Error) throw chunk;
-        yield chunk;
-      },
-      getCapabilities: () => ({ supportsContextCaching: false, supportsThinking: false, supportsStructuredOutput: true, isLocalProvider: false, supportsSpeedMetrics: false }),
-      isConfigured: () => true,
-    };
-    TestBed.configureTestingModule({ providers: [
-      {
-        provide: CONNECT,
-        useFactory: () => {
-          const { connection } = inject(BuiltIn);
-          return (id: string) => Promise.resolve(id === BUILT_IN ? connection : { provider, settings: { apiKey: 'test-only-key' } });
-        },
-      },
-      { provide: LANGUAGE_MODELS, useValue: languageModels },
-    ] });
-    fixture = TestBed.createComponent(App);
-    host = fixture.nativeElement as HTMLElement;
-    document.body.append(host);
-    state = TestBed.inject(MapState);
-    await fixture.whenStable();
-    await openTab(0);
-  };
-
-  beforeEach(async () => {
-    for (const { id } of await storage.getAll()) await storage.delete(id);
-    fakeCanvas();
-    asked = [];
-    await open();
-  });
-
-  afterEach(() => {
-    fixture.destroy();
-    host.remove();
-    location.hash = '';
-    localStorage.clear();
-    vi.restoreAllMocks();
-  });
-
-  const openTab = async (at: number) => {
-    host.querySelectorAll<HTMLButtonElement>('[role=tab]')[at].click();
-    await fixture.whenStable();
-  };
-  /** Opens the page anew in a browser whose own model is as `available` as it says. */
-  const visit = async (available: Availability) => {
-    fixture.destroy();
-    host.remove();
-    TestBed.resetTestingModule();
-    const browser = fakeLanguageModels(available);
-    await open(browser.api);
-    return browser;
-  };
-  const maker = () => host.querySelector<HTMLElement>('app-block-maker')!;
-  const button = (text: string) => [...maker().querySelectorAll('button')].find(({ textContent }) => textContent.trim() === text);
-  const told = () => maker().querySelector('.told')!.textContent.trim();
-  const press = async (text: string) => {
-    button(text)!.click();
-    await fixture.whenStable();
-  };
-  /** Reads the saved models again, as when the settings are closed. */
-  const refreshed = async () => {
-    await TestBed.inject(SavedModels).refresh();
-    await fixture.whenStable();
-  };
-  const saved = async (...names: string[]) => {
-    for (const name of names) await storage.save({ id: name, name, provider: 'openai', settings: {} });
-    await refreshed();
-  };
-  /** Saves models, the first of which the visitor chooses. */
-  const connected = async (names = ['Mine', 'Other']) => {
-    await saved(...names);
-    await choose(names[0]);
-  };
-  const type = async (sentence: string) => {
-    const field = maker().querySelector<HTMLInputElement>('input[name=sentence]')!;
-    field.value = sentence;
-    field.dispatchEvent(new Event('input'));
-    await fixture.whenStable();
-  };
-  const choose = async (id: string) => {
-    const select = maker().querySelector('select')!;
-    select.value = id;
-    select.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-  };
-  /** Presses the button, and waits until the model has the question. */
-  const draw = async () => {
-    const before = asked.length;
-    await press('Draw it');
-    await vi.waitFor(() => expect(asked.length).toBe(before + 1));
-  };
-  const answer = async (chunk: LLMStreamChunk | Error = { text: JSON.stringify(GLASS) }) => {
-    asked.at(-1)!.answer(chunk);
-    await vi.waitFor(() => expect(button('Stop')).toBeUndefined());
-    await fixture.whenStable();
-  };
-  const violations = async () => (await axe.run(host, { rules: { 'color-contrast': { enabled: false } } })).violations.map(({ id, nodes }) => `${id}: ${nodes[0].html}`);
+  const page = askerPage(0, 'app-block-maker', GLASS);
+  const { storage, openTab, visit, maker, button, told, press, refreshed, saved, connected, type, choose, draw, answer, violations } = page;
 
   it('offers to connect a model while there is none', () => {
     expect(button('Connect a model')).toBeDefined();
@@ -141,16 +26,16 @@ describe('BlockMaker', () => {
   it('makes a block from a sentence, takes it and shows what the model says of it', async () => {
     await connected();
     await type('  Glass desert ');
-    const undoable = state.canUndo();
+    const undoable = page.state.canUndo();
     await draw();
-    expect(asked[0].system).toBe(LOOK_PROMPTS.parts.system);
-    expect(asked[0].contents).toEqual([{ role: 'user', parts: [{ text: 'Terrain: Glass desert' }] }]);
+    expect(page.asked[0].system).toBe(LOOK_PROMPTS.parts.system);
+    expect(page.asked[0].contents).toEqual([{ role: 'user', parts: [{ text: 'Terrain: Glass desert' }] }]);
     await answer();
-    expect(state.block()).toMatchObject({ from: 'recipe', number: 1, name: 'Glass desert', look: { props: [{ part: 'crystals' }, { part: 'rock' }] } });
+    expect(page.state.block()).toMatchObject({ from: 'recipe', number: 1, name: 'Glass desert', look: { props: [{ part: 'crystals' }, { part: 'rock' }] } });
     expect(told()).toContain('“Glass desert” is added');
     expect(told()).toContain('Green glass that glows.');
-    state.undo();
-    expect([undoable, state.canUndo(), state.isAdded()]).toEqual([false, false, false]);
+    page.state.undo();
+    expect([undoable, page.state.canUndo(), page.state.isAdded()]).toEqual([false, false, false]);
   });
 
   it('asks for other pictures when the same sentence comes again, and only then', async () => {
@@ -159,73 +44,73 @@ describe('BlockMaker', () => {
     await draw();
     await answer();
     await draw();
-    expect(asked[1].contents[0].parts[0].text).toBe('Terrain: Glass\n\nParts it has now: crystals, rock');
+    expect(page.asked[1].contents[0].parts[0].text).toBe('Terrain: Glass\n\nParts it has now: crystals, rock');
     await answer();
-    expect(state.block().name).toBe('Glass 2');
+    expect(page.state.block().name).toBe('Glass 2');
     maker().querySelector<HTMLInputElement>('app-choice input[value=shapes]')!.click();
-    await fixture.whenStable();
+    await page.fixture.whenStable();
     await draw();
-    expect([asked[2].system, asked[2].contents[0].parts[0].text]).toEqual([LOOK_PROMPTS.shapes.system, 'Terrain: Glass']);
+    expect([page.asked[2].system, page.asked[2].contents[0].parts[0].text]).toEqual([LOOK_PROMPTS.shapes.system, 'Terrain: Glass']);
     await answer();
     maker().querySelector<HTMLInputElement>('app-choice input[value=parts]')!.click();
     await type('Ice');
     await draw();
-    expect(asked[3].contents[0].parts[0].text).toBe('Terrain: Ice');
+    expect(page.asked[3].contents[0].parts[0].text).toBe('Terrain: Ice');
   });
 
   it.each<[string, () => void]>([
-    ['took another block', () => state.take(BUILTIN_TILE_IDS.indexOf('swamp'))],
-    ['took another block and the first again', () => { const was = state.chosen(); state.take(was + 1); state.take(was); }],
-    ['painted', () => { state.take(BUILTIN_TILE_IDS.indexOf('void')); state.paint([0], true); }],
-    ['changed the block', () => state.set('density', 'dense')],
-    ['walked in the fog', () => { state.fog.set(true); state.walk(3); }],
+    ['took another block', () => page.state.take(BUILTIN_TILE_IDS.indexOf('swamp'))],
+    ['took another block and the first again', () => { const was = page.state.chosen(); page.state.take(was + 1); page.state.take(was); }],
+    ['painted', () => { page.state.take(BUILTIN_TILE_IDS.indexOf('void')); page.state.paint([0], true); }],
+    ['changed the block', () => page.state.set('density', 'dense')],
+    ['walked in the fog', () => { page.state.fog.set(true); page.state.walk(3); }],
   ])('leaves the chosen block alone when somebody %s meanwhile', async (_, act) => {
     await connected();
     await type('Glass');
     await draw();
     act();
-    const chosen = state.chosen();
+    const chosen = page.state.chosen();
     await answer();
-    expect(state.chosen()).toBe(chosen);
-    expect(state.blocks().at(-1)!.name).toBe('Glass');
+    expect(page.state.chosen()).toBe(chosen);
+    expect(page.state.blocks().at(-1)!.name).toBe('Glass');
     expect(told()).toContain('“Glass” is added');
   });
 
   it('leaves somebody at the recipe they are typing', async () => {
     await connected();
-    state.copyAsRecipe();
-    state.writeRecipe('{"ground"');
+    page.state.copyAsRecipe();
+    page.state.writeRecipe('{"ground"');
     await type('Glass');
     await draw();
-    state.writeRecipe('{"ground": {');
-    const chosen = state.chosen();
+    page.state.writeRecipe('{"ground": {');
+    const chosen = page.state.chosen();
     await answer();
-    expect([state.chosen(), state.recipeText()]).toEqual([chosen, '{"ground": {']);
+    expect([page.state.chosen(), page.state.recipeText()]).toEqual([chosen, '{"ground": {']);
   });
 
   it('leaves somebody at the name they are typing', async () => {
     await connected();
     await type('Glass');
     await draw();
-    const field = host.querySelector<HTMLInputElement>('app-block-picker .field input')!;
+    const field = page.host.querySelector<HTMLInputElement>('app-block-picker .field input')!;
     field.focus();
     field.value = 'Dark for';
     await answer();
     expect(field.value).toBe('Dark for');
     field.value = 'Dark forest';
     field.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-    expect([state.block().from, state.block().name, state.blocks().at(-1)!.name]).toEqual(['forest', 'Dark forest', 'Glass']);
+    await page.fixture.whenStable();
+    expect([page.state.block().from, page.state.block().name, page.state.blocks().at(-1)!.name]).toEqual(['forest', 'Dark forest', 'Glass']);
   });
 
   it('keeps on with walking where somebody walks', async () => {
     await connected();
-    state.fog.set(true);
+    page.state.fog.set(true);
     await type('Glass');
     await draw();
-    state.walk(5);
+    page.state.walk(5);
     await answer();
-    expect(state.tool()).toBe('explore');
+    expect(page.state.tool()).toBe('explore');
   });
 
   it('goes on while another tab shows', async () => {
@@ -233,8 +118,8 @@ describe('BlockMaker', () => {
     await type('Glass');
     await draw();
     await openTab(2);
-    asked[0].answer({ text: JSON.stringify(GLASS) });
-    await vi.waitFor(() => expect(state.isAdded()).toBe(true));
+    page.asked[0].answer({ text: JSON.stringify(GLASS) });
+    await vi.waitFor(() => expect(page.state.isAdded()).toBe(true));
     await openTab(0);
     expect(told()).toContain('“Glass” is added');
     expect(maker().querySelector<HTMLInputElement>('input[name=sentence]')!.value).toBe('Glass');
@@ -244,14 +129,14 @@ describe('BlockMaker', () => {
     await connected();
     await type('Glass');
     await draw();
-    location.hash = `map=${await packed({ ...state.shared(), style: 'oasis' })}`;
-    await vi.waitFor(() => expect(state.styleId()).toBe('oasis'));
-    await fixture.whenStable();
+    location.hash = `map=${await packed({ ...page.state.shared(), style: 'oasis' })}`;
+    await vi.waitFor(() => expect(page.state.styleId()).toBe('oasis'));
+    await page.fixture.whenStable();
     expect(button('Stop')).toBeUndefined();
     expect(told()).toContain('You opened another map');
-    asked[0].answer({ text: JSON.stringify(GLASS) });
+    page.asked[0].answer({ text: JSON.stringify(GLASS) });
     await new Promise(resolve => setTimeout(resolve));
-    expect(state.blocks().some(({ name }) => name === 'Glass')).toBe(false);
+    expect(page.state.blocks().some(({ name }) => name === 'Glass')).toBe(false);
   });
 
   it('leaves the choice to somebody who made none, and does not call that gone', async () => {
@@ -285,7 +170,7 @@ describe('BlockMaker', () => {
     button('Try again')!.focus();
     await press('Try again');
     await vi.waitFor(() => expect(maker().querySelector('select')?.value).toBe('Mine'));
-    await fixture.whenStable();
+    await page.fixture.whenStable();
     expect([button('Try again'), told(), button('Draw it')!.disabled]).toEqual([undefined, '', false]);
     expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
   });
@@ -315,16 +200,16 @@ describe('BlockMaker', () => {
     await type('Glass');
     await storage.delete('Other');
     await TestBed.inject(SavedModels).refresh();
-    await fixture.whenStable();
+    await page.fixture.whenStable();
     const select = maker().querySelector('select')!;
     expect([select.selectedOptions[0].textContent, button('Draw it')!.disabled]).toEqual(['Choose a model', true]);
     expect(told()).toContain('The model you had chosen can no longer be used.');
     maker().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     await new Promise(resolve => setTimeout(resolve, 20));
-    expect(asked).toEqual([]);
+    expect(page.asked).toEqual([]);
     for (const id of ['Mine', 'Third']) await storage.delete(id);
     await TestBed.inject(SavedModels).refresh();
-    await fixture.whenStable();
+    await page.fixture.whenStable();
     expect([maker().querySelector('form'), button('Connect a model') !== undefined]).toEqual([null, true]);
   });
 
@@ -370,7 +255,7 @@ describe('BlockMaker', () => {
     await answer(new Error('OpenAI API error (401): {"error": {"message": "Wrong key: test-only-key"}}'));
     expect(told()).toContain('did not accept your key');
     expect(told()).toContain('It said: Wrong key: •••');
-    expect(host.innerHTML).not.toContain('test-only-key');
+    expect(page.host.innerHTML).not.toContain('test-only-key');
     await draw();
     await answer({ text: '{"ground_color": "green"}' });
     expect(told()).toContain('could not be read');
@@ -379,11 +264,11 @@ describe('BlockMaker', () => {
   it('asks for nothing where there is no room for a block, and says so when that comes later', async () => {
     await connected();
     await type('Glass');
-    while (!state.isFull()) state.copy();
-    state.undo();
-    await fixture.whenStable();
+    while (!page.state.isFull()) page.state.copy();
+    page.state.undo();
+    await page.fixture.whenStable();
     await draw();
-    state.copy();
+    page.state.copy();
     await answer();
     expect(told()).toContain('no room left for it');
     expect(maker().textContent).toContain(`You have added ${MOST_ADDED} blocks`);
@@ -394,23 +279,23 @@ describe('BlockMaker', () => {
     await connected();
     await type('  ');
     maker().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
-    await fixture.whenStable();
+    await page.fixture.whenStable();
     expect(button('Stop')).toBeUndefined();
   });
 
   it.each(['English', '中文'])('has nothing axe finds in %s with a model, while it draws and after a failure', async language => {
     if (language === '中文') {
-      [...host.querySelectorAll<HTMLButtonElement>('nav button')].at(-1)!.click();
-      await fixture.whenStable();
+      [...page.host.querySelectorAll<HTMLButtonElement>('nav button')].at(-1)!.click();
+      await page.fixture.whenStable();
     }
     await connected();
     await type('Glass');
     expect(await violations()).toEqual([]);
     maker().querySelector<HTMLButtonElement>('.main')!.click();
-    await vi.waitFor(() => expect(asked.length).toBe(1));
-    await fixture.whenStable();
+    await vi.waitFor(() => expect(page.asked.length).toBe(1));
+    await page.fixture.whenStable();
     expect(await violations()).toEqual([]);
-    asked[0].answer(new TypeError('Failed to fetch'));
+    page.asked[0].answer(new TypeError('Failed to fetch'));
     await vi.waitFor(() => expect(maker().querySelector('.failed')).not.toBeNull());
     expect(await violations()).toEqual([]);
   });
@@ -436,8 +321,8 @@ describe('BlockMaker', () => {
       await press('Draw it');
       await vi.waitFor(() => expect(browser.asked).toEqual(['Terrain: Glass']));
       browser.answer(JSON.stringify(GLASS));
-      await vi.waitFor(() => expect(state.block().name).toBe('Glass'));
-      expect(asked).toEqual([]);
+      await vi.waitFor(() => expect(page.state.block().name).toBe('Glass'));
+      expect(page.asked).toEqual([]);
     });
 
     it('draws no shapes with it, and as before with another model', async () => {
@@ -465,7 +350,7 @@ describe('BlockMaker', () => {
       await type('Glass');
       await press('Draw it');
       await vi.waitFor(() => expect(browser.asked).toEqual(['Terrain: Glass']));
-      expect(asked).toEqual([]);
+      expect(page.asked).toEqual([]);
     });
 
     it('is offered beside the settings only to somebody who has nothing else', async () => {
@@ -485,7 +370,7 @@ describe('BlockMaker', () => {
       await press('Download it');
       expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
       browser.progress(0.437);
-      await fixture.whenStable();
+      await page.fixture.whenStable();
       expect(maker().querySelector('.clock')!.textContent).toBe('43% downloaded');
       expect(maker().querySelector('progress')!.value).toBe(43);
       expect(told()).toContain('You can go on with your map');
@@ -506,7 +391,7 @@ describe('BlockMaker', () => {
       await vi.waitFor(() => expect(maker().querySelector('progress')).not.toBeNull());
       expect([button('Download it'), browser.createdFrom]).toEqual([undefined, ['downloading']]);
       browser.progress(0.5);
-      await fixture.whenStable();
+      await page.fixture.whenStable();
       expect(maker().querySelector('.clock')!.textContent).toBe('50% downloaded');
     });
 
@@ -572,7 +457,7 @@ describe('BlockMaker', () => {
       await type('Glass');
       await press('Draw it');
       await vi.waitFor(() => expect(told()).toContain('has removed its model'));
-      await fixture.whenStable();
+      await page.fixture.whenStable();
       await press('Download it');
       expect(told()).toContain('is downloading the model');
       await connected();
@@ -581,7 +466,7 @@ describe('BlockMaker', () => {
       expect(told()).toContain('“Glass” is added');
       browser.arrive();
       await vi.waitFor(() => expect(TestBed.inject(BuiltIn).isReady()).toBe(true));
-      await fixture.whenStable();
+      await page.fixture.whenStable();
       expect(told()).toContain('“Glass” is added');
       await choose(BUILT_IN);
       expect(told()).toBe('The model is there now.');
@@ -600,7 +485,7 @@ describe('BlockMaker', () => {
         'while nothing is asked': async browser => {
           browser.available = 'unavailable';
           TestBed.inject(SavedModels).choose('another');
-          await fixture.whenStable();
+          await page.fixture.whenStable();
           TestBed.inject(SavedModels).choose(BUILT_IN);
         },
         'at an asking': async browser => {
@@ -626,9 +511,9 @@ describe('BlockMaker', () => {
         await type('Glass');
         await finds[when](browser);
         await vi.waitFor(() => expect(GONE.some(text => told().includes(text))).toBe(true));
-        await fixture.whenStable();
+        await page.fixture.whenStable();
         expect(await violations()).toEqual([]);
-        expect([asked, browser.asked, TestBed.inject(BlockMaking).sentence()]).toEqual([[], [], 'Glass']);
+        expect([page.asked, browser.asked, TestBed.inject(BlockMaking).sentence()]).toEqual([[], [], 'Glass']);
         if (others.length === 0) {
           expect([maker().querySelector('form'), button('Use the one built in')]).toEqual([null, undefined]);
           if (when === 'at an asking') expect(document.activeElement).toBe(button('Connect a model'));
@@ -642,11 +527,11 @@ describe('BlockMaker', () => {
         expect(button('Draw it')!.disabled).toBe(true);
         maker().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
         await new Promise(resolve => setTimeout(resolve, 20));
-        expect(asked).toEqual([]);
+        expect(page.asked).toEqual([]);
         await choose(others.at(-1)!);
         expect([told().includes('Please choose'), button('Draw it')!.disabled]).toEqual([false, false]);
         await draw();
-        expect(asked[0].contents[0].parts[0].text).toBe('Terrain: Glass');
+        expect(page.asked[0].contents[0].parts[0].text).toBe('Terrain: Glass');
       });
     });
 
@@ -656,10 +541,10 @@ describe('BlockMaker', () => {
       await type('Glass');
       await storage.delete('Mine');
       await TestBed.inject(SavedModels).refresh();
-      await fixture.whenStable();
+      await page.fixture.whenStable();
       expect([...select().options].map(({ value }) => value)).toEqual(['', BUILT_IN]);
       expect([select().value, button('Draw it')!.disabled, told()]).toEqual(['', true, 'The model you had chosen can no longer be used.Please choose another model.']);
-      expect([asked, browser.asked, browser.createdFrom]).toEqual([[], [], []]);
+      expect([page.asked, browser.asked, browser.createdFrom]).toEqual([[], [], []]);
     });
 
     it('is gone where that is found out as the download is pressed', async () => {
@@ -669,7 +554,7 @@ describe('BlockMaker', () => {
       button('Download it')!.focus();
       await press('Download it');
       await vi.waitFor(() => expect(told()).toBe('The model you had chosen can no longer be used.'));
-      await fixture.whenStable();
+      await page.fixture.whenStable();
       expect([button('Use the one built in'), maker().querySelector('form'), browser.createdFrom]).toEqual([undefined, null, []]);
       expect(document.activeElement).toBe(button('Connect a model'));
     });
@@ -682,7 +567,7 @@ describe('BlockMaker', () => {
       browser.fail(new DOMException('', 'QuotaExceededError'));
       for (let time = 0; time < 2; time++) {
         await vi.waitFor(() => expect(told()).toContain('not enough free space'));
-        await fixture.whenStable();
+        await page.fixture.whenStable();
         await press('Download it');
       }
       expect(browser.createdFrom.length).toBe(1);
@@ -694,7 +579,7 @@ describe('BlockMaker', () => {
       const download = button('Download it')!;
       download.click();
       download.click();
-      await fixture.whenStable();
+      await page.fixture.whenStable();
       expect(browser.createdFrom).toEqual(['downloadable']);
     });
   });
@@ -708,8 +593,8 @@ describe('BlockMaker', () => {
     }, { timeout: 5000 });
 
     it('says first what becomes of a key, and leads to the screen of the library in the language of the page', async () => {
-      [...host.querySelectorAll<HTMLButtonElement>('nav button')].at(-1)!.click();
-      await fixture.whenStable();
+      [...page.host.querySelectorAll<HTMLButtonElement>('nav button')].at(-1)!.click();
+      await page.fixture.whenStable();
       await press('接上模型');
       expect([dialog().open, dialog().querySelectorAll('.notes li').length]).toEqual([true, 4]);
       expect(dialog().querySelector('hcs-llm-settings')).toBeNull();
@@ -732,15 +617,15 @@ describe('BlockMaker', () => {
     });
 
     it('undoes nothing on the map behind it', async () => {
-      state.another();
-      const cells = state.cells();
+      page.state.another();
+      const cells = page.state.cells();
       await press('Connect a model');
       const undo = () => button('Go on')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
       undo();
-      expect(state.cells()).toBe(cells);
+      expect(page.state.cells()).toBe(cells);
       dialog().close();
       dialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
-      expect(state.cells()).not.toBe(cells);
+      expect(page.state.cells()).not.toBe(cells);
     });
 
     const newOne = async () => {
@@ -758,7 +643,7 @@ describe('BlockMaker', () => {
       const [second, all] = [TestBed.inject(SavedModels).toAsk(), await storage.getAll()];
       expect(new Set([first, second, 'Mine', 'Other'])).toEqual(new Set(all.map(({ id }) => id)));
       dialog().close();
-      await fixture.whenStable();
+      await page.fixture.whenStable();
       expect(maker().querySelector('select')!.value).toBe(second);
       await choose('Mine');
       await press('Model settings');
@@ -767,7 +652,7 @@ describe('BlockMaker', () => {
       (await shown<HTMLButtonElement>('.final-actions .primary-btn')).click();
       await shown('.config-card');
       dialog().close();
-      await fixture.whenStable();
+      await page.fixture.whenStable();
       expect(maker().querySelector('select')!.value).toBe('Mine');
     });
 
@@ -788,7 +673,7 @@ describe('BlockMaker', () => {
       await shown('.config-card');
       dialog().close();
       await vi.waitFor(() => expect(maker().querySelector('select')?.textContent.trim()).toBe('New Profile'));
-      await fixture.whenStable();
+      await page.fixture.whenStable();
       expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
       await vi.waitFor(() => expect(dialog().querySelector('hcs-llm-settings')).toBeNull());
       await press('Model settings');

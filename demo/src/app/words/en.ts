@@ -5,6 +5,7 @@ import type { Origin } from '../blocks';
 import type { SliderKey } from '../map-maker/map-maker';
 import type { StyleId, Tool } from '../map-state';
 import type { DownloadFailure } from '../models/built-in';
+import type { Made } from '../models/asking';
 import type { FailureKind } from '../models/failure';
 import type { RandomSettings } from '../random-map';
 import type { StartMapId } from '../start-maps';
@@ -49,11 +50,15 @@ export const EN = {
     vineyard: 'Vineyard', recipe: 'New block',
   } satisfies NamesOf<Origin>,
 
-  describe: 'Describe a block',
-  describeHelp: 'Connect a language model of your own, and it makes a new block from a sentence you type. The model can run on your computer or at a service on the web.',
+  describe: { block: 'Describe a block', map: 'Describe a map' } satisfies NamesOf<Made>,
+  describeHelp: {
+    block: 'Connect a language model of your own, and it makes a new block from a sentence you type. The model can run on your computer or at a service on the web.',
+    map: 'Connect a language model of your own, and it draws a whole map from a sentence you type. The model can run on your computer or at a service on the web.',
+  } satisfies NamesOf<Made>,
   connect: 'Connect a model',
   builtIn: 'Built in',
   builtInHelp: 'This browser also has a model of its own. It needs no key and costs nothing, and what you type stays on this computer.',
+  builtInBlocksOnly: 'The model built into this browser makes blocks only. For a map, choose or connect another one; that one then makes your blocks, too.',
   useBuiltIn: 'Use the one built in',
   firstDownload: 'The browser has to download the model first: about 4 GB, and only once.',
   download: 'Download it',
@@ -73,10 +78,11 @@ export const EN = {
     'It needs no key and costs nothing.',
     'A link you share holds the names of your blocks, and a new block is named after your words.',
   ] as readonly string[],
-  example: 'For example: a desert of glowing glass',
+  example: { block: 'For example: a desert of glowing glass', map: 'For example: a river from snowy peaks to a port' } satisfies NamesOf<Made>,
   way: 'Made from',
   ways: { parts: 'Ready-made pictures', shapes: 'Shapes it draws' } satisfies NamesOf<LookWay>,
   wayHelp: 'Small models do better with ready-made pictures.',
+  smallModels: 'Models smaller than 26B leave out some of what you ask for.',
   model: 'Model',
   modelSettings: 'Model settings',
   chooseModel: 'Choose a model',
@@ -84,15 +90,21 @@ export const EN = {
   modelsUnread: 'Your saved models cannot be read right now.',
   tryAgain: 'Try again',
   chooseToGoOn: 'Please choose another model.',
-  draw: 'Draw it',
+  draw: { block: 'Draw it', map: 'Draw the map' } satisfies NamesOf<Made>,
   stop: 'Stop',
-  asking: 'The model is making your block.',
+  asking: { block: 'The model is making your block.', map: 'The model is drawing your map.' } satisfies NamesOf<Made>,
   thinkingFor: (seconds: number) => `Thinking, ${seconds} s`,
   drawingFor: (seconds: number) => `Drawing, ${seconds} s`,
   made: (block: string) => `“${block}” is added to your blocks.`,
+  mapDrawn: 'Your map is drawn. Undo brings back the one before.',
+  mapWaits: 'Your map is drawn. It was not put in place, because you changed the one here in the meantime.',
+  showWaiting: 'Use this map instead',
   modelSays: (look: string) => `The model says: ${look}`,
   noRoom: 'The model made your block, but there was no room left for it.',
-  dropped: 'You opened another map, so the block for the one before was given up.',
+  dropped: {
+    block: 'You opened another map, so the block for the one before was given up.',
+    map: 'You opened another map, so the one being drawn was given up.',
+  } satisfies NamesOf<Made>,
   serviceSays: (text: string) => `It said: ${text}`,
   failures: (page: string) => {
     const noServer = `Your model did not answer. Check that it is running and that its address in the settings is right. It also has to let this page in: in LM Studio turn on CORS, for Ollama set OLLAMA_ORIGINS to ${page}.`;

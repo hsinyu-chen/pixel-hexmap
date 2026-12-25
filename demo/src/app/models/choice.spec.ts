@@ -128,7 +128,7 @@ describe('The model that is asked', () => {
     const check = async () => {
       expect([set, null], past.join(' > ')).toContain(page.models.toAsk());
       const before = asked.length;
-      await page.asking.ask(() => Promise.resolve(QUESTION));
+      await page.asking.ask('block', () => Promise.resolve(QUESTION));
       expect(asked.slice(before).filter(id => id !== set), past.join(' > ')).toEqual([]);
     };
     for (let step = 0; step < 30; step++) {

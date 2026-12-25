@@ -24,7 +24,7 @@ describe('BuiltIn', () => {
     const asking = TestBed.inject(Asking);
     /** Asks, and gives the answer to come once the model has the question. */
     const ask = async (question = QUESTION) => {
-      const [before, answer] = [browser.asked.length, asking.ask(() => Promise.resolve(question))];
+      const [before, answer] = [browser.asked.length, asking.ask('block', () => Promise.resolve(question))];
       await vi.waitFor(() => expect(browser.asked.length).toBe(before + 1));
       return { answer };
     };
@@ -97,7 +97,7 @@ describe('BuiltIn', () => {
   it.each(['never comes', 'comes late', 'fails late'])('makes a new session after a stop, where the first one %s', async how => {
     const { browser, asking, ask } = await visit('available');
     browser.isSlow = true;
-    const first = asking.ask(() => Promise.resolve(QUESTION));
+    const first = asking.ask('block', () => Promise.resolve(QUESTION));
     await vi.waitFor(() => expect(browser.createdFrom.length).toBe(1));
     asking.stop();
     expect(browser.signals[0]!.aborted).toBe(true);
@@ -148,7 +148,7 @@ describe('BuiltIn', () => {
     vi.useFakeTimers();
     const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * 60_000);
     const answered = async () => {
-      const answer = asking.ask(() => Promise.resolve(QUESTION));
+      const answer = asking.ask('block', () => Promise.resolve(QUESTION));
       // Longer than a session is kept that nobody asks.
       await minutes(6);
       browser.answer('{"n": 1}');
@@ -253,7 +253,7 @@ describe('BuiltIn', () => {
     'downloads nothing for a question when the model is %s by then', async (available, kind, step) => {
       const { browser, builtIn, asking } = await visit('available');
       browser.available = available;
-      expect(await asking.ask(() => Promise.resolve(QUESTION))).toEqual({ failure: { kind } });
+      expect(await asking.ask('block', () => Promise.resolve(QUESTION))).toEqual({ failure: { kind } });
       expect([builtIn.step(), browser.createdFrom]).toEqual([step, []]);
     });
 });

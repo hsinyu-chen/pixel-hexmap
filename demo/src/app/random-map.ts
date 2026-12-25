@@ -2,7 +2,8 @@ import { InjectionToken } from '@angular/core';
 import { CLIMATES, DEFAULT_BIOMES, randomMap, type Climate, type ClimateName, type Land } from 'pixel-hexmap/random';
 import type { NewMap } from './map-state';
 
-const SIZE = { cols: 36, rows: 22 } as const;
+/** The size of the maps that are made here. */
+export const MAP_SIZE = { cols: 36, rows: 22 } as const;
 
 /** What a random map is made with. */
 export interface RandomSettings extends Climate {
@@ -28,7 +29,7 @@ export const FRESH_SEED = new InjectionToken<() => string>('FRESH_SEED', { facto
 
 /** The random map of `settings`, walked from its first town, or from a cell of land where it has none. */
 export function randomMapOf({ land, temperature, moisture, mountains, towns: most, seed }: RandomSettings): NewMap {
-  const { map, towns } = randomMap({ ...SIZE, land, temperature, moisture, mountains, towns: most, seed });
+  const { map, towns } = randomMap({ ...MAP_SIZE, land, temperature, moisture, mountains, towns: most, seed });
   const dry = map.cells.flatMap((look, cell) => (look < DEFAULT_BIOMES.length ? [cell] : []));
   return { ...map, walked: [towns[0] ?? dry[Math.floor(dry.length / 2)]] };
 }
@@ -41,7 +42,7 @@ export function codeOf({ land, climate, temperature, moisture, mountains, towns,
     "  from 'pixel-hexmap/random';",
     '',
     'const { map } = randomMap({',
-    `  cols: ${SIZE.cols}, rows: ${SIZE.rows},`,
+    `  cols: ${MAP_SIZE.cols}, rows: ${MAP_SIZE.rows},`,
     `  land: '${land}',`,
     ...(isOwn ? Object.entries({ temperature, moisture, mountains }).map(([key, value]) => `  ${key}: ${value},`) : [`  ...CLIMATES.${climate},`]),
     `  towns: ${towns},`,

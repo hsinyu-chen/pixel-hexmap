@@ -17,6 +17,8 @@ export type Tool = 'paint' | 'explore';
 /** A map with looks of its own, every cell of it seen, and the cells somebody walked over, the last one where they are. */
 export interface NewMap extends Pick<HexMap, 'cols' | 'rows' | 'cells' | 'looks' | 'scale'> {
   readonly walked?: readonly number[];
+  /** The one it is to be seen in; in the one there is without it. */
+  readonly style?: StyleId;
 }
 
 /** The text of a recipe as somebody types it, the look that could last be read from it, and the block it is of. */
@@ -210,7 +212,7 @@ export class MapState {
   show(map: NewMap): boolean {
     const placed = this.placed(map);
     if (!placed) return false;
-    this.noteMap();
+    this.noteMap(map.style && { style: this.styleId() });
     this.put(placed);
     return true;
   }
@@ -218,7 +220,7 @@ export class MapState {
   /** Shows the random map of the settings there are, with `changed` among them. What is changed on end in one `turn` is one step to undo. */
   makeRandom(changed: Partial<RandomSettings>, turn = Symbol()): void {
     const random = { ...this.random(), ...changed };
-    if (this.before().at(-1)?.turn !== turn) this.noteMap(turn);
+    if (this.before().at(-1)?.turn !== turn) this.noteMap({ turn });
     // It names nothing but kinds, whose blocks are always there.
     this.put({ ...this.placed(randomMapOf(random))!, random });
   }
@@ -228,13 +230,13 @@ export class MapState {
     this.makeRandom({ seed: this.freshSeed() });
   }
 
-  private placed({ cols, rows, cells, looks, scale = 'region', walked = [0] }: NewMap): Before | null {
+  private placed({ cols, rows, cells, looks, scale = 'region', walked = [0], style }: NewMap): Before | null {
     const placed = placedOn(this.blocks(), { cells, looks });
-    return placed && { cols, rows, ...placed, scale, walked };
+    return placed && { cols, rows, ...placed, scale, walked, style };
   }
 
-  private noteMap(turn?: symbol): void {
-    this.note({ ...this.size(), cells: this.cells(), blocks: this.blocks(), scale: this.scale(), walked: this.walked(), random: this.random(), turn });
+  private noteMap(more: Before = {}): void {
+    this.note({ ...this.size(), cells: this.cells(), blocks: this.blocks(), scale: this.scale(), walked: this.walked(), random: this.random(), ...more });
   }
 
   /** Paints `painted` with the chosen block, and says whether that changed anything. Where it `begins` a stroke, what was there is noted for {@link undo}. */

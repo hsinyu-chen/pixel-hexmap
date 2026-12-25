@@ -4,6 +4,8 @@ import { BlockMaking } from './block-maker/block-making';
 import { BlockPicker } from './block-picker/block-picker';
 import { MOST_ADDED } from './blocks';
 import { Choice } from './choice/choice';
+import { DescribedMap } from './described-map/described-map';
+import { MapMaking } from './described-map/map-making';
 import { LANGUAGES, Language, type LanguageId } from './language';
 import { MapMaker } from './map-maker/map-maker';
 import { MapStage } from './map-stage/map-stage';
@@ -23,7 +25,7 @@ const TOLD_MS = 6000;
 
 @Component({
   selector: 'app-root',
-  imports: [BlockMaker, BlockPicker, Choice, MapMaker, MapStage, RecipeEditor, StylePicker],
+  imports: [BlockMaker, BlockPicker, Choice, DescribedMap, MapMaker, MapStage, RecipeEditor, StylePicker],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '(window:hashchange)': 'openLink()', '(window:keydown.control.z)': 'undo($event)', '(window:keydown.meta.z)': 'undo($event)' },
@@ -32,7 +34,7 @@ export class App {
   protected readonly state = inject(MapState);
   protected readonly language = inject(Language);
   protected readonly words = this.language.words;
-  private readonly making = inject(BlockMaking);
+  private readonly makings = [inject(BlockMaking), inject(MapMaking)];
   private readonly document = inject(DOCUMENT);
   private readonly stage = viewChild.required(MapStage);
   private readonly linkBox = viewChild.required<ElementRef<HTMLDialogElement>>('linkBox');
@@ -117,7 +119,7 @@ export class App {
     if (!hash.startsWith(LINK_KEY)) return;
     const shared = await unpacked(hash.slice(LINK_KEY.length));
     if (!shared) return this.tell(this.words().linkBroken);
-    this.making.drop();
+    for (const making of this.makings) making.drop();
     this.state.open(shared);
     this.tab.set('paint');
   }
