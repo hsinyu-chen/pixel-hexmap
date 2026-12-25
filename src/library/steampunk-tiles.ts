@@ -1,5 +1,6 @@
-import type { TileRecipe } from '../tile-recipe.js';
+import type { Style } from '../tile-sets.js';
 import { CROP_ROWS, LEAF_TREE_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const BRASS = { o: '#24170f', l: '#f0c878', m: '#c08c40', d: '#80562a' };
 const BRICK = { r: '#a8583e', q: '#7c3c2c', w: '#ffd98a', k: '#2c2220' };
@@ -7,7 +8,7 @@ const SMOKE = { s: '#c4bcb0', t: '#968e84' };
 
 /** Brick, brass and coal smoke: cities that run on steam. */
 export const STEAMPUNK_TILES = {
-  sootMeadow: {
+  grass: {
     height: 5,
     liquid: false,
     ground: { base: '#8a8f58', layers: mottled('#7f844f', '#969b63') },
@@ -16,7 +17,7 @@ export const STEAMPUNK_TILES = {
       drawn('autumn tree', 2, { o: '#33220f', l: '#e6b45c', m: '#b87e34', d: '#835522', t: '#4a3020' }, LEAF_TREE_ROWS),
     ],
   },
-  steamPlough: {
+  farmland: {
     height: 5,
     liquid: false,
     layout: 'rows',
@@ -40,7 +41,7 @@ export const STEAMPUNK_TILES = {
       ]),
     ],
   },
-  autumnWoods: {
+  forest: {
     height: 7,
     liquid: false,
     ground: { base: '#6f5c34', layers: mottled('#65532d', '#7b683e') },
@@ -73,13 +74,13 @@ export const STEAMPUNK_TILES = {
       ]),
     ],
   },
-  coalHills: {
+  hills: {
     height: 6,
     liquid: false,
     ground: { base: '#a08a62', layers: mottled('#947f58', '#ac966d') },
     props: [rollingHill('#bfa676')],
   },
-  ironPeaks: {
+  mountain: {
     height: 8,
     liquid: false,
     ground: { base: '#6e6258', layers: mottled('#64594f', '#7a6e63') },
@@ -87,21 +88,21 @@ export const STEAMPUNK_TILES = {
       { name: 'peak', amount: 5, width: 21, height: 17, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 21, h: 17, color: '#7a6656', top: '#dcc8ac' }] },
     ],
   },
-  cartRoad: {
-    height: 3,
-    liquid: false,
-    ground: { base: '#7f6247', layers: [...mottled('#74583e', '#8b6e52'), { pattern: 'grains', color: '#4f3c2c', size: 4, amount: 1 }] },
-    props: [],
-    strip: { width: 3 },
-  },
-  settRoad: {
+  road: {
     height: 3,
     liquid: false,
     ground: { base: '#85796c', layers: [...mottled('#7a6f62', '#918577'), { pattern: 'bricks', color: '#6f6458', size: 3, amount: 5 }] },
     props: [],
     strip: { width: 3 },
   },
-  brickTown: {
+  track: {
+    height: 3,
+    liquid: false,
+    ground: { base: '#7f6247', layers: [...mottled('#74583e', '#8b6e52'), { pattern: 'grains', color: '#4f3c2c', size: 4, amount: 1 }] },
+    props: [],
+    strip: { width: 3 },
+  },
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -162,7 +163,7 @@ export const STEAMPUNK_TILES = {
       ]),
     ],
   },
-  greatWorks: {
+  structure: {
     height: 4,
     liquid: false,
     ground: { base: '#8a6a4a', layers: [...mottled('#7f6042', '#967654'), { pattern: 'plates', color: '#5d4430', size: 9, amount: 5 }] },
@@ -194,7 +195,66 @@ export const STEAMPUNK_TILES = {
       ]),
     ],
   },
-  steamWorks: {
+  wall: standingWall({ top: '#7d5a45', grain: '#6b372b', width: 3 }, { rises: 9, face: '#8a4b3a', edge: '#c08a4a', teeth: 0 }, { o: '#231a1c', b: '#c8954f', d: '#7f5a30', g: '#b9b2ad', f: '#93503e', s: '#5f3127', j: '#7a4133', y: '#ffd37a' }, [
+    '...oo..gg.....',
+    '...odo.g......',
+    '...odo........',
+    '..oooooooooo..',
+    '.obbbbbbbbddo.',
+    '.oooooooooooo.',
+    '.offffffffsso.',
+    '.offyyoyyfsso.',
+    '.offyyoyyfsso.',
+    '.oooooooooooo.',
+    '.obbbbbbbbddo.',
+    '.ojfffffffsso.',
+    '.offffffffsso.',
+    '.offfffjffsso.',
+    '.ofjffffffsso.',
+    '.offffffffsso.',
+    '.offffffjfsso.',
+    '.offjfffffsso.',
+    '.offffffffsso.',
+    '.oooooooooooo.',
+  ]),
+  gate: gatehouse('#7d5a45', { o: '#231a1c', b: '#c8954f', g: '#b9b2ad', f: '#93503e', s: '#5f3127', j: '#7a4135', y: '#ffd86a', x: '#140d0e', w: '#e9dcc0' }, ['b', 'f'], [
+    '...oo...',
+    '...bo...',
+    '..oooo..',
+    'obbbbbbo',
+    'oooooooo',
+    'offfffso',
+    'ofyyoyso',
+    'ofyyoyso',
+    'offfffso',
+    'oooooooo',
+    'obbbbbbo',
+    'offjffso',
+    'ojffffso',
+    'oooooooo',
+  ], [
+    '..oo................oo..',
+    '..obo...oooooooo...obo..',
+    '..obo..obbbbbbbbo..obo..',
+    '.ooooo.obwwwwwwbo.ooooo.',
+    'obbbbbobbwwoowwbbobbbbbo',
+    'ooooooobbwwwwwwbbooooooo',
+    'offfffoobbbbbbbbooffssso',
+    'offyffooooooooooooffysso',
+    'offyffobbbbbbbbbboffysso',
+    'offfffooffffffffooffssso',
+    'ooooooofoooooooofooooooo',
+    'obbbbbofobbbbbbofobbbbbo',
+    'ooooooofobgxxgbofooooooo',
+    'offfffofobgxxgbofoffssso',
+    'offjffofobgxxgbofoffjsso',
+    'offfffofobgxxgbofoffssso',
+    'ojffffofobgxxgbofoffssjo',
+    'offfffofobgxxgbofoffssso',
+    'offfffofobgxxgbofoffssso',
+    'oooooooooogxxgoooooooooo',
+  ]),
+  industry: {
     height: 4,
     liquid: false,
     ground: { base: '#5f5148', layers: [...mottled('#55483f', '#6b5c52'), { pattern: 'blotches', color: '#443830', size: 6, amount: 2 }, { pattern: 'grains', color: '#877468', size: 3, amount: 1 }] },
@@ -233,7 +293,7 @@ export const STEAMPUNK_TILES = {
       ]),
     ],
   },
-  burstWorks: {
+  ruins: {
     height: 5,
     liquid: false,
     ground: { base: '#7a6a58', layers: [...mottled('#6f5f4e', '#867664'), { pattern: 'blotches', color: '#5a4b3e', size: 7, amount: 2 }, { pattern: 'grains', color: '#a08c78', size: 3, amount: 1 }] },
@@ -266,7 +326,26 @@ export const STEAMPUNK_TILES = {
       drawn('fallen stones', 3, { o: '#2c1c14', l: '#c88a68', m: '#8f5a44' }, RUBBLE_ROWS),
     ],
   },
-  slagHeaps: {
+  sea: {
+    height: 0,
+    liquid: true,
+    ground: { base: '#41626a', layers: [...mottled('#3b5a62', '#4a6d75'), { pattern: 'waves', color: '#94b4b4', size: 6, amount: 2 }] },
+    props: [],
+  },
+  lake: {
+    height: 0,
+    liquid: true,
+    ground: { base: '#567c7e', layers: [...mottled('#4f7476', '#608789'), { pattern: 'waves', color: '#b0ccc6', size: 8, amount: 1 }] },
+    props: [],
+  },
+  river: {
+    height: 1,
+    liquid: true,
+    ground: { base: '#658e8e', layers: [...mottled('#5d8585', '#709a99'), { pattern: 'waves', color: '#c4dcd4', size: 5, amount: 2 }] },
+    props: [],
+  },
+  beach: WASTELAND_TILES.beach,
+  barren: {
     height: 4,
     liquid: false,
     ground: { base: '#4f4744', layers: [...mottled('#46403d', '#5b524e'), { pattern: 'grains', color: '#7a6a60', size: 3, amount: 1 }, { pattern: 'cracks', color: '#342e2c', size: 8, amount: 1 }] },
@@ -282,81 +361,4 @@ export const STEAMPUNK_TILES = {
       ]),
     ],
   },
-  ironSea: {
-    height: 0,
-    liquid: true,
-    ground: { base: '#41626a', layers: [...mottled('#3b5a62', '#4a6d75'), { pattern: 'waves', color: '#94b4b4', size: 6, amount: 2 }] },
-    props: [],
-  },
-  ironLake: {
-    height: 0,
-    liquid: true,
-    ground: { base: '#567c7e', layers: [...mottled('#4f7476', '#608789'), { pattern: 'waves', color: '#b0ccc6', size: 8, amount: 1 }] },
-    props: [],
-  },
-  ironRiver: {
-    height: 1,
-    liquid: true,
-    ground: { base: '#658e8e', layers: [...mottled('#5d8585', '#709a99'), { pattern: 'waves', color: '#c4dcd4', size: 5, amount: 2 }] },
-    props: [],
-  },
-  rivetedWall: standingWall({ top: '#7d5a45', grain: '#6b372b', width: 3 }, { rises: 9, face: '#8a4b3a', edge: '#c08a4a', teeth: 0 }, { o: '#231a1c', b: '#c8954f', d: '#7f5a30', g: '#b9b2ad', f: '#93503e', s: '#5f3127', j: '#7a4133', y: '#ffd37a' }, [
-    '...oo..gg.....',
-    '...odo.g......',
-    '...odo........',
-    '..oooooooooo..',
-    '.obbbbbbbbddo.',
-    '.oooooooooooo.',
-    '.offffffffsso.',
-    '.offyyoyyfsso.',
-    '.offyyoyyfsso.',
-    '.oooooooooooo.',
-    '.obbbbbbbbddo.',
-    '.ojfffffffsso.',
-    '.offffffffsso.',
-    '.offfffjffsso.',
-    '.ofjffffffsso.',
-    '.offffffffsso.',
-    '.offffffjfsso.',
-    '.offjfffffsso.',
-    '.offffffffsso.',
-    '.oooooooooooo.',
-  ]),
-  rivetedGate: gatehouse('#7d5a45', { o: '#231a1c', b: '#c8954f', g: '#b9b2ad', f: '#93503e', s: '#5f3127', j: '#7a4135', y: '#ffd86a', x: '#140d0e', w: '#e9dcc0' }, ['b', 'f'], [
-    '...oo...',
-    '...bo...',
-    '..oooo..',
-    'obbbbbbo',
-    'oooooooo',
-    'offfffso',
-    'ofyyoyso',
-    'ofyyoyso',
-    'offfffso',
-    'oooooooo',
-    'obbbbbbo',
-    'offjffso',
-    'ojffffso',
-    'oooooooo',
-  ], [
-    '..oo................oo..',
-    '..obo...oooooooo...obo..',
-    '..obo..obbbbbbbbo..obo..',
-    '.ooooo.obwwwwwwbo.ooooo.',
-    'obbbbbobbwwoowwbbobbbbbo',
-    'ooooooobbwwwwwwbbooooooo',
-    'offfffoobbbbbbbbooffssso',
-    'offyffooooooooooooffysso',
-    'offyffobbbbbbbbbboffysso',
-    'offfffooffffffffooffssso',
-    'ooooooofoooooooofooooooo',
-    'obbbbbofobbbbbbofobbbbbo',
-    'ooooooofobgxxgbofooooooo',
-    'offfffofobgxxgbofoffssso',
-    'offjffofobgxxgbofoffjsso',
-    'offfffofobgxxgbofoffssso',
-    'ojffffofobgxxgbofoffssjo',
-    'offfffofobgxxgbofoffssso',
-    'offfffofobgxxgbofoffssso',
-    'oooooooooogxxgoooooooooo',
-  ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+} satisfies Style;

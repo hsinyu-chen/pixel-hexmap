@@ -1,5 +1,6 @@
-import type { TileRecipe } from '../tile-recipe.js';
+import type { Style } from '../tile-sets.js';
 import { CROP_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const CLAY = { o: '#4a2f1c', l: '#fbe8c0', m: '#e2c08a', d: '#b48a58', k: '#5a3a26' };
 const DOME = { b: '#4fb0c0', c: '#a2e4e8', e: '#2c7c94', y: '#ffd76a' };
@@ -20,7 +21,7 @@ const PALM_ROWS = [
 
 /** Caravan cities between dunes and oases, and the kings buried under the sand. */
 export const OASIS_TILES = {
-  oasisGrass: {
+  grass: {
     height: 5,
     liquid: false,
     ground: { base: '#a8ae62', layers: [...mottled('#9ca258', '#b4ba6e'), { pattern: 'blotches', color: '#cdb878', size: 8, amount: 2 }] },
@@ -29,7 +30,7 @@ export const OASIS_TILES = {
       drawn('palm', 2, PALM, PALM_ROWS),
     ],
   },
-  dateGrove: {
+  farmland: {
     height: 5,
     liquid: false,
     ground: { base: '#94864e', layers: [...mottled('#887b46', '#a0925a'), { pattern: 'plates', color: '#5aa0a4', size: 9, amount: 5 }] },
@@ -37,19 +38,19 @@ export const OASIS_TILES = {
       drawn('crops', 7, { d: '#5a7a34', l: '#d4e07a', m: '#93b04a' }, CROP_ROWS),
     ],
   },
-  palmWoods: {
+  forest: {
     height: 7,
     liquid: false,
     ground: { base: '#6f8a48', layers: mottled('#647e40', '#7b9653') },
     props: [drawn('palm', 8, PALM, PALM_ROWS)],
   },
-  sandHills: {
+  hills: {
     height: 6,
     liquid: false,
     ground: { base: '#c79a62', layers: mottled('#bb8e57', '#d3a76f') },
     props: [rollingHill('#dcb27a')],
   },
-  mesas: {
+  mountain: {
     height: 8,
     liquid: false,
     ground: { base: '#a8693f', layers: mottled('#9b5e37', '#b5764b') },
@@ -57,21 +58,21 @@ export const OASIS_TILES = {
       { name: 'peak', amount: 5, width: 24, height: 15, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 15, color: '#c07a48', top: '#f4cc8e' }] },
     ],
   },
-  caravanTrack: {
-    height: 3,
-    liquid: false,
-    ground: { base: '#a88760', layers: [...mottled('#9f7e57', '#b3926b'), { pattern: 'grains', color: '#9a7a54', size: 4, amount: 1 }] },
-    props: [],
-    strip: { width: 3 },
-  },
-  tiledRoad: {
+  road: {
     height: 3,
     liquid: false,
     ground: { base: '#dcc9a0', layers: [...mottled('#d0bd94', '#e8d6ae'), { pattern: 'bricks', color: '#6ea4a4', size: 3, amount: 5 }] },
     props: [],
     strip: { width: 3 },
   },
-  domeCity: {
+  track: {
+    height: 3,
+    liquid: false,
+    ground: { base: '#a88760', layers: [...mottled('#9f7e57', '#b3926b'), { pattern: 'grains', color: '#9a7a54', size: 4, amount: 1 }] },
+    props: [],
+    strip: { width: 3 },
+  },
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -117,7 +118,7 @@ export const OASIS_TILES = {
       ]),
     ],
   },
-  sultansPalace: {
+  structure: {
     height: 4,
     liquid: false,
     ground: { base: '#d2b98c', layers: [...mottled('#c8ae81', '#dec699'), { pattern: 'plates', color: '#5aa6b0', size: 8, amount: 5 }] },
@@ -149,7 +150,59 @@ export const OASIS_TILES = {
       ]),
     ],
   },
-  quarry: {
+  wall: standingWall({ top: '#d9b377', grain: '#b5884c', width: 4 }, { rises: 9, face: '#c79a5c', edge: '#f0d8a4', teeth: 5 }, { o: '#4a3018', l: '#f0d8a4', f: '#d9b377', s: '#a87a42', j: '#c79a5c' }, [
+    'ol.ol..ol.olo.',
+    'olooloooloollo',
+    'offffffffffsso',
+    'ofoffoffoffsso',
+    'offffffffffsso',
+    'oooooooooooooo',
+    '.ojfffffffsso.',
+    '.offffffffsso.',
+    '.offfoojffsso.',
+    '.ofjfoofffsso.',
+    '.offfoofffsso.',
+    '.offfoofjfsso.',
+    '.offjfffffsso.',
+    '.offffffffsso.',
+    '.offfffffjsso.',
+    '.offfjffffsso.',
+    '.oooooooooooo.',
+  ]),
+  gate: gatehouse('#d9b377', { o: '#4a3018', l: '#f0d8a4', f: '#d9b377', s: '#a87a42', j: '#c79a5c', x: '#20130a', b: '#2f9aa8', c: '#79cfd2' }, ['l', 'f'], [
+    'ol.oo.ol',
+    'ololloos',
+    'offfffso',
+    'ofoofoso',
+    'offfffso',
+    'oooooooo',
+    'offfffso',
+    'offoffso',
+    'ofjoffso',
+    'offoffso',
+    'offoffso',
+    'offfjfso',
+    'ojffffso',
+    'oooooooo',
+  ], [
+    '.......ol.ollo.lo.......',
+    '.......ollollollo.......',
+    'ol.ol..offffffffo..lo.lo',
+    'ololooooffjffjffoooololo',
+    'offfffoffffooffffoffssso',
+    'offfffoffooccooffoffssso',
+    'ofoofofobbcbbcbbofofooso',
+    'ofoofofobboooobbofofooso',
+    'offfffofboxxxxobfoffssso',
+    'offfjfofboxxxxobfofjssso',
+    'offfffofboxxxxobfoffssso',
+    'ojffffofboxxxxobfoffssjo',
+    'offfffofboxxxxobfoffssso',
+    'offffjofboxxxxobfojfssso',
+    'offfffofboxxxxobfoffssso',
+    'ooooooooooxxxxoooooooooo',
+  ]),
+  industry: {
     height: 4,
     liquid: false,
     ground: { base: '#a07e66', layers: [...mottled('#97755d', '#ab8971'), { pattern: 'blotches', color: '#96744c', size: 6, amount: 2 }, { pattern: 'grains', color: '#d8b888', size: 3, amount: 1 }] },
@@ -194,7 +247,7 @@ export const OASIS_TILES = {
       ]),
     ],
   },
-  buriedTemple: {
+  ruins: {
     height: 5,
     liquid: false,
     ground: { base: '#b08c5e', layers: [...mottled('#a48153', '#bc986a'), { pattern: 'blotches', color: '#d8be8e', size: 7, amount: 2 }, { pattern: 'grains', color: '#9c7a4e', size: 3, amount: 1 }] },
@@ -229,25 +282,25 @@ export const OASIS_TILES = {
       drawn('fallen stones', 3, { o: '#5a3a26', l: '#fbe8c0', m: '#c09a66' }, RUBBLE_ROWS),
     ],
   },
-  warmSea: {
+  sea: {
     height: 0,
     liquid: true,
     ground: { base: '#2c8fa2', layers: [...mottled('#288698', '#3399ac'), { pattern: 'waves', color: '#7fd8d8', size: 6, amount: 2 }] },
     props: [],
   },
-  oasisLake: {
+  lake: {
     height: 0,
     liquid: true,
     ground: { base: '#3fa8ac', layers: [...mottled('#3a9ea3', '#49b3b6'), { pattern: 'waves', color: '#a2ece0', size: 8, amount: 1 }] },
     props: [],
   },
-  greatRiver: {
+  river: {
     height: 1,
     liquid: true,
     ground: { base: '#5aa99a', layers: [...mottled('#529f90', '#66b5a5'), { pattern: 'waves', color: '#b8ecd8', size: 5, amount: 2 }] },
     props: [],
   },
-  goldDunes: {
+  desert: {
     height: 2,
     liquid: false,
     ground: { base: '#e6be78', layers: [...mottled('#dab26c', '#f0ca86'), { pattern: 'waves', color: '#c89a56', size: 7, amount: 6 }] },
@@ -268,56 +321,5 @@ export const OASIS_TILES = {
       drawn('rock', 2, { o: '#7f5830', l: '#fbe0ac', m: '#c49a5e' }, ROCK_ROWS),
     ],
   },
-  mudWall: standingWall({ top: '#d9b377', grain: '#b5884c', width: 4 }, { rises: 9, face: '#c79a5c', edge: '#f0d8a4', teeth: 5 }, { o: '#4a3018', l: '#f0d8a4', f: '#d9b377', s: '#a87a42', j: '#c79a5c' }, [
-    'ol.ol..ol.olo.',
-    'olooloooloollo',
-    'offffffffffsso',
-    'ofoffoffoffsso',
-    'offffffffffsso',
-    'oooooooooooooo',
-    '.ojfffffffsso.',
-    '.offffffffsso.',
-    '.offfoojffsso.',
-    '.ofjfoofffsso.',
-    '.offfoofffsso.',
-    '.offfoofjfsso.',
-    '.offjfffffsso.',
-    '.offffffffsso.',
-    '.offfffffjsso.',
-    '.offfjffffsso.',
-    '.oooooooooooo.',
-  ]),
-  mudGate: gatehouse('#d9b377', { o: '#4a3018', l: '#f0d8a4', f: '#d9b377', s: '#a87a42', j: '#c79a5c', x: '#20130a', b: '#2f9aa8', c: '#79cfd2' }, ['l', 'f'], [
-    'ol.oo.ol',
-    'ololloos',
-    'offfffso',
-    'ofoofoso',
-    'offfffso',
-    'oooooooo',
-    'offfffso',
-    'offoffso',
-    'ofjoffso',
-    'offoffso',
-    'offoffso',
-    'offfjfso',
-    'ojffffso',
-    'oooooooo',
-  ], [
-    '.......ol.ollo.lo.......',
-    '.......ollollollo.......',
-    'ol.ol..offffffffo..lo.lo',
-    'ololooooffjffjffoooololo',
-    'offfffoffffooffffoffssso',
-    'offfffoffooccooffoffssso',
-    'ofoofofobbcbbcbbofofooso',
-    'ofoofofobboooobbofofooso',
-    'offfffofboxxxxobfoffssso',
-    'offfjfofboxxxxobfofjssso',
-    'offfffofboxxxxobfoffssso',
-    'ojffffofboxxxxobfoffssjo',
-    'offfffofboxxxxobfoffssso',
-    'offffjofboxxxxobfojfssso',
-    'offfffofboxxxxobfoffssso',
-    'ooooooooooxxxxoooooooooo',
-  ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+  barren: WASTELAND_TILES.barren,
+} satisfies Style;

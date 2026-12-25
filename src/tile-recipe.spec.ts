@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TILE_LIBRARY } from './tile-library.js';
 import { TILE_LIMITS, TILE_PATTERNS, readTileRecipe, type TileRecipe } from './tile-recipe.js';
+import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
 
 const GROUND = { base: '#1b2e1a' };
 const BOX = { kind: 'rect', x: 1, y: 2, w: 3, h: 4, color: '#ffffff' };
@@ -53,7 +53,7 @@ describe('readTileRecipe', () => {
   });
 
   it('reads each built-in tile unchanged, without a problem', () => {
-    for (const [name, tile] of Object.entries(TILE_LIBRARY)) expect(readTileRecipe(tile), name).toEqual({ recipe: tile, problems: [] });
+    for (const [name, tile] of BUILT_IN_LOOKS) expect(readTileRecipe(tile), name).toEqual({ recipe: tile, problems: [] });
   });
 
   it.each([

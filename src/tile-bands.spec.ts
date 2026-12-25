@@ -3,11 +3,11 @@ import { SIDES, drawnCentre, pastSide } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { TerrainTile } from './terrain-tile.js';
 import { Land } from './tile-land.js';
-import { TILE_LIBRARY } from './tile-library.js';
 import { lookOf } from './tile-look.js';
 import { landPainter, piecesOf } from './tile-paint.js';
 import { TILE_SIDE } from './tile-recipe.js';
 import { pictureSize, recipeOf, hexScene, wholeBox } from './tile-scene.js';
+import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
 import { letterMap, seenAs, seenBut, type At, type Seen } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, wholePicture } from './testing/picture-compare.js';
 
@@ -76,7 +76,7 @@ describe('a terrain with straight edges', () => {
   });
 
   it('is only one that says so', () => {
-    expect(Object.values(TILE_LIBRARY).filter(recipe => 'edge' in recipe)).toEqual([]);
+    expect(BUILT_IN_LOOKS.filter(([, look]) => 'edge' in look)).toEqual([]);
   });
 
   it('runs as one even strip through a row of cells, from one edge of the map to the other', () => {

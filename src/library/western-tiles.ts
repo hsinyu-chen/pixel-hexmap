@@ -1,5 +1,5 @@
-import type { TileRecipe } from '../tile-recipe.js';
-import { NATURE_TILES } from './nature-tiles.js';
+import type { Style } from '../tile-sets.js';
+import { MEDIEVAL_TILES } from './medieval-tiles.js';
 import { pieceProp } from './piece-pictures.js';
 import { ROCK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
 
@@ -22,7 +22,7 @@ const TUMBLEWEED_ROWS = [
 
 /** Ranches, mining camps and dusty main streets of the American West. */
 export const WESTERN_TILES = {
-  goldenPrairie: {
+  grass: {
     height: 5,
     liquid: false,
     ground: { base: '#c0ab5c', layers: [...mottled('#b39d50', '#ccb86b'), { pattern: 'blotches', color: '#a9a356', size: 10, amount: 2 }] },
@@ -40,7 +40,7 @@ export const WESTERN_TILES = {
       drawn('tumbleweed', 1, TUMBLEWEED, TUMBLEWEED_ROWS),
     ],
   },
-  cattleRanch: {
+  farmland: {
     height: 5,
     liquid: false,
     ground: { base: '#a98a52', layers: [...mottled('#9c7e48', '#b79961'), { pattern: 'blotches', color: '#97924c', size: 9, amount: 3 }] },
@@ -101,7 +101,7 @@ export const WESTERN_TILES = {
       ]),
     ],
   },
-  cottonwoods: {
+  forest: {
     height: 7,
     liquid: false,
     ground: { base: '#8d8a40', layers: [...mottled('#817e38', '#99964b'), { pattern: 'blotches', color: '#a4964e', size: 8, amount: 2 }] },
@@ -131,7 +131,7 @@ export const WESTERN_TILES = {
       ]),
     ],
   },
-  paintedHills: {
+  hills: {
     height: 6,
     liquid: false,
     ground: { base: '#c08d5c', layers: [...mottled('#b38050', '#cd9c6b'), { pattern: 'waves', color: '#a96b48', size: 9, amount: 4 }] },
@@ -149,7 +149,7 @@ export const WESTERN_TILES = {
       ]),
     ],
   },
-  redButtes: {
+  mountain: {
     height: 8,
     liquid: false,
     ground: { base: '#b46a45', layers: [...mottled('#a75f3c', '#c27a53'), { pattern: 'waves', color: '#955033', size: 9, amount: 3 }] },
@@ -209,21 +209,21 @@ export const WESTERN_TILES = {
       ]),
     ],
   },
-  wagonRoad: {
+  road: {
     height: 3,
     liquid: false,
     ground: { base: '#9b6c44', layers: [...mottled('#8e613b', '#a97a50'), { pattern: 'grains', color: '#74492b', size: 4, amount: 1 }] },
     props: [],
     strip: { width: 3 },
   },
-  wagonTrail: {
+  track: {
     height: 3,
     liquid: false,
     ground: { base: '#d8b98a', layers: [...mottled('#cbab7b', '#e4c89c'), { pattern: 'grains', color: '#b3905f', size: 4, amount: 1 }] },
     props: [],
     strip: { width: 3 },
   },
-  frontierTown: {
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -285,7 +285,7 @@ export const WESTERN_TILES = {
       ]),
     ],
   },
-  cavalryFort: {
+  structure: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -316,7 +316,64 @@ export const WESTERN_TILES = {
       ]),
     ],
   },
-  miningCamp: {
+  wall: standingWall({ top: '#a9794a', grain: '#6f4727', width: 3 }, { rises: 9, face: '#a06f42', edge: '#e2bb86', teeth: 9 }, { o: '#2a1a12', R: '#a5a49c', r: '#74736e', W: '#d2a066', w: '#b07c4a', s: '#744b2a', k: '#1c110b' }, [
+    '.....oooo.....',
+    '...ooRRrroo...',
+    '.ooRRRRrrrroo.',
+    'oRRRRRRrrrrrro',
+    'oooooooooooooo',
+    'oWWWWWWWWWWsso',
+    'owwwwwwwwwwsso',
+    'oWWkkWWWkkWsso',
+    'owwwwwwwwwwsso',
+    'oWWWWWWWWWWsso',
+    'oooooooooooooo',
+    '.oWWWWWWWWsso.',
+    '.owwwwwwwwsso.',
+    '.oWWWWWWWWsso.',
+    '.owwwkkwwwsso.',
+    '.oWWWkkWWWsso.',
+    '.owwwkkwwwsso.',
+    '.oWWWkkWWWsso.',
+    '.owwwkkwwwsso.',
+    '.oooooooooooo.',
+  ]),
+  gate: gatehouse('#a9794a', { o: '#2a1a12', R: '#a5a49c', r: '#74736e', e: '#e2bb86', f: '#b07c4a', W: '#d2a066', s: '#744b2a', x: '#140c08', h: '#f6ecd6' }, ['e', 'f'], [
+    '..oooo..',
+    '.oRRrro.',
+    'oRRRrrro',
+    'oooooooo',
+    'oWWWWsso',
+    'offffsso',
+    'oWxxWsso',
+    'offffsso',
+    'oooooooo',
+    'oWWWWsso',
+    'offffsso',
+    'oWWWWsso',
+    'offffsso',
+    'oooooooo',
+  ], [
+    '..oooo............oooo..',
+    '.oRRrro..........oRRrro.',
+    'oRRRrrro.h....h.oRRRrrro',
+    'oooooooo.hhhhhh.oooooooo',
+    'oWWWWssoohxhhxhooWWWWsso',
+    'offffssoWWhhhhWWoffffsso',
+    'oWxxWssofffhhfffoWxxWsso',
+    'offffssoooooooooofffffso',
+    'ooooooooWoxxxxoWoooooooo',
+    'oWWWWssofoxxxxofoWWWWsso',
+    'offffssoWoxxxxoWoffffsso',
+    'oWWWWssofoxxxxofoWWWWsso',
+    'offffssoWoxxxxoWoffffsso',
+    'oWWWWssofoxxxxofoWWWWsso',
+    'offffssoWoxxxxoWoffffsso',
+    'oWWWWssofoxxxxofoWWWWsso',
+    'offffssoWoxxxxoWoffffsso',
+    'ooooooooooxxxxoooooooooo',
+  ]),
+  industry: {
     height: 4,
     liquid: false,
     ground: { base: '#96704e', layers: [...mottled('#896444', '#a47e5b'), { pattern: 'blotches', color: '#6e4e38', size: 6, amount: 2 }, { pattern: 'grains', color: '#d0a878', size: 3, amount: 1 }] },
@@ -373,7 +430,7 @@ export const WESTERN_TILES = {
       ]),
     ],
   },
-  ghostTown: {
+  ruins: {
     height: 5,
     liquid: false,
     ground: { base: '#b09468', layers: [...mottled('#a3875c', '#bea377'), { pattern: 'blotches', color: '#8f7a5c', size: 7, amount: 2 }, { pattern: 'grains', color: '#d3bb91', size: 3, amount: 1 }] },
@@ -429,33 +486,13 @@ export const WESTERN_TILES = {
       ]),
     ],
   },
-  highCountry: {
-    ...NATURE_TILES.snow,
-    props: [
-      ...NATURE_TILES.snow.props,
-      drawn('bison', 1, { o: '#22140d', l: '#a5703f', m: '#7c4e2b', d: '#55331d', h: '#3d2416', w: '#efe3c8' }, [
-        '........oooo....',
-        '......oollmmoo..',
-        '..ooooollmmmmho.',
-        '.olllllmmmmhhhho',
-        'oollmmmmmdhhhhwo',
-        'ommmmmmmddhhhhho',
-        'oomddmmddddhhhho',
-        '.oddddddddohhho.',
-        '.oddoooodoohho..',
-        '.odo.odoodo.o...',
-        '.odo.odoodo.....',
-        '.oo..oo.oo......',
-      ]),
-    ],
-  },
-  muddyRiver: {
+  river: {
     height: 1,
     liquid: true,
     ground: { base: '#7e9384', layers: [...mottled('#758a7b', '#8a9f8f'), { pattern: 'waves', color: '#cfd6b8', size: 5, amount: 2 }] },
     props: [],
   },
-  saguaroDesert: {
+  desert: {
     height: 2,
     liquid: false,
     ground: { base: '#dda268', layers: [...mottled('#d0955b', '#e8b27a'), { pattern: 'waves', color: '#c08048', size: 7, amount: 5 }] },
@@ -480,7 +517,27 @@ export const WESTERN_TILES = {
       drawn('rock', 3, RED_ROCK, ROCK_ROWS),
     ],
   },
-  bayou: {
+  snow: {
+    ...MEDIEVAL_TILES.snow,
+    props: [
+      ...MEDIEVAL_TILES.snow.props,
+      drawn('bison', 1, { o: '#22140d', l: '#a5703f', m: '#7c4e2b', d: '#55331d', h: '#3d2416', w: '#efe3c8' }, [
+        '........oooo....',
+        '......oollmmoo..',
+        '..ooooollmmmmho.',
+        '.olllllmmmmhhhho',
+        'oollmmmmmdhhhhwo',
+        'ommmmmmmddhhhhho',
+        'oomddmmddddhhhho',
+        '.oddddddddohhho.',
+        '.oddoooodoohho..',
+        '.odo.odoodo.o...',
+        '.odo.odoodo.....',
+        '.oo..oo.oo......',
+      ]),
+    ],
+  },
+  swamp: {
     height: 4,
     liquid: false,
     ground: { base: '#66693f', layers: [...mottled('#5b5e37', '#73764a'), { pattern: 'blotches', color: '#3f5a4c', size: 7, amount: 4 }, { pattern: 'dots', color: '#6f8f6a', size: 6, amount: 1 }] },
@@ -511,7 +568,7 @@ export const WESTERN_TILES = {
       pieceProp({ name: 'reeds', amount: 5, part: 'reeds' }),
     ],
   },
-  alkaliFlat: {
+  barren: {
     height: 4,
     liquid: false,
     ground: { base: '#dccfb0', layers: [...mottled('#cfc1a1', '#e8ddc2'), { pattern: 'cracks', color: '#a8926e', size: 7, amount: 1 }] },
@@ -541,61 +598,4 @@ export const WESTERN_TILES = {
       drawn('stones', 4, { o: '#6b5844', l: '#f4ead2', m: '#b7a486' }, ROCK_ROWS),
     ],
   },
-  palisade: standingWall({ top: '#a9794a', grain: '#6f4727', width: 3 }, { rises: 9, face: '#a06f42', edge: '#e2bb86', teeth: 9 }, { o: '#2a1a12', R: '#a5a49c', r: '#74736e', W: '#d2a066', w: '#b07c4a', s: '#744b2a', k: '#1c110b' }, [
-    '.....oooo.....',
-    '...ooRRrroo...',
-    '.ooRRRRrrrroo.',
-    'oRRRRRRrrrrrro',
-    'oooooooooooooo',
-    'oWWWWWWWWWWsso',
-    'owwwwwwwwwwsso',
-    'oWWkkWWWkkWsso',
-    'owwwwwwwwwwsso',
-    'oWWWWWWWWWWsso',
-    'oooooooooooooo',
-    '.oWWWWWWWWsso.',
-    '.owwwwwwwwsso.',
-    '.oWWWWWWWWsso.',
-    '.owwwkkwwwsso.',
-    '.oWWWkkWWWsso.',
-    '.owwwkkwwwsso.',
-    '.oWWWkkWWWsso.',
-    '.owwwkkwwwsso.',
-    '.oooooooooooo.',
-  ]),
-  timberGate: gatehouse('#a9794a', { o: '#2a1a12', R: '#a5a49c', r: '#74736e', e: '#e2bb86', f: '#b07c4a', W: '#d2a066', s: '#744b2a', x: '#140c08', h: '#f6ecd6' }, ['e', 'f'], [
-    '..oooo..',
-    '.oRRrro.',
-    'oRRRrrro',
-    'oooooooo',
-    'oWWWWsso',
-    'offffsso',
-    'oWxxWsso',
-    'offffsso',
-    'oooooooo',
-    'oWWWWsso',
-    'offffsso',
-    'oWWWWsso',
-    'offffsso',
-    'oooooooo',
-  ], [
-    '..oooo............oooo..',
-    '.oRRrro..........oRRrro.',
-    'oRRRrrro.h....h.oRRRrrro',
-    'oooooooo.hhhhhh.oooooooo',
-    'oWWWWssoohxhhxhooWWWWsso',
-    'offffssoWWhhhhWWoffffsso',
-    'oWxxWssofffhhfffoWxxWsso',
-    'offffssoooooooooofffffso',
-    'ooooooooWoxxxxoWoooooooo',
-    'oWWWWssofoxxxxofoWWWWsso',
-    'offffssoWoxxxxoWoffffsso',
-    'oWWWWssofoxxxxofoWWWWsso',
-    'offffssoWoxxxxoWoffffsso',
-    'oWWWWssofoxxxxofoWWWWsso',
-    'offffssoWoxxxxoWoffffsso',
-    'oWWWWssofoxxxxofoWWWWsso',
-    'offffssoWoxxxxoWoffffsso',
-    'ooooooooooxxxxoooooooooo',
-  ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+} satisfies Style;

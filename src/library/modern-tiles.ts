@@ -1,4 +1,4 @@
-import type { TileRecipe } from '../tile-recipe.js';
+import type { Style } from '../tile-sets.js';
 import { pieceProp } from './piece-pictures.js';
 import { DRY_GRASS_ROWS, TUFT, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
 
@@ -16,7 +16,7 @@ const CROP_ROWS = [
 
 /** A city of today, with its parks, fields and works. */
 export const MODERN_TILES = {
-  park: {
+  grass: {
     height: 5,
     liquid: false,
     ground: { base: '#76a855', layers: mottled('#6b9b4d', '#81b35f') },
@@ -39,7 +39,7 @@ export const MODERN_TILES = {
       pieceProp({ name: 'flowers', amount: 2, part: 'flowers' }),
     ],
   },
-  fieldPlots: {
+  farmland: {
     height: 5,
     liquid: false,
     layout: 'rows',
@@ -58,21 +58,21 @@ export const MODERN_TILES = {
       ]),
     ],
   },
-  gravelRoad: {
-    height: 3,
-    liquid: false,
-    ground: { base: '#b0a287', layers: [...mottled('#a4967b', '#bcae94'), { pattern: 'grains', color: '#d2c6ae', size: 2, amount: 2 }] },
-    props: [],
-    strip: { width: 3 },
-  },
-  asphalt: {
+  road: {
     height: 3,
     liquid: false,
     ground: { base: '#5b5e64', layers: [...mottled('#55585e', '#62656b'), { pattern: 'grains', color: '#70737a', size: 1, amount: 1 }] },
     props: [],
     strip: { width: 3, line: '#e8e4d2' },
   },
-  cityBlocks: {
+  track: {
+    height: 3,
+    liquid: false,
+    ground: { base: '#b0a287', layers: [...mottled('#a4967b', '#bcae94'), { pattern: 'grains', color: '#d2c6ae', size: 2, amount: 2 }] },
+    props: [],
+    strip: { width: 3 },
+  },
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -130,7 +130,7 @@ export const MODERN_TILES = {
       ]),
     ],
   },
-  stadium: {
+  structure: {
     height: 4,
     liquid: false,
     ground: { base: '#d3c8b4', layers: [...mottled('#ccc1ad', '#dad0bd'), { pattern: 'plates', color: '#b5a994', size: 8, amount: 5 }] },
@@ -158,7 +158,56 @@ export const MODERN_TILES = {
       ]),
     ],
   },
-  factories: {
+  wall: standingWall({ top: '#aeb3b5', grain: '#6f767a', width: 3 }, { rises: 9, face: '#8b9194', edge: '#dfe2e2', teeth: 8 }, { o: '#2d3338', r: '#5a6a78', d: '#3f4c58', g: '#a8dcec', f: '#c9cccd', s: '#8c9194' }, [
+    '.oooooooooo.',
+    'orrrrrrrrddo',
+    'oooooooooooo',
+    '.ogggoggggo.',
+    '.ogggoggggo.',
+    '.oooooooooo.',
+    '..offffsso..',
+    '..offffsso..',
+    '..offffsso..',
+    '..offffsso..',
+    '..offffsso..',
+    '..offffsso..',
+    '..oooooooo..',
+  ]),
+  gate: gatehouse('#aeb3b5', { o: '#2d3338', r: '#5a6a78', d: '#3f4c58', g: '#a8dcec', f: '#c9cccd', s: '#8c9194', l: '#eef0f0', x: '#22282d', y: '#f2c83c', k: '#33393e', e: '#d2483c' }, ['l', 'f'], [
+    'oooooooo',
+    'orrrrddo',
+    'orrrrddo',
+    'oooooooo',
+    'oggoggoo',
+    'oggoggoo',
+    'oooooooo',
+    'olllllso',
+    'offfffso',
+    'offfffso',
+    'offfffso',
+    'offfffso',
+    'offfffso',
+    'oooooooo',
+  ], [
+    '.oooooooooo..oooooooooo.',
+    'orrrrrrrrrroorrrrrdddddo',
+    'orrrrrrrrrrrrrrrrrdddddo',
+    'oooooooooooooooooooooooo',
+    '.offllllllloolllllllsso.',
+    '.offffffffooooffffffsso.',
+    '.ogggofffoeeeeofffogggo.',
+    '.ogggofffoooooofffogggo.',
+    '.ogggofoooooooooofogggo.',
+    '.oooooofkkkkkkkkfoooooo.',
+    '.offffofxxxxxxxxfoffsso.',
+    '.offffofxxxxxxxxfoffsso.',
+    '.offffofxxxxxxxxfoffsso.',
+    '.offffofyxyxxyxyfoffsso.',
+    '.offffofxyxyyxyxfoffsso.',
+    '.offffofxxxxxxxxfoffsso.',
+    '.ooooooooxxxxxxoooooooo.',
+  ]),
+  industry: {
     height: 4,
     liquid: false,
     ground: { base: '#8b8984', layers: [...mottled('#807e79', '#969490'), { pattern: 'blotches', color: '#6c6a68', size: 6, amount: 2 }, { pattern: 'grains', color: '#5a5857', size: 3, amount: 1 }] },
@@ -193,7 +242,7 @@ export const MODERN_TILES = {
       ]),
     ],
   },
-  brokenCity: {
+  ruins: {
     height: 5,
     liquid: false,
     ground: { base: '#89847b', layers: [...mottled('#7e7970', '#949087'), { pattern: 'blotches', color: '#6f7a58', size: 6, amount: 2 }, { pattern: 'grains', color: '#b0aba0', size: 3, amount: 1 }] },
@@ -236,7 +285,7 @@ export const MODERN_TILES = {
       ]),
     ],
   },
-  emptyLot: {
+  barren: {
     height: 4,
     liquid: false,
     ground: { base: '#a0967f', layers: [...mottled('#958b75', '#aca28b'), { pattern: 'grains', color: '#c4bba5', size: 3, amount: 1 }, { pattern: 'grains', color: '#7f765f', size: 1, amount: 1 }] },
@@ -265,53 +314,4 @@ export const MODERN_TILES = {
       ]),
     ],
   },
-  concreteWall: standingWall({ top: '#aeb3b5', grain: '#6f767a', width: 3 }, { rises: 9, face: '#8b9194', edge: '#dfe2e2', teeth: 8 }, { o: '#2d3338', r: '#5a6a78', d: '#3f4c58', g: '#a8dcec', f: '#c9cccd', s: '#8c9194' }, [
-    '.oooooooooo.',
-    'orrrrrrrrddo',
-    'oooooooooooo',
-    '.ogggoggggo.',
-    '.ogggoggggo.',
-    '.oooooooooo.',
-    '..offffsso..',
-    '..offffsso..',
-    '..offffsso..',
-    '..offffsso..',
-    '..offffsso..',
-    '..offffsso..',
-    '..oooooooo..',
-  ]),
-  concreteGate: gatehouse('#aeb3b5', { o: '#2d3338', r: '#5a6a78', d: '#3f4c58', g: '#a8dcec', f: '#c9cccd', s: '#8c9194', l: '#eef0f0', x: '#22282d', y: '#f2c83c', k: '#33393e', e: '#d2483c' }, ['l', 'f'], [
-    'oooooooo',
-    'orrrrddo',
-    'orrrrddo',
-    'oooooooo',
-    'oggoggoo',
-    'oggoggoo',
-    'oooooooo',
-    'olllllso',
-    'offfffso',
-    'offfffso',
-    'offfffso',
-    'offfffso',
-    'offfffso',
-    'oooooooo',
-  ], [
-    '.oooooooooo..oooooooooo.',
-    'orrrrrrrrrroorrrrrdddddo',
-    'orrrrrrrrrrrrrrrrrdddddo',
-    'oooooooooooooooooooooooo',
-    '.offllllllloolllllllsso.',
-    '.offffffffooooffffffsso.',
-    '.ogggofffoeeeeofffogggo.',
-    '.ogggofffoooooofffogggo.',
-    '.ogggofoooooooooofogggo.',
-    '.oooooofkkkkkkkkfoooooo.',
-    '.offffofxxxxxxxxfoffsso.',
-    '.offffofxxxxxxxxfoffsso.',
-    '.offffofxxxxxxxxfoffsso.',
-    '.offffofyxyxxyxyfoffsso.',
-    '.offffofxyxyyxyxfoffsso.',
-    '.offffofxxxxxxxxfoffsso.',
-    '.ooooooooxxxxxxoooooooo.',
-  ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+} satisfies Style;

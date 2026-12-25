@@ -1,12 +1,13 @@
-import type { TileRecipe } from '../tile-recipe.js';
+import type { Style } from '../tile-sets.js';
 import { LEAF_TREE_ROWS, SOLAR_FIELD_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const TOWER = { o: '#0b0d1c', l: '#6d76a8', m: '#3d4470', d: '#272c4e', k: '#121428' };
 const LIT = { w: '#ffe08a', c: '#4ff0f0', p: '#ff4fa8' };
 
 /** A megacity at night in the rain, and the land it has used up. */
 export const CYBERPUNK_TILES = {
-  neonPark: {
+  grass: {
     height: 5,
     liquid: false,
     ground: { base: '#35504f', layers: mottled('#2e4746', '#3d5a58') },
@@ -15,7 +16,7 @@ export const CYBERPUNK_TILES = {
       drawn('lit tree', 2, { o: '#0c1a24', l: '#8ff5d8', m: '#2fa394', d: '#1c6a6e', t: '#7a6a8c' }, LEAF_TREE_ROWS),
     ],
   },
-  growRacks: {
+  farmland: {
     height: 5,
     liquid: false,
     layout: 'rows',
@@ -35,7 +36,7 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
-  nightWoods: {
+  forest: {
     height: 7,
     liquid: false,
     ground: { base: '#223c40', layers: mottled('#1c3438', '#29474b') },
@@ -66,13 +67,13 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
-  slagHills: {
+  hills: {
     height: 6,
     liquid: false,
     ground: { base: '#6e6272', layers: mottled('#655969', '#796d7d') },
     props: [rollingHill('#6e6a83')],
   },
-  smogPeaks: {
+  mountain: {
     height: 8,
     liquid: false,
     ground: { base: '#494a60', layers: mottled('#424358', '#525369') },
@@ -80,7 +81,14 @@ export const CYBERPUNK_TILES = {
       { name: 'peak', amount: 5, width: 21, height: 17, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 21, h: 17, color: '#4d5170', top: '#9a94bc' }] },
     ],
   },
-  backAlley: {
+  road: {
+    height: 3,
+    liquid: false,
+    ground: { base: '#2a2b3e', layers: [...mottled('#262738', '#303147'), { pattern: 'grains', color: '#3e3f58', size: 1, amount: 1 }] },
+    props: [],
+    strip: { width: 3, line: '#ff4fa8' },
+  },
+  track: {
     height: 3,
     liquid: false,
     ground: {
@@ -94,14 +102,7 @@ export const CYBERPUNK_TILES = {
     props: [],
     strip: { width: 3 },
   },
-  neonRoad: {
-    height: 3,
-    liquid: false,
-    ground: { base: '#2a2b3e', layers: [...mottled('#262738', '#303147'), { pattern: 'grains', color: '#3e3f58', size: 1, amount: 1 }] },
-    props: [],
-    strip: { width: 3, line: '#ff4fa8' },
-  },
-  neonTowers: {
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -163,7 +164,7 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
-  arcology: {
+  structure: {
     height: 4,
     liquid: false,
     ground: { base: '#50526b', layers: [...mottled('#4a4c64', '#585a74'), { pattern: 'plates', color: '#2f8f9c', size: 9, amount: 5 }] },
@@ -196,7 +197,61 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
-  chipWorks: {
+  wall: standingWall({ top: '#454b72', grain: '#262a48', width: 3, line: '#4ff0f0' }, { rises: 9, face: '#2c3152', edge: '#7680b4', teeth: 0 }, { o: '#0e1022', p: '#ff4fa8', c: '#4ff0f0', f: '#4a5078', s: '#2c3152' }, [
+    '.....oo.....',
+    '.....oo.....',
+    '....oppo....',
+    '...oooooo...',
+    '..offffsso..',
+    '..occcccco..',
+    '..offffsso..',
+    '..offffsso..',
+    '..offpfsso..',
+    '..offpfsso..',
+    '..offpfsso..',
+    '..offpfsso..',
+    '..offpfsso..',
+    '..offffsso..',
+    '..occcccco..',
+    '..offffsso..',
+    '..oooooooo..',
+  ]),
+  gate: gatehouse('#454b72', { o: '#0e1022', p: '#ff4fa8', c: '#4ff0f0', f: '#4a5078', s: '#2c3152', x: '#070814', v: '#2a1c4a' }, ['c', 'f'], [
+    '...oo...',
+    '...oo...',
+    '..oppo..',
+    '.oooooo.',
+    'offfffso',
+    'occcccco',
+    'offfffso',
+    'offppfso',
+    'offppfso',
+    'offppfso',
+    'offfffso',
+    'occcccco',
+    'offfffso',
+    'oooooooo',
+  ], [
+    '...oo..............oo...',
+    '...oo..............oo...',
+    '..oppo............oppo..',
+    '.oooooo.oooooooo.oooooo.',
+    '.offffooppppppppooffsso.',
+    '.occccoopooppoopoocccco.',
+    '.offffooppppppppooffsso.',
+    '.offffooooooooooooffsso.',
+    '.offpfocffffffffcofpsso.',
+    '.offpfocoooooooocofpsso.',
+    '.offpfocovvvvvvocofpsso.',
+    '.offpfocoxxxxxxocofpsso.',
+    '.occccocoxxxxxxococccco.',
+    '.offffocoxxxxxxocoffsso.',
+    '.offpfocoxxxxxxocofpsso.',
+    '.offpfocoxxxxxxocofpsso.',
+    '.offffocoxxxxxxocoffsso.',
+    '.ooooooooxxxxxxoooooooo.',
+  ]),
+  industry: {
     height: 4,
     liquid: false,
     ground: { base: '#404b52', layers: [...mottled('#374249', '#4b565d'), { pattern: 'blotches', color: '#38343f', size: 6, amount: 2 }, { pattern: 'grains', color: '#676273', size: 3, amount: 1 }] },
@@ -232,7 +287,7 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
-  darkBlocks: {
+  ruins: {
     height: 5,
     liquid: false,
     ground: { base: '#665a5c', layers: [...mottled('#5d5153', '#716567'), { pattern: 'blotches', color: '#3a3540', size: 6, amount: 2 }, { pattern: 'grains', color: '#6e6875', size: 3, amount: 1 }] },
@@ -272,31 +327,31 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
-  oilySea: {
+  sea: {
     height: 0,
     liquid: true,
     ground: { base: '#1f2c4a', layers: [...mottled('#1b2742', '#253454'), { pattern: 'waves', color: '#a65cc4', size: 6, amount: 2 }] },
     props: [],
   },
-  neonLake: {
+  lake: {
     height: 0,
     liquid: true,
     ground: { base: '#2a3f66', layers: [...mottled('#26395d', '#304872'), { pattern: 'waves', color: '#e06ab8', size: 8, amount: 1 }] },
     props: [],
   },
-  runoffRiver: {
+  river: {
     height: 1,
     liquid: true,
     ground: { base: '#2f6472', layers: [...mottled('#2a5b68', '#376f7e'), { pattern: 'waves', color: '#5ff0d0', size: 5, amount: 2 }] },
     props: [],
   },
-  litterShore: {
+  beach: {
     height: 2,
     liquid: false,
     ground: { base: '#8b8494', layers: [...mottled('#817a8a', '#968f9f'), { pattern: 'grains', color: '#aca5b5', size: 1, amount: 1 }, { pattern: 'dots', color: '#5fb8c0', size: 9, amount: 1 }] },
     props: [],
   },
-  solarDesert: {
+  desert: {
     height: 2,
     liquid: false,
     ground: { base: '#9c7f7e', layers: [...mottled('#917473', '#a78a89'), { pattern: 'waves', color: '#7d6162', size: 7, amount: 5 }] },
@@ -304,7 +359,9 @@ export const CYBERPUNK_TILES = {
       drawn('solar field', 2, { o: '#14182c', l: '#6fa0f0', b: '#3f5fb0', d: '#2a3f78' }, SOLAR_FIELD_ROWS),
     ],
   },
-  dumpGround: {
+  snow: WASTELAND_TILES.snow,
+  swamp: WASTELAND_TILES.swamp,
+  barren: {
     height: 4,
     liquid: false,
     ground: { base: '#6b6058', layers: [...mottled('#61564f', '#766b62'), { pattern: 'grains', color: '#4d443e', size: 3, amount: 1 }] },
@@ -321,7 +378,7 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
-  cyberspace: {
+  void: {
     height: 0,
     liquid: false,
     ground: { base: '#121a3c', layers: [{ pattern: 'dots', color: '#4ff0f0', size: 9, amount: 1 }, { pattern: 'plates', color: '#2a6484', size: 10, amount: 5 }, { pattern: 'blotches', color: '#2a1f58', size: 12, amount: 3 }] },
@@ -339,58 +396,4 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
-  neonBarrier: standingWall({ top: '#454b72', grain: '#262a48', width: 3, line: '#4ff0f0' }, { rises: 9, face: '#2c3152', edge: '#7680b4', teeth: 0 }, { o: '#0e1022', p: '#ff4fa8', c: '#4ff0f0', f: '#4a5078', s: '#2c3152' }, [
-    '.....oo.....',
-    '.....oo.....',
-    '....oppo....',
-    '...oooooo...',
-    '..offffsso..',
-    '..occcccco..',
-    '..offffsso..',
-    '..offffsso..',
-    '..offpfsso..',
-    '..offpfsso..',
-    '..offpfsso..',
-    '..offpfsso..',
-    '..offpfsso..',
-    '..offffsso..',
-    '..occcccco..',
-    '..offffsso..',
-    '..oooooooo..',
-  ]),
-  neonGate: gatehouse('#454b72', { o: '#0e1022', p: '#ff4fa8', c: '#4ff0f0', f: '#4a5078', s: '#2c3152', x: '#070814', v: '#2a1c4a' }, ['c', 'f'], [
-    '...oo...',
-    '...oo...',
-    '..oppo..',
-    '.oooooo.',
-    'offfffso',
-    'occcccco',
-    'offfffso',
-    'offppfso',
-    'offppfso',
-    'offppfso',
-    'offfffso',
-    'occcccco',
-    'offfffso',
-    'oooooooo',
-  ], [
-    '...oo..............oo...',
-    '...oo..............oo...',
-    '..oppo............oppo..',
-    '.oooooo.oooooooo.oooooo.',
-    '.offffooppppppppooffsso.',
-    '.occccoopooppoopoocccco.',
-    '.offffooppppppppooffsso.',
-    '.offffooooooooooooffsso.',
-    '.offpfocffffffffcofpsso.',
-    '.offpfocoooooooocofpsso.',
-    '.offpfocovvvvvvocofpsso.',
-    '.offpfocoxxxxxxocofpsso.',
-    '.occccocoxxxxxxococccco.',
-    '.offffocoxxxxxxocoffsso.',
-    '.offpfocoxxxxxxocofpsso.',
-    '.offpfocoxxxxxxocofpsso.',
-    '.offffocoxxxxxxocoffsso.',
-    '.ooooooooxxxxxxoooooooo.',
-  ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+} satisfies Style;

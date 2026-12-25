@@ -1,12 +1,13 @@
-import type { TileRecipe } from '../tile-recipe.js';
+import type { Style } from '../tile-sets.js';
 import { BARE_TREE_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const BASALT = { o: '#120a12', l: '#8a7484', m: '#574454', d: '#372838', k: '#1c121e' };
 const FIRE = { f: '#ffe08a', g: '#ff8a2c', h: '#d8402c' };
 
 /** The realm of demons: basalt, bone and rivers of fire. */
 export const INFERNAL_TILES = {
-  bloodMoor: {
+  grass: {
     height: 5,
     liquid: false,
     ground: { base: '#6e3a44', layers: mottled('#64333d', '#7a434d') },
@@ -15,7 +16,7 @@ export const INFERNAL_TILES = {
       drawn('thorn', 2, { o: '#1c0c14', l: '#a05a78', m: '#6e3654', d: '#48203a' }, BARE_TREE_ROWS),
     ],
   },
-  boneField: {
+  farmland: {
     height: 5,
     liquid: false,
     ground: { base: '#5a4030', layers: [...mottled('#50382a', '#664b39'), { pattern: 'grains', color: '#33211f', size: 3, amount: 1 }] },
@@ -31,7 +32,7 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
-  emberWoods: {
+  forest: {
     height: 7,
     liquid: false,
     ground: { base: '#3c2430', layers: mottled('#351f2a', '#452b38') },
@@ -65,13 +66,13 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
-  ashHills: {
+  hills: {
     height: 6,
     liquid: false,
     ground: { base: '#6e5c66', layers: mottled('#64525c', '#7a6872') },
     props: [rollingHill('#75606c')],
   },
-  volcanoes: {
+  mountain: {
     height: 8,
     liquid: false,
     ground: { base: '#45303a', layers: [...mottled('#3d2a33', '#4f3843'), { pattern: 'cracks', color: '#e0582c', size: 9, amount: 1 }] },
@@ -79,14 +80,7 @@ export const INFERNAL_TILES = {
       { name: 'peak', amount: 5, width: 21, height: 17, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 21, h: 17, color: '#4c3644', top: '#ff8a3c' }] },
     ],
   },
-  cinderTrack: {
-    height: 3,
-    liquid: false,
-    ground: { base: '#806468', layers: [...mottled('#75595e', '#8c6f73'), { pattern: 'grains', color: '#5a4248', size: 4, amount: 1 }] },
-    props: [],
-    strip: { width: 3 },
-  },
-  skullRoad: {
+  road: {
     height: 3,
     liquid: false,
     ground: { base: '#453644', layers: [...mottled('#3e303d', '#4e3e4d'), { pattern: 'bricks', color: '#342735', size: 3, amount: 5 }] },
@@ -99,7 +93,14 @@ export const INFERNAL_TILES = {
     ],
     strip: { width: 3 },
   },
-  demonTown: {
+  track: {
+    height: 3,
+    liquid: false,
+    ground: { base: '#806468', layers: [...mottled('#75595e', '#8c6f73'), { pattern: 'grains', color: '#5a4248', size: 4, amount: 1 }] },
+    props: [],
+    strip: { width: 3 },
+  },
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -137,7 +138,7 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
-  demonCastle: {
+  structure: {
     height: 4,
     liquid: false,
     ground: { base: '#5a4456', layers: [...mottled('#523d4e', '#644d60'), { pattern: 'plates', color: '#a03a38', size: 9, amount: 5 }] },
@@ -170,7 +171,60 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
-  soulForge: {
+  wall: standingWall({ top: '#3f2c30', grain: '#1f1419', width: 3, line: '#ff6a2a' }, { rises: 9, face: '#2a1c22', edge: '#6b4a48', teeth: 4 }, { o: '#0f080b', l: '#8a5c56', f: '#4a3236', s: '#2a1c22', y: '#ff8a3a' }, [
+    'o..........o',
+    'oo........oo',
+    'olo......oso',
+    '.oloo..ooso.',
+    '..olfoofso..',
+    '..offffsso..',
+    '..offyysso..',
+    '..offyysso..',
+    '..offffsso..',
+    '..oyffffso..',
+    '..ofyffsso..',
+    '..offyfsso..',
+    '..offffsso..',
+    '..offffyso..',
+    '..offffsso..',
+    '..oooooooo..',
+  ]),
+  gate: gatehouse('#3f2c30', { o: '#0f080b', l: '#8a5c56', f: '#4a3236', s: '#2a1c22', y: '#ff8a3a', x: '#ff6a2a', k: '#ffb24a', w: '#e8d8c0', m: '#a8321e' }, ['l', 'f'], [
+    'o......o',
+    'oo....oo',
+    'oloo.ooo',
+    '.olooso.',
+    '.offffo.',
+    '.offyfo.',
+    '.offyfo.',
+    '.offffo.',
+    '.oyfffo.',
+    '.ofyffo.',
+    '.offyfo.',
+    '.offffo.',
+    '.ofyffo.',
+    '.oooooo.',
+  ], [
+    'o......................o',
+    'oo.......o....o.......oo',
+    'olo.....oo....oo.....olo',
+    '.oloo..oolo..oloo..oolo.',
+    '..offfooffooooffooffso..',
+    '..offffoowwwwwwoofffso..',
+    '..oyfffowooyyoowofffyo..',
+    '..offyfowoooooowofyfso..',
+    '..offffoowwoowwoofffso..',
+    '..offffofoooooofofffso..',
+    '..offffofowoowofofffso..',
+    '..ofyffoooommooooffyso..',
+    '..offyfofomxxmofofyfso..',
+    '..offyfofoxxxxofofyfso..',
+    '..offffofoxkkxofofffso..',
+    '..offffofoxkkxofofffso..',
+    '..offffofoxkkxofofffso..',
+    '..oooooooxxkkxxooooooo..',
+  ]),
+  industry: {
     height: 4,
     liquid: false,
     ground: { base: '#4a3a3e', layers: [...mottled('#423337', '#544347'), { pattern: 'blotches', color: '#2f2328', size: 6, amount: 2 }, { pattern: 'cracks', color: '#ff7a2c', size: 9, amount: 1 }] },
@@ -208,7 +262,7 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
-  fallenKeep: {
+  ruins: {
     height: 5,
     liquid: false,
     ground: { base: '#594b52', layers: [...mottled('#4f4249', '#64555c'), { pattern: 'blotches', color: '#40333b', size: 7, amount: 2 }, { pattern: 'grains', color: '#7f6e76', size: 3, amount: 1 }] },
@@ -242,31 +296,31 @@ export const INFERNAL_TILES = {
       drawn('rock', 3, { o: '#1c121e', l: '#9c8894', m: '#5e4c5a' }, ROCK_ROWS),
     ],
   },
-  lavaSea: {
+  sea: {
     height: 0,
     liquid: true,
     ground: { base: '#c8401e', layers: [{ pattern: 'waves', color: '#ffe08a', size: 6, amount: 2 }, { pattern: 'blotches', color: '#e8682a', size: 6, amount: 3 }, { pattern: 'blotches', color: '#8a2418', size: 7, amount: 3 }] },
     props: [],
   },
-  bloodLake: {
+  lake: {
     height: 0,
     liquid: true,
     ground: { base: '#8a1f30', layers: [...mottled('#801b2b', '#962637'), { pattern: 'waves', color: '#e0607a', size: 8, amount: 1 }] },
     props: [],
   },
-  lavaRiver: {
+  river: {
     height: 1,
     liquid: true,
     ground: { base: '#e0601e', layers: [{ pattern: 'waves', color: '#fff0a8', size: 5, amount: 3 }, { pattern: 'blotches', color: '#ff8f34', size: 5, amount: 3 }, { pattern: 'blotches', color: '#b83a18', size: 6, amount: 2 }] },
     props: [],
   },
-  cinderShore: {
+  beach: {
     height: 2,
     liquid: false,
     ground: { base: '#7a6a70', layers: [...mottled('#6f6065', '#86757c'), { pattern: 'grains', color: '#a39198', size: 1, amount: 1 }] },
     props: [],
   },
-  scorchedDunes: {
+  desert: {
     height: 2,
     liquid: false,
     ground: { base: '#a85a40', layers: [...mottled('#9c5038', '#b4664b'), { pattern: 'waves', color: '#80402e', size: 7, amount: 5 }] },
@@ -283,7 +337,8 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
-  cursedMire: {
+  snow: WASTELAND_TILES.snow,
+  swamp: {
     height: 4,
     liquid: false,
     ground: { base: '#4a3c50', layers: [...mottled('#423548', '#54455a'), { pattern: 'blotches', color: '#6a2f6e', size: 7, amount: 2 }, { pattern: 'dots', color: '#c070d0', size: 7, amount: 1 }] },
@@ -302,7 +357,7 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
-  hellGround: {
+  barren: {
     height: 4,
     liquid: false,
     ground: { base: '#5a3c3c', layers: [...mottled('#503434', '#654646'), { pattern: 'cracks', color: '#ff7a2c', size: 8, amount: 2 }] },
@@ -320,7 +375,7 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
-  abyss: {
+  void: {
     height: 0,
     liquid: false,
     ground: { base: '#2a121e', layers: [{ pattern: 'cracks', color: '#a02838', size: 12, amount: 2 }, { pattern: 'blotches', color: '#401a2a', size: 12, amount: 4 }, { pattern: 'dots', color: '#ff8a3c', size: 10, amount: 1 }] },
@@ -336,57 +391,4 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
-  obsidianWall: standingWall({ top: '#3f2c30', grain: '#1f1419', width: 3, line: '#ff6a2a' }, { rises: 9, face: '#2a1c22', edge: '#6b4a48', teeth: 4 }, { o: '#0f080b', l: '#8a5c56', f: '#4a3236', s: '#2a1c22', y: '#ff8a3a' }, [
-    'o..........o',
-    'oo........oo',
-    'olo......oso',
-    '.oloo..ooso.',
-    '..olfoofso..',
-    '..offffsso..',
-    '..offyysso..',
-    '..offyysso..',
-    '..offffsso..',
-    '..oyffffso..',
-    '..ofyffsso..',
-    '..offyfsso..',
-    '..offffsso..',
-    '..offffyso..',
-    '..offffsso..',
-    '..oooooooo..',
-  ]),
-  obsidianGate: gatehouse('#3f2c30', { o: '#0f080b', l: '#8a5c56', f: '#4a3236', s: '#2a1c22', y: '#ff8a3a', x: '#ff6a2a', k: '#ffb24a', w: '#e8d8c0', m: '#a8321e' }, ['l', 'f'], [
-    'o......o',
-    'oo....oo',
-    'oloo.ooo',
-    '.olooso.',
-    '.offffo.',
-    '.offyfo.',
-    '.offyfo.',
-    '.offffo.',
-    '.oyfffo.',
-    '.ofyffo.',
-    '.offyfo.',
-    '.offffo.',
-    '.ofyffo.',
-    '.oooooo.',
-  ], [
-    'o......................o',
-    'oo.......o....o.......oo',
-    'olo.....oo....oo.....olo',
-    '.oloo..oolo..oloo..oolo.',
-    '..offfooffooooffooffso..',
-    '..offffoowwwwwwoofffso..',
-    '..oyfffowooyyoowofffyo..',
-    '..offyfowoooooowofyfso..',
-    '..offffoowwoowwoofffso..',
-    '..offffofoooooofofffso..',
-    '..offffofowoowofofffso..',
-    '..ofyffoooommooooffyso..',
-    '..offyfofomxxmofofyfso..',
-    '..offyfofoxxxxofofyfso..',
-    '..offffofoxkkxofofffso..',
-    '..offffofoxkkxofofffso..',
-    '..offffofoxkkxofofffso..',
-    '..oooooooxxkkxxooooooo..',
-  ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+} satisfies Style;

@@ -1,16 +1,23 @@
-import type { TileRecipe } from '../tile-recipe.js';
-import { GOTHIC_NATURE_TILES } from './gothic-nature-tiles.js';
+import type { Style } from '../tile-sets.js';
 import { pieceProp } from './piece-pictures.js';
-import { RUBBLE_ROWS, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { BARE_TREE_ROWS, REED_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
 
 const SLATE = { o: '#17151f', r: '#7d7899', q: '#524d6b' };
 const STONE = { w: '#aba4a8', v: '#837c85', d: '#5f5864', k: '#241f2b' };
 const CANDLE = { f: '#ffc65c' };
 
-/** Haunted villages, their chapels and the graves around them. */
+/** Haunted villages with their chapels and graves, and land where the sun seldom shines. */
 export const GOTHIC_TILES = {
-  ...GOTHIC_NATURE_TILES,
-  pumpkinField: {
+  grass: {
+    height: 5,
+    liquid: false,
+    ground: { base: '#6b7a6c', layers: mottled('#617061', '#768577') },
+    props: [
+      drawn('tuft', 6, { d: '#495a4c', l: '#9dae98' }, TUFT_ROWS),
+      pieceProp({ name: 'bare tree', amount: 1, part: 'bare_tree' }),
+    ],
+  },
+  farmland: {
     height: 5,
     liquid: false,
     ground: { base: '#665d50', layers: [...mottled('#5b5346', '#72695b'), { pattern: 'grains', color: '#4d463c', size: 3, amount: 1 }] },
@@ -35,21 +42,58 @@ export const GOTHIC_TILES = {
       ]),
     ],
   },
-  muddyLane: {
-    height: 3,
+  forest: {
+    height: 7,
     liquid: false,
-    ground: { base: '#54443c', layers: [...mottled('#4a3b34', '#5f4e45'), { pattern: 'blotches', color: '#3f3f4c', size: 5, amount: 1 }, { pattern: 'grains', color: '#756256', size: 1, amount: 1 }] },
-    props: [],
-    strip: { width: 3 },
+    ground: { base: '#56656a', layers: [...mottled('#4d5b60', '#607075'), { pattern: 'waves', color: '#7d9096', size: 8, amount: 3 }] },
+    props: [
+      drawn('crooked tree', 8, { o: '#0f0e17', l: '#5d5c7c', m: '#3a3950', d: '#262536', t: '#4d4355' }, [
+        '....oooo.....',
+        '..oolllmoo...',
+        '.ollmllmmmoo.',
+        'ollmmmmmdmmdo',
+        'olmmdmmmmdddo',
+        '.oomddmddddo.',
+        'olmmoooodddoo',
+        '.ooo.otoo.ooo',
+        '.....otto....',
+        '....otto.....',
+        '....oto......',
+        '....otto.....',
+        '...oooooo....',
+      ]),
+      pieceProp({ name: 'twisted tree', amount: 5, part: 'twisted_tree' }),
+    ],
   },
-  mossyRoad: {
+  hills: {
+    height: 6,
+    liquid: false,
+    ground: { base: '#7a6a7c', layers: mottled('#6f6071', '#867688') },
+    props: [rollingHill('#947f98')],
+  },
+  mountain: {
+    height: 8,
+    liquid: false,
+    ground: { base: '#5d5b68', layers: mottled('#54525f', '#686673') },
+    props: [
+      { name: 'peak', amount: 6, width: 17, height: 19, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 17, h: 19, color: '#5c5b6e', top: '#acbad6' }] },
+    ],
+  },
+  road: {
     height: 3,
     liquid: false,
     ground: { base: '#85828a', layers: [...mottled('#7b7880', '#918e96'), { pattern: 'bricks', color: '#78757e', size: 3, amount: 5 }, { pattern: 'blotches', color: '#768073', size: 7, amount: 1 }] },
     props: [],
     strip: { width: 3 },
   },
-  spireTown: {
+  track: {
+    height: 3,
+    liquid: false,
+    ground: { base: '#54443c', layers: [...mottled('#4a3b34', '#5f4e45'), { pattern: 'blotches', color: '#3f3f4c', size: 5, amount: 1 }, { pattern: 'grains', color: '#756256', size: 1, amount: 1 }] },
+    props: [],
+    strip: { width: 3 },
+  },
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -109,7 +153,7 @@ export const GOTHIC_TILES = {
       ]),
     ],
   },
-  cathedral: {
+  structure: {
     height: 4,
     liquid: false,
     ground: { base: '#75687a', layers: [...mottled('#6b5f70', '#807385'), { pattern: 'plates', color: '#4b4152', size: 8, amount: 5 }] },
@@ -142,56 +186,7 @@ export const GOTHIC_TILES = {
       ]),
     ],
   },
-  clockworks: {
-    height: 4,
-    liquid: false,
-    ground: { base: '#75665a', layers: [...mottled('#6c5d51', '#807165'), { pattern: 'blotches', color: '#4b4547', size: 6, amount: 2 }, { pattern: 'grains', color: '#857b76', size: 3, amount: 1 }] },
-    props: [
-      drawn('forge', 4, { ...SLATE, ...STONE, f: '#ffd05a', g: '#ff7a2c', s: '#b9b2ba', t: '#8f8893' }, [
-        '............ss...',
-        '...........sst...',
-        '............t....',
-        '...........oooo..',
-        '...........owdo..',
-        '..oooooooooowdo..',
-        '.orrrrrrqqqowdqo.',
-        'orrrrrrrrqqqqqqqo',
-        'ooooooooooooooooo',
-        '.owwoooovvvvvvdo.',
-        '.owofffgovkkkvdo.',
-        '.owoffggovkkkvdo.',
-        '.owoggggovkkkvdo.',
-        '.ooooooooooooooo.',
-      ]),
-      pieceProp({ name: 'clock tower', amount: 2, part: 'tower' }),
-    ],
-  },
-  abbeyRuins: {
-    height: 5,
-    liquid: false,
-    ground: { base: '#74796f', layers: [...mottled('#6a6f65', '#7f847a'), { pattern: 'blotches', color: '#87828a', size: 6, amount: 3 }, { pattern: 'grains', color: '#a09ba3', size: 3, amount: 1 }] },
-    props: [
-      drawn('broken arches', 5, { o: '#1f1d27', l: '#cdc8cc', m: '#a29ca4', d: '#736d79', k: '#3d3947', g: '#5f7458' }, [
-        '....oo............',
-        '...olmo...oo......',
-        '...olmo..olmo.....',
-        '..ollmmoolmmo.....',
-        '..olkkmdolkko.....',
-        '.olkkkkmlkkko..oo.',
-        '.olkkkkmlkkko.olmo',
-        '.olkokkmlkokkoolmo',
-        '.olkokkmlkokkmolmo',
-        '.olkokkmlkokkmmmdo',
-        '.olkokkmlkokkmokdo',
-        'ollmmmmmmmmmmmmmdo',
-        'oggdddggddddggdddo',
-        'oooooooooooooooooo',
-      ]),
-      pieceProp({ name: 'graves', amount: 2, part: 'graves' }),
-      drawn('fallen stones', 3, { o: '#2b2832', l: '#c9c4c9', m: '#928b96' }, RUBBLE_ROWS),
-    ],
-  },
-  darkWall: standingWall({ top: '#7a7688', grain: '#4a465a', width: 3 }, { rises: 9, face: '#5a566a', edge: '#a29eb2', teeth: 5 }, { o: '#1a1722', r: '#4a4560', d: '#322e44', f: '#7a7688', s: '#4e4a5e', j: '#64607a', y: '#ffcf70' }, [
+  wall: standingWall({ top: '#7a7688', grain: '#4a465a', width: 3 }, { rises: 9, face: '#5a566a', edge: '#a29eb2', teeth: 5 }, { o: '#1a1722', r: '#4a4560', d: '#322e44', f: '#7a7688', s: '#4e4a5e', j: '#64607a', y: '#ffcf70' }, [
     '.....oo.....',
     '.....oo.....',
     '....orro....',
@@ -212,7 +207,7 @@ export const GOTHIC_TILES = {
     '..offffsso..',
     '..oooooooo..',
   ]),
-  darkGate: gatehouse('#7a7688', { o: '#1a1722', r: '#4a4560', d: '#322e44', f: '#7a7688', s: '#4e4a5e', j: '#64607a', y: '#ffcf70', x: '#0c0a12', m: '#8a3a4a' }, ['f', 's'], [
+  gate: gatehouse('#7a7688', { o: '#1a1722', r: '#4a4560', d: '#322e44', f: '#7a7688', s: '#4e4a5e', j: '#64607a', y: '#ffcf70', x: '#0c0a12', m: '#8a3a4a' }, ['f', 's'], [
     '...oo...',
     '...oo...',
     '..orro..',
@@ -251,4 +246,157 @@ export const GOTHIC_TILES = {
     '.offffofoxxxxxxofoffsso.',
     '.ooooooooxxxxxxoooooooo.',
   ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+  industry: {
+    height: 4,
+    liquid: false,
+    ground: { base: '#75665a', layers: [...mottled('#6c5d51', '#807165'), { pattern: 'blotches', color: '#4b4547', size: 6, amount: 2 }, { pattern: 'grains', color: '#857b76', size: 3, amount: 1 }] },
+    props: [
+      drawn('forge', 4, { ...SLATE, ...STONE, f: '#ffd05a', g: '#ff7a2c', s: '#b9b2ba', t: '#8f8893' }, [
+        '............ss...',
+        '...........sst...',
+        '............t....',
+        '...........oooo..',
+        '...........owdo..',
+        '..oooooooooowdo..',
+        '.orrrrrrqqqowdqo.',
+        'orrrrrrrrqqqqqqqo',
+        'ooooooooooooooooo',
+        '.owwoooovvvvvvdo.',
+        '.owofffgovkkkvdo.',
+        '.owoffggovkkkvdo.',
+        '.owoggggovkkkvdo.',
+        '.ooooooooooooooo.',
+      ]),
+      pieceProp({ name: 'clock tower', amount: 2, part: 'tower' }),
+    ],
+  },
+  ruins: {
+    height: 5,
+    liquid: false,
+    ground: { base: '#74796f', layers: [...mottled('#6a6f65', '#7f847a'), { pattern: 'blotches', color: '#87828a', size: 6, amount: 3 }, { pattern: 'grains', color: '#a09ba3', size: 3, amount: 1 }] },
+    props: [
+      drawn('broken arches', 5, { o: '#1f1d27', l: '#cdc8cc', m: '#a29ca4', d: '#736d79', k: '#3d3947', g: '#5f7458' }, [
+        '....oo............',
+        '...olmo...oo......',
+        '...olmo..olmo.....',
+        '..ollmmoolmmo.....',
+        '..olkkmdolkko.....',
+        '.olkkkkmlkkko..oo.',
+        '.olkkkkmlkkko.olmo',
+        '.olkokkmlkokkoolmo',
+        '.olkokkmlkokkmolmo',
+        '.olkokkmlkokkmmmdo',
+        '.olkokkmlkokkmokdo',
+        'ollmmmmmmmmmmmmmdo',
+        'oggdddggddddggdddo',
+        'oooooooooooooooooo',
+      ]),
+      pieceProp({ name: 'graves', amount: 2, part: 'graves' }),
+      drawn('fallen stones', 3, { o: '#2b2832', l: '#c9c4c9', m: '#928b96' }, RUBBLE_ROWS),
+    ],
+  },
+  sea: {
+    height: 0,
+    liquid: true,
+    ground: { base: '#2d3c5e', layers: [...mottled('#293756', '#334368'), { pattern: 'waves', color: '#8fa6d6', size: 6, amount: 2 }] },
+    props: [],
+  },
+  lake: {
+    height: 0,
+    liquid: true,
+    ground: { base: '#394c70', layers: [...mottled('#344668', '#40547a'), { pattern: 'waves', color: '#b3c6ec', size: 8, amount: 1 }] },
+    props: [],
+  },
+  river: {
+    height: 1,
+    liquid: true,
+    ground: { base: '#455a80', layers: [...mottled('#3f5377', '#4e648b'), { pattern: 'waves', color: '#c2d3f2', size: 5, amount: 2 }] },
+    props: [],
+  },
+  beach: {
+    height: 2,
+    liquid: false,
+    ground: { base: '#a59d92', layers: [...mottled('#9a9287', '#b0a89d'), { pattern: 'grains', color: '#c2bbb0', size: 1, amount: 1 }] },
+    props: [],
+  },
+  desert: {
+    height: 2,
+    liquid: false,
+    ground: { base: '#a08f88', layers: [...mottled('#95847d', '#ab9a93'), { pattern: 'waves', color: '#837069', size: 7, amount: 5 }] },
+    props: [
+      pieceProp({ name: 'standing stones', amount: 1, part: 'standing_stones' }),
+      pieceProp({ name: 'rock', amount: 2, part: 'rock' }),
+    ],
+  },
+  snow: {
+    height: 6,
+    liquid: false,
+    ground: { base: '#bcc6d6', layers: [...mottled('#afbaca', '#cad3e1'), { pattern: 'waves', color: '#98a6ba', size: 8, amount: 3 }] },
+    props: [drawn('bare tree', 3, { o: '#191620', l: '#dfe8f5', m: '#5a5266', d: '#3b3446' }, BARE_TREE_ROWS), drawn('rock', 2, { o: '#4c5668', l: '#f4f8ff', m: '#8f9bb0' }, ROCK_ROWS)],
+  },
+  swamp: {
+    height: 4,
+    liquid: false,
+    ground: {
+      base: '#5b6962',
+      layers: [
+        ...mottled('#525f58', '#66746d'),
+        { pattern: 'blotches', color: '#465761', size: 7, amount: 3 },
+      ],
+    },
+    props: [
+      drawn('withered reeds', 6, { d: '#38403a', l: '#b3ab8a', t: '#7a6250' }, REED_ROWS),
+      {
+        name: 'mist',
+        amount: 5,
+        width: 22,
+        height: 6,
+        grows: false,
+        shapes: [
+          { kind: 'line', x: 3, y: 2, w: 10, h: 0, color: '#a3b3b6', glow: true },
+          { kind: 'line', x: 8, y: 3, w: 11, h: 0, color: '#8b9da1', glow: true },
+        ],
+      },
+    ],
+  },
+  barren: {
+    height: 4,
+    liquid: false,
+    ground: { base: '#6b5f5f', layers: [...mottled('#605454', '#776b6b'), { pattern: 'cracks', color: '#4b4043', size: 8, amount: 1 }] },
+    props: [
+      drawn('upright stone', 2, { o: '#221e24', l: '#a09aa4', m: '#77717c', d: '#544e5a' }, [
+        '..ooo..',
+        '.olmmo.',
+        '.olmmdo',
+        'olmmmdo',
+        'olmmldo',
+        'olmmmdo',
+        'olmdmdo',
+        'olmdmdo',
+        'olmmmdo',
+        'oldmmdo',
+        'olmmmdo',
+        'olmmmdo',
+        '.ooooo.',
+      ]),
+      drawn('burnt stump', 3, { o: '#1e181d', l: '#8d7d84', m: '#5f5158', d: '#40353c', w: '#b9a08c' }, [
+        '..ooooo...',
+        '.owwwwwo..',
+        '.olooooo..',
+        '.ollmmdo..',
+        '.olmlmdo..',
+        'oolmmddoo.',
+        'olmmmmddmo',
+        '.ooo.ooooo',
+      ]),
+      drawn('dark rock', 3, { o: '#241e24', l: '#a89ca2', m: '#7b6f77', d: '#554b54' }, [
+        '...oo.....',
+        '..olmoo...',
+        '.ollmmdo..',
+        'ollmmmddo.',
+        'olmmmddddo',
+        '.oooooooo.',
+      ]),
+    ],
+  },
+} satisfies Style;

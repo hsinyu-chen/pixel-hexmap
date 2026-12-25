@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { drawnCentre } from './hex-layout.js';
 import type { TerrainLook } from './hex-map.js';
 import { Land } from './tile-land.js';
-import { TILE_LIBRARY } from './tile-library.js';
+import { tileIn } from './tile-library.js';
 import { usefulParams } from './tile-params.js';
 import { landPainter, piecesOf } from './tile-paint.js';
 import { rgbOf } from './tile-pixels.js';
@@ -173,7 +173,7 @@ describe('a gate', () => {
   });
 
   it('has only its size and its tone to set', () => {
-    expect(usefulParams(TILE_LIBRARY.stoneGate)).toEqual(['size', 'tone']);
+    expect(usefulParams(tileIn({}, 'gate'))).toEqual(['size', 'tone']);
     const heightOf = (size: 'normal' | 'large') => landOf(GATE, null, [], { j: { ...TILES.j, size } }).propsOf(numberOf(7, [3, 2]))[0].prop.height;
     expect(heightOf('large')).toBeGreaterThan(heightOf('normal'));
   });
@@ -182,7 +182,7 @@ describe('a gate', () => {
     const left = { land: 'own', edge: 'straight', layout: 'rows', density: 'dense' } as const;
     const pictureOf = (tile: object) => wholePicture(landOf(GATE, null, [], { j: tile as TileRecipe })).data;
     expect(pictureOf({ ...TILES.j, ...left })).toEqual(pictureOf(TILES.j));
-    expect(usefulParams({ ...TILE_LIBRARY.stoneGate, ...left })).toEqual(['size', 'tone']);
+    expect(usefulParams({ ...tileIn({}, 'gate'), ...left })).toEqual(['size', 'tone']);
   });
 
   const RANDOM = Array.from({ length: 24 }, (_, n) => {

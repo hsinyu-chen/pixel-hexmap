@@ -1,15 +1,24 @@
-import type { TileRecipe } from '../tile-recipe.js';
-import { EASTERN_NATURE_TILES } from './eastern-nature-tiles.js';
+import type { Style } from '../tile-sets.js';
 import { pieceProp } from './piece-pictures.js';
-import { drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { REED_ROWS, ROCK_ROWS, TUFT, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+
+const BAMBOO = { o: '#17331a', l: '#8dbd52', m: '#5b943d', d: '#3b7034', s: '#25502a', c: '#b7c96e', n: '#64823a' };
 
 const ROOF = { o: '#1e232b', r: '#a9b8c2', l: '#7d8e9c', t: '#566673', d: '#414e5a' };
 const WALL = { w: '#f1e8d6', v: '#cfc2a8', p: '#9c3b2c', b: '#5a4030' };
 
 /** The old East: its land, and what people built and planted on it. */
 export const EASTERN_TILES = {
-  ...EASTERN_NATURE_TILES,
-  paddies: {
+  grass: {
+    height: 5,
+    liquid: false,
+    ground: { base: '#77a552', layers: mottled('#6b984b', '#83b15d') },
+    props: [
+      TUFT,
+      pieceProp({ name: 'blossom tree', amount: 2, part: 'blossom_tree' }),
+    ],
+  },
+  farmland: {
     height: 5,
     liquid: false,
     ground: {
@@ -41,14 +50,51 @@ export const EASTERN_TILES = {
       ]),
     ],
   },
-  slabRoad: {
+  forest: {
+    height: 7,
+    liquid: false,
+    ground: { base: '#38692f', layers: [...mottled('#2c5a2d', '#4a8038'), { pattern: 'grains', color: '#5b943d', size: 1, amount: 2 }] },
+    props: [
+      pieceProp({ name: 'bamboo clump', amount: 9, part: 'bamboo' }),
+      drawn('young bamboo', 9, BAMBOO, [
+        '......o......',
+        '.....olo.....',
+        '....olllo....',
+        '...olscsloo..',
+        '...osmcmsomo.',
+        '..ommmnmmmmmo',
+        '.olosscsmcmo.',
+        'olllsmcmmcsso',
+        '.oscmmmmmcmo.',
+        '.omnsmnssnmmo',
+        'ommcmmcmcsoo.',
+        '.oomcmmdcdoo.',
+        '.omomocdddddo',
+        '..oonononodo.',
+        '...ocococoo..',
+        '...ocococo...',
+        '....oocoo....',
+        '......o......',
+      ]),
+    ],
+  },
+  mountain: {
+    height: 8,
+    liquid: false,
+    ground: { base: '#a39a72', layers: mottled('#958c66', '#b0a781') },
+    props: [
+      { name: 'slender peak', amount: 5, width: 15, height: 24, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 15, h: 24, color: '#86b09a', top: '#4f86a2' }] },
+      { name: 'broad peak', amount: 5, width: 22, height: 20, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 22, h: 20, color: '#8fae8c', top: '#5f9a8c' }] },
+    ],
+  },
+  road: {
     height: 3,
     liquid: false,
     ground: { base: '#b4ad9c', layers: [...mottled('#a69f8e', '#c4bdad'), { pattern: 'bricks', color: '#a79f8e', size: 3, amount: 5 }] },
     props: [],
     strip: { width: 3 },
   },
-  tiledRoofs: {
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -86,7 +132,7 @@ export const EASTERN_TILES = {
       ]),
     ],
   },
-  greatPalace: {
+  structure: {
     height: 4,
     liquid: false,
     ground: {
@@ -125,61 +171,7 @@ export const EASTERN_TILES = {
       ]),
     ],
   },
-  kilns: {
-    height: 4,
-    liquid: false,
-    ground: { base: '#a0755a', layers: [...mottled('#93694f', '#ad8267'), { pattern: 'blotches', color: '#7c6458', size: 6, amount: 2 }, { pattern: 'grains', color: '#c59c80', size: 3, amount: 1 }] },
-    props: [
-      drawn('kiln', 6, { o: '#33201a', l: '#d79b72', m: '#b87550', d: '#8d5238', k: '#1c100d', f: '#ffc04a', g: '#ff7d28', s: '#d8d2ca', t: '#b2aba4' }, [
-        '..........ss...',
-        '.........sst...',
-        '..........t....',
-        '.........ooo...',
-        '.........omo...',
-        '...oooooomdo...',
-        '..ollllmmmddo..',
-        '.olllmmmmmmddo.',
-        'olllmoooommmddo',
-        'ollmokffkommddo',
-        'olmmokffkommddo',
-        'olmmokggkomdddo',
-        'ooooooooooooooo',
-      ]),
-      drawn('wood stack', 4, { o: '#2e1c12', e: '#e0b67e', d: '#a87443' }, [
-        '....ooo.....',
-        '...oeedo....',
-        '..ooedooo...',
-        '.oeedoeedo..',
-        'ooedooedooo.',
-        'oeedoeedoeed',
-        'oedooedooedo',
-        '.oo..oo..oo.',
-      ]),
-    ],
-  },
-  shrineRuins: {
-    height: 5,
-    liquid: false,
-    ground: { base: '#6f8258', layers: [...mottled('#63764e', '#7b8f63'), { pattern: 'blotches', color: '#8a8b78', size: 6, amount: 3 }, { pattern: 'grains', color: '#9fa08c', size: 3, amount: 1 }] },
-    props: [
-      drawn('broken shrine', 4, { ...ROOF, w: '#dccfb2', v: '#b3a688', p: '#a8462f', k: '#2a201d', s: '#c4c3b2', m: '#96968a', g: '#86a852' }, [
-        '....ooooo........',
-        '...orrrllo.......',
-        'o.orlltlto..o....',
-        'oorlltltdo.opo.o.',
-        'olgltltdo..opoopo',
-        '.ooooooooppppoopo',
-        '..opwwvo.okkkkopo',
-        '..opwwvo...kk.opo',
-        '..opgwvo..oto.opo',
-        '.ooggvvo.oltdoopo',
-        'osssssmmmmmmmmmmo',
-        'ooooooooooooooooo',
-      ]),
-      pieceProp({ name: 'stone lantern', amount: 3, part: 'lantern' }),
-    ],
-  },
-  tiledWall: standingWall({ top: '#b9ab8c', grain: '#a8997a', width: 4 }, { rises: 8, face: '#cbbd9d', edge: '#5d6d7e', teeth: 0 }, { o: '#2b2421', r: '#6b7f92', d: '#46566a', w: '#a84436', k: '#f0dca0', f: '#cbbd9d', s: '#94866a', j: '#a8997a' }, [
+  wall: standingWall({ top: '#b9ab8c', grain: '#a8997a', width: 4 }, { rises: 8, face: '#cbbd9d', edge: '#5d6d7e', teeth: 0 }, { o: '#2b2421', r: '#6b7f92', d: '#46566a', w: '#a84436', k: '#f0dca0', f: '#cbbd9d', s: '#94866a', j: '#a8997a' }, [
     '......oo......',
     'o....orro....o',
     'oo.oorrrroo.oo',
@@ -199,7 +191,7 @@ export const EASTERN_TILES = {
     '..offffffsso..',
     '..oooooooooo..',
   ]),
-  tiledGate: gatehouse('#b9ab8c', { o: '#2b2421', r: '#6b7f92', d: '#46566a', w: '#a84436', k: '#f0dca0', f: '#cbbd9d', j: '#b3a585', x: '#17110d', s: '#b3a585' }, ['r', 'd'], [
+  gate: gatehouse('#b9ab8c', { o: '#2b2421', r: '#6b7f92', d: '#46566a', w: '#a84436', k: '#f0dca0', f: '#cbbd9d', j: '#b3a585', x: '#17110d', s: '#b3a585' }, ['r', 'd'], [
     '....oo....',
     'o..orro..o',
     'ooorrrdooo',
@@ -237,4 +229,105 @@ export const EASTERN_TILES = {
     '...offfofxxxxxxfofffo...',
     '...oooooooooooooooooo...',
   ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+  industry: {
+    height: 4,
+    liquid: false,
+    ground: { base: '#a0755a', layers: [...mottled('#93694f', '#ad8267'), { pattern: 'blotches', color: '#7c6458', size: 6, amount: 2 }, { pattern: 'grains', color: '#c59c80', size: 3, amount: 1 }] },
+    props: [
+      drawn('kiln', 6, { o: '#33201a', l: '#d79b72', m: '#b87550', d: '#8d5238', k: '#1c100d', f: '#ffc04a', g: '#ff7d28', s: '#d8d2ca', t: '#b2aba4' }, [
+        '..........ss...',
+        '.........sst...',
+        '..........t....',
+        '.........ooo...',
+        '.........omo...',
+        '...oooooomdo...',
+        '..ollllmmmddo..',
+        '.olllmmmmmmddo.',
+        'olllmoooommmddo',
+        'ollmokffkommddo',
+        'olmmokffkommddo',
+        'olmmokggkomdddo',
+        'ooooooooooooooo',
+      ]),
+      drawn('wood stack', 4, { o: '#2e1c12', e: '#e0b67e', d: '#a87443' }, [
+        '....ooo.....',
+        '...oeedo....',
+        '..ooedooo...',
+        '.oeedoeedo..',
+        'ooedooedooo.',
+        'oeedoeedoeed',
+        'oedooedooedo',
+        '.oo..oo..oo.',
+      ]),
+    ],
+  },
+  ruins: {
+    height: 5,
+    liquid: false,
+    ground: { base: '#6f8258', layers: [...mottled('#63764e', '#7b8f63'), { pattern: 'blotches', color: '#8a8b78', size: 6, amount: 3 }, { pattern: 'grains', color: '#9fa08c', size: 3, amount: 1 }] },
+    props: [
+      drawn('broken shrine', 4, { ...ROOF, w: '#dccfb2', v: '#b3a688', p: '#a8462f', k: '#2a201d', s: '#c4c3b2', m: '#96968a', g: '#86a852' }, [
+        '....ooooo........',
+        '...orrrllo.......',
+        'o.orlltlto..o....',
+        'oorlltltdo.opo.o.',
+        'olgltltdo..opoopo',
+        '.ooooooooppppoopo',
+        '..opwwvo.okkkkopo',
+        '..opwwvo...kk.opo',
+        '..opgwvo..oto.opo',
+        '.ooggvvo.oltdoopo',
+        'osssssmmmmmmmmmmo',
+        'ooooooooooooooooo',
+      ]),
+      pieceProp({ name: 'stone lantern', amount: 3, part: 'lantern' }),
+    ],
+  },
+  desert: {
+    height: 2,
+    liquid: false,
+    ground: { base: '#d3a866', layers: [...mottled('#c99c5a', '#ddb575'), { pattern: 'waves', color: '#b98c4d', size: 7, amount: 5 }] },
+    props: [
+      drawn('golden poplar', 2, { o: '#6b3f16', l: '#ffdf6e', m: '#eda92f', d: '#b9741e', t: '#5a3a22' }, [
+        '..oo...',
+        '.olmo..',
+        '.ollmo.',
+        'ollmmo.',
+        'olmmdmo',
+        'ommlmdo',
+        '.omtmdo',
+        'olmtddo',
+        '.oddto.',
+        '..oto..',
+        '...t...',
+        '..tt...',
+      ]),
+      drawn('rock', 2, { o: '#6b4c2a', l: '#e0bf8a', m: '#b48c56' }, ROCK_ROWS),
+    ],
+  },
+  swamp: {
+    height: 3,
+    liquid: false,
+    ground: {
+      base: '#4f7f78',
+      layers: [
+        ...mottled('#477570', '#5a8b82'),
+        { pattern: 'blotches', color: '#6b8a4a', size: 7, amount: 2 },
+        { pattern: 'waves', color: '#86b3a4', size: 7, amount: 1 },
+      ],
+    },
+    props: [
+      pieceProp({ name: 'lotus leaves', amount: 7, part: 'lotus' }),
+      drawn('lotus flower', 4, { o: '#8a3b5a', l: '#ffe3ea', m: '#f2a0b8', g: '#3f7a3c' }, [
+        '...o...',
+        '.oolo..',
+        'olmlmo.',
+        '.omlmmo',
+        '..ooo..',
+        '...g...',
+        '..gg...',
+      ]),
+      drawn('rushes', 4, { d: '#3a5a36', l: '#a9b463', t: '#8a5a32' }, REED_ROWS),
+    ],
+  },
+} satisfies Style;

@@ -1,4 +1,4 @@
-import type { WrittenRecipe } from './tile-recipe.js';
+import type { TileRecipe, WrittenRecipe } from './tile-recipe.js';
 import { isRecord } from './tile-values.js';
 
 /** The kinds of terrain there is a look for, in the order they are offered. */
@@ -38,6 +38,9 @@ export function isTileSetId(value: unknown): value is TileSetId {
 
 /** What is said of a value that names no style. */
 export const UNKNOWN_TILE_SET = `No style has this name; there are ${TILE_SET_IDS.join(', ')}.`;
+
+/** What a built-in style draws each kind of terrain with; one it leaves out is drawn as in {@link DEFAULT_TILE_SET}. */
+export type Style = Readonly<Partial<Record<RegionTileId, TileRecipe>>>;
 
 /** A style of one's own: a recipe for each kind of terrain. One it leaves out is drawn as in {@link DEFAULT_TILE_SET}. */
 export type OwnTileSet = Readonly<Partial<Record<BuiltinTileId, WrittenRecipe>>>;

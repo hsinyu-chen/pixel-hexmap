@@ -1,5 +1,5 @@
-import { pieceProp } from './piece-pictures.js';
 import { MEDIEVAL_VILLAGE } from './medieval-village.js';
+import { pieceProp } from './piece-pictures.js';
 import { BOULDER_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, mottled } from './tile-parts.js';
 import { gabledHouse, roundTree, type Village } from './village-parts.js';
 import { BUTTE, TIMBER, WESTERN_TILES } from './western-tiles.js';
@@ -12,7 +12,7 @@ const GRAVE_BOARD = { o: '#33261c', l: '#d8c4a2', m: '#ab9272', d: '#776149', g:
 /** The one street of a town out west, the homesteads around it and the open range beyond. */
 export const WESTERN_VILLAGE = {
   grass: {
-    ...WESTERN_TILES.goldenPrairie,
+    ...WESTERN_TILES.grass,
     props: [
       drawn('tuft', 8, { d: '#8b7634', l: '#ecdc94' }, TUFT_ROWS),
       drawn('sagebrush', 3, { o: '#454e3a', l: '#c4cfae', m: '#93a484', d: '#6b7d62', t: '#6b5138' }, [
@@ -51,7 +51,7 @@ export const WESTERN_VILLAGE = {
   },
   garden: MEDIEVAL_VILLAGE.garden,
   forest: {
-    ...WESTERN_TILES.cottonwoods,
+    ...WESTERN_TILES.forest,
     props: [
       drawn('cottonwood', 5, COTTONWOOD, roundTree(20, 17, 6)),
       drawn('juniper', 4, JUNIPER, roundTree(13, 15, 3)),
@@ -59,7 +59,7 @@ export const WESTERN_VILLAGE = {
     ],
   },
   mountain: {
-    ...WESTERN_TILES.redButtes,
+    ...WESTERN_TILES.mountain,
     props: [
       drawn('ledges', 5, BUTTE, [
         '.......ooooooo......',
@@ -79,7 +79,7 @@ export const WESTERN_VILLAGE = {
       drawn('stones', 4, RED_ROCK, ROCK_ROWS),
     ],
   },
-  road: { ...WESTERN_TILES.wagonRoad, strip: { width: 4 } },
+  road: { ...WESTERN_TILES.road, strip: { width: 4 } },
   square: {
     height: 7,
     liquid: false,
@@ -133,7 +133,7 @@ export const WESTERN_VILLAGE = {
     ],
   },
   town: {
-    ...WESTERN_TILES.frontierTown,
+    ...WESTERN_TILES.town,
     layout: 'each',
     props: [
       drawn('saloon', 3, { o: '#2e1d13', W: '#f0cf98', w: '#d8aa6e', s: '#9a6b40', r: '#b23c2c', c: '#ffe9b8', a: '#a3683c', b: '#73472a', g: '#8cc0cc', k: '#2a1810', p: '#d2a066', d: '#8c4a2c' }, [
@@ -179,7 +179,7 @@ export const WESTERN_VILLAGE = {
     ],
   },
   structure: {
-    ...WESTERN_TILES.cavalryFort,
+    ...WESTERN_TILES.structure,
     layout: 'each',
     props: [
       drawn('grand hotel', 4, { o: '#2a1a12', W: '#f7ecd4', w: '#dccaa6', s: '#a8926c', r: '#a8322c', y: '#ffd86a', g: '#8cc0cc', p: '#c98f57', b: '#6f4727', d: '#8c4a2c', k: '#2a1810' }, [
@@ -216,7 +216,7 @@ export const WESTERN_VILLAGE = {
     strip: { width: 1, wall: { rises: 5, face: '#a37d55', edge: '#e4cba2', teeth: 5 } },
   },
   graveyard: {
-    ...WESTERN_TILES.goldenPrairie,
+    ...WESTERN_TILES.grass,
     land: 'around',
     layout: 'rows',
     props: [
@@ -225,7 +225,7 @@ export const WESTERN_VILLAGE = {
     ],
   },
   industry: {
-    ...WESTERN_TILES.miningCamp,
+    ...WESTERN_TILES.industry,
     layout: 'each',
     props: [
       drawn('stamp mill', 4, { o: '#2a1a12', l: '#b9b4ac', m: '#85807a', W: '#cf9a60', w: '#a8733f', s: '#704828', y: '#ffd86a', k: '#3a3433', g: '#ffb83c' }, [
@@ -247,11 +247,11 @@ export const WESTERN_VILLAGE = {
         '.oWwWwWoggggowWwWwsso.',
         'oooooooooooooooooooooo',
       ]),
-      ...WESTERN_TILES.miningCamp.props.slice(0, 2),
+      ...WESTERN_TILES.industry.props.slice(0, 2),
     ],
   },
   ruins: {
-    ...WESTERN_TILES.ghostTown,
+    ...WESTERN_TILES.ruins,
     layout: 'each',
     props: [
       drawn('empty saloon', 4, { o: '#2b241f', W: '#ece2cc', w: '#c6b69c', s: '#80705c', k: '#33251d', p: '#a08c70', r: '#b0523c' }, [
@@ -290,11 +290,11 @@ export const WESTERN_VILLAGE = {
         '.bbbbooooooobbb.',
         'oooooooooooooooo',
       ]),
-      WESTERN_TILES.ghostTown.props[1],
+      WESTERN_TILES.ruins.props[1],
     ],
   },
   desert: {
-    ...WESTERN_TILES.saguaroDesert,
+    ...WESTERN_TILES.desert,
     props: [
       drawn('saguaro', 3, { o: '#1d3a28', l: '#9ac774', m: '#5b9450', d: '#3a6a3e' }, [
         '.....ooooo......',
@@ -339,7 +339,7 @@ export const WESTERN_VILLAGE = {
   },
   snow: MEDIEVAL_VILLAGE.snow,
   swamp: {
-    ...WESTERN_TILES.bayou,
+    ...WESTERN_TILES.swamp,
     props: [
       drawn('cypress', 4, { o: '#1f261a', l: '#a4b674', m: '#708852', d: '#4b603a', g: '#c4ccae', t: '#b09a80', u: '#786250' }, [
         '.......ooooo........',
@@ -374,7 +374,7 @@ export const WESTERN_VILLAGE = {
         '...oodoooooooddoooooo..',
         '....ooo.....ooo........',
       ]),
-      ...WESTERN_TILES.bayou.props.slice(2),
+      ...WESTERN_TILES.swamp.props.slice(2),
     ],
   },
 } as const satisfies Village;

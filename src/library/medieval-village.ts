@@ -1,5 +1,4 @@
 import { MEDIEVAL_TILES } from './medieval-tiles.js';
-import { NATURE_TILES } from './nature-tiles.js';
 import { BOULDER_ROWS, ROCK_ROWS, drawn, mottled } from './tile-parts.js';
 import { gabledHouse, roundTree, tieredFir, type Village } from './village-parts.js';
 
@@ -51,7 +50,7 @@ export const MEDIEVAL_VILLAGE = {
     ],
   },
   forest: {
-    ...NATURE_TILES.forest,
+    ...MEDIEVAL_TILES.forest,
     ground: { base: '#4c8a3c', layers: mottled('#427c35', '#589746') },
     props: [
       drawn('tree', 5, LEAVES, roundTree(20, 18, 5)),
@@ -60,7 +59,7 @@ export const MEDIEVAL_VILLAGE = {
     ],
   },
   mountain: {
-    ...NATURE_TILES.mountain,
+    ...MEDIEVAL_TILES.mountain,
     ground: { base: '#7c766f', layers: [...mottled('#716b64', '#878179'), { pattern: 'cracks', color: '#59534d', size: 9, amount: 2 }] },
     props: [
       drawn('crag', 5, STONE, [
@@ -81,7 +80,7 @@ export const MEDIEVAL_VILLAGE = {
       drawn('stones', 5, STONE, ROCK_ROWS),
     ],
   },
-  road: { ...MEDIEVAL_TILES.cobbledRoad, strip: { width: 4 } },
+  road: { ...MEDIEVAL_TILES.road, strip: { width: 4 } },
   square: {
     height: 7,
     liquid: false,
@@ -121,7 +120,7 @@ export const MEDIEVAL_VILLAGE = {
       drawn('slated house', 2, SLATED, gabledHouse({ width: 20, roof: 9, wall: 6, chimney: true })),
     ],
   },
-  structure: { ...MEDIEVAL_TILES.castle, layout: 'each' },
+  structure: { ...MEDIEVAL_TILES.structure, layout: 'each' },
   fence: {
     height: 6,
     liquid: false,
@@ -141,7 +140,7 @@ export const MEDIEVAL_VILLAGE = {
     ],
   },
   industry: {
-    ...MEDIEVAL_TILES.mineWorks,
+    ...MEDIEVAL_TILES.industry,
     layout: 'each',
     props: [
       drawn('smithy', 4, { ...WALLS, h: '#8d8a86', l: '#716e6b', m: '#5b5856', d: '#454341', w: '#b59a78', v: '#94795b', k: '#ff9a3c' }, gabledHouse({ width: 20, roof: 8, wall: 7, chimney: true })),
@@ -161,7 +160,7 @@ export const MEDIEVAL_VILLAGE = {
     ],
   },
   ruins: {
-    ...MEDIEVAL_TILES.castleRuins,
+    ...MEDIEVAL_TILES.ruins,
     layout: 'each',
     props: [
       drawn('house without a roof', 4, { ...STONE, k: '#3b3733', g: '#6f8a4a' }, [
@@ -190,7 +189,7 @@ export const MEDIEVAL_VILLAGE = {
     ],
   },
   snow: {
-    ...NATURE_TILES.snow,
+    ...MEDIEVAL_TILES.snow,
     props: [
       drawn('snowy fir', 4, SNOWY, tieredFir(15, 22, 4)),
       drawn('small fir', 3, SNOWY, tieredFir(11, 15, 3)),
@@ -198,7 +197,7 @@ export const MEDIEVAL_VILLAGE = {
     ],
   },
   swamp: {
-    ...NATURE_TILES.swamp,
+    ...MEDIEVAL_TILES.swamp,
     props: [
       drawn('bulrushes', 7, { b: '#7a4a26', d: '#4d5e2c', m: '#7d9142', l: '#a9bb5e' }, [
         '..b....b...',

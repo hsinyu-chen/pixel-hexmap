@@ -1,4 +1,5 @@
-import type { TileRecipe } from '../tile-recipe.js';
+import type { Style } from '../tile-sets.js';
+import { SPACE_TILES } from './space-tiles.js';
 import { CRATER_ROWS, ROCK_ROWS, SCRAP_ROWS, SMALL_CRATER_ROWS, SOLAR_FIELD_ROWS, TANK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
 
 const PANEL = { o: '#22262e', l: '#f2f0ea', m: '#cfccc4', d: '#97948e' };
@@ -8,7 +9,7 @@ const MOON_CRATER = { o: '#55534f', l: '#cfccc6', m: '#a7a49e', d: '#6c6a66', k:
 
 /** Settlements on worlds without air: dust, rock, and what people brought with them. */
 export const COLONY_TILES = {
-  mossField: {
+  grass: {
     height: 5,
     liquid: false,
     ground: { base: '#8f8f66', layers: [...mottled('#84845c', '#9b9b72'), { pattern: 'blotches', color: '#a8815f', size: 8, amount: 2 }] },
@@ -27,7 +28,7 @@ export const COLONY_TILES = {
       ]),
     ],
   },
-  hydroponics: {
+  farmland: {
     height: 5,
     liquid: false,
     layout: 'rows',
@@ -43,7 +44,7 @@ export const COLONY_TILES = {
       ]),
     ],
   },
-  domedTrees: {
+  forest: {
     height: 7,
     liquid: false,
     ground: { base: '#7d7a68', layers: mottled('#737060', '#888573') },
@@ -63,27 +64,28 @@ export const COLONY_TILES = {
       ]),
     ],
   },
-  dustHills: {
+  hills: {
     height: 6,
     liquid: false,
     ground: { base: '#a98a70', layers: mottled('#9d7f66', '#b5967b') },
     props: [rollingHill('#c0a084')],
   },
-  roverTrack: {
-    height: 3,
-    liquid: false,
-    ground: { base: '#c9a586', layers: [...mottled('#bd997b', '#d5b192'), { pattern: 'grains', color: '#a98567', size: 5, amount: 1 }] },
-    props: [],
-    strip: { width: 3 },
-  },
-  landingStrip: {
+  mountain: SPACE_TILES.mountain,
+  road: {
     height: 3,
     liquid: false,
     ground: { base: '#a9a8a4', layers: [...mottled('#9f9e9a', '#b4b3af'), { pattern: 'plates', color: '#969590', size: 4, amount: 5 }] },
     props: [],
     strip: { width: 3, line: MARK.y },
   },
-  colonyModules: {
+  track: {
+    height: 3,
+    liquid: false,
+    ground: { base: '#c9a586', layers: [...mottled('#bd997b', '#d5b192'), { pattern: 'grains', color: '#a98567', size: 5, amount: 1 }] },
+    props: [],
+    strip: { width: 3 },
+  },
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -122,7 +124,7 @@ export const COLONY_TILES = {
       drawn('solar field', 1, { o: '#1c2234', l: '#6f9cec', b: '#3a5aa8', d: '#283c70' }, SOLAR_FIELD_ROWS),
     ],
   },
-  sealedBase: {
+  structure: {
     height: 4,
     liquid: false,
     ground: { base: '#d0cdc4', layers: [...mottled('#c7c4bb', '#dad7ce'), { pattern: 'plates', color: '#a19e95', size: 10, amount: 5 }] },
@@ -149,7 +151,57 @@ export const COLONY_TILES = {
       ]),
     ],
   },
-  iceWorks: {
+  wall: standingWall({ top: '#d5d0c8', grain: '#8b857d', width: 3, line: '#f08a3c' }, { rises: 9, face: '#a39d94', edge: '#ffffff', teeth: 3 }, { o: '#2a2f3a', w: '#f3f1ec', d: '#b5b1aa', g: '#8fd4ea', h: '#4f9ab8', r: '#f08a3c', y: '#ff5a4a' }, [
+    '.....yy.....',
+    '.....oo.....',
+    '...oooooo...',
+    '..owwwwddo..',
+    '.ogggggggho.',
+    '.ogggggggho.',
+    '.oooooooooo.',
+    '..owwwwddo..',
+    '..owwwwddo..',
+    '..orrrrrro..',
+    '..owwwwddo..',
+    '..owwwwddo..',
+    '..owwwwddo..',
+    '..oooooooo..',
+  ]),
+  gate: gatehouse('#d5d0c8', { o: '#2a2f3a', f: '#f3f1ec', s: '#b5b1aa', g: '#8fd4ea', h: '#4f9ab8', r: '#f08a3c', d: '#c8682a', y: '#ff5a4a', x: '#141821', m: '#5d636e', l: '#ffffff' }, ['r', 'f'], [
+    '...yy...',
+    '...oo...',
+    '.oooooo.',
+    'offfffso',
+    'oggggggo',
+    'oghhhhho',
+    'oooooooo',
+    'offfffso',
+    'offfffso',
+    'orrrrddo',
+    'orrrrddo',
+    'offfffso',
+    'offfffso',
+    'oooooooo',
+  ], [
+    '...yy..............yy...',
+    '...oo..............oo...',
+    '..oooo..oooooooo..oooo..',
+    '.offffoolrrrrrrlooffsso.',
+    'oggggfoffffffffffofggggo',
+    'ogggghoorrrrrrrroohggggo',
+    'oooooooooooooooooooooooo',
+    '.offffoffffffffffoffsso.',
+    '.offffooooooooooooffsso.',
+    '.orrrrofmmmmmmmmfoddddo.',
+    '.orrrrofxxxxxxxxfoddddo.',
+    '.offffofmmmmmmmmfoffsso.',
+    '.offffofxxxxxxxxfoffsso.',
+    '.offffofxxxxxxxxfoffsso.',
+    '.offffofxxxxxxxxfoffsso.',
+    '.offffofxxxxxxxxfoffsso.',
+    '.ooooooooxxxxxxoooooooo.',
+  ]),
+  industry: {
     height: 4,
     liquid: false,
     ground: { base: '#7f8188', layers: [...mottled('#76787f', '#8a8c93'), { pattern: 'blotches', color: '#6d5d53', size: 6, amount: 2 }, { pattern: 'grains', color: '#a89688', size: 3, amount: 1 }] },
@@ -196,7 +248,7 @@ export const COLONY_TILES = {
       ]),
     ],
   },
-  breachedModules: {
+  ruins: {
     height: 5,
     liquid: false,
     ground: { base: '#8c7364', layers: [...mottled('#81685a', '#987f70'), { pattern: 'blotches', color: '#6a5449', size: 7, amount: 2 }, { pattern: 'grains', color: '#a99080', size: 3, amount: 1 }] },
@@ -225,31 +277,38 @@ export const COLONY_TILES = {
       drawn('scrap', 3, { o: '#2a2624', l: '#d8d4ca', m: '#a9a59c', d: '#76736c' }, SCRAP_ROWS),
     ],
   },
-  brineSea: {
+  sea: {
     height: 0,
     liquid: true,
     ground: { base: '#5a5a72', layers: [...mottled('#535369', '#65657e'), { pattern: 'waves', color: '#a8a4c0', size: 6, amount: 2 }] },
     props: [],
   },
-  brineLake: {
+  lake: {
     height: 0,
     liquid: true,
     ground: { base: '#6d6f8c', layers: [...mottled('#656783', '#787a98'), { pattern: 'waves', color: '#bcbcd8', size: 8, amount: 1 }] },
     props: [],
   },
-  meltRiver: {
+  river: {
     height: 1,
     liquid: true,
     ground: { base: '#7f8fae', layers: [...mottled('#7686a4', '#8c9bba'), { pattern: 'waves', color: '#d4deee', size: 5, amount: 2 }] },
     props: [],
   },
-  saltShore: {
+  beach: {
     height: 2,
     liquid: false,
     ground: { base: '#cfc2b4', layers: [...mottled('#c3b6a8', '#dbcfc2'), { pattern: 'grains', color: '#f0e8de', size: 2, amount: 2 }] },
     props: [],
   },
-  algaePools: {
+  desert: {
+    height: 2,
+    liquid: false,
+    ground: { base: '#c67f56', layers: [...mottled('#ba734b', '#d28d64'), { pattern: 'waves', color: '#a86440', size: 7, amount: 5 }] },
+    props: [drawn('rock', 3, { o: '#5c301e', l: '#e6b08c', m: '#a8623f' }, ROCK_ROWS)],
+  },
+  snow: SPACE_TILES.snow,
+  swamp: {
     height: 4,
     liquid: false,
     ground: { base: '#84705c', layers: [...mottled('#796653', '#8f7b66'), { pattern: 'blotches', color: '#6f8f5a', size: 6, amount: 2 }, { pattern: 'dots', color: '#a8c46a', size: 5, amount: 1 }] },
@@ -267,13 +326,7 @@ export const COLONY_TILES = {
       ]),
     ],
   },
-  redDunes: {
-    height: 2,
-    liquid: false,
-    ground: { base: '#c67f56', layers: [...mottled('#ba734b', '#d28d64'), { pattern: 'waves', color: '#a86440', size: 7, amount: 5 }] },
-    props: [drawn('rock', 3, { o: '#5c301e', l: '#e6b08c', m: '#a8623f' }, ROCK_ROWS)],
-  },
-  moonField: {
+  barren: {
     height: 4,
     liquid: false,
     ground: { base: '#989590', layers: [...mottled('#8c8984', '#a4a19c'), { pattern: 'grains', color: '#7c7974', size: 3, amount: 1 }] },
@@ -283,54 +336,5 @@ export const COLONY_TILES = {
       drawn('rock', 3, { o: '#4a4845', l: '#dcd9d3', m: '#8e8b86' }, ROCK_ROWS),
     ],
   },
-  colonyBarrier: standingWall({ top: '#d5d0c8', grain: '#8b857d', width: 3, line: '#f08a3c' }, { rises: 9, face: '#a39d94', edge: '#ffffff', teeth: 3 }, { o: '#2a2f3a', w: '#f3f1ec', d: '#b5b1aa', g: '#8fd4ea', h: '#4f9ab8', r: '#f08a3c', y: '#ff5a4a' }, [
-    '.....yy.....',
-    '.....oo.....',
-    '...oooooo...',
-    '..owwwwddo..',
-    '.ogggggggho.',
-    '.ogggggggho.',
-    '.oooooooooo.',
-    '..owwwwddo..',
-    '..owwwwddo..',
-    '..orrrrrro..',
-    '..owwwwddo..',
-    '..owwwwddo..',
-    '..owwwwddo..',
-    '..oooooooo..',
-  ]),
-  colonyGate: gatehouse('#d5d0c8', { o: '#2a2f3a', f: '#f3f1ec', s: '#b5b1aa', g: '#8fd4ea', h: '#4f9ab8', r: '#f08a3c', d: '#c8682a', y: '#ff5a4a', x: '#141821', m: '#5d636e', l: '#ffffff' }, ['r', 'f'], [
-    '...yy...',
-    '...oo...',
-    '.oooooo.',
-    'offfffso',
-    'oggggggo',
-    'oghhhhho',
-    'oooooooo',
-    'offfffso',
-    'offfffso',
-    'orrrrddo',
-    'orrrrddo',
-    'offfffso',
-    'offfffso',
-    'oooooooo',
-  ], [
-    '...yy..............yy...',
-    '...oo..............oo...',
-    '..oooo..oooooooo..oooo..',
-    '.offffoolrrrrrrlooffsso.',
-    'oggggfoffffffffffofggggo',
-    'ogggghoorrrrrrrroohggggo',
-    'oooooooooooooooooooooooo',
-    '.offffoffffffffffoffsso.',
-    '.offffooooooooooooffsso.',
-    '.orrrrofmmmmmmmmfoddddo.',
-    '.orrrrofxxxxxxxxfoddddo.',
-    '.offffofmmmmmmmmfoffsso.',
-    '.offffofxxxxxxxxfoffsso.',
-    '.offffofxxxxxxxxfoffsso.',
-    '.offffofxxxxxxxxfoffsso.',
-    '.offffofxxxxxxxxfoffsso.',
-    '.ooooooooxxxxxxoooooooo.',
-  ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+  void: SPACE_TILES.void,
+} satisfies Style;

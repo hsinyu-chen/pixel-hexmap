@@ -1,4 +1,6 @@
-import type { TileRecipe } from '../tile-recipe.js';
+import type { Style } from '../tile-sets.js';
+import { EASTERN_TILES } from './eastern-tiles.js';
+import { SPACE_TILES } from './space-tiles.js';
 import { RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
 
 const PALACE = { o: '#20343c', y: '#ffd76a', r: '#5fc4b8', q: '#2f8a88', w: '#ffffff', v: '#cfdfe4', d: '#9fb6c0' };
@@ -7,7 +9,7 @@ const JADE = { o: '#2a4a48', l: '#f4fffa', m: '#b8dccf', d: '#7fb0a4' };
 
 /** Peaks among the clouds where the immortals live, and what their old wars left. */
 export const XIANXIA_TILES = {
-  spiritMeadow: {
+  grass: {
     height: 5,
     liquid: false,
     ground: { base: '#8cc09a', layers: mottled('#81b590', '#98caa6') },
@@ -24,7 +26,7 @@ export const XIANXIA_TILES = {
       ]),
     ],
   },
-  herbGarden: {
+  farmland: {
     height: 5,
     liquid: false,
     ground: { base: '#8d7f5c', layers: [...mottled('#827453', '#998b67'), { pattern: 'grains', color: '#6e6145', size: 3, amount: 1 }] },
@@ -42,7 +44,7 @@ export const XIANXIA_TILES = {
       ]),
     ],
   },
-  cloudPines: {
+  forest: {
     height: 7,
     liquid: false,
     ground: { base: '#418060', layers: mottled('#387757', '#4c8b6b') },
@@ -77,13 +79,13 @@ export const XIANXIA_TILES = {
       ]),
     ],
   },
-  cloudHills: {
+  hills: {
     height: 6,
     liquid: false,
     ground: { base: '#a3cfae', layers: [...mottled('#98c4a3', '#afdab9'), { pattern: 'waves', color: '#e6f7f2', size: 9, amount: 3 }] },
     props: [rollingHill('#bfe6c8')],
   },
-  immortalPeaks: {
+  mountain: {
     height: 8,
     liquid: false,
     ground: { base: '#a9c4c6', layers: [...mottled('#9db9bc', '#b6d0d1'), { pattern: 'waves', color: '#eef8fa', size: 9, amount: 4 }] },
@@ -91,14 +93,14 @@ export const XIANXIA_TILES = {
       { name: 'peak', amount: 6, width: 13, height: 22, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 13, h: 22, color: '#5f9ea6', top: '#f7ffff' }] },
     ],
   },
-  jadeWay: {
+  road: {
     height: 3,
     liquid: false,
     ground: { base: '#dfe9e2', layers: [...mottled('#d3dfd8', '#ebf3ed'), { pattern: 'bricks', color: '#c1d5cb', size: 3, amount: 5 }] },
     props: [],
     strip: { width: 3 },
   },
-  cloudPalaces: {
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -151,7 +153,7 @@ export const XIANXIA_TILES = {
       ]),
     ],
   },
-  skyPalace: {
+  structure: {
     height: 4,
     liquid: false,
     ground: { base: '#d3ded6', layers: [...mottled('#c9d5cc', '#dee8e0'), { pattern: 'plates', color: '#9fbcae', size: 10, amount: 5 }] },
@@ -184,7 +186,63 @@ export const XIANXIA_TILES = {
       ]),
     ],
   },
-  alchemyCourt: {
+  wall: standingWall({ top: '#e8e6da', grain: '#cfd2c8', width: 3 }, { rises: 8, face: '#f1efe6', edge: '#4c9c92', teeth: 0 }, { o: '#1f3b3a', r: '#5fb3a6', d: '#2f7d76', w: '#f4f1e4', k: '#c8503c', y: '#f2c94c', f: '#f4f1e8', s: '#c3c7bd', j: '#dcdcd0' }, [
+    '......yy......',
+    'o.....oo.....o',
+    'oo..oorroo..oo',
+    '.oorrrrrrddoo.',
+    '..oddddddddo..',
+    '...owwwwwwo...',
+    'o..owkwwkwo..o',
+    'oorrrrrrrrddoo',
+    '.oddddddddddo.',
+    '..offfffffso..',
+    '..offfffffso..',
+    '..ojfffffsso..',
+    '..offffffsso..',
+    '..offfffjsso..',
+    '..ofjffffsso..',
+    '..offffffsso..',
+    '..offffffsso..',
+    '..oooooooooo..',
+  ]),
+  gate: gatehouse('#e8e6da', { o: '#1f3b3a', r: '#5fb3a6', d: '#2f7d76', w: '#f4f1e4', k: '#c8503c', y: '#f2c94c', f: '#f4f1e8', j: '#dfe2d8', x: '#17302f', m: '#c8503c', s: '#dfe2d8' }, ['r', 'd'], [
+    '....yy....',
+    'o...oo...o',
+    'oo.orro.oo',
+    '.oorrddoo.',
+    '..oddddo..',
+    '..okwwko..',
+    'o.owwwwo.o',
+    'oorrrrddoo',
+    '.oddddddo.',
+    '..offffo..',
+    '..offjfo..',
+    '..offffo..',
+    '..ofjffo..',
+    '..oooooo..',
+  ], [
+    '...........yy...........',
+    'o.........oooo.........o',
+    'oo...ooooorrrrooooo...oo',
+    '.ooorrrrrrrrrrrrrrddooo.',
+    '..oddddddddddddddddddo..',
+    '...oowkwwkwwwwkwwkwoo...',
+    'o...owwwwwwwwwwwwwwo...o',
+    'oo.oooooooooooooooooo.oo',
+    '.oorrrrrrrrrrrrrrrdddoo.',
+    '..orrrrrrrrrrrrrrrdddo..',
+    '..oddddddddddddddddddo..',
+    '...ommoooooooooooommo...',
+    '...ommowwwwwwwwwwommo...',
+    '...ommomxxxxxxxxmommo...',
+    '...offomxxxxxxxxmoffo...',
+    '...ofjomxxxxxxxxmojfo...',
+    '...offomxxxxxxxxmoffo...',
+    '...offomxxxxxxxxmoffo...',
+    '...oooooooooooooooooo...',
+  ]),
+  industry: {
     height: 4,
     liquid: false,
     ground: { base: '#a7a295', layers: [...mottled('#9b9689', '#b3aea1'), { pattern: 'plates', color: '#858071', size: 9, amount: 5 }, { pattern: 'blotches', color: '#7d776a', size: 6, amount: 1 }] },
@@ -221,7 +279,7 @@ export const XIANXIA_TILES = {
       ]),
     ],
   },
-  fallenSect: {
+  ruins: {
     height: 5,
     liquid: false,
     ground: { base: '#8f9a8c', layers: [...mottled('#848f81', '#9aa597'), { pattern: 'blotches', color: '#a9aeb0', size: 6, amount: 2 }, { pattern: 'cracks', color: '#6a7468', size: 8, amount: 1 }] },
@@ -258,25 +316,28 @@ export const XIANXIA_TILES = {
       drawn('fallen stones', 4, { o: '#3a4648', l: '#dfe6e2', m: '#9aa9a6' }, RUBBLE_ROWS),
     ],
   },
-  azureSea: {
+  sea: {
     height: 0,
     liquid: true,
     ground: { base: '#2f86a8', layers: [...mottled('#2b7e9f', '#3690b2'), { pattern: 'waves', color: '#8fdcec', size: 6, amount: 2 }] },
     props: [],
   },
-  jadeLake: {
+  lake: {
     height: 0,
     liquid: true,
     ground: { base: '#43a59c', layers: [...mottled('#3e9b93', '#4db0a7'), { pattern: 'waves', color: '#a8f0e0', size: 8, amount: 1 }] },
     props: [],
   },
-  spiritRiver: {
+  river: {
     height: 1,
     liquid: true,
     ground: { base: '#58bfc4', layers: [...mottled('#50b4ba', '#65cbd0'), { pattern: 'waves', color: '#d8ffff', size: 5, amount: 2 }] },
     props: [],
   },
-  oldBattlefield: {
+  desert: EASTERN_TILES.desert,
+  snow: SPACE_TILES.snow,
+  swamp: EASTERN_TILES.swamp,
+  barren: {
     height: 4,
     liquid: false,
     ground: { base: '#8a7472', layers: [...mottled('#7e6866', '#96807e'), { pattern: 'cracks', color: '#c2543c', size: 8, amount: 1 }] },
@@ -303,7 +364,7 @@ export const XIANXIA_TILES = {
       ]),
     ],
   },
-  seaOfClouds: {
+  void: {
     height: 0,
     liquid: false,
     ground: {
@@ -332,60 +393,4 @@ export const XIANXIA_TILES = {
       ]),
     ],
   },
-  jadeWall: standingWall({ top: '#e8e6da', grain: '#cfd2c8', width: 3 }, { rises: 8, face: '#f1efe6', edge: '#4c9c92', teeth: 0 }, { o: '#1f3b3a', r: '#5fb3a6', d: '#2f7d76', w: '#f4f1e4', k: '#c8503c', y: '#f2c94c', f: '#f4f1e8', s: '#c3c7bd', j: '#dcdcd0' }, [
-    '......yy......',
-    'o.....oo.....o',
-    'oo..oorroo..oo',
-    '.oorrrrrrddoo.',
-    '..oddddddddo..',
-    '...owwwwwwo...',
-    'o..owkwwkwo..o',
-    'oorrrrrrrrddoo',
-    '.oddddddddddo.',
-    '..offfffffso..',
-    '..offfffffso..',
-    '..ojfffffsso..',
-    '..offffffsso..',
-    '..offfffjsso..',
-    '..ofjffffsso..',
-    '..offffffsso..',
-    '..offffffsso..',
-    '..oooooooooo..',
-  ]),
-  jadeGate: gatehouse('#e8e6da', { o: '#1f3b3a', r: '#5fb3a6', d: '#2f7d76', w: '#f4f1e4', k: '#c8503c', y: '#f2c94c', f: '#f4f1e8', j: '#dfe2d8', x: '#17302f', m: '#c8503c', s: '#dfe2d8' }, ['r', 'd'], [
-    '....yy....',
-    'o...oo...o',
-    'oo.orro.oo',
-    '.oorrddoo.',
-    '..oddddo..',
-    '..okwwko..',
-    'o.owwwwo.o',
-    'oorrrrddoo',
-    '.oddddddo.',
-    '..offffo..',
-    '..offjfo..',
-    '..offffo..',
-    '..ofjffo..',
-    '..oooooo..',
-  ], [
-    '...........yy...........',
-    'o.........oooo.........o',
-    'oo...ooooorrrrooooo...oo',
-    '.ooorrrrrrrrrrrrrrddooo.',
-    '..oddddddddddddddddddo..',
-    '...oowkwwkwwwwkwwkwoo...',
-    'o...owwwwwwwwwwwwwwo...o',
-    'oo.oooooooooooooooooo.oo',
-    '.oorrrrrrrrrrrrrrrdddoo.',
-    '..orrrrrrrrrrrrrrrdddo..',
-    '..oddddddddddddddddddo..',
-    '...ommoooooooooooommo...',
-    '...ommowwwwwwwwwwommo...',
-    '...ommomxxxxxxxxmommo...',
-    '...offomxxxxxxxxmoffo...',
-    '...ofjomxxxxxxxxmojfo...',
-    '...offomxxxxxxxxmoffo...',
-    '...offomxxxxxxxxmoffo...',
-    '...oooooooooooooooooo...',
-  ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+} satisfies Style;

@@ -1,7 +1,10 @@
-import type { TileRecipe } from '../tile-recipe.js';
-import { SPACE_NATURE_TILES } from './space-nature-tiles.js';
+import type { Style } from '../tile-sets.js';
 import { pieceProp } from './piece-pictures.js';
-import { HULL, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { PIECE_PICTURES } from './pieces.js';
+import { HULL, REED_ROWS, SMALL_CRATER_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+
+const PINK_CRYSTAL = { o: '#5a2a4c', l: '#ffd9ee', m: '#ec8fc0', d: '#b0588f' };
+const RED_CRATER = { o: '#6d4436', l: '#d3a38f', m: '#b98672', d: '#7d5040', k: '#5a372c' };
 
 const SHINE = { q: '#ffffff' };
 const GLOOM = { k: '#27324a' };
@@ -11,8 +14,17 @@ const TORN_HULL = { ...WRECK, l: '#c9d3df', k: '#232838', f: '#ffb04a', e: '#8f7
 
 /** A far planet and the dark around it: its land, and what a crew built on it. */
 export const SPACE_TILES = {
-  ...SPACE_NATURE_TILES,
-  glasshouses: {
+  grass: {
+    height: 5,
+    liquid: false,
+    ground: { base: '#73729a', layers: mottled('#6a698f', '#7e7da5') },
+    props: [
+      drawn('tuft', 6, { d: '#4e4c74', l: '#aaa9d2' }, TUFT_ROWS),
+      pieceProp({ name: 'glowing mushrooms', amount: 1, part: 'mushrooms' }),
+      pieceProp({ name: 'glowing bush', amount: 1, part: 'bush' }),
+    ],
+  },
+  farmland: {
     height: 5,
     liquid: false,
     layout: 'rows',
@@ -37,21 +49,44 @@ export const SPACE_TILES = {
       ]),
     ],
   },
-  crawlerTrack: {
-    height: 3,
+  forest: {
+    height: 7,
     liquid: false,
-    ground: { base: '#a59cb4', layers: [...mottled('#998fa8', '#b1a9c0'), { pattern: 'grains', color: '#857c95', size: 5, amount: 1 }] },
-    props: [],
-    strip: { width: 3 },
+    ground: { base: '#2d4a63', layers: mottled('#264058', '#365670') },
+    props: [
+      pieceProp({ name: 'umbrella tree', amount: 7, part: 'umbrella_tree' }),
+      pieceProp({ name: 'bulb tree', amount: 7, part: 'bulb_tree' }),
+    ],
   },
-  lightWay: {
+  hills: {
+    height: 6,
+    liquid: false,
+    ground: { base: '#8986b2', layers: mottled('#7f7ca7', '#9593bd') },
+    props: [rollingHill('#9f9dca')],
+  },
+  mountain: {
+    height: 8,
+    liquid: false,
+    ground: { base: '#84625c', layers: mottled('#795852', '#906e67') },
+    props: [
+      { name: 'peak', amount: 5, width: 20, height: 17, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 20, h: 17, color: '#b57a66', top: '#f0c9a0' }] },
+    ],
+  },
+  road: {
     height: 3,
     liquid: false,
     ground: { base: '#4b5464', layers: [...mottled('#465060', '#525c6d'), { pattern: 'plates', color: '#424a59', size: 4, amount: 5 }] },
     props: [],
     strip: { width: 3, line: '#6ff0f0' },
   },
-  habDomes: {
+  track: {
+    height: 3,
+    liquid: false,
+    ground: { base: '#a59cb4', layers: [...mottled('#998fa8', '#b1a9c0'), { pattern: 'grains', color: '#857c95', size: 5, amount: 1 }] },
+    props: [],
+    strip: { width: 3 },
+  },
+  town: {
     height: 4,
     liquid: false,
     land: 'around',
@@ -92,7 +127,7 @@ export const SPACE_TILES = {
       ]),
     ],
   },
-  grandDome: {
+  structure: {
     height: 4,
     liquid: false,
     ground: { base: '#a3adbb', layers: [...mottled('#9ca6b4', '#abb5c2'), { pattern: 'plates', color: '#7f899a', size: 11, amount: 5 }] },
@@ -121,7 +156,57 @@ export const SPACE_TILES = {
       ]),
     ],
   },
-  reactors: {
+  wall: standingWall({ top: '#a3b1c6', grain: '#4c5a75', width: 3, line: '#6ff2ff' }, { rises: 9, face: '#5f6e8a', edge: '#e3eaf3', teeth: 3 }, { o: '#1c2536', O: '#1c2536', l: '#e3eaf3', m: '#b9c5d6', d: '#8391a9', c: '#6ff2ff' }, [
+    '.....oo.....',
+    '....occo....',
+    '....occo....',
+    '...oooooo...',
+    '..olmmmddo..',
+    '.olmmmmmddo.',
+    '.occccccccO.',
+    '.olmmmmmddo.',
+    '..olmmmddo..',
+    '..olmmmddo..',
+    '..olmmmddo..',
+    '..olmmmddo..',
+    '.olmmmmmddo.',
+    '.oooooooooo.',
+  ]),
+  gate: gatehouse('#a3b1c6', { o: '#1c2536', l: '#e3eaf3', f: '#b9c5d6', s: '#8391a9', c: '#6ff2ff', x: '#0d1420', m: '#4c5a75' }, ['l', 'f'], [
+    '...oo...',
+    '..occo..',
+    '..occo..',
+    '.oooooo.',
+    'olllffso',
+    'olffffso',
+    'occcccco',
+    'occcccco',
+    'offfffso',
+    'offfffso',
+    'occcccco',
+    'offfffso',
+    'olffffso',
+    'oooooooo',
+  ], [
+    '...oo..............oo...',
+    '..occo............occo..',
+    '..occo..oooooooo..occo..',
+    '.ooooooollllllllooooooo.',
+    'olllffoffffffffffofflllo',
+    'olffffofoooooooofoffsslo',
+    'occccfoocccoocccoofcccco',
+    'occccfoocooxxoocoofcccco',
+    'offfffocoxxxxxxocoffssso',
+    'offfffocoxmmmmxocoffssso',
+    'offfffocoxmxxmxocoffssso',
+    'offfffocoxmxxmxocoffssso',
+    'occcccocoxmxxmxococcccco',
+    'offfffocoxmxxmxocoffssso',
+    'offfffocoxmxxmxocoffssso',
+    'olffffocoxmxxmxocoffsslo',
+    'oooooooooxxxxxxooooooooo',
+  ]),
+  industry: {
     height: 4,
     liquid: false,
     ground: { base: '#5f6472', layers: [...mottled('#565b69', '#6a6f7e'), { pattern: 'blotches', color: '#4a4e5b', size: 6, amount: 2 }, { pattern: 'plates', color: '#4d515f', size: 8, amount: 5 }] },
@@ -131,7 +216,7 @@ export const SPACE_TILES = {
       pieceProp({ name: 'pipes', amount: 3, part: 'pipes' }),
     ],
   },
-  shipWreck: {
+  ruins: {
     height: 5,
     liquid: false,
     ground: { base: '#75635f', layers: [...mottled('#6b5a56', '#806d69'), { pattern: 'blotches', color: '#5a4b4a', size: 7, amount: 2 }, { pattern: 'grains', color: '#88766f', size: 3, amount: 1 }] },
@@ -168,54 +253,113 @@ export const SPACE_TILES = {
       pieceProp({ name: 'scrap', amount: 4, part: 'scrap' }),
     ],
   },
-  hullWall: standingWall({ top: '#a3b1c6', grain: '#4c5a75', width: 3, line: '#6ff2ff' }, { rises: 9, face: '#5f6e8a', edge: '#e3eaf3', teeth: 3 }, { o: '#1c2536', O: '#1c2536', l: '#e3eaf3', m: '#b9c5d6', d: '#8391a9', c: '#6ff2ff' }, [
-    '.....oo.....',
-    '....occo....',
-    '....occo....',
-    '...oooooo...',
-    '..olmmmddo..',
-    '.olmmmmmddo.',
-    '.occccccccO.',
-    '.olmmmmmddo.',
-    '..olmmmddo..',
-    '..olmmmddo..',
-    '..olmmmddo..',
-    '..olmmmddo..',
-    '.olmmmmmddo.',
-    '.oooooooooo.',
-  ]),
-  hullGate: gatehouse('#a3b1c6', { o: '#1c2536', l: '#e3eaf3', f: '#b9c5d6', s: '#8391a9', c: '#6ff2ff', x: '#0d1420', m: '#4c5a75' }, ['l', 'f'], [
-    '...oo...',
-    '..occo..',
-    '..occo..',
-    '.oooooo.',
-    'olllffso',
-    'olffffso',
-    'occcccco',
-    'occcccco',
-    'offfffso',
-    'offfffso',
-    'occcccco',
-    'offfffso',
-    'olffffso',
-    'oooooooo',
-  ], [
-    '...oo..............oo...',
-    '..occo............occo..',
-    '..occo..oooooooo..occo..',
-    '.ooooooollllllllooooooo.',
-    'olllffoffffffffffofflllo',
-    'olffffofoooooooofoffsslo',
-    'occccfoocccoocccoofcccco',
-    'occccfoocooxxoocoofcccco',
-    'offfffocoxxxxxxocoffssso',
-    'offfffocoxmmmmxocoffssso',
-    'offfffocoxmxxmxocoffssso',
-    'offfffocoxmxxmxocoffssso',
-    'occcccocoxmxxmxococcccco',
-    'offfffocoxmxxmxocoffssso',
-    'offfffocoxmxxmxocoffssso',
-    'olffffocoxmxxmxocoffsslo',
-    'oooooooooxxxxxxooooooooo',
-  ]),
-} as const satisfies Readonly<Record<string, TileRecipe>>;
+  sea: {
+    height: 0,
+    liquid: true,
+    ground: { base: '#1b6b7c', layers: [...mottled('#186273', '#207687'), { pattern: 'waves', color: '#5fe0d2', size: 6, amount: 2 }] },
+    props: [],
+  },
+  lake: {
+    height: 0,
+    liquid: true,
+    ground: { base: '#218590', layers: [...mottled('#1e7b87', '#28909a'), { pattern: 'waves', color: '#86f2e0', size: 8, amount: 1 }] },
+    props: [],
+  },
+  river: {
+    height: 1,
+    liquid: true,
+    ground: { base: '#2a98a0', layers: [...mottled('#268e97', '#35a6ad'), { pattern: 'waves', color: '#a4fbea', size: 5, amount: 2 }] },
+    props: [],
+  },
+  beach: {
+    height: 2,
+    liquid: false,
+    ground: { base: '#c3b4cb', layers: [...mottled('#b8a8c1', '#cfc1d6'), { pattern: 'grains', color: '#e4daea', size: 1, amount: 1 }, { pattern: 'dots', color: '#8fe6e6', size: 10, amount: 1 }] },
+    props: [],
+  },
+  desert: {
+    height: 2,
+    liquid: false,
+    ground: { base: '#d59a7c', layers: [...mottled('#ca8f71', '#dfa78a'), { pattern: 'waves', color: '#b97d60', size: 7, amount: 5 }] },
+    props: [
+      drawn('tall crystals', 2, PINK_CRYSTAL, PIECE_PICTURES.crystals.rows),
+      drawn('leaning crystals', 2, PINK_CRYSTAL, PIECE_PICTURES.leaning_crystals.rows),
+    ],
+  },
+  snow: {
+    height: 6,
+    liquid: false,
+    ground: { base: '#dfe8ee', layers: [...mottled('#d2dde6', '#edf3f7'), { pattern: 'waves', color: '#bccbd8', size: 8, amount: 3 }] },
+    props: [
+      pieceProp({ name: 'tall crystals', amount: 3, part: 'crystals' }),
+      pieceProp({ name: 'leaning crystals', amount: 3, part: 'leaning_crystals' }),
+    ],
+  },
+  swamp: {
+    height: 4,
+    liquid: false,
+    ground: {
+      base: '#3f5a5c',
+      layers: [
+        ...mottled('#375052', '#496668'),
+        { pattern: 'blotches', color: '#4f9a6a', size: 7, amount: 2 },
+        { pattern: 'waves', color: '#a5e88a', size: 7, amount: 1 },
+      ],
+    },
+    props: [
+      drawn('reeds', 6, { d: '#274448', l: '#7fd0b8', t: '#ffe08a' }, REED_ROWS),
+      pieceProp({ name: 'spore pod', amount: 3, part: 'spore_pod' }),
+    ],
+  },
+  barren: {
+    height: 4,
+    liquid: false,
+    ground: { base: '#a37260', layers: [...mottled('#976856', '#ae7e6c'), { pattern: 'grains', color: '#8a5c4c', size: 3, amount: 1 }] },
+    props: [
+      pieceProp({ name: 'crater', amount: 3, part: 'crater' }),
+      drawn('small crater', 4, RED_CRATER, SMALL_CRATER_ROWS),
+      pieceProp({ name: 'standing rock', amount: 3, part: 'standing_rock' }),
+    ],
+  },
+  void: {
+    height: 0,
+    liquid: false,
+    ground: {
+      base: '#10142e',
+      layers: [
+        { pattern: 'blotches', color: '#171b3b', size: 9, amount: 3 },
+        { pattern: 'blotches', color: '#271f52', size: 15, amount: 2 },
+        { pattern: 'dots', color: '#6f7fb8', size: 4, amount: 1 },
+      ],
+    },
+    props: [
+      {
+        name: 'star',
+        amount: 5,
+        width: 5,
+        height: 5,
+        grows: false,
+        shapes: [{ kind: 'rect', x: 2, y: 2, w: 1, h: 1, color: '#f4f8ff', glow: true }],
+      },
+      drawn('asteroid', 3, { o: '#070a18', l: '#a59db4', m: '#77708a', d: '#4b4660' }, [
+        '..oooo..',
+        '.ollmmo.',
+        'olmdmmdo',
+        'olmmmddo',
+        '.ommddo.',
+        '..oooo..',
+      ]),
+      drawn('ringed planet', 1, { o: '#070a18', l: '#ffd0a0', m: '#e08a6a', d: '#9a4f5f', r: '#e8dcc0' }, [
+        '.....ooooo.....',
+        '....ollmmmo....',
+        '...ollmmmmdo.rr',
+        '...olmmmmddrrr.',
+        '...ommmmrrrdo..',
+        '.rrrrrrrrdddo..',
+        'rrrrommdddddo..',
+        '....oddddddo...',
+        '.....ooooo.....',
+      ]),
+    ],
+  },
+} satisfies Style;

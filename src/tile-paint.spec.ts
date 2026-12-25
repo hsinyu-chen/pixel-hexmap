@@ -3,7 +3,7 @@ import { drawnCellAt, drawnCentre, hexDistance } from './hex-layout.js';
 import { SHADES, UNSEEN, type HexMap } from './hex-map.js';
 import type { KindTile } from './terrain-tile.js';
 import { Land } from './tile-land.js';
-import { TILE_LIBRARY, tileIn } from './tile-library.js';
+import { tileIn } from './tile-library.js';
 import { lookOf } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
@@ -103,14 +103,14 @@ describe('scenePainter', () => {
     const SIZE = 26;
     const grown = (shapes: readonly object[], width: number, height: number) => readTileRecipe({ ground: { base: '#777777' }, props: [{ width, height, grows: true, amount: 9, shapes }] }).recipe as TileRecipe;
     const recipes: Readonly<Record<string, TileRecipe>> = {
-      mountain: TILE_LIBRARY.mountain,
-      hills: TILE_LIBRARY.hills,
+      mountain: tileIn({}, 'mountain'),
+      hills: tileIn({}, 'hills'),
       'off its middle': grown([{ kind: 'peak', x: 12, w: 12, h: 15, color: '#884444' }], 24, 15),
       flat: grown([{ kind: 'dome', w: 24, h: 3, color: '#884444' }], 24, 3),
       glowing: grown([{ kind: 'ellipse', w: 14, h: 16, color: '#ffaa00', glow: true }], 14, 16),
     };
     const rows = (hole: At | null, size: number) => Array.from({ length: size }, (_, r) => Array.from({ length: size }, (_, c) => (hole?.[0] === c && hole[1] === r ? 'g' : 'm')).join(''));
-    const sceneOf = (recipe: TileRecipe, hole: At | null, size = SIZE) => atSide(hexScene(letterMap(rows(hole, size), { m: recipe, g: 'grass' })), [recipe, TILE_LIBRARY.grass], side);
+    const sceneOf = (recipe: TileRecipe, hole: At | null, size = SIZE) => atSide(hexScene(letterMap(rows(hole, size), { m: recipe, g: 'grass' })), [recipe, tileIn({}, 'grass')], side);
 
     const withHole = paintedOnce(name => new Land(sceneOf(recipes[name], [9, 11], 16)));
     const withoutHole = paintedOnce(name => new Land(sceneOf(recipes[name], null)));
@@ -450,7 +450,7 @@ describe('changedBox', () => {
   const wideSight = new Map(Array.from({ length: WIDE * WIDE }, (_, i): [number, number] => [i, 0]));
   const all = new Map(Array.from({ length: SIDE * SIDE }, (_, i): [number, number] => [i, 0]));
   /** Wide mountains, at half the pixels a cell to paint all of their many cells in a quarter of the time. */
-  const mountains = (map: HexMap, seen: Seen | null = null) => atSide(lined(map, seen), Object.values(tiles).map(id => TILE_LIBRARY[id]), TILE_SIDE / 2);
+  const mountains = (map: HexMap, seen: Seen | null = null) => atSide(lined(map, seen), Object.values(tiles).map(id => tileIn({}, id)), TILE_SIDE / 2);
 
   it.each([
     ['a terrain', () => [lined(letterMap(rows, tiles)), lined(letterMap(changedRows([8, 8], rows[8][8] === 'g' ? 'm' : 'g'), tiles))] as const],
@@ -587,7 +587,7 @@ describe('recipeOf', () => {
     const drawn = recipeOf(own);
     expect(drawn).toEqual(own);
     expect(recipeOf(own)).toBe(drawn);
-    expect(recipeOf({ kind: 'forest' })).toBe(TILE_LIBRARY.forest);
+    expect(recipeOf({ kind: 'forest' })).toBe(tileIn({}, 'forest'));
     for (const tile of [undefined, null, { kind: 'plain' }] as const) {
       const plain = recipeOf(tile, {}, TERRAIN_PALETTE.length + 1);
       expect(plain.ground.base).toBe(TERRAIN_PALETTE[1]);
@@ -599,14 +599,14 @@ describe('recipeOf', () => {
     const own = { ...flat('#010203', 3, { tone: 'dark' }), props: [FLOWER, { name: 'coral', amount: 3, part: 'bare_tree' }] } as const;
     const { props, ...rest } = recipeOf(own);
     expect(rest).toEqual({ height: 3, liquid: false, ground: { base: '#010203', layers: [] }, tone: 'dark' });
-    expect(props).toEqual([FLOWER, { ...TILE_LIBRARY.graveMeadow.props[1], name: 'coral', amount: 3 }]);
+    expect(props).toEqual([FLOWER, { ...tileIn({ set: 'gothic' }, 'grass').props[1], name: 'coral', amount: 3 }]);
   });
 
   it('lays what is changed of a look over it, and leaves the look itself as it is', () => {
     const tile = { kind: 'forest', density: 'dense', size: 'normal', tone: 'dark' } as const;
-    expect(recipeOf(tile)).toEqual({ ...TILE_LIBRARY.forest, density: 'dense', tone: 'dark' });
-    expect(TILE_LIBRARY.forest).not.toHaveProperty('density');
-    expect(recipeOf({ kind: 'forest', density: 'normal', tone: 'normal' })).toBe(TILE_LIBRARY.forest);
+    expect(recipeOf(tile)).toEqual({ ...tileIn({}, 'forest'), density: 'dense', tone: 'dark' });
+    expect(tileIn({}, 'forest')).not.toHaveProperty('density');
+    expect(recipeOf({ kind: 'forest', density: 'normal', tone: 'normal' })).toBe(tileIn({}, 'forest'));
     expect(recipeOf({ kind: 'plain', tone: 'dark' }, {}, 1)).toMatchObject({ ground: { base: TERRAIN_PALETTE[1] }, props: [], tone: 'dark' });
   });
 });

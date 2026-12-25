@@ -3,7 +3,7 @@ import { drawnCellAt } from './hex-layout.js';
 import { SHADES, type TerrainLook } from './hex-map.js';
 import { movingBox } from './tile-change.js';
 import { Land } from './tile-land.js';
-import { TILE_LIBRARY } from './tile-library.js';
+import { tileIn } from './tile-library.js';
 import { lookOf } from './tile-look.js';
 import { landPainter, piecesOf, waterPainter } from './tile-paint.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
@@ -41,9 +41,9 @@ function groundOf(recipe: TileRecipe, frame: number): string {
 
 describe('the waves of a terrain', () => {
   it.each(['sea', 'lake', 'river'] as const)('differ in each of the four frames of a %s, and after the last start over', kind => {
-    const frames = [0, 1, 2, 3].map(frame => groundOf(TILE_LIBRARY[kind], frame));
+    const frames = [0, 1, 2, 3].map(frame => groundOf(tileIn({}, kind), frame));
     expect(new Set(frames).size).toBe(4);
-    expect(groundOf(TILE_LIBRARY[kind], WATER_FRAMES) === frames[0]).toBe(true);
+    expect(groundOf(tileIn({}, kind), WATER_FRAMES) === frames[0]).toBe(true);
   });
 
   it.each([1, 2, 3, 6])('are about as many in every frame at size %i, the closest together included', size => {
@@ -53,7 +53,7 @@ describe('the waves of a terrain', () => {
   });
 
   it.each(['desert', 'snow'] as const)('stand still on %s, which is no liquid', kind => {
-    for (const frame of [1, 2, 3]) expect(groundOf(TILE_LIBRARY[kind], frame) === groundOf(TILE_LIBRARY[kind], 0)).toBe(true);
+    for (const frame of [1, 2, 3]) expect(groundOf(tileIn({}, kind), frame) === groundOf(tileIn({}, kind), 0)).toBe(true);
   });
 });
 
@@ -89,8 +89,8 @@ describe('waterPainter', () => {
 
   it('changes nothing where a mountain stands before the water', () => {
     const rows = Array.from({ length: 10 }, (_, r) => (r < 3 ? 's' : 'm').repeat(9));
-    const { sea } = TILE_LIBRARY;
-    const mountain: TileRecipe = { ...TILE_LIBRARY.mountain, size: 'large' };
+    const sea = tileIn({}, 'sea');
+    const mountain: TileRecipe = { ...tileIn({}, 'mountain'), size: 'large' };
     const bare = { ...mountain, props: [] };
     const red = { ...sea, ground: { base: '#aa2020', layers: [] } };
     const lands = [{ s: sea, m: mountain }, { s: red, m: mountain }, { s: sea, m: bare }].map(tiles => landOf(rows, tiles));

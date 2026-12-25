@@ -3,7 +3,7 @@ import { MEDIEVAL_VILLAGE } from './library/medieval-village.js';
 import { drawnCentre } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { Land } from './tile-land.js';
-import { TILE_LIBRARY, tileIn, variesByStyle } from './tile-library.js';
+import { tileIn, variesByStyle } from './tile-library.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { readTileRecipe } from './tile-recipe.js';
 import { hexScene, wholeBox } from './tile-scene.js';
@@ -22,9 +22,7 @@ describe('the styles', () => {
     for (const scale of TILE_SCALES) for (const id of BUILTIN_TILE_IDS) expect(tileIn({ set, scale }, id), `${scale} ${id}`).toBeDefined();
   });
 
-  it('use every tile of the library, and each its own for a settlement, a road, cropland, a large building, a wall, works and ruins', () => {
-    const used = new Set(TILE_SET_IDS.flatMap(set => BUILTIN_TILE_IDS.map(id => regionTile(set, id))));
-    expect(Object.entries(TILE_LIBRARY).filter(([, tile]) => !used.has(tile)).map(([name]) => name)).toEqual([]);
+  it('have each a look of its own for a settlement, a road, cropland, a large building, a wall, works and ruins', () => {
     for (const id of ['town', 'road', 'farmland', 'structure', 'wall', 'gate', 'industry', 'ruins'] as const) expect(new Set(TILE_SET_IDS.map(set => regionTile(set, id))).size, id).toBe(TILE_SET_IDS.length);
   });
 
@@ -117,7 +115,7 @@ describe('a style of one\'s own', () => {
     const style = { set: { town: OWN!, wall: OTHER } };
     expect(tileIn(style, 'town')).toEqual(OWN);
     expect(tileIn(style, 'town')).toBe(tileIn(style, 'town'));
-    expect(tileIn(style, 'forest')).toBe(TILE_LIBRARY.forest);
+    expect(tileIn(style, 'forest')).toBe(regionTile('medieval', 'forest'));
     expect(tileIn({ ...style, scale: 'village' }, 'forest')).toBe(MEDIEVAL_VILLAGE.forest);
     expect(tileIn({ set: {}, scale: 'village' }, 'garden')).toBe(MEDIEVAL_VILLAGE.garden);
   });
@@ -150,7 +148,7 @@ describe('a scale', () => {
   it('keeps a map in its own style where that has no look of a village', () => {
     const villageTile = (set: TileSetId, id: BuiltinTileId) => tileIn({ set, scale: 'village' }, id);
     expect(villageTile('medieval', 'forest')).toBe(MEDIEVAL_VILLAGE.forest);
-    expect(villageTile('medieval', 'sea')).toBe(TILE_LIBRARY.sea);
+    expect(villageTile('medieval', 'sea')).toBe(regionTile('medieval', 'sea'));
     expect(villageTile('space', 'forest')).toBe(regionTile('space', 'forest'));
     expect(villageTile('space', 'graveyard')).toBe(MEDIEVAL_VILLAGE.graveyard);
   });

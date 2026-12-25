@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { SHADES } from './hex-map.js';
 import type { TerrainTile } from './terrain-tile.js';
 import { Land } from './tile-land.js';
-import { TILE_LIBRARY, tileIn } from './tile-library.js';
+import { tileIn } from './tile-library.js';
 import { lookOf } from './tile-look.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { paramsOf, usefulParams } from './tile-params.js';
@@ -10,6 +10,7 @@ import type { Pixels } from './tile-pixels.js';
 import { TILE_PARAMS, TILE_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
 import { recipeOf, hexScene, wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
 import { BUILTIN_TILE_IDS, TILE_SET_IDS } from './tile-sets.js';
+import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
 import { letterMap, seenAs, type At, type Seen } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, firstDifference, paintedOnce, wholePicture } from './testing/picture-compare.js';
 
@@ -70,8 +71,8 @@ describe('the size of the props of a terrain', () => {
   const propsOf = (recipe: TileRecipe) => lookOf(recipe, TILE_SIDE).props.map(({ width, height }) => [width * TILE_SIDE, height * TILE_SIDE].map(Math.round));
 
   it('draws pixels and shapes three quarters and one and a half times as large', () => {
-    expect(propsOf({ ...TILE_LIBRARY.town, size: 'small' })).toEqual([[7, 7]]);
-    expect(propsOf({ ...TILE_LIBRARY.town, size: 'large' })).toEqual([[14, 14]]);
+    expect(propsOf({ ...tileIn({}, 'town'), size: 'small' })).toEqual([[7, 7]]);
+    expect(propsOf({ ...tileIn({}, 'town'), size: 'large' })).toEqual([[14, 14]]);
     expect(propsOf({ ...BLOCK, size: 'large' })).toEqual([[36, 36]]);
     const red = (size: TileParams['size']) => {
       const { pixels: { data } } = lookOf({ ...BLOCK, size }, TILE_SIDE).props[0].sprite;
@@ -82,8 +83,8 @@ describe('the size of the props of a terrain', () => {
   });
 
   it('leaves a prop too small to lose a row as it is, but draws it larger', () => {
-    expect(propsOf({ ...TILE_LIBRARY.grass, size: 'small' })).toEqual([[5, 3], [7, 7]]);
-    expect(propsOf({ ...TILE_LIBRARY.grass, size: 'large' })[0]).toEqual([8, 5]);
+    expect(propsOf({ ...tileIn({}, 'grass'), size: 'small' })).toEqual([[5, 3], [7, 7]]);
+    expect(propsOf({ ...tileIn({}, 'grass'), size: 'large' })[0]).toEqual([8, 5]);
   });
 
   it('keeps the shape of a prop of several shapes: a row shorter than the others, a line drawn backwards', () => {
@@ -112,10 +113,10 @@ describe('the size of the props of a terrain', () => {
 describe('the tone of a terrain', () => {
   const inTone = (recipe: TileRecipe, tone: TileParams['tone']) => paintSample({ ...recipe, tone });
 
-  /** Liquids so red that a warm tone cannot make them redder, what is as blue as a cold one already, and what is as dark, half of its sample the ground it stands on. */
-  const ENDS = { dark: ['obsidianWall'], warm: ['lavaSea', 'lavaRiver', 'bloodLake'], cold: ['cyberspace'] };
+  /** Liquids so red that a warm tone cannot make them redder, what is as blue as a cold one already, and what is as dark or as thin, half or more of its sample the ground it stands on. */
+  const ENDS = { dark: ['infernal wall', 'medieval village fence', 'western village fence'], warm: ['infernal sea', 'infernal river', 'infernal lake'], cold: ['cyberpunk void'] };
 
-  it.each(Object.entries(TILE_LIBRARY))('draws %s darker, paler, warmer and colder', (name, recipe) => {
+  it.each(BUILT_IN_LOOKS)('draws %s darker, paler, warmer and colder', (name, recipe) => {
     const plain = paintSample(recipe);
     expect(lightness(inTone(recipe, 'dark'))).toBeLessThan(lightness(plain) * (ENDS.dark.includes(name) ? 0.95 : 0.85));
     expect(lightness(inTone(recipe, 'pale'))).toBeGreaterThan(lightness(plain));
@@ -136,15 +137,15 @@ describe('the tone of a terrain', () => {
   });
 
   it('colours the line of a strip', () => {
-    const lineIn = (tone: TileParams['tone']) => lookOf({ ...TILE_LIBRARY.cobbledRoad, strip: { width: 6, line: '#c08040' }, markings: 'drawn', tone }, TILE_SIDE).band!.line;
+    const lineIn = (tone: TileParams['tone']) => lookOf({ ...tileIn({}, 'road'), strip: { width: 6, line: '#c08040' }, markings: 'drawn', tone }, TILE_SIDE).band!.line;
     expect(lineIn('normal')).toEqual([0xc0, 0x80, 0x40]);
     expect(lineIn('cold')).toEqual([0x9b, 0x86, 0x7a]);
   });
 
   it('is all there is to change of a wall, and colours its front, its edges, its line and its tower', () => {
-    expect(usefulParams(TILE_LIBRARY.colonyBarrier)).toEqual(['tone']);
+    expect(usefulParams(tileIn({ set: 'colony' }, 'wall'))).toEqual(['tone']);
     const wall = { rises: 9, teeth: 3, face: '#c08040', edge: '#c08040', tower: { width: 3, height: 3, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['o'], palette: { o: '#c08040' } }] } } as const;
-    const { band } = lookOf({ ...TILE_LIBRARY.colonyBarrier, strip: { width: 3, line: '#c08040', wall }, tone: 'cold' }, TILE_SIDE);
+    const { band } = lookOf({ ...tileIn({ set: 'colony' }, 'wall'), strip: { width: 3, line: '#c08040', wall }, tone: 'cold' }, TILE_SIDE);
     expect([band?.line, band?.wall?.face, band?.wall?.edge, band?.wall?.line]).toEqual([null, [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a]]);
     const { pixels, rim } = band!.wall!.tower!.sprite;
     expect([...pixels.data.slice((rim * pixels.width + rim) * 4, (rim * pixels.width + rim) * 4 + 3)]).toEqual([0x9b, 0x86, 0x7a]);
@@ -160,7 +161,7 @@ describe('the tone of a terrain', () => {
     expect(lookOf({ ...recipe, tone: 'cold' }, TILE_SIDE).line).toEqual(lookOf(cold, TILE_SIDE).line);
   });
 
-  it.each([...Object.entries(TILE_LIBRARY), ['a darker look', DARKEST] as const])('keeps %s in the dark tone apart seen now, some and many days ago, and never', (_name, recipe) => {
+  it.each([...BUILT_IN_LOOKS, ['a darker look', DARKEST] as const])('keeps %s in the dark tone apart seen now, some and many days ago, and never', (_name, recipe) => {
     const shown = (shade: number) => {
       const scene = sceneOf(square(6), { a: { ...recipe, tone: 'dark' } }, TILE_SIDE, new Map(Array.from({ length: 36 }, (_, cell) => [cell, shade])));
       return lightness(painted(scene, { left: 48, top: 48, right: 96, bottom: 96 }));
@@ -175,7 +176,7 @@ describe('the tone of a terrain', () => {
 
 describe('the width of a strip', () => {
   const widthOf = (recipe: TileRecipe, width?: TileParams['width']) => Math.round(lookOf({ ...recipe, ...(width && { width }) }, TILE_SIDE).band!.half * 20);
-  const road = (width: number): TileRecipe => ({ ...TILE_LIBRARY.cobbledRoad, strip: { width } });
+  const road = (width: number): TileRecipe => ({ ...tileIn({}, 'road'), strip: { width } });
 
   it.each([[2, [2, 2, 3, 5]], [3, [2, 3, 5, 7]], [4, [3, 4, 6, 9]], [6, [4, 6, 9, 9]], [9, [6, 9, 9, 9]]] as const)('is two thirds, all, one and a half or seven thirds of the %i its recipe has, in the range of a strip', (width, widths) => {
     expect(TILE_PARAMS.width.map(word => widthOf(road(width), word))).toEqual(widths);
@@ -183,8 +184,8 @@ describe('the width of a strip', () => {
   });
 
   it('leaves a wall and what is no strip as they are', () => {
-    expect(TILE_PARAMS.width.map(word => widthOf(TILE_LIBRARY.stoneWall, word))).toEqual([3, 3, 3, 3]);
-    expect(lookOf({ ...TILE_LIBRARY.sea, width: 'wide' }, TILE_SIDE).band).toBeNull();
+    expect(TILE_PARAMS.width.map(word => widthOf(tileIn({}, 'wall'), word))).toEqual([3, 3, 3, 3]);
+    expect(lookOf({ ...tileIn({}, 'sea'), width: 'wide' }, TILE_SIDE).band).toBeNull();
   });
 
   it.each(TILE_SET_IDS)('is the same for the road and the track of every style, and more for the street of a village that has its own: %s', set => {
@@ -216,9 +217,9 @@ describe('the markings of a road', () => {
 
   it('are of no use to one without a colour for them, nor to a wall, whose line stays', () => {
     expect(usefulParams(asphalt)).toEqual(['tone', 'edge', 'width', 'markings']);
-    expect(usefulParams(TILE_LIBRARY.cobbledRoad)).not.toContain('markings');
-    expect(lineOf({ markings: 'drawn' }, TILE_SIDE, TILE_LIBRARY.cobbledRoad).line).toBeNull();
-    expect(lineOf({ markings: 'none' }, TILE_SIDE, TILE_LIBRARY.colonyBarrier).wall!.line).not.toBeNull();
+    expect(usefulParams(tileIn({}, 'road'))).not.toContain('markings');
+    expect(lineOf({ markings: 'drawn' }, TILE_SIDE, tileIn({}, 'road')).line).toBeNull();
+    expect(lineOf({ markings: 'none' }, TILE_SIDE, tileIn({ set: 'colony' }, 'wall')).wall!.line).not.toBeNull();
   });
 
   it('part four lanes on a straight one at least seven tenths of a cell wide, where a cell has room for them', () => {
@@ -315,21 +316,21 @@ describe('what stands on the land around it', () => {
 
 describe('usefulParams', () => {
   it('leaves out how what is not there stands, and what does not change what is', () => {
-    expect(usefulParams(TILE_LIBRARY.sea)).toEqual(['tone', 'edge']);
-    expect(usefulParams(TILE_LIBRARY.mountain)).toEqual(['density', 'size', 'tone', 'edge']);
-    expect(usefulParams({ ...TILE_LIBRARY.castleRuins, liquid: true })).toEqual(['density', 'size', 'layout', 'tone', 'edge']);
-    expect(usefulParams({ ...TILE_LIBRARY.castleRuins, strip: { width: 5 } })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'width']);
-    expect(usefulParams(TILE_LIBRARY.cobbledRoad)).toEqual(['tone', 'edge', 'width']);
+    expect(usefulParams(tileIn({}, 'sea'))).toEqual(['tone', 'edge']);
+    expect(usefulParams(tileIn({}, 'mountain'))).toEqual(['density', 'size', 'tone', 'edge']);
+    expect(usefulParams({ ...tileIn({}, 'ruins'), liquid: true })).toEqual(['density', 'size', 'layout', 'tone', 'edge']);
+    expect(usefulParams({ ...tileIn({}, 'ruins'), strip: { width: 5 } })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'width']);
+    expect(usefulParams(tileIn({}, 'road'))).toEqual(['tone', 'edge', 'width']);
   });
 
   it('leaves out how densely things stand of which each cell has one', () => {
-    expect(usefulParams({ ...TILE_LIBRARY.town, layout: 'each' })).toEqual(['size', 'layout', 'land', 'tone']);
+    expect(usefulParams({ ...tileIn({}, 'town'), layout: 'each' })).toEqual(['size', 'layout', 'land', 'tone']);
   });
 
   it('has edges for what stands on its own ground alone', () => {
-    expect(usefulParams({ ...TILE_LIBRARY.town, land: 'own' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge']);
-    expect(usefulParams({ ...TILE_LIBRARY.town, land: 'around' })).toEqual(['density', 'size', 'layout', 'land', 'tone']);
-    expect(usefulParams({ ...TILE_LIBRARY.mountain, land: 'around' })).toContain('edge');
+    expect(usefulParams({ ...tileIn({}, 'town'), land: 'own' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge']);
+    expect(usefulParams({ ...tileIn({}, 'town'), land: 'around' })).toEqual(['density', 'size', 'layout', 'land', 'tone']);
+    expect(usefulParams({ ...tileIn({}, 'mountain'), land: 'around' })).toContain('edge');
   });
 });
 
