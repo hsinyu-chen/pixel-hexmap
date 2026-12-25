@@ -502,6 +502,7 @@ npm install
 npm test
 npm run lint
 npm run pictures
+npm run schema
 ```
 
 The demo page is in [`demo/`](demo), an Angular project of its own that compiles the sources of the package. `npm run build` there makes static files in `demo/dist/demo/browser`, which work under any path. What it asks language models with is [a library](https://github.com/hsinyu-chen/hcs-llm-monorepo) in a git submodule; the package itself does not need it.
@@ -513,7 +514,7 @@ npm install
 npm start
 ```
 
-`npm run pictures` draws the pictures of this page anew. The code on this page is taken from [`examples/`](examples), which the tests run. The scripts need Node 22.18 or later.
+`npm run pictures` draws the pictures of this page anew, `npm run schema` writes `recipe.schema.json` from the fields in `src/tile-recipe.ts`. The code on this page is taken from [`examples/`](examples), which the tests run. The scripts need Node 22.18 or later.
 
 ## Licence
 

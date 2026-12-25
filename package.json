@@ -41,6 +41,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "pictures": "npm run build && node scripts/pictures.ts",
+    "schema": "npm run build && node scripts/schema.ts",
     "try-install": "node scripts/try-install.ts"
   },
   "peerDependencies": {
