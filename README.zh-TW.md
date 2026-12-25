@@ -550,6 +550,7 @@ canvas.addEventListener('click', ({ offsetX, offsetY }) => {
 ## 限制
 
 - 外面來的配方與名稱先用 `readTileRecipe` 或 `readTerrainTile` 讀過。地圖本身有問題時 `hexScene` 會丟出錯誤,但它不檢查配方。
+- 一份配方只準備一次。要改自己的配方,就做一個新的物件。
 - `moveWater` 要剛好 `WATER_CANVASES` 張 canvas。
 - `hexScene` 回傳的東西只給其他函式用,裡面的欄位可能會變。
 - 1.0 以前,次版本更新可能會改格式,[更新紀錄](CHANGELOG.md)會寫明。

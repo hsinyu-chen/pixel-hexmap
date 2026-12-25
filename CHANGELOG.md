@@ -2,6 +2,10 @@
 
 Until 1.0 the format of looks and the functions may change in any minor version; each such change is written here.
 
+## 0.4.0
+
+- `hexScene` makes each look ready once: a second map with the same looks is there much sooner. A recipe of your own that changes has to be a new object.
+
 ## 0.3.0
 
 - A fourteenth style, `ironfaith`: holy war in the far future, in soot and bone, with cathedrals of iron, smelters and wrecks on the ash, and every kind of place in its colours.

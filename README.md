@@ -550,6 +550,7 @@ A cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2
 ## Limits
 
 - Pass recipes and names from elsewhere through `readTileRecipe` or `readTerrainTile` first. `hexScene` throws for a map that does not hold together, but does not check recipes.
+- A recipe is made ready once. To change one of your own, make a new object of it.
 - `moveWater` takes exactly `WATER_CANVASES` canvases.
 - What `hexScene` returns is only for the other functions; its fields may change.
 - Until 1.0 a minor version may change the format; the [changelog](CHANGELOG.md) says so.

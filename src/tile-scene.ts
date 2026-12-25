@@ -11,7 +11,7 @@ import { hasStraightEdges, inkOf, paramsOf, standsAround, stripOf } from './tile
 import { colorOf, rgbOf } from './tile-pixels.js';
 import { TILE_SIDE, changingParams, type TileRecipe } from './tile-recipe.js';
 import { assertTileStyle, isLandKind, type TileStyle } from './tile-sets.js';
-import { isRecord } from './tile-values.js';
+import { isRecord, remembered } from './tile-values.js';
 
 /** The grounds of the terrains without a look of their own, in order, starting over after the last: dark enough for the white marks on them, neighbours told apart. */
 export const TERRAIN_PALETTE = [
@@ -123,7 +123,7 @@ export function hexScene(map: HexMap): TileScene {
     cols,
     rows,
     side,
-    looks: recipes.map(recipe => lookOf(recipe, side)),
+    looks: recipes.map(recipe => lookAt(recipe, side)),
     keys: recipes.map((recipe, i) => `${i} ${JSON.stringify(recipe)}`),
     groundKeys,
     terrain,
@@ -133,6 +133,15 @@ export function hexScene(map: HexMap): TileScene {
     marked: new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN)),
     gridLines,
   };
+}
+
+/** By a recipe and the pixels a cell has: what it is made ready to, once, since drawing its props takes longer than all the rest of a scene. */
+const LOOKS = new WeakMap<TileRecipe, (side: number) => TileLook>();
+
+function lookAt(recipe: TileRecipe, side: number): TileLook {
+  const known = LOOKS.get(recipe) ?? remembered(at => lookOf(recipe, at));
+  LOOKS.set(recipe, known);
+  return known(side);
 }
 
 /** Whether `tile` is drawn in the colour of the palette at its place in the looks, there to tell it from the terrains beside it. */
