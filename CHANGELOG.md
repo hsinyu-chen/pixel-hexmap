@@ -7,7 +7,7 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 - A fourteenth style, `ironfaith`: holy war in the far future, in soot and bone, with cathedrals of iron, smelters and wrecks on the ash, and every kind of place in its colours.
 - `spire`, a fifth `form` for the `buildings` of a look: high as a `tower`, but slender and dark at the foot, most of them running to a point.
 - `outlined` lays an edge around a picture of a place, or any other, a ring of pixels in each colour it is given; `ringsAround` says which pixels those are.
-- `silhouetteOf` leaves no picture without its rim: one that filled most of its canvas had none.
+- `silhouetteOf` gives a picture its rim wherever the canvas leaves room: one that filled most of its canvas had none.
 
 ## 0.2.0
 

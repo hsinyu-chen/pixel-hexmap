@@ -424,7 +424,7 @@ A town, a village, a house, an inn, a shop, a factory, a tower and ruins look li
 
 A picture is at most 32 pixels wide and 36 high, where a cell is 24. It is not a part of the map: lay it over that yourself. It stands on the lower edge of its canvas, which has `rim` more pixels on every side, for its shadow. `ruinOf` leaves it broken and scorched, `silhouetteOf` is for a place somebody only heard of; both take any picture, one from `drawSprite` too.
 
-`outlined` makes a picture stand out from the land: it lays a ring of pixels in each colour you give around it, and `rim` grows by as many. A gap inside the picture that the edge would mostly fill, as between the struts of a tower, stays open. `ringsAround` gives the pixels of such rings, for an edge you paint yourself: one that moves, say.
+`outlined` makes a picture stand out from the land: it lays a ring of pixels in each colour you give around it, and `rim` grows by as many. A gap inside the picture that the edge would mostly fill, as between the struts of a tower, stays open. `ringsAround` gives the pixels of such rings, for an edge you paint yourself. They count from the top left of the picture, so they can be negative or past its size: on a canvas with room for the rings on every side, add the number of rings to both. How many rings you ask for decides which gaps stay open, so for an edge that moves, ask once for the most rings and take from those.
 
 <!-- examples/places.ts#places -->
 ```ts

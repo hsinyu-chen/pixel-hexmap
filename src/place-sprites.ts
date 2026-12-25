@@ -96,7 +96,12 @@ function canvasLike({ pixels: { width, height } }: Sprite, room = 0) {
   return { pixels, put, isEmpty };
 }
 
-/** The first `count` rings of pixels around what is solid in `sprite`, from the inside out, counted from the corner of its picture and outside of it too. A gap inside the picture has them only where more of it stays open than they take. */
+/**
+ * The first `count` rings of pixels around what is solid in `sprite`, from the inside out; `count` is a whole number.
+ * Coordinates count from the top left of the picture, so they can be negative or past its size.
+ * A gap inside the picture has rings only where more of it stays open than all of them take together, so the first of three can differ from a single one:
+ * for an edge that moves, ask once for the most rings and take from those.
+ */
 export function ringsAround(sprite: Sprite, count: number): Point[][] {
   const { pixels: { width, height } } = sprite;
   const { isSolid } = solidOf(sprite);
@@ -116,7 +121,7 @@ export function ringsAround(sprite: Sprite, count: number): Point[][] {
   return Array.from({ length: count }, (_, ring) => ringed.flatMap(({ rings }) => rings[ring]));
 }
 
-/** `sprite` with an edge around it, a ring of pixels in each of `colors` from the inside out, and its picture as much larger on every side. */
+/** `sprite` with an edge around it, a ring of pixels in each of `colors` from the inside out, and its picture as much larger on every side. The rings cover the shadow at the foot and the soft light around what glows. */
 export function outlined(sprite: Sprite, ...colors: readonly Rgb[]): Sprite {
   const { pixels: { width, height, data }, rim } = sprite;
   const room = colors.length;

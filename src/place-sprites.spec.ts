@@ -54,11 +54,8 @@ function strayOf(sprite: Sprite, change: (sprite: Sprite) => Sprite, rim = 0): s
 /** `rows` of one colour, darker than any stone. */
 const block = (rows: readonly string[]) => drawSprite({ width: rows[0].length, height: rows.length, shapes: [{ kind: 'pixels', x: 0, y: 0, rows, palette: { x: '#5a2020' } }] }, GRASS, 24);
 const wall = (width: number, height: number) => Array<string>(height).fill('x'.repeat(width));
-/** A wall of `side` pixels a side around an opening of `open`. */
-const frame = (side: number, open: number) => {
-  const thick = (side - open) / 2;
-  return block(wall(side, side).map((row, y) => (y < thick || y >= side - thick ? row : `${'x'.repeat(thick)}${'.'.repeat(open)}${'x'.repeat(thick)}`)));
-};
+/** A wall two pixels thick around an opening. */
+const frame = (width: number, height = width) => block([...wall(width + 4, 2), ...Array<string>(height).fill(`xx${'.'.repeat(width)}xx`), ...wall(width + 4, 2)]);
 const differs = (a: Sprite, b: Sprite) => firstDifference(a.pixels, b.pixels) !== null;
 
 describe.each(TILE_SET_IDS)('drawPlace in %s', set => {
@@ -240,13 +237,33 @@ describe('ringsAround', () => {
   });
 
   it('has a gap inside a picture ringed only where more of it stays open than the rings take', () => {
-    const inside = (open: number, count: number) => {
-      const side = open + 4;
-      const { pixels, rim } = frame(side, open);
-      return ringsAround({ pixels, rim }, count).flat().filter(({ x, y }) => x >= rim && y >= rim && x < rim + side && y < rim + side).length;
+    const inside = (width: number, count: number, height = width) => {
+      const { pixels, rim } = frame(width, height);
+      return ringsAround({ pixels, rim }, count).flat().filter(({ x, y }) => x >= rim && y >= rim && x < rim + width + 4 && y < rim + height + 4).length;
     };
     expect([6, 7].map(open => inside(open, 1))).toEqual([0, 24]);
     expect([13, 14].map(open => inside(open, 2))).toEqual([0, 2 * 48]);
+    // A ring takes 24 of 6 × 8 pixels, which is half of them, and 26 of 7 × 8.
+    expect([6, 7].map(width => inside(width, 1, 8))).toEqual([0, 26]);
+  });
+
+  it('always goes around the outside, however many rings there are', () => {
+    for (const set of TILE_SET_IDS) {
+      for (const kind of PLACE_KINDS) {
+        const sprite = drawPlace(kind, set);
+        const solid = drawnOf(sprite).map(({ x, y }) => ({ x: x + sprite.rim, y: y + sprite.rim }));
+        const [top, left] = [Math.min(...solid.map(({ y }) => y)), Math.min(...solid.map(({ x }) => x))];
+        for (const count of [3, 4]) {
+          const rings = ringsAround(sprite, count).map(ring => new Set(ring.map(({ x, y }) => `${x},${y}`)));
+          // Nothing solid is nearer to what lies straight over the highest pixels, or straight beside the leftmost ones.
+          const missing = rings.flatMap((ring, i) => [
+            ...solid.filter(({ y }) => y === top).map(({ x }) => `${x},${top - i - 1}`),
+            ...solid.filter(({ x }) => x === left).map(({ y }) => `${left - i - 1},${y}`),
+          ].filter(at => !ring.has(at)));
+          expect(missing, `${set} ${kind}, ${count} rings`).toEqual([]);
+        }
+      }
+    }
   });
 
   it('has nothing to ring where nothing is solid, and no rings where none are asked for', () => {
@@ -298,6 +315,17 @@ describe('silhouetteOf', () => {
     const { pixels, rim } = silhouetteOf(block(wall(13, 8)));
     const isPale = ([r, g, b]: readonly number[]) => lightness([r, g, b]) > 200;
     expect(drawnOf({ pixels, rim }).filter(({ color }) => isPale(color))).toHaveLength(2 * (13 + 8));
+  });
+
+  it('has its rim only inside a picture that has no room around it', () => {
+    const rows = ['xxx...', 'xxx...', 'xxx...', '......', '......'];
+    const pixels = { width: 6, height: 5, data: new Uint8ClampedArray(rows.join('').split('').flatMap(dot => (dot === 'x' ? [90, 32, 32, 255] : [0, 0, 0, 0]))) };
+    const drawn = drawnOf(silhouetteOf({ pixels, rim: 0 }));
+    const shown = rows.map((row, y) => [...row].map((_, x) => {
+      const at = drawn.find(dot => dot.x === x && dot.y === y);
+      return at ? (at.color[0] > 200 ? 'o' : 'x') : '.';
+    }).join(''));
+    expect(shown).toEqual(['xxxo..', 'xxxo..', 'xxxo..', 'ooo...', '......']);
   });
 
   it('is two dark tones, both of them there, inside a pale rim', () => {
