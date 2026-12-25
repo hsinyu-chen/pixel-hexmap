@@ -543,6 +543,122 @@ canvas.addEventListener('click', ({ offsetX, offsetY }) => {
 
 `stop()` 停下所有的繪圖,例如 canvas 要從頁面拿掉的時候。之後要再顯示同一張地圖,就建一個新的 `HexCanvas`。
 
+## 留著畫過的圖
+
+之後還會再看的地圖,不必重畫一次。`pictureKey` 給一個場景一串文字:文字相同,圖就相同,會動的水也是;只要看得出不同,文字就不同。`showKept` 把留著的圖一次放上 canvas,再從那裡接著做:下一次 `show` 只畫不同的地方,水也和 `show` 之後一樣會動。它只複製你的圖,不會改到。這裡的 `canvas` 是頁面上的一張。
+
+<!-- examples/kept.ts#kept -->
+```ts
+import type { HexMap } from 'pixel-hexmap';
+import { HexCanvas, hexScene, pictureKey } from 'pixel-hexmap/draw';
+
+const pictures = new Map<string, HTMLCanvasElement>();
+const painter = new HexCanvas(canvas);
+let latest = '';
+
+async function show(map: HexMap) {
+  const scene = hexScene(map);
+  const key = latest = pictureKey(scene);
+  const kept = pictures.get(key);
+  if (kept) return painter.showKept(scene, kept);
+  await painter.show(scene);
+  // A newer map has ended the painting of this one.
+  if (latest !== key) return;
+  const picture = document.createElement('canvas');
+  [picture.width, picture.height] = [canvas.width, canvas.height];
+  picture.getContext('2d')?.drawImage(canvas, 0, 0);
+  pictures.set(key, picture);
+}
+```
+
+要留幾張、什麼時候丟掉,由你決定,一個像素佔 4 位元組。不要的 canvas 把 `width` 設成 0,不然 Safari 不會放掉它的記憶體。這串文字只在套件的同一個版本裡有效。
+
+## 放進別的引擎
+
+`HexCanvas` 也能畫在不在頁面上的 canvas,引擎再把那張 canvas 當成貼圖。用 PixiJS 8 是這樣,`map` 是你自己的地圖:
+
+<!-- examples/engines/pixi.ts#map -->
+```ts
+import type { HexMap } from 'pixel-hexmap';
+import { Application, Container, Sprite, Texture } from 'pixi.js';
+import { HexCanvas, WATER_CANVASES, hexScene } from 'pixel-hexmap/draw';
+
+const app = new Application();
+await app.init({ width: 1200, height: 700 });
+document.body.append(app.canvas);
+const ground = new Container({ scale: 2 });
+app.stage.addChild(ground);
+
+function sharp(canvas: HTMLCanvasElement): Texture {
+  const texture = Texture.from(canvas);
+  texture.source.scaleMode = 'nearest';
+  // Without it a sprite keeps the size the canvas has now.
+  texture.dynamic = true;
+  return texture;
+}
+
+const canvas = document.createElement('canvas');
+const land = ground.addChild(new Sprite(sharp(canvas)));
+const waves = Array.from({ length: WATER_CANVASES }, () => document.createElement('canvas'));
+let water: Sprite[] = [];
+
+const painter = new HexCanvas(canvas, async box => {
+  for (const wave of water) wave.destroy({ texture: true, textureSource: true });
+  water = [];
+  if (!box || !await painter.moveWater(waves)) return;
+  water = waves.map(wave => ground.addChild(new Sprite({ texture: sharp(wave), x: box.left, y: box.top })));
+});
+app.ticker.add(() => {
+  const frame = Math.floor(performance.now() / 450) % (WATER_CANVASES + 1);
+  water.forEach((wave, i) => { wave.visible = i + 1 === frame; });
+});
+
+async function show(map: HexMap) {
+  await painter.show(hexScene(map));
+  land.texture.source.update();
+}
+await show(map);
+```
+
+[`examples/engines/phaser.ts`](examples/engines/phaser.ts) 用 Phaser 3 和 4 做同一件事。不管哪個引擎:
+
+- 每次 `show` 之後,要告訴引擎 canvas 已經變了。
+- 圖要改變之前,`HexCanvas` 會清空水的 canvas,並用 null 通知 `onWater`,這時把它們從地圖上拿掉。圖畫好之後,它再告訴 `onWater` 現在哪裡有會動的水,你要再呼叫一次 `moveWater`。
+- 放大用整數倍,並關掉平滑,不然像素會糊掉。
+
+| 引擎 | 把 canvas 當貼圖 | `show` 之後 | 保持清晰 | 放掉 |
+|---|---|---|---|---|
+| PixiJS 8 | `Texture.from(canvas)`,並設 `dynamic = true`,精靈才會跟著它的大小 | `texture.source.update()` | `texture.source.scaleMode = 'nearest'` | `texture.destroy(true)` |
+| Phaser 3 和 4 | `textures.addCanvas(key, canvas)` | 先 `textures.remove(key)` 再加一次;大小沒變時用 `textures.get(key).refresh()` 就好 | 遊戲設定 `pixelArt: true` | `textures.remove(key)` |
+| three.js | `new CanvasTexture(canvas)`,並設 `colorSpace = SRGBColorSpace` | `needsUpdate = true`,大小變了要先 `dispose()` | `magFilter` 和 `minFilter` 設成 `NearestFilter`,`generateMipmaps = false` | `dispose()` |
+| Konva | `new Konva.Image({ image: canvas })` | `layer.batchDraw()` | 圖層設定 `imageSmoothingEnabled: false` | `image.destroy()` |
+| Excalibur | `ImageSource.fromHtmlCanvasElement(canvas, { filtering: ImageFiltering.Pixel })`,是一份副本,等 `ready` 完成才能用 | 做一個新的 | 同左邊的 `filtering` | `unload()` |
+
+範例用 PixiJS 8.24、Phaser 3.90 和 4.3 實際跑過。three.js 0.188、Konva 10.14 和 Excalibur 1.0 這三列是讀它們的程式碼寫的,沒有跑過。
+
+引擎有自己的貼圖表,`pictureKey` 正好當它的鍵。這段接在上面的例子後面:
+
+<!-- examples/engines/pixi.ts#kept -->
+```ts
+import { Cache } from 'pixi.js';
+import { pictureKey } from 'pixel-hexmap/draw';
+
+/** The picture of a map that stays as it is, painted only the first time. */
+async function textureOf(map: HexMap): Promise<Texture> {
+  const scene = hexScene(map);
+  const key = pictureKey(scene);
+  if (!Cache.has(key)) {
+    const canvas = document.createElement('canvas');
+    await new HexCanvas(canvas).show(scene);
+    // Another call for the same map can have been faster.
+    if (!Cache.has(key)) Cache.set(key, sharp(canvas));
+  }
+  return Cache.get(key);
+}
+```
+
+要放掉一張時,先 `Cache.remove(key)` 再 `texture.destroy(true)`;在 Phaser 是 `textures.remove(key)`。
+
 ## 大地圖
 
 一格寬 24 像素。地圖太大時格子會縮小,最小 2 像素,讓一張圖不超過 400 萬像素、單邊不超過 16,384 像素,這是各家瀏覽器都畫得出來的大小;`pixelsPerCell` 會告訴你一格是幾像素。小於 24 時水不會動。大約從一百萬格、或單邊八千格起,就算每格 2 像素也會超過上限。
@@ -574,7 +690,7 @@ npm install
 npm start
 ```
 
-`npm run pictures` 重畫這一頁的圖,`npm run schema` 從 `src/tile-recipe.ts` 的型別與欄位寫出 `recipe.schema.json`。這一頁的程式碼取自 [`examples/`](examples),測試會執行它們。這些指令稿需要 Node 22.18 以上。
+`npm run pictures` 重畫這一頁的圖,`npm run schema` 從 `src/tile-recipe.ts` 的型別與欄位寫出 `recipe.schema.json`。這一頁的程式碼取自 [`examples/`](examples),測試會執行它們;其他引擎的範例由 `npm run try-install` 對著那些引擎檢查型別。這些指令稿需要 Node 22.18 以上。
 
 ## 授權
 

@@ -543,6 +543,122 @@ canvas.addEventListener('click', ({ offsetX, offsetY }) => {
 
 `stop()` ends all painting, when you take the canvas away for one. To show the same map again after it, make a new `HexCanvas`.
 
+## Pictures kept for later
+
+A map somebody comes back to need not be painted again. `pictureKey` gives a text for a scene: the same text means the same picture, moving water included, and any change that shows gives another. `showKept` puts a picture you kept on the canvas at once and goes on from there: the next `show` paints only what differs, and the water moves as after `show`. It copies the picture and leaves yours as it is. Here `canvas` is one of the page.
+
+<!-- examples/kept.ts#kept -->
+```ts
+import type { HexMap } from 'pixel-hexmap';
+import { HexCanvas, hexScene, pictureKey } from 'pixel-hexmap/draw';
+
+const pictures = new Map<string, HTMLCanvasElement>();
+const painter = new HexCanvas(canvas);
+let latest = '';
+
+async function show(map: HexMap) {
+  const scene = hexScene(map);
+  const key = latest = pictureKey(scene);
+  const kept = pictures.get(key);
+  if (kept) return painter.showKept(scene, kept);
+  await painter.show(scene);
+  // A newer map has ended the painting of this one.
+  if (latest !== key) return;
+  const picture = document.createElement('canvas');
+  [picture.width, picture.height] = [canvas.width, canvas.height];
+  picture.getContext('2d')?.drawImage(canvas, 0, 0);
+  pictures.set(key, picture);
+}
+```
+
+How many pictures you keep, and when you let go of one, is up to you: each takes 4 bytes for a pixel. Set the `width` of a canvas you are done with to 0, or Safari holds on to its memory. A key is good for one version of the package only.
+
+## In another engine
+
+`HexCanvas` also paints on a canvas that is not on the page, and an engine takes that canvas as a texture. With PixiJS 8, `map` being one of yours:
+
+<!-- examples/engines/pixi.ts#map -->
+```ts
+import type { HexMap } from 'pixel-hexmap';
+import { Application, Container, Sprite, Texture } from 'pixi.js';
+import { HexCanvas, WATER_CANVASES, hexScene } from 'pixel-hexmap/draw';
+
+const app = new Application();
+await app.init({ width: 1200, height: 700 });
+document.body.append(app.canvas);
+const ground = new Container({ scale: 2 });
+app.stage.addChild(ground);
+
+function sharp(canvas: HTMLCanvasElement): Texture {
+  const texture = Texture.from(canvas);
+  texture.source.scaleMode = 'nearest';
+  // Without it a sprite keeps the size the canvas has now.
+  texture.dynamic = true;
+  return texture;
+}
+
+const canvas = document.createElement('canvas');
+const land = ground.addChild(new Sprite(sharp(canvas)));
+const waves = Array.from({ length: WATER_CANVASES }, () => document.createElement('canvas'));
+let water: Sprite[] = [];
+
+const painter = new HexCanvas(canvas, async box => {
+  for (const wave of water) wave.destroy({ texture: true, textureSource: true });
+  water = [];
+  if (!box || !await painter.moveWater(waves)) return;
+  water = waves.map(wave => ground.addChild(new Sprite({ texture: sharp(wave), x: box.left, y: box.top })));
+});
+app.ticker.add(() => {
+  const frame = Math.floor(performance.now() / 450) % (WATER_CANVASES + 1);
+  water.forEach((wave, i) => { wave.visible = i + 1 === frame; });
+});
+
+async function show(map: HexMap) {
+  await painter.show(hexScene(map));
+  land.texture.source.update();
+}
+await show(map);
+```
+
+[`examples/engines/phaser.ts`](examples/engines/phaser.ts) does the same with Phaser 3 and 4. In every engine:
+
+- Tell the engine after each `show` that the canvas is another.
+- Before the picture changes, `HexCanvas` empties the canvases of the water and tells `onWater` null: take them off the map. Once the picture is done it tells `onWater` where water moves now, and you call `moveWater` again.
+- Scale by whole numbers and turn smoothing off, or the pixels blur.
+
+| Engine | A canvas as a texture | After `show` | Sharp | Let go |
+|---|---|---|---|---|
+| PixiJS 8 | `Texture.from(canvas)`, with `dynamic = true` for sprites to follow its size | `texture.source.update()` | `texture.source.scaleMode = 'nearest'` | `texture.destroy(true)` |
+| Phaser 3 and 4 | `textures.addCanvas(key, canvas)` | `textures.remove(key)`, then add it again; `textures.get(key).refresh()` will do while the size stays | `pixelArt: true` for the game | `textures.remove(key)` |
+| three.js | `new CanvasTexture(canvas)`, with `colorSpace = SRGBColorSpace` | `needsUpdate = true`, after `dispose()` when the size is another | `magFilter` and `minFilter` `NearestFilter`, `generateMipmaps = false` | `dispose()` |
+| Konva | `new Konva.Image({ image: canvas })` | `layer.batchDraw()` | `imageSmoothingEnabled: false` for the layer | `image.destroy()` |
+| Excalibur | `ImageSource.fromHtmlCanvasElement(canvas, { filtering: ImageFiltering.Pixel })`, a copy that is there once `ready` resolves | make a new one | `filtering`, as before | `unload()` |
+
+The examples were run with PixiJS 8.24 and Phaser 3.90 and 4.3. The rows of three.js 0.188, Konva 10.14 and Excalibur 1.0 come from reading their code; they were not run.
+
+An engine has a table of textures of its own, and `pictureKey` gives the keys for it. This goes on from the example above:
+
+<!-- examples/engines/pixi.ts#kept -->
+```ts
+import { Cache } from 'pixi.js';
+import { pictureKey } from 'pixel-hexmap/draw';
+
+/** The picture of a map that stays as it is, painted only the first time. */
+async function textureOf(map: HexMap): Promise<Texture> {
+  const scene = hexScene(map);
+  const key = pictureKey(scene);
+  if (!Cache.has(key)) {
+    const canvas = document.createElement('canvas');
+    await new HexCanvas(canvas).show(scene);
+    // Another call for the same map can have been faster.
+    if (!Cache.has(key)) Cache.set(key, sharp(canvas));
+  }
+  return Cache.get(key);
+}
+```
+
+To let go of one, `Cache.remove(key)` and then `texture.destroy(true)`; in Phaser, `textures.remove(key)`.
+
 ## Large maps
 
 A cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2 pixels, so that a picture has at most 4 million pixels and no side over 16,384, which every browser can draw; `pixelsPerCell` says how many a cell has. Below 24 the water stands still. From about a million cells, or 8,000 along one side, even 2 pixels are more than these limits.
@@ -574,7 +690,7 @@ npm install
 npm start
 ```
 
-`npm run pictures` draws the pictures of this page anew, `npm run schema` writes `recipe.schema.json` from the types and the fields in `src/tile-recipe.ts`. The code on this page is taken from [`examples/`](examples), which the tests run. The scripts need Node 22.18 or later.
+`npm run pictures` draws the pictures of this page anew, `npm run schema` writes `recipe.schema.json` from the types and the fields in `src/tile-recipe.ts`. The code on this page is taken from [`examples/`](examples), which the tests run; `npm run try-install` checks the types of those for other engines against these engines. The scripts need Node 22.18 or later.
 
 ## Licence
 

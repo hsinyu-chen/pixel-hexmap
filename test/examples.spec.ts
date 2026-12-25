@@ -8,7 +8,7 @@ import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/dr
 import { LOOK_PROMPTS, mapPrompt } from 'pixel-hexmap/prompt';
 import { fakeCanvas, firstDifference, joinedPicture, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ISLAND } from '../examples/maps.ts';
+import { ISLAND, VILLAGE } from '../examples/maps.ts';
 import { PARTS_ANSWER } from '../src/testing/look-answers.ts';
 import { CASTLE_ANSWER } from '../src/testing/map-answers.ts';
 
@@ -109,6 +109,18 @@ describe('the examples', () => {
       expect(top + picture.height).toBeLessThanOrEqual(land.height);
       expect(new Set(shownOn(picture).data).size).toBeGreaterThan(4);
     }
+  });
+
+  it('kept: shows a map from before in one go, and keeps none that a newer one ended', async () => {
+    const { canvas, pictures, show } = await import('../examples/kept.ts');
+    const ended = { ...ISLAND, gridLines: true };
+    await Promise.all([show(ended), show(VILLAGE)]);
+    await show(ISLAND);
+    expect([...pictures.values()].map(({ width }) => width)).toEqual([VILLAGE, ISLAND].map(({ cols }) => (cols + 0.5) * 24));
+    const before = puts.length;
+    await show(VILLAGE);
+    expect(puts).toHaveLength(before + 1);
+    expect(firstDifference(joinedPicture(canvas, puts.slice(before)), paintMap(hexScene(VILLAGE)))).toBeNull();
   });
 
   it('moving water: lays the frames over the map once they are painted, and paints anew what a click changes', async () => {
