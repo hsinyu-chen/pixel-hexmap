@@ -54,6 +54,7 @@ export const STYLE_SUBJECTS: Readonly<Record<TileSetId, string>> = {
   wasteland: 'after the collapse: shacks of rust and scrap',
   gothic: 'dark gothic: black spires, gargoyles',
   infernal: 'realm of demons: forts of obsidian and horns',
+  ironfaith: 'holy war in the far future: iron cathedrals, decaying machines, crusader fleets',
 };
 
 /** The shapes a thing is put on a map in, and what its points are in each. */

@@ -8,6 +8,8 @@ export const RIBBONS = above('ribbons', 9, '#ffffff', '#e6f6f6', '#d0e8ec', '#f0
 export const FEW_RIBBONS: TileAbove = { ...RIBBONS, amount: 4 };
 export const GREY_MIST = above('ribbons', 4, '#b9c2c0', '#a3aeae', '#8d9a9c', '#a9b4b2');
 export const EMBERS = above('lights', 7, '#ff8a3c', '#ffc05c');
+/** Over works alone. */
+export const FURNACE_SMOKE = above('smoke', 3, '#c9c6bf', '#4f4d4d');
 export const DRONES = above('drones', 6, '#e1f0ff', '#282e42', '#ff3c5a');
 
 type Words = Readonly<Record<Exclude<AboveWord, 'none'>, TileAbove>>;
@@ -28,6 +30,7 @@ const OF_STYLES: Readonly<Partial<Record<TileSetId, Partial<Words>>>> = {
   steampunk: { clouds: above('puffs', 5, '#cbb89a', '#a08c74', '#6f5f52') },
   gothic: { clouds: GREY_MIST },
   infernal: { clouds: above('puffs', 5, '#6e3b40', '#472530', '#2a1620', '#ff7a3a'), smoke: above('smoke', 9, '#8a6a6c', '#2a1a22'), lights: EMBERS },
+  ironfaith: { clouds: above('puffs', 5, '#b3ada2', '#8a847b', '#5f5b56'), smoke: { ...FURNACE_SMOKE, amount: 9 } },
   cyberpunk: {
     clouds: above('streaks', 5, '#7a6ab0', '#4a3f7a', '#2a5a72', '#ff4f9a'),
     rain: above('rain', 9, '#5ae1f0', '#5ae1f0', '#ff5abe'),

@@ -3,6 +3,7 @@ import { CYBERPUNK_PLACES } from './library/cyberpunk-places.js';
 import { EASTERN_PLACES } from './library/eastern-places.js';
 import { GOTHIC_PLACES } from './library/gothic-places.js';
 import { INFERNAL_PLACES } from './library/infernal-places.js';
+import { IRONFAITH_PLACES } from './library/ironfaith-places.js';
 import { MODERN_PLACES } from './library/modern-places.js';
 import { OASIS_PLACES } from './library/oasis-places.js';
 import type { Places } from './library/place-parts.js';
@@ -35,6 +36,7 @@ const PLACES: Readonly<Record<TileSetId, Places>> = {
   wasteland: WASTELAND_PLACES,
   gothic: GOTHIC_PLACES,
   infernal: INFERNAL_PLACES,
+  ironfaith: IRONFAITH_PLACES,
 };
 
 /** The small picture of a place on a map of `style`: at most 32 pixels wide and 36 high where a cell is 24, in the middle over its lower edge. */

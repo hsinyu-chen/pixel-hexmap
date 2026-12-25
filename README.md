@@ -8,7 +8,7 @@ Give it a hexagon map, one kind of terrain for each cell, and it draws the map a
 
 **[Try it in the browser](https://hsinyu-chen.github.io/pixel-hexmap/)**: paint a map, change its style, make tiles of your own.
 
-- 27 kinds of terrain in 13 styles, each with up to eight settings, for maps of a region and maps of a village.
+- 27 kinds of terrain in 14 styles, each with up to eight settings, for maps of a region and maps of a village.
 - Small pictures for 42 kinds of place, from a lighthouse to a spaceport; a town, an inn or ruins look like the buildings of the map's style.
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
 - Random maps from a seed, with climates and biomes of your own.
@@ -103,13 +103,13 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 `road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road over water is a bridge. A `gate` goes between two cells of a wall. A `town` and a `structure` stand on the land around them. A `city` fills all of its cells with houses and the lanes between them, and leaves room for what stands in it, for a road and for a wall; a map of a village draws a `town` for it. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
 
-<img src="docs/cities.png" width="948" alt="A walled city with its gate, a road and a large building, in each of the 13 styles, with their names.">
+<img src="docs/cities.png" width="948" alt="A walled city with its gate, a road and a large building, in each of the 14 styles, with their names.">
 
 A `city`, a `wall` with its `gate`, a `road` and a `structure`, in every style. The houses of a city of your own go by its [`buildings`](#a-look-of-your-own).
 
 ## Styles
 
-<img src="docs/styles.png" width="948" alt="The same coast in each of the 13 styles, with their names.">
+<img src="docs/styles.png" width="948" alt="The same coast in each of the 14 styles, with their names.">
 
 `set` picks the style of the map: `hexScene({ …, set: 'gothic' })`.
 
@@ -420,7 +420,7 @@ const scene = hexScene({
 
 <img src="docs/places.png" width="936" alt="A picture of each of the 42 kinds of place, with its name, a town in each of the other styles, and a lighthouse in ruins and as a dark shape.">
 
-A town, a village, a house, an inn, a shop, a factory, a tower and ruins look like the buildings of the style, as do a castle, a palace, a temple and a mine where the style has them; every other kind has one picture for all styles. For a style of your own, pick the built-in one that comes closest.
+A town, a village, a house, an inn, a shop, a factory, a tower and ruins look like the buildings of the style, as do a castle, a palace, a temple, a mine, a shrine and woods where the style has them; every other kind has one picture for all styles. For a style of your own, pick the built-in one that comes closest.
 
 A picture is at most 32 pixels wide and 36 high, where a cell is 24. It is not a part of the map: lay it over that yourself. It stands on the lower edge of its canvas, which has `rim` more pixels on every side, for its shadow. `ruinOf` leaves it broken and scorched, `silhouetteOf` is for a place somebody only heard of; both take any picture, one from `drawSprite` too.
 

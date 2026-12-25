@@ -176,7 +176,7 @@ export const ZH_TW: Words = {
   mapStyle: '地圖的風格',
   styles: {
     medieval: '中世紀奇幻', eastern: '東方古風', xianxia: '仙境', oasis: '沙漠古國', steampunk: '蒸汽龐克', western: '西部', modern: '現代都市',
-    cyberpunk: '賽博龐克', space: '科幻太空', colony: '殖民星球', wasteland: '末日廢土', gothic: '哥德暗黑', infernal: '魔界', parchment: '羊皮紙',
+    cyberpunk: '賽博龐克', space: '科幻太空', colony: '殖民星球', wasteland: '末日廢土', gothic: '哥德暗黑', infernal: '魔界', ironfaith: '鋼鐵信仰', parchment: '羊皮紙',
   },
   parchmentNote: '「羊皮紙」不是內建的，是 README 裡自己寫一套風格的範例。',
   cellIs: '一格是',

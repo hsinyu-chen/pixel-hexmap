@@ -191,7 +191,7 @@ export const EN = {
   mapStyle: 'Style of the map',
   styles: {
     medieval: 'Medieval', eastern: 'Eastern', xianxia: 'Xianxia', oasis: 'Oasis', steampunk: 'Steampunk', western: 'Western', modern: 'Modern',
-    cyberpunk: 'Cyberpunk', space: 'Space', colony: 'Colony', wasteland: 'Wasteland', gothic: 'Gothic', infernal: 'Infernal', parchment: 'Parchment',
+    cyberpunk: 'Cyberpunk', space: 'Space', colony: 'Colony', wasteland: 'Wasteland', gothic: 'Gothic', infernal: 'Infernal', ironfaith: 'Iron faith', parchment: 'Parchment',
   } satisfies NamesOf<StyleId>,
   parchmentNote: '“Parchment” does not come with the package: it is the example in the README of a style that you write yourself.',
   cellIs: 'One cell is',

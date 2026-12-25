@@ -199,7 +199,7 @@ describe('`above` of a look', () => {
       const over = recipeOf({ kind, above: word }, { set, scale: 'village' }).above;
       return over ? [`${set} ${kind}: ${over.kind} ${over.amount}`] : [];
     })));
-    expect(found).toEqual(['xianxia mountain: ribbons 9', 'xianxia structure: ribbons 4', 'cyberpunk structure: drones 6', 'gothic ruins: ribbons 4', 'gothic swamp: ribbons 4', 'infernal mountain: lights 7']);
+    expect(found).toEqual(['xianxia mountain: ribbons 9', 'xianxia structure: ribbons 4', 'cyberpunk structure: drones 6', 'gothic ruins: ribbons 4', 'gothic swamp: ribbons 4', 'infernal mountain: lights 7', 'ironfaith industry: smoke 3', 'ironfaith swamp: ribbons 4']);
     expect(taken).toEqual([]);
   });
 

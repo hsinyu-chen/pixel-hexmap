@@ -3,6 +3,7 @@ import { CYBERPUNK_TILES } from './library/cyberpunk-tiles.js';
 import { EASTERN_TILES } from './library/eastern-tiles.js';
 import { GOTHIC_TILES } from './library/gothic-tiles.js';
 import { INFERNAL_TILES } from './library/infernal-tiles.js';
+import { IRONFAITH_TILES } from './library/ironfaith-tiles.js';
 import { MEDIEVAL_TILES } from './library/medieval-tiles.js';
 import { MEDIEVAL_VILLAGE } from './library/medieval-village.js';
 import { MODERN_TILES } from './library/modern-tiles.js';
@@ -34,6 +35,7 @@ const STYLES: Readonly<Record<TileSetId, Style>> = {
   wasteland: WASTELAND_TILES,
   gothic: GOTHIC_TILES,
   infernal: INFERNAL_TILES,
+  ironfaith: IRONFAITH_TILES,
 };
 
 /** Where a map shows single houses, what each style that has looks of its own for that draws a kind of terrain with; one it leaves out is drawn as on any other map. */
