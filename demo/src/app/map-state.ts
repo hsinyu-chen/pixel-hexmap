@@ -5,7 +5,7 @@ import {
 } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { parchment } from '../../../examples/style';
-import { BUILTIN_BLOCKS, FIRST_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, placedOn, readLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
+import { BUILTIN_BLOCKS, FIRST_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, newBlock, placedOn, readLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
 import { FIRST_RANDOM, FRESH_SEED, randomMapOf, type RandomSettings } from './random-map';
 import type { SharedMap } from './share';
 import { written } from './written';
@@ -68,6 +68,10 @@ export class MapState {
 
   private readonly before = signal<readonly Before[]>([]);
   readonly canUndo = computed(() => this.before().length > 0);
+  /** Somebody is at the name of the chosen block: what they type is in its field alone until they are done. */
+  readonly isNaming = signal(false);
+  /** All that somebody can be at here: another object once they did anything since. */
+  readonly moment = computed<object>(() => ({ ...this.shared(), chosen: this.chosen(), tool: this.tool(), draft: this.draft(), isNaming: this.isNaming() }));
 
   private readonly freshSeed = inject(FRESH_SEED);
   /** What the last random map was made with, and the next one is but for its seed; no link carries it. */
@@ -124,21 +128,33 @@ export class MapState {
 
   /** Adds a copy of the chosen block and takes it. */
   copy(): void {
-    this.add(this.block().look);
+    this.addCopy(this.block().look);
   }
 
   /** Adds a block with the recipe that the chosen one is drawn with in the style of the map, and takes it. */
   copyAsRecipe(): void {
-    this.add(readLook(recipeOf(this.block().look, this.style()))!);
+    this.addCopy(readLook(recipeOf(this.block().look, this.style()))!);
   }
 
-  private add(look: BlockLook): void {
-    const blocks = this.blocks();
+  private addCopy(look: BlockLook): void {
     if (this.isFull()) return;
-    const added = copyOf(blocks, { ...this.block(), look });
+    this.add(copyOf(this.blocks(), { ...this.block(), look }));
+    this.take(this.blocks().length - 1);
+  }
+
+  /** Adds a block of `look` that is called after `name`, and takes it if {@link moment} is still the same. Null where there is no room. */
+  addMade(look: BlockLook, name: string, moment: object): Block | null {
+    if (this.isFull()) return null;
+    const [added, isTaken] = [newBlock(this.blocks(), look, name), this.moment() === moment];
+    this.add(added);
+    if (isTaken) this.take(this.blocks().length - 1);
+    return added;
+  }
+
+  private add(block: Block): void {
+    const blocks = this.blocks();
     this.note({ blocks });
-    this.blocks.set([...blocks, added]);
-    this.take(blocks.length);
+    this.blocks.set([...blocks, block]);
   }
 
   /** Takes the chosen block away, if it is an added one; what stands in for it on the map is chosen instead. */

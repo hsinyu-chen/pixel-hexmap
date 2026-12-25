@@ -16,7 +16,7 @@
 <section class="chosen" [attr.aria-label]="name()">
   <label class="field">
     <span>{{ words().name }}</span>
-    <input #field type="text" autocomplete="off" [maxLength]="longestName" [value]="name()" [placeholder]="plainName()" (change)="rename(field)">
+    <input #field type="text" autocomplete="off" [maxLength]="longestName" [value]="name()" [placeholder]="plainName()" (change)="rename(field)" (focus)="state.isNaming.set(true)" (blur)="state.isNaming.set(false)">
   </label>
   <div class="actions">
     <button type="button" [disabled]="state.isFull()" (click)="copy()">

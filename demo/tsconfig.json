@@ -19,6 +19,7 @@
       "pixel-hexmap/prompt": ["../src/prompt.ts"],
       "pixel-hexmap/random": ["../src/random/index.ts"],
       "pixel-hexmap/testing": ["../src/testing/index.ts"],
+      "@hcs/llm-*": ["./lib/hcs-llm-monorepo/packages/*/src/index.ts"],
       "vitest": ["./node_modules/vitest"]
     }
   },

@@ -1,4 +1,6 @@
 import { Component, DOCUMENT, ElementRef, afterNextRender, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { BlockMaker } from './block-maker/block-maker';
+import { BlockMaking } from './block-maker/block-making';
 import { BlockPicker } from './block-picker/block-picker';
 import { MOST_ADDED } from './blocks';
 import { Choice } from './choice/choice';
@@ -21,7 +23,7 @@ const TOLD_MS = 6000;
 
 @Component({
   selector: 'app-root',
-  imports: [BlockPicker, Choice, MapMaker, MapStage, RecipeEditor, StylePicker],
+  imports: [BlockMaker, BlockPicker, Choice, MapMaker, MapStage, RecipeEditor, StylePicker],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '(window:hashchange)': 'openLink()', '(window:keydown.control.z)': 'undo($event)', '(window:keydown.meta.z)': 'undo($event)' },
@@ -30,6 +32,7 @@ export class App {
   protected readonly state = inject(MapState);
   protected readonly language = inject(Language);
   protected readonly words = this.language.words;
+  private readonly making = inject(BlockMaking);
   private readonly document = inject(DOCUMENT);
   private readonly stage = viewChild.required(MapStage);
   private readonly linkBox = viewChild.required<ElementRef<HTMLDialogElement>>('linkBox');
@@ -62,7 +65,8 @@ export class App {
   }
 
   protected undo(event: Event): void {
-    if (this.linkBox().nativeElement.open) return;
+    // What lies behind a dialog is not to change unseen.
+    if (this.document.querySelector('dialog[open]')) return;
     // A field has an undo of its own.
     if (event.target instanceof Element && event.target.matches('textarea, input:not([type=radio], [type=checkbox], [type=range])')) return;
     event.preventDefault();
@@ -113,6 +117,7 @@ export class App {
     if (!hash.startsWith(LINK_KEY)) return;
     const shared = await unpacked(hash.slice(LINK_KEY.length));
     if (!shared) return this.tell(this.words().linkBroken);
+    this.making.drop();
     this.state.open(shared);
     this.tab.set('paint');
   }

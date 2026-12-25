@@ -63,6 +63,13 @@ export function copyOf(blocks: readonly Block[], block: Block): Block {
   return { ...block, number: nextNumber(blocks, block.from), name: block.name && nameBeside(blocks, block.name) };
 }
 
+/** A block of `look`, which comes from no other one, called `name` or, where one of `blocks` is, that with a number behind it. */
+export function newBlock(blocks: readonly Block[], look: BlockLook, name: string): Block {
+  const read = readName(name);
+  const isTaken = read !== undefined && blocks.some(block => block.name === read);
+  return { from: 'recipe', number: nextNumber(blocks, 'recipe'), name: isTaken ? nameBeside(blocks, read) : read, look };
+}
+
 /** `name` with the next number behind it that none of `blocks` has. */
 function nameBeside(blocks: readonly Block[], name: string): string {
   const [, base, last = '1'] = /^(.*?)(?: (\d{1,4}))?$/u.exec(name)!;

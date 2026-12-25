@@ -474,9 +474,10 @@ npm run lint
 npm run pictures
 ```
 
-The demo page is in [`demo/`](demo), an Angular project of its own that compiles the sources of the package. `npm run build` there makes static files in `demo/dist/demo/browser`, which work under any path.
+The demo page is in [`demo/`](demo), an Angular project of its own that compiles the sources of the package. `npm run build` there makes static files in `demo/dist/demo/browser`, which work under any path. What it asks language models with is [a library](https://github.com/hsinyu-chen/hcs-llm-monorepo) in a git submodule; the package itself does not need it.
 
 ```sh
+git submodule update --init
 cd demo
 npm install
 npm start

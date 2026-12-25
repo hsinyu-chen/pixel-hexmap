@@ -429,6 +429,22 @@ describe('MapState', () => {
     });
   });
 
+  it('adds a made block, takes it unless somebody did something meanwhile, and gives it a name of its own', () => {
+    const one = state();
+    const look: WrittenRecipe = JSON.parse(WHITE);
+    expect(one.addMade(look, ' Glass \n desert ', one.moment())).toMatchObject({ from: 'recipe', number: 1, name: 'Glass desert' });
+    expect(called(one.block())).toBe('Glass desert');
+    const moment = one.moment();
+    one.paint([0], true);
+    expect(one.addMade(look, 'Glass desert', moment)).toMatchObject({ number: 2, name: 'Glass desert 2' });
+    expect(called(one.block())).toBe('Glass desert');
+    one.undo();
+    expect(added(one)).toEqual(['vineyard 1', 'Glass desert']);
+    while (!one.isFull()) one.copy();
+    expect(one.addMade(look, 'More', one.moment())).toBeNull();
+    expect(one.blocks()).toHaveLength(MOST_BLOCKS);
+  });
+
   it('hides under the fog what nobody came near, and walks until a block is taken', () => {
     const one = onIsland();
     one.fog.set(true);

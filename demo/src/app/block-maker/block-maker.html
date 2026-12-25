@@ -1,0 +1,83 @@
+<section aria-labelledby="describe">
+  <h2 id="describe">{{ words().describe }}</h2>
+  @if (models.all().length > 0) {
+    <form (submit)="draw($event)">
+      <input #sentence type="text" name="sentence" required autocomplete="off" aria-labelledby="describe" [maxLength]="longest" [placeholder]="words().example"
+        [value]="making.sentence()" (input)="making.sentence.set(sentence.value)">
+      <app-choice [label]="words().way" [options]="ways" [names]="words().ways" [(value)]="making.way" />
+      <p class="note">{{ words().wayHelp }}</p>
+      <label class="field">
+        <span>{{ words().model }}</span>
+        <select #model (change)="models.chosen.set(model.value)">
+          @for (saved of models.all(); track saved.id) {
+            <option [value]="saved.id" [selected]="saved.id === models.chosen()">{{ saved.name }}</option>
+          }
+        </select>
+        <button type="button" class="plain" (click)="openSettings()">{{ words().modelSettings }}</button>
+      </label>
+      <div class="actions">
+        <button #drawButton type="submit" class="main" [disabled]="state.isFull()" [attr.aria-disabled]="asking.isRunning()">{{ words().draw }}</button>
+        @if (asking.isRunning()) {
+          <button #stopButton type="button" (click)="asking.stop()">{{ words().stop }}</button>
+          <span class="clock">{{ asking.isThinking() ? words().thinkingFor(asking.seconds()) : words().drawingFor(asking.seconds()) }}</span>
+        }
+      </div>
+      @if (state.isFull()) {
+        <p class="note">{{ words().full(most) }}</p>
+      }
+    </form>
+  } @else {
+    <p class="note">{{ words().describeHelp }}</p>
+    <button type="button" (click)="openSettings()">{{ words().connect }}</button>
+  }
+  <div class="told" aria-live="polite" [class.failed]="asking.failure() !== null" [class.visually-hidden]="asking.isRunning()">
+    @for (line of told(); track $index) {
+      <p>{{ line }}</p>
+    }
+  </div>
+  @if (models.all().length > 0) {
+    <details>
+      <summary>{{ words().aboutKeys }}</summary>
+      <ng-container [ngTemplateOutlet]="keyNotes" />
+    </details>
+  }
+</section>
+
+<dialog #dialog tabindex="-1" [attr.aria-label]="words().modelSettings" (close)="settingsClosed()">
+  @if (isOpen() && !isInformed()) {
+    <div class="card">
+      @if (models.areKept()) {
+        <h2>{{ words().aboutKeys }}</h2>
+        <ng-container [ngTemplateOutlet]="keyNotes" />
+      } @else {
+        <p>{{ words().notKept }}</p>
+      }
+      <div class="actions">
+        @if (models.areKept()) {
+          <button type="button" class="main" (click)="goOn()">{{ words().goOn }}</button>
+        }
+        <button type="button" (click)="closeSettings()">{{ words().cancel }}</button>
+      </div>
+    </div>
+  }
+  @defer (when isInformed(); prefetch when isOpen()) {
+    @if (isOpen() && isInformed()) {
+      <app-model-settings (closed)="closeSettings()" />
+    }
+  } @loading {
+    <p class="card">{{ words().loading }}</p>
+  } @error {
+    <div class="card" role="alert">
+      <p>{{ words().failures('').notLoaded }}</p>
+      <button type="button" (click)="closeSettings()">{{ words().cancel }}</button>
+    </div>
+  }
+</dialog>
+
+<ng-template #keyNotes>
+  <ul class="notes">
+    @for (note of notes(); track $index) {
+      <li>{{ note }}</li>
+    }
+  </ul>
+</ng-template>

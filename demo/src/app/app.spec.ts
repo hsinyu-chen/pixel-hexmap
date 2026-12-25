@@ -202,7 +202,7 @@ describe('App', () => {
     await click('.actions button', 'Copy');
     expect(names().slice(2, 5)).toEqual(['Forest', 'Forest 2', 'Hills']);
     expect(status()).toContain('“Forest 2” is added.');
-    expect(host.querySelector('h2')!.textContent).toBe('Every “Forest 2” on the map');
+    expect(host.querySelector('.chosen h2')!.textContent).toBe('Every “Forest 2” on the map');
     await click('app-choice input[value=dense]');
     expect(state.blocks().filter(({ from }) => from === 'forest').map(({ look }) => look)).toEqual([{ kind: 'forest' }, { kind: 'forest', density: 'dense' }]);
 

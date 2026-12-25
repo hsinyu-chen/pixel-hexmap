@@ -8,7 +8,7 @@ import { ZH_TW } from './words/zh-tw';
 function textsOf(words: object, path = ''): [string, string][] {
   return Object.entries(words).flatMap(([key, value]: [string, unknown]): [string, string][] => {
     const at = `${path}${key}`;
-    if (typeof value === 'function') return [[at, String(value(7, 8, 9))]];
+    if (typeof value === 'function') return textsOf({ [key]: value(7, 8, 9) }, path);
     return typeof value === 'string' ? [[at, value]] : textsOf(value as object, `${at}.`);
   });
 }

@@ -1,8 +1,10 @@
 import type { TileParam, TileParamValues } from 'pixel-hexmap';
 import type { Land } from 'pixel-hexmap/random';
+import type { LookWay } from 'pixel-hexmap/prompt';
 import type { Origin } from '../blocks';
 import type { SliderKey } from '../map-maker/map-maker';
 import type { StyleId, Tool } from '../map-state';
+import type { FailureKind } from '../models/failure';
 import type { RandomSettings } from '../random-map';
 import type { StartMapId } from '../start-maps';
 
@@ -45,6 +47,56 @@ export const EN = {
     sea: 'Sea', lake: 'Lake', river: 'River', beach: 'Beach', desert: 'Desert', snow: 'Snow', swamp: 'Swamp', barren: 'Barren', void: 'Void',
     vineyard: 'Vineyard', recipe: 'New block',
   } satisfies NamesOf<Origin>,
+
+  describe: 'Describe a block',
+  describeHelp: 'Connect a language model of your own, and it makes a new block from a sentence you type. The model can run on your computer or at a service on the web.',
+  connect: 'Connect a model',
+  example: 'For example: a desert of glowing glass',
+  way: 'Made from',
+  ways: { parts: 'Ready-made pictures', shapes: 'Shapes it draws' } satisfies NamesOf<LookWay>,
+  wayHelp: 'Small models do better with ready-made pictures.',
+  model: 'Model',
+  modelSettings: 'Model settings',
+  draw: 'Draw it',
+  stop: 'Stop',
+  asking: 'The model is making your block.',
+  thinkingFor: (seconds: number) => `Thinking, ${seconds} s`,
+  drawingFor: (seconds: number) => `Drawing, ${seconds} s`,
+  made: (block: string) => `“${block}” is added to your blocks.`,
+  modelSays: (look: string) => `The model says: ${look}`,
+  noRoom: 'The model made your block, but there was no room left for it.',
+  dropped: 'You opened another map, so the block for the one before was given up.',
+  serviceSays: (text: string) => `It said: ${text}`,
+  failures: (page: string) => {
+    const noServer = `Your model did not answer. Check that it is running and that its address in the settings is right. It also has to let this page in: in LM Studio turn on CORS, for Ollama set OLLAMA_ORIGINS to ${page}.`;
+    return {
+      noServer,
+      noServerFromWeb: `${noServer} Chrome and Edge ask you first whether this page may reach your network. Firefox only lets it reach localhost, and Safari does not let it at all.`,
+      noService: 'The service did not answer. Check its address in the settings and your internet connection. Some services do not let web pages in.',
+      incomplete: 'Something is missing in the settings: the address of the service, or your key. Open the model settings and fill it in.',
+      refused: 'The service did not accept your key, or it needs one. Check the key in the model settings.',
+      locked: 'This server wants a key. Connect it as “OpenAI-compatible” in the model settings: that has a place for one. Its address then ends in /v1.',
+      service: 'The service could not do it. Check the address and the name of the model in the settings, or try again later.',
+      empty: 'The model answered with nothing. Try again, or use other words. If that does not help, check the address and the name of the model in the settings.',
+      cut: 'The answer was cut off because it got too long. In the model settings, raise “Max Tokens” or leave it empty, or let the model think less.',
+      broken: 'The connection was lost in the middle of the answer. Try again.',
+      endless: 'The model kept writing without an end, so it was stopped. Try again, or use a larger model.',
+      unreadable: 'The answer of the model could not be read. Try again, or use a larger model.',
+      gone: 'The settings of this model are no longer there. Choose another model, or connect one.',
+      notLoaded: 'A part of this page did not load. Check your internet connection, reload the page and try again.',
+    } satisfies NamesOf<FailureKind>;
+  },
+  aboutKeys: 'Your key, your words and the cost',
+  keyNotes: (host: string) => [
+    `Your key is kept in this browser as plain text. Other pages at ${host} can read it.`,
+    'Your key and the words you type go straight to the service you choose.',
+    'You pay for what the service charges. A key with a spending limit is safer.',
+    'A link you share holds neither your key nor these settings. It does hold the names of your blocks, and a new block is named after your words.',
+  ],
+  notKept: 'This browser keeps nothing for this page, so what you type in the settings would be lost. Allow this page to store data in the settings of the browser, then reload the page.',
+  goOn: 'Go on',
+  cancel: 'Cancel',
+  loading: 'Loading…',
 
   choose: 'Choose a block, then paint with it on the map.',
   blocks: 'Block to paint with',

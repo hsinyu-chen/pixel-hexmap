@@ -1,0 +1,364 @@
+import 'fake-indexeddb/auto';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { BrowserIndexedDBStorage, type LLMContent, type LLMStreamChunk } from '@hcs/llm-core';
+import axe from 'axe-core';
+import { BUILTIN_TILE_IDS } from 'pixel-hexmap';
+import { LOOK_PROMPTS } from 'pixel-hexmap/prompt';
+import { fakeCanvas } from 'pixel-hexmap/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../app';
+import { MOST_ADDED } from '../blocks';
+import { MapState } from '../map-state';
+import { CONNECT, type Connection } from '../models/asking';
+import { MODELS_DATABASE, SavedModels } from '../models/saved-models';
+import { packed } from '../share';
+
+const GLASS = {
+  look: 'Green glass that glows.', ground_color: '#2f6f6a', pattern: 'none', pattern_color: '#8ff0d8', liquid: false, height: 'low', edge: 'normal',
+  things: [{ part: 'crystals', color: '#b8fff0', amount: 'some' }, { part: 'rock', color: '#123c3a', amount: 'few' }],
+};
+
+describe('BlockMaker', () => {
+  const storage = new BrowserIndexedDBStorage(MODELS_DATABASE);
+  let fixture: ComponentFixture<App>;
+  let host: HTMLElement;
+  let state: MapState;
+  /** What the model was asked, and how to answer it. */
+  let asked: { readonly contents: LLMContent[]; readonly system: string; readonly answer: (chunk: LLMStreamChunk | Error) => void }[];
+
+  beforeEach(async () => {
+    for (const { id } of await storage.getAll()) await storage.delete(id);
+    fakeCanvas();
+    asked = [];
+    const provider: Connection['provider'] = {
+      providerName: 'fake',
+      async *generateContentStream(_settings, contents, system) {
+        const chunk = await new Promise<LLMStreamChunk | Error>(answer => asked.push({ contents, system, answer }));
+        if (chunk instanceof Error) throw chunk;
+        yield chunk;
+      },
+      getCapabilities: () => ({ supportsContextCaching: false, supportsThinking: false, supportsStructuredOutput: true, isLocalProvider: false, supportsSpeedMetrics: false }),
+      isConfigured: () => true,
+    };
+    TestBed.configureTestingModule({ providers: [{ provide: CONNECT, useValue: () => Promise.resolve({ provider, settings: { apiKey: 'test-only-key' } }) }] });
+    fixture = TestBed.createComponent(App);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.append(host);
+    state = TestBed.inject(MapState);
+    await fixture.whenStable();
+    await openTab(0);
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    host.remove();
+    location.hash = '';
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  const openTab = async (at: number) => {
+    host.querySelectorAll<HTMLButtonElement>('[role=tab]')[at].click();
+    await fixture.whenStable();
+  };
+  const maker = () => host.querySelector<HTMLElement>('app-block-maker')!;
+  const button = (text: string) => [...maker().querySelectorAll('button')].find(({ textContent }) => textContent.trim() === text);
+  const told = () => maker().querySelector('.told')!.textContent.trim();
+  const press = async (text: string) => {
+    button(text)!.click();
+    await fixture.whenStable();
+  };
+  const connected = async () => {
+    for (const name of ['Mine', 'Other']) await storage.save({ id: name, name, provider: 'openai', settings: {} });
+    await TestBed.inject(SavedModels).refresh();
+    await fixture.whenStable();
+  };
+  const type = async (sentence: string) => {
+    const field = maker().querySelector<HTMLInputElement>('input[name=sentence]')!;
+    field.value = sentence;
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  };
+  /** Presses the button, and waits until the model has the question. */
+  const draw = async () => {
+    const before = asked.length;
+    await press('Draw it');
+    await vi.waitFor(() => expect(asked.length).toBe(before + 1));
+  };
+  const answer = async (chunk: LLMStreamChunk | Error = { text: JSON.stringify(GLASS) }) => {
+    asked.at(-1)!.answer(chunk);
+    await vi.waitFor(() => expect(button('Stop')).toBeUndefined());
+    await fixture.whenStable();
+  };
+  const violations = async () => (await axe.run(host, { rules: { 'color-contrast': { enabled: false } } })).violations.map(({ id, nodes }) => `${id}: ${nodes[0].html}`);
+
+  it('offers to connect a model while there is none', () => {
+    expect(button('Connect a model')).toBeDefined();
+    expect(maker().querySelector('form')).toBeNull();
+  });
+
+  it('makes a block from a sentence, takes it and shows what the model says of it', async () => {
+    await connected();
+    await type('  Glass desert ');
+    const undoable = state.canUndo();
+    await draw();
+    expect(asked[0].system).toBe(LOOK_PROMPTS.parts.system);
+    expect(asked[0].contents).toEqual([{ role: 'user', parts: [{ text: 'Terrain: Glass desert' }] }]);
+    await answer();
+    expect(state.block()).toMatchObject({ from: 'recipe', number: 1, name: 'Glass desert', look: { props: [{ part: 'crystals' }, { part: 'rock' }] } });
+    expect(told()).toContain('“Glass desert” is added');
+    expect(told()).toContain('Green glass that glows.');
+    state.undo();
+    expect([undoable, state.canUndo(), state.isAdded()]).toEqual([false, false, false]);
+  });
+
+  it('asks for other pictures when the same sentence comes again, and only then', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    await answer();
+    await draw();
+    expect(asked[1].contents[0].parts[0].text).toBe('Terrain: Glass\n\nParts it has now: crystals, rock');
+    await answer();
+    expect(state.block().name).toBe('Glass 2');
+    maker().querySelector<HTMLInputElement>('app-choice input[value=shapes]')!.click();
+    await fixture.whenStable();
+    await draw();
+    expect([asked[2].system, asked[2].contents[0].parts[0].text]).toEqual([LOOK_PROMPTS.shapes.system, 'Terrain: Glass']);
+    await answer();
+    maker().querySelector<HTMLInputElement>('app-choice input[value=parts]')!.click();
+    await type('Ice');
+    await draw();
+    expect(asked[3].contents[0].parts[0].text).toBe('Terrain: Ice');
+  });
+
+  it.each<[string, () => void]>([
+    ['took another block', () => state.take(BUILTIN_TILE_IDS.indexOf('swamp'))],
+    ['took another block and the first again', () => { const was = state.chosen(); state.take(was + 1); state.take(was); }],
+    ['painted', () => { state.take(BUILTIN_TILE_IDS.indexOf('void')); state.paint([0], true); }],
+    ['changed the block', () => state.set('density', 'dense')],
+    ['walked in the fog', () => { state.fog.set(true); state.walk(3); }],
+  ])('leaves the chosen block alone when somebody %s meanwhile', async (_, act) => {
+    await connected();
+    await type('Glass');
+    await draw();
+    act();
+    const chosen = state.chosen();
+    await answer();
+    expect(state.chosen()).toBe(chosen);
+    expect(state.blocks().at(-1)!.name).toBe('Glass');
+    expect(told()).toContain('“Glass” is added');
+  });
+
+  it('leaves somebody at the recipe they are typing', async () => {
+    await connected();
+    state.copyAsRecipe();
+    state.writeRecipe('{"ground"');
+    await type('Glass');
+    await draw();
+    state.writeRecipe('{"ground": {');
+    const chosen = state.chosen();
+    await answer();
+    expect([state.chosen(), state.recipeText()]).toEqual([chosen, '{"ground": {']);
+  });
+
+  it('leaves somebody at the name they are typing', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    const field = host.querySelector<HTMLInputElement>('app-block-picker .field input')!;
+    field.focus();
+    field.value = 'Dark for';
+    await answer();
+    expect(field.value).toBe('Dark for');
+    field.value = 'Dark forest';
+    field.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect([state.block().from, state.block().name, state.blocks().at(-1)!.name]).toEqual(['forest', 'Dark forest', 'Glass']);
+  });
+
+  it('keeps on with walking where somebody walks', async () => {
+    await connected();
+    state.fog.set(true);
+    await type('Glass');
+    await draw();
+    state.walk(5);
+    await answer();
+    expect(state.tool()).toBe('explore');
+  });
+
+  it('goes on while another tab shows', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    await openTab(2);
+    asked[0].answer({ text: JSON.stringify(GLASS) });
+    await vi.waitFor(() => expect(state.isAdded()).toBe(true));
+    await openTab(0);
+    expect(told()).toContain('“Glass” is added');
+    expect(maker().querySelector<HTMLInputElement>('input[name=sentence]')!.value).toBe('Glass');
+  });
+
+  it('gives the block up when a link is opened meanwhile', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    location.hash = `map=${await packed({ ...state.shared(), style: 'oasis' })}`;
+    await vi.waitFor(() => expect(state.styleId()).toBe('oasis'));
+    await fixture.whenStable();
+    expect(button('Stop')).toBeUndefined();
+    expect(told()).toContain('You opened another map');
+    asked[0].answer({ text: JSON.stringify(GLASS) });
+    await new Promise(resolve => setTimeout(resolve));
+    expect(state.blocks().some(({ name }) => name === 'Glass')).toBe(false);
+  });
+
+  it('stops, and hands the focus back', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    expect(button('Draw it')!.getAttribute('aria-disabled')).toBe('true');
+    button('Stop')!.focus();
+    await press('Stop');
+    expect(button('Stop')).toBeUndefined();
+    expect(document.activeElement).toBe(button('Draw it'));
+    expect(told()).toBe('');
+  });
+
+  it.each([false, true])('hands the focus back from Stop when the answer comes, after another tab: %s', async hasLeft => {
+    await connected();
+    await type('Glass');
+    await draw();
+    if (hasLeft) {
+      await openTab(2);
+      await openTab(0);
+    }
+    button('Stop')!.focus();
+    await answer();
+    expect(document.activeElement).toBe(button('Draw it'));
+  });
+
+  it('tells once that it asks, with the seconds outside of what is read out', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    const live = maker().querySelector('[aria-live]')!;
+    expect(live.textContent.trim()).toBe('The model is making your block.');
+    expect(maker().querySelector('.clock')!.textContent).toBe('Drawing, 0 s');
+    expect(live.contains(maker().querySelector('.clock'))).toBe(false);
+  });
+
+  it('says what went wrong, with the words of the service but not the key', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    await answer(new Error('OpenAI API error (401): {"error": {"message": "Wrong key: test-only-key"}}'));
+    expect(told()).toContain('did not accept your key');
+    expect(told()).toContain('It said: Wrong key: •••');
+    expect(host.innerHTML).not.toContain('test-only-key');
+    await draw();
+    await answer({ text: '{"ground_color": "green"}' });
+    expect(told()).toContain('could not be read');
+  });
+
+  it('asks for nothing where there is no room for a block, and says so when that comes later', async () => {
+    await connected();
+    await type('Glass');
+    while (!state.isFull()) state.copy();
+    state.undo();
+    await fixture.whenStable();
+    await draw();
+    state.copy();
+    await answer();
+    expect(told()).toContain('no room left for it');
+    expect(maker().textContent).toContain(`You have added ${MOST_ADDED} blocks`);
+    expect(button('Draw it')!.disabled).toBe(true);
+  });
+
+  it('asks nothing without a sentence', async () => {
+    await connected();
+    await type('  ');
+    maker().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await fixture.whenStable();
+    expect(button('Stop')).toBeUndefined();
+  });
+
+  it.each(['English', '中文'])('has nothing axe finds in %s with a model, while it draws and after a failure', async language => {
+    if (language === '中文') {
+      [...host.querySelectorAll<HTMLButtonElement>('nav button')].at(-1)!.click();
+      await fixture.whenStable();
+    }
+    await connected();
+    await type('Glass');
+    expect(await violations()).toEqual([]);
+    maker().querySelector<HTMLButtonElement>('.main')!.click();
+    await vi.waitFor(() => expect(asked.length).toBe(1));
+    await fixture.whenStable();
+    expect(await violations()).toEqual([]);
+    asked[0].answer(new TypeError('Failed to fetch'));
+    await vi.waitFor(() => expect(maker().querySelector('.failed')).not.toBeNull());
+    expect(await violations()).toEqual([]);
+  });
+
+  describe('with the settings open', () => {
+    const dialog = () => maker().querySelector('dialog')!;
+    const shown = <T extends HTMLElement>(selector: string) => vi.waitFor(() => {
+      const found = dialog().querySelector<T>(selector);
+      expect(found).not.toBeNull();
+      return found!;
+    }, { timeout: 5000 });
+
+    it('says first what becomes of a key, and leads to the screen of the library in the language of the page', async () => {
+      [...host.querySelectorAll<HTMLButtonElement>('nav button')].at(-1)!.click();
+      await fixture.whenStable();
+      await press('接上模型');
+      expect([dialog().open, dialog().querySelectorAll('.notes li').length]).toEqual([true, 4]);
+      expect(dialog().querySelector('hcs-llm-settings')).toBeNull();
+      expect(await violations()).toEqual([]);
+      await press('繼續');
+      expect((await shown('hcs-llm-settings h2')).textContent).toBe('LLM 設定管理');
+      expect(await violations()).toEqual([]);
+    });
+
+    it('says so before the settings where the browser would lose them', async () => {
+      // The one the page began with is not to end last.
+      await TestBed.inject(SavedModels).refresh();
+      vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new DOMException('denied', 'SecurityError'); });
+      await TestBed.inject(SavedModels).refresh();
+      await press('Connect a model');
+      expect(dialog().textContent).toContain('keeps nothing for this page');
+      expect(button('Go on')).toBeUndefined();
+      await press('Cancel');
+      expect(dialog().open).toBe(false);
+    });
+
+    it('undoes nothing on the map behind it', async () => {
+      state.another();
+      const cells = state.cells();
+      await press('Connect a model');
+      const undo = () => button('Go on')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      undo();
+      expect(state.cells()).toBe(cells);
+      dialog().close();
+      dialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      expect(state.cells()).not.toBe(cells);
+    });
+
+    it('shows the model that was connected, and puts the focus on the sentence', async () => {
+      await press('Connect a model');
+      await press('Go on');
+      (await shown('.primary-btn')).click();
+      (await shown<HTMLButtonElement>('.final-actions .primary-btn')).click();
+      await shown('.config-card');
+      // A browser gives the focus back to the button that opened it.
+      button('Connect a model')!.focus();
+      dialog().close();
+      await vi.waitFor(() => expect(maker().querySelector('select')?.textContent.trim()).toBe('New Profile'));
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
+      await vi.waitFor(() => expect(dialog().querySelector('hcs-llm-settings')).toBeNull());
+      await press('Model settings');
+      await shown('.config-card');
+    });
+  });
+});
