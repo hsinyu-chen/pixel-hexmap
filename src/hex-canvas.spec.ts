@@ -239,11 +239,12 @@ describe('HexCanvas', () => {
     expect(firstDifference(shown(puts), expected(lakeIn('snow', 'ww')))).toBeNull();
   });
 
-  it('says whether all of a map is painted: not of one that a newer one ended, the same map shown again included', async () => {
+  it('says whether all of a map is painted: not of one that was stopped, or ended by another or by the same map shown again', async () => {
     const first = show(lakeIn());
-    const second = show(lakeIn());
-    expect([await first, await second]).toEqual([false, true]);
-    expect(await show(lakeIn())).toBe(true);
+    const again = show(lakeIn());
+    const other = show(lakeIn('grass', 'ww'));
+    expect([await first, await again, await other]).toEqual([false, false, true]);
+    expect(await show(lakeIn('grass', 'ww'))).toBe(true);
     const stopped = show(lakeIn('snow'));
     hex.stop();
     expect(await stopped).toBe(false);
