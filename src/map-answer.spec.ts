@@ -104,10 +104,10 @@ describe('mapFromAnswer', () => {
     expect(map([{ x: 4.4, y: 3.6 }, { x: 12, y: 8 }])).toEqual(map([{ x: 4, y: 4 }, { x: 12, y: 8 }]));
   });
 
-  it('reads more points than were asked for, up to a hundred', () => {
-    const zigzag = Array.from({ length: 101 }, (_, i) => ({ x: i % 2 ? 6 : 2, y: 10 }));
+  it('reads more points than were asked for, up to fifty', () => {
+    const zigzag = Array.from({ length: 51 }, (_, i) => ({ x: i % 2 ? 6 : 2, y: 10 }));
     const road = (count: number) => cellsOf(mapOf({ ...answer, things: [{ terrain: 'road', shape: 'path', points: [...zigzag.slice(0, count), { x: 28, y: 10 }] }] }), 'road');
-    expect(Math.max(...road(12))).toBeGreaterThan(Math.max(...road(100)));
+    expect(Math.max(...road(33))).toBeGreaterThan(Math.max(...road(50)));
   });
 
   it('says what is wrong with a size', () => {

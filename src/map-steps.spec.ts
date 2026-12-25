@@ -319,6 +319,71 @@ describe('a river', () => {
     }
   });
 
+  it('past a town that is built on a long wall stays whole, along each side of the town and straight through', () => {
+    for (const [left, top] of [[8, 7], [13, 5], [20, 8]] as const) {
+      for (const [width, height] of [[5, 4], [6, 6]] as const) {
+        const [right, bottom] = [left + width - 1, top + height - 1];
+        for (const row of [top, bottom]) {
+          const [town, long] = [put('wall', 'ring', [left, top], [right, bottom]), put('wall', 'path', [0, row], [31, row])];
+          const standing = laid([town, long])('wall');
+          const middle = (left + right) >> 1;
+          for (const points of [
+            [[left, 0], [left, 19]], [[right, 0], [right, 19]], [[middle, 0], [middle, 19]],
+            [[0, top - 2], [left, top], [right, top], [31, top - 2]], [[0, bottom + 2], [left, bottom], [right, bottom], [31, bottom + 2]],
+          ] as const) {
+            const river = put('river', 'path', ...points);
+            const alone = laid([river])('river');
+            for (const walls of [[town, long], [long, town]]) {
+              const cells = laid([river, ...walls]);
+              const where = `${width} × ${height} at ${left}, ${top} on ${row}: ${points.join(' ')}`;
+              const wet = cells('river');
+              expect(piecesOf(wet), where).toHaveLength(1);
+              expect(wet.filter(cell => besides(SIZE, cell).length < 6), where).toEqual(alone.filter(cell => besides(SIZE, cell).length < 6));
+              // It does not go all the way round, and has every gap to itself.
+              expect(wet.length, where).toBeLessThan(alone.length + 12);
+              expect(cells('wall'), where).toEqual(standing.filter(cell => !wet.includes(cell)));
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('gets through between two towns that stand too close for it', () => {
+    for (const [x, ...rings] of [
+      [15, put('wall', 'ring', [11, 9], [15, 14]), put('wall', 'ring', [17, 10], [22, 14])],
+      [7, put('wall', 'ring', [3, 9], [7, 16]), put('wall', 'ring', [9, 9], [14, 16])],
+    ] as const) {
+      const cells = laid([put('river', 'path', [x, 0], [x, 19]), ...rings]);
+      expect(piecesOf(cells('river'))).toHaveLength(1);
+      expect(cells('wall').length).toBeGreaterThan(laid(rings)('wall').length - 4);
+    }
+  });
+
+  it('past two towns beside each other stays whole', () => {
+    const rings = [put('wall', 'ring', [10, 7], [17, 13]), put('wall', 'ring', [19, 8], [26, 13])];
+    for (const walls of [rings, [...rings].reverse()]) {
+      expect(piecesOf(laid([put('river', 'path', [0, 10], [31, 8]), ...walls])('river'))).toHaveLength(1);
+    }
+  });
+
+  it('that comes from the corner where a town meets a long wall goes out through both', () => {
+    for (const [river, long, town] of [
+      [[[8, 12], [31, 19]], 12, [[8, 12], [13, 18]]],
+      [[[27, 15], [6, 0]], 15, [[22, 10], [27, 15]]],
+    ] as const) {
+      const cells = laid([put('river', 'path', ...river), put('wall', 'path', [0, long], [31, long]), put('wall', 'ring', ...town)]);
+      expect(piecesOf(cells('river'))).toHaveLength(1);
+    }
+  });
+
+  it('that lies in a wall all along opens no gap where another wall crosses it', () => {
+    const walls = [put('wall', 'path', [0, 13], [31, 13]), put('wall', 'path', [16, 0], [16, 19])];
+    const cells = laid([put('river', 'path', [0, 13], [31, 13]), ...walls]);
+    expect(cells('river')).toEqual([]);
+    expect(cells('wall')).toEqual(laid(walls)('wall'));
+  });
+
   it('goes round one wall without running into another', () => {
     const walls = [put('wall', 'path', [6, 10], [20, 10]), put('wall', 'path', [6, 8], [20, 8])];
     const cells = laid([put('river', 'path', [2, 9], [6, 10], [20, 10], [25, 9]), ...walls]);

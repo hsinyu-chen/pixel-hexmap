@@ -4,8 +4,11 @@ import { KIND_SUBJECTS, MOST_THINGS, SHAPE_RULES, STYLE_SUBJECTS } from './map-p
 import { cellsOf, type MapStep } from './map-steps.js';
 import { assertWhole, clamp, isRecord } from './tile-values.js';
 
-/** The most points of one thing that are read, many more than the prompt allows: a model that repeats itself is not to take the page's time. */
-const MOST_POINTS = 100;
+/**
+ * The most points of one thing that are read, many more than the prompt allows: a model that repeats itself is not to take the page's time. On a map of
+ * 200 × 200 cells all things with this many take a second or two.
+ */
+const MOST_POINTS = 50;
 
 /** A map as a model laid it out. */
 export interface PlannedMap {

@@ -58,15 +58,15 @@ export function cellsOf(size: GridSize, base: MapKind, steps: readonly MapStep[]
   const isOpenWater = (cell: number) => cells[cell] === 'sea' || cells[cell] === 'lake';
 
   const lines = steps.filter(({ shape }) => shape === 'path' || shape === 'ring');
-  const barsOf = new Map(lines.filter(({ terrain }) => terrain === 'wall').map(step => {
-    const way = step.shape === 'ring' ? land.ring(step.points) : land.path(step.points, []);
-    return [step, new Set(step.shape === 'ring' ? way : [...way, ...beyond(grid, way)])];
-  }));
-  const allBars = new Set([...barsOf.values()].flatMap(bars => [...bars]));
+  const barriers = new Barriers(grid, lines.filter(({ terrain }) => terrain === 'wall').map(({ shape, points }) => {
+    if (shape === 'ring') return land.ring(points);
+    const way = land.path(points, []);
+    return [...way, ...beyond(grid, way)];
+  }), isOpenWater);
   const rivers: (readonly number[])[] = [];
+  let gaps: ReadonlySet<number> | undefined;
   const walls: number[] = [];
-  for (const step of lines.sort((a, b) => layerOf(a) - layerOf(b))) {
-    const { terrain, shape, points } = step;
+  for (const { terrain, shape, points } of lines.sort((a, b) => layerOf(a) - layerOf(b))) {
     const kinds = GOALS[terrain] ?? [];
     const goals = [
       ...cellsWhere(grid, cell => kinds.includes(cells[cell])).map(cell => ({ near: cell, to: cell })),
@@ -75,13 +75,12 @@ export function cellsOf(size: GridSize, base: MapKind, steps: readonly MapStep[]
     const way = shape === 'ring' ? land.ring(points) : land.path(points, goals);
     if (terrain === 'river') {
       // Twice around a ring, so that it is whole wherever it begins.
-      const whole = shape === 'ring' ? [...way, ...way] : way;
-      const river = [...barsOf.values()].reduce((past, bars) => pastWall(grid, past, bars, allBars, isOpenWater).way, whole);
+      const river = barriers.wayRound(shape === 'ring' ? [...way, ...way] : way);
       rivers.push(river);
       put(terrain, river.filter(cell => !isOpenWater(cell)));
     } else if (terrain === 'wall') {
-      const gaps = rivers.flatMap(river => pastWall(grid, river, barsOf.get(step)!, allBars, isOpenWater).gaps);
-      const standing = way.filter(cell => !gaps.includes(cell));
+      const open = gaps ??= barriers.gapsFor(rivers);
+      const standing = way.filter(cell => !open.has(cell));
       walls.push(...standing);
       put(terrain, standing);
     } else put(terrain, way);
@@ -117,45 +116,107 @@ function laidOver<T extends Area>({ besides, centres }: Grid, areas: readonly T[
   });
 }
 
-/**
- * `river` at the wall `bars`: `gaps` are the cells of the wall in which it gets from one side of it to the other. Where it runs along the wall it goes round
- * it in `way`, on the side it is on; it stays in the wall where it has nowhere to go round to.
- */
-function pastWall(grid: Grid, river: readonly number[], bars: ReadonlySet<number>, allBars: ReadonlySet<number>, isOpenWater: (cell: number) => boolean): { readonly way: number[]; readonly gaps: number[] } {
-  const { besides } = grid;
-  // Beside a bend of the wall the river may leave it for a single cell. It runs along it there too, so the cell of the wall next to it counts in its place.
-  const line = river.map((cell, i) => (bars.has(cell) || !bars.has(river[i - 1]) || !bars.has(river[i + 1]) ? cell
-    : besides[cell].find(beside => bars.has(beside) && [river[i - 1], river[i + 1]].every(end => besides[beside].includes(end))) ?? cell));
-  const way: number[] = [];
-  const gaps: number[] = [];
-  // Where it would turn back on the way round it has gone, or run beside it, it goes straight on.
-  let isRound = false;
-  const goOn = (cell: number) => {
-    while (isRound && way.length > 1 && [cell, ...besides[cell]].includes(way[way.length - 2])) way.pop();
-    way.push(cell);
-  };
-  for (let from = 0; from < line.length; from++) {
-    if (!bars.has(line[from])) {
-      goOn(line[from]);
-      continue;
-    }
-    let to = from;
-    while (bars.has(line[to + 1])) to++;
-    // The wall goes on at both ends of the stretch, so that the cells around it fall into those on one side and those on the other.
-    const around = new Set(line.slice(from, to + 1).flatMap(cell => besides[cell]).filter(cell => !bars.has(cell)));
-    // One that begins or ends on the wall goes on into the sea or the lake beside it.
-    const next = (cell: number | undefined, end: number) => (cell === undefined ? besides[end].filter(isOpenWater) : [cell]).filter(beside => around.has(beside));
-    const [starts, goals] = [next(line[from - 1], line[from]), next(line[to + 1], line[to])];
-    const side = reach(grid, goals, (far, cell) => (around.has(cell) ? far + 1 : Infinity));
-    const start = starts.find(cell => side.far[cell] < Infinity);
-    const round = start === undefined ? undefined : reach(grid, [side.startOf[start]], (far, cell) => (allBars.has(cell) ? Infinity : far + 1));
-    const stretch = river.slice(from, to + 1);
-    if (start === undefined && starts.length > 0 && goals.length > 0) gaps.push(...stretch);
-    isRound = start !== undefined && round !== undefined && round.far[start] < Infinity;
-    (start !== undefined && round && isRound ? wayBack(round, start).slice(1, -1) : stretch).forEach(goOn);
-    from = to;
+/** A part of a river, from one place in it to another, that lies in a wall. */
+interface Stretch {
+  readonly from: number;
+  readonly to: number;
+  /** The free cells before and after it, on one side of the wall: the river only runs along it. */
+  readonly along: readonly [start: number, goal: number] | undefined;
+  /** Whether the river comes from a free cell and goes on to one, on whichever side: it does not begin or end in the wall. */
+  readonly isPassing: boolean;
+}
+
+/** To pass through another wall on the way round one costs as much as this many cells: rather that than all the way round that one too. */
+const THROUGH_COST = 9;
+
+/** The walls of a map where rivers come to them: a river goes through a wall, which has a gap there, or round it, and both stay whole. */
+class Barriers {
+  private readonly walls: readonly ReadonlySet<number>[];
+  private readonly all: ReadonlySet<number>;
+
+  constructor(private readonly grid: Grid, walls: readonly (readonly number[])[], private readonly isOpenWater: (cell: number) => boolean) {
+    this.walls = walls.map(cells => new Set(cells));
+    this.all = new Set(walls.flat());
   }
-  return { way, gaps };
+
+  /** `river`, but round the walls it runs along, on the side it is on. It stays in one where it has nowhere to go round to. */
+  wayRound(river: readonly number[]): readonly number[] {
+    return this.walls.reduce((way, bars) => this.roundOne(way, bars), river);
+  }
+
+  /**
+   * The cells of the walls that `rivers`, which have gone round what they can, still pass: from one side to the other, or where walls stand too close for
+   * them. A gap is one in all walls that lie there, or one would close what the other opens.
+   */
+  gapsFor(rivers: readonly (readonly number[])[]): ReadonlySet<number> {
+    return new Set(rivers.flatMap(river => this.stretchesOf(river, this.all)
+      .filter(({ isPassing }) => isPassing)
+      .flatMap(({ from, to }) => river.slice(from, to + 1))));
+  }
+
+  private roundOne(river: readonly number[], bars: ReadonlySet<number>): number[] {
+    const { besides } = this.grid;
+    const way: number[] = [];
+    let done = 0;
+    let isRound = false;
+    const goOn = (cell: number) => {
+      // Where it would turn back on the way round it has gone, or run beside it, it goes straight on.
+      while (isRound && way.length > 1 && [cell, ...besides[cell]].includes(way[way.length - 2])) way.pop();
+      way.push(cell);
+    };
+    for (const { from, to, along } of this.stretchesOf(river, bars)) {
+      river.slice(done, from).forEach(goOn);
+      const round = along && this.wayBetween(...along, bars);
+      isRound = round !== undefined;
+      (round ?? river.slice(from, to + 1)).forEach(goOn);
+      done = to + 1;
+    }
+    river.slice(done).forEach(goOn);
+    return way;
+  }
+
+  /** The cells between `start` and `goal` on the shortest way that is not in the wall `bars`. */
+  private wayBetween(start: number, goal: number, bars: ReadonlySet<number>): number[] | undefined {
+    let isThere = false;
+    const reached = reach(this.grid, [goal], (far, next, cell) => {
+      isThere ||= cell === start;
+      return isThere || bars.has(next) ? Infinity : far + (this.all.has(next) ? THROUGH_COST : 1);
+    });
+    return reached.far[start] < Infinity ? wayBack(reached, start).slice(1, -1) : undefined;
+  }
+
+  /** The parts of `river` that lie in the wall `bars`. */
+  private stretchesOf(river: readonly number[], bars: ReadonlySet<number>): Stretch[] {
+    const { grid: { besides }, isOpenWater } = this;
+    // Beside a bend of the wall the river may leave it for a single cell. It runs along it there too, so the cell of the wall next to it counts in its place.
+    const line = river.map((cell, i) => (bars.has(cell) || !bars.has(river[i - 1]) || !bars.has(river[i + 1]) ? cell
+      : besides[cell].find(beside => bars.has(beside) && [river[i - 1], river[i + 1]].every(end => besides[beside].includes(end))) ?? cell));
+    const stretches: Stretch[] = [];
+    for (let from = 0; from < line.length; from++) {
+      if (!bars.has(line[from])) continue;
+      let to = from;
+      while (bars.has(line[to + 1])) to++;
+      // The wall goes on at both ends of the stretch, so that the cells around it fall into those on one side and those on the other.
+      const around = new Set(line.slice(from, to + 1).flatMap(cell => besides[cell]).filter(cell => !bars.has(cell)));
+      // One that begins or ends on the wall goes on into the sea or the lake beside it.
+      const next = (cell: number | undefined, end: number) => (cell === undefined ? besides[end].filter(isOpenWater) : [cell]).filter(beside => around.has(beside));
+      const [starts, goals] = [next(line[from - 1], line[from]), next(line[to + 1], line[to])];
+      const [along] = starts.flatMap(start => {
+        const side = pieceOf(besides, around, start);
+        return goals.filter(goal => side.has(goal)).map(goal => [start, goal] as const);
+      });
+      stretches.push({ from, to, along, isPassing: starts.length > 0 && goals.length > 0 });
+      from = to;
+    }
+    return stretches;
+  }
+}
+
+/** Those of `cells` that can be got to from `start` by way of others of them. */
+function pieceOf(besides: Grid['besides'], cells: ReadonlySet<number>, start: number): ReadonlySet<number> {
+  const piece = new Set([start]);
+  for (const cell of piece) for (const beside of besides[cell]) if (cells.has(beside)) piece.add(beside);
+  return piece;
 }
 
 /** The cells straight on from both ends of a line that ends inside the map: they part one side of it from the other. */

@@ -286,7 +286,7 @@ The model writes what lies where, and `mapFromAnswer` draws it: land with uneven
 
 What cannot be read is left out here too, and it is `null` only when nothing is left to put on the map, or without a terrain to put it on.
 
-This was measured on maps of 32 × 20 cells, with models from 26B up; smaller ones leave out some of what was asked for. The names of the kinds and the styles are those of the package: a map has no looks of its own.
+This was measured on maps of 32 × 20 and 36 × 22 cells, with models from 26B up; smaller ones leave out some of what was asked for. The names of the kinds and the styles are those of the package: a map has no looks of its own.
 
 ## A style of your own
 
