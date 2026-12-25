@@ -99,7 +99,7 @@ ${JSON_ONLY}`,
           what: text(60),
           terrain: oneOf(Object.keys(KIND_SUBJECTS)),
           shape: oneOf(Object.keys(SHAPE_RULES)),
-          // `points` has no most: Gemini refuses a list of limited length inside another. `mapFromAnswer` cuts it.
+          // `points` has no most: Gemini refuses this schema with one. `mapFromAnswer` cuts it.
           points: { type: 'array', minItems: 1, items: allOf({ x: whole(0, cols - 1), y: whole(0, rows - 1) }) },
         }),
       },

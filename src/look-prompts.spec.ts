@@ -24,9 +24,9 @@ describe('LOOK_PROMPTS', () => {
     expect(colours).toEqual(Array.from({ length: 3 }, () => ({ type: 'string', maxLength: 7 })));
   });
 
-  it.each(WAYS)('have no list of limited length inside another, which Gemini refuses (%s)', way => {
-    const limits = JSON.stringify(LOOK_PROMPTS[way].schema).match(/"(?:min|max)Items"/g);
-    expect(limits).toEqual(['"minItems"', '"maxItems"']);
+  it.each([['parts', [[1, 3]]], ['shapes', [[1, 3], [1, 8]]]] as const)('allow no more things, and no more shapes of each, than they ask for (%s)', (way, lists) => {
+    const limits = [...JSON.stringify(LOOK_PROMPTS[way].schema).matchAll(/"minItems":(\d+),"maxItems":(\d+)/g)].map(([, least, most]) => [Number(least), Number(most)]);
+    expect(limits).toEqual(lists);
   });
 });
 

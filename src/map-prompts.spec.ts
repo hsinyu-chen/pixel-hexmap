@@ -34,7 +34,7 @@ describe('mapPrompt', () => {
     expect(system.endsWith('The first character of your answer is {.')).toBe(true);
   });
 
-  it('has no list of limited length inside another, which Gemini refuses', () => {
+  it('has no most for the points of a thing, with which Gemini refuses it', () => {
     expect(JSON.stringify(schema).match(/"maxItems":\d+/g)).toEqual(['"maxItems":24']);
   });
 

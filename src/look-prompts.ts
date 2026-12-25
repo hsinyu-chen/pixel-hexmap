@@ -91,6 +91,8 @@ ${JSON_ONLY}`;
 
 const colour = text(7);
 
+const listOf = (most: number, items: object) => ({ type: 'array', minItems: 1, maxItems: most, items });
+
 /** The answer for one terrain: its ground, and one to three `thing`s that stand on it. */
 const lookSchema = (thing: object) => allOf({
   look: text(200),
@@ -100,7 +102,7 @@ const lookSchema = (thing: object) => allOf({
   liquid: { type: 'boolean' },
   height: oneOf(Object.keys(HEIGHT_WORDS)),
   edge: oneOf(TILE_PARAMS.edge),
-  things: { type: 'array', minItems: 1, maxItems: TILE_LIMITS.props, items: thing },
+  things: listOf(TILE_LIMITS.props, thing),
 });
 
 const AMOUNT = oneOf(Object.keys(AMOUNT_WORDS));
@@ -114,8 +116,7 @@ export const LOOK_PROMPTS: Readonly<Record<LookWay, { readonly system: string; r
   },
   shapes: {
     system: SHAPES_SYSTEM,
-    // `shapes` has no length: Gemini refuses a list with one inside another. `lookFromAnswer` cuts it.
-    schema: lookSchema(allOf({ name: text(40), width: whole(5, 20), height: whole(5, 22), amount: AMOUNT, shapes: { type: 'array', items: SHAPE } })),
+    schema: lookSchema(allOf({ name: text(40), width: whole(5, 20), height: whole(5, 22), amount: AMOUNT, shapes: listOf(MOST_SHAPES, SHAPE) })),
   },
 };
 
