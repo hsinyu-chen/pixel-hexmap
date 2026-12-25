@@ -4,6 +4,8 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 
 ## 0.4.0
 
+- `HexCanvas` keeps up with a map that changes while somebody paints on it: near a city or a road it repaints far less, it shows what it has painted when the next change comes, and `moveWater` waits until the map has stayed as it is for a moment.
+- `hexScene` makes each look ready once: a second map with the same looks is there much sooner. A recipe of your own that changes has to be a new object.
 - `pictureKey` gives a text that is the same for scenes with the same picture and another for any other picture, to keep pictures by.
 - `showKept` of `HexCanvas` puts a picture that was painted before on the canvas and goes on from there, so that a map is there at once.
 - `show` of `HexCanvas` resolves to whether all of the map is on the canvas: false once a newer one or `stop` ended it.
@@ -16,8 +18,6 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 - `spire`, a fifth `form` for the `buildings` of a look: high as a `tower`, but slender and dark at the foot, most of them running to a point.
 - `outlined` lays an edge around a picture of a place, or any other, a ring of pixels in each colour it is given; `ringsAround` says which pixels those are.
 - `silhouetteOf` gives a picture its rim wherever the canvas leaves room: one that filled most of its canvas had none.
-- `HexCanvas` keeps up with a map that changes while somebody paints on it: near a city or a road it repaints far less, it shows what it has painted when the next change comes, and `moveWater` waits until the map has stayed as it is for a moment.
-- `hexScene` makes each look ready once: a second map with the same looks is there much sooner. A recipe of your own that changes has to be a new object.
 
 ## 0.2.0
 

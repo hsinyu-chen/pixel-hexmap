@@ -1,6 +1,6 @@
 {
   "name": "pixel-hexmap",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Draws pixel-art hexagon maps from plain data: no image files, no server, in the browser and in Node.",
   "keywords": [
     "hexagon",
