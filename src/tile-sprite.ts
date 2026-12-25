@@ -1,4 +1,4 @@
-import { emptyPixels, mixed, rgbOf, type Pixels, type Rgb } from './tile-pixels.js';
+import { emptyPixels, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type BoxShape, type BoxShapeKind, type PixelShape, type RiseShape, type TilePicture } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
 import { summitsOf, type DrawnRoom, type Form, type Rise } from './tile-summits.js';
@@ -14,12 +14,21 @@ const SHADOW_ALPHA = 56;
 const GLOW_ALPHAS = [110, 45];
 const MIN_SHADED_SIDE = 4;
 const MIN_ROUNDED_SIDE = 7;
+/** A prop whose shorter side is at most this many pixels loses its shape when it is drawn smaller. */
+const LEAST_SHRUNK_SIDE = 4;
 
 /** A prop drawn once: its picture, {@link RIM} wider than the prop on every side. */
 export interface Sprite {
   readonly pixels: Pixels;
   /** The room around the prop inside the picture, in the picture's pixels. */
   readonly rim: number;
+}
+
+/** A prop drawn at one size, and its width and height in cells. */
+export interface PropSprite {
+  readonly sprite: Sprite;
+  readonly width: number;
+  readonly height: number;
 }
 
 /** Whether a point of a shape's box is in the shape, `u` and `v` from 0 to 1 across and down the box. */
@@ -40,28 +49,36 @@ const PLAIN: Form = { seed: 0, kind: 'horn', blunt: 0 };
 
 /** `prop`, on ground of the colour `ground`, as a picture at `side` pixels a cell: its shapes shaded from the upper left, outlined and with a shadow at its foot. */
 export function drawSprite(prop: TilePicture, ground: Rgb, side: number): Sprite {
-  const canvas = new PropCanvas(prop.width, prop.height);
+  return drawSized(prop, ground, side, rgbOf, 1).sprite;
+}
+
+/** What {@link drawSprite} draws, with its colours in `ink` and `size` times as large; its width and height are in cells. */
+export function drawSized(prop: TilePicture, ground: Rgb, side: number, ink: Ink, size: number): PropSprite {
+  const scale = Math.min(prop.width, prop.height) <= LEAST_SHRUNK_SIDE ? Math.max(1, size) : size;
+  const [width, height] = [prop.width, prop.height].map(length => Math.round(length * scale));
+  const canvas = new PropCanvas(width, height, ink);
   for (const shape of prop.shapes) {
-    if (shape.kind === 'pixels') canvas.pixels(shape);
+    if (shape.kind === 'pixels') canvas.pixels(shape, scale);
     else if (isRise(shape)) {
-      const drawn = RISES[shape.kind].drawer(shape, ground);
-      for (const summit of summitsOf(shape, prop, 1, PLAIN)) canvas.rise(drawn(summit, 1), prop.width / 2 + summit.x, prop.height + summit.foot);
-    } else canvas.box(shape);
+      const drawn = RISES[shape.kind].drawer(shape, ground, ink);
+      for (const summit of summitsOf(scaledShape(shape, scale), { width, height }, 1, PLAIN)) canvas.rise(drawn(summit, 1), width / 2 + summit.x, height + summit.foot);
+    } else canvas.box(shape, scale);
   }
-  const scale = side / TILE_SIDE;
+  const fit = side / TILE_SIDE;
   const pixels = canvas.finished();
-  return scale === 1 ? { pixels, rim: RIM } : { pixels: shrunk(pixels, scale), rim: RIM * scale };
+  const sprite = fit === 1 ? { pixels, rim: RIM } : { pixels: shrunk(pixels, fit), rim: RIM * fit };
+  return { sprite, width: width / TILE_SIDE, height: height / TILE_SIDE };
 }
 
 /** `shapes` of a canvas `width` × `height` drawn `scale` times as large, their outlines and light as wide as ever. */
-export function drawEnlarged(shapes: readonly BoxShape[], { width, height }: { readonly width: number; readonly height: number }, scale: number): Sprite {
-  const canvas = new PropCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
-  for (const shape of shapes) canvas.box(scaledShape(shape, scale));
+export function drawEnlarged(shapes: readonly BoxShape[], { width, height }: { readonly width: number; readonly height: number }, scale: number, ink: Ink): Sprite {
+  const canvas = new PropCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)), ink);
+  for (const shape of shapes) canvas.box(shape, scale);
   return { pixels: canvas.finished(), rim: RIM };
 }
 
 /** `shape` with its box `scale` times as large, on whole pixels and at least one across. */
-export function scaledShape<S extends BoxShape | RiseShape>(shape: S, scale: number): S {
+function scaledShape<S extends BoxShape | RiseShape>(shape: S, scale: number): S {
   const scaled = (length: number) => Math.round(length * scale);
   const [w, h] = [scaled(shape.w), scaled(shape.h)];
   return { ...shape, x: scaled(shape.x), y: scaled(shape.y), ...(shape.kind === 'line' ? { w, h } : { w: Math.max(1, w), h: Math.max(1, h) }) };
@@ -76,13 +93,14 @@ class PropCanvas {
   private readonly out: Pixels;
   private readonly edges = new Map<number, Edge>();
 
-  constructor(private readonly width: number, private readonly height: number) {
+  constructor(private readonly width: number, private readonly height: number, private readonly ink: Ink) {
     this.out = emptyPixels(width + 2 * RIM, height + 2 * RIM);
   }
 
-  box(shape: BoxShape): void {
-    if (shape.kind === 'line') this.line(shape);
-    else this.fill(shape, INSIDE[shape.kind]);
+  box(shape: BoxShape, scale: number): void {
+    const scaled = scaledShape(shape, scale);
+    if (shape.kind === 'line') this.line(scaled);
+    else this.fill(scaled, INSIDE[shape.kind]);
   }
 
   /** Draws `rise` but for its shadow with the middle of its foot at `x`, `foot`, over the canvas's edge where its outline needs the room. */
@@ -97,7 +115,7 @@ class PropCanvas {
   }
 
   private fill({ x, y, w, h, color, glow }: BoxShape, inside: (u: number, v: number) => boolean): void {
-    const base = rgbOf(color);
+    const base = this.ink(color);
     const on = (i: number, j: number) => i >= 0 && j >= 0 && i < w && j < h && inside((i + 0.5) / w, (j + 0.5) / h);
     const shaded = !glow && w >= MIN_SHADED_SIDE && h >= MIN_SHADED_SIDE;
     const rounded = w >= MIN_ROUNDED_SIDE;
@@ -115,19 +133,23 @@ class PropCanvas {
   }
 
   private line({ x, y, w, h, color, glow }: BoxShape): void {
-    const tone = rgbOf(color);
+    const tone = this.ink(color);
     const steps = Math.max(1, Math.abs(w), Math.abs(h));
     for (let i = 0; i <= steps; i++) this.put(Math.round(x + w * i / steps), Math.round(y + h * i / steps), tone, glow ? 'glow' : 'shape');
   }
 
-  pixels({ x, y, rows, palette }: PixelShape): void {
-    const colors = new Map(Object.entries(palette).map(([char, color]) => [char, rgbOf(color)]));
-    rows.forEach((row, j) => {
-      for (let i = 0; i < row.length; i++) {
-        const color = colors.get(row[i]);
-        if (color) this.put(x + i, y + j, color, 'own');
+  /** Draws `rows` `scale` times as large, each pixel the one nearest to it. */
+  pixels({ x, y, rows, palette }: PixelShape, scale: number): void {
+    const colors = new Map(Object.entries(palette).map(([char, color]) => [char, this.ink(color)]));
+    const [across, down] = [Math.max(...rows.map(row => row.length)), rows.length];
+    const [left, top, width, height] = [x, y, across, down].map(length => Math.round(length * scale));
+    for (let j = 0; j < height; j++) {
+      const row = rows[Math.floor((j + 0.5) / height * down)];
+      for (let i = 0; i < width; i++) {
+        const color = colors.get(row[Math.floor((i + 0.5) / width * across)]);
+        if (color) this.put(left + i, top + j, color, 'own');
       }
-    });
+    }
   }
 
   /** The picture with its outline, glow and shadow, each only where nothing else is drawn. */

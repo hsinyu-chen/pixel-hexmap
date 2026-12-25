@@ -125,6 +125,16 @@ describe('the tone of a terrain', () => {
     if (!recipe.liquid && !ENDS.cold.includes(name)) expect(warmth(inTone(recipe, 'cold'))).toBeLessThan(warmth(plain));
   });
 
+  it.each([['none', undefined, '#aaaaaa', '#AAAAAA'], ['a pale one', 'pale', '#aaaaab', '#aaaaaa']] as const)('leaves walls apart whose towers differ in rows of pixels that read like colours, with %s', (_case, tone, ...rows) => {
+    const [one, other] = rows.map(row => readable({
+      ground: { base: '#888888' },
+      strip: { width: 3, wall: { rises: 8, tower: { width: 7, height: 6, shapes: [{ kind: 'pixels', rows: Array(6).fill(row), palette: { '#': '#202020', a: '#ff0000', A: '#0000ff', b: '#00ff00' } }] } } },
+      ...(tone && { tone }),
+    }));
+    const landsOf = (...looks: TileRecipe[]) => new Set(hexScene({ cols: 2, rows: 1, looks, cells: [0, 1] }).land).size;
+    expect([landsOf(one, other), landsOf(one, { ...one })]).toEqual([2, 1]);
+  });
+
   it('colours the line of a strip', () => {
     const lineIn = (tone: TileParams['tone']) => lookOf({ ...TILE_LIBRARY.cobbledRoad, strip: { width: 6, line: '#c08040' }, markings: 'drawn', tone }, TILE_SIDE).band!.line;
     expect(lineIn('normal')).toEqual([0xc0, 0x80, 0x40]);

@@ -1,12 +1,12 @@
 import { CELL_REACH, SIDES, drawnCellAt, drawnCentre, hexDistance, pastSide, type SheetPoint } from './hex-layout.js';
 import { SHADES, UNSEEN } from './hex-map.js';
 import { Bands, RUNS_OUT, spotAmong, type Band } from './tile-bands.js';
-import type { GateLook, LookProp, PropSprite } from './tile-look.js';
+import type { GateLook, LookProp } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
 import { TILE_SIDE } from './tile-recipe.js';
 import { MARKER_ROOM, Relief, type Reach } from './tile-relief.js';
 import type { TileScene } from './tile-scene.js';
-import { RIM as SPRITE_RIM } from './tile-sprite.js';
+import { RIM as SPRITE_RIM, type PropSprite } from './tile-sprite.js';
 import { Mason, towersIn, wallReach, type WallPiece } from './tile-wall.js';
 
 /** How far a terrain reaches over a lower one, in cells, and how wide the line between two cells is. */

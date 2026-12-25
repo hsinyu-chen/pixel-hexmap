@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { MOUND_ROOM, Mound, moundHalfSpan, moundTones } from './tile-mound.js';
+import { rgbOf } from './tile-pixels.js';
 import type { MoundShape } from './tile-recipe.js';
 import { FORM_KINDS, summitsOf } from './tile-summits.js';
 
 const SHAPE: MoundShape = { kind: 'mound', x: 0, y: 0, w: 24, h: 7, color: '#808080' };
 const CANVAS = { width: 24, height: 7 };
-const TONES = moundTones(SHAPE);
+const TONES = moundTones(SHAPE, rgbOf);
 
 const moundOf = (seed: number, height = 28, scale = 1) => new Mound(summitsOf(SHAPE, CANVAS, height / CANVAS.height, { seed, kind: 'horn', blunt: 0 })[0], TONES, scale);
 const across = (mound: Mound, row: number) => Array.from({ length: mound.west[row] + mound.east[row] + 1 }, (_, i) => i - mound.west[row]);

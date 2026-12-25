@@ -9,6 +9,9 @@ export interface Pixels {
 
 export type Rgb = readonly [r: number, g: number, b: number];
 
+/** Gives what a colour of a recipe is drawn in. */
+export type Ink = (color: string) => Rgb;
+
 export function rgbOf(color: string): Rgb {
   const value = parseInt(color.slice(1), 16);
   return [value >> 16, value >> 8 & 255, value & 255];

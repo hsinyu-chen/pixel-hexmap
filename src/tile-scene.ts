@@ -5,7 +5,7 @@ import { UNKNOWN_TILE_KIND, isBuiltinLook, isOwnLook, isTileKind, styleOf, type 
 import { shownGround, type Footing } from './tile-ground.js';
 import { tileIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
-import { adjusted, hasStraightEdges, standsAround } from './tile-params.js';
+import { hasStraightEdges, inkOf, standsAround, stripOf } from './tile-params.js';
 import { colorOf, rgbOf } from './tile-pixels.js';
 import { TILE_SIDE, changingParams, type TileRecipe } from './tile-recipe.js';
 import { assertTileStyle, isLandKind, type TileStyle } from './tile-sets.js';
@@ -144,10 +144,16 @@ function hasPaletteColor(tile: TerrainTile | undefined): boolean {
 
 /** All that shows of `recipe` but for what stands on it. Of that only whether any grows, which the ground darkens under. */
 function groundKey(recipe: TileRecipe): string {
-  const { ground, strip, props } = adjusted(recipe);
-  const parts = { ground, strip, height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), grows: props.some(({ grows }) => grows) };
-  // The fields of a recipe of one's own come in any order.
-  return JSON.stringify(parts, (_, value: unknown) => (isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value));
+  const { ground, props } = recipe;
+  const ink = inkOf(recipe);
+  const parts = { ground, strip: stripOf(recipe), height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), grows: props.some(({ grows }) => grows) };
+  return JSON.stringify(parts, (key, value: unknown) => {
+    // A row of pixels can read like a colour; of what is left, only a colour begins with `#`.
+    if (key === 'rows') return JSON.stringify(value);
+    if (typeof value === 'string') return value.startsWith('#') ? ink(value) : value;
+    // The fields of a recipe of one's own come in any order.
+    return isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value;
+  });
 }
 
 function footingOf(tile: TerrainTile | undefined, recipe: TileRecipe): Footing {

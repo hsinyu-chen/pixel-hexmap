@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { PEAK_ROOM, Peak, TALLEST, peakHalfSpan, peakTones } from './tile-peak.js';
+import { rgbOf } from './tile-pixels.js';
 import type { PeakShape } from './tile-recipe.js';
 import { FORM_KINDS, summitsOf, type FormKind } from './tile-summits.js';
 
 const SHAPE: PeakShape = { kind: 'peak', x: 0, y: 0, w: 24, h: 15, color: '#808080', top: '#ff00ff' };
 const CANVAS = { width: 24, height: 15 };
-const TONES = peakTones(SHAPE, [90, 90, 90]);
+const TONES = peakTones(SHAPE, [90, 90, 90], rgbOf);
 
 const summits = (kind: FormKind, height: number, shape = SHAPE) => summitsOf(shape, CANVAS, height / CANVAS.height, { seed: 11, kind, blunt: 0 });
 
@@ -52,7 +53,7 @@ describe('Peak', () => {
     const [[high], [low]] = [summits('horn', 45), summits('horn', 15)];
     expect(topPixels(new Peak(high, TONES, 1 / 3))).toBeGreaterThan(2);
     expect(topPixels(new Peak(low, TONES, 1))).toBe(0);
-    expect(topPixels(new Peak(high, peakTones({ ...SHAPE, top: undefined }, [90, 90, 90]), 1))).toBe(0);
+    expect(topPixels(new Peak(high, peakTones({ ...SHAPE, top: undefined }, [90, 90, 90], rgbOf), 1))).toBe(0);
   });
 
   it('has more of a higher mountain in its coloured top, but of one larger than normal no more than of the highest normal one', () => {

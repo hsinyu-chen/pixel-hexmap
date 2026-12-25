@@ -1,5 +1,5 @@
 import { hash, noise } from './tile-noise.js';
-import { mixed, rgbOf, type Rgb } from './tile-pixels.js';
+import { mixed, type Ink, type Rgb } from './tile-pixels.js';
 import type { MoundShape } from './tile-recipe.js';
 import { LIGHT, SHADE, type DrawnRoom, type Rise, type Summit } from './tile-summits.js';
 
@@ -33,8 +33,8 @@ export interface MoundTones {
   readonly dark: Rgb;
 }
 
-export function moundTones({ color }: Pick<MoundShape, 'color'>): MoundTones {
-  const mid = rgbOf(color);
+export function moundTones({ color }: Pick<MoundShape, 'color'>, ink: Ink): MoundTones {
+  const mid = ink(color);
   return {
     rim: mixed(mid, LIGHT, 0.43),
     edge: mixed(mid, SHADE, 0.54),

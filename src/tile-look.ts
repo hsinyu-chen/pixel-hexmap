@@ -1,10 +1,10 @@
-import { DENSITY_SCALES, SIZE_SCALES, adjusted, hasStraightEdges, paramsOf } from './tile-params.js';
+import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { TALLEST } from './tile-peak.js';
-import { emptyPixels, lightness, mixed, rgbOf, type Rgb } from './tile-pixels.js';
+import { emptyPixels, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type BoxShape, type RiseShape, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
 import { RISES, isRise, type RiseRule } from './tile-rises.js';
-import { drawEnlarged, drawSprite, type Sprite } from './tile-sprite.js';
+import { drawEnlarged, drawSized, type PropSprite, type Sprite } from './tile-sprite.js';
 import type { Rise, Summit } from './tile-summits.js';
 
 /** A recipe made ready to draw at one number of pixels a cell. */
@@ -71,13 +71,6 @@ export interface WallLook {
 export type GateLie = 'across' | 'down' | 'rising' | 'falling';
 export type GateLook = Readonly<Record<GateLie, PropSprite>>;
 
-/** A prop drawn at one size, and its width and height in cells. */
-export interface PropSprite {
-  readonly sprite: Sprite;
-  readonly width: number;
-  readonly height: number;
-}
-
 export interface LookProp extends PropSprite {
   /** Of all the terrain's props, the share that is this one or one before it. */
   readonly upTo: number;
@@ -134,22 +127,24 @@ const EARTH = { wall: rgbOf('#7a4a34'), foot: rgbOf('#56301f') };
 const STONE = { wall: rgbOf('#7f7a73'), foot: rgbOf('#4f4b48') };
 
 export function lookOf(recipe: TileRecipe, side: number): TileLook {
-  const { height, liquid } = recipe;
+  const { height, liquid, ground, props, gate } = recipe;
   const { density, size, layout } = paramsOf(recipe);
   const isStraight = hasStraightEdges(recipe);
-  const { ground, props, strip, gate } = adjusted(recipe);
+  const strip = stripOf(recipe);
+  const ink = inkOf(recipe);
   const crowding = DENSITY_SCALES[density];
-  const base = rgbOf(ground.base);
+  const base = ink(ground.base);
+  const picture = (drawn: TilePicture, scale = SIZE_SCALES[size]) => drawSized(drawn, base, side, ink, scale);
   const layers = ground.layers.map(({ pattern, color, size, amount }, i) => {
     const covers = PATTERN_COVERS[pattern];
     const cover = Math.max(MIN_COVER, amount / MOST_AMOUNT);
     const salt = LAYER_SALT * (i + 1);
-    return { color: rgbOf(color), covers: (x: number, y: number, frame: number) => covers(x, y, size, cover, salt, frame) };
+    return { color: ink(color), covers: (x: number, y: number, frame: number) => covers(x, y, size, cover, salt, frame) };
   }).reverse();
-  const spread = props.filter(({ grows }) => !grows);
-  const counts = spread.map(({ amount }) => PER_CELL[amount - 1]);
+  const spread = props.filter(({ grows }) => !grows).map(prop => ({ ...picture(prop), count: PER_CELL[prop.amount - 1] }));
+  const counts = spread.map(({ count }) => count);
   const total = sum(counts);
-  const covered = sum(spread.map(({ width, height }, i) => counts[i] * width * height / TILE_SIDE ** 2));
+  const covered = sum(spread.map(({ count, width, height }) => count * width * height));
   return {
     height,
     liquid,
@@ -157,14 +152,14 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
       half: (strip?.width ?? FULL_WIDTH) / 20,
       isStrip: strip !== undefined,
       wanders: !isStraight,
-      line: strip?.line === undefined || strip.wall ? null : rgbOf(strip.line),
+      line: strip?.line === undefined || strip.wall ? null : ink(strip.line),
       lanes: strip && isStraight && strip.width >= LANES.width && side >= LANES.side ? { off: LANES.off, half: 0.5 / side } : null,
-      wall: strip ? wallOf(strip, base, side) : null,
+      wall: strip ? wallOf(strip, base, ink, picture) : null,
     } : null,
     flows: liquid && ground.layers.some(({ pattern }) => pattern === 'waves'),
     line: mixed(base, BLACK, 0.5),
     rim: mixed(base, [255, 255, 215], 0.3),
-    bank: { ...(isStraight ? STONE : EARTH), ...foamOver(base, ground.layers) },
+    bank: { ...(isStraight ? STONE : EARTH), ...foamOver(base, ground.layers, ink) },
     ground: (x, y, frame) => {
       const moved = liquid ? frame : 0;
       for (const { covers, color } of layers) {
@@ -172,24 +167,19 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
       }
       return base;
     },
-    props: spread.map((prop, i) => ({ ...propSprite(prop, base, side), upTo: sum(counts.slice(0, i + 1)) / total })),
+    props: spread.map((prop, i) => ({ ...prop, upTo: sum(counts.slice(0, i + 1)) / total })),
     spacing: 1 / Math.sqrt(total * Math.min(1, MOST_COVERED / covered) * crowding),
     layout,
-    gate: gate ? gateOf(gate, base, side) : null,
-    growing: growingProps(props.filter(({ grows }) => grows), base, SIZE_SCALES[size], crowding),
+    gate: gate ? gateOf(gate, picture) : null,
+    growing: growingProps(props.filter(({ grows }) => grows), base, ink, SIZE_SCALES[size], crowding),
     deep: mixed(base, DEEP, 0.4),
   };
 }
 
-function propSprite(picture: TilePicture, ground: Rgb, side: number): PropSprite {
-  return { sprite: drawSprite(picture, ground, side), width: picture.width / TILE_SIDE, height: picture.height / TILE_SIDE };
-}
-
-function gateOf({ across, down = across, slanted = across }: TileGate, ground: Rgb, side: number): GateLook {
-  const pictures = new Map([across, down, slanted].map(picture => [picture, propSprite(picture, ground, side)]));
-  const front = pictures.get(across)!;
-  const rising = pictures.get(slanted)!;
-  return { across: front, down: pictures.get(down)!, rising, falling: rising === front ? front : mirrored(rising) };
+function gateOf({ across, down, slanted }: TileGate, picture: (drawn: TilePicture) => PropSprite): GateLook {
+  const front = picture(across);
+  const rising = slanted ? picture(slanted) : front;
+  return { across: front, down: down ? picture(down) : front, rising, falling: slanted ? mirrored(rising) : front };
 }
 
 function mirrored(prop: PropSprite): PropSprite {
@@ -202,32 +192,32 @@ function mirrored(prop: PropSprite): PropSprite {
   return { ...prop, sprite: { pixels, rim } };
 }
 
-function wallOf({ wall, line }: TileStrip, top: Rgb, side: number): WallLook | null {
+function wallOf({ wall, line }: TileStrip, top: Rgb, ink: Ink, picture: (drawn: TilePicture, scale: number) => PropSprite): WallLook | null {
   if (!wall) return null;
-  const face = wall.face === undefined ? mixed(top, BLACK, 0.2) : rgbOf(wall.face);
+  const face = wall.face === undefined ? mixed(top, BLACK, 0.2) : ink(wall.face);
   return {
     rises: wall.rises,
     face,
     joint: mixed(face, BLACK, 0.16),
     outline: mixed(face, BLACK, 0.62),
-    edge: wall.edge === undefined ? mixed(top, LIT, 0.45) : rgbOf(wall.edge),
-    line: line === undefined ? null : rgbOf(line),
+    edge: wall.edge === undefined ? mixed(top, LIT, 0.45) : ink(wall.edge),
+    line: line === undefined ? null : ink(line),
     teeth: wall.teeth,
-    tower: wall.tower ? propSprite(wall.tower, top, side) : null,
+    tower: wall.tower ? picture(wall.tower, 1) : null,
   };
 }
 
 /** The foam of a liquid of the colour `base`: the colour of its waves gone pale, so that lava glows, or darker than the liquid where that would not show. */
-function foamOver(base: Rgb, layers: TileRecipe['ground']['layers']): Pick<TileLook['bank'], 'foam' | 'thinFoam'> {
+function foamOver(base: Rgb, layers: TileRecipe['ground']['layers'], ink: Ink): Pick<TileLook['bank'], 'foam' | 'thinFoam'> {
   const waves = layers.find(({ pattern }) => pattern === 'waves');
-  const crest = waves ? rgbOf(waves.color) : base;
+  const crest = waves ? ink(waves.color) : base;
   const pale = mixed(crest, FROTH, 0.65);
   const foam = lightness(pale) - lightness(base) < FOAM_CONTRAST ? mixed(base, DEEP, 0.3) : pale;
   return { foam, thinFoam: mixed(base, foam, 0.6) };
 }
 
 /** `props` on ground of the colour `ground`, `scale` times as large and `crowding` times as many. */
-function growingProps(props: readonly TileProp[], ground: Rgb, scale: number, crowding: number): GrowingProp[] {
+function growingProps(props: readonly TileProp[], ground: Rgb, ink: Ink, scale: number, crowding: number): GrowingProp[] {
   const counts = props.map(({ amount }) => PER_CELL[amount - 1]);
   return props.map(({ width, height, amount, shapes }, i) => {
     const rule = RISES[shapes.find(isRise)?.kind ?? 'peak'];
@@ -238,23 +228,23 @@ function growingProps(props: readonly TileProp[], ground: Rgb, scale: number, cr
       tallest: Math.min(TALLEST, rule.widest * height / width) * scale,
       rule,
       gap: 2 ** ((EVEN_AMOUNT - amount) / STEPS_TO_DOUBLE) / Math.sqrt(crowding),
-      parts: partsOf(shapes, { width, height }, ground),
+      parts: partsOf(shapes, { width, height }, ground, ink),
     };
   });
 }
 
 /** `shapes` in their order, those between two that rise drawn together. */
-function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; readonly height: number }, ground: Rgb): GrowingPart[] {
+function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; readonly height: number }, ground: Rgb, ink: Ink): GrowingPart[] {
   const parts: GrowingPart[] = [];
   let boxes: BoxShape[] = [];
   const close = () => {
-    if (boxes.length > 0) parts.push({ drawnAt: drawnOnce(boxes, canvas) });
+    if (boxes.length > 0) parts.push({ drawnAt: drawnOnce(boxes, canvas, ink) });
     boxes = [];
   };
   for (const shape of shapes) {
     if (isRise(shape)) {
       close();
-      parts.push({ shape, drawn: RISES[shape.kind].drawer(shape, ground) });
+      parts.push({ shape, drawn: RISES[shape.kind].drawer(shape, ground, ink) });
     } else if (shape.kind !== 'pixels') boxes.push(shape);
   }
   close();
@@ -262,12 +252,12 @@ function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; r
 }
 
 /** Draws `shapes` once for each size, to a whole pixel of the canvas's height. */
-function drawnOnce(shapes: readonly BoxShape[], canvas: { readonly width: number; readonly height: number }): (scale: number) => Sprite {
+function drawnOnce(shapes: readonly BoxShape[], canvas: { readonly width: number; readonly height: number }, ink: Ink): (scale: number) => Sprite {
   const drawn = new Map<number, Sprite>();
   return scale => {
     const height = Math.max(1, Math.round(canvas.height * scale));
     let sprite = drawn.get(height);
-    if (!sprite) drawn.set(height, sprite = drawEnlarged(shapes, canvas, height / canvas.height));
+    if (!sprite) drawn.set(height, sprite = drawEnlarged(shapes, canvas, height / canvas.height, ink));
     return sprite;
   };
 }

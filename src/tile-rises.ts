@@ -1,6 +1,6 @@
 import { MOUND_ROOM, Mound, moundHalfSpan, moundTones } from './tile-mound.js';
 import { PEAK_ROOM, Peak, peakHalfSpan, peakTones } from './tile-peak.js';
-import type { Rgb } from './tile-pixels.js';
+import type { Ink, Rgb } from './tile-pixels.js';
 import type { PeakShape, RiseShape, TileShape } from './tile-recipe.js';
 import type { DrawnRoom, Rise, Summit } from './tile-summits.js';
 
@@ -19,8 +19,8 @@ export interface RiseRule {
   /** How far its slopes reach at most to either side of the middle of a summit, in pixels at 24 a cell, and how much further it is drawn. */
   readonly halfSpan: (summit: Summit) => number;
   readonly room: DrawnRoom;
-  /** Gives what draws the summits of a shape in its colours, on ground of the colour `ground`, `scale` times as large. */
-  readonly drawer: (colors: Pick<PeakShape, 'color' | 'top'>, ground: Rgb) => (summit: Summit, scale: number) => Rise;
+  /** Gives what draws the summits of a shape in its colours in `ink`, on ground of the colour `ground`, `scale` times as large. */
+  readonly drawer: (colors: Pick<PeakShape, 'color' | 'top'>, ground: Rgb, ink: Ink) => (summit: Summit, scale: number) => Rise;
 }
 
 export const RISES: Readonly<Record<RiseShape['kind'], RiseRule>> = {
@@ -32,8 +32,8 @@ export const RISES: Readonly<Record<RiseShape['kind'], RiseRule>> = {
     keepsToLand: false,
     halfSpan: peakHalfSpan,
     room: PEAK_ROOM,
-    drawer: (colors, ground) => {
-      const tones = peakTones(colors, ground);
+    drawer: (colors, ground, ink) => {
+      const tones = peakTones(colors, ground, ink);
       return (summit, scale) => new Peak(summit, tones, scale);
     },
   },
@@ -45,8 +45,8 @@ export const RISES: Readonly<Record<RiseShape['kind'], RiseRule>> = {
     keepsToLand: true,
     halfSpan: moundHalfSpan,
     room: MOUND_ROOM,
-    drawer: colors => {
-      const tones = moundTones(colors);
+    drawer: (colors, _, ink) => {
+      const tones = moundTones(colors, ink);
       return (summit, scale) => new Mound(summit, tones, scale);
     },
   },

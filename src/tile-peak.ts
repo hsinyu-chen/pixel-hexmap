@@ -1,5 +1,5 @@
 import { hash, noise } from './tile-noise.js';
-import { mixed, rgbOf, type Rgb } from './tile-pixels.js';
+import { mixed, type Ink, type Rgb } from './tile-pixels.js';
 import type { PeakShape } from './tile-recipe.js';
 import { LIGHT, SHADE, type DrawnRoom, type Rise, type Summit } from './tile-summits.js';
 import { clamp } from './tile-values.js';
@@ -48,10 +48,10 @@ export interface PeakTones {
   readonly top: { readonly lit: Rgb; readonly shaded: Rgb; readonly thin: Rgb } | null;
 }
 
-export function peakTones({ color, top }: Pick<PeakShape, 'color' | 'top'>, ground: Rgb): PeakTones {
-  const base = rgbOf(color);
+export function peakTones({ color, top }: Pick<PeakShape, 'color' | 'top'>, ground: Rgb, ink: Ink): PeakTones {
+  const base = ink(color);
   const litFar = mixed(base, SHADE, 0.13);
-  const topLit = top === undefined ? null : rgbOf(top);
+  const topLit = top === undefined ? null : ink(top);
   return {
     lit: mixed(base, LIGHT, 0.2),
     litFar,
