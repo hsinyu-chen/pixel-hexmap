@@ -135,6 +135,16 @@ export function hexScene(map: HexMap): TileScene {
   };
 }
 
+/**
+ * What tells the picture of `scene` from others, to keep pictures by. Scenes with the same key have the same picture, the moving water of it too, and scenes of equal
+ * maps the same key; a difference that happens not to show, such as the name of a prop, can still make another key. It holds within one version of the package.
+ */
+export function pictureKey({ cols, rows, side, keys, terrain, land, ground, shade, marked, gridLines }: TileScene): string {
+  const shown = new Set([...terrain, ...land, ...ground]);
+  const cells = [terrain, land, ground, shade].map(list => list.join());
+  return JSON.stringify([cols, rows, side, gridLines, keys.filter((_, i) => shown.has(i)), ...cells, [...marked].sort((a, b) => a - b).join()]);
+}
+
 /** By a recipe and the pixels a cell has: what it is made ready to, once, since drawing its props takes longer than all the rest of a scene. */
 const LOOKS = new WeakMap<TileRecipe, (side: number) => TileLook>();
 
