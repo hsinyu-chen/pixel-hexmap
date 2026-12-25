@@ -1,7 +1,13 @@
-import { Component, DOCUMENT, ElementRef, afterRenderEffect, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import type { HexMap } from 'pixel-hexmap';
-import { HexCanvas, WATER_CANVASES, hexScene, type PixelBox } from 'pixel-hexmap/draw';
+import { HexCanvas, WATER_CANVASES, hexScene, pictureKey, type PixelBox } from 'pixel-hexmap/draw';
+import { KeptPictures } from '../kept-pictures';
 import { Language } from '../language';
+
+/** Whether `next` is `map` painted on, walked over or with a recipe somebody writes: nobody comes back to the picture of a single step. */
+function isTouchedUp(map: HexMap, next: HexMap): boolean {
+  return map.cols === next.cols && map.rows === next.rows && map.set === next.set && map.scale === next.scale && map.gridLines === next.gridLines;
+}
 
 /** The picture of a map, with the later frames of its water over it. */
 @Component({
@@ -23,6 +29,10 @@ export class HexMapView {
   protected readonly frames = Array.from({ length: WATER_CANVASES }, (_, i) => i + 1);
 
   private readonly scene = computed(() => hexScene(this.map()));
+  private readonly key = computed(() => pictureKey(this.scene()));
+  private readonly pictures = inject(KeptPictures);
+  /** The picture on the canvas; it `isWhole` once nothing of it is left to paint. */
+  private picture: { readonly key: string; readonly map: HexMap; isWhole: boolean } | null = null;
   private readonly painter = computed(() => new HexCanvas(this.canvas().nativeElement, box => this.waterBox.set(box)));
   /** Where water can move on the picture; null while that is being painted, too. */
   private readonly waterBox = signal<PixelBox | null>(null);
@@ -34,12 +44,11 @@ export class HexMapView {
   constructor() {
     afterRenderEffect({
       write: () => {
-        this.painter().show(this.scene()).then(() => this.failure.set(false), (e: unknown) => {
-          console.error('The map could not be painted.', e);
-          this.failure.set(true);
-        });
+        const [painter, key] = [this.painter(), this.key()];
+        untracked(() => this.paint(painter, key));
       },
     });
+    inject(DestroyRef).onDestroy(() => this.keep());
     afterRenderEffect({
       write: onCleanup => {
         const box = this.movingBox();
@@ -59,6 +68,29 @@ export class HexMapView {
         onCleanup(() => painter.stop());
       },
     });
+  }
+
+  private paint(painter: HexCanvas, key: string): void {
+    const [map, scene] = [this.map(), this.scene()];
+    if (this.picture && !isTouchedUp(this.picture.map, map)) this.keep();
+    const kept = this.pictures.find(key);
+    const picture = this.picture = { key, map, isWhole: kept !== undefined };
+    if (kept) {
+      painter.showKept(scene, kept);
+      this.failure.set(false);
+      return;
+    }
+    painter.show(scene).then(() => {
+      picture.isWhole = true;
+      this.failure.set(false);
+    }, (e: unknown) => {
+      console.error('The map could not be painted.', e);
+      this.failure.set(true);
+    });
+  }
+
+  private keep(): void {
+    if (this.picture?.isWhole) this.pictures.keep(this.picture.key, this.canvas().nativeElement);
   }
 
   /** The picture as a PNG file, as the map is now. */

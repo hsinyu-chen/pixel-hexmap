@@ -6,8 +6,14 @@ import { HexMapView } from '../hex-map-view/hex-map-view';
 import { Language } from '../language';
 import { MapState, styleOf, type StyleId } from '../map-state';
 
+/** `map` with only the looks that some cell has: each is made ready to draw for every style. */
+function withLooksUsed(map: ReturnType<typeof lettered>): HexMap {
+  const used = [...new Set(map.cells)].sort((a, b) => a - b);
+  return { ...map, looks: used.map(look => map.looks[look]), cells: map.cells.map(look => used.indexOf(look)) };
+}
+
 /** A corner of land with what differs most between the styles. */
-const CORNER = lettered(['^^ff~~', '^h..T~', 'f.TTb~', '....b~']);
+const CORNER = withLooksUsed(lettered(['^^ff~~', '^h..T~', 'f.TTb~', '....b~']));
 
 const STYLE_IDS: readonly StyleId[] = [...TILE_SET_IDS, 'parchment'];
 
