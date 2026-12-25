@@ -8,6 +8,7 @@ export default defineConfig({
     alias: [
       { find: /^pixel-hexmap$/, replacement: source('index.ts') },
       { find: 'pixel-hexmap/draw', replacement: source('draw.ts') },
+      { find: 'pixel-hexmap/prompt', replacement: source('prompt.ts') },
       { find: 'pixel-hexmap/testing', replacement: source('testing/index.ts') },
     ],
   },

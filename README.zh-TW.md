@@ -24,6 +24,7 @@ npm install github:<owner>/pixel-hexmap
 |---|---|
 | `pixel-hexmap` | 所有的名稱、圖樣的讀取與檢查、六角格的位置。很小,只讀寫地圖的地方用這個。 |
 | `pixel-hexmap/draw` | 負責畫圖,包含內建圖樣。 |
+| `pixel-hexmap/prompt` | 請語言模型寫圖樣用的提示,以及讀取它的回答。 |
 | `pixel-hexmap/testing` | 幫忙測試會畫地圖的頁面,需要 `vitest`。 |
 
 ## 在瀏覽器畫一張地圖
@@ -207,9 +208,52 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成、`line`,要立起來成為牆就寫 `wall` |
 | `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted` |
 
-上面那幾項設定也可以寫進配方。[`recipe.schema.json`](recipe.schema.json) 用 JSON Schema 列出每個欄位與範圍,可以給編輯器或語言模型用。
+上面那幾項設定也可以寫進配方。[`recipe.schema.json`](recipe.schema.json) 用 JSON Schema 列出每個欄位與範圍,給編輯器用。給語言模型的是[另一份比較簡單的](#讓模型寫一份)。
 
 <img src="docs/pieces.png" width="940" alt="47 個現成的小圖,附名稱。">
+
+## 讓模型寫一份
+
+`pixel-hexmap/prompt` 讓語言模型照名稱與描述寫出一份圖樣:有系統訊息、回答的 JSON Schema、使用者訊息,以及讀取回答的函式。它自己不連線。這裡的模型跑在你自己的電腦上,由相容 OpenAI 的伺服器提供,例如 llama.cpp;其他服務還需要金鑰。別把自己的金鑰寫進給別人開的網頁,打開的人都讀得到;改由你的伺服器轉送。
+
+<!-- examples/model.ts#ask -->
+```ts
+import { hexScene } from 'pixel-hexmap/draw';
+import { LOOK_PROMPTS, lookFromAnswer, lookQuestion } from 'pixel-hexmap/prompt';
+
+async function drawnByModel(name: string, desc: string) {
+  const way = 'parts';
+  const { system, schema } = LOOK_PROMPTS[way];
+  const response = await fetch('http://localhost:8080/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'your-model',
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: lookQuestion({ name, desc }) },
+      ],
+      response_format: { type: 'json_schema', json_schema: { name: 'look', schema } },
+    }),
+  });
+  if (!response.ok) throw new Error(`The model answered ${response.status}.`);
+  const text: string = (await response.json()).choices[0].message.content;
+  return lookFromAnswer(JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)), way);
+}
+
+const glass = await drawnByModel('Glass desert', 'Sand melted into glass that glows at night.');
+
+const scene = hexScene({
+  cols: 3,
+  rows: 2,
+  cells: [0, 1, 1, 0, 1, 0],
+  looks: ['desert', glass ?? 'barren'],
+});
+```
+
+做法有兩種。`parts` 是從現成的小圖裡挑、再換顏色,小模型也做得到。`shapes` 是模型自己把東西畫出來,需要大一點的模型;schema 沒有限制形狀的數量,請求要設 `max_tokens`。用 `parts` 做的圖樣想重做一份時,把它現在用的零件寫進 `lookQuestion` 的 `partsNow`,模型就會被要求換別的。
+
+`lookFromAnswer` 收的是解析過的回答,裡面寫了什麼都可以;不是 JSON 的文字要自己接住。讀不懂的會略過,模型自己畫的東西在地面上看不清楚也會略過,所以 `props` 可能是空的。只有讀不到地面顏色時才會是 `null`。
 
 ## 自己的風格
 

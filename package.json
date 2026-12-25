@@ -20,6 +20,7 @@
   "exports": {
     ".": "./dist/index.js",
     "./draw": "./dist/draw.js",
+    "./prompt": "./dist/prompt.js",
     "./testing": "./dist/testing/index.js",
     "./package.json": "./package.json",
     "./recipe.schema.json": "./recipe.schema.json"

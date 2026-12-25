@@ -17,8 +17,9 @@ try {
   run('node node.ts');
   if (statSync(join(project, 'map.png')).size < 1000) throw new Error('The map is no picture.');
 
-  copyFileSync('examples/browser.ts', join(project, 'browser.ts'));
-  writeFileSync(join(project, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: 'ES2022', module: 'NodeNext', types: [] }, files: ['browser.ts'] }));
+  const checked = ['browser.ts', 'model.ts'];
+  for (const file of checked) copyFileSync(join('examples', file), join(project, file));
+  writeFileSync(join(project, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: 'ES2022', module: 'NodeNext', types: [] }, files: checked }));
   run(`node "${join(process.cwd(), 'node_modules/typescript/bin/tsc')}"`);
   console.log('Installed, drawn and type-checked in an empty project.');
 } finally {

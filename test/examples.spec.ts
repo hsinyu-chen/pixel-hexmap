@@ -5,9 +5,11 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { SHADES, UNSEEN, drawnCentre } from 'pixel-hexmap';
 import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/draw';
+import { LOOK_PROMPTS } from 'pixel-hexmap/prompt';
 import { fakeCanvas, firstDifference, joinedPicture, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ISLAND } from '../examples/maps.ts';
+import { PARTS_ANSWER } from '../src/testing/look-answers.ts';
 
 /** Painting the island takes a slow machine many seconds. */
 const PATIENCE = { timeout: 50_000 };
@@ -49,6 +51,20 @@ describe('the examples', () => {
   it('looks: has a recipe without problems and a map with it', async () => {
     const { problems, scene } = await import('../examples/looks.ts');
     expect(problems).toEqual([]);
+    expect(paintMap(scene).width).toBe(3.5 * 24);
+  });
+
+  it('model: asks for a look, reads it from between other words and has a map with it', async () => {
+    const content = `Here it is:\n\`\`\`json\n${JSON.stringify(PARTS_ANSWER)}\n\`\`\``;
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ choices: [{ message: { content } }] }));
+    const { glass, scene } = await import('../examples/model.ts');
+    const [[url, init]] = send.mock.calls;
+    expect(url).toBe('http://localhost:8080/v1/chat/completions');
+    expect(JSON.parse(init?.body as string)).toMatchObject({
+      messages: [{ content: LOOK_PROMPTS.parts.system }, { content: 'Terrain: Glass desert\nSand melted into glass that glows at night.' }],
+      response_format: { type: 'json_schema', json_schema: { schema: LOOK_PROMPTS.parts.schema } },
+    });
+    expect(glass?.props).toHaveLength(3);
     expect(paintMap(scene).width).toBe(3.5 * 24);
   });
 
