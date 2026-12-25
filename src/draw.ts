@@ -1,6 +1,7 @@
 /** What draws maps and samples of looks, with every built-in look. */
 export { HexCanvas, WATER_CANVASES, putPixels } from './hex-canvas.js';
 export { pageTurn } from './page-turn.js';
+export { drawPlace, ruinOf, silhouetteOf } from './place-sprites.js';
 export { variesByStyle } from './tile-library.js';
 export { paintMap, paintSample } from './tile-paint.js';
 export { paramsOf, usefulParams } from './tile-params.js';

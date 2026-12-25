@@ -9,6 +9,7 @@
 **[在瀏覽器試玩](https://hsinyu-chen.github.io/pixel-hexmap/)**:畫地圖、換風格、做自己的圖塊。
 
 - 27 種地形、13 種風格,每種地形最多八項設定;可以畫一個地區,也可以畫一座村子。
+- 42 種地點的小圖,從燈塔到太空港都有,長相跟著地圖的風格。
 - 自己的圖樣和整套風格都是一份資料,有 47 個現成的小圖可以拿來組。
 - 用種子做出隨機地圖,氣候與生態系可以自己訂。
 - 語言模型(本地的也可以)能照一句話寫出圖樣,或排出整張地圖。
@@ -27,8 +28,8 @@ npm install github:hsinyu-chen/pixel-hexmap
 | 匯入 | 內容 |
 |---|---|
 | `pixel-hexmap` | 所有的名稱、圖樣的讀取與檢查、六角格的位置。很小,只讀寫地圖的地方用這個。 |
-| `pixel-hexmap/draw` | 負責畫圖,包含內建圖樣。 |
-| `pixel-hexmap/prompt` | 請語言模型寫圖樣或排整張地圖用的提示,以及讀取它的回答。 |
+| `pixel-hexmap/draw` | 負責畫圖,包含內建圖樣與地點的小圖。 |
+| `pixel-hexmap/prompt` | 請語言模型寫圖樣或排整張地圖用的提示,以及讀取它的回答;還有每種地點的一句說明。 |
 | `pixel-hexmap/random` | 用種子做出[隨機地圖](#隨機地圖),也很小。 |
 | `pixel-hexmap/testing` | 幫忙測試會畫地圖的頁面,需要 `vitest`。 |
 
@@ -412,6 +413,50 @@ const scene = hexScene({
 ```
 
 <img src="docs/fog.png" width="876" alt="島的一部分在霧裡:有人站著的附近是亮的,走過的地方比較暗。">
+
+## 地點
+
+`drawPlace` 給地圖上的一個地點一張小圖:燈塔、礦場、橋……共 42 種,名稱在 `PLACE_KINDS`,`isPlaceKind` 判斷一個字是不是其中之一。
+
+<img src="docs/places.png" width="936" alt="42 種地點各一張小圖和名稱,其他風格的城鎮各一張,還有一座毀壞的燈塔和一座只有深色輪廓的燈塔。">
+
+城鎮、村莊、房子、客棧、商店、工廠、塔和遺跡長得像那種風格的建築;城堡、宮殿、神殿和礦場在風格有自己的建築時也是。其他種類各有一張,所有風格共用。用自己的風格時,挑一個最接近的內建風格。
+
+一張小圖最寬 32、最高 36 個像素(一格是 24)。它不是地圖的一部分,要自己疊上去。圖站在畫布的下緣,畫布每一邊另外多 `rim` 個像素,留給影子。`ruinOf` 把圖變成燒過的廢墟,`silhouetteOf` 給只聽說過的地方用;兩個都能用在任何一張圖上,`drawSprite` 畫出來的也可以。
+
+<!-- examples/places.ts#places -->
+```ts
+import { drawnCentre, isPlaceKind } from 'pixel-hexmap';
+import { HexCanvas, drawPlace, hexScene, putPixels, ruinOf, silhouetteOf } from 'pixel-hexmap/draw';
+
+const map = { cols: 6, rows: 4, cells: Array<number>(24).fill(0), looks: ['grass'], set: 'eastern' } as const;
+const places = [
+  { kind: 'town', col: 1, row: 1 },
+  { kind: 'mill', col: 4, row: 1, burnt: true },
+  { kind: 'bridge', col: 3, row: 3, onlyHeardOf: true },
+];
+
+const frame = document.createElement('div');
+frame.style.cssText = 'position: relative; image-rendering: pixelated';
+const land = document.createElement('canvas');
+frame.append(land);
+document.body.append(frame);
+await new HexCanvas(land).show(hexScene(map));
+
+for (const { kind, col, row, burnt, onlyHeardOf } of places) {
+  if (!isPlaceKind(kind)) continue;
+  const whole = drawPlace(kind, map.set);
+  const { pixels, rim } = onlyHeardOf ? silhouetteOf(whole) : burnt ? ruinOf(whole) : whole;
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [pixels.width, pixels.height];
+  putPixels(canvas, pixels, 0, 0);
+  const { x, y } = drawnCentre(col, row);   // in cells, of 24 pixels each
+  canvas.style.cssText = `position: absolute; left: ${Math.round(x * 24 - pixels.width / 2)}px; top: ${Math.round((y + 0.4) * 24) - pixels.height + rim}px`;
+  frame.append(canvas);
+}
+```
+
+`pixel-hexmap/prompt` 的 `PLACE_SUBJECTS` 用一句話說明每種地點是什麼,讓語言模型從中挑選。
 
 ## 會動的水
 

@@ -7,7 +7,8 @@ import { LIGHT, SHADOW, summitsOf, type Form, type Pen, type Summit } from './ti
 export const RIM = 2;
 const SHADED: Rgb = [10, 8, 30];
 const OUTLINE_KEPT = 0.38;
-const SHADOW_ALPHA = 56;
+/** How dark the shadow at the foot of a prop is. */
+export const SHADOW_ALPHA = 56;
 /** The light around a glowing shape one and two pixels off it. */
 const GLOW_ALPHAS = [110, 45];
 const MIN_SHADED_SIDE = 4;

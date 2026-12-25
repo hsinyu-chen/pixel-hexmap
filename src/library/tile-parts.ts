@@ -15,9 +15,14 @@ export function mottled(dark: string, light: string): TileLayer[] {
   ];
 }
 
+/** A picture drawn pixel by pixel, its canvas as large as `rows`. */
+export function pixelPicture(palette: Readonly<Record<string, string>>, rows: readonly string[]): Pick<DrawnProp, keyof TilePicture> {
+  return { width: rows[0].length, height: rows.length, shapes: [{ kind: 'pixels', x: 0, y: 0, rows, palette }] };
+}
+
 /** A prop drawn pixel by pixel, its canvas as large as `rows`, spread evenly. */
 export function drawn(name: string, amount: number, palette: Readonly<Record<string, string>>, rows: readonly string[]): DrawnProp {
-  return { name, amount, width: rows[0].length, height: rows.length, grows: false, shapes: [{ kind: 'pixels', x: 0, y: 0, rows, palette }] };
+  return { name, amount, grows: false, ...pixelPicture(palette, rows) };
 }
 
 /** Rolling hills of the colour `color`. */

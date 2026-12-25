@@ -2,6 +2,10 @@
 
 Until 1.0 the format of looks and the functions may change in any minor version; each such change is written here.
 
+## Unreleased
+
+- Small pictures of 42 kinds of place, in every style: `PLACE_KINDS`, `isPlaceKind`, `drawPlace`, `ruinOf` and `silhouetteOf`, and in `pixel-hexmap/prompt` `PLACE_SUBJECTS`, which says what each kind is.
+
 ## 0.1.0
 
 The first version: 27 kinds of terrain in 13 styles, two scales, cities whose houses fill their cells between winding lanes or straight streets, mountains and hills that rise into ranges, roads from narrow ones to a highway of four lanes, walls and wide strips with cut corners where three cells meet, at slanted gates and at the edge of the map, clouds, rain, snow, smoke, birds and lights that float over a terrain, looks and styles of one's own, fog, moving water, random maps, and the prompts by which a language model writes a look or lays out a map.

@@ -3,3 +3,4 @@ export { lookFromAnswer, type PlannedLook } from './look-answer.js';
 export { EDGE_RULE, LOOK_PROMPTS, lookQuestion, type LookWay } from './look-prompts.js';
 export { mapFromAnswer, type PlannedMap } from './map-answer.js';
 export { mapPrompt } from './map-prompts.js';
+export { PLACE_SUBJECTS } from './place-subjects.js';

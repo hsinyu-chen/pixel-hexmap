@@ -1,7 +1,7 @@
 // Draws the pictures of the READMEs and the logo and icon of the demo page, with the built package: `npm run pictures`.
 import { writeFileSync } from 'node:fs';
-import { BUILTIN_TILE_IDS, SHADES, TILE_PARAMS, TILE_PIECES, TILE_SET_IDS, UNSEEN, drawnCentre, halfHeightAt, type BuiltinTileId, type HexMap, type KindTile, type TileKind, type TileSetId } from 'pixel-hexmap';
-import { drawSprite, hexScene, paintMap, recipeOf, rgbOf, type Pixels } from 'pixel-hexmap/draw';
+import { BUILTIN_TILE_IDS, DEFAULT_TILE_SET, PLACE_KINDS, SHADES, TILE_PARAMS, TILE_PIECES, TILE_SET_IDS, UNSEEN, drawnCentre, halfHeightAt, type BuiltinTileId, type HexMap, type KindTile, type PlaceKind, type TileKind, type TileSetId } from 'pixel-hexmap';
+import { drawPlace, drawSprite, hexScene, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
 import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
@@ -104,6 +104,23 @@ function pieces(): void {
   });
 }
 
+/** Every kind of place, a town in the other styles, and one place as a ruin and as somebody knows it who only heard of it. */
+function places(): void {
+  const box = { width: 120, height: 88 };
+  const as = (kind: PlaceKind, lines: readonly string[], set: TileSetId = DEFAULT_TILE_SET, change = (sprite: Sprite) => sprite) => ({ lines, set, sprite: change(drawPlace(kind, set)) });
+  const items = [
+    ...PLACE_KINDS.map(kind => as(kind, [kind])),
+    ...TILE_SET_IDS.filter(set => set !== DEFAULT_TILE_SET).map(set => as('town', ['town', set], set)),
+    as('lighthouse', ['ruined'], DEFAULT_TILE_SET, ruinOf),
+    as('lighthouse', ['heard of'], DEFAULT_TILE_SET, silhouetteOf),
+  ];
+  const ground = (set: TileSetId) => picture({ cols: 5, rows: 4, cells: Array<number>(20).fill(0), looks: ['grass'], set, keepClear: [...Array(20).keys()] });
+  gallery('docs/places.png', items, 7, box, ({ lines }) => lines, (sheet, { set, sprite: { pixels, rim } }, left, top) => {
+    sheet.lay(ground(set), left, top, 1, (x, y) => x < box.width && y < box.height);
+    sheet.lay(pixels, left + box.width / 2 - pixels.width, top + box.height - 4 - (pixels.height - rim) * 2, 2);
+  });
+}
+
 /** Each setting in all its values, on the kind that shows it best. */
 function settings(): void {
   const shown: Record<keyof typeof TILE_PARAMS, KindTile> = {
@@ -194,4 +211,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, settings, pieces, villages, own, climates, fog]) draw();
+for (const draw of [logo, hero, looks, styles, cities, settings, pieces, places, villages, own, climates, fog]) draw();

@@ -96,6 +96,21 @@ describe('the examples', () => {
     expect([scene.shade[0], scene.shade[1], scene.shade[7]]).toEqual([SHADES.old, SHADES.faded, SHADES.now]);
   });
 
+  it('places: stands a picture on the cell of each place, inside the map', async () => {
+    const { frame, map, places } = await import('../examples/places.ts');
+    const [land, ...pictures] = [...frame.querySelectorAll('canvas')];
+    expect([land.width, land.height]).toEqual([(map.cols + 0.5) * 24, (map.rows + 0.5) * 24]);
+    expect(pictures).toHaveLength(places.length);
+    for (const picture of pictures) {
+      const [left, top] = [parseInt(picture.style.left), parseInt(picture.style.top)];
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(left + picture.width).toBeLessThanOrEqual(land.width);
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top + picture.height).toBeLessThanOrEqual(land.height);
+      expect(new Set(shownOn(picture).data).size).toBeGreaterThan(4);
+    }
+  });
+
   it('moving water: lays the frames over the map once they are painted, and paints anew what a click changes', async () => {
     const { canvas, cells, frame, painter, waves } = await import('../examples/moving-water.ts');
     const areLaid = () => expect([frame.children.length, ...waves.map(({ width }) => width > 0)]).toEqual([1 + WATER_CANVASES, ...waves.map(() => true)]);
