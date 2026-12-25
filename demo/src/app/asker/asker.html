@@ -20,9 +20,6 @@
         </select>
         <button type="button" class="plain" (click)="openSettings()">{{ models.all().length > 0 ? words().modelSettings : words().connect }}</button>
       </div>
-      @if (builtIn.isChosen() && !usesBuiltIn()) {
-        <p class="note">{{ words().builtInBlocksOnly }}</p>
-      }
       @if (usesBuiltIn() && !builtIn.isReady()) {
         @if (builtIn.step() === 'downloading') {
           <div class="actions">
@@ -36,28 +33,30 @@
       }
       <div class="actions">
         <button #drawButton type="submit" class="main" [disabled]="!making().canDraw()" [attr.aria-disabled]="asking.isRunning()">{{ words().draw[making().what] }}</button>
-        @if (asking.isRunning()) {
-          <button #stopButton type="button" (click)="asking.stop()">{{ words().stop }}</button>
-          <span class="clock">{{ asking.isThinking() ? words().thinkingFor(asking.seconds()) : words().drawingFor(asking.seconds()) }}</span>
-        }
+        <ng-container [ngTemplateOutlet]="running" />
       </div>
       <ng-content select="[below]" />
     </form>
   } @else {
     <p class="note">{{ words().describeHelp[making().what] }}</p>
-    @if (models.hasBuiltIn()) {
-      <p class="note">{{ making().takesBuiltIn ? words().builtInHelp : words().builtInBlocksOnly }}</p>
+    @if (models.hasBuiltIn() && making().takesBuiltIn) {
+      <p class="note">{{ words().builtInHelp }}</p>
     }
     <div class="actions">
       @if (models.hasBuiltIn() && making().takesBuiltIn) {
         <button type="button" class="main" (click)="models.choose(BUILT_IN)">{{ words().useBuiltIn }}</button>
       }
       <button #connectButton type="button" (click)="openSettings()">{{ words().connect }}</button>
+      <ng-container [ngTemplateOutlet]="running" />
     </div>
   }
-  <div class="told" aria-live="polite" [class.failed]="hasFailed()" [class.visually-hidden]="asking.what() === making().what">
-    @for (line of told(); track $index) {
-      <p>{{ line }}</p>
+  <div class="tellings" aria-live="polite">
+    @for (telling of tellings(); track telling.about) {
+      <div class="told" [class.failed]="telling.hasFailed" [class.visually-hidden]="telling.isSeen">
+        @for (line of telling.lines; track $index) {
+          <p>{{ line }}</p>
+        }
+      </div>
     }
   </div>
   @if (models.isUnread()) {
@@ -102,6 +101,13 @@
     </div>
   }
 </dialog>
+
+<ng-template #running>
+  @if (asking.isRunning()) {
+    <button #stopButton type="button" (click)="asking.stop()">{{ words().stop }}</button>
+    <span class="clock">{{ asking.isThinking() ? words().thinkingFor(asking.seconds()) : words().drawingFor(asking.seconds()) }}</span>
+  }
+</ng-template>
 
 <ng-template #listed let-notes>
   <ul class="notes">

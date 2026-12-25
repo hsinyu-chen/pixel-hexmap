@@ -80,10 +80,7 @@ export class MapState {
   readonly random = signal<RandomSettings>({ ...FIRST_RANDOM, seed: this.freshSeed() });
   private readonly made = computed(() => placedOn(this.blocks(), randomMapOf(this.random()))!.cells);
   /** The map there is is the one of {@link random}, with nothing painted over. */
-  readonly isRandom = computed(() => {
-    const [cells, made] = [this.cells(), this.made()];
-    return made.length === cells.length && made.every((place, cell) => place === cells[cell]);
-  });
+  readonly isRandom = computed(() => this.hasCells(this.made()));
 
   readonly style = computed<TileStyle>(() => styleOf(this.styleId(), this.scale()));
 
@@ -215,6 +212,16 @@ export class MapState {
     this.noteMap(map.style && { style: this.styleId() });
     this.put(placed);
     return true;
+  }
+
+  /** The map there is has every cell as `map` has it. */
+  shows(map: NewMap): boolean {
+    return this.hasCells(placedOn(this.blocks(), map)?.cells ?? []);
+  }
+
+  private hasCells(other: readonly number[]): boolean {
+    const cells = this.cells();
+    return other.length === cells.length && other.every((place, cell) => place === cells[cell]);
   }
 
   /** Shows the random map of the settings there are, with `changed` among them. What is changed on end in one `turn` is one step to undo. */

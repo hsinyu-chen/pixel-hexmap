@@ -1,8 +1,10 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import type { TilePiece } from 'pixel-hexmap';
 import type { LookWay } from 'pixel-hexmap/prompt';
 import { Making } from '../asker/making';
 import type { Block } from '../blocks';
+import { Language } from '../language';
+import { MapState } from '../map-state';
 import type { Answered } from '../models/asking';
 
 /** The block that was added, with what the model says of it; `full` when there was no room left for it. */
@@ -11,6 +13,9 @@ export type MadeBlock = { readonly added: Block; readonly says: string } | 'full
 /** Makes blocks from sentences. */
 @Injectable({ providedIn: 'root' })
 export class BlockMaking extends Making<MadeBlock> {
+  private readonly state = inject(MapState);
+  private readonly language = inject(Language);
+
   readonly what = 'block';
   readonly takesBuiltIn = true;
   readonly way = signal<LookWay>('parts');
@@ -20,7 +25,7 @@ export class BlockMaking extends Making<MadeBlock> {
   private readonly partsOf = new Map<string, readonly TilePiece[]>();
 
   linesOf(made: MadeBlock): readonly string[] {
-    const words = this.words();
+    const words = this.language.words();
     if (made === 'full') return [words.noRoom];
     return [words.made(this.language.nameOf(made.added)), ...(made.says ? [words.modelSays(made.says)] : [])];
   }

@@ -107,16 +107,59 @@ describe('DescribedMap', () => {
     const [cells, style] = [page.state.cells(), page.state.styleId()];
     await answer();
     expect([page.state.cells(), page.state.styleId()]).toEqual([cells, style]);
-    expect(told()).toContain('It was not put in place');
+    expect(told()).toContain('the one on the page is different');
     expect(told()).toContain(ANSWER.plan);
     expect(await violations()).toEqual([]);
     button('Use this map instead')!.focus();
     await press('Use this map instead');
     expect([isShown(), page.state.styleId(), button('Use this map instead')]).toEqual([true, 'oasis', undefined]);
     expect(told()).toContain('Your map is drawn. Undo');
-    expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
+    expect(document.activeElement).toBe(button('Draw the map'));
     page.state.undo();
+    await page.fixture.whenStable();
     expect([page.state.cells(), page.state.styleId()]).toEqual([cells, style]);
+    expect(button('Use this map instead')).toBeDefined();
+  });
+
+  it.each<[string, () => void]>([
+    ['undone', () => page.state.undo()],
+    ['painted over', () => { page.state.take(BUILTIN_TILE_IDS.indexOf('void')); page.state.paint([0], true); }],
+    ['another one', () => page.state.another()],
+  ])('offers the map again where the one on the page is %s, and only there', async (_, act) => {
+    await connected();
+    await type('A river');
+    await draw();
+    await answer();
+    act();
+    await page.fixture.whenStable();
+    expect([told().includes('the one on the page is different'), told().includes(ANSWER.plan)]).toEqual([true, true]);
+    await press('Use this map instead');
+    expect([isShown(), page.state.styleId(), told().includes('Your map is drawn. Undo'), button('Use this map instead')]).toEqual([true, 'oasis', true, undefined]);
+  });
+
+  it('is not given up for a block that is nowhere on the map and removed meanwhile', async () => {
+    await connected();
+    page.state.copy();
+    await type('A river');
+    await draw();
+    page.state.remove();
+    await answer();
+    expect(isShown()).toBe(true);
+  });
+
+  it.each([['the chosen model', ['Mine']], ['every model', ['Mine', 'Other']]])('keeps a map that waits when %s is deleted, and tells of that beside it', async (_, gone) => {
+    await connected();
+    await type('A river');
+    await draw();
+    page.state.another();
+    await answer();
+    for (const id of gone) await page.storage.delete(id);
+    await page.refreshed();
+    expect([...maker().querySelectorAll('.told')].map(({ textContent, classList }) => [textContent.includes(ANSWER.plan), textContent.includes('can no longer be used'), classList.contains('failed')])).toEqual([[true, false, false], [false, true, true]]);
+    expect(await violations()).toEqual([]);
+    await press('Use this map instead');
+    expect(isShown()).toBe(true);
+    expect(maker().contains(document.activeElement)).toBe(true);
   });
 
   it.each<[string, () => void]>([
@@ -215,7 +258,7 @@ describe('DescribedMap', () => {
       expect(blocks().querySelector('.told:not(.visually-hidden)')!.textContent.trim()).toBe('The model is drawing your map.');
       page.asked[0].answer(new Error('no'));
       await vi.waitFor(() => expect(submit(blocks()).getAttribute('aria-disabled')).toBe('false'));
-      expect(blocks().querySelector('.told')!.textContent.trim()).toBe('');
+      expect(blocks().querySelector('.told')).toBeNull();
       await openTab(MAP);
       expect(told()).toContain('The service could not do it.');
     });
@@ -235,6 +278,36 @@ describe('DescribedMap', () => {
       await draw();
       await answer();
       expect([page.asked.length, isShown()]).toEqual([2, true]);
+    });
+
+    it('tells that a block is made beside its own failure, not as one', async () => {
+      await connected();
+      await type('A river');
+      await draw();
+      await answer(new Error('no'));
+      await openTab(PAINT);
+      await fill(blocks(), 'Glass');
+      submit(blocks()).click();
+      await vi.waitFor(() => expect(page.asked.length).toBe(2));
+      await openTab(MAP);
+      const boxes = () => [...maker().querySelectorAll('.told:not(.visually-hidden)')].map(({ textContent, classList }) => [textContent.includes('is making your block'), classList.contains('failed')]);
+      expect(boxes()).toEqual([[false, true], [true, false]]);
+      await press('Stop');
+      expect(boxes()).toEqual([[false, true]]);
+    });
+
+    it('leaves a map that waits where it is while a block is made', async () => {
+      await connected();
+      await type('A river');
+      await draw();
+      page.state.another();
+      await answer();
+      await openTab(PAINT);
+      await fill(blocks(), 'Glass');
+      submit(blocks()).click();
+      await vi.waitFor(() => expect(page.asked.length).toBe(2));
+      await openTab(MAP);
+      expect([told().includes(ANSWER.plan), told().includes('is making your block'), button('Use this map instead') !== undefined]).toEqual([true, true, true]);
     });
 
     it('has one choice of a model with them', async () => {
@@ -262,6 +335,25 @@ describe('DescribedMap', () => {
       isOffered();
       expect([browser.createdFrom, TestBed.inject(SavedModels).chosen(), told()]).toEqual([[], BUILT_IN, '']);
       expect(await violations()).toEqual([]);
+    });
+
+    it('tells of a block it makes, and stops that, where there is no other model', async () => {
+      const browser = await visit('available');
+      TestBed.inject(SavedModels).choose(BUILT_IN);
+      await openTab(PAINT);
+      const block = page.host.querySelector<HTMLElement>('app-block-maker')!;
+      const field = block.querySelector<HTMLInputElement>('input[name=sentence]')!;
+      field.value = 'Glass';
+      field.dispatchEvent(new Event('input'));
+      await page.fixture.whenStable();
+      block.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+      await vi.waitFor(() => expect(browser.asked.length).toBe(1));
+      await openTab(MAP);
+      expect([told(), maker().querySelector('.clock')!.textContent]).toEqual(['The model is making your block.', 'Drawing, 0 s']);
+      expect(await violations()).toEqual([]);
+      button('Stop')!.focus();
+      await press('Stop');
+      expect([told(), button('Stop'), document.activeElement === button('Connect a model')]).toEqual(['', undefined, true]);
     });
 
     it('lets somebody who chose it choose another, and asks nothing before', async () => {

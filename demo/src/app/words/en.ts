@@ -97,8 +97,8 @@ export const EN = {
   drawingFor: (seconds: number) => `Drawing, ${seconds} s`,
   made: (block: string) => `“${block}” is added to your blocks.`,
   mapDrawn: 'Your map is drawn. Undo brings back the one before.',
-  mapWaits: 'Your map is drawn. It was not put in place, because you changed the one here in the meantime.',
-  showWaiting: 'Use this map instead',
+  mapWaits: 'Your map is drawn, but the one on the page is different.',
+  showDrawn: 'Use this map instead',
   modelSays: (look: string) => `The model says: ${look}`,
   noRoom: 'The model made your block, but there was no room left for it.',
   dropped: {

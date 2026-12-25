@@ -71,12 +71,17 @@ form > input::placeholder {
   overflow-wrap: anywhere;
 }
 
-/* It is always there, or what comes into it would not be read out. */
-.told:empty {
-  margin-top: -0.6rem;
+.tellings {
+  display: grid;
+  gap: 0.6rem;
 }
 
-.told:not(:empty) {
+/* It is always there, or what comes into it would not be read out, and takes no place where nothing in it shows. */
+.tellings:not(:has(.told:not(.visually-hidden))) {
+  position: absolute;
+}
+
+.told:not(.visually-hidden) {
   padding: 0.4em 0.6em;
   border-left: 4px solid var(--line);
   background: var(--paper-light);

@@ -121,7 +121,7 @@ export function without({ blocks, cells }: Placed, gone: number): Placed {
   const becomes = standIn(blocks[gone].look);
   return {
     blocks: blocks.filter((_, place) => place !== gone),
-    cells: cells.map(place => (place === gone ? becomes : place > gone ? place - 1 : place)),
+    cells: cells.some(place => place >= gone) ? cells.map(place => (place === gone ? becomes : place > gone ? place - 1 : place)) : cells,
   };
 }
 

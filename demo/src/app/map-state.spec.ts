@@ -230,6 +230,15 @@ describe('MapState', () => {
       expect(cellsOf(one, VINEYARD)).toEqual(fields);
     });
 
+    it('changes no cell where the block is nowhere on the map', () => {
+      const one = onIsland();
+      const cells = one.cells();
+      one.take(placeOf('swamp'));
+      one.copy();
+      one.remove();
+      expect(one.cells()).toBe(cells);
+    });
+
     it('turns the cells of a recipe to grass', () => {
       const one = onIsland();
       const fields = cellsOf(one, VINEYARD);

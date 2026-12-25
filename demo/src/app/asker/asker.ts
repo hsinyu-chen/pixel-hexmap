@@ -7,7 +7,16 @@ import { ModelSettings } from '../models/model-settings';
 import { BUILT_IN, SavedModels } from '../models/saved-models';
 import type { Making } from './making';
 
-/** A sentence to have something made from, by a model that the visitor connects here. What is in it shows below the sentence, `below` under the buttons and `told` beside what is told. */
+/** One thing there is to tell, beside others. */
+interface Telling {
+  readonly about: 'outcome' | 'model' | 'asking';
+  readonly lines: readonly string[];
+  readonly hasFailed?: boolean;
+  /** Shows already in another way, and is only read out. */
+  readonly isSeen?: boolean;
+}
+
+/** A sentence to have something made from, by a model that the visitor connects here. What is in it shows below the sentence, `below` under the buttons and `told` after what is told. */
 @Component({
   selector: 'app-asker',
   imports: [ModelSettings, NgTemplateOutlet],
@@ -43,38 +52,8 @@ export class Asker {
   /** The library's screen shows, and no longer what a visitor is to know before they type a key. */
   protected readonly isInformed = signal(false);
 
-  protected readonly hasFailed = computed(() => {
-    const [outcome, news] = [this.making().outcome(), this.making().news()];
-    return outcome ? typeof outcome === 'object' && 'failure' in outcome : news === 'failed' || news === 'gone' || this.models.isUnread();
-  });
-  /** What there is to tell, in the order it is read. */
-  protected readonly told = computed<readonly string[]>(() => {
-    const what = this.asking.what();
-    if (what) return [this.words().asking[what]];
-    if (this.models.isUnread()) return [...this.toldLast(), this.words().modelsUnread];
-    if (!this.models.isLost()) return this.toldLast();
-    const [words, outcome] = [this.words(), this.making().outcome()];
-    const isTold = outcome !== null && typeof outcome === 'object' && 'failure' in outcome && (outcome.failure.kind === 'gone' || outcome.failure.kind === 'absent');
-    return [...this.toldLast(), ...(isTold ? [] : [words.modelGone]), ...(this.mustChoose() ? [words.chooseToGoOn] : [])];
-  });
-  private readonly toldLast = computed<readonly string[]>(() => {
-    const [words, outcome, news] = [this.words(), this.making().outcome(), this.making().news()];
-    const failures = words.failures(this.document.location.origin);
-    switch (outcome) {
-      case null: break;
-      case 'dropped': return [words.dropped[this.making().what]];
-      case 'none': return [];
-      default:
-        if ('failure' in outcome) return [failures[outcome.failure.kind], ...(outcome.failure.says ? [words.serviceSays(outcome.failure.says)] : [])];
-        return this.making().linesOf(outcome.answer);
-    }
-    switch (news) {
-      case null:
-      case 'gone': return [];
-      case 'failed': return [words.notDownloaded[this.builtIn.downloadFailure()!]];
-      default: return [words[news]];
-    }
-  });
+  /** All there is to tell, in the order it is read. */
+  protected readonly tellings = computed<readonly Telling[]>(() => [this.ofOutcome(), this.ofModel(), this.ofAsking()].filter(({ lines }) => lines.length > 0));
 
   constructor() {
     this.keepFocus();
@@ -92,9 +71,43 @@ export class Asker {
     void this.making().draw();
   }
 
-  /** Puts the focus on the sentence. */
+  private ofOutcome(): Telling {
+    const [words, making] = [this.words(), this.making()];
+    const outcome = making.outcome();
+    if (outcome === null) return { about: 'outcome', lines: [] };
+    if (outcome === 'dropped') return { about: 'outcome', lines: [words.dropped[making.what]] };
+    if ('answer' in outcome) return { about: 'outcome', lines: making.linesOf(outcome.answer) };
+    const { kind, says } = outcome.failure;
+    return { about: 'outcome', lines: [words.failures(this.document.location.origin)[kind], ...(says ? [words.serviceSays(says)] : [])], hasFailed: true };
+  }
+
+  private ofModel(): Telling {
+    const [words, outcome, news] = [this.words(), this.making().outcome(), this.making().news()];
+    const about = 'model';
+    switch (news) {
+      case null: return { about, lines: [] };
+      case 'unread': return { about, lines: [words.modelsUnread], hasFailed: true };
+      case 'failed': return { about, lines: [words.notDownloaded[this.builtIn.downloadFailure()!]], hasFailed: true };
+      case 'gone': {
+        const isTold = outcome !== null && typeof outcome === 'object' && 'failure' in outcome && (outcome.failure.kind === 'gone' || outcome.failure.kind === 'absent');
+        return { about, lines: [...(isTold ? [] : [words.modelGone]), ...(this.mustChoose() ? [words.chooseToGoOn] : [])], hasFailed: !isTold };
+      }
+      default: return { about, lines: [words[news]] };
+    }
+  }
+
+  private ofAsking(): Telling {
+    const what = this.asking.what();
+    return { about: 'asking', lines: what ? [this.words().asking[what]] : [], isSeen: what === this.making().what };
+  }
+
+  /** Puts the focus on what comes next: the button to draw, or what it still needs. */
   focus(): void {
-    this.sentence()?.nativeElement.focus();
+    this.focusFirst(this.drawButton(), this.sentence(), this.connectButton());
+  }
+
+  private focusFirst(...all: readonly (ElementRef<HTMLButtonElement | HTMLInputElement> | undefined)[]): void {
+    all.find(one => one && !one.nativeElement.disabled)?.nativeElement.focus();
   }
 
   /** Hands the focus on from a button that goes, whatever made it go. */
@@ -111,8 +124,7 @@ export class Asker {
       const wasAsking = had === untracked(this.stopButton)?.nativeElement;
       afterNextRender(() => {
         if (had.isConnected && !had.matches(':disabled')) return;
-        const next = [wasAsking ? this.drawButton() : undefined, this.sentence(), this.connectButton()].find(one => one && !one.nativeElement.matches(':disabled'));
-        next?.nativeElement.focus();
+        this.focusFirst(wasAsking ? this.drawButton() : undefined, this.sentence(), this.connectButton());
       }, { injector: this.injector });
     });
   }
@@ -138,6 +150,6 @@ export class Asker {
     void this.models.refresh();
     // The button that opened them, which a browser gives the focus back to, goes with the first model.
     const active = this.document.activeElement;
-    if (!active || active === this.document.body || this.dialog().nativeElement.contains(active)) this.focus();
+    if (!active || active === this.document.body || this.dialog().nativeElement.contains(active)) this.focusFirst(this.sentence());
   }
 }

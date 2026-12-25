@@ -175,6 +175,16 @@ describe('BlockMaker', () => {
     expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
   });
 
+  it('tells in a box of its own that the model is gone, and not in that of the block it made', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    await answer();
+    await storage.delete('Mine');
+    await refreshed();
+    expect([...maker().querySelectorAll('.told')].map(({ textContent, classList }) => [textContent.includes('is added'), classList.contains('failed')])).toEqual([[true, false], [false, true]]);
+  });
+
   it('says why another model is to be chosen, too, after a block of one that was deleted meanwhile', async () => {
     await connected();
     await type('Glass');
@@ -469,7 +479,7 @@ describe('BlockMaker', () => {
       await page.fixture.whenStable();
       expect(told()).toContain('“Glass” is added');
       await choose(BUILT_IN);
-      expect(told()).toBe('The model is there now.');
+      expect([...maker().querySelectorAll('.told')].map(({ textContent }) => textContent)).toEqual([expect.stringContaining('“Glass” is added'), 'The model is there now.']);
       expect(maker().querySelector('.told.failed')).toBeNull();
       await press('Draw it');
       await vi.waitFor(() => expect(browser.asked.length).toBe(1));

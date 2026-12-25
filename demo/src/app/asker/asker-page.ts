@@ -78,7 +78,7 @@ export function askerPage(tab: number, selector: string, usual: object) {
   };
   const maker = () => host().querySelector<HTMLElement>(selector)!;
   const button = (text: string) => [...maker().querySelectorAll('button')].find(({ textContent }) => textContent.trim() === text);
-  const told = () => maker().querySelector('.told')!.textContent.trim();
+  const told = () => maker().querySelector('[aria-live]')!.textContent.trim();
   const press = async (text: string) => {
     button(text)!.click();
     await fixture.whenStable();

@@ -89,3 +89,10 @@ code {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The map stays at the top of a narrow page, and is not to cover what gets the focus below it. */
+@media (max-width: 56rem) {
+  aside :is(button, input, select, textarea, summary):not(dialog *) {
+    scroll-margin-top: calc(44svh + 7.5rem);
+  }
+}
