@@ -3,7 +3,7 @@ import { CLIMATES, LANDS, type ClimateName } from 'pixel-hexmap/random';
 import { Choice } from '../choice/choice';
 import { Language } from '../language';
 import { MapState } from '../map-state';
-import { codeOf, freshSeed, type RandomSettings } from '../random-map';
+import { codeOf, type RandomSettings } from '../random-map';
 import { Slider, type Slide } from '../slider/slider';
 
 const SLIDERS = [
@@ -43,9 +43,10 @@ export class MapMaker {
   }
 
   protected sow(field: HTMLInputElement): void {
-    const seed = field.value.trim() || freshSeed();
-    if (seed !== this.state.random().seed) this.state.makeRandom({ seed });
-    field.value = seed;
+    const seed = field.value.trim();
+    if (!seed) this.state.another();
+    else if (seed !== this.state.random().seed) this.state.makeRandom({ seed });
+    field.value = this.state.random().seed;
   }
 
   /** Makes the map of the seed even where that is the one there is: the page may show another map, or this one painted over. */

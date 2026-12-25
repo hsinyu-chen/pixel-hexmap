@@ -1,3 +1,4 @@
+import { InjectionToken } from '@angular/core';
 import { CLIMATES, DEFAULT_BIOMES, randomMap, type Climate, type ClimateName, type Land } from 'pixel-hexmap/random';
 import type { NewMap } from './map-state';
 
@@ -12,7 +13,8 @@ export interface RandomSettings extends Climate {
   readonly seed: string;
 }
 
-export const FIRST_RANDOM: RandomSettings = { land: 'island', climate: 'temperate', ...CLIMATES.temperate, towns: 3, seed: 'k7f3' };
+/** What the page opens with, beside a seed that is another one each time. */
+export const FIRST_RANDOM: Omit<RandomSettings, 'seed'> = { land: 'continent', climate: 'temperate', ...CLIMATES.temperate, towns: 3 };
 
 /** Without those that look alike. */
 const SEED_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -20,6 +22,9 @@ const SEED_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 export function freshSeed(): string {
   return Array.from({ length: 4 }, () => SEED_LETTERS[Math.floor(Math.random() * SEED_LETTERS.length)]).join('');
 }
+
+/** Gives the seed of every map that nobody typed one for. */
+export const FRESH_SEED = new InjectionToken<() => string>('FRESH_SEED', { factory: () => freshSeed });
 
 /** The random map of `settings`, walked from its first town, or from a cell of land where it has none. */
 export function randomMapOf({ land, temperature, moisture, mountains, towns: most, seed }: RandomSettings): NewMap {

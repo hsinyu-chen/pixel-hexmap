@@ -1,12 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { BUILTIN_TILE_IDS, TILE_SET_IDS } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { BUILTIN_BLOCKS, MOST_ADDED, readLook } from './blocks';
 import { MapState } from './map-state';
+import { FRESH_SEED } from './random-map';
 import { packed, readShared, unpacked, type SharedMap } from './share';
+import { START_MAPS } from './start-maps';
 
 describe('a link', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [{ provide: FRESH_SEED, useValue: () => 'k7f3' }] }));
   const state = () => TestBed.inject(MapState);
   const VINEYARD = BUILTIN_TILE_IDS.length;
 
@@ -55,7 +58,9 @@ describe('a link', () => {
   });
 
   it('is short enough to send', async () => {
-    expect((await packed(state().shared()))!.length).toBeLessThan(1500);
+    const one = state();
+    one.show(START_MAPS.island());
+    expect((await packed(one.shared()))!.length).toBeLessThan(1500);
   });
 
   it.each(['', '%%%', 'abc', 'eJwDAAAAAAE'])('gives nothing for %j', async text => {

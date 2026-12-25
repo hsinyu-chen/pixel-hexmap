@@ -1,16 +1,29 @@
 import { TestBed } from '@angular/core/testing';
 import { BUILTIN_TILE_IDS, UNSEEN, type BuiltinTileId, type TerrainLook, type WrittenRecipe } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { MOST_ADDED, MOST_BLOCKS, type Block } from './blocks';
 import { MapState } from './map-state';
+import { FIRST_RANDOM, FRESH_SEED } from './random-map';
 import { readShared } from './share';
 import { START_MAPS } from './start-maps';
 
 const WHITE = '{"ground": {"base": "#ffffff"}}';
 
 describe('MapState', () => {
+  let drawn: number;
+  beforeEach(() => {
+    drawn = 0;
+    TestBed.configureTestingModule({ providers: [{ provide: FRESH_SEED, useValue: () => `seed${++drawn}` }] });
+  });
+
   const state = () => TestBed.inject(MapState);
+  const onIsland = () => {
+    const one = state();
+    one.show(START_MAPS.island());
+    one.forget();
+    return one;
+  };
   const placeOf = (kind: BuiltinTileId) => BUILTIN_TILE_IDS.indexOf(kind);
   const VINEYARD = BUILTIN_TILE_IDS.length;
   const called = ({ from, number, name }: Block) => name ?? `${from} ${number}`;
@@ -18,13 +31,16 @@ describe('MapState', () => {
   const base = ({ look }: Block) => (look as WrittenRecipe).ground.base;
   const cellsOf = (one: MapState, place: number) => one.cells().flatMap((at, cell) => (at === place ? [cell] : []));
 
-  it('starts with every kind of terrain, the vineyard, and the forest to paint with', () => {
+  it('starts with every kind of terrain, the vineyard, the forest to paint with, and a random map that is no step to undo', () => {
     const one = state();
     expect(one.blocks().slice(0, VINEYARD).map(({ look }) => look)).toEqual(BUILTIN_TILE_IDS.map(kind => ({ kind })));
     expect(added(one)).toEqual(['vineyard 1']);
-    expect(cellsOf(one, VINEYARD).length).toBeGreaterThan(3);
     expect(called(one.block())).toBe('forest 1');
-    expect(one.canUndo()).toBe(false);
+    expect(one.random()).toEqual({ ...FIRST_RANDOM, seed: 'seed1' });
+    expect([one.isRandom(), one.canUndo()]).toEqual([true, false]);
+    const { size, cells } = one;
+    expect(new Set(cells()).size).toBeGreaterThan(5);
+    expect(cells()).toHaveLength(size().cols * size().rows);
   });
 
   it('takes a stroke back at once, and one that changed nothing with the one before it', () => {
@@ -87,6 +103,19 @@ describe('MapState', () => {
       expect(one.cells()).toContain(placeOf('forest'));
       expect(Math.max(...one.cells())).toBeLessThan(BUILTIN_TILE_IDS.length);
       expect(one.scale()).toBe('region');
+    });
+
+    it('knows its own map from one that was painted over and from any other', () => {
+      const one = state();
+      one.paint([0, 1], true);
+      expect(one.isRandom()).toBe(false);
+      one.undo();
+      expect(one.isRandom()).toBe(true);
+      one.show(START_MAPS.village());
+      expect(one.isRandom()).toBe(false);
+      one.undo();
+      one.another();
+      expect(one.isRandom()).toBe(true);
     });
 
     it('leaves its settings out of a link', () => {
@@ -184,7 +213,7 @@ describe('MapState', () => {
 
   describe('that removes a block', () => {
     it('gives the cells of a kind with settings back to that kind, and leaves the others with theirs', () => {
-      const one = state();
+      const one = onIsland();
       one.take(placeOf('swamp'));
       one.copy();
       const swamp2 = one.chosen();
@@ -202,8 +231,9 @@ describe('MapState', () => {
     });
 
     it('turns the cells of a recipe to grass', () => {
-      const one = state();
+      const one = onIsland();
       const fields = cellsOf(one, VINEYARD);
+      expect(fields.length).toBeGreaterThan(3);
       one.take(VINEYARD);
       one.remove();
       expect(new Set(fields.map(cell => one.cells()[cell]))).toEqual(new Set([placeOf('grass')]));
@@ -400,7 +430,7 @@ describe('MapState', () => {
   });
 
   it('hides under the fog what nobody came near, and walks until a block is taken', () => {
-    const one = state();
+    const one = onIsland();
     one.fog.set(true);
     expect(one.tool()).toBe('explore');
     const seen = () => Array.from(one.map().cells).filter(place => place !== UNSEEN).length;

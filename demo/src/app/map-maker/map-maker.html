@@ -17,7 +17,7 @@
   }
 
   <header>
-    <h2>{{ words().inCode }}</h2>
+    <h2>{{ state.isRandom() ? words().mapInCode : words().settingsInCode }}</h2>
     <button type="button" (click)="copyCode()">{{ words().copyCode }}</button>
   </header>
   <p class="note">{{ words().codeLacks }}</p>

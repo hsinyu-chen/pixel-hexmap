@@ -3,12 +3,13 @@ import { CLIMATES, DEFAULT_BIOMES, LANDS, randomMap, type ClimateName } from 'pi
 import { describe, expect, it } from 'vitest';
 import { FIRST_RANDOM, codeOf, freshSeed, randomMapOf, type RandomSettings } from './random-map';
 
+const SOME: RandomSettings = { ...FIRST_RANDOM, seed: 'k7f3' };
 const CLIMATE_NAMES = Object.keys(CLIMATES) as ClimateName[];
-const VARIED: readonly RandomSettings[] = LANDS.flatMap(land => CLIMATE_NAMES.map((climate, i) => ({ ...FIRST_RANDOM, land, climate, ...CLIMATES[climate], towns: i * 2, seed: `${land}${i}` })));
+const VARIED: readonly RandomSettings[] = LANDS.flatMap(land => CLIMATE_NAMES.map((climate, i) => ({ ...SOME, land, climate, ...CLIMATES[climate], towns: i * 2, seed: `${land}${i}` })));
 
 describe('randomMapOf', () => {
   it('can be drawn, and is walked from the first town, or from land where there is none', () => {
-    for (const settings of [...VARIED, { ...FIRST_RANDOM, temperature: 0, moisture: 0, mountains: 0 }, { ...FIRST_RANDOM, temperature: 1, moisture: 1, mountains: 1 }]) {
+    for (const settings of [...VARIED, { ...SOME, temperature: 0, moisture: 0, mountains: 0 }, { ...SOME, temperature: 1, moisture: 1, mountains: 1 }]) {
       const map = randomMapOf(settings);
       expect(() => hexScene(map)).not.toThrow();
       expect(map.walked).toHaveLength(1);
@@ -25,15 +26,15 @@ describe('codeOf', () => {
 
   it.each([
     ...VARIED,
-    { ...FIRST_RANDOM, climate: 'own', temperature: 0.35, seed: `it's \\ 島 "\${1}` } as const,
+    { ...SOME, climate: 'own', temperature: 0.35, seed: `it's \\ 島 "\${1}` } as const,
   ])('makes the map there is: $land, $climate, $seed', settings => {
     const { cols, rows, cells, looks } = randomMapOf(settings);
     expect(run(codeOf(settings))).toEqual({ cols, rows, cells, looks });
   });
 
   it('names the climate, or its numbers where those are of one\'s own', () => {
-    expect(codeOf(FIRST_RANDOM)).toContain('...CLIMATES.temperate,');
-    const own = codeOf({ ...FIRST_RANDOM, climate: 'own' });
+    expect(codeOf(SOME)).toContain('...CLIMATES.temperate,');
+    const own = codeOf({ ...SOME, climate: 'own' });
     expect(own).not.toContain('CLIMATES');
     expect(own).toContain('temperature: 0.55,');
   });

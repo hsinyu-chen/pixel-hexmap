@@ -42,6 +42,8 @@ export function isSameLook(a: BlockLook, b: BlockLook): boolean {
 }
 
 const VINEYARD = readLook(vineyard)!;
+/** The blocks of a page that was just opened, one of them with a look written with the package. */
+export const FIRST_BLOCKS: readonly Block[] = [...BUILTIN_BLOCKS, { from: 'vineyard', number: 1, look: VINEYARD }];
 
 /** `raw` as a name, on one line; undefined where nothing is left of it. */
 export function readName(raw: unknown): string | undefined {

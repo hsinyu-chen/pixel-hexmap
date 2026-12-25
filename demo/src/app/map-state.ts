@@ -5,10 +5,9 @@ import {
 } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { parchment } from '../../../examples/style';
-import { BUILTIN_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, placedOn, readLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
-import { FIRST_RANDOM, freshSeed, randomMapOf, type RandomSettings } from './random-map';
+import { BUILTIN_BLOCKS, FIRST_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, placedOn, readLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
+import { FIRST_RANDOM, FRESH_SEED, randomMapOf, type RandomSettings } from './random-map';
 import type { SharedMap } from './share';
-import { START_MAPS } from './start-maps';
 import { written } from './written';
 
 /** The styles of the page: the built-in ones, and one that is written with the package. */
@@ -41,7 +40,7 @@ export class MapState {
   readonly cells = signal<readonly number[]>([0]);
   readonly styleId = signal<StyleId>('medieval');
   readonly scale = signal<TileScale>('region');
-  readonly blocks = signal<readonly Block[]>(BUILTIN_BLOCKS);
+  readonly blocks = signal<readonly Block[]>(FIRST_BLOCKS);
   /** The place of the block to paint with, whose settings and recipe show. */
   readonly chosen = linkedSignal<readonly Block[], number>({
     source: this.blocks,
@@ -70,8 +69,15 @@ export class MapState {
   private readonly before = signal<readonly Before[]>([]);
   readonly canUndo = computed(() => this.before().length > 0);
 
+  private readonly freshSeed = inject(FRESH_SEED);
   /** What the last random map was made with, and the next one is but for its seed; no link carries it. */
-  readonly random = signal(FIRST_RANDOM);
+  readonly random = signal<RandomSettings>({ ...FIRST_RANDOM, seed: this.freshSeed() });
+  /** The map there is is the one of {@link random}, with nothing painted over. */
+  readonly isRandom = computed(() => {
+    const cells = this.cells();
+    const made = placedOn(this.blocks(), randomMapOf(this.random()))!.cells;
+    return made.length === cells.length && made.every((place, cell) => place === cells[cell]);
+  });
 
   readonly style = computed<TileStyle>(() => styleOf(this.styleId(), this.scale()));
 
@@ -105,7 +111,7 @@ export class MapState {
   });
 
   constructor() {
-    this.show(START_MAPS.island());
+    this.makeRandom({});
     this.forget();
   }
 
@@ -203,7 +209,7 @@ export class MapState {
 
   /** Shows a random map with another seed. */
   another(): void {
-    this.makeRandom({ seed: freshSeed() });
+    this.makeRandom({ seed: this.freshSeed() });
   }
 
   private placed({ cols, rows, cells, looks, scale = 'region', walked = [0] }: NewMap): Before | null {

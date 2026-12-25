@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { MOST_ADDED } from './blocks';
 import { MapState } from './map-state';
+import { FRESH_SEED } from './random-map';
 import { packed } from './share';
 
 describe('App', () => {
@@ -16,12 +17,30 @@ describe('App', () => {
 
   beforeEach(async () => {
     puts = fakeCanvas();
+    await visit();
+  });
+
+  /** Opens the page as somebody does who comes to it. */
+  async function visit(): Promise<void> {
+    let drawn = 0;
+    TestBed.configureTestingModule({ providers: [{ provide: FRESH_SEED, useValue: () => `seed${++drawn}` }] });
     fixture = TestBed.createComponent(App);
     host = fixture.nativeElement as HTMLElement;
     document.body.append(host);
     state = TestBed.inject(MapState);
     await fixture.whenStable();
-  });
+  }
+
+  /** Closes the page and opens it at the link that ends with `map`. */
+  async function visitLink(map: string): Promise<void> {
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    // The event of the new address is not for the page that opens at it.
+    const changed = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }));
+    location.hash = `map=${map}`;
+    await changed;
+    await visit();
+  }
 
   afterEach(() => {
     fixture.destroy();
@@ -45,7 +64,7 @@ describe('App', () => {
     ['中文', '畫地圖'], ['中文', '新地圖'], ['中文', '風格'], ['中文', '配方'],
   ])('has nothing axe finds in %s, with %s open', async (language, tab) => {
     if (language === '中文') await click('nav button', language);
-    await click('.actions button');
+    state.copy();
     if (language === '中文') state.copyAsRecipe();
     await click('[role=tab]', tab);
     await click('.toggle input');
@@ -106,16 +125,50 @@ describe('App', () => {
     expect(told()).toContain('Swamp');
   });
 
-  it('opens on Paint, and moves between the tabs with the arrow keys', async () => {
-    const selected = () => host.querySelector('[role=tab][aria-selected=true]')!.textContent;
+  const selected = () => host.querySelector('[role=tab][aria-selected=true]')!.textContent;
+
+  it('opens on Map, with a random map of the settings and the seed that show there', async () => {
+    expect(selected()).toBe('Map');
+    expect([...host.querySelectorAll<HTMLInputElement>('app-map-maker app-choice input:checked')].map(({ value }) => value)).toEqual(['continent', 'temperate']);
+    expect(host.querySelector<HTMLInputElement>('.make input')!.value).toBe('seed1');
+    expect(host.querySelector('pre')!.textContent).toContain("seed: 'seed1',");
+    expect(host.querySelector('app-map-maker header h2')!.textContent).toBe('This map in code');
+    expect(all<HTMLButtonElement>('.bar button', 'Undo')[0].disabled).toBe(true);
+    await click('.bar button', 'Island');
+    expect(host.querySelector('app-map-maker header h2')!.textContent).toBe('These settings in code');
+  });
+
+  it('opens on Paint with the map of a link, and has the settings of any visit under Map', async () => {
+    state.take(placeOf('void'));
+    state.paint([0, 1, 2], true);
+    const shared = state.shared();
+    await visitLink((await packed(shared))!);
+    await vi.waitFor(() => expect(state.shared()).toEqual(shared));
+    await fixture.whenStable();
+    expect([selected(), state.canUndo()]).toEqual(['Paint', false]);
+    await click('[role=tab]', 'Map');
+    expect(state.random()).toMatchObject({ land: 'continent', climate: 'temperate' });
+  });
+
+  it('opens on Map where the link cannot be read, and says so', async () => {
+    await visitLink('xyz');
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(status()).toContain('could not be read');
+    });
+    expect([selected(), state.isRandom()]).toEqual(['Map', true]);
+  });
+
+  it('moves between the tabs with the arrow keys', async () => {
     expect(all('[role=tab]').map(({ textContent }) => textContent)).toEqual(['Paint', 'Map', 'Style', 'Recipe']);
-    expect(selected()).toBe('Paint');
+    await click('[role=tab]', 'Paint');
     all('[role=tab]', 'Paint')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     await fixture.whenStable();
     expect(selected()).toBe('Recipe');
   });
 
   it('tells what is wrong in the recipe', async () => {
+    await click('[role=tab]', 'Paint');
     await click('.blocks input[value="vineyard 1"]');
     await click('[role=tab]', 'Recipe');
     expect(host.querySelector('h2')!.textContent).toBe('Recipe of “Vineyard”');
@@ -127,6 +180,7 @@ describe('App', () => {
   });
 
   it('says so when the recipe is no JSON, and opens one for a block with a built-in picture', async () => {
+    await click('[role=tab]', 'Paint');
     await click('.actions button', 'Edit its recipe');
     expect(document.activeElement).toBe(all('[role=tab]', 'Recipe')[0]);
     expect(host.querySelector('textarea')).toBeNull();
@@ -142,6 +196,7 @@ describe('App', () => {
   });
 
   it('copies a block, sets the copy apart, names it and removes it', async () => {
+    await click('[role=tab]', 'Paint');
     await click('.blocks input[value="forest 1"]');
     expect(all('.actions button', 'Remove')).toEqual([]);
     await click('.actions button', 'Copy');
@@ -174,6 +229,7 @@ describe('App', () => {
   });
 
   it('hides the copies of what the scale has no use for, but not the chosen one', async () => {
+    await click('[role=tab]', 'Paint');
     state.scale.set('village');
     state.take(placeOf('garden'));
     state.copy();
@@ -210,17 +266,17 @@ describe('App', () => {
 
     it('sets the sliders to the climate, which is one\'s own once they are moved', async () => {
       await click('[role=tab]', 'Map');
-      expect(checked()).toEqual(['island', 'temperate']);
+      expect(checked()).toEqual(['continent', 'temperate']);
       await click('app-choice input[value=alpine]');
       expect(['Warmth', 'Wetness', 'Mountains'].map(label => slider(label).valueAsNumber)).toEqual([0.35, 0.5, 0.85]);
       expect(code()).toContain('...CLIMATES.alpine,');
       await slide('Towns', 7);
-      expect([checked(), state.random().towns]).toEqual([['island', 'alpine'], 7]);
+      expect([checked(), state.random().towns]).toEqual([['continent', 'alpine'], 7]);
       await slide('Wetness', 0.9);
-      expect(checked()).toEqual(['island', 'own']);
+      expect(checked()).toEqual(['continent', 'own']);
       expect(state.random()).toMatchObject({ temperature: 0.35, moisture: 0.9, mountains: 0.85 });
       await click('.bar button', 'Undo');
-      expect([checked(), slider('Wetness').valueAsNumber]).toEqual([['island', 'alpine'], 0.5]);
+      expect([checked(), slider('Wetness').valueAsNumber]).toEqual([['continent', 'alpine'], 0.5]);
     });
 
     it('takes back what one drag did with the keys while the slider has the focus, and each drag for itself', async () => {
@@ -283,8 +339,7 @@ describe('App', () => {
       await type('treasure', enter());
       expect(state.cells()).toEqual(made);
       await type(' ', new Event('change'));
-      expect(seed().value).toMatch(/^\w{4}$/);
-      expect(state.random().seed).toBe(seed().value);
+      expect([seed().value, state.random().seed]).toEqual(['seed2', 'seed2']);
     });
 
     it('copies the code, and says so', async () => {
@@ -300,6 +355,7 @@ describe('App', () => {
   });
 
   it('says that there is no room for more blocks', async () => {
+    await click('[role=tab]', 'Paint');
     // The village needs the vineyard.
     await click('.blocks input[value="vineyard 1"]');
     state.remove();
@@ -313,6 +369,7 @@ describe('App', () => {
   });
 
   it('changes to the other language, but for the names somebody gave', async () => {
+    await click('[role=tab]', 'Paint');
     state.copy();
     state.copy();
     state.rename('Thicket');
