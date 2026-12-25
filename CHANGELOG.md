@@ -2,6 +2,10 @@
 
 Until 1.0 the format of looks and the functions may change in any minor version; each such change is written here.
 
+## 0.4.0
+
+- A setting of a recipe that is there but `undefined` counts as left out; with `density`, `size` or `tone` the look was drawn wrong or not at all.
+
 ## 0.3.0
 
 - A fourteenth style, `ironfaith`: holy war in the far future, in soot and bone, with cathedrals of iron, smelters and wrecks on the ash, and every kind of place in its colours.

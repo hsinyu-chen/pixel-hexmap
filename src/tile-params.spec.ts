@@ -54,6 +54,11 @@ function meanColor({ data }: Pixels): number[] {
   return [0, 1, 2].map(k => data.reduce((sum, value, i) => (i % 4 === k ? sum + value : sum), 0) / (data.length / 4));
 }
 
+it('takes a parameter that is undefined as one that is left out', () => {
+  const recipe = tileIn({ set: 'medieval' }, 'road');
+  expect(paramsOf({ ...recipe, ...Object.fromEntries(Object.keys(TILE_PARAMS).map(key => [key, undefined])) })).toEqual(paramsOf({}));
+});
+
 describe('the density of a terrain', () => {
   it.each(['forest', 'town', 'mountain'] as const)('puts more props on a dense %s than on a normal one, and fewer on a sparse one, the full one too', kind => {
     const [sparse, normal, dense] = TILE_PARAMS.density.map(density => standing({ kind, density }));

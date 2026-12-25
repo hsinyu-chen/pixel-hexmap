@@ -1,5 +1,5 @@
 import { colorOf, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
-import { ABOVE_WORDS, MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, type TileParam, type TileParamValues, type TileRecipe, type TileStrip, type WrittenRecipe } from './tile-recipe.js';
+import { ABOVE_WORDS, MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, changingParams, type TileParam, type TileParamValues, type TileRecipe, type TileStrip, type WrittenRecipe } from './tile-recipe.js';
 import { clamp } from './tile-values.js';
 
 /** The parameters of a recipe or of a look that is changed. */
@@ -9,9 +9,8 @@ type Params = Pick<WrittenRecipe, TileParam>;
 const TILE_DEFAULTS: Omit<TileParamValues, 'markings'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal', above: 'none' };
 
 /** What `recipe` is drawn with, each parameter it leaves out as well. */
-export function paramsOf(recipe: Params): TileParamValues {
-  const { above = TILE_DEFAULTS.above } = recipe;
-  return { ...TILE_DEFAULTS, markings: recipe.edge === 'straight' ? 'drawn' : 'none', ...recipe, above: typeof above === 'string' ? above : ABOVE_WORDS[above.kind] };
+export function paramsOf({ above = TILE_DEFAULTS.above, ...params }: Params): TileParamValues {
+  return { ...TILE_DEFAULTS, markings: params.edge === 'straight' ? 'drawn' : 'none', ...changingParams(params), above: typeof above === 'string' ? above : ABOVE_WORDS[above.kind] };
 }
 
 /** How many times as many props stand on the terrain. */
