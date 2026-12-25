@@ -371,6 +371,14 @@ npm run lint
 npm run pictures
 ```
 
+範例網頁在 [`demo/`](demo),是獨立的 Angular 專案,直接編譯套件的原始碼。在那裡執行 `npm run build` 會在 `demo/dist/demo/browser` 產生靜態檔案,放在任何路徑下都能用。
+
+```sh
+cd demo
+npm install
+npm start
+```
+
 `npm run pictures` 重畫這一頁的圖。這一頁的程式碼取自 [`examples/`](examples),測試會執行它們。這些指令稿需要 Node 22.18 以上。
 
 ## 授權

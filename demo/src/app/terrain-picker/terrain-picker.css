@@ -1,0 +1,78 @@
+:host {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.brushes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.3rem, 1fr));
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.card {
+  display: block;
+  border: 2px solid transparent;
+  background: var(--paper-light);
+  cursor: pointer;
+}
+
+.name {
+  display: block;
+  padding: 0.15em 0 0.3em;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+label:hover .card {
+  border-color: var(--line);
+}
+
+input:checked + .card {
+  border-color: var(--ink);
+  outline: 2px solid var(--ink);
+}
+
+input:checked + .card .name {
+  background: var(--ink);
+  color: var(--paper-light);
+}
+
+input:focus-visible + .card {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.settings {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.set {
+  display: grid;
+  grid-template-columns: 5rem auto;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.set span {
+  color: var(--faint-ink);
+}
+
+.note {
+  margin: 0;
+}

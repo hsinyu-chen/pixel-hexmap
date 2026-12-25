@@ -1,0 +1,42 @@
+<fieldset class="brushes">
+  <legend class="visually-hidden">Terrain to paint</legend>
+  @for (brush of brushes(); track brush.id) {
+    <label [class.own]="brush.id === 'own'">
+      <input type="radio" class="visually-hidden" name="brush" [value]="brush.id" [checked]="brush.id === state.brush()" (change)="state.take(brush.id)">
+      <span class="card">
+        <app-tile-sample [recipe]="brush.recipe" />
+        <span class="name">{{ nameOf(brush.id) }}</span>
+      </span>
+    </label>
+  }
+</fieldset>
+
+<section class="settings">
+  @if (chosen(); as terrain) {
+    <header>
+      <h2>Every {{ terrain.kind }} on the map</h2>
+      @if (terrain.isChanged) {
+        <button type="button" class="plain" (click)="state.reset(terrain.kind)">Reset</button>
+      }
+    </header>
+    @for (setting of terrain.settings; track setting.key) {
+      <app-choice [label]="setting.key" [options]="setting.options" [value]="setting.value" (valueChange)="set(setting.key, $event)" />
+    }
+    @if (terrain.varies) {
+      <label class="set">
+        <span>style</span>
+        <select #chosenSet (change)="set('set', chosenSet.value)">
+          <option value="" [selected]="terrain.set === ''">as the map</option>
+          @for (style of styles; track style) {
+            <option [value]="style" [selected]="style === terrain.set">{{ style }}</option>
+          }
+        </select>
+      </label>
+    }
+    <button type="button" (click)="copyToOwn()">Change its recipe as your look</button>
+  } @else {
+    <h2>Your look</h2>
+    <p class="note">It is a recipe that you write.</p>
+    <button type="button" (click)="editOwn.emit()">Edit its recipe</button>
+  }
+</section>

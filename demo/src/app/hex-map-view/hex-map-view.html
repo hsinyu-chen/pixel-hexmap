@@ -1,0 +1,11 @@
+<div class="hexmap" [style.zoom]="zoom()">
+  <canvas #canvas></canvas>
+  @if (movingBox(); as box) {
+    @for (frame of frames; track frame) {
+      <canvas #wave class="wave" [class]="flows() ? 'wave-' + frame : ''" [style.left.px]="box.left" [style.top.px]="box.top"></canvas>
+    }
+  }
+</div>
+@if (failure()) {
+  <p>This browser could not paint the map.</p>
+}

@@ -10,7 +10,7 @@ const LETTERS: Readonly<Record<string, string>> = {
   m: '..... ..... ##.#. #.#.# #.#.# #.#.# #.#.#', n: '..... ..... ####. #...# #...# #...# #...#', o: '..... ..... .###. #...# #...# #...# .###.', p: '..... ####. #...# #...# ####. #.... #....',
   q: '..... .#### #...# #...# .#### ....# ....#', r: '..... ..... #.##. ##..# #.... #.... #....', s: '..... ..... .#### #.... .###. ....# ####.', t: '.#... .#... ####. .#... .#... .#... ..##.',
   u: '..... ..... #...# #...# #...# #...# .####', v: '..... ..... #...# #...# #...# .#.#. ..#..', w: '..... ..... #.#.# #.#.# #.#.# #.#.# .#.#.', x: '..... ..... #...# .#.#. ..#.. .#.#. #...#',
-  y: '..... #...# #...# #...# .#### ....# .###.', z: '..... ..... ##### ...#. ..#.. .#... #####',
+  y: '..... #...# #...# #...# .#### ....# .###.', z: '..... ..... ##### ...#. ..#.. .#... #####', '-': '..... ..... ..... ..... .###. ..... .....',
 };
 /** The letters that reach a pixel below the line. */
 const LOWERED = 'gjpqy';
@@ -18,6 +18,17 @@ const LOWERED = 'gjpqy';
 const ADVANCE = 6;
 
 export const LETTER_HEIGHT = 8;
+
+/** The dots of `text` in small letters, from its top left corner. */
+export function labelDots(text: string): (readonly [x: number, y: number])[] {
+  return [...text].flatMap((letter, i) => (LETTERS[letter] ?? '').split(' ').flatMap((row, y) => (
+    [...row].flatMap((dot, x): [number, number][] => (dot === '#' ? [[i * ADVANCE + x, LOWERED.includes(letter) ? y + 1 : y]] : []))
+  )));
+}
+
+export function labelWidth(text: string): number {
+  return text.length * ADVANCE - 1;
+}
 
 type Color = readonly [r: number, g: number, b: number];
 
@@ -27,10 +38,10 @@ export class Sheet {
   readonly height: number;
   private readonly png: PNG;
 
-  constructor(width: number, height: number, background: Color = [20, 22, 28]) {
+  constructor(width: number, height: number, background: Color | null = [20, 22, 28]) {
     [this.width, this.height] = [width, height];
     this.png = new PNG({ width, height });
-    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) this.dot(x, y, background);
+    if (background) for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) this.dot(x, y, background);
   }
 
   /** Lays `pixels` with their top left corner at `left`, `top`, each `scale` pixels large, only where `within` says so. */
@@ -45,10 +56,8 @@ export class Sheet {
 
   /** Writes `text`, in small letters, around `middle`. */
   label(text: string, middle: number, top: number, scale = 2, color: Color = [214, 218, 226]): void {
-    const left = Math.round(middle - (text.length * ADVANCE - 1) * scale / 2);
-    [...text].forEach((letter, i) => (LETTERS[letter] ?? '').split(' ').forEach((row, y) => [...row].forEach((dot, x) => {
-      if (dot === '#') this.block(left + (i * ADVANCE + x) * scale, top + (LOWERED.includes(letter) ? y + 1 : y) * scale, scale, color);
-    })));
+    const left = Math.round(middle - labelWidth(text) * scale / 2);
+    for (const [x, y] of labelDots(text)) this.block(left + x * scale, top + y * scale, scale, color);
   }
 
   save(file: string): void {

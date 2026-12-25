@@ -43,3 +43,5 @@ export const scene = drawnOnPaper(lettered([
   '~~~~~bbbbbbb~~~~',
   '~~~~~~~~~~~~~~~~',
 ]));
+
+export { parchment };

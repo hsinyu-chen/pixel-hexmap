@@ -371,6 +371,14 @@ npm run lint
 npm run pictures
 ```
 
+The demo page is in [`demo/`](demo), an Angular project of its own that compiles the sources of the package. `npm run build` there makes static files in `demo/dist/demo/browser`, which work under any path.
+
+```sh
+cd demo
+npm install
+npm start
+```
+
 `npm run pictures` draws the pictures of this page anew. The code on this page is taken from [`examples/`](examples), which the tests run. The scripts need Node 22.18 or later.
 
 ## Licence

@@ -1,10 +1,11 @@
-// Draws the pictures of the READMEs into docs/, with the built package: `npm run pictures`.
-import { BUILTIN_TILE_IDS, SHADES, TILE_PARAMS, TILE_PIECES, TILE_SET_IDS, UNSEEN, drawnCentre, type BuiltinTileId, type HexMap, type KindTile, type TileKind, type TileSetId } from 'pixel-hexmap';
+// Draws the pictures of the READMEs and the logo and icon of the demo page, with the built package: `npm run pictures`.
+import { writeFileSync } from 'node:fs';
+import { BUILTIN_TILE_IDS, SHADES, TILE_PARAMS, TILE_PIECES, TILE_SET_IDS, UNSEEN, drawnCentre, halfHeightAt, type BuiltinTileId, type HexMap, type KindTile, type TileKind, type TileSetId } from 'pixel-hexmap';
 import { drawSprite, hexScene, paintMap, recipeOf, rgbOf } from 'pixel-hexmap/draw';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
 import { scene as paperScene } from '../examples/style.ts';
-import { LETTER_HEIGHT, Sheet } from './sheet.ts';
+import { LETTER_HEIGHT, Sheet, labelDots, labelWidth } from './sheet.ts';
 
 const picture = (map: HexMap) => paintMap(hexScene(map));
 
@@ -132,4 +133,26 @@ function fog(): void {
   sheet.save('docs/fog.png');
 }
 
-for (const draw of [hero, looks, styles, settings, pieces, villages, own, fog]) draw();
+/** The name of the package in pixels, and a hexagon of it. */
+function logo(): void {
+  const name = 'pixel-hexmap';
+  const dots = labelDots(name).map(([x, y]) => `M${x} ${y}h1v1h-1z`).join('');
+  const path = 'demo/public/logo.svg';
+  writeFileSync(path, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${labelWidth(name)} ${LETTER_HEIGHT}" shape-rendering="crispEdges"><path fill="#f4ecdb" d="${dots}"/></svg>\n`);
+  console.log(path);
+
+  const map = lettered(['f^^~~', 'ff^~~', '.ff~~', '..fb~', '...b~']);
+  const middle = drawnCentre(2, 2);
+  const [side, scale] = [24, 2.6];
+  const pixels = picture(map);
+  const [width, height] = [Math.ceil(side * scale), Math.ceil(halfHeightAt(0) * 2 * side * scale)];
+  const icon = new Sheet(width, height, null);
+  const [left, top] = [Math.round(width / 2 - middle.x * side), Math.round(height / 2 - middle.y * side)];
+  icon.lay(pixels, left, top, 1, (x, y) => {
+    const [dx, dy] = [(x + 0.5) / side - middle.x, (y + 0.5) / side - middle.y];
+    return Math.abs(dy / scale) <= halfHeightAt(dx / scale);
+  });
+  icon.save('demo/public/favicon.png');
+}
+
+for (const draw of [logo, hero, looks, styles, settings, pieces, villages, own, fog]) draw();

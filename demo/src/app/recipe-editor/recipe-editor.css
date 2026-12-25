@@ -1,0 +1,79 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.sample {
+  width: max-content;
+  max-width: 100%;
+  height: 9rem;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+}
+
+.sample.stale {
+  opacity: 0.55;
+}
+
+label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+textarea {
+  width: 100%;
+  padding: 0.75em;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: #1d252d;
+  color: #e9e2d0;
+  font: 0.75rem/1.5 ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  tab-size: 2;
+  resize: vertical;
+}
+
+.problems {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  list-style: none;
+}
+
+.problems li {
+  padding: 0.4em 0.6em;
+  border-left: 4px solid var(--accent);
+  background: #f3d9cc;
+}
+
+.problems .at {
+  font-weight: 700;
+}
+
+.fine {
+  margin: 0;
+  color: #3f5a2c;
+  font-size: 0.8125rem;
+}
+
+.note {
+  margin: 0.4rem 0 0;
+}
+
+summary {
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.pieces {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.9;
+}
+
+.pieces code {
+  padding: 0.15em 0.35em;
+  background: var(--paper-light);
+}

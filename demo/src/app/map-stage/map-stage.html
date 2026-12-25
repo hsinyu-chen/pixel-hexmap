@@ -1,0 +1,21 @@
+<div #box class="scroll">
+  <div #surface class="surface" role="application" tabindex="0" aria-label="Map" aria-describedby="map-keys"
+    [class.exploring]="state.tool() === 'explore'" [style.width.px]="span().width * side() * zoom()" [style.height.px]="span().height * side() * zoom()"
+    (pointerdown)="press($event)" (pointermove)="move($event)" (pointerup)="release()" (pointercancel)="release()" (lostpointercapture)="release()" (pointerleave)="leave()"
+    (click)="tap($event)" (keydown)="key($event)" (focus)="focus($event)">
+    <app-hex-map-view [map]="state.map()" [waterMoves]="state.waterFlows()" [zoom]="zoom()" />
+    <svg class="marks" aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="viewBox()">
+      @if (walker(); as at) {
+        <g class="walker" [attr.transform]="'translate(' + at.x + ' ' + at.y + ')'">
+          <path d="M0 .3 C-.32 -.08 -.3 -.5 0 -.5 S.32 -.08 0 .3Z" />
+          <circle cx="0" cy="-.2" r=".1" />
+        </g>
+      }
+      @if (mark(); as at) {
+        <polygon class="mark" [attr.points]="corners" [attr.transform]="'translate(' + at.x + ' ' + at.y + ')'" />
+      }
+    </svg>
+  </div>
+</div>
+<p id="map-keys" class="visually-hidden">The arrow keys go from cell to cell, Enter does this there: {{ task() }}.</p>
+<p class="told" aria-live="polite">{{ told() }}</p>

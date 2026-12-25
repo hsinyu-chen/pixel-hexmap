@@ -1,0 +1,28 @@
+<div class="sample" [class.stale]="!isShown()"><app-hex-map-view [map]="sample()" [zoom]="1.5" /></div>
+
+<label for="recipe">Recipe, as JSON</label>
+<textarea #text id="recipe" rows="24" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="recipe-problems"
+  [value]="state.ownText()" [attr.aria-invalid]="problems().length > 0" (input)="state.ownText.set(text.value)"></textarea>
+
+<div id="recipe-problems" aria-live="polite">
+  @if (problems().length > 0) {
+    <ul class="problems">
+      @for (problem of problems(); track $index) {
+        <li>
+          @if (problem.at) {<code class="at">{{ problem.at }}</code>&ngsp;}
+          @for (words of problem.words; track $index) {@if (words.isCode) {<code>{{ words.text }}</code>} @else {{{ words.text }}}}
+        </li>
+      }
+    </ul>
+    @if (!isShown()) {
+      <p class="note">The map keeps the last look that could be read.</p>
+    }
+  } @else {
+    <p class="fine">Reads without problems.</p>
+  }
+</div>
+
+<details>
+  <summary>The {{ pieces.length }} pictures a <code>part</code> can name</summary>
+  <p class="pieces">@for (piece of pieces; track piece) {<code>{{ piece }}</code> }</p>
+</details>

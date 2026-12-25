@@ -1,0 +1,52 @@
+<header class="top">
+  <h1><img src="logo.svg" alt="pixel-hexmap" width="284" height="32"></h1>
+  <p>Hexagon maps in pixel art, drawn from plain data. Paint on this one.</p>
+  <nav aria-label="Map">
+    <button type="button" (click)="save()">Save PNG</button>
+    <button type="button" class="main" (click)="share()">Copy link</button>
+  </nav>
+</header>
+
+<main>
+  <app-map-stage />
+
+  <div class="bar" role="group" aria-label="View">
+    <label class="toggle"><input type="checkbox" [checked]="state.fog()" (change)="state.fog.set(!state.fog())"> Fog</label>
+    <label class="toggle">
+      <input type="checkbox" [disabled]="state.lessMotion" [checked]="state.waterMoves() && !state.lessMotion" (change)="state.waterMoves.set(!state.waterMoves())">
+      Moving water{{ state.lessMotion ? ' (your system asks for less motion)' : '' }}
+    </label>
+    <label class="toggle"><input type="checkbox" [checked]="state.gridLines()" (change)="state.gridLines.set(!state.gridLines())"> Grid lines</label>
+    @if (state.fog()) {
+      <app-choice label="Click to" [options]="tools" [names]="toolNames" [(value)]="state.tool" />
+    }
+    <span class="group" role="group" aria-label="Start with another map">
+      @for (map of startMaps; track map.id) {
+        <button type="button" (click)="state.start(map.id)">{{ map.label }}</button>
+      }
+    </span>
+    <span class="group end">
+      <button type="button" [disabled]="!state.canUndo()" (click)="state.undo()">Undo</button>
+      <button type="button" class="icon" aria-label="Smaller" (click)="zoomBy(-1)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg></button>
+      <button type="button" class="icon" aria-label="Larger" (click)="zoomBy(1)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10" /></svg></button>
+    </span>
+  </div>
+</main>
+
+<aside aria-label="Looks">
+  <div class="tabs" role="tablist" aria-label="Looks">
+    @for (one of tabs; track one.id) {
+      <button #tabButton type="button" role="tab" [id]="'tab-' + one.id" aria-controls="panel" [attr.aria-selected]="one.id === tab()"
+        [tabIndex]="one.id === tab() ? 0 : -1" (click)="tab.set(one.id)" (keydown.arrowRight)="moveTab($event, 1)" (keydown.arrowLeft)="moveTab($event, -1)">{{ one.label }}</button>
+    }
+  </div>
+  <div id="panel" class="panel" role="tabpanel" tabindex="0" [attr.aria-labelledby]="'tab-' + tab()">
+    @switch (tab()) {
+      @case ('style') { <app-style-picker /> }
+      @case ('paint') { <app-terrain-picker (editOwn)="tab.set('own')" /> }
+      @case ('own') { <app-recipe-editor /> }
+    }
+  </div>
+</aside>
+
+<p class="told" role="status">{{ told() }}</p>
