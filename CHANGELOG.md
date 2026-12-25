@@ -2,7 +2,7 @@
 
 Until 1.0 the format of looks and the functions may change in any minor version; each such change is written here.
 
-## Unreleased
+## 0.3.0
 
 - A fourteenth style, `ironfaith`: holy war in the far future, in soot and bone, with cathedrals of iron, smelters and wrecks on the ash, and every kind of place in its colours.
 - `spire`, a fifth `form` for the `buildings` of a look: high as a `tower`, but slender and dark at the foot, most of them running to a point.
