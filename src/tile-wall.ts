@@ -1,11 +1,11 @@
-import { CELL_REACH, SIDES, drawnCentre, halfHeightAt } from './hex-layout.js';
+import { CELL_REACH, HALF_HEIGHT, SIDES, centreOfCell, drawnCentre } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
+import { farthest, type Reach } from './tile-box.js';
 import { TOWER_FOOT, alongEdge, outsideOf, type Band } from './tile-bands.js';
 import type { Land, Standing } from './tile-land.js';
 import type { TileLook, WallLook } from './tile-look.js';
 import { emptyPixels, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE } from './tile-recipe.js';
-import type { Reach } from './tile-relief.js';
 import { pictureSize } from './tile-scene.js';
 
 /** How many rows of the ground a piece of a wall stands on: everything on those rows is in front of all the pieces north of it, and behind those south of it. */
@@ -17,8 +17,6 @@ const TOOTH = 0.58;
 const COURSE = 3;
 const STONE = 6;
 const LINE_HEIGHT = 3;
-/** How far a hexagon reaches north and south of its centre, in cells. */
-const HALF_HEIGHT = halfHeightAt(0);
 
 /** A part of a wall as it is drawn on the map: its upper left pixel, and the row its foot is on, in cells. */
 export interface WallPiece {
@@ -35,7 +33,7 @@ const LEAST_REACH = { aside: 0.5, down: CELL_REACH.south - drawnCentre(0, 0).y }
 
 /** How far the walls of `looks` are drawn past {@link CELL_REACH} of the cell they are in, in cells. */
 export function wallReach(looks: readonly TileLook[]): Reach {
-  const reaches = looks.flatMap(({ band }): Reach[] => {
+  return farthest(looks.flatMap(({ band }): Reach[] => {
     if (!band?.wall) return [];
     const { rises, tower } = band.wall;
     // An outline on either side, and one more pixel for what is rounded.
@@ -43,12 +41,7 @@ export function wallReach(looks: readonly TileLook[]): Reach {
     if (!tower) return [wall];
     const below = FARTHEST_TOWER - LEAST_REACH.down + band.half + TOWER_FOOT;
     return [wall, { side: FARTHEST_TOWER - LEAST_REACH.aside + tower.width / 2, up: tower.height + FARTHEST_TOWER - LEAST_REACH.down - band.half - TOWER_FOOT, down: below }];
-  });
-  return {
-    side: Math.max(0, ...reaches.map(({ side }) => side)),
-    up: Math.max(0, ...reaches.map(({ up }) => up)),
-    down: Math.max(0, ...reaches.map(({ down }) => down)),
-  };
+  }));
 }
 
 /** The upper left pixel of a prop drawn where it stands. */
@@ -147,7 +140,7 @@ export class Mason {
   private boundsOf(cell: number): { readonly west: number; readonly east: number; readonly north: number; readonly south: number } {
     const { land, rises, land: { scene: { side, cols, rows, terrain } } } = this;
     const [col, row] = [cell % cols, Math.floor(cell / cols)];
-    const { x, y } = drawnCentre(col, row);
+    const { x, y } = centreOfCell(land.scene, cell);
     // The gaps between the hexagons and the edge of the map count to the cells there.
     const isAtEdge = col === 0 || row === 0 || col === cols - 1 || row === rows - 1;
     const [west, east] = isAtEdge ? [col + CELL_REACH.west, col + CELL_REACH.east] : [x - 0.5, x + 0.5];

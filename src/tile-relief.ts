@@ -1,5 +1,6 @@
-import { SIDES, drawnCellAt, drawnCentre, halfHeightAt, hexDistance, pastSide, sheetSpan, type SheetPoint } from './hex-layout.js';
+import { besides, centreOfCell, drawnCellAt, drawnCentre, halfHeightAt, hexDistance, sheetSpan, type SheetPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
+import { cellsIn, farthest, type Box, type Reach } from './tile-box.js';
 import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { TILE_SIDE } from './tile-recipe.js';
@@ -45,23 +46,8 @@ export interface Grown {
   readonly form: Form;
 }
 
-/** A part of the picture in cells. */
-export interface CellBox {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-}
-
-/** How far things are drawn from what they stand on at most, to either side, up and down, in cells. */
-export interface Reach {
-  readonly side: number;
-  readonly up: number;
-  readonly down: number;
-}
-
 /** The part of the picture `grown` is drawn in at `side` pixels a cell. */
-export function boxOf({ prop, x, foot, height, form }: Grown, side: number): CellBox {
+export function boxOf({ prop, x, foot, height, form }: Grown, side: number): Box {
   const scale = height / prop.height;
   const box = { left: x, right: x, top: foot, bottom: foot };
   const cover = (middle: number, half: number, aside: number, above: number, below: number) => {
@@ -111,16 +97,12 @@ export class Relief {
   private constructor(private readonly scene: TileScene) {
     const props = scene.looks.flatMap(({ growing }) => growing);
     const largest = props.flatMap(prop => FORM_KINDS.map(kind => boxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt: bluntness(1) } }, scene.side)));
-    this.reach = {
-      side: Math.max(...largest.map(({ left, right }) => Math.max(-left, right))),
-      up: Math.max(...largest.map(({ top }) => -top)),
-      down: Math.max(...largest.map(({ bottom }) => bottom)),
-    };
+    this.reach = farthest(largest.map(({ left, top, right, bottom }) => ({ side: Math.max(-left, right), up: -top, down: bottom })));
     const count = scene.cols * scene.rows;
     this.distances = new Float64Array(count).fill(NaN);
     this.deepest = new Float64Array(count).fill(NaN);
     this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / TILE_SIDE + 0.1;
-    this.marks = [...scene.marked].map(cell => this.centreOf(cell));
+    this.marks = [...scene.marked].map(cell => centreOfCell(scene, cell));
     const span = sheetSpan(scene);
     this.high = new Scatter({ step: 7, salts: SALT.high, room: { x: 0.39, y: 0.44 }, highest: () => 1 }, span, props, spot => this.highAt(spot));
     this.low = new Scatter({ step: 6, salts: SALT.low, room: { x: 0.525, y: 0.54 }, highest: ({ low }) => low.least + LOW_HEIGHT.chance + LOW_HEIGHT.inside }, span, props, spot => this.lowAt(spot));
@@ -139,13 +121,13 @@ export class Relief {
   }
 
   private allOn(cell: number): readonly Grown[] {
-    const spread = [...this.largeOn(cell), ...this.low.standingAround(this.centreOf(cell))];
+    const spread = [...this.largeOn(cell), ...this.low.standingAround(centreOfCell(this.scene, cell))];
     return spread.length === 0 && this.isAlone(cell) ? this.underMarkerOf(cell) : spread;
   }
 
   private underMarkerOf(cell: number): readonly Grown[] {
     const { terrain, looks } = this.scene;
-    const { x, y } = this.centreOf(cell);
+    const { x, y } = centreOfCell(this.scene, cell);
     return UNDER_MARKER.map((off, i) => {
       const prop = chosen(looks[terrain[cell]].growing, hash(cell, i, SALT.low.prop));
       return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: FORM_KINDS[i], seed: seedOf(cell, i, SALT.low.seed), blunt: 1 } };
@@ -154,15 +136,12 @@ export class Relief {
 
   /** Whether no cell beside `cell` is of its land. */
   private isAlone(cell: number): boolean {
-    const { cols, rows, land } = this.scene;
-    return SIDES.every((_, side) => {
-      const [col, row] = pastSide(cell % cols, Math.floor(cell / cols), side);
-      return col < 0 || row < 0 || col >= cols || row >= rows || land[row * cols + col] !== land[cell];
-    });
+    const { scene, scene: { land } } = this;
+    return besides(scene, cell).every(at => land[at] !== land[cell]);
   }
 
   private largeOn(cell: number): readonly Grown[] {
-    return this.large[cell] ??= this.grows(cell) ? this.high.standingAround(this.centreOf(cell)) : [];
+    return this.large[cell] ??= this.grows(cell) ? this.high.standingAround(centreOfCell(this.scene, cell)) : [];
   }
 
   /** Whether `cell` is seen as a terrain with growing props. */
@@ -263,7 +242,7 @@ export class Relief {
 
   private distanceOf(cell: number): number {
     if (Number.isNaN(this.distances[cell])) {
-      const { x, y } = this.centreOf(cell);
+      const { x, y } = centreOfCell(this.scene, cell);
       this.distances[cell] = this.distanceAt(this.scene.land[cell], x, y, MOST_DEEP + HALF_CELL);
     }
     return this.distances[cell];
@@ -291,23 +270,16 @@ export class Relief {
   /** The depth of the deepest cell of the land of `cell` within {@link MOST_DEEP} cells of it. */
   private deepestAround(cell: number): number {
     if (Number.isNaN(this.deepest[cell])) {
-      const { cols, rows, land } = this.scene;
-      const [c, r] = [cell % cols, Math.floor(cell / cols)];
+      const { scene, scene: { cols, land } } = this;
+      const [col, row] = [cell % cols, Math.floor(cell / cols)];
       let most = 0;
-      for (let row = Math.max(0, r - MOST_DEEP); row <= Math.min(rows - 1, r + MOST_DEEP) && most < MOST_DEEP; row++) {
-        for (let col = Math.max(0, c - MOST_DEEP); col <= Math.min(cols - 1, c + MOST_DEEP); col++) {
-          const at = row * cols + col;
-          if (land[at] === land[cell] && (row - r) ** 2 + (col - c) ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, this.depthOf(at));
-        }
+      for (const at of cellsIn(scene, { west: col - MOST_DEEP, north: row - MOST_DEEP, east: col + MOST_DEEP, south: row + MOST_DEEP })) {
+        if (most >= MOST_DEEP) break;
+        if (land[at] === land[cell] && (Math.floor(at / cols) - row) ** 2 + (at % cols - col) ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, this.depthOf(at));
       }
       this.deepest[cell] = most;
     }
     return this.deepest[cell];
-  }
-
-  private centreOf(cell: number): SheetPoint {
-    const { cols } = this.scene;
-    return drawnCentre(cell % cols, Math.floor(cell / cols));
   }
 }
 

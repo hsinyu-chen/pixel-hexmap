@@ -1,4 +1,4 @@
-import { SIDES, drawnCentre, halfHeightAt, pastSide } from './hex-layout.js';
+import { HALF_HEIGHT, SIDES, drawnCentre, pastSide } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { BandLook, GateLie } from './tile-look.js';
 import { MIN_STRIP, TILE_SIDE } from './tile-recipe.js';
@@ -69,8 +69,6 @@ export const TOWER_FOOT = 0.1;
 /** How far the edge of a way that wanders is most often off where it runs, in cells, and how wide the narrowest way is. */
 const SWAY = 0.05;
 const LEAST_WAY = MIN_STRIP / 10;
-/** How far a hexagon reaches north and south of its middle, in cells. */
-const HALF_HEIGHT = halfHeightAt(0);
 /** The cosine of the least a strip goes on straight without a corner. */
 const CORNER = -0.8;
 /** Where along a bend its curve is cut into straight pieces, from the middle of a cell to the side it leaves by. */

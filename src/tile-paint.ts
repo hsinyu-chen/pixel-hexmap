@@ -1,5 +1,6 @@
-import { CELL_REACH, drawnCentre, type SheetPoint } from './hex-layout.js';
+import { drawnCentre, type SheetPoint } from './hex-layout.js';
 import { SHADES, UNSEEN } from './hex-map.js';
+import { cellsReaching, farthest } from './tile-box.js';
 import { CORNER_SHARE, DARK, Land, type Standing } from './tile-land.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
@@ -241,22 +242,14 @@ class Painter {
   }
 
   private props(): void {
-    const { scene: { cols, rows, side, terrain, land: lands }, box, land } = this;
+    const { scene, scene: { side, terrain, land: lands }, box, land } = this;
     const { relief, propReach: { drawn } } = land;
-    const reaches = relief ? [drawn, relief.reach] : [drawn];
-    const [aside, up, down] = [Math.max(...reaches.map(reach => reach.side)), Math.max(...reaches.map(reach => reach.up)), Math.max(...reaches.map(reach => reach.down))];
-    const first = Math.max(0, Math.floor(box.top / side - down - CELL_REACH.south));
-    const last = Math.min(rows - 1, Math.floor(box.bottom / side + up - CELL_REACH.north));
-    const west = Math.max(0, Math.floor(box.left / side - aside - CELL_REACH.east));
-    const east = Math.min(cols - 1, Math.floor(box.right / side + aside - CELL_REACH.west));
+    const part = { left: box.left / side, top: box.top / side, right: box.right / side, bottom: box.bottom / side };
     const standing: { readonly of: number; readonly thing: Standing | Grown | WallPiece }[] = [];
-    for (let row = first; row <= last; row++) {
-      for (let col = west; col <= east; col++) {
-        const cell = row * cols + col;
-        if (terrain[cell] === UNSEEN) continue;
-        for (const thing of [...land.propsOf(cell), ...relief?.standingOn(cell) ?? []]) standing.push({ of: lands[cell], thing });
-        for (const thing of [...land.wallsOf(cell), ...land.towersOf(cell)]) standing.push({ of: WALL, thing });
-      }
+    for (const cell of cellsReaching(scene, part, farthest(relief ? [drawn, relief.reach] : [drawn]))) {
+      if (terrain[cell] === UNSEEN) continue;
+      for (const thing of [...land.propsOf(cell), ...relief?.standingOn(cell) ?? []]) standing.push({ of: lands[cell], thing });
+      for (const thing of [...land.wallsOf(cell), ...land.towersOf(cell)]) standing.push({ of: WALL, thing });
     }
     this.standers.fill(NOBODY);
     for (const { of, thing } of standing.sort((a, b) => a.thing.foot - b.thing.foot)) {

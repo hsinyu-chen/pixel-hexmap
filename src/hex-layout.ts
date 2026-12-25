@@ -25,6 +25,11 @@ export function drawnCentre(col: number, row: number): SheetPoint {
   return { x: col + 0.5 + PAD + (standsEast(row) ? ROW_SHIFT : -ROW_SHIFT), y: row + 0.5 + PAD };
 }
 
+/** {@link drawnCentre} of a cell by its number, on a map of `cols` columns. */
+export function centreOfCell({ cols }: Pick<GridSize, 'cols'>, cell: number): SheetPoint {
+  return drawnCentre(cell % cols, Math.floor(cell / cols));
+}
+
 /** How many columns and rows a map has. */
 export interface GridSize {
   readonly cols: number;
@@ -64,6 +69,9 @@ export function halfHeightAt(dx: number): number {
   const x = Math.abs(dx);
   return x > 0.5 ? -Infinity : (SLANT - x * NORMAL_X) / NORMAL_Y;
 }
+
+/** How far a hexagon reaches north and south of its centre at most, in cells. */
+export const HALF_HEIGHT = halfHeightAt(0);
 
 /**
  * How far what {@link drawnCellAt} counts to a cell reaches, in cells: from `north` to `south` past the top of its row and from

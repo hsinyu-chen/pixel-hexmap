@@ -2,6 +2,7 @@ import { sheetSpan, type GridSize } from './hex-layout.js';
 import { SHADES, UNSEEN, assertHexMap, type HexMap, type TerrainLook } from './hex-map.js';
 import { withPictures } from './library/piece-pictures.js';
 import { UNKNOWN_TILE_KIND, isBuiltinLook, isOwnLook, isTileKind, styleOf, type TerrainTile } from './terrain-tile.js';
+import { around, type Box } from './tile-box.js';
 import { shownGround, type Footing } from './tile-ground.js';
 import { tileIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
@@ -61,12 +62,7 @@ export interface TileScene {
 }
 
 /** A part of a picture in its pixels, `right` and `bottom` just past the last. */
-export interface PixelBox {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-}
+export type PixelBox = Box;
 
 /**
  * What `look` is drawn with on a map in `style`: its own recipe, or the one the style has for its name with what it changes of that. A plain one, and
@@ -175,11 +171,11 @@ export function wholeBox(scene: TileScene): PixelBox {
 /** The smallest box around `a` and `b` inside the picture of `scene`; null when both are. */
 export function joinedBox(a: PixelBox | null, b: PixelBox | null, scene: TileScene): PixelBox | null {
   if (!a || !b) return a ?? b;
+  return insideOf(around([a, b]), scene);
+}
+
+/** The part of `box`, in pixels, that is in the picture of `scene`. */
+export function insideOf({ left, top, right, bottom }: PixelBox, scene: TileScene): PixelBox {
   const { width, height } = pictureSize(scene);
-  return {
-    left: Math.min(a.left, b.left),
-    top: Math.min(a.top, b.top),
-    right: Math.min(width, Math.max(a.right, b.right)),
-    bottom: Math.min(height, Math.max(a.bottom, b.bottom)),
-  };
+  return { left: Math.max(0, left), top: Math.max(0, top), right: Math.min(width, right), bottom: Math.min(height, bottom) };
 }

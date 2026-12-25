@@ -1,10 +1,11 @@
-import { CELL_REACH, SIDES, drawnCellAt, drawnCentre, hexDistance, pastSide, type SheetPoint } from './hex-layout.js';
+import { CELL_REACH, SIDES, centreOfCell, drawnCellAt, drawnCentre, hexDistance, pastSide, type SheetPoint } from './hex-layout.js';
 import { SHADES, UNSEEN } from './hex-map.js';
+import { cellsIn, farthest, type Reach } from './tile-box.js';
 import { Bands, RUNS_OUT, spotAmong, type Band } from './tile-bands.js';
 import type { GateLook, LookProp } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
 import { TILE_SIDE } from './tile-recipe.js';
-import { MARKER_ROOM, Relief, type Reach } from './tile-relief.js';
+import { MARKER_ROOM, Relief } from './tile-relief.js';
 import type { TileScene } from './tile-scene.js';
 import { RIM as SPRITE_RIM, type PropSprite } from './tile-sprite.js';
 import { Mason, towersIn, wallReach, type WallPiece } from './tile-wall.js';
@@ -188,18 +189,15 @@ function propReaches({ looks, side, marked }: TileScene): { readonly drawn: Reac
   /** From the centre of a cell up to the top of a prop put there, above the marker where there may be one or room is left for it. */
   const top = height + (marked.size > 0 || looks.some(({ layout, gate }) => layout === 'each' || gate) ? OVER_MARKER : -Math.min(LOWEST_FOOT, height / 2));
   const walls = wallReach(looks);
-  const drawn = farthest({ side: width / 2, up: Math.max(height / 2, top - REACH.up), down: height / 2 }, walls);
-  // The ground under its foot and its middle decides whether a prop stands, and with it whether its cell has one put there.
-  const changed = farthest({ side: width / 2 * FOOTING + REACH.aside + width / 2, up: height / 2 + REACH.up + top, down: Math.max(height / 2, REACH.up + LOWEST_FOOT) }, walls);
-  return { drawn: widened(drawn, room), changed: widened(changed, room) };
-}
-
-function farthest(a: Reach, b: Reach): Reach {
-  return { side: Math.max(a.side, b.side), up: Math.max(a.up, b.up), down: Math.max(a.down, b.down) };
-}
-
-function widened({ side, up, down }: Reach, by: number): Reach {
-  return { side: side + by, up: up + by, down: down + by };
+  const withWalls = (reach: Reach): Reach => {
+    const { side, up, down } = farthest([reach, walls]);
+    return { side: side + room, up: up + room, down: down + room };
+  };
+  return {
+    drawn: withWalls({ side: width / 2, up: Math.max(height / 2, top - REACH.up), down: height / 2 }),
+    // The ground under its foot and its middle decides whether a prop stands, and with it whether its cell has one put there.
+    changed: withWalls({ side: width / 2 * FOOTING + REACH.aside + width / 2, up: height / 2 + REACH.up + top, down: Math.max(height / 2, REACH.up + LOWEST_FOOT) }),
+  };
 }
 
 /**
@@ -369,19 +367,16 @@ export class Land {
 
   /** Finds the border at a point off the grid that no land on it reaches between the two lands nearest to it, and gives how much they count there. */
   private landOffGrid(x: number, y: number): number {
-    const { scene: { cols, rows, ground, looks }, found } = this;
+    const { scene, scene: { ground, looks }, found } = this;
     let [land, near, other, next] = [UNSEEN, Infinity, UNSEEN, Infinity];
-    for (let row = Math.max(0, Math.floor(y - OFF_GRID_PULL)); row < Math.min(rows, y + OFF_GRID_PULL); row++) {
-      for (let col = Math.max(0, Math.floor(x - OFF_GRID_PULL - 1)); col < Math.min(cols, x + OFF_GRID_PULL); col++) {
-        const at = row * cols + col;
-        if (ground[at] === UNSEEN || looks[ground[at]].band) continue;
-        const centre = this.centreOf(at);
-        const far = Math.hypot(centre.x - x, centre.y - y);
-        if (far < near) {
-          if (ground[at] !== land) [other, next] = [land, near];
-          [land, near] = [ground[at], far];
-        } else if (ground[at] !== land && far < next) [other, next] = [ground[at], far];
-      }
+    for (const at of cellsIn(scene, { west: x - OFF_GRID_PULL - 1, north: y - OFF_GRID_PULL, east: x + OFF_GRID_PULL, south: y + OFF_GRID_PULL })) {
+      if (ground[at] === UNSEEN || looks[ground[at]].band) continue;
+      const centre = centreOfCell(scene, at);
+      const far = Math.hypot(centre.x - x, centre.y - y);
+      if (far < near) {
+        if (ground[at] !== land) [other, next] = [land, near];
+        [land, near] = [ground[at], far];
+      } else if (ground[at] !== land && far < next) [other, next] = [ground[at], far];
     }
     if (near >= OFF_GRID_PULL) return 0;
     found.terrain = land;
@@ -470,7 +465,7 @@ export class Land {
   /** Where a pixel of `cell` is off its centre, in cells, no more than {@link FARTHEST}. */
   private offsetOf(cell: number, px: number, py: number): SheetPoint {
     const { side } = this.scene;
-    const centre = this.centreOf(cell);
+    const centre = centreOfCell(this.scene, cell);
     const x = (px + 0.5) / side - centre.x;
     const y = (py + 0.5) / side - centre.y;
     const far = x * x + y * y;
@@ -510,21 +505,21 @@ export class Land {
   /** A prop put in the middle of `cell`; where a marker is there, above it, or under it where it does not fit there. */
   private putOn(cell: number): Standing {
     const above = this.putAbove(cell);
-    return this.scene.marked.has(cell) && this.fits(above, cell) ? above : { ...above, foot: middleFoot(above.prop, this.centreOf(cell).y) };
+    return this.scene.marked.has(cell) && this.fits(above, cell) ? above : { ...above, foot: middleFoot(above.prop, centreOfCell(this.scene, cell).y) };
   }
 
   /** What stands in a cell of a gate: its front before the walls that come there, the other pictures about the middle. */
   private gateIn(cell: number, gate: GateLook, bands: Bands): Standing {
     const { lie, aside, front } = bands.gateIn(cell);
     const prop = gate[lie];
-    const { x, y } = this.centreOf(cell);
+    const { x, y } = centreOfCell(this.scene, cell);
     return { prop, x: x + aside, foot: y + (prop === gate.across ? front : prop.height / 2 - GATE_LIFT) };
   }
 
   /** A prop put where it is just above the marker in `cell`, there or not. */
   private putAbove(cell: number): Standing {
     const { looks, terrain, cols } = this.scene;
-    const { x, y } = this.centreOf(cell);
+    const { x, y } = centreOfCell(this.scene, cell);
     return { prop: propAt(looks[terrain[cell]].props, cell % cols, Math.floor(cell / cols)), x, foot: y - OVER_MARKER };
   }
 
@@ -533,7 +528,7 @@ export class Land {
     const { spacing, props, layout } = looks[terrain[cell]];
     const inRows = layout === 'rows';
     if (props.length === 0) return [];
-    const centre = this.centreOf(cell);
+    const centre = centreOfCell(this.scene, cell);
     const spread: Standing[] = [];
     const near = (middle: number, half: number) => [Math.floor((middle - half) / spacing - 1), Math.ceil((middle + half) / spacing + 1)];
     const [north, south] = near(centre.y, REACH.up);
@@ -569,18 +564,13 @@ export class Land {
     const { marked } = this.scene;
     return marked.size > 0 && [cell, ...this.around(cell).beside].some(at => {
       if (!marked.has(at)) return false;
-      const centre = this.centreOf(at);
+      const centre = centreOfCell(this.scene, at);
       return Math.abs(centre.x - x) < width / 2 + MARKER_ROOM && Math.abs(centre.y - foot + height / 2) < height / 2 + MARKER_ROOM;
     });
   }
 
   private depthOf(cell: number): number {
     return this.relief?.depthOf(cell) ?? 0;
-  }
-
-  private centreOf(cell: number): SheetPoint {
-    const { cols } = this.scene;
-    return drawnCentre(cell % cols, Math.floor(cell / cols));
   }
 
   /** The cells up to two away from the one in a column and a row that are filled with their terrain, and those just off the grid that no strip goes on in, of none: how far off its middle theirs is. */
