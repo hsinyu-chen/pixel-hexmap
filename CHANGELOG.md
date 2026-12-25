@@ -2,7 +2,7 @@
 
 Until 1.0 the format of looks and the functions may change in any minor version; each such change is written here.
 
-## Unreleased
+## 0.2.0
 
 - Small pictures of 42 kinds of place, in every style: `PLACE_KINDS`, `isPlaceKind`, `drawPlace`, `ruinOf` and `silhouetteOf`, and in `pixel-hexmap/prompt` `PLACE_SUBJECTS`, which says what each kind is.
 

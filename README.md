@@ -18,10 +18,10 @@ Give it a hexagon map, one kind of terrain for each cell, and it draws the map a
 ## Install
 
 ```sh
-npm install github:hsinyu-chen/pixel-hexmap
+npm install pixel-hexmap
 ```
 
-It is built while it is installed. npm 12 installs from git only when told to: add `--allow-git=root`. pnpm asks you to allow its build, and says how.
+What is on GitHub and not released yet installs with `npm install github:hsinyu-chen/pixel-hexmap`, which builds it on the way. npm 12 installs from git only when told to: add `--allow-git=root`. pnpm asks you to allow the build, and says how.
 
 The package is ESM with types, for any current browser and Node 22 or later.
 

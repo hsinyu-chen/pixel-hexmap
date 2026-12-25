@@ -1,6 +1,6 @@
 {
   "name": "pixel-hexmap",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Draws pixel-art hexagon maps from plain data: no image files, no server, in the browser and in Node.",
   "keywords": [
     "hexagon",
@@ -14,7 +14,10 @@
     "worldbuilding"
   ],
   "homepage": "https://hsinyu-chen.github.io/pixel-hexmap/",
-  "repository": "github:hsinyu-chen/pixel-hexmap",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hsinyu-chen/pixel-hexmap.git"
+  },
   "bugs": "https://github.com/hsinyu-chen/pixel-hexmap/issues",
   "license": "MIT",
   "author": "hsinyu.chen",
