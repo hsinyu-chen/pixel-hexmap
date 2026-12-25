@@ -1,5 +1,6 @@
 import { besides, centreOfCell, drawnCellAt, drawnCentre, halfHeightAt, hexDistance, sheetSpan, type SheetPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
+import { distanceTo, pointsAround } from './tile-around.js';
 import { cellsIn, farthest, type Box, type Reach } from './tile-box.js';
 import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
@@ -250,21 +251,8 @@ export class Relief {
 
   /** How far a point is from any cell that is not seen as `of`, one of {@link TileScene.land}, at most `most`. */
   private distanceAt(of: number, x: number, y: number, most: number): number {
-    const { cols, rows, land } = this.scene;
-    let nearest = most;
-    // A hexagon further off than this along a row or across them is further off than `most`.
-    const along = most + 0.5;
-    const across = most * 1.21 + 0.67;
-    const [north, south] = [Math.floor(y - 0.75 - across), Math.floor(y - 0.75 + across)];
-    const [west, east] = [Math.floor(x - 1 - along), Math.floor(x - 0.5 + along)];
-    for (let row = north; row <= south; row++) {
-      for (let col = west; col <= east; col++) {
-        if (row >= 0 && col >= 0 && row < rows && col < cols && land[row * cols + col] === of) continue;
-        const centre = drawnCentre(col, row);
-        nearest = Math.min(nearest, hexDistance(x - centre.x, y - centre.y));
-      }
-    }
-    return Math.max(0, nearest);
+    const { land } = this.scene;
+    return distanceTo(this.scene, { x, y }, most, cell => cell === null || land[cell] !== of);
   }
 
   /** The depth of the deepest cell of the land of `cell` within {@link MOST_DEEP} cells of it. */
@@ -356,19 +344,10 @@ class Scatter {
 
   /** What stands in the cell whose middle is at `centre`. */
   standingAround(centre: SheetPoint): readonly Grown[] {
-    const { step } = this.rule;
-    const found: Grown[] = [];
-    const first = (middle: number, half: number) => Math.max(0, Math.floor((middle - half) * TILE_SIDE / step) - 1);
-    const last = (middle: number, half: number, count: number) => Math.min(count - 1, Math.floor((middle + half) * TILE_SIDE / step));
-    for (let j = first(centre.y, 0.67); j <= last(centre.y, 0.67, this.down); j++) {
-      for (let i = first(centre.x, 0.5); i <= last(centre.x, 0.5, this.across); i++) {
-        const spot = this.spotAt(i, j);
-        if (hexDistance(spot.x - centre.x, spot.y - centre.y) >= 0 || !this.stands(spot)) continue;
-        const grown = this.candidateAt(spot);
-        if (grown) found.push(grown);
-      }
-    }
-    return found;
+    const step = this.rule.step / TILE_SIDE;
+    return pointsAround(centre, [step, step], (i, j) => this.spotAt(i, j))
+      .filter(({ i, j, x, y }) => i >= 0 && j >= 0 && i < this.across && j < this.down && hexDistance(x - centre.x, y - centre.y) < 0)
+      .flatMap(spot => (this.stands(spot) ? this.candidateAt(spot) ?? [] : []));
   }
 
   private stands(spot: Spot): boolean {

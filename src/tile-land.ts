@@ -1,5 +1,6 @@
-import { CELL_REACH, SIDES, centreOfCell, drawnCellAt, drawnCentre, hexDistance, pastSide, type SheetPoint } from './hex-layout.js';
+import { SIDES, centreOfCell, drawnCellAt, drawnCentre, hexDistance, pastSide, type SheetPoint } from './hex-layout.js';
 import { SHADES, UNSEEN } from './hex-map.js';
+import { REACH, pointsAround } from './tile-around.js';
 import { cellsIn, farthest, type Reach } from './tile-box.js';
 import { Bands, RUNS_OUT, spotAmong, type Band } from './tile-bands.js';
 import type { GateLook, LookProp } from './tile-look.js';
@@ -156,8 +157,6 @@ const LOWEST_FOOT = 0.3;
 const GATE_LIFT = 0.3;
 /** How far north of a cell's centre a prop put above the marker there has its foot, in cells. */
 const OVER_MARKER = MARKER_ROOM + 1 / TILE_SIDE;
-/** How far what counts to a cell reaches off its centre, to the east and to the north, in cells. */
-const REACH = { aside: 1, up: drawnCentre(0, 0).y - CELL_REACH.north };
 
 /** Which of `props` stands at a point of their spread. */
 function propAt(props: readonly LookProp[], i: number, j: number): LookProp {
@@ -525,19 +524,12 @@ export class Land {
     const inRows = layout === 'rows';
     if (props.length === 0) return [];
     const centre = centreOfCell(this.scene, cell);
-    const spread: Standing[] = [];
-    const near = (middle: number, half: number) => [Math.floor((middle - half) / spacing - 1), Math.ceil((middle + half) / spacing + 1)];
-    const [north, south] = near(centre.y, REACH.up);
-    const [west, east] = near(centre.x, REACH.aside);
-    for (let j = north; j <= south; j++) {
-      for (let i = west; i <= east; i++) {
-        const x = (i + (inRows ? 0 : (j & 1) / 2 + (hash(i, j, SALT.jitterX) - 0.5) * JITTER)) * spacing;
-        const y = (j + (inRows ? 0 : (hash(i, j, SALT.jitterY) - 0.5) * JITTER)) * spacing;
-        if (this.cellAt(Math.floor(x * side), Math.floor(y * side)) !== cell) continue;
-        const prop = propAt(props, i, j);
-        spread.push({ prop, x, foot: y + prop.height / 2 });
-      }
-    }
+    const off = (chance: number) => (inRows ? 0 : (chance - 0.5) * JITTER);
+    const spread = pointsAround(centre, [spacing, spacing], (i, j) => ({
+      x: (i + (inRows ? 0 : (j & 1) / 2 + off(hash(i, j, SALT.jitterX)))) * spacing,
+      y: (j + off(hash(i, j, SALT.jitterY))) * spacing,
+      prop: propAt(props, i, j),
+    })).filter(({ x, y }) => this.cellAt(Math.floor(x * side), Math.floor(y * side)) === cell).map(({ x, y, prop }): Standing => ({ prop, x, foot: y + prop.height / 2 }));
     const fitting = spread.filter(prop => this.fits(prop, cell));
     if (fitting.length > 0 || spread.length === 0 || marked.has(cell)) return fitting;
     const { prop } = spread[0];
