@@ -1,10 +1,9 @@
+import { JSON_ONLY, allOf, oneOf, text, whole } from './answer-schema.js';
 import { TILE_PIECES, type TilePiece } from './tile-pieces.js';
 import { BOX_SHAPES, TILE_LIMITS, TILE_PARAMS, TILE_PATTERNS } from './tile-recipe.js';
 
 /** How a model makes a look: put together from the ready-made pictures, or drawn from shapes. */
 export type LookWay = 'parts' | 'shapes';
-
-const JSON_ONLY = 'Answer with the JSON object only. The first character of your answer is {.';
 
 /** What each ready-made part looks like. */
 const PART_SUBJECTS: Readonly<Record<TilePiece, string>> = {
@@ -90,14 +89,11 @@ Things: 1 to 3 things that stand on it. Each has its own canvas, width 5 to 20 a
 ${COLOUR_RULE}
 ${JSON_ONLY}`;
 
-const colour = { type: 'string', maxLength: 7 };
-const oneOf = (values: readonly string[]) => ({ type: 'string', enum: values });
-const whole = (minimum: number, maximum: number) => ({ type: 'integer', minimum, maximum });
-const allOf = (properties: Readonly<Record<string, object>>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+const colour = text(7);
 
 /** The answer for one terrain: its ground, and one to three `thing`s that stand on it. */
 const lookSchema = (thing: object) => allOf({
-  look: { type: 'string', maxLength: 200 },
+  look: text(200),
   ground_color: colour,
   pattern: oneOf([...TILE_PATTERNS, NO_PATTERN]),
   pattern_color: colour,
@@ -119,7 +115,7 @@ export const LOOK_PROMPTS: Readonly<Record<LookWay, { readonly system: string; r
   shapes: {
     system: SHAPES_SYSTEM,
     // `shapes` has no length: Gemini refuses a list with one inside another. `lookFromAnswer` cuts it.
-    schema: lookSchema(allOf({ name: { type: 'string', maxLength: 40 }, width: whole(5, 20), height: whole(5, 22), amount: AMOUNT, shapes: { type: 'array', items: SHAPE } })),
+    schema: lookSchema(allOf({ name: text(40), width: whole(5, 20), height: whole(5, 22), amount: AMOUNT, shapes: { type: 'array', items: SHAPE } })),
   },
 };
 

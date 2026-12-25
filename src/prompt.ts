@@ -1,3 +1,5 @@
-/** What a language model draws the look of one terrain by: the prompts, the schemas of its answers and the reading of them. Sending them is left to you. */
+/** What a language model draws the look of one terrain by, or lays out a map: the prompts, the schemas of its answers and the reading of them. Sending them is left to you. */
 export { lookFromAnswer } from './look-answer.js';
 export { EDGE_RULE, LOOK_PROMPTS, lookQuestion, type LookWay } from './look-prompts.js';
+export { mapFromAnswer, type PlannedMap } from './map-answer.js';
+export { mapPrompt } from './map-prompts.js';

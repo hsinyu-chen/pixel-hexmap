@@ -25,7 +25,7 @@ The package is ESM with types, for any current browser and Node 22 or later.
 |---|---|
 | `pixel-hexmap` | The names of everything, the reading and checking of looks, where the hexagons are. Small: use it where maps are only read or written. |
 | `pixel-hexmap/draw` | What draws, with the built-in looks. |
-| `pixel-hexmap/prompt` | What to ask a language model for a look with, and the reading of its answer. |
+| `pixel-hexmap/prompt` | What to ask a language model for a look or a whole map with, and the reading of its answer. |
 | `pixel-hexmap/random` | Makes [random maps](#random-maps) from a seed. Small as well. |
 | `pixel-hexmap/testing` | Helps to test a page that draws maps. Needs `vitest`. |
 
@@ -218,34 +218,41 @@ The settings above go into a recipe as well. [`recipe.schema.json`](recipe.schem
 
 ## Let a model write one
 
-`pixel-hexmap/prompt` has what it takes to have a language model write a look from a name and a description: the system message and the JSON Schema of the answer, the user message, and the reading of what comes back. It sends nothing itself. Here the model runs on your own machine behind an OpenAI-compatible server, llama.cpp for one; other services want a key as well. Keep a key of yours out of a page that others open: anybody who does can read it, so let a server of yours send the request.
+`pixel-hexmap/prompt` has what it takes to have a language model write a look, or lay out a whole map: the system message and the JSON Schema of the answer, and the reading of what comes back. It sends nothing itself. Here the model runs on your own machine behind an OpenAI-compatible server, llama.cpp for one; other services want a key as well. Keep a key of yours out of a page that others open: anybody who does can read it, so let a server of yours send the request.
 
 <!-- examples/model.ts#ask -->
 ```ts
-import { hexScene } from 'pixel-hexmap/draw';
-import { LOOK_PROMPTS, lookFromAnswer, lookQuestion } from 'pixel-hexmap/prompt';
-
-async function drawnByModel(name: string, desc: string) {
-  const way = 'parts';
-  const { system, schema } = LOOK_PROMPTS[way];
+async function answerOf({ system, schema }: { system: string; schema: object }, question: string): Promise<unknown> {
   const response = await fetch('http://localhost:8080/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: 'your-model',
+      max_tokens: 4096,
       messages: [
         { role: 'system', content: system },
-        { role: 'user', content: lookQuestion({ name, desc }) },
+        { role: 'user', content: question },
       ],
-      response_format: { type: 'json_schema', json_schema: { name: 'look', schema } },
+      response_format: { type: 'json_schema', json_schema: { name: 'answer', schema } },
     }),
   });
   if (!response.ok) throw new Error(`The model answered ${response.status}.`);
   const text: string = (await response.json()).choices[0].message.content;
-  return lookFromAnswer(JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)), way);
+  return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
 }
+```
 
-const glass = await drawnByModel('Glass desert', 'Sand melted into glass that glows at night.');
+### A look
+
+The user message is made from a name and a description.
+
+<!-- examples/model.ts#look -->
+```ts
+import { hexScene } from 'pixel-hexmap/draw';
+import { LOOK_PROMPTS, lookFromAnswer, lookQuestion } from 'pixel-hexmap/prompt';
+
+const question = lookQuestion({ name: 'Glass desert', desc: 'Sand melted into glass that glows at night.' });
+const glass = lookFromAnswer(await answerOf(LOOK_PROMPTS.parts, question), 'parts');
 
 const scene = hexScene({
   cols: 3,
@@ -258,6 +265,28 @@ const scene = hexScene({
 There are two ways. With `parts` the model picks from the ready-made pictures and colours them, which small models can do too. With `shapes` it draws the things itself, which takes a larger one; the list of its shapes has no limit in the schema, so give the request a `max_tokens`. To have a look of parts done anew, give `lookQuestion` the parts it has as `partsNow`, and the model is told to take others.
 
 `lookFromAnswer` takes the parsed answer, whatever is in it; text that is no JSON is for you to catch. It leaves out what it cannot read, and of what the model drew itself what could not be made out on its ground, so `props` may come back empty. It is `null` only without a colour for the ground that can be read.
+
+### A map
+
+The user message is what the map is to show, in anybody's words and in any language the model knows.
+
+<!-- examples/model.ts#map -->
+```ts
+import { mapFromAnswer, mapPrompt } from 'pixel-hexmap/prompt';
+
+const size = { cols: 32, rows: 20 };
+const words = 'A snowy plain with a lone castle in the north-east corner. A road runs from the castle to a small town in the south-west.';
+const planned = mapFromAnswer(await answerOf(mapPrompt(size), words), size);
+
+if (planned) console.log(planned.plan);
+const winter = planned && hexScene(planned.map);
+```
+
+The model writes what lies where, and `mapFromAnswer` draws it: land with uneven borders, roads and rivers that go on to what they lead to, a gap in the wall where the river goes through it. `map` has a style of the model's choice in `set`, and `plan` says in its words what lies where. The same answer gives the same map every time, in every browser. Give both functions the same size, and the request a `max_tokens`: the points of a thing have no limit in the schema. An answer that is cut off there is not JSON, and `JSON.parse` throws: catch it and ask again, or allow more.
+
+What cannot be read is left out here too, and it is `null` only when nothing is left to put on the map, or without a terrain to put it on.
+
+This was measured on maps of 32 × 20 cells, with models from 26B up; smaller ones leave out some of what was asked for. The names of the kinds and the styles are those of the package: a map has no looks of its own.
 
 ## A style of your own
 

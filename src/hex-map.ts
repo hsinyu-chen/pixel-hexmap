@@ -1,6 +1,7 @@
 import type { GridSize } from './hex-layout.js';
 import type { TerrainTile, TileKind } from './terrain-tile.js';
 import type { TileStyle } from './tile-sets.js';
+import { assertWhole } from './tile-values.js';
 
 /** In {@link HexMap.cells}: a cell never seen, of which the picture tells nothing. */
 export const UNSEEN = -1;
@@ -26,9 +27,7 @@ export interface HexMap extends GridSize, TileStyle {
 
 /** Throws where `map` does not hold together, saying what is wrong. */
 export function assertHexMap({ cols, rows, cells, looks, shades, keepClear = [] }: HexMap): void {
-  for (const [name, count] of Object.entries({ cols, rows })) {
-    if (!Number.isInteger(count) || count < 1) throw new Error(`\`${name}\` is ${count}; it takes a whole number from 1.`);
-  }
+  assertWhole({ cols, rows }, 1);
   const count = cols * rows;
   assertList('cells', cells, count, UNSEEN, looks.length - 1, `the index of one of the ${looks.length} \`looks\`, or ${UNSEEN} for a cell never seen`);
   if (shades) assertList('shades', shades, count, SHADES.now, SHADES.old, 'one of `SHADES`');

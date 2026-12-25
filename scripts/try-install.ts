@@ -21,6 +21,8 @@ try {
   const checked = ['browser.ts', 'model.ts', 'random.ts'];
   for (const file of checked) copyFileSync(join('examples', file), join(project, file));
   run('node random.ts');
+  // `model.ts` wants a model that answers, so that only its types are checked.
+  run('node -e "import(\'pixel-hexmap/prompt\').then(({ mapPrompt }) => mapPrompt({ cols: 32, rows: 20 }))"');
   writeFileSync(join(project, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, allowImportingTsExtensions: true, target: 'ES2022', module: 'NodeNext', types: [] }, files: checked }));
   run(`node "${join(process.cwd(), 'node_modules/typescript/bin/tsc')}"`);
   console.log('Installed, drawn and type-checked in an empty project.');

@@ -25,7 +25,7 @@ npm install github:<owner>/pixel-hexmap
 |---|---|
 | `pixel-hexmap` | 所有的名稱、圖樣的讀取與檢查、六角格的位置。很小,只讀寫地圖的地方用這個。 |
 | `pixel-hexmap/draw` | 負責畫圖,包含內建圖樣。 |
-| `pixel-hexmap/prompt` | 請語言模型寫圖樣用的提示,以及讀取它的回答。 |
+| `pixel-hexmap/prompt` | 請語言模型寫圖樣或排整張地圖用的提示,以及讀取它的回答。 |
 | `pixel-hexmap/random` | 用種子做出[隨機地圖](#隨機地圖),也很小。 |
 | `pixel-hexmap/testing` | 幫忙測試會畫地圖的頁面,需要 `vitest`。 |
 
@@ -218,34 +218,41 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 
 ## 讓模型寫一份
 
-`pixel-hexmap/prompt` 讓語言模型照名稱與描述寫出一份圖樣:有系統訊息、回答的 JSON Schema、使用者訊息,以及讀取回答的函式。它自己不連線。這裡的模型跑在你自己的電腦上,由相容 OpenAI 的伺服器提供,例如 llama.cpp;其他服務還需要金鑰。別把自己的金鑰寫進給別人開的網頁,打開的人都讀得到;改由你的伺服器轉送。
+`pixel-hexmap/prompt` 讓語言模型寫出一份圖樣,或是排出整張地圖:有系統訊息、回答的 JSON Schema,以及讀取回答的函式。它自己不連線。這裡的模型跑在你自己的電腦上,由相容 OpenAI 的伺服器提供,例如 llama.cpp;其他服務還需要金鑰。別把自己的金鑰寫進給別人開的網頁,打開的人都讀得到;改由你的伺服器轉送。
 
 <!-- examples/model.ts#ask -->
 ```ts
-import { hexScene } from 'pixel-hexmap/draw';
-import { LOOK_PROMPTS, lookFromAnswer, lookQuestion } from 'pixel-hexmap/prompt';
-
-async function drawnByModel(name: string, desc: string) {
-  const way = 'parts';
-  const { system, schema } = LOOK_PROMPTS[way];
+async function answerOf({ system, schema }: { system: string; schema: object }, question: string): Promise<unknown> {
   const response = await fetch('http://localhost:8080/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: 'your-model',
+      max_tokens: 4096,
       messages: [
         { role: 'system', content: system },
-        { role: 'user', content: lookQuestion({ name, desc }) },
+        { role: 'user', content: question },
       ],
-      response_format: { type: 'json_schema', json_schema: { name: 'look', schema } },
+      response_format: { type: 'json_schema', json_schema: { name: 'answer', schema } },
     }),
   });
   if (!response.ok) throw new Error(`The model answered ${response.status}.`);
   const text: string = (await response.json()).choices[0].message.content;
-  return lookFromAnswer(JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)), way);
+  return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
 }
+```
 
-const glass = await drawnByModel('Glass desert', 'Sand melted into glass that glows at night.');
+### 圖樣
+
+使用者訊息由名稱與描述組成。
+
+<!-- examples/model.ts#look -->
+```ts
+import { hexScene } from 'pixel-hexmap/draw';
+import { LOOK_PROMPTS, lookFromAnswer, lookQuestion } from 'pixel-hexmap/prompt';
+
+const question = lookQuestion({ name: 'Glass desert', desc: 'Sand melted into glass that glows at night.' });
+const glass = lookFromAnswer(await answerOf(LOOK_PROMPTS.parts, question), 'parts');
 
 const scene = hexScene({
   cols: 3,
@@ -258,6 +265,28 @@ const scene = hexScene({
 做法有兩種。`parts` 是從現成的小圖裡挑、再換顏色,小模型也做得到。`shapes` 是模型自己把東西畫出來,需要大一點的模型;schema 沒有限制形狀的數量,請求要設 `max_tokens`。用 `parts` 做的圖樣想重做一份時,把它現在用的零件寫進 `lookQuestion` 的 `partsNow`,模型就會被要求換別的。
 
 `lookFromAnswer` 收的是解析過的回答,裡面寫了什麼都可以;不是 JSON 的文字要自己接住。讀不懂的會略過,模型自己畫的東西在地面上看不清楚也會略過,所以 `props` 可能是空的。只有讀不到地面顏色時才會是 `null`。
+
+### 地圖
+
+使用者訊息就是「這張地圖要有什麼」,怎麼說都行,模型看得懂的語言都可以。
+
+<!-- examples/model.ts#map -->
+```ts
+import { mapFromAnswer, mapPrompt } from 'pixel-hexmap/prompt';
+
+const size = { cols: 32, rows: 20 };
+const words = 'A snowy plain with a lone castle in the north-east corner. A road runs from the castle to a small town in the south-west.';
+const planned = mapFromAnswer(await answerOf(mapPrompt(size), words), size);
+
+if (planned) console.log(planned.plan);
+const winter = planned && hexScene(planned.map);
+```
+
+模型寫的是哪裡有什麼,`mapFromAnswer` 把它畫成格子:地形的邊界不會是直線,路與河會接到要去的地方,城牆在河穿過的地方會留缺口。`map` 的 `set` 是模型挑的風格,`plan` 是模型用自己的話說明哪裡有什麼。同一份回答每次、在每種瀏覽器都畫出同一張。兩個函式要給同樣的大小;schema 沒有限制每樣東西有幾個點,請求要設 `max_tokens`。回答寫到上限被截斷就不是 JSON,`JSON.parse` 會丟出錯誤,要自己接住,再問一次或把上限調高。
+
+讀不懂的一樣會略過;沒有剩下任何東西可以放,或是讀不到整張地圖的底色地形時,才會是 `null`。
+
+量過的是 32 × 20 格的地圖,模型從 26B 起;更小的模型會漏掉一部分要求。地形與風格只用套件內建的名字,地圖不會帶新的圖樣。
 
 ## 自己的風格
 

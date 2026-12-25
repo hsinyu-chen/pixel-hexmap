@@ -1,3 +1,4 @@
+import { assertWhole } from '../tile-values.js';
 import { BIOME_RANGES, DEFAULT_BIOMES, type Biome } from './biomes.js';
 import { LANDS, type Land } from './land.js';
 
@@ -45,12 +46,6 @@ export function completed({ cols = 40, rows = 25, seed = 0, land = 'island', tem
   }
   assertBiomes(biomes);
   return settings;
-}
-
-function assertWhole(counts: Readonly<Record<string, number>>, least: number): void {
-  for (const [name, count] of Object.entries(counts)) {
-    if (!Number.isInteger(count) || count < least) throw new Error(`\`${name}\` is ${String(count)}; it takes a whole number from ${least}.`);
-  }
 }
 
 function assertBiomes(biomes: readonly Biome[]): void {

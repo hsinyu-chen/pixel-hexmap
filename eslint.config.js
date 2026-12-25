@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 /** The files behind the light entry, `src/index.ts`. */
 const LIGHT_FILES = ['hex-layout', 'hex-map', 'terrain-tile', 'tile-pieces', 'tile-recipe', 'tile-sets', 'tile-values'];
 
-/** What else is behind `src/prompt.ts`, which draws single things of an answer. */
+/** What else is behind `src/prompt.ts` for a look: it draws single things of an answer. */
 const PROMPT_FILES = ['look-answer', 'look-prompts', 'tile-mound', 'tile-noise', 'tile-peak', 'tile-pixels', 'tile-rises', 'tile-sprite', 'tile-summits'];
 
 /** Bars every import but those `allowed`, a regular expression of how they start. */
@@ -17,6 +17,8 @@ const only = allowed => ({
 
 /** The files that `src/random` is made on. What they and it reckon is the same in every browser, and none of them loads the built-in looks. */
 const RANDOM_BASE = ['hex-layout', 'tile-noise', 'tile-values'];
+/** What else is behind `src/prompt.ts` for a map: it loads neither the ready-made pictures nor what draws. */
+const MAP_FILES = ['answer-schema', 'map-answer', 'map-prompts', 'map-steps'];
 /** The functions of `Math` whose last digit is not the same in every browser, and the one that is never the same. */
 const VARYING_MATH = [
   'acos', 'acosh', 'asin', 'asinh', 'atan', 'atan2', 'atanh', 'cbrt', 'cos', 'cosh', 'exp', 'expm1', 'hypot', 'log', 'log10', 'log1p', 'log2', 'pow', 'random', 'sin', 'sinh', 'tan', 'tanh',
@@ -48,7 +50,8 @@ export default defineConfig([
   { files: ['src/*.spec.ts'], rules: imports(only('\\./|vitest$')) },
   { files: ['src/testing/*.ts', 'src/*/*.spec.ts'], rules: imports(only('\\.{1,2}/(?!\\.\\.)|vitest$')) },
   { files: ['index', ...LIGHT_FILES].map(name => `src/${name}.ts`), rules: closed(LIGHT_FILES) },
-  { files: ['prompt', ...PROMPT_FILES].map(name => `src/${name}.ts`), rules: closed([...LIGHT_FILES, ...PROMPT_FILES]) },
+  { files: ['prompt', ...PROMPT_FILES].map(name => `src/${name}.ts`), rules: closed([...LIGHT_FILES, ...PROMPT_FILES, ...MAP_FILES]) },
+  { files: MAP_FILES.map(name => `src/${name}.ts`), rules: closed([...RANDOM_BASE, ...MAP_FILES, 'random/chance', 'random/grid', 'random/reach']) },
   ...[['./', RANDOM_BASE.map(name => `src/${name}.ts`)], ['../', ['src/random/*.ts']]].map(([from, files]) => ({
     files,
     ignores: ['**/*.spec.ts'],
@@ -59,9 +62,9 @@ export default defineConfig([
     }),
   })),
   {
-    files: ['src/random/*.ts', ...RANDOM_BASE.map(name => `src/${name}.ts`)],
+    files: ['src/random/*.ts', ...[...RANDOM_BASE, ...MAP_FILES].map(name => `src/${name}.ts`)],
     rules: {
-      'no-restricted-properties': ['error', ...VARYING_MATH.map(property => ({ object: 'Math', property, message: 'Browsers differ in its last digit, and a random map is to be the same in all of them.' }))],
+      'no-restricted-properties': ['error', ...VARYING_MATH.map(property => ({ object: 'Math', property, message: 'Browsers differ in its last digit, and a map is to be the same in all of them.' }))],
       'no-restricted-syntax': ['error', ...['BinaryExpression[operator="**"]', 'AssignmentExpression[operator="**="]'].map(selector => ({ selector, message: 'Browsers differ in the last digit of a power; multiply.' }))],
     },
   },
