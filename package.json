@@ -21,6 +21,7 @@
     ".": "./dist/index.js",
     "./draw": "./dist/draw.js",
     "./prompt": "./dist/prompt.js",
+    "./random": "./dist/random/index.js",
     "./testing": "./dist/testing/index.js",
     "./package.json": "./package.json",
     "./recipe.schema.json": "./recipe.schema.json"

@@ -8,6 +8,7 @@ Give it a hexagon map, one kind of terrain for each cell, and it draws the map a
 
 - 26 kinds of terrain in 12 styles, each with up to six settings, for maps of a region and maps of a village.
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
+- Random maps from a seed, with climates and biomes of your own.
 - The same map gives the same picture, every time.
 
 ## Install
@@ -25,6 +26,7 @@ The package is ESM with types, for any current browser and Node 22 or later.
 | `pixel-hexmap` | The names of everything, the reading and checking of looks, where the hexagons are. Small: use it where maps are only read or written. |
 | `pixel-hexmap/draw` | What draws, with the built-in looks. |
 | `pixel-hexmap/prompt` | What to ask a language model for a look with, and the reading of its answer. |
+| `pixel-hexmap/random` | Makes [random maps](#random-maps) from a seed. Small as well. |
 | `pixel-hexmap/testing` | Helps to test a page that draws maps. Needs `vitest`. |
 
 ## A map in the browser
@@ -292,6 +294,59 @@ const drawnOnPaper = (map: Parameters<typeof hexScene>[0]) => hexScene({ ...map,
 ```
 
 <img src="docs/own-style.png" width="792" alt="An island drawn as an old map on parchment, in browns with red roofs.">
+
+## Random maps
+
+`randomMap` makes a map from a seed, for a game that needs a new world each time: land and sea, mountains, climates, rivers, towns and the roads between them. The same settings give the same map every time, in every browser, as long as the version of the package is the same. A saved game that is to outlive an update keeps the map and its places, not only the settings.
+
+<!-- examples/random.ts#map -->
+```ts
+import { hexScene } from 'pixel-hexmap/draw';
+import { CLIMATES, randomMap } from 'pixel-hexmap/random';
+
+const { map, towns, rivers, roads } = randomMap({ ...CLIMATES.tropical, land: 'archipelago', seed: 'treasure' });
+const scene = hexScene({ ...map, set: 'medieval' });
+```
+
+<img src="docs/climates.png" width="864" alt="The same island in each of the six climates, with their names.">
+
+Every setting can be left out.
+
+| Setting | Values | |
+|---|---|---|
+| `cols`, `rows` | from 1 | 40 × 25 without them |
+| `seed` | text or a number | each has a map of its own |
+| `land` | `island` `archipelago` `continent` `inland` | half of the map is land, about a third, most, or all; these names are in `LANDS`. An archipelago has two islands or more from about 40 cells on |
+| `temperature`, `moisture`, `mountains` | 0–1 | how warm, wet and high the land is: half of it lies below the number. `CLIMATES` has sets of the three by name: `temperate` `arctic` `desert` `tropical` `swampy` `alpine` |
+| `towns`, `rivers` | from 0 | how many there are at most; without them it goes by the size of the map |
+| `biomes` | a table | what the land is made of, see below |
+
+`towns` are the numbers of cells, the best place first, a good one to start from. Each of the `rivers` is a list of cells from the spring to the mouth, each of the `roads` one from town to town. Where a road crosses a river there is a bridge, and the cell is in both. Towns with the sea between them have no road.
+
+A biome is a look and where it lies: from which `temperature`, `moisture` and `height` to which, all from 0 to 1, and with `coast: true` only by the sea. Each cell of land is the first in the table that suits it (in the `desert`, `tropical` and `swampy` climates all land has the temperature 1); the last one takes what is left and has only a look. The looks are any that a map can have, a recipe of your own included. `DEFAULT_BIOMES` is the usual table, to start one of your own from.
+
+<!-- examples/random.ts#biomes -->
+```ts
+import type { Biome } from 'pixel-hexmap/random';
+
+const biomes: readonly Biome[] = [
+  { look: 'mountain', height: [0.85, 1] },
+  { look: 'beach', coast: true },
+  { look: { kind: 'forest', density: 'dense' }, moisture: [0.6, 1] },
+  { look: vineyard, temperature: [0.5, 1], height: [0, 0.7] },
+  { look: 'grass' },
+];
+const foodOfBiome = [0, 1, 2, 5, 3];
+
+const island = randomMap({ cols: 30, rows: 18, seed: 7, biomes }).map;
+const foodAt = (cell: number) => {
+  const look = island.cells[cell];
+  if (look < biomes.length) return foodOfBiome[look];
+  return island.looks[look] === 'farmland' ? 6 : 0;   // none on water, on roads and in towns
+};
+```
+
+In the `looks` of the map the biomes come first, in their order: a cell with a number below `biomes.length` is that biome, which finds it in the tables of your game as well. After them come `sea`, `lake`, `river`, `road`, `town`, `structure` and `farmland`, in this order. The cell that `towns` names is the `structure`; the houses and fields of the town lie around it.
 
 ## Fog
 

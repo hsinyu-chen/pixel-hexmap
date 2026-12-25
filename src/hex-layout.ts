@@ -40,6 +40,13 @@ export function pastSide(col: number, row: number, side: number): readonly [col:
   return [dy === 0 ? col + dx : col + dx + (standsEast(row) ? 0.5 : -0.5), row + dy];
 }
 
+/** The cells beside another on the map, by their numbers, `row * cols + col`, clockwise from the east: six, or fewer at its edge. */
+export function besides({ cols, rows }: GridSize, cell: number): number[] {
+  return SIDES.map((_, side) => pastSide(cell % cols, Math.floor(cell / cols), side))
+    .filter(([col, row]) => col >= 0 && row >= 0 && col < cols && row < rows)
+    .map(([col, row]) => row * cols + col);
+}
+
 /** The width and height of the drawn map of `cols` × `rows` cells, in cells. */
 export function sheetSpan({ cols, rows }: GridSize): { readonly width: number; readonly height: number } {
   return { width: cols + 2 * PAD, height: rows + 2 * PAD };

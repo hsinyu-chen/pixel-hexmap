@@ -8,6 +8,7 @@
 
 - 26 種地形、12 種風格,每種地形最多六項設定;可以畫一個地區,也可以畫一座村子。
 - 自己的圖樣和整套風格都是一份資料,有 47 個現成的小圖可以拿來組。
+- 用種子做出隨機地圖,氣候與生態系可以自己訂。
 - 同一張地圖每次畫出來都一樣。
 
 ## 安裝
@@ -25,6 +26,7 @@ npm install github:<owner>/pixel-hexmap
 | `pixel-hexmap` | 所有的名稱、圖樣的讀取與檢查、六角格的位置。很小,只讀寫地圖的地方用這個。 |
 | `pixel-hexmap/draw` | 負責畫圖,包含內建圖樣。 |
 | `pixel-hexmap/prompt` | 請語言模型寫圖樣用的提示,以及讀取它的回答。 |
+| `pixel-hexmap/random` | 用種子做出[隨機地圖](#隨機地圖),也很小。 |
 | `pixel-hexmap/testing` | 幫忙測試會畫地圖的頁面,需要 `vitest`。 |
 
 ## 在瀏覽器畫一張地圖
@@ -292,6 +294,59 @@ const drawnOnPaper = (map: Parameters<typeof hexScene>[0]) => hexScene({ ...map,
 ```
 
 <img src="docs/own-style.png" width="792" alt="畫成羊皮紙舊地圖的島,褐色調,紅屋頂。">
+
+## 隨機地圖
+
+`randomMap` 用一個種子做出一張地圖,給每次都要新世界的遊戲用:陸地與海、山、氣候、河、城鎮,還有城鎮之間的路。套件版本相同時,同樣的設定每次、在每種瀏覽器都得到同一張。存檔要能撐過套件更新的話,就把地圖與各個位置一起存下來,不要只存設定。
+
+<!-- examples/random.ts#map -->
+```ts
+import { hexScene } from 'pixel-hexmap/draw';
+import { CLIMATES, randomMap } from 'pixel-hexmap/random';
+
+const { map, towns, rivers, roads } = randomMap({ ...CLIMATES.tropical, land: 'archipelago', seed: 'treasure' });
+const scene = hexScene({ ...map, set: 'medieval' });
+```
+
+<img src="docs/climates.png" width="864" alt="同一座島在六種氣候下的樣子,附名稱。">
+
+每項設定都可以不寫。
+
+| 設定 | 值 | |
+|---|---|---|
+| `cols`、`rows` | 1 以上 | 不寫是 40 × 25 |
+| `seed` | 文字或數字 | 每個種子是不同的一張 |
+| `land` | `island` `archipelago` `continent` `inland` | 陸地佔一半、約三分之一、大部分、全部;這些名稱在 `LANDS`。大約 40 格以上的群島至少有兩座島 |
+| `temperature`、`moisture`、`mountains` | 0–1 | 陸地多熱、多濕、多高:有一半的陸地低於這個數字。`CLIMATES` 有幾組配好的,用名稱選:`temperate` `arctic` `desert` `tropical` `swampy` `alpine` |
+| `towns`、`rivers` | 0 以上 | 最多幾個;不寫就看地圖大小 |
+| `biomes` | 一張表 | 陸地由什麼組成,見下面 |
+
+`towns` 是格子的編號,第一個是最好的位置,適合當起點。`rivers` 的每一條是從源頭到河口的一串格子,`roads` 的每一條從一座城鎮到另一座。路跨過河的地方是橋,那一格兩邊都有。隔著海的城鎮之間沒有路。
+
+生態系是一個圖樣加上它在哪裡:`temperature`、`moisture`、`height` 各從多少到多少,都是 0 到 1;寫 `coast: true` 就只在海邊。每格陸地用表裡第一個符合的(`desert`、`tropical`、`swampy` 這三種氣候的陸地溫度全是 1);最後一列收下剩的,只能有圖樣。圖樣可以是地圖能用的任何一種,包括自己的配方。`DEFAULT_BIOMES` 是預設的那張表,可以從它改起。
+
+<!-- examples/random.ts#biomes -->
+```ts
+import type { Biome } from 'pixel-hexmap/random';
+
+const biomes: readonly Biome[] = [
+  { look: 'mountain', height: [0.85, 1] },
+  { look: 'beach', coast: true },
+  { look: { kind: 'forest', density: 'dense' }, moisture: [0.6, 1] },
+  { look: vineyard, temperature: [0.5, 1], height: [0, 0.7] },
+  { look: 'grass' },
+];
+const foodOfBiome = [0, 1, 2, 5, 3];
+
+const island = randomMap({ cols: 30, rows: 18, seed: 7, biomes }).map;
+const foodAt = (cell: number) => {
+  const look = island.cells[cell];
+  if (look < biomes.length) return foodOfBiome[look];
+  return island.looks[look] === 'farmland' ? 6 : 0;   // none on water, on roads and in towns
+};
+```
+
+地圖的 `looks` 依表的順序先放生態系:格子的數字小於 `biomes.length` 時就是第幾個生態系,拿它也能查你遊戲裡的資料。後面依序是 `sea`、`lake`、`river`、`road`、`town`、`structure`、`farmland`。`towns` 指的那一格是 `structure`,城鎮的房子與田在它周圍。
 
 ## 霧
 

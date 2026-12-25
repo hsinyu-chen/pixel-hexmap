@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CELL_REACH, drawnCellAt, drawnCentre, hexDistance, sheetSpan, standsEast } from './hex-layout.js';
+import { CELL_REACH, besides, drawnCellAt, drawnCentre, hexDistance, sheetSpan, standsEast } from './hex-layout.js';
 
 const SIZE = { cols: 6, rows: 5 };
 
@@ -30,6 +30,20 @@ describe('drawnCentre', () => {
     for (const { x, y } of cellsOf(SIZE).map(cell => drawnCentre(...cell))) {
       expect(Math.min(x - 0.5, width - x - 0.5, y - 2 / 3, height - y - 2 / 3)).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe('besides', () => {
+  it.each([SIZE, { cols: 1, rows: 1 }, { cols: 1, rows: 4 }])('gives the cells of the map whose hexagons touch: %j', size => {
+    const centres = cellsOf(size).map(cell => drawnCentre(...cell));
+    centres.forEach(({ x, y }, cell) => {
+      const touching = centres.flatMap((other, i) => (i !== cell && hexDistance((other.x - x) / 2, (other.y - y) / 2) < 0.001 ? [i] : []));
+      expect([...besides(size, cell)].sort((a, b) => a - b)).toEqual(touching);
+    });
+  });
+
+  it('goes clockwise from the east', () => {
+    expect(besides(SIZE, 7)).toEqual([8, 14, 13, 6, 1, 2]);
   });
 });
 

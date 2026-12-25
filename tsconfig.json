@@ -11,7 +11,7 @@
     "module": "NodeNext",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"],
-    "paths": { "pixel-hexmap": ["./src/index.ts"], "pixel-hexmap/draw": ["./src/draw.ts"], "pixel-hexmap/prompt": ["./src/prompt.ts"], "pixel-hexmap/testing": ["./src/testing/index.ts"] },
+    "paths": { "pixel-hexmap": ["./src/index.ts"], "pixel-hexmap/draw": ["./src/draw.ts"], "pixel-hexmap/prompt": ["./src/prompt.ts"], "pixel-hexmap/random": ["./src/random/index.ts"], "pixel-hexmap/testing": ["./src/testing/index.ts"] },
     "allowImportingTsExtensions": true,
     "noEmit": true
   },

@@ -1,7 +1,8 @@
 // Draws the pictures of the READMEs and the logo and icon of the demo page, with the built package: `npm run pictures`.
 import { writeFileSync } from 'node:fs';
 import { BUILTIN_TILE_IDS, SHADES, TILE_PARAMS, TILE_PIECES, TILE_SET_IDS, UNSEEN, drawnCentre, halfHeightAt, type BuiltinTileId, type HexMap, type KindTile, type TileKind, type TileSetId } from 'pixel-hexmap';
-import { drawSprite, hexScene, paintMap, recipeOf, rgbOf } from 'pixel-hexmap/draw';
+import { drawSprite, hexScene, paintMap, recipeOf, rgbOf, type Pixels } from 'pixel-hexmap/draw';
+import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
 import { scene as paperScene } from '../examples/style.ts';
@@ -117,6 +118,26 @@ function own(): void {
   paperSheet.save('docs/own-style.png');
 }
 
+/** `pixels` at half their size. */
+function halved({ width, height, data }: Pixels): Pixels {
+  const [across, down] = [width >> 1, height >> 1];
+  const half = new Uint8ClampedArray(across * down * 4);
+  for (let i = 0; i < half.length; i++) {
+    const [x, y] = [(i >> 2) % across, Math.floor((i >> 2) / across)];
+    const from = (y * width + x) * 8 + i % 4;
+    half[i] = (data[from] + data[from + 4] + data[from + width * 4] + data[from + width * 4 + 4]) / 4;
+  }
+  return { width: across, height: down, data: half };
+}
+
+/** The same island in each climate. */
+function climates(): void {
+  const size = { cols: 34, rows: 20 };
+  const drawn = (climate: ClimateName) => halved(picture(randomMap({ ...size, ...CLIMATES[climate], seed: 1 }).map));
+  const { width, height } = drawn('temperate');
+  gallery('docs/climates.png', Object.keys(CLIMATES) as ClimateName[], 2, { width, height }, climate => [climate], (sheet, climate, left, top) => sheet.lay(drawn(climate), left, top));
+}
+
 /** What somebody has seen of the island who looked around the city before going west. */
 function fog(): void {
   const way = [[27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]].map(([col, row]) => drawnCentre(col, row));
@@ -155,4 +176,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, settings, pieces, villages, own, fog]) draw();
+for (const draw of [logo, hero, looks, styles, settings, pieces, villages, own, climates, fog]) draw();

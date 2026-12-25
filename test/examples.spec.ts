@@ -73,6 +73,16 @@ describe('the examples', () => {
     expect(paintMap(scene).width).toBe(16.5 * 24);
   });
 
+  it('random: makes a map, and one with biomes of its own', async () => {
+    const { biomes, foodAt, island, map, rivers, roads, scene, towns } = await import('../examples/random.ts');
+    expect(paintMap(scene).width).toBe(40.5 * 24);
+    expect(towns.length).toBeGreaterThan(1);
+    expect([...rivers, ...roads].flat().every(cell => cell < map.cells.length)).toBe(true);
+    const used = new Set(island.cells);
+    expect(biomes.filter((_, i) => !used.has(i))).toEqual([]);
+    expect(new Set(island.cells.map((_, cell) => foodAt(cell)))).toEqual(new Set([0, 1, 2, 5, 3, 6]));
+  });
+
   it('fog: hides what was not seen', async () => {
     const { scene } = await import('../examples/fog.ts');
     expect(scene.terrain.filter(terrain => terrain === UNSEEN)).toHaveLength(13);
