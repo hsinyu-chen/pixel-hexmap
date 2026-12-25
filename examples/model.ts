@@ -30,8 +30,9 @@ const scene = hexScene({
   cols: 3,
   rows: 2,
   cells: [0, 1, 1, 0, 1, 0],
-  looks: ['desert', glass ?? 'barren'],
+  looks: ['desert', glass?.recipe ?? 'barren'],
 });
+if (glass) console.log(glass.look);
 // #endregion
 
 // #region map

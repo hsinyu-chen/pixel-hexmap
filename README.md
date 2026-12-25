@@ -258,13 +258,14 @@ const scene = hexScene({
   cols: 3,
   rows: 2,
   cells: [0, 1, 1, 0, 1, 0],
-  looks: ['desert', glass ?? 'barren'],
+  looks: ['desert', glass?.recipe ?? 'barren'],
 });
+if (glass) console.log(glass.look);
 ```
 
 There are two ways. With `parts` the model picks from the ready-made pictures and colours them, which small models can do too. With `shapes` it draws the things itself, which takes a larger one; the list of its shapes has no limit in the schema, so give the request a `max_tokens`. To have a look of parts done anew, give `lookQuestion` the parts it has as `partsNow`, and the model is told to take others.
 
-`lookFromAnswer` takes the parsed answer, whatever is in it; text that is no JSON is for you to catch. It leaves out what it cannot read, and of what the model drew itself what could not be made out on its ground, so `props` may come back empty. It is `null` only without a colour for the ground that can be read.
+`lookFromAnswer` takes the parsed answer, whatever is in it; text that is no JSON is for you to catch. `recipe` is the look, and `look` says in the words of the model what one sees there. It leaves out what it cannot read, and of what the model drew itself what could not be made out on its ground, so the `props` of the recipe may come back empty. It is `null` only without a colour for the ground that can be read.
 
 ### A map
 

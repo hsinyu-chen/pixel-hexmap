@@ -20,14 +20,13 @@ export function blockQuestion(sentence: string, way: LookWay, partsNow: readonly
     ...LOOK_PROMPTS[way],
     text: lookQuestion({ name: sentence, partsNow }),
     read: answer => {
-      const recipe = lookFromAnswer(answer, way);
-      const look = readLook(recipe);
-      if (!recipe || !look) return null;
-      const { look: said } = answer as { readonly look?: unknown };
+      const planned = lookFromAnswer(answer, way);
+      const look = readLook(planned?.recipe);
+      if (!planned || !look) return null;
       return {
         look,
-        says: typeof said === 'string' ? said.trim().slice(0, LONGEST_SAID) : '',
-        parts: recipe.props.flatMap(prop => ('part' in prop ? [prop.part] : [])),
+        says: planned.look.slice(0, LONGEST_SAID),
+        parts: planned.recipe.props.flatMap(prop => ('part' in prop ? [prop.part] : [])),
       };
     },
   };

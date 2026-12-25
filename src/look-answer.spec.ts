@@ -6,10 +6,11 @@ import { readTileRecipe, type WrittenRecipe } from './tile-recipe.js';
 
 /** The look read from `answer`, which must give one that is a recipe without problems. */
 function lookOf(way: LookWay, answer: object): WrittenRecipe {
-  const look = lookFromAnswer(answer, way);
-  if (!look) throw new Error('no look');
-  expect(readTileRecipe(look)).toEqual({ recipe: look, problems: [] });
-  return look;
+  const planned = lookFromAnswer(answer, way);
+  if (!planned) throw new Error('no look');
+  const { recipe } = planned;
+  expect(readTileRecipe(recipe)).toEqual({ recipe, problems: [] });
+  return recipe;
 }
 
 /** The answer with only one thing, `width` × 6, of one shape in red unless `shape` says otherwise. */
@@ -81,6 +82,10 @@ describe('lookFromAnswer', () => {
         expect(lookOf(way, { ...answer, things }).props, JSON.stringify(things)).toEqual([]);
       }
     });
+  });
+
+  it.each([['  Black trees over ash. ', 'Black trees over ash.'], ['', ''], [undefined, ''], [7, '']])('says what the model saw: %j', (look, said) => {
+    expect(lookFromAnswer({ ...PARTS_ANSWER, look }, 'parts')!.look).toBe(said);
   });
 
   it('leaves out a part there is not and keeps the others', () => {

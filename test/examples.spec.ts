@@ -66,7 +66,8 @@ describe('the examples', () => {
       max_tokens: 4096, messages: [{ content: system }, { content }], response_format: { type: 'json_schema', json_schema: { schema } },
     });
     expect(forLook).toMatchObject(asked(LOOK_PROMPTS.parts, 'Terrain: Glass desert\nSand melted into glass that glows at night.'));
-    expect(glass?.props).toHaveLength(3);
+    expect(glass?.recipe.props).toHaveLength(3);
+    expect(glass?.look).toBe(PARTS_ANSWER.look);
     expect(paintMap(scene).width).toBe(3.5 * 24);
     expect(forMap).toMatchObject(asked(mapPrompt({ cols: 32, rows: 20 }), 'A snowy plain with a lone castle in the north-east corner. A road runs from the castle to a small town in the south-west.'));
     expect(log).toHaveBeenCalledWith(CASTLE_ANSWER.plan);

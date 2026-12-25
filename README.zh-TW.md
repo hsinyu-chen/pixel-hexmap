@@ -258,13 +258,14 @@ const scene = hexScene({
   cols: 3,
   rows: 2,
   cells: [0, 1, 1, 0, 1, 0],
-  looks: ['desert', glass ?? 'barren'],
+  looks: ['desert', glass?.recipe ?? 'barren'],
 });
+if (glass) console.log(glass.look);
 ```
 
 做法有兩種。`parts` 是從現成的小圖裡挑、再換顏色,小模型也做得到。`shapes` 是模型自己把東西畫出來,需要大一點的模型;schema 沒有限制形狀的數量,請求要設 `max_tokens`。用 `parts` 做的圖樣想重做一份時,把它現在用的零件寫進 `lookQuestion` 的 `partsNow`,模型就會被要求換別的。
 
-`lookFromAnswer` 收的是解析過的回答,裡面寫了什麼都可以;不是 JSON 的文字要自己接住。讀不懂的會略過,模型自己畫的東西在地面上看不清楚也會略過,所以 `props` 可能是空的。只有讀不到地面顏色時才會是 `null`。
+`lookFromAnswer` 收的是解析過的回答,裡面寫了什麼都可以;不是 JSON 的文字要自己接住。`recipe` 是圖樣,`look` 是模型用自己的話說明看起來如何。讀不懂的會略過,模型自己畫的東西在地面上看不清楚也會略過,所以配方的 `props` 可能是空的。只有讀不到地面顏色時才會是 `null`。
 
 ### 地圖
 

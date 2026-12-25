@@ -24,13 +24,21 @@ const PROP_OF: Readonly<Record<LookWay, (thing: Raw) => Raw>> = {
   shapes: ({ name, width, height, amount, shapes }) => ({ name, width, height, amount: valueOf(AMOUNT_WORDS, amount), shapes: boxShapesOf(shapes) }),
 };
 
+/** A look as a model described it. */
+export interface PlannedLook {
+  /** `props` may be empty: nothing on it could be read, or made out on its ground. */
+  readonly recipe: WrittenRecipe;
+  /** What one sees there, in the words of the model; empty where it wrote none. */
+  readonly look: string;
+}
+
 /**
  * The look that `answer`, the parsed answer of a model asked with `LOOK_PROMPTS[way]`, describes. What cannot be read is left out, and so is a drawn
- * thing that nobody could make out on its ground, so that `props` may be empty. Null only without a ground colour that can be read.
+ * thing that nobody could make out on its ground. Null only without a ground colour that can be read.
  */
-export function lookFromAnswer(answer: unknown, way: LookWay): WrittenRecipe | null {
+export function lookFromAnswer(answer: unknown, way: LookWay): PlannedLook | null {
   if (!isRecord(answer)) return null;
-  const { ground_color, pattern, pattern_color, liquid, height, edge, things } = answer;
+  const { look, ground_color, pattern, pattern_color, liquid, height, edge, things } = answer;
   const { recipe } = readTileRecipe({
     height: valueOf(HEIGHT_WORDS, height),
     liquid,
@@ -41,10 +49,13 @@ export function lookFromAnswer(answer: unknown, way: LookWay): WrittenRecipe | n
   if (!recipe) return null;
   const { base, layers } = recipe.ground;
   return {
-    ...recipe,
-    ground: { base, layers: [...grainOf(base), ...layers] },
-    // The ready-made parts are shaded and outlined to stand out.
-    props: recipe.props.filter(prop => 'part' in prop || standsOut(prop, rgbOf(base))),
+    recipe: {
+      ...recipe,
+      ground: { base, layers: [...grainOf(base), ...layers] },
+      // The ready-made parts are shaded and outlined to stand out.
+      props: recipe.props.filter(prop => 'part' in prop || standsOut(prop, rgbOf(base))),
+    },
+    look: typeof look === 'string' ? look.trim() : '',
   };
 }
 
