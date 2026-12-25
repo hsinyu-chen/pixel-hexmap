@@ -143,9 +143,9 @@ describe('the tone of a terrain', () => {
   it('colours the ground, the pixels, the shapes and the top of a mountain, and the outline with them', () => {
     const recipe = readable({
       ground: { base: '#c08040', layers: [{ pattern: 'dots', color: '#c08040' }] },
-      props: [{ shapes: [{ kind: 'pixels', rows: ['o'], palette: { o: '#c08040' } }, { kind: 'rect', color: '#c08040' }, { kind: 'peak', color: '#c08040', top: '#c08040' }] }],
+      props: [{ shapes: [{ kind: 'pixels', rows: ['o'], palette: { o: '#c08040' } }, { kind: 'rect', color: '#c08040' }, { kind: 'peak', color: '#c08040', top: '#c08040' }, { kind: 'mound', color: '#c08040' }] }],
     });
-    const cold = readable({ ...recipe, ground: { base: '#9b867a', layers: [{ pattern: 'dots', color: '#9b867a' }] }, props: [{ shapes: [{ kind: 'pixels', rows: ['o'], palette: { o: '#9b867a' } }, { kind: 'rect', color: '#9b867a' }, { kind: 'peak', color: '#9b867a', top: '#9b867a' }] }] });
+    const cold = readable({ ...recipe, ground: { base: '#9b867a', layers: [{ pattern: 'dots', color: '#9b867a' }] }, props: [{ shapes: [{ kind: 'pixels', rows: ['o'], palette: { o: '#9b867a' } }, { kind: 'rect', color: '#9b867a' }, { kind: 'peak', color: '#9b867a', top: '#9b867a' }, { kind: 'mound', color: '#9b867a' }] }] });
     expect(inTone(recipe, 'cold').data).toEqual(paintSample(cold).data);
     expect(lookOf({ ...recipe, tone: 'cold' }, TILE_SIDE).line).toEqual(lookOf(cold, TILE_SIDE).line);
   });

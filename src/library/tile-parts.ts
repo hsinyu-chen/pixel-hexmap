@@ -20,6 +20,11 @@ export function drawn(name: string, amount: number, palette: Readonly<Record<str
   return { name, amount, width: rows[0].length, height: rows.length, grows: false, shapes: [{ kind: 'pixels', x: 0, y: 0, rows, palette }] };
 }
 
+/** Rolling hills of the colour `color`. */
+export function rollingHill(color: string): TileProp {
+  return { name: 'hill', amount: 4, width: 24, height: 7, grows: true, shapes: [{ kind: 'mound', x: 0, y: 0, w: 24, h: 7, color }] };
+}
+
 /** A wall of the colour `top` with a little `grain` on top, and a tower drawn pixel by pixel. */
 export function standingWall(
   { top, grain, ...strip }: { readonly top: string; readonly grain: string; readonly width: number; readonly line?: string },
@@ -157,14 +162,6 @@ export const BOULDER_ROWS = [
   'ollmmmmddo',
   '.ommmdddo.',
   '..oooooo..',
-];
-
-export const HILL_ROWS = [
-  '.....oooooo......',
-  '...oollllmmoo....',
-  '..olllllmmmmdo...',
-  '.ollllmmmmmmddo..',
-  'olllmmmmmmmdddddo',
 ];
 
 export const REED_ROWS = [

@@ -1,5 +1,5 @@
 import type { TileRecipe } from '../tile-recipe.js';
-import { CRATER_ROWS, HILL_ROWS, ROCK_ROWS, SCRAP_ROWS, SMALL_CRATER_ROWS, SOLAR_FIELD_ROWS, TANK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { CRATER_ROWS, ROCK_ROWS, SCRAP_ROWS, SMALL_CRATER_ROWS, SOLAR_FIELD_ROWS, TANK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
 
 const PANEL = { o: '#22262e', l: '#f2f0ea', m: '#cfccc4', d: '#97948e' };
 const MARK = { y: '#f08a2c' };
@@ -67,7 +67,7 @@ export const COLONY_TILES = {
     height: 6,
     liquid: false,
     ground: { base: '#a98a70', layers: mottled('#9d7f66', '#b5967b') },
-    props: [drawn('hill', 7, { o: '#6b5240', l: '#dcc0a4', m: '#c0a084', d: '#957862' }, HILL_ROWS)],
+    props: [rollingHill('#c0a084')],
   },
   roverTrack: {
     height: 3,

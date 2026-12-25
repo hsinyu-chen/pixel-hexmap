@@ -89,6 +89,14 @@ describe('readTileRecipe', () => {
     expect(problems).toEqual([]);
   });
 
+  it('reads a mound, which has neither a top nor light', () => {
+    const mound = { kind: 'mound', x: 0, y: 1, w: 24, h: 7, color: '#7a2a22' };
+    const { prop, problems } = readProp({ grows: true, shapes: [mound, { ...mound, top: '#fff', glow: true }] });
+    expect(prop).toMatchObject({ grows: true, shapes: [mound, mound] });
+    expect(prop.shapes[1]).toEqual(mound);
+    expect(problems.map(problem => problem.split(': ')[0]).sort()).toEqual(['glow', 'top'].map(key => `props.0.shapes.1.${key}`));
+  });
+
   it('draws a mountain without a top of a colour that is none, and warns of light it cannot give', () => {
     const { prop, problems } = readProp({ shapes: [{ kind: 'peak', w: NaN, h: '9', color: '#7a2a22', top: 'snow', glow: true }] });
     expect(prop.shapes).toEqual([{ kind: 'peak', x: 0, y: 0, w: 1, h: 1, color: '#7a2a22' }]);

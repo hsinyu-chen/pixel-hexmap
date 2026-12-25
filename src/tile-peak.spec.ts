@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { PEAK_KINDS, PEAK_ROOM, Peak, TALLEST, halfSpan, peakTones, summitsOf, type PeakKind } from './tile-peak.js';
+import { PEAK_ROOM, Peak, TALLEST, peakHalfSpan, peakTones } from './tile-peak.js';
 import type { PeakShape } from './tile-recipe.js';
+import { FORM_KINDS, summitsOf, type FormKind } from './tile-summits.js';
 
 const SHAPE: PeakShape = { kind: 'peak', x: 0, y: 0, w: 24, h: 15, color: '#808080', top: '#ff00ff' };
 const CANVAS = { width: 24, height: 15 };
 const TONES = peakTones(SHAPE, [90, 90, 90]);
 
-const summits = (kind: PeakKind, height: number, shape = SHAPE) => summitsOf(shape, CANVAS, height / CANVAS.height, { seed: 11, kind, blunt: 0 });
+const summits = (kind: FormKind, height: number, shape = SHAPE) => summitsOf(shape, CANVAS, height / CANVAS.height, { seed: 11, kind, blunt: 0 });
 
 /** How many pixels of the lit top `peak` has. */
 function topPixels(peak: Peak): number {
@@ -19,8 +20,8 @@ function topPixels(peak: Peak): number {
 
 describe('summitsOf', () => {
   it('sets a lesser summit beside the main one of some kinds, but not on a small mountain', () => {
-    expect(PEAK_KINDS.map(kind => summits(kind, 40).length)).toEqual([1, 1, 2, 2, 2]);
-    expect(PEAK_KINDS.map(kind => summits(kind, 10).length)).toEqual([1, 1, 1, 1, 1]);
+    expect(FORM_KINDS.map(kind => summits(kind, 40).length)).toEqual([1, 1, 2, 2, 2]);
+    expect(FORM_KINDS.map(kind => summits(kind, 10).length)).toEqual([1, 1, 1, 1, 1]);
     const [lesser, main] = summits('left shoulder', 40);
     expect(lesser.x).toBeLessThan(main.x);
     expect(lesser.height).toBeLessThan(main.height);
@@ -40,7 +41,7 @@ describe('Peak', () => {
         for (const scale of [1, 1 / 3, 1 / 12]) {
           const peak = new Peak(summit, TONES, scale);
           // Its middle, too, is up to half a pixel off, and its last pixel is one wide.
-          expect(Math.max(...peak.west, ...peak.east) + 1.5).toBeLessThanOrEqual(halfSpan(summit) * scale + PEAK_ROOM.aside);
+          expect(Math.max(...peak.west, ...peak.east) + 1.5).toBeLessThanOrEqual(peakHalfSpan(summit) * scale + PEAK_ROOM.aside);
           expect(peak.rows).toBeLessThanOrEqual(summit.height * scale + PEAK_ROOM.above + 0.5);
         }
       }

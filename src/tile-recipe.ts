@@ -9,7 +9,7 @@ export type TilePattern = typeof TILE_PATTERNS[number];
 
 export const BOX_SHAPES = ['rect', 'ellipse', 'dome', 'triangle', 'triangle_down', 'diamond', 'line'] as const;
 export type BoxShapeKind = typeof BOX_SHAPES[number];
-const SHAPE_KINDS = [...BOX_SHAPES, 'peak', 'pixels'] as const;
+const SHAPE_KINDS = [...BOX_SHAPES, 'peak', 'mound', 'pixels'] as const;
 
 /** The most of each part a recipe keeps; what is over is left out. */
 export const TILE_LIMITS = { layers: 6, props: 3, shapes: 12, side: TILE_SIDE, gateSide: 32, colors: 12 } as const;
@@ -70,7 +70,20 @@ export interface PeakShape {
   readonly top?: string;
 }
 
-export type TileShape = BoxShape | PeakShape | PixelShape;
+/** A round, low hill with its foot along the bottom of the box, where it fades into the ground: its light, its shade and its outline come from `color`. One that grows is drawn only on its own land. */
+export interface MoundShape {
+  readonly kind: 'mound';
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly color: string;
+}
+
+/** The shapes that rise into ranges when a prop of them grows. */
+export type RiseShape = PeakShape | MoundShape;
+
+export type TileShape = BoxShape | RiseShape | PixelShape;
 
 /** Something small that stands on the terrain; `amount` from 1, one in many cells, to 9, several in each. */
 export interface TileProp {
@@ -185,9 +198,12 @@ const GROUND_KEYS = ['base', 'layers'];
 const LAYER_KEYS = ['pattern', 'color', 'size', 'amount'];
 const PROP_KEYS = ['name', 'amount', 'width', 'height', 'grows', 'shapes', 'part'];
 const PIECE_KEYS = ['part', 'color', 'amount', 'name'];
-const BOX_KEYS = ['kind', 'x', 'y', 'w', 'h', 'color', 'glow'];
-const PEAK_KEYS = ['kind', 'x', 'y', 'w', 'h', 'color', 'top'];
+const MOUND_KEYS = ['kind', 'x', 'y', 'w', 'h', 'color'];
+const BOX_KEYS = [...MOUND_KEYS, 'glow'];
+const PEAK_KEYS = [...MOUND_KEYS, 'top'];
 const PIXELS_KEYS = ['kind', 'x', 'y', 'rows', 'palette'];
+/** The keys of the shapes that have others than {@link BOX_KEYS}. */
+const OTHER_KEYS: Readonly<Partial<Record<TileShape['kind'], readonly string[]>>> = { pixels: PIXELS_KEYS, peak: PEAK_KEYS, mound: MOUND_KEYS };
 /** The most unknown keys of one mapping that are reported. */
 const SHOWN_KEYS = 5;
 
@@ -368,13 +384,14 @@ class RecipeReader {
     if (!fields) return null;
     const kind = this.oneOf(fields, 'kind', path, SHAPE_KINDS);
     if (kind === null) return null;
-    this.unknownKeys(fields, path, kind === 'pixels' ? PIXELS_KEYS : kind === 'peak' ? PEAK_KEYS : BOX_KEYS);
+    this.unknownKeys(fields, path, OTHER_KEYS[kind] ?? BOX_KEYS);
     const at = { x: this.whole(fields, 'x', path, -side, side, 0), y: this.whole(fields, 'y', path, -side, side, 0) };
     if (kind === 'pixels') return this.pixels(fields, path, at, side);
     const color = this.color(fields, 'color', path);
     if (color === null) return null;
     const least = kind === 'line' ? -side : 1;
     const box = { ...at, w: this.whole(fields, 'w', path, least, side, 1), h: this.whole(fields, 'h', path, least, side, 1), color };
+    if (kind === 'mound') return { kind, ...box };
     if (kind !== 'peak') return { kind, ...box, glow: this.flag(fields, 'glow', path) };
     const top = this.optionalColor(fields, 'top', path);
     return { kind, ...box, ...(top !== null ? { top } : {}) };

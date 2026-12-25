@@ -1,5 +1,5 @@
 import type { TileRecipe } from '../tile-recipe.js';
-import { CROP_ROWS, HILL_ROWS, LEAF_TREE_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { CROP_ROWS, LEAF_TREE_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
 
 const BRASS = { o: '#24170f', l: '#f0c878', m: '#c08c40', d: '#80562a' };
 const BRICK = { r: '#a8583e', q: '#7c3c2c', w: '#ffd98a', k: '#2c2220' };
@@ -77,7 +77,7 @@ export const STEAMPUNK_TILES = {
     height: 6,
     liquid: false,
     ground: { base: '#a08a62', layers: mottled('#947f58', '#ac966d') },
-    props: [drawn('hill', 7, { o: '#5f4c30', l: '#dcc696', m: '#bfa676', d: '#8d7650' }, HILL_ROWS)],
+    props: [rollingHill('#bfa676')],
   },
   ironPeaks: {
     height: 8,

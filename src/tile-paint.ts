@@ -3,12 +3,13 @@ import { SHADES, UNSEEN } from './hex-map.js';
 import { CORNER_SHARE, DARK, Land, type Standing } from './tile-land.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
-import { Peak, summitsOf } from './tile-peak.js';
 import { emptyPixels, mixed, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type TileRecipe } from './tile-recipe.js';
 import { boxOf, type Grown } from './tile-relief.js';
+import { RISES } from './tile-rises.js';
 import { wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
 import { SHADOW as FOOT_SHADOW } from './tile-sprite.js';
+import { summitsOf, type Rise } from './tile-summits.js';
 import { clamp } from './tile-values.js';
 import { cornerOf, type WallPiece } from './tile-wall.js';
 import { WATER_FRAMES, swayed } from './tile-water.js';
@@ -41,6 +42,10 @@ const FADE_FREQUENCY = 2.5;
 /** How far the ground of a terrain with growing props darkens a cell further inside, from what depth on, and at most. */
 const DEEPENING = { from: 0.5, perCell: 0.22, most: 0.55 };
 const FOOT_SHADOW_SHARE = 0.3;
+
+/** What {@link Painter.standers} has beside the lands: nothing standing there, and a wall, which no land of props has. */
+const NOBODY = -1;
+const WALL = -2;
 
 const SALT = { foam: 8, fog: 12, wash: 77 } as const;
 
@@ -144,6 +149,8 @@ class Painter {
   private readonly height: number;
   /** By pixel: the row-major index of the cell it is in, or -1 off the grid. */
   private readonly cells: Int32Array;
+  /** By pixel: the land of the cell of the last thing drawn there, one of {@link TileScene.land}, or {@link NOBODY}, or {@link WALL}. */
+  private readonly standers: Int16Array;
   /** Pixels at {@link TILE_SIDE} a cell to one pixel of the picture. */
   private readonly scale: number;
 
@@ -155,6 +162,7 @@ class Painter {
     this.out = emptyPixels(this.width, this.height);
     this.scale = TILE_SIDE / scene.side;
     this.cells = new Int32Array(this.width * this.height);
+    this.standers = new Int16Array(this.width * this.height);
     this.eachPixel((at, px, py) => {
       this.cells[at] = land.cellAt(px, py);
     });
@@ -235,7 +243,7 @@ class Painter {
   }
 
   private props(): void {
-    const { scene: { cols, rows, side, terrain }, box, land } = this;
+    const { scene: { cols, rows, side, terrain, land: lands }, box, land } = this;
     const { relief, propReach: { drawn } } = land;
     const reaches = relief ? [drawn, relief.reach] : [drawn];
     const [aside, up, down] = [Math.max(...reaches.map(reach => reach.side)), Math.max(...reaches.map(reach => reach.up)), Math.max(...reaches.map(reach => reach.down))];
@@ -243,22 +251,25 @@ class Painter {
     const last = Math.min(rows - 1, Math.floor(box.bottom / side + up - CELL_REACH.north));
     const west = Math.max(0, Math.floor(box.left / side - aside - CELL_REACH.east));
     const east = Math.min(cols - 1, Math.floor(box.right / side + aside - CELL_REACH.west));
-    const standing: (Standing | Grown | WallPiece)[] = [];
+    const standing: { readonly of: number; readonly thing: Standing | Grown | WallPiece }[] = [];
     for (let row = first; row <= last; row++) {
       for (let col = west; col <= east; col++) {
         const cell = row * cols + col;
-        if (terrain[cell] !== UNSEEN) standing.push(...land.propsOf(cell), ...relief?.standingOn(cell) ?? [], ...land.wallsOf(cell), ...land.towersOf(cell));
+        if (terrain[cell] === UNSEEN) continue;
+        for (const thing of [...land.propsOf(cell), ...relief?.standingOn(cell) ?? []]) standing.push({ of: lands[cell], thing });
+        for (const thing of [...land.wallsOf(cell), ...land.towersOf(cell)]) standing.push({ of: WALL, thing });
       }
     }
-    for (const prop of standing.sort((a, b) => a.foot - b.foot)) {
-      if ('form' in prop) this.grown(prop);
-      else if ('pixels' in prop) this.stamp(prop.pixels, prop);
-      else this.stamp(prop.prop.sprite.pixels, cornerOf(prop, side));
+    this.standers.fill(NOBODY);
+    for (const { of, thing } of standing.sort((a, b) => a.thing.foot - b.thing.foot)) {
+      if ('form' in thing) this.grown(thing, of);
+      else if ('pixels' in thing) this.stamp(thing.pixels, thing, of);
+      else this.stamp(thing.prop.sprite.pixels, cornerOf(thing, side), of);
     }
   }
 
-  /** Draws a grown prop part by part at its own size. */
-  private grown(grown: Grown): void {
+  /** Draws a grown prop of the land `of` part by part at its own size. */
+  private grown(grown: Grown, of: number): void {
     const { prop, x, foot, height, form } = grown;
     const { side } = this.scene;
     const box = boxOf(grown, side);
@@ -267,25 +278,36 @@ class Painter {
     for (const part of prop.parts) {
       if ('drawnAt' in part) {
         const { pixels, rim } = part.drawnAt(scale / this.scale);
-        this.stamp(pixels, { left: Math.round(x * side - pixels.width / 2), top: Math.round(foot * side) - pixels.height + rim });
+        this.stamp(pixels, { left: Math.round(x * side - pixels.width / 2), top: Math.round(foot * side) - pixels.height + rim }, of);
         continue;
       }
-      for (const summit of summitsOf(part.shape, prop, scale, form)) this.peak(new Peak(summit, part.tones, 1 / this.scale), x * side + summit.x / this.scale, foot * side + summit.foot / this.scale);
+      const { keepsToLand } = RISES[part.shape.kind];
+      for (const summit of summitsOf(part.shape, prop, scale, form)) this.rise(part.drawn(summit, 1 / this.scale), x * side + summit.x / this.scale, foot * side + summit.foot / this.scale, of, keepsToLand);
     }
   }
 
-  /** Draws a peak with the middle of its foot at `x`, `foot`, on the pixels of the cells ever seen. */
-  private peak(peak: Peak, x: number, foot: number): void {
+  /** Draws `rise` of the land `of` with the middle of its foot at `x`, `foot`, on the pixels of the cells ever seen; one that keeps to its land neither on other ground nor over what stands on that. */
+  private rise(rise: Rise, x: number, foot: number, of: number, keepsToLand: boolean): void {
     const middle = Math.round(x) - this.box.left;
-    const top = Math.round(foot) - peak.rows + 1 - this.box.top;
-    for (let row = Math.max(0, -top); row < Math.min(peak.rows, this.height - top); row++) {
-      for (let i = Math.max(-middle, -peak.west[row]); i <= Math.min(this.width - 1 - middle, peak.east[row]); i++) {
+    const top = Math.round(foot) - rise.rows + 1 - this.box.top;
+    for (let row = Math.max(0, -top); row < Math.min(rise.rows, this.height - top); row++) {
+      for (let i = Math.max(-middle, -rise.west[row]); i <= Math.min(this.width - 1 - middle, rise.east[row]); i++) {
         const at = (top + row) * this.width + middle + i;
-        if (this.isDark(at)) continue;
-        if (peak.isShadow(row)) this.blend(at, FOOT_SHADOW, FOOT_SHADOW_SHARE);
-        else this.set(at, peak.colorAt(i, row));
+        if (this.isDark(at) || (keepsToLand && !this.isOnly(at, of))) continue;
+        this.standers[at] = of;
+        const isShadow = row === rise.rows - 1;
+        const color = isShadow ? FOOT_SHADOW : rise.colorAt(i, row);
+        const share = isShadow ? FOOT_SHADOW_SHARE : rise.shareAt(i, row);
+        if (share < 1) this.blend(at, color, share);
+        else this.set(at, color);
       }
     }
+  }
+
+  /** Whether a pixel shows the land `of` and nothing that stands on another. */
+  private isOnly(at: number, of: number): boolean {
+    const { land, cells, standers, box, width } = this;
+    return (standers[at] === NOBODY || standers[at] === of) && land.shownIn(cells[at], box.left + at % width, box.top + Math.floor(at / width)) === of;
   }
 
   /** Whether a pixel is in a cell never seen or off the grid. */
@@ -293,8 +315,8 @@ class Painter {
     return this.cells[at] < 0 || this.scene.terrain[this.cells[at]] === UNSEEN;
   }
 
-  /** Draws `pixels` with their upper left one at `corner`, on the pixels of the cells ever seen. */
-  private stamp(pixels: Pixels, corner: { readonly left: number; readonly top: number }): void {
+  /** Draws `pixels` of a thing of the land `of` with their upper left one at `corner`, on the pixels of the cells ever seen. */
+  private stamp(pixels: Pixels, corner: { readonly left: number; readonly top: number }, of: number): void {
     const left = corner.left - this.box.left;
     const top = corner.top - this.box.top;
     const { data } = this.out;
@@ -304,6 +326,7 @@ class Painter {
         const alpha = pixels.data[from + 3] / 255;
         const at = (top + j) * this.width + left + i;
         if (alpha === 0 || this.isDark(at)) continue;
+        this.standers[at] = of;
         for (let k = 0; k < 3; k++) data[at * 4 + k] += (pixels.data[from + k] - data[at * 4 + k]) * alpha;
       }
     }

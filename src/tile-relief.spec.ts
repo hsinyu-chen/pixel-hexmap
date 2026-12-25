@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { drawnCellAt, drawnCentre, hexDistance } from './hex-layout.js';
-import { summitsOf } from './tile-peak.js';
 import { TILE_SIDE, readTileRecipe } from './tile-recipe.js';
 import { Relief, boxOf, type Grown } from './tile-relief.js';
 import { hexScene } from './tile-scene.js';
+import { summitsOf } from './tile-summits.js';
 import { atNumber, letterMap, numberOf, seenAs, type At, type Seen } from './testing/letter-map.js';
 
 const SHROOM = readTileRecipe({ ground: { base: '#000000' }, props: [{ width: 12, height: 14, grows: true, shapes: [{ kind: 'dome', w: 12, h: 8, color: '#ff0000' }] }] }).recipe;

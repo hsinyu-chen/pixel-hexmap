@@ -2,10 +2,11 @@ import { SIDES, drawnCellAt, drawnCentre, halfHeightAt, hexDistance, pastSide, s
 import { UNSEEN } from './hex-map.js';
 import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
-import { PEAK_KINDS, PEAK_ROOM, halfSpan, summitsOf, type DrawnRoom, type PeakForm } from './tile-peak.js';
 import { TILE_SIDE } from './tile-recipe.js';
+import { RISES, type RiseRule } from './tile-rises.js';
 import type { TileScene } from './tile-scene.js';
 import { enlargedRoom } from './tile-sprite.js';
+import { FORM_KINDS, summitsOf, type DrawnRoom, type Form } from './tile-summits.js';
 import { clamp } from './tile-values.js';
 
 /** How deep inside its land counts as deepest, in cells, and how far around a cell the deepest one is looked for. */
@@ -13,14 +14,11 @@ const MOST_DEEP = 3;
 /** How much further than {@link MOST_DEEP} the middle of a cell is from any other land when all of the cell is that deep. */
 const HALF_CELL = 0.56;
 
-/** The part of the way in from the edge where nothing stands, and how fast props thin out and shrink from the middle outward. */
+/** The part of the way in from the edge where nothing stands. */
 const BARE = 0.15;
-const SPREAD = 0.4;
-/** The height at the edge and what a cell of depth adds, as shares of a prop's tallest. */
-const HEIGHT = { least: 16 / 66, perCell: 18 / 66 };
-/** The smallest that stands, as such a share. */
+/** The smallest that stands, as a share of a prop's tallest. */
 const SMALLEST = 6 / 66;
-/** The height of a small prop over that, as such shares: by chance, and by how far inside it stands. */
+/** The height of a small prop over the least its rule gives, as such shares: by chance, and by how far inside it stands. */
 const LOW_HEIGHT = { chance: 5 / 66, inside: 6 / 66 };
 /** The share of a prop's height that chance decides, about 1 with the least. */
 const SIZE = { least: 0.72, chance: 0.5 };
@@ -35,7 +33,7 @@ const UNDER_MARKER = [{ x: -0.2, y: 0.46 }, { x: 0.2, y: 0.5 }] as const;
 
 const SALT = {
   high: { x: 90, y: 91, order: 92, stands: 93, kind: 94, seed: 95, prop: 86 },
-  low: { x: 96, y: 97, order: 87, stands: 98, height: 99, kind: 88, blunt: 89, seed: 85, prop: 84 },
+  low: { x: 96, y: 97, order: 87, stands: 98, height: 99, kind: 88, blunt: 89, seed: 85, prop: 84, kept: 777 },
 } as const;
 
 /** A growing prop where it stands: the middle of its foot in cells, its height in pixels at {@link TILE_SIDE} a cell. */
@@ -44,7 +42,7 @@ export interface Grown {
   readonly x: number;
   readonly foot: number;
   readonly height: number;
-  readonly form: PeakForm;
+  readonly form: Form;
 }
 
 /** A part of the picture in cells. */
@@ -74,7 +72,10 @@ export function boxOf({ prop, x, foot, height, form }: Grown, side: number): Cel
   };
   for (const part of prop.parts) {
     if ('drawnAt' in part) cover(0, prop.width * scale / 2, enlargedRoom(prop));
-    else for (const summit of summitsOf(part.shape, prop, scale, form)) cover(summit.x, halfSpan(summit), PEAK_ROOM);
+    else {
+      const { halfSpan, room } = RISES[part.shape.kind];
+      for (const summit of summitsOf(part.shape, prop, scale, form)) cover(summit.x, halfSpan(summit), room);
+    }
   }
   return box;
 }
@@ -108,7 +109,7 @@ export class Relief {
 
   private constructor(private readonly scene: TileScene) {
     const props = scene.looks.flatMap(({ growing }) => growing);
-    const largest = props.flatMap(prop => PEAK_KINDS.map(kind => boxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt: bluntness(1) } }, scene.side)));
+    const largest = props.flatMap(prop => FORM_KINDS.map(kind => boxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt: bluntness(1) } }, scene.side)));
     this.reach = {
       side: Math.max(...largest.map(({ left, right }) => Math.max(-left, right))),
       up: Math.max(...largest.map(({ top }) => -top)),
@@ -120,8 +121,8 @@ export class Relief {
     this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / TILE_SIDE + 0.1;
     this.marks = [...scene.marked].map(cell => this.centreOf(cell));
     const span = sheetSpan(scene);
-    this.high = new Scatter({ step: 7, salts: SALT.high, room: { x: 0.39, y: 0.44 }, highest: 1 }, span, props, spot => this.highAt(spot));
-    this.low = new Scatter({ step: 6, salts: SALT.low, room: { x: 0.525, y: 0.54 }, highest: SMALLEST + LOW_HEIGHT.chance + LOW_HEIGHT.inside }, span, props, spot => this.lowAt(spot));
+    this.high = new Scatter({ step: 7, salts: SALT.high, room: { x: 0.39, y: 0.44 }, highest: () => 1 }, span, props, spot => this.highAt(spot));
+    this.low = new Scatter({ step: 6, salts: SALT.low, room: { x: 0.525, y: 0.54 }, highest: ({ low }) => low.least + LOW_HEIGHT.chance + LOW_HEIGHT.inside }, span, props, spot => this.lowAt(spot));
     // Two feet are up to a cell and a half further apart than the columns of their cells are, and a cell and a third than the rows.
     this.influence = Math.floor(Math.max(this.reach.side + 1.5, this.high.reach.x + 1.5, this.reach.up + 1.34, this.high.reach.y + 1.34));
   }
@@ -146,7 +147,7 @@ export class Relief {
     const { x, y } = this.centreOf(cell);
     return UNDER_MARKER.map((off, i) => {
       const prop = chosen(looks[terrain[cell]].growing, hash(cell, i, SALT.low.prop));
-      return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: PEAK_KINDS[i], seed: seedOf(cell, i, SALT.low.seed), blunt: 1 } };
+      return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: FORM_KINDS[i], seed: seedOf(cell, i, SALT.low.seed), blunt: 1 } };
     });
   }
 
@@ -173,12 +174,13 @@ export class Relief {
   private highAt({ i, j, x, y, order }: Spot): Grown | null {
     const found = this.insideAt(x, y);
     if (!found) return null;
-    const weight = Math.exp(-((1 - found.inside) ** 2) / (2 * SPREAD * SPREAD));
-    if (hash(i, j, SALT.high.stands) > weight * 1.7) return null;
     const prop = chosen(this.scene.looks[found.terrain].growing, hash(i, j, SALT.high.prop));
+    const { spread, high } = prop.rule;
+    const weight = Math.exp(-((1 - found.inside) ** 2) / (2 * spread * spread));
+    if (hash(i, j, SALT.high.stands) > weight * 1.7) return null;
     const size = weight * (SIZE.least + order * SIZE.chance);
-    const share = Math.max(SMALLEST, Math.min(1, HEIGHT.least + found.most * HEIGHT.perCell) * Math.min(1, size));
-    const kind = PEAK_KINDS[Math.floor(hash(i, j, SALT.high.kind) * PEAK_KINDS.length)];
+    const share = Math.max(SMALLEST, Math.min(1, high.least + found.most * high.perCell) * Math.min(1, size));
+    const kind = FORM_KINDS[Math.floor(hash(i, j, SALT.high.kind) * FORM_KINDS.length)];
     return this.fitted({ prop, x, foot: y, height: prop.tallest * share, form: { kind, seed: seedOf(i, j, SALT.high.seed), blunt: bluntness(size) } });
   }
 
@@ -187,8 +189,10 @@ export class Relief {
     const found = this.insideAt(x, y);
     if (!found || hash(i, j, SALT.low.stands) > Math.min(0.8, 0.3 + found.inside * 1.3)) return null;
     const prop = chosen(this.scene.looks[found.terrain].growing, hash(i, j, SALT.low.prop));
-    const share = SMALLEST + hash(i, j, SALT.low.height) * LOW_HEIGHT.chance + Math.min(1, found.inside * 1.4) * LOW_HEIGHT.inside;
-    const kind = PEAK_KINDS[Math.floor(hash(i, j, SALT.low.kind) * (PEAK_KINDS.length - 1))];
+    const { low } = prop.rule;
+    if (hash(i, j, SALT.low.kept) > low.kept) return null;
+    const share = low.least + hash(i, j, SALT.low.height) * LOW_HEIGHT.chance + Math.min(1, found.inside * 1.4) * LOW_HEIGHT.inside;
+    const kind = FORM_KINDS[Math.floor(hash(i, j, SALT.low.kind) * (FORM_KINDS.length - 1))];
     const blunt = 0.75 + hash(i, j, SALT.low.blunt) * 0.25;
     const grown = this.fitted({ prop, x, foot: y, height: prop.tallest * share, form: { kind, seed: seedOf(i, j, SALT.low.seed), blunt } });
     return grown && !this.onSlope(grown) ? grown : null;
@@ -343,8 +347,8 @@ interface ScatterRule {
   readonly salts: { readonly x: number; readonly y: number; readonly order: number };
   /** The room each takes, as shares of its width and height. */
   readonly room: { readonly x: number; readonly y: number };
-  /** The highest any of them is, as a share of its prop's tallest. */
-  readonly highest: number;
+  /** The highest any of them is that grows by a rule, as a share of its prop's tallest. */
+  readonly highest: (rule: RiseRule) => number;
 }
 
 const UNKNOWN = 0;
@@ -377,7 +381,7 @@ class Scatter {
     this.states = new Uint8Array(count);
     this.roomX = new Float32Array(count).fill(NaN);
     this.roomY = new Float32Array(count);
-    const rooms = props.map(prop => this.roomOf(prop, prop.tallest * rule.highest));
+    const rooms = props.map(prop => this.roomOf(prop, prop.tallest * rule.highest(prop.rule)));
     this.reach = { x: Math.max(...rooms.map(({ x }) => x)), y: Math.max(...rooms.map(({ y }) => y)) };
   }
 

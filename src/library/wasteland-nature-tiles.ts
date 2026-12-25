@@ -1,6 +1,6 @@
 import type { TileRecipe } from '../tile-recipe.js';
 import { pieceProp } from './piece-pictures.js';
-import { BARE_TREE_ROWS, DRY_GRASS_ROWS, HILL_ROWS, REED_ROWS, ROCK_ROWS, drawn, mottled } from './tile-parts.js';
+import { BARE_TREE_ROWS, DRY_GRASS_ROWS, REED_ROWS, ROCK_ROWS, drawn, mottled, rollingHill } from './tile-parts.js';
 
 const DRY_GRASS_COLORS = { d: '#7d6a35', l: '#d8c47a' };
 
@@ -60,7 +60,7 @@ export const WASTELAND_NATURE_TILES = {
     height: 6,
     liquid: false,
     ground: { base: '#b3985f', layers: mottled('#a78c54', '#bfa56c') },
-    props: [drawn('hill', 7, { o: '#7a6236', l: '#dcc48c', m: '#c6ab72', d: '#a0854f' }, HILL_ROWS)],
+    props: [rollingHill('#c6ab72')],
   },
   rustCrags: {
     height: 8,

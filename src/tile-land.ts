@@ -488,7 +488,11 @@ export class Land {
   /** The terrain whose ground a pixel shows; {@link UNSEEN} in the dark and off the grid. */
   terrainAt(px: number, py: number): number {
     const cell = this.cellAt(px, py);
-    if (cell < 0 || this.scene.terrain[cell] === UNSEEN) return UNSEEN;
+    return cell < 0 || this.scene.terrain[cell] === UNSEEN ? UNSEEN : this.shownIn(cell, px, py);
+  }
+
+  /** The terrain whose ground a pixel of `cell`, one ever seen, shows. */
+  shownIn(cell: number, px: number, py: number): number {
     return this.around(cell).isPlain ? this.scene.ground[cell] : this.borderAt(cell, px, py).terrain;
   }
 

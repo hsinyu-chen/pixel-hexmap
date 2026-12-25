@@ -1,9 +1,11 @@
 import { DENSITY_SCALES, SIZE_SCALES, adjusted, hasStraightEdges, paramsOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
-import { TALLEST, peakTones, type PeakTones } from './tile-peak.js';
+import { TALLEST } from './tile-peak.js';
 import { emptyPixels, lightness, mixed, rgbOf, type Rgb } from './tile-pixels.js';
-import { TILE_SIDE, type BoxShape, type PeakShape, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
+import { TILE_SIDE, type BoxShape, type RiseShape, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
+import { RISES, isRise, type RiseRule } from './tile-rises.js';
 import { drawEnlarged, drawSprite, type Sprite } from './tile-sprite.js';
+import type { Rise, Summit } from './tile-summits.js';
 
 /** A recipe made ready to draw at one number of pixels a cell. */
 export interface TileLook {
@@ -90,6 +92,8 @@ export interface GrowingProp {
   readonly height: number;
   /** How high it stands deepest inside a large terrain. */
   readonly tallest: number;
+  /** How it grows: as the first of its shapes that rises, or as a mountain without one. */
+  readonly rule: RiseRule;
   /** How far apart they stand, 1 for overlapping by about half. */
   readonly gap: number;
   /** What it is drawn of, one over the other. */
@@ -97,12 +101,10 @@ export interface GrowingProp {
 }
 
 export type GrowingPart =
-  | { readonly shape: PeakShape; readonly tones: PeakTones }
-  /** The shapes between two peaks, `scale` times as large as in the recipe. */
+  | { readonly shape: RiseShape; readonly drawn: (summit: Summit, scale: number) => Rise }
+  /** The shapes between two that rise, `scale` times as large as in the recipe. */
   | { readonly drawnAt: (scale: number) => Sprite };
 
-/** How wide a growing prop of normal size is at most, which makes a flat one lower than {@link TALLEST}. */
-const WIDEST = 132;
 /** The amount at which growing props stand 1 {@link GrowingProp.gap} apart, and how many steps of it double or halve that. */
 const EVEN_AMOUNT = 6;
 const STEPS_TO_DOUBLE = 5;
@@ -227,17 +229,21 @@ function foamOver(base: Rgb, layers: TileRecipe['ground']['layers']): Pick<TileL
 /** `props` on ground of the colour `ground`, `scale` times as large and `crowding` times as many. */
 function growingProps(props: readonly TileProp[], ground: Rgb, scale: number, crowding: number): GrowingProp[] {
   const counts = props.map(({ amount }) => PER_CELL[amount - 1]);
-  return props.map(({ width, height, amount, shapes }, i) => ({
-    upTo: sum(counts.slice(0, i + 1)) / sum(counts),
-    width,
-    height,
-    tallest: Math.min(TALLEST, WIDEST * height / width) * scale,
-    gap: 2 ** ((EVEN_AMOUNT - amount) / STEPS_TO_DOUBLE) / Math.sqrt(crowding),
-    parts: partsOf(shapes, { width, height }, ground),
-  }));
+  return props.map(({ width, height, amount, shapes }, i) => {
+    const rule = RISES[shapes.find(isRise)?.kind ?? 'peak'];
+    return {
+      upTo: sum(counts.slice(0, i + 1)) / sum(counts),
+      width,
+      height,
+      tallest: Math.min(TALLEST, rule.widest * height / width) * scale,
+      rule,
+      gap: 2 ** ((EVEN_AMOUNT - amount) / STEPS_TO_DOUBLE) / Math.sqrt(crowding),
+      parts: partsOf(shapes, { width, height }, ground),
+    };
+  });
 }
 
-/** `shapes` in their order, those between two peaks drawn together. */
+/** `shapes` in their order, those between two that rise drawn together. */
 function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; readonly height: number }, ground: Rgb): GrowingPart[] {
   const parts: GrowingPart[] = [];
   let boxes: BoxShape[] = [];
@@ -246,9 +252,9 @@ function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; r
     boxes = [];
   };
   for (const shape of shapes) {
-    if (shape.kind === 'peak') {
+    if (isRise(shape)) {
       close();
-      parts.push({ shape, tones: peakTones(shape, ground) });
+      parts.push({ shape, drawn: RISES[shape.kind].drawer(shape, ground) });
     } else if (shape.kind !== 'pixels') boxes.push(shape);
   }
   close();

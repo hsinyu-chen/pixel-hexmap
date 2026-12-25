@@ -104,6 +104,7 @@ describe('scenePainter', () => {
     const grown = (shapes: readonly object[], width: number, height: number) => readTileRecipe({ ground: { base: '#777777' }, props: [{ width, height, grows: true, amount: 9, shapes }] }).recipe as TileRecipe;
     const recipes: Readonly<Record<string, TileRecipe>> = {
       mountain: TILE_LIBRARY.mountain,
+      hills: TILE_LIBRARY.hills,
       'off its middle': grown([{ kind: 'peak', x: 12, w: 12, h: 15, color: '#884444' }], 24, 15),
       flat: grown([{ kind: 'dome', w: 24, h: 3, color: '#884444' }], 24, 3),
       glowing: grown([{ kind: 'ellipse', w: 14, h: 16, color: '#ffaa00', glow: true }], 14, 16),
@@ -333,7 +334,7 @@ describe('scenePainter', () => {
       expect(light, pattern).toBeGreaterThan(3);
       expect(light, pattern).toBeLessThan(TILE_SIDE * TILE_SIDE);
     }
-    for (const kind of ['rect', 'ellipse', 'dome', 'triangle', 'triangle_down', 'diamond', 'line', 'peak']) {
+    for (const kind of ['rect', 'ellipse', 'dome', 'triangle', 'triangle_down', 'diamond', 'line', 'peak', 'mound']) {
       for (const glow of [false, true]) {
         const { recipe } = readTileRecipe({ ground: { base: '#000000' }, props: [{ amount: 9, width: 10, height: 10, shapes: [{ kind, x: 1, y: 1, w: 8, h: 8, color: '#ff0000', glow }] }] });
         const image = paintSample(recipe as TileRecipe);

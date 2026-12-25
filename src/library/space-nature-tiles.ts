@@ -1,7 +1,7 @@
 import type { TileRecipe } from '../tile-recipe.js';
 import { pieceProp } from './piece-pictures.js';
 import { PIECE_PICTURES } from './pieces.js';
-import { HILL_ROWS, REED_ROWS, SMALL_CRATER_ROWS, TUFT_ROWS, drawn, mottled } from './tile-parts.js';
+import { REED_ROWS, SMALL_CRATER_ROWS, TUFT_ROWS, drawn, mottled, rollingHill } from './tile-parts.js';
 
 const PINK_CRYSTAL = { o: '#5a2a4c', l: '#ffd9ee', m: '#ec8fc0', d: '#b0588f' };
 const RED_CRATER = { o: '#6d4436', l: '#d3a38f', m: '#b98672', d: '#7d5040', k: '#5a372c' };
@@ -31,7 +31,7 @@ export const SPACE_NATURE_TILES = {
     height: 6,
     liquid: false,
     ground: { base: '#8986b2', layers: mottled('#7f7ca7', '#9593bd') },
-    props: [drawn('hill', 7, { o: '#55527f', l: '#bdbbe4', m: '#9f9dca', d: '#7a78a4' }, HILL_ROWS)],
+    props: [rollingHill('#9f9dca')],
   },
   rustPeaks: {
     height: 8,

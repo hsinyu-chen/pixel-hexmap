@@ -1,5 +1,5 @@
 import type { TileRecipe } from '../tile-recipe.js';
-import { CROP_ROWS, HILL_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { CROP_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
 
 const CLAY = { o: '#4a2f1c', l: '#fbe8c0', m: '#e2c08a', d: '#b48a58', k: '#5a3a26' };
 const DOME = { b: '#4fb0c0', c: '#a2e4e8', e: '#2c7c94', y: '#ffd76a' };
@@ -47,7 +47,7 @@ export const OASIS_TILES = {
     height: 6,
     liquid: false,
     ground: { base: '#c79a62', layers: mottled('#bb8e57', '#d3a76f') },
-    props: [drawn('hill', 7, { o: '#7f5830', l: '#f2d09a', m: '#dcb27a', d: '#ae824e' }, HILL_ROWS)],
+    props: [rollingHill('#dcb27a')],
   },
   mesas: {
     height: 8,

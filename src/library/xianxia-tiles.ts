@@ -1,5 +1,5 @@
 import type { TileRecipe } from '../tile-recipe.js';
-import { HILL_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
 
 const PALACE = { o: '#20343c', y: '#ffd76a', r: '#5fc4b8', q: '#2f8a88', w: '#ffffff', v: '#cfdfe4', d: '#9fb6c0' };
 const CLOUD = { c: '#ffffff', s: '#c4d9ea' };
@@ -81,7 +81,7 @@ export const XIANXIA_TILES = {
     height: 6,
     liquid: false,
     ground: { base: '#a3cfae', layers: [...mottled('#98c4a3', '#afdab9'), { pattern: 'waves', color: '#e6f7f2', size: 9, amount: 3 }] },
-    props: [drawn('hill', 6, { o: '#5a9480', l: '#e0f7e4', m: '#bfe6c8', d: '#86bfa0' }, HILL_ROWS)],
+    props: [rollingHill('#bfe6c8')],
   },
   immortalPeaks: {
     height: 8,

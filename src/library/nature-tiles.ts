@@ -1,6 +1,6 @@
 import type { TileRecipe } from '../tile-recipe.js';
 import { pieceProp } from './piece-pictures.js';
-import { HILL_ROWS, LEAF_TREE_ROWS, PINE_ROWS, ROCK_ROWS, TUFT, drawn, mottled } from './tile-parts.js';
+import { LEAF_TREE_ROWS, PINE_ROWS, ROCK_ROWS, TUFT, drawn, mottled, rollingHill } from './tile-parts.js';
 
 const LEAF_TREE_COLORS = { o: '#1b3d20', d: '#2b6233', m: '#40854a', l: '#74b267', t: '#4a2f1d' };
 
@@ -25,9 +25,7 @@ export const NATURE_TILES = {
     height: 6,
     liquid: false,
     ground: { base: '#8aa84c', layers: mottled('#7f9c45', '#96b558') },
-    props: [
-      drawn('hill', 7, { o: '#5b7430', l: '#b6d071', m: '#9cba58', d: '#7c9741' }, HILL_ROWS),
-    ],
+    props: [rollingHill('#9cba58')],
   },
   mountain: {
     height: 8,

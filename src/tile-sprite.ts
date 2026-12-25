@@ -1,6 +1,7 @@
-import { Peak, peakTones, summitsOf, type DrawnRoom, type PeakForm } from './tile-peak.js';
 import { emptyPixels, mixed, rgbOf, type Pixels, type Rgb } from './tile-pixels.js';
-import { TILE_SIDE, type BoxShape, type BoxShapeKind, type PeakShape, type PixelShape, type TilePicture } from './tile-recipe.js';
+import { TILE_SIDE, type BoxShape, type BoxShapeKind, type PixelShape, type RiseShape, type TilePicture } from './tile-recipe.js';
+import { RISES, isRise } from './tile-rises.js';
+import { summitsOf, type DrawnRoom, type Form, type Rise } from './tile-summits.js';
 
 /** Room around a prop's canvas for its outline, its glow and its shadow. */
 export const RIM = 2;
@@ -31,19 +32,20 @@ const INSIDE: Readonly<Record<Exclude<BoxShapeKind, 'line'>, (u: number, v: numb
   diamond: (u, v) => Math.abs(u - 0.5) + Math.abs(v - 0.5) <= 0.5,
 };
 
-/** Who draws the edge of a pixel: a `shape` gets an outline, `own` pixels and a `glow` bring their own look. */
-type Edge = 'shape' | 'own' | 'glow';
+/** Who draws the edge of a pixel: a `shape` gets an outline, `own` pixels and a `glow` bring their own look, and what has `faded` casts no shadow either. */
+type Edge = 'shape' | 'own' | 'glow' | 'faded';
 
-/** A peak that stands at one size is drawn the plain way, so that it keeps to its box. */
-const PLAIN_PEAK: PeakForm = { seed: 0, kind: 'horn', blunt: 0 };
+/** What rises but stands at one size is drawn the plain way, so that it keeps to its box. */
+const PLAIN: Form = { seed: 0, kind: 'horn', blunt: 0 };
 
 /** `prop`, on ground of the colour `ground`, as a picture at `side` pixels a cell: its shapes shaded from the upper left, outlined and with a shadow at its foot. */
 export function drawSprite(prop: TilePicture, ground: Rgb, side: number): Sprite {
   const canvas = new PropCanvas(prop.width, prop.height);
   for (const shape of prop.shapes) {
     if (shape.kind === 'pixels') canvas.pixels(shape);
-    else if (shape.kind === 'peak') {
-      for (const summit of summitsOf(shape, prop, 1, PLAIN_PEAK)) canvas.peak(new Peak(summit, peakTones(shape, ground), 1), prop.width / 2 + summit.x, prop.height + summit.foot);
+    else if (isRise(shape)) {
+      const drawn = RISES[shape.kind].drawer(shape, ground);
+      for (const summit of summitsOf(shape, prop, 1, PLAIN)) canvas.rise(drawn(summit, 1), prop.width / 2 + summit.x, prop.height + summit.foot);
     } else canvas.box(shape);
   }
   const scale = side / TILE_SIDE;
@@ -59,7 +61,7 @@ export function drawEnlarged(shapes: readonly BoxShape[], { width, height }: { r
 }
 
 /** `shape` with its box `scale` times as large, on whole pixels and at least one across. */
-export function scaledShape<S extends BoxShape | PeakShape>(shape: S, scale: number): S {
+export function scaledShape<S extends BoxShape | RiseShape>(shape: S, scale: number): S {
   const scaled = (length: number) => Math.round(length * scale);
   const [w, h] = [scaled(shape.w), scaled(shape.h)];
   return { ...shape, x: scaled(shape.x), y: scaled(shape.y), ...(shape.kind === 'line' ? { w, h } : { w: Math.max(1, w), h: Math.max(1, h) }) };
@@ -83,13 +85,13 @@ class PropCanvas {
     else this.fill(shape, INSIDE[shape.kind]);
   }
 
-  /** Draws `peak` with the middle of its foot at `x`, `foot`, over the canvas's edge where its outline needs the room. */
-  peak(peak: Peak, x: number, foot: number): void {
-    const [middle, top] = [Math.floor(x), Math.round(foot) - peak.rows + 1];
-    for (let row = 0; row < peak.rows; row++) {
-      if (peak.isShadow(row)) continue;
-      for (let i = -peak.west[row]; i <= peak.east[row]; i++) {
-        this.put(middle + i, top + row, peak.colorAt(i, row), 'own', 1);
+  /** Draws `rise` but for its shadow with the middle of its foot at `x`, `foot`, over the canvas's edge where its outline needs the room. */
+  rise(rise: Rise, x: number, foot: number): void {
+    const [middle, top] = [Math.floor(x), Math.round(foot) - rise.rows + 1];
+    for (let row = 0; row < rise.rows - 1; row++) {
+      for (let i = -rise.west[row]; i <= rise.east[row]; i++) {
+        const share = rise.shareAt(i, row);
+        this.put(middle + i, top + row, rise.colorAt(i, row), share < 1 ? 'faded' : 'own', { room: 1, share });
       }
     }
   }
@@ -140,8 +142,8 @@ class PropCanvas {
         if (edge === 'glow') this.around(at, i + 1, (near, tone) => this.set(near, tone, alpha));
       }
     }
-    for (const at of this.edges.keys()) {
-      if (Math.floor(at / width) === foot) this.set(at + width, SHADOW, SHADOW_ALPHA);
+    for (const [at, edge] of this.edges) {
+      if (edge !== 'faded' && Math.floor(at / width) === foot) this.set(at + width, SHADOW, SHADOW_ALPHA);
     }
     return this.out;
   }
@@ -159,12 +161,15 @@ class PropCanvas {
     if (data[at * 4 + 3] === 0) data.set([r, g, b, alpha], at * 4);
   }
 
-  /** Paints a pixel of the canvas, or of the `room` around it. */
-  private put(x: number, y: number, [r, g, b]: Rgb, edge: Edge, room = 0): void {
+  /** Paints a pixel of the canvas, or of the `room` around it, which hides `share` of what is behind it. */
+  private put(x: number, y: number, color: Rgb, edge: Edge, { room = 0, share = 1 } = {}): void {
     if (x < -room || y < -room || x >= this.width + room || y >= this.height + room) return;
     const at = (y + RIM) * this.out.width + x + RIM;
-    this.out.data.set([r, g, b, 255], at * 4);
-    this.edges.set(at, edge);
+    const { data } = this.out;
+    const behind: Rgb = [data[at * 4], data[at * 4 + 1], data[at * 4 + 2]];
+    const alpha = share + data[at * 4 + 3] / 255 * (1 - share);
+    data.set([...mixed(color, behind, 1 - share / alpha), alpha * 255], at * 4);
+    if (edge !== 'faded' || !this.edges.has(at)) this.edges.set(at, edge);
   }
 }
 

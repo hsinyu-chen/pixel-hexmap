@@ -276,6 +276,20 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": [ "kind", "color" ],
+          "properties": {
+            "kind": { "const": "mound" },
+            "x": { "type": "integer", "minimum": -24, "maximum": 24, "default": 0 },
+            "y": { "type": "integer", "minimum": -24, "maximum": 24, "default": 0 },
+            "w": { "type": "integer", "minimum": 1, "maximum": 24, "default": 1 },
+            "h": { "type": "integer", "minimum": 1, "maximum": 24, "default": 1 },
+            "color": { "$ref": "#/$defs/color" }
+          },
+          "description": "A round, low hill with its foot along the bottom of the box. One that grows is drawn only on its own land."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": [ "kind", "rows", "palette" ],
           "properties": {
             "kind": { "const": "pixels" },
@@ -345,6 +359,20 @@
             "top": { "$ref": "#/$defs/color", "description": "What covers its tip, snow for one." }
           },
           "description": "A mountain with its foot along the bottom of the box."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "kind", "color" ],
+          "properties": {
+            "kind": { "const": "mound" },
+            "x": { "type": "integer", "minimum": -32, "maximum": 32, "default": 0 },
+            "y": { "type": "integer", "minimum": -32, "maximum": 32, "default": 0 },
+            "w": { "type": "integer", "minimum": 1, "maximum": 32, "default": 1 },
+            "h": { "type": "integer", "minimum": 1, "maximum": 32, "default": 1 },
+            "color": { "$ref": "#/$defs/color" }
+          },
+          "description": "A round, low hill with its foot along the bottom of the box. One that grows is drawn only on its own land."
         },
         {
           "type": "object",

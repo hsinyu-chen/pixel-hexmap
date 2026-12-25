@@ -1,53 +1,13 @@
 import { hash, noise } from './tile-noise.js';
 import { mixed, rgbOf, type Rgb } from './tile-pixels.js';
 import type { PeakShape } from './tile-recipe.js';
+import { LIGHT, SHADE, type DrawnRoom, type Rise, type Summit } from './tile-summits.js';
 import { clamp } from './tile-values.js';
 
-const LIGHT: Rgb = [255, 250, 225];
-const SHADE: Rgb = [14, 10, 14];
 /** What is left of each part of a peak's `top` colour on its shaded side. */
 const TOP_SHADED = [0.75, 0.79, 0.84] as const;
 
-/** The outlines of peaks, by what makes each its own. */
-export const PEAK_KINDS = ['horn', 'leaning', 'left shoulder', 'right shoulder', 'twin'] as const;
-export type PeakKind = typeof PEAK_KINDS[number];
-
-/** How one of many peaks differs from the others: `blunt` from 0, pointed, to 1, round. */
-export interface PeakForm {
-  readonly seed: number;
-  readonly kind: PeakKind;
-  readonly blunt: number;
-}
-
-/** How far past its size on the map a thing is drawn, in pixels of the picture. */
-export interface DrawnRoom {
-  readonly aside: number;
-  readonly above: number;
-  readonly below: number;
-}
-
-/** One mountain top on a foot of its own, in pixels at 24 a cell: `x` and `foot` are the middle of the foot off the middle of the thing it is part of. */
-export interface Summit {
-  readonly x: number;
-  readonly foot: number;
-  readonly width: number;
-  readonly height: number;
-  readonly blunt: number;
-  readonly leaning: boolean;
-  readonly seed: number;
-}
-
-/** The lesser summit behind the main one of some kinds: its side, of a twin either one by its seed, and its size, the main one's being 1. */
-const LESSER: Readonly<Partial<Record<PeakKind, { readonly side: -1 | 1 | null; readonly size: number }>>> = {
-  'left shoulder': { side: -1, size: 0.6 },
-  'right shoulder': { side: 1, size: 0.6 },
-  twin: { side: null, size: 0.84 },
-};
-/** How far apart the two are, in widths of the main one. */
-const LESSER_OFFSET = 0.32;
-const LESSER_BLUNTER = 0.15;
-/** The least height of a peak that has a lesser summit, and of one with a coloured top. */
-const LEAST_WITH_LESSER = 11;
+/** The least height of a peak with a coloured top. */
 const LEAST_WITH_TOP = 17;
 /** How high a peak of normal size stands at most; a higher one has no more of it in its coloured top. */
 export const TALLEST = 66;
@@ -68,35 +28,8 @@ export const PEAK_ROOM: DrawnRoom = {
   below: 1.5,
 };
 
-/** The summits of `shape`, kept to its canvas `width` × `height`, drawn `scale` times as large, the main one last; none for one off the canvas. */
-export function summitsOf({ x, y, w, h }: PeakShape, { width, height }: { readonly width: number; readonly height: number }, scale: number, { seed, kind, blunt }: PeakForm): readonly Summit[] {
-  const [west, east] = [Math.max(0, x), Math.min(width, x + w)];
-  const [top, bottom] = [Math.max(0, y), Math.min(height, y + h)];
-  if (east <= west || bottom <= top) return [];
-  const main: Summit = {
-    x: ((west + east) / 2 - width / 2) * scale,
-    foot: (bottom - height) * scale,
-    width: (east - west) * scale,
-    height: (bottom - top) * scale,
-    blunt,
-    leaning: kind === 'leaning',
-    seed,
-  };
-  const lesser = LESSER[kind];
-  if (!lesser || main.height <= LEAST_WITH_LESSER) return [main];
-  return [{
-    x: main.x + (lesser.side ?? (seed % 2 === 0 ? -1 : 1)) * main.width * LESSER_OFFSET,
-    foot: main.foot - 0.5,
-    width: main.width * lesser.size,
-    height: main.height * lesser.size,
-    blunt: Math.min(1, blunt + LESSER_BLUNTER),
-    leaning: false,
-    seed: seed + 1,
-  }, main];
-}
-
 /** How far the slopes of a summit reach at most to either side of its middle, in pixels at 24 a cell. */
-export function halfSpan({ width, blunt, leaning }: Summit): number {
+export function peakHalfSpan({ width, blunt, leaning }: Summit): number {
   return width / 2 * (1 + blunt * BLUNT_WIDER) * (1 + (leaning ? LEAN.strong : LEAN.slight));
 }
 
@@ -115,7 +48,7 @@ export interface PeakTones {
   readonly top: { readonly lit: Rgb; readonly shaded: Rgb; readonly thin: Rgb } | null;
 }
 
-export function peakTones({ color, top }: PeakShape, ground: Rgb): PeakTones {
+export function peakTones({ color, top }: Pick<PeakShape, 'color' | 'top'>, ground: Rgb): PeakTones {
   const base = rgbOf(color);
   const litFar = mixed(base, SHADE, 0.13);
   const topLit = top === undefined ? null : rgbOf(top);
@@ -140,9 +73,8 @@ export function peakTones({ color, top }: PeakShape, ground: Rgb): PeakTones {
 const SALT = { lean: 3, left: 5, right: 6, ridge: 7, top: 8, vein: 12, topEdge: 13 } as const;
 
 /** A summit at the size it is drawn: where each row begins and ends and where its ridge is; the last row is its shadow on the ground. */
-export class Peak {
+export class Peak implements Rise {
   readonly rows: number;
-  /** By row: how far it reaches west and east of the middle, in pixels. */
   readonly west: Int16Array;
   readonly east: Int16Array;
   private readonly ridge: Float32Array;
@@ -179,11 +111,10 @@ export class Peak {
       : 0;
   }
 
-  isShadow(row: number): boolean {
-    return row === this.height;
+  shareAt(): number {
+    return 1;
   }
 
-  /** The colour of the pixel `i` east of the middle on `row`, one of its rows but the shadow. */
   colorAt(i: number, row: number): Rgb {
     const { tones, seed, height } = this;
     const [west, east, ridge] = [this.west[row], this.east[row], this.ridge[row]];

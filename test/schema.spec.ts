@@ -15,6 +15,7 @@ const shapes: readonly Json[] = [
   { kind: 'rect', x: 1, y: 1, w: 8, h: 8, color: COLOR, glow: true },
   { kind: 'line', x: 1, y: 1, w: -8, h: 8, color: COLOR, glow: false },
   { kind: 'peak', x: 1, y: 1, w: 20, h: 18, color: COLOR, top: '#ffffff' },
+  { kind: 'mound', x: 1, y: 1, w: 20, h: 7, color: COLOR },
   { kind: 'pixels', x: 1, y: 1, rows: ['ab.', ' ba'], palette: { a: COLOR, b: '#000' } },
 ];
 const picture = { width: 12, height: 12, shapes };
@@ -22,7 +23,7 @@ const picture = { width: 12, height: 12, shapes };
 const RECIPES: readonly Fields[] = [
   {
     height: 4, liquid: false, ground: { base: '#abc', layers: [{ pattern: 'waves', color: COLOR, size: 4, amount: 4 }] },
-    props: [{ name: 'rock', part: 'rock', color: COLOR, amount: 4 }, { name: 'peak', amount: 4, width: 24, height: 20, grows: true, shapes: shapes.slice(0, 3) }, { shapes }],
+    props: [{ name: 'rock', part: 'rock', color: COLOR, amount: 4 }, { name: 'peak', amount: 4, width: 24, height: 20, grows: true, shapes: shapes.slice(0, 4) }, { shapes }],
     density: 'dense', size: 'large', layout: 'rows', land: 'around', tone: 'warm', edge: 'straight',
   },
   { ground: { base: COLOR }, strip: { width: 4, line: COLOR }, width: 'wide', markings: 'drawn' },

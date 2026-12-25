@@ -208,7 +208,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `ground.layers` | up to 6 patterns over it: `pattern` (`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`), `color`, `size` 1–16, `amount` 1–9 |
 | `height` | 0–9; where two terrains meet, the higher one lies over the lower one |
 | `liquid` | a bank and foam where land meets it; its `waves` move |
-| `props` | up to 3 things: `part` with a `color`, or `width`, `height` and `shapes`; `amount` 1–9; with `grows` those with `shapes` stand taller further inside, as mountains do, but not with `pixels` |
+| `props` | up to 3 things: `part` with a `color`, or `width`, `height` and `shapes`; `amount` 1–9; with `grows` those with `shapes` stand taller further inside, as mountains do, but not with `pixels`; of the shapes a `peak` rises into mountains, with a `top` of another colour if you like, and a `mound` into round, low hills that stay on their own land |
 | `strip` | it runs through its cells as a road does: `width` in tenths of a cell, from 2 to 9, or from 1 for a wall, `line`, the colour of its `markings` or of the line along the front of a wall, and `wall` to stand up as one |
 | `gate` | what stands in the middle of a gate: a picture `across`, and for other directions `down` and `slanted` |
 

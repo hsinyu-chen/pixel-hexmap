@@ -1,5 +1,5 @@
 import type { TileRecipe } from '../tile-recipe.js';
-import { HILL_ROWS, LEAF_TREE_ROWS, SOLAR_FIELD_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { LEAF_TREE_ROWS, SOLAR_FIELD_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
 
 const TOWER = { o: '#0b0d1c', l: '#6d76a8', m: '#3d4470', d: '#272c4e', k: '#121428' };
 const LIT = { w: '#ffe08a', c: '#4ff0f0', p: '#ff4fa8' };
@@ -70,7 +70,7 @@ export const CYBERPUNK_TILES = {
     height: 6,
     liquid: false,
     ground: { base: '#6e6272', layers: mottled('#655969', '#796d7d') },
-    props: [drawn('hill', 7, { o: '#2f2c3c', l: '#8d88a4', m: '#6e6a83', d: '#4a4659' }, HILL_ROWS)],
+    props: [rollingHill('#6e6a83')],
   },
   smogPeaks: {
     height: 8,

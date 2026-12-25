@@ -1,6 +1,6 @@
 import type { TileRecipe } from '../tile-recipe.js';
 import { pieceProp } from './piece-pictures.js';
-import { BARE_TREE_ROWS, HILL_ROWS, REED_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, mottled } from './tile-parts.js';
+import { BARE_TREE_ROWS, REED_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, mottled, rollingHill } from './tile-parts.js';
 
 /** Land and water where the sun seldom shines. */
 export const GOTHIC_NATURE_TILES = {
@@ -40,7 +40,7 @@ export const GOTHIC_NATURE_TILES = {
     height: 6,
     liquid: false,
     ground: { base: '#7a6a7c', layers: mottled('#6f6071', '#867688') },
-    props: [drawn('hill', 7, { o: '#42364a', l: '#b39fb6', m: '#947f98', d: '#6a5970' }, HILL_ROWS)],
+    props: [rollingHill('#947f98')],
   },
   darkSpires: {
     height: 8,

@@ -208,7 +208,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `ground.layers` | 疊在上面的花紋,最多 6 層:`pattern`(`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`)、`color`、`size` 1–16、`amount` 1–9 |
 | `height` | 0–9;兩種地形相接時,高的蓋在低的上面 |
 | `liquid` | 和陸地相接處有岸與泡沫;它的 `waves` 會動 |
-| `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels` |
+| `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels`;形狀裡的 `peak` 長成山,`top` 可以給山頂另一種顏色,`mound` 長成又圓又低的丘陵,只畫在自己那片地上 |
 | `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成,2–9,牆可以到 1、`line` 是標線(`markings`)的顏色,在牆上是正面那條線的顏色,要立起來成為牆就寫 `wall` |
 | `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted` |
 

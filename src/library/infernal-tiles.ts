@@ -1,5 +1,5 @@
 import type { TileRecipe } from '../tile-recipe.js';
-import { BARE_TREE_ROWS, HILL_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { BARE_TREE_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
 
 const BASALT = { o: '#120a12', l: '#8a7484', m: '#574454', d: '#372838', k: '#1c121e' };
 const FIRE = { f: '#ffe08a', g: '#ff8a2c', h: '#d8402c' };
@@ -69,7 +69,7 @@ export const INFERNAL_TILES = {
     height: 6,
     liquid: false,
     ground: { base: '#6e5c66', layers: mottled('#64525c', '#7a6872') },
-    props: [drawn('hill', 7, { o: '#2c1c28', l: '#9a808c', m: '#75606c', d: '#4c3843' }, HILL_ROWS)],
+    props: [rollingHill('#75606c')],
   },
   volcanoes: {
     height: 8,

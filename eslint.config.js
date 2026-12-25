@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint';
 const LIGHT_FILES = ['hex-layout', 'hex-map', 'terrain-tile', 'tile-pieces', 'tile-recipe', 'tile-sets', 'tile-values'];
 
 /** What else is behind `src/prompt.ts`, which draws single things of an answer. */
-const PROMPT_FILES = ['look-answer', 'look-prompts', 'tile-noise', 'tile-peak', 'tile-pixels', 'tile-sprite'];
+const PROMPT_FILES = ['look-answer', 'look-prompts', 'tile-mound', 'tile-noise', 'tile-peak', 'tile-pixels', 'tile-rises', 'tile-sprite', 'tile-summits'];
 
 /** Bars every import but those `allowed`, a regular expression of how they start. */
 const only = allowed => ({
