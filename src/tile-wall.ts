@@ -252,7 +252,7 @@ function shapeOf(standing: Standing, side: number): (x: number, y: number) => bo
 }
 
 /** What one piece after another is put together on, a pixel at a time, `width` × `height` pixels of the map from its column `left`. */
-class PieceCanvas {
+export class PieceCanvas {
   private readonly data: Uint8ClampedArray;
   private top = 0;
   private holes: readonly ((x: number, y: number) => boolean)[] = [];
@@ -266,22 +266,23 @@ class PieceCanvas {
   }
 
   /** Clears it for a piece from the row `top` of the map on, in which every pixel that one of `holes` covers stays empty. */
-  start(top: number, holes: readonly ((x: number, y: number) => boolean)[]): void {
+  start(top: number, holes: readonly ((x: number, y: number) => boolean)[] = []): void {
     this.data.fill(0);
     this.top = top;
     this.holes = holes;
     [this.west, this.east, this.north, this.south] = [Infinity, -Infinity, Infinity, -Infinity];
   }
 
-  put(x: number, y: number, [r, g, b]: Rgb): void {
+  /** Paints a pixel, which hides `share` of what was put there before. */
+  put(x: number, y: number, color: Rgb, share = 1): void {
     for (const covers of this.holes) {
       if (covers(x, y)) return;
     }
     const at = ((y - this.top) * this.width + x - this.left) * 4;
-    this.data[at] = r;
-    this.data[at + 1] = g;
-    this.data[at + 2] = b;
-    this.data[at + 3] = 255;
+    const behind = this.data[at + 3] / 255 * (1 - share);
+    const alpha = share + behind;
+    for (let k = 0; k < 3; k++) this.data[at + k] = (color[k] * share + this.data[at + k] * behind) / alpha;
+    this.data[at + 3] = alpha * 255;
     if (x < this.west) this.west = x;
     if (x > this.east) this.east = x;
     if (y < this.north) this.north = y;

@@ -149,6 +149,79 @@
       },
       "description": "What stands in the middle of each cell of a gate, where the strips beside it go on to; the land there fills the rest. Not for a liquid or a strip."
     },
+    "buildings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "walls"
+      ],
+      "properties": {
+        "form": {
+          "enum": [
+            "gabled",
+            "flat",
+            "tower"
+          ],
+          "description": "`gabled`: with a pitched roof, about half of them their gable to the front. `flat`: with a flat roof. `tower`: high, the more so the further inside, with a haze of light at the foot."
+        },
+        "walls": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "minItems": 1,
+          "description": "The colours of the walls, one for each building by chance."
+        },
+        "roofs": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "minItems": 1,
+          "description": "The colours of the roofs; made from those of the walls without them. Some quarters have more of the first half of them, others of the second."
+        },
+        "beams": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of the timbers in the walls; none without it."
+        },
+        "windows": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "minItems": 1,
+          "description": "The colours of lit windows; all are dark without them."
+        },
+        "signs": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "minItems": 1,
+          "description": "The colours of signs and shop fronts, and of the light in the lanes between towers, most of all the first three."
+        },
+        "storeys": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "default": 2,
+          "description": "About how many storeys a building has."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 16,
+          "default": 9,
+          "description": "About how wide a building is, in pixels; a cell is 24."
+        }
+      },
+      "description": "The buildings of a city, whose props take the place of one now and then. Not for a liquid, a strip or a gate, nor with props that grow."
+    },
     "props": {
       "type": "array",
       "maxItems": 3,
@@ -288,7 +361,7 @@
         "normal",
         "dense"
       ],
-      "description": "How many props stand on it."
+      "description": "How many props stand on it, and how narrow the lanes of a city are."
     },
     "size": {
       "enum": [
@@ -296,7 +369,7 @@
         "normal",
         "large"
       ],
-      "description": "How large its props are."
+      "description": "How large its props and its buildings are."
     },
     "layout": {
       "enum": [
@@ -304,7 +377,7 @@
         "rows",
         "each"
       ],
-      "description": "Whether its props are scattered, in rows or one to a cell."
+      "description": "Whether its props and its buildings are scattered, in rows or one to a cell."
     },
     "land": {
       "enum": [
@@ -461,6 +534,31 @@
         "properties": {
           "props": {
             "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "buildings"
+        ]
+      },
+      "then": {
+        "properties": {
+          "liquid": {
+            "const": false
+          },
+          "strip": false,
+          "gate": false,
+          "props": {
+            "items": {
+              "properties": {
+                "grows": {
+                  "const": false
+                }
+              }
+            }
           }
         }
       }

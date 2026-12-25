@@ -9,6 +9,10 @@ export const FILLED_SHAPES = ['rect', 'ellipse', 'dome', 'triangle', 'triangle_d
 export const BOX_SHAPES = [...FILLED_SHAPES, 'line'] as const;
 export type BoxShapeKind = typeof BOX_SHAPES[number];
 
+/** What the buildings of a city can be: with a pitched roof, about half of them their gable to the front; with a flat one; or high, the more so the further inside. */
+export const BUILDING_FORMS = ['gabled', 'flat', 'tower'] as const;
+export type BuildingForm = typeof BUILDING_FORMS[number];
+
 /** The most of each part a recipe keeps; what is over is left out. */
 export const TILE_LIMITS = { layers: 6, props: 3, shapes: 12, side: TILE_SIDE, gateSide: 32, colors: 12 } as const;
 
@@ -18,11 +22,11 @@ export const MIN_STRIP = 2;
 
 /** What can be changed of any look with a word. */
 export const TILE_PARAMS = {
-  /** How many props stand on it. */
+  /** How many props stand on it, and how narrow the lanes of a city are. */
   density: ['sparse', 'normal', 'dense'],
-  /** How large its props are. */
+  /** How large its props and its buildings are. */
   size: ['small', 'normal', 'large'],
-  /** Whether its props are scattered, in rows or one to a cell. */
+  /** Whether its props and its buildings are scattered, in rows or one to a cell. */
   layout: ['scattered', 'rows', 'each'],
   /** Whether its props stand on the land around the terrain or on its own ground. */
   land: ['around', 'own'],

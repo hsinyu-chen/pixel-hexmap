@@ -1,6 +1,6 @@
 import { drawnCentre, type SheetPoint } from './hex-layout.js';
 import { SHADES, UNSEEN } from './hex-map.js';
-import { cellsReaching, farthest } from './tile-box.js';
+import { cellsReaching, farthest, meet, type Box } from './tile-box.js';
 import { CORNER_SHARE, DARK, Land, type Standing } from './tile-land.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
@@ -74,11 +74,16 @@ export function waterPainter(land: Land): (box: PixelBox) => readonly Pixels[] |
 const SAMPLE_CELLS = 8;
 const WIDE_SAMPLE_CELLS = 3;
 
+/** How much of the height of a house counts in a sample, in cells. */
+const MOST_OF_HOUSE = 0.6;
+
 /** What a sample of a wall stands on. */
 const UNDER_WALL: TileRecipe = { height: 0, liquid: false, ground: { base: '#8d9a78', layers: [] }, props: [] };
 
-/** A square piece, {@link TILE_SIDE} pixels a side, of land that looks like `recipe`: where the props that show whole cover the most, or around the largest of those that grow; of a wall, its end. What floats over it is left out, which would blur the rest at this size. */
-export function paintSample(recipe: TileRecipe): Pixels {
+/** A square piece, {@link TILE_SIDE} pixels a side, of land that looks like `recipe`: where the props and buildings that show whole cover the most, or around the largest of those that grow; of a wall, its end. What floats over it is left out, which would blur the rest at this size. */
+export function paintSample(look: TileRecipe): Pixels {
+  // Of a city the houses are to be seen, not a tree among them.
+  const recipe = look.buildings ? { ...look, props: [] } : look;
   if (recipe.strip?.wall) return paintWallEnd(recipe);
   const wide = recipe.props.some(({ grows }) => grows);
   const across = wide ? WIDE_SAMPLE_CELLS : 1;
@@ -90,6 +95,12 @@ export function paintSample(recipe: TileRecipe): Pixels {
     ...(land.relief?.standingOn(cell) ?? []).map(({ prop, x, foot, height: tall }) => {
       const height = tall / TILE_SIDE;
       return { width: height * prop.width / prop.height, height, x, y: foot - height / 2 };
+    }),
+    ...(land.city?.housesOf(cell) ?? []).map(house => {
+      const { pixels, left, foot } = land.city!.pieceOf(house);
+      const [width, height] = [pixels.width / side, pixels.height / side];
+      // A high one counts for no more than the houses beside it.
+      return { width, height: Math.min(height, MOST_OF_HOUSE), x: left / side + width / 2, y: foot - height / 2 };
     }),
   ]).flat();
   const margin = (across + 1) / 2;
@@ -140,6 +151,11 @@ export function* piecesOf(box: PixelBox, pixels: () => number): Generator<PixelB
       left = right;
     }
   }
+}
+
+/** `box` in cells. */
+function partOf({ left, top, right, bottom }: PixelBox, side: number): Box {
+  return { left: left / side, top: top / side, right: right / side, bottom: bottom / side };
 }
 
 class Painter {
@@ -244,13 +260,17 @@ class Painter {
 
   private props(): void {
     const { scene, scene: { side, terrain, land: lands }, box, land } = this;
-    const { relief, sky, propReach: { drawn } } = land;
-    const part = { left: box.left / side, top: box.top / side, right: box.right / side, bottom: box.bottom / side };
+    const { relief, city, sky, propReach: { drawn } } = land;
+    const part = partOf(box, side);
     const standing: { readonly foot: number; readonly draw: () => void }[] = [];
     const stand = <T extends { readonly foot: number }>(things: readonly T[], draw: (thing: T) => void) => {
       for (const thing of things) standing.push({ foot: thing.foot, draw: () => draw(thing) });
     };
-    for (const cell of cellsReaching(scene, part, farthest([drawn, ...[relief, sky].flatMap(of => (of ? [of.reach] : []))]))) {
+    for (const cell of cellsReaching(scene, part, farthest([drawn, ...[relief, city, sky].flatMap(of => (of ? [of.reach] : []))]))) {
+      stand(city?.housesOf(cell).filter(house => meet(city.boxOf(house), part)) ?? [], house => {
+        const piece = city!.pieceOf(house);
+        this.stamp(piece.pixels, piece, house.of);
+      });
       if (terrain[cell] === UNSEEN) continue;
       stand(land.propsOf(cell), prop => this.prop(prop, lands[cell]));
       stand(relief?.standingOn(cell) ?? [], grown => this.grown(grown, lands[cell]));
@@ -271,8 +291,7 @@ class Painter {
   private grown(grown: Grown, of: number): void {
     const { prop, x, foot, height, form } = grown;
     const { side } = this.scene;
-    const box = boxOf(grown, side);
-    if (box.right * side < this.box.left || box.left * side > this.box.right || box.bottom * side < this.box.top || box.top * side > this.box.bottom) return;
+    if (!meet(boxOf(grown, side), partOf(this.box, side))) return;
     const scale = height / prop.height;
     for (const part of prop.parts) {
       if ('drawnAt' in part) {

@@ -24,6 +24,19 @@ export function remembered<T>(of: (key: number) => T): (key: number) => T {
   };
 }
 
+/** `of` for keys of any kind, asked again only for what was forgotten: all of it, whenever there are `most`. It never gives undefined. */
+export function recalled<K, T>(most: number, of: (key: K) => T): (key: K) => T {
+  const known = new Map<K, T>();
+  return key => {
+    let found = known.get(key);
+    if (found === undefined) {
+      if (known.size >= most) known.clear();
+      known.set(key, found = of(key));
+    }
+    return found;
+  };
+}
+
 /** `items` each with the part of all of them, by their `counts`, that is this one or one before it. */
 export function shared<T>(items: readonly T[], counts: readonly number[]): (T & { readonly upTo: number })[] {
   const total = counts.reduce((sum, count) => sum + count, 0);

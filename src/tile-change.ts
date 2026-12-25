@@ -1,6 +1,7 @@
 import type { GridSize } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { around, boxOfCells, cellsIn, widened, type Box, type CellRect } from './tile-box.js';
+import type { House } from './tile-city.js';
 import type { Land } from './tile-land.js';
 import { boxOf, type Grown, type Relief } from './tile-relief.js';
 import { insideOf, wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
@@ -28,20 +29,12 @@ export function* changedBox(before: Land, next: Land): Generator<void, PixelBox 
   const withProps = (box: Box) => around([before, next].map(({ propReach }) => widened(box, propReach.changed)));
   let box = withProps({ left: changed.west - GROUND_REACH.before, top: changed.north - GROUND_REACH.before, right: changed.east + GROUND_REACH.after, bottom: changed.south + GROUND_REACH.after });
   const moved = rectOf(changed, cols, at => !isKept(at));
-  if (moved && (before.bands || next.bands)) {
-    box = around([box, withProps(boxOfCells(beyond(moved, BAND_REACH)))]);
-  }
-  if (moved && (before.relief || next.relief)) {
-    for (const parts of changedRelief(before, next, moved)) {
+  if (!moved) return pixelBoxOf(box, now);
+  const banded = before.bands || next.bands ? beyond(moved, BAND_REACH) : moved;
+  if (banded !== moved) box = around([box, withProps(boxOfCells(banded))]);
+  for (const changes of [changedRelief(before, next, moved), changedCity(before, next, banded), changedSky(before, next, moved)]) {
+    for (const parts of changes) {
       box = around([box, ...parts]);
-      yield;
-    }
-  }
-  if (moved && (before.sky || next.sky)) {
-    const by = Math.max(before.sky?.influence ?? 0, next.sky?.influence ?? 0);
-    for (const cell of cellsIn(now, beyond(moved, by))) {
-      const [old, floating] = [before, next].map(({ sky }) => sky?.over(cell) ?? []);
-      box = around([box, ...unlike(old, floating, floatsAlike).map(thing => boxOfFloating(thing, side))]);
       yield;
     }
   }
@@ -84,17 +77,39 @@ function rectOf(within: CellRect, cols: number, isIn: (at: number) => boolean): 
  * that is another land, then what differs ring by ring around it, until as many rings are the same as a difference can reach over. A cell at a time, but for `moved`.
  */
 function* changedRelief(before: Land, next: Land, moved: CellRect): Generator<readonly Box[], void> {
-  const { cols, rows } = next.scene;
+  const { cols } = next.scene;
   const reliefs = [before.relief, next.relief].filter(relief => relief !== null);
+  if (reliefs.length === 0) return;
   yield reliefs.flatMap(relief => {
     const growing = rectOf(moved, cols, at => relief.grows(at));
     return growing ? [reachOf(growing, relief)] : [];
   });
-  const influence = Math.max(...reliefs.map(relief => relief.influence));
-  for (let ring = 1, quiet = 0; quiet < influence && ring < Math.max(cols, rows); ring++) {
+  yield* ringsAround(moved, next.scene, Math.max(...reliefs.map(relief => relief.influence)), cell => differencesIn(cell, before, next));
+}
+
+/** Where the houses of the cities may differ: all of those of `within`, which holds every cell whose ground is another, and those that do around it, a cell at a time. */
+function* changedCity(before: Land, next: Land, within: CellRect): Generator<readonly Box[], void> {
+  const cities = [before.city, next.city].filter(city => city !== null);
+  if (cities.length === 0) return;
+  yield cities.map(city => widened(boxOfCells(within), city.reach));
+  yield* ringsAround(within, next.scene, Math.max(...cities.map(city => city.influence)), cell => unlike([before, next], ({ city }) => city?.housesOf(cell), keyOfHouse).map(house => cities[0].boxOf(house)));
+}
+
+/** Where what floats over the cells around `moved` differs, a cell at a time. */
+function* changedSky(before: Land, next: Land, moved: CellRect): Generator<readonly Box[], void> {
+  const by = Math.max(before.sky?.influence ?? 0, next.sky?.influence ?? 0);
+  if (by === 0) return;
+  for (const cell of cellsIn(next.scene, beyond(moved, by))) {
+    yield unlike([before, next], ({ sky }) => sky?.over(cell), keyOfFloating).map(thing => boxOfFloating(thing, next.scene.side));
+  }
+}
+
+/** What `differencesOf` finds in the cells around `rect`, ring by ring, until `influence` rings have none: over so many a difference can reach. */
+function* ringsAround(rect: CellRect, size: GridSize, influence: number, differencesOf: (cell: number) => readonly Box[]): Generator<readonly Box[], void> {
+  for (let ring = 1, quiet = 0; quiet < influence && ring < Math.max(size.cols, size.rows); ring++) {
     quiet++;
-    for (const cell of ringOf(moved, ring, next.scene)) {
-      const parts = differencesIn(cell, before, next);
+    for (const cell of ringOf(rect, ring, size)) {
+      const parts = differencesOf(cell);
       if (parts.length > 0) quiet = 0;
       yield parts;
     }
@@ -115,23 +130,28 @@ function ringOf(rect: CellRect, ring: number, size: GridSize): number[] {
   });
 }
 
-function differencesIn(cell: number, { relief: before }: Land, { relief: next, scene: { cols, side } }: Land): Box[] {
+function differencesIn(cell: number, before: Land, next: Land): Box[] {
+  const { cols, side } = next.scene;
   const [col, row] = [cell % cols, Math.floor(cell / cols)];
-  const [old, now] = [before, next].map(relief => relief?.standingOn(cell) ?? []);
-  const parts = unlike(old, now, isSame).map(grown => boxOf(grown, side));
-  if ((before?.depthOf(cell) ?? 0) !== (next?.depthOf(cell) ?? 0)) parts.push({ left: col - 1, top: row - 1, right: col + 2.5, bottom: row + 2.5 });
+  const parts = unlike([before, next], ({ relief }) => relief?.standingOn(cell), keyOfGrown).map(grown => boxOf(grown, side));
+  if ((before.relief?.depthOf(cell) ?? 0) !== (next.relief?.depthOf(cell) ?? 0)) parts.push({ left: col - 1, top: row - 1, right: col + 2.5, bottom: row + 2.5 });
   return parts;
 }
 
-/** Those of either list that the other has nothing the same as. */
-function unlike<T>(a: readonly T[], b: readonly T[], isSame: (a: T, b: T) => boolean): T[] {
-  return [[a, b], [b, a]].flatMap(([some, others]) => some.filter(thing => !others.some(other => isSame(thing, other))));
+/** Those of the `thingsOf` two maps that the other has none the same as, by what `keyOf` tells of one. */
+function unlike<T>(lands: readonly Land[], thingsOf: (land: Land) => readonly T[] | undefined, keyOf: (thing: T, scene: TileScene) => readonly unknown[]): T[] {
+  const [old, now] = lands.map(land => new Map(thingsOf(land)?.map(thing => [JSON.stringify(keyOf(thing, land.scene)), thing])));
+  return [[old, now], [now, old]].flatMap(([some, others]) => [...some].flatMap(([key, thing]) => (others.has(key) ? [] : [thing])));
 }
 
-function floatsAlike(a: Floating, b: Floating): boolean {
-  return a.x === b.x && a.foot === b.foot && a.share === b.share;
+function keyOfGrown({ x, foot, height, form: { kind, blunt, seed } }: Grown): readonly unknown[] {
+  return [x, foot, height, kind, blunt, seed];
 }
 
-function isSame(a: Grown, b: Grown): boolean {
-  return a.x === b.x && a.foot === b.foot && a.height === b.height && a.form.kind === b.form.kind && a.form.blunt === b.form.blunt && a.form.seed === b.form.seed;
+function keyOfHouse({ of, plot, prop }: House, { groundKeys }: TileScene): readonly unknown[] {
+  return [groundKeys[of], plot, prop && [prop.x, prop.prop.width, prop.prop.height]];
+}
+
+function keyOfFloating({ x, foot, share }: Floating): readonly unknown[] {
+  return [x, foot, share];
 }

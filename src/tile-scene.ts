@@ -140,11 +140,12 @@ function hasPaletteColor(tile: TerrainTile | undefined): boolean {
   return !tile || (!isOwnLook(tile) && !isBuiltinLook(tile));
 }
 
-/** All that shows of `recipe` but for what stands on it. Of that only whether any grows, which the ground darkens under. */
+/** All that shows of `recipe` but for what stands on it. Of that only whether any grows, which the ground darkens under, and of a city everything: the houses of two never mix. */
 function groundKey(recipe: TileRecipe): string {
-  const { ground, props } = recipe;
+  const { ground, props, buildings } = recipe;
+  const { density, size, layout } = paramsOf(recipe);
   const ink = inkOf(recipe);
-  const parts = { ground, strip: stripOf(recipe), height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), grows: props.some(({ grows }) => grows) };
+  const parts = { ground, strip: stripOf(recipe), height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), grows: props.some(({ grows }) => grows), ...(buildings && { city: { buildings, props, density, size, layout } }) };
   return JSON.stringify(parts, (key, value: unknown) => {
     // A row of pixels can read like a colour; of what is left, only a colour begins with `#`.
     if (key === 'rows') return JSON.stringify(value);

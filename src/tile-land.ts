@@ -3,6 +3,7 @@ import { SHADES, UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
 import { cellsIn, farthest, type Reach } from './tile-box.js';
 import { Bands, RUNS_OUT, spotAmong, type Band } from './tile-bands.js';
+import { City } from './tile-city.js';
 import type { GateLook, LookProp } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
 import { TILE_SIDE } from './tile-recipe.js';
@@ -209,6 +210,8 @@ export class Land {
   readonly bands: Bands | null;
   /** What floats over the terrains; null for nothing. */
   readonly sky: Sky | null;
+  /** The houses of the cities; null without any. */
+  readonly city: City | null;
   private readonly table: HexTable;
   private readonly surroundings: Surroundings[] = [];
   private readonly props: (readonly Standing[])[] = [];
@@ -228,6 +231,7 @@ export class Land {
     this.propReach = propReaches(scene);
     this.masons = scene.looks.map((_, terrain) => Mason.of(this, terrain));
     this.table = hexTable(scene.side);
+    this.city = City.of(this);
   }
 
   /** The row-major index of the cell whose centre is nearest to a pixel, or -1 off the map. */

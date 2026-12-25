@@ -1,7 +1,8 @@
 import { besides, centreOfCell, drawnCellAt, drawnCentre, halfHeightAt, hexDistance, sheetSpan, type SheetPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
-import { distanceTo, pointsAround } from './tile-around.js';
-import { cellsIn, farthest, type Box, type Reach } from './tile-box.js';
+import { pointsAround } from './tile-around.js';
+import { farthest, type Box, type Reach } from './tile-box.js';
+import { Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
 import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { TILE_SIDE } from './tile-recipe.js';
@@ -10,11 +11,6 @@ import type { TileScene } from './tile-scene.js';
 import { RIM } from './tile-sprite.js';
 import { FORM_KINDS, TALLEST, summitsOf, type Form, type RiseRule } from './tile-summits.js';
 import { chosen, clamp } from './tile-values.js';
-
-/** How deep inside its land counts as deepest, in cells, and how far around a cell the deepest one is looked for. */
-const MOST_DEEP = 3;
-/** How much further than {@link MOST_DEEP} the middle of a cell is from any other land when all of the cell is that deep. */
-const HALF_CELL = 0.56;
 
 /** The part of the way in from the edge where nothing stands. */
 const BARE = 0.15;
@@ -81,9 +77,7 @@ export class Relief {
   /** How far to either side of its foot the slopes of the largest prop hide a small one, in cells. */
   private readonly slopes: number;
   private readonly marks: readonly SheetPoint[];
-  /** By a cell's row-major index, NaN until it is asked for: how far its middle is from any other land, and the deepest cell of its own around it. */
-  private readonly distances: Float64Array;
-  private readonly deepest: Float64Array;
+  private readonly depth: Depth;
   private readonly high: Scatter;
   private readonly low: Scatter;
   /** By cell: its large props, and all of its props, once they are asked for. */
@@ -99,9 +93,7 @@ export class Relief {
     const props = scene.looks.flatMap(({ growing }) => growing);
     const largest = props.flatMap(prop => FORM_KINDS.map(kind => boxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt: bluntness(1) } }, scene.side)));
     this.reach = farthest(largest.map(({ left, top, right, bottom }) => ({ side: Math.max(-left, right), up: -top, down: bottom })));
-    const count = scene.cols * scene.rows;
-    this.distances = new Float64Array(count).fill(NaN);
-    this.deepest = new Float64Array(count).fill(NaN);
+    this.depth = new Depth(scene, scene.land);
     this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / TILE_SIDE + 0.1;
     this.marks = [...scene.marked].map(cell => centreOfCell(scene, cell));
     const span = sheetSpan(scene);
@@ -113,7 +105,7 @@ export class Relief {
 
   /** How deep the middle of `cell` lies inside its land, in cells, at most {@link MOST_DEEP}; 0 where nothing grows. */
   depthOf(cell: number): number {
-    return this.grows(cell) ? Math.min(MOST_DEEP, this.distanceOf(cell)) : 0;
+    return this.grows(cell) ? Math.min(MOST_DEEP, this.depth.ofCell(cell)) : 0;
   }
 
   /** The props with their foot in `cell`, the large ones first. */
@@ -184,8 +176,8 @@ export class Relief {
     const { scene, scene: { terrain, land } } = this;
     const cell = drawnCellAt(scene, { x, y });
     if (cell === null || !this.grows(cell)) return null;
-    const depth = this.distanceOf(cell) >= MOST_DEEP + HALF_CELL ? MOST_DEEP : this.distanceAt(land[cell], x, y, MOST_DEEP);
-    const most = Math.max(depth, this.deepestAround(cell));
+    const depth = this.depth.ofCell(cell) >= MOST_DEEP + HALF_CELL ? MOST_DEEP : this.depth.at(land[cell], { x, y }, MOST_DEEP);
+    const most = Math.max(depth, this.depth.deepestAround(cell));
     const inside = (depth / most - BARE) / (1 - BARE);
     return inside > 0 ? { terrain: terrain[cell], inside, most } : null;
   }
@@ -239,35 +231,6 @@ export class Relief {
       }
     }
     return false;
-  }
-
-  private distanceOf(cell: number): number {
-    if (Number.isNaN(this.distances[cell])) {
-      const { x, y } = centreOfCell(this.scene, cell);
-      this.distances[cell] = this.distanceAt(this.scene.land[cell], x, y, MOST_DEEP + HALF_CELL);
-    }
-    return this.distances[cell];
-  }
-
-  /** How far a point is from any cell that is not seen as `of`, one of {@link TileScene.land}, at most `most`. */
-  private distanceAt(of: number, x: number, y: number, most: number): number {
-    const { land } = this.scene;
-    return distanceTo(this.scene, { x, y }, most, cell => cell === null || land[cell] !== of);
-  }
-
-  /** The depth of the deepest cell of the land of `cell` within {@link MOST_DEEP} cells of it. */
-  private deepestAround(cell: number): number {
-    if (Number.isNaN(this.deepest[cell])) {
-      const { scene, scene: { cols, land } } = this;
-      const [col, row] = [cell % cols, Math.floor(cell / cols)];
-      let most = 0;
-      for (const at of cellsIn(scene, { west: col - MOST_DEEP, north: row - MOST_DEEP, east: col + MOST_DEEP, south: row + MOST_DEEP })) {
-        if (most >= MOST_DEEP) break;
-        if (land[at] === land[cell] && (Math.floor(at / cols) - row) ** 2 + (at % cols - col) ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, this.depthOf(at));
-      }
-      this.deepest[cell] = most;
-    }
-    return this.deepest[cell];
   }
 }
 

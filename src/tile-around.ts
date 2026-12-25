@@ -1,5 +1,4 @@
-import { CELL_REACH, drawnCentre, hexDistance, type SheetPoint } from './hex-layout.js';
-import type { TileScene } from './tile-scene.js';
+import { CELL_REACH, drawnCentre, hexDistance, type GridSize, type SheetPoint } from './hex-layout.js';
 
 /** How far a cell reaches off its centre, across and down, in cells, with the gaps at the edge of the map that count to it. */
 export const REACH = { aside: 1, up: drawnCentre(0, 0).y - CELL_REACH.north };
@@ -18,7 +17,7 @@ export function pointsAround<P extends SheetPoint>(centre: SheetPoint, [across, 
 }
 
 /** How far a point is from the nearest cell that `isIt` holds for, by its number, null off the map; at most `most`, and 0 in one. */
-export function distanceTo({ cols, rows }: TileScene, { x, y }: SheetPoint, most: number, isIt: (cell: number | null) => boolean): number {
+export function distanceTo({ cols, rows }: GridSize, { x, y }: SheetPoint, most: number, isIt: (cell: number | null) => boolean): number {
   let nearest = most;
   // A hexagon further off than this along a row or across them is further off than `most`.
   const along = most + 0.5;

@@ -1,8 +1,10 @@
 import { aboveLook, type AboveLook } from './tile-above.js';
+import { BUILDING_RULES } from './building-forms.js';
+import { planOf, type LanePlan, type LaneRule } from './tile-lanes.js';
 import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
-import { MAX_LEVEL, TILE_SIDE, type BoxShape, type RiseShape, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
+import { MAX_LEVEL, TILE_SIDE, type BoxShape, type RiseShape, type TileBuildings, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
 import { drawScaled, drawSized, type PropSprite, type Sprite } from './tile-sprite.js';
 import { TALLEST, type RiseRule } from './tile-summits.js';
@@ -30,12 +32,43 @@ export interface TileLook {
   readonly layout: TileParamValues['layout'];
   /** What stands in the middle of each of its cells, where the strips beside it all go on to; null for a terrain that is no gate. */
   readonly gate: GateLook | null;
+  /** The buildings that cover it, which its props stand among; null for a terrain that is no city. */
+  readonly city: CityLook | null;
   /** The props that stand thicker and larger the further inside the terrain. */
   readonly growing: readonly GrowingProp[];
   /** What the ground of a terrain with {@link growing} props darkens to deep inside. */
   readonly deep: Rgb;
   /** What floats over it; null for nothing. */
   readonly above: AboveLook | null;
+}
+
+/** How the buildings of a city are; lengths in pixels at {@link TILE_SIDE} a cell. */
+export interface CityLook {
+  readonly rule: (typeof BUILDING_RULES)[TileBuildings['form']];
+  readonly plan: LanePlan;
+  /** Whether the buildings stand one to a cell, or joined in rows. */
+  readonly isEach: boolean;
+  readonly isJoined: boolean;
+  /** How much larger than in the recipe all of a building is. */
+  readonly scale: number;
+  readonly storeys: number;
+  /** The usual width, and the least and the most. */
+  readonly width: number;
+  readonly narrowest: number;
+  readonly widest: number;
+  /** How far in from the edge there can be fewer than elsewhere. */
+  readonly fringe: number;
+  readonly walls: readonly Rgb[];
+  readonly roofs: readonly Rgb[];
+  readonly beams: Rgb | null;
+  readonly windows: readonly Rgb[];
+  readonly signs: readonly Rgb[];
+  /** The light in the lanes, and the outlines. */
+  readonly haze: readonly Rgb[];
+  readonly line: Rgb;
+  /** What stands in place of a building, and how often. */
+  readonly props: readonly LookProp[];
+  readonly propShare: number;
 }
 
 /** How a terrain that lies in a band runs through its cells. */
@@ -113,6 +146,14 @@ const MIN_COVER = 0.05;
 /** The first of the layers' salts, and the step between two layers'. */
 const LAYER_SALT = 100;
 const DEEP: Rgb = [20, 22, 40];
+/** About how many buildings a cell of a city has. */
+const BUILDINGS_PER_CELL = 6;
+/** The streets of a city in rows: how far apart they are down the map and across it, how wide the first are, and where in its strip a row has its foot. */
+const STREETS = { block: 54, street: 5, row: 24, foot: 0.8 } as const;
+/** How far in from the edge a city of normal density can be thinner. */
+const FRINGE = 34;
+/** The outlines of the buildings on ground of any colour. */
+const LINE: Rgb = [28, 20, 28];
 /** The width of the band of a terrain with straight edges that is no strip, in tenths of a cell. */
 const FULL_WIDTH = 8.4;
 /** The least width of a straight strip with four lanes, in tenths of a cell, how far off its middle the lines beside that are, in cells, and the fewest pixels a cell has for them to be told apart. */
@@ -128,7 +169,7 @@ const EARTH = { wall: rgbOf('#7a4a34'), foot: rgbOf('#56301f') };
 const STONE = { wall: rgbOf('#7f7a73'), foot: rgbOf('#4f4b48') };
 
 export function lookOf(recipe: TileRecipe, side: number): TileLook {
-  const { height, liquid, ground, props, gate, above } = recipe;
+  const { height, liquid, ground, props, gate, buildings, above } = recipe;
   const { density, size, layout } = paramsOf(recipe);
   const isStraight = hasStraightEdges(recipe);
   const strip = stripOf(recipe);
@@ -145,6 +186,15 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
   const spread = props.filter(({ grows }) => !grows).map(prop => ({ ...picture(prop), count: PER_CELL[prop.amount - 1] }));
   const counts = spread.map(({ count }) => count);
   const total = sum(counts);
+  const placed = shared(spread, counts);
+  const city = buildings ? cityOf(buildings, base, ink, { density: crowding, size: SIZE_SCALES[size], layout }, placed, total) : null;
+  const soil: TileLook['ground'] = (x, y, frame) => {
+    const moved = liquid ? frame : 0;
+    for (const { covers, color } of layers) {
+      if (covers(x, y, moved)) return color;
+    }
+    return base;
+  };
   const covered = sum(spread.map(({ count, width, height }) => count * width * height));
   return {
     height,
@@ -161,21 +211,60 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
     line: mixed(base, BLACK, 0.5),
     rim: mixed(base, [255, 255, 215], 0.3),
     bank: { ...(isStraight ? STONE : EARTH), ...foamOver(base, ground.layers, ink) },
-    ground: (x, y, frame) => {
-      const moved = liquid ? frame : 0;
-      for (const { covers, color } of layers) {
-        if (covers(x, y, moved)) return color;
-      }
-      return base;
-    },
-    props: shared(spread, counts),
+    ground: city && !city.isEach ? (x, y) => city.rule.pave(soil(x, y, 0), x, y, city.plan.isLane(x, y), city) : soil,
+    props: city ? [] : placed,
     spacing: 1 / Math.sqrt(total * Math.min(1, MOST_COVERED / covered) * crowding),
     layout,
     gate: gate ? gateOf(gate, picture) : null,
+    city,
     growing: growingProps(props.filter(({ grows }) => grows), base, ink, SIZE_SCALES[size], crowding),
     deep: mixed(base, DEEP, 0.4),
     above: above ? aboveLook(above, ink, side) : null,
   };
+}
+
+/** The city of `buildings` on ground of the colour `ground`, with `props` among them, `perCell` of which would stand on a cell. */
+function cityOf(
+  { form, walls, roofs, beams, windows, signs, storeys, width }: TileBuildings,
+  ground: Rgb,
+  ink: Ink,
+  { density, size, layout }: { readonly density: number; readonly size: number; readonly layout: TileParamValues['layout'] },
+  props: readonly LookProp[],
+  perCell: number,
+): CityLook {
+  const rule = BUILDING_RULES[form];
+  const [inWalls, inSigns] = [walls, signs ?? []].map(colors => colors.map(ink));
+  return {
+    rule,
+    plan: planOf(lanesOf(rule.lanes, density, size, layout)),
+    isEach: layout === 'each',
+    isJoined: layout === 'rows',
+    scale: size,
+    storeys,
+    width: width * size,
+    narrowest: Math.max(3, Math.round(width * size * 0.55)),
+    widest: Math.round(width * size * 1.55),
+    fringe: FRINGE / density,
+    walls: inWalls,
+    roofs: roofs ? roofs.map(ink) : inWalls.map(wall => mixed(wall, LIT, 0.25)),
+    beams: beams === undefined ? null : ink(beams),
+    windows: (windows ?? []).map(ink),
+    signs: inSigns,
+    haze: inSigns.length > 0 ? inSigns.slice(0, 3).map(sign => mixed(sign, ground, 0.55)) : [ground],
+    line: mixed(LINE, ground, 0.2),
+    props,
+    propShare: Math.min(0.5, perCell / BUILDINGS_PER_CELL),
+  };
+}
+
+/** The lanes of a city: the denser it is, the more of them are shut and the narrower they are. */
+function lanesOf({ quarter, closed, widest, squares }: (typeof BUILDING_RULES)[TileBuildings['form']]['lanes'], density: number, size: number, layout: TileParamValues['layout']): LaneRule {
+  const open = 1 / Math.sqrt(density);
+  if (layout === 'rows') {
+    const row = Math.round(STREETS.row * size * (1 + open) / 2);
+    return { way: 'streets', block: STREETS.block * size, street: Math.round(STREETS.street * open), row, foot: Math.round(row * STREETS.foot) };
+  }
+  return { way: 'net', quarter: quarter * size, closed: closed * density, widest: widest * open, squares };
 }
 
 function gateOf({ across, down, slanted }: TileGate, picture: (drawn: TilePicture) => PropSprite): GateLook {

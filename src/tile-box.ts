@@ -34,6 +34,11 @@ export function widened({ left, top, right, bottom }: Box, { side, up, down }: R
   return { left: left - side, top: top - up, right: right + side, bottom: bottom + down };
 }
 
+/** Whether two boxes touch or lie over each other. */
+export function meet(a: Box, b: Box): boolean {
+  return a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
+}
+
 /** The smallest box around `boxes`. */
 export function around(boxes: readonly Box[]): Box {
   return {

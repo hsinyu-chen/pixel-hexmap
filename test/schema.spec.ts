@@ -31,6 +31,7 @@ const RECIPES: readonly Fields[] = [
   { ground: { base: COLOR }, strip: { width: 4, line: COLOR }, width: 'wide', markings: 'drawn' },
   { ground: { base: COLOR }, strip: { width: 2, line: COLOR, wall: { rises: 8, face: COLOR, edge: COLOR, teeth: 3, tower: picture } } },
   { ground: { base: COLOR }, gate: { across: { ...picture, width: 32 }, down: picture, slanted: picture } },
+  { ground: { base: COLOR }, buildings: { form: 'gabled', walls: [COLOR], roofs: [COLOR], beams: COLOR, windows: [COLOR], signs: [COLOR], storeys: 2, width: 9 }, props: [{ name: 'tree', amount: 2, width: 8, height: 8, grows: false, shapes: shapes.slice(2, 3) }] },
 ];
 
 /** Numbers around the ends of every range, and how long lists are that are just full or one over. */

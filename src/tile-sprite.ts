@@ -183,7 +183,7 @@ class PropCanvas {
 }
 
 /** `pixels` at `scale` of its size, below 1, each pixel the mean of the area it covers. */
-function shrunk({ width, height, data }: Pixels, scale: number): Pixels {
+export function shrunk({ width, height, data }: Pixels, scale: number): Pixels {
   const out = emptyPixels(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
   for (let y = 0; y < out.height; y++) {
     const [top, bottom] = [Math.floor(y * height / out.height), Math.ceil((y + 1) * height / out.height)];

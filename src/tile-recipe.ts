@@ -1,6 +1,6 @@
 import { COLOR_SCHEMA, SHOWN_MISTAKES, color, flag, isAbsent, list, mapping, named, oneByKind, oneOf, optional, own, someOf, text, whole, without, type Field, type FieldsOf, type Raw, type TileProblem } from './tile-fields.js';
 import { TILE_PIECES, type TilePiece } from './tile-pieces.js';
-import { ABOVE_WORDS, FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, TILE_SIDE, type AboveKind, type AboveWord, type BoxShapeKind, type TileParams, type TilePattern } from './tile-terms.js';
+import { ABOVE_WORDS, BUILDING_FORMS, FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, TILE_SIDE, type AboveKind, type AboveWord, type BoxShapeKind, type BuildingForm, type TileParams, type TilePattern } from './tile-terms.js';
 import { isRecord } from './tile-values.js';
 
 export type { TileProblem } from './tile-fields.js';
@@ -120,6 +120,26 @@ export interface TileGate {
   readonly slanted?: TilePicture;
 }
 
+/** The buildings of a city, which cover all of its land but the lanes between them. */
+export interface TileBuildings {
+  /** `gabled`: with a pitched roof, about half of them their gable to the front. `flat`: with a flat roof. `tower`: high, the more so the further inside, with a haze of light at the foot. */
+  readonly form: BuildingForm;
+  /** The colours of the walls, one for each building by chance. */
+  readonly walls: readonly string[];
+  /** The colours of the roofs; made from those of the walls without them. Some quarters have more of the first half of them, others of the second. */
+  readonly roofs?: readonly string[];
+  /** The colour of the timbers in the walls; none without it. */
+  readonly beams?: string;
+  /** The colours of lit windows; all are dark without them. */
+  readonly windows?: readonly string[];
+  /** The colours of signs and shop fronts, and of the light in the lanes between towers, most of all the first three. */
+  readonly signs?: readonly string[];
+  /** About how many storeys a building has. */
+  readonly storeys: number;
+  /** About how wide a building is, in pixels; a cell is 24. */
+  readonly width: number;
+}
+
 /** What floats over a terrain and a little past it. */
 export interface TileAbove {
   /** What it is, and with it how it is drawn and how far past the terrain it goes. */
@@ -145,6 +165,8 @@ export interface WrittenRecipe extends Omit<TileParams, 'above'> {
   readonly strip?: TileStrip;
   /** What stands in the middle of each cell of a gate, where the strips beside it go on to; the land there fills the rest. Not for a liquid or a strip. */
   readonly gate?: TileGate;
+  /** The buildings of a city, whose props take the place of one now and then. Not for a liquid, a strip or a gate, nor with props that grow. */
+  readonly buildings?: TileBuildings;
   /** What stands on it. Nothing does on a wall and in a gate. */
   readonly props: readonly (TileProp | PieceProp)[];
   /** What floats over it: a word for how the style of the map draws that, or how it is drawn. */
@@ -289,6 +311,18 @@ const ACROSS: Field<TilePicture> = {
 /** `across` is read last: without it nothing after it is read, and what is wrong in the others is to be told too. */
 const GATE = mapping<TileGate>('`gate`', { down: optional(named('gatePicture', GATE_PICTURE)), slanted: optional(named('gatePicture', GATE_PICTURE)), across: ACROSS });
 
+const colors = (none: string) => someOf(color(), TILE_LIMITS.colors, none);
+const BUILDINGS = mapping<TileBuildings>('`buildings`', {
+  form: oneOf(BUILDING_FORMS),
+  walls: colors('Buildings need a colour for their `walls`, so `buildings` is left out.'),
+  roofs: optional(colors('`roofs` has no colour, so the roofs go by the walls.')),
+  beams: optional(color()),
+  windows: optional(colors('`windows` has no colour, so they are dark.')),
+  signs: optional(colors('`signs` has no colour, so there are none.')),
+  storeys: whole(1, 12, 2),
+  width: whole(4, 16, 9),
+});
+
 const PARAMS = Object.fromEntries(TILE_PARAM_KEYS.map(key => [key, optional(oneOf(TILE_PARAMS[key], '; it is left out'))])) as unknown as FieldsOf<TileParams>;
 
 const ABOVE = mapping<TileAbove>('`above`', {
@@ -307,6 +341,7 @@ const RECIPE = mapping<WrittenRecipe>('A tile recipe', {
   liquid: flag(),
   strip: optional(STRIP),
   gate: optional(GATE),
+  buildings: optional(BUILDINGS),
   props: list(PROP, TILE_LIMITS.props),
   ...PARAMS,
   above: optional(WORD_OR_ABOVE),
@@ -321,14 +356,16 @@ export function readTileRecipe(raw: unknown): { readonly recipe: WrittenRecipe |
   const report = (path: TileProblem['path'], message: string) => void problems.push({ path, message });
   const read = RECIPE.read(raw, [], report);
   if (!read) return { recipe: null, problems };
-  const { strip, gate, props, ...rest } = read;
+  const { strip, gate, buildings, props, ...rest } = read;
   const runs = strip && !rest.liquid ? strip : null;
   const opens = gate && !rest.liquid && !runs ? gate : null;
   if (strip && !runs) report(['strip'], 'A liquid cannot run as a strip, so `strip` is left out.');
   if (gate && !opens) report(['gate'], 'Neither a liquid nor a strip can be a gate, so `gate` is left out.');
+  const isCity = buildings && !rest.liquid && !runs && !opens && !props.some(prop => 'grows' in prop && prop.grows);
+  if (buildings && !isCity) report(['buildings'], 'Buildings stand neither in a liquid, on a strip, in a gate nor among props that grow, so `buildings` is left out.');
   const isBare = opens !== null || runs?.wall !== undefined;
   if (isBare && props.length > 0) report(['props'], opens ? 'Nothing stands in a gate but its own pictures, so `props` is left out.' : 'Nothing stands on a wall but its tower, so `props` is left out.');
-  return { recipe: { ...rest, props: isBare ? [] : props, ...(runs && { strip: runs }), ...(opens && { gate: opens }) }, problems };
+  return { recipe: { ...rest, props: isBare ? [] : props, ...(runs && { strip: runs }), ...(opens && { gate: opens }), ...(isCity && { buildings }) }, problems };
 }
 
 /** What `recipe.schema.json` holds a recipe to; `npm run schema` writes it, with what the types here say of each field. */
@@ -341,6 +378,7 @@ export const RECIPE_SCHEMA = {
     { if: { required: ['liquid'], properties: { liquid: { const: true } } }, then: { properties: { strip: false, gate: false } } },
     { if: { required: ['strip'] }, then: { properties: { gate: false } } },
     { if: { anyOf: [{ required: ['gate'] }, { required: ['strip'], properties: { strip: { required: ['wall'] } } }] }, then: { properties: { props: { maxItems: 0 } } } },
+    { if: { required: ['buildings'] }, then: { properties: { liquid: { const: false }, strip: false, gate: false, props: { items: { properties: { grows: { const: false } } } } } } },
   ],
   $defs: { color: COLOR_SCHEMA, shape: SHAPE.schema, wall: WALL.schema, gatePicture: GATE_PICTURE.schema },
 };

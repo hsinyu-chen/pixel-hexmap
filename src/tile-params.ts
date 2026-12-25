@@ -40,9 +40,9 @@ function tinted(color: Rgb, [r, g, b]: Rgb): Rgb {
   return mixed(color, [r * light, g * light, b * light], 0.36);
 }
 
-/** Whether `recipe` has props that stand on whatever ground there is: not on water, along a strip, or where the ground rises with them. */
-function canStandAround({ liquid, strip, props }: TileRecipe): boolean {
-  return !liquid && !strip && props.length > 0 && props.every(({ grows }) => !grows);
+/** Whether `recipe` has props that stand on whatever ground there is: not on water, along a strip, in a city, or where the ground rises with them. */
+function canStandAround({ liquid, strip, buildings, props }: TileRecipe): boolean {
+  return !liquid && !strip && !buildings && props.length > 0 && props.every(({ grows }) => !grows);
 }
 
 /** Whether what stands on `recipe` stands on the land around the terrain, whose own ground then shows only where there is none. */
@@ -58,11 +58,12 @@ export function hasStraightEdges(recipe: TileRecipe): boolean {
 /** The parameters that make a difference to `recipe`. */
 export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
   const grows = recipe.props.some(prop => prop.grows);
+  const isCity = recipe.buildings !== undefined;
   const isWay = recipe.strip !== undefined && !recipe.strip.wall;
   const matters: Readonly<Record<TileParam, boolean>> = {
-    density: grows || (recipe.props.length > 0 && paramsOf(recipe).layout !== 'each'),
-    size: recipe.props.length > 0 || recipe.gate !== undefined,
-    layout: recipe.props.some(({ grows }) => !grows),
+    density: grows || ((isCity || recipe.props.length > 0) && paramsOf(recipe).layout !== 'each'),
+    size: isCity || recipe.props.length > 0 || recipe.gate !== undefined,
+    layout: isCity || recipe.props.some(({ grows }) => !grows),
     land: canStandAround(recipe),
     tone: true,
     edge: !standsAround(recipe) && !recipe.strip?.wall && !recipe.gate,

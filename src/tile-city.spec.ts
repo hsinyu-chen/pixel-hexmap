@@ -1,0 +1,294 @@
+import { describe, expect, it } from 'vitest';
+import { besides, centreOfCell } from './hex-layout.js';
+import { UNSEEN, type TerrainLook } from './hex-map.js';
+import { letterMap, type At } from './testing/letter-map.js';
+import { changedBetween, differencesOutside, differingPieces, firstDifference, pixelWords, wholePicture } from './testing/picture-compare.js';
+import { LanePlan, planOf, type LaneRule } from './tile-lanes.js';
+import { Land } from './tile-land.js';
+import { landPainter, paintSample, piecesOf } from './tile-paint.js';
+import { usefulParams } from './tile-params.js';
+import { TILE_PARAMS, TILE_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
+import { hexScene, wholeBox } from './tile-scene.js';
+
+const paved = (base: string): TileRecipe['ground'] => ({ base, layers: [{ pattern: 'blotches', color: '#777066', size: 5, amount: 3 }] });
+
+/** A city of each form. */
+const CITY_LOOKS = {
+  gabled: {
+    height: 5, liquid: false, ground: paved('#8d7c68'),
+    props: [{ name: 'tree', amount: 3, grows: false, width: 7, height: 9, shapes: [{ kind: 'ellipse', x: 0, y: 0, w: 7, h: 9, color: '#2f6b3a', glow: false }] }],
+    buildings: { form: 'gabled', walls: ['#e2d2b0', '#cdb48c'], roofs: ['#c8603a', '#7d5d44'], beams: '#5a3f2e', storeys: 2, width: 9 },
+  },
+  flat: { height: 5, liquid: false, ground: paved('#4a4c52'), props: [], layout: 'rows', buildings: { form: 'flat', walls: ['#8d9092', '#8a6f63'], signs: ['#a34b3c'], storeys: 3, width: 11 } },
+  tower: { height: 5, liquid: false, ground: paved('#171925'), props: [], buildings: { form: 'tower', walls: ['#14151f', '#1f2030'], windows: ['#e9f2ff'], signs: ['#2de2e6', '#a03cd8'], storeys: 12, width: 8 } },
+} as const satisfies Readonly<Record<string, TileRecipe>>;
+
+const FORMS = ['gabled', 'flat', 'tower'] as const;
+type Form = typeof FORMS[number];
+
+/** `c` is the city, `n` the same with nothing over it; `?` was never seen. */
+function landOf(rows: readonly string[], form: Form, { marked = [], ...params }: TileParams & { readonly marked?: readonly At[] } = {}): Land {
+  const looks: Record<string, TerrainLook> = { g: 'grass', c: { ...CITY_LOOKS[form], ...params }, n: { ...CITY_LOOKS[form], ...params, above: 'none' }, k: 'structure', r: 'road', w: 'wall', d: 'gate', s: 'river', m: 'mountain', t: 'town' };
+  return new Land(hexScene(letterMap(rows, looks, marked)));
+}
+
+/** A city with everything in and around it that a city can meet. */
+const ALL = [
+  'ggmmmggggggggg',
+  'gmmmmmccccccgg',
+  'gmmmcccccccccg',
+  'rrrrrrrrcccccg',
+  'ggccccccrccc?g',
+  'gcctcccccrcc??',
+  'gcccccccccrcc?',
+  'gccckccccccrgg',
+  'gwwwwwwdcccrgg',
+  'gccccccrssssss',
+  'ggcccccrccccgg',
+  'gggmmggrccgggg',
+];
+const MARKED = [[4, 6], [6, 10]] as const satisfies readonly At[];
+
+const housesOf = (land: Land) => Array.from(land.scene.terrain, (_, cell) => land.city!.housesOf(cell)).flat();
+
+describe('LanePlan', () => {
+  const rules = {
+    net: { way: 'net', quarter: 56, closed: 0.2, widest: 8, squares: 0.15 },
+    streets: { way: 'streets', block: 54, street: 5, row: 24, foot: 19 },
+  } as const satisfies Readonly<Record<string, LaneRule>>;
+
+  it.each(Object.entries(rules))('goes by the place alone: %s', (_, rule) => {
+    const [one, other] = [new LanePlan(rule), new LanePlan(rule)];
+    const places = Array.from({ length: 30 }, (_, i) => [i % 6, Math.floor(i / 6)] as const);
+    const drawn = places.map(place => one.pieceAt(...place));
+    expect([...places].reverse().map(place => other.pieceAt(...place))).toEqual([...drawn].reverse());
+    expect(planOf({ ...rule })).toBe(planOf(rule));
+  });
+
+  it.each(Object.entries(rules))('finds every piece of a quarter: %s', (_, rule) => {
+    const plan = new LanePlan(rule);
+    const quarters = new Set([4, 5, 6].flatMap(row => [4, 5, 6].flatMap(col => [...plan.pieceAt(col, row).quarters])));
+    const all = Array.from({ length: 20 * 20 }, (_, i) => ({ col: i % 20 - 4, row: Math.floor(i / 20) - 4 }));
+    for (const quarter of quarters) {
+      const has = all.filter(({ col, row }) => plan.pieceAt(col, row).quarters.includes(quarter)).map(({ col, row }) => `${col},${row}`);
+      expect(plan.piecesOf(quarter).map(({ col, row }) => `${col},${row}`).sort()).toEqual(has.sort());
+    }
+  });
+
+  it('has lanes of many widths, all the way down the map and across it', () => {
+    const plan = planOf(rules.net);
+    const widths = new Set<number>();
+    for (let y = 0; y < 400; y += 7) {
+      for (let x = 0, wide = 0; x < 400; x++) {
+        if (plan.isLane(x, y)) wide++;
+        else if (wide > 0) [wide] = [0, widths.add(wide)];
+      }
+    }
+    expect(widths.size).toBeGreaterThan(10);
+  });
+});
+
+describe('City', () => {
+  it.each(FORMS)('paints the same in pieces as whole, in any order: %s', form => {
+    const whole = wholePicture(landOf(ALL, form, { marked: MARKED }));
+    const land = landOf(ALL, form, { marked: MARKED });
+    const pieces = [...piecesOf(wholeBox(land.scene), () => 48 * 61)].reverse();
+    expect(differingPieces(landPainter(land), pieces, whole)).toEqual([]);
+  });
+
+  const others = ['g', 'c', 'k', 'r', 'w', 's', 'm', '?'];
+  it.each(FORMS.flatMap(form => (['scattered', 'rows', 'each'] as const).map(layout => [form, layout] as const)))('changes nothing outside the box of a changed cell: %s, %s', (form, layout) => {
+    const before = landOf(ALL, form, { layout });
+    const was = wholePicture(before);
+    for (const [i, cell] of [20, 47, 62, 75, 90, 103, 118, 131, 146, 153].entries()) {
+      const [col, row] = [cell % 14, Math.floor(cell / 14)];
+      const other = others[(i + form.length) % others.length];
+      const next = landOf(ALL.map((line, r) => (r === row ? line.slice(0, col) + other + line.slice(col + 1) : line)), form, { layout });
+      const box = changedBetween(before, next);
+      const now = wholePicture(next);
+      if (box) expect(differencesOutside(box, was, now).outside, `${col},${row} to ${other}`).toEqual([]);
+      else expect(firstDifference(was, now)).toBeNull();
+    }
+  });
+
+  it.each([9, 4])('changes nothing outside the box where flat things wider than a house of %i pixels stand in place of many', width => {
+    const banner = { name: 'banner', amount: 9, grows: false, width: 24, height: 4, shapes: [{ kind: 'rect', x: 0, y: 0, w: 24, h: 4, color: '#ff00ff', glow: false }] } as const;
+    const look = { ...CITY_LOOKS.gabled, props: [banner], buildings: { ...CITY_LOOKS.gabled.buildings, width }, size: 'large' } as const;
+    const cityOf = (changed: number | null) => new Land(hexScene({ cols: 14, rows: 12, looks: [look, 'grass'], cells: Array.from({ length: 14 * 12 }, (_, cell) => (cell === changed ? 1 : 0)) }));
+    const was = wholePicture(cityOf(null));
+    for (const cell of [4, 14, 18, 79]) {
+      const box = changedBetween(cityOf(null), cityOf(cell))!;
+      expect(differencesOutside(box, was, wholePicture(cityOf(cell))).outside, `${cell}`).toEqual([]);
+    }
+  });
+
+  it.each(FORMS.flatMap(form => TILE_PARAMS.layout.map(layout => [form, layout] as const)))('has no house wider than its recipe allows, also where a prop finds no room: %s, %s', (form, layout) => {
+    const hall = { name: 'hall', amount: 9, grows: false, width: 14, height: 13, shapes: [{ kind: 'rect', x: 0, y: 0, w: 14, h: 13, color: '#ff00ff', glow: false }] } as const;
+    const look = { ...CITY_LOOKS[form], props: [hall], buildings: { ...CITY_LOOKS[form].buildings, width: 6 }, layout };
+    const land = new Land(hexScene(letterMap(ALL, { g: 'grass', c: look, r: 'road' })));
+    const houses = housesOf(land);
+    expect(houses.some(({ prop }) => prop)).toBe(true);
+    expect(houses.filter(({ prop, plot }) => !prop && plot.width > Math.round(look.buildings.width * 1.55))).toEqual([]);
+  });
+
+  it.each(FORMS)('has the same houses in the same order whichever cells are asked for first: %s', form => {
+    const rows = Array.from({ length: 24 }, () => 'c'.repeat(24));
+    const [one, other] = [landOf(rows, form), landOf(rows, form)];
+    const backwards = Array.from(one.scene.terrain.keys()).reverse().map(cell => other.city!.housesOf(cell)).reverse();
+    expect(backwards.flat()).toEqual(housesOf(one));
+  });
+
+  it.each(FORMS)('is the same city under clouds, over part of it too, and they go over its roofs: %s', form => {
+    const under = (above: 'clouds' | 'none', rows: readonly string[] = ALL) => landOf(rows, form, { marked: MARKED, above });
+    const [cloudy, part, clear] = [under('clouds'), under('clouds', ALL.map(line => line.replace('ccc', 'ncn'))), under('none')];
+    expect(housesOf(cloudy)).toEqual(housesOf(clear));
+    expect(housesOf(part)).toEqual(housesOf(clear));
+    const [picture, bare] = [cloudy, clear].map(land => pixelWords(wholePicture(land)));
+    const { width } = wholePicture(clear);
+    const covered = housesOf(clear).reduce((sum, house) => {
+      const { pixels, left, top } = clear.city!.pieceOf(house);
+      return sum + Array.from({ length: pixels.width * pixels.height }, (_, i) => i).filter(i => {
+        const at = (top + Math.floor(i / pixels.width)) * width + left + i % pixels.width;
+        return pixels.data[i * 4 + 3] === 255 && picture[at] !== bare[at];
+      }).length;
+    }, 0);
+    expect(covered).toBeGreaterThan(500);
+  });
+
+  it.each(FORMS)('is painted the same in pieces as whole under clouds, and changes nothing outside the box of a changed cell there: %s', form => {
+    const cloudy = (rows: readonly string[]) => landOf(rows, form, { marked: MARKED, above: 'clouds' });
+    const before = cloudy(ALL);
+    const was = wholePicture(before);
+    expect(differingPieces(landPainter(cloudy(ALL)), [...piecesOf(wholeBox(before.scene), () => 48 * 61)].reverse(), was)).toEqual([]);
+    for (const [cell, other] of [[62, 'n'], [90, 'g'], [103, '?'], [131, 'n'], [146, 'm'], [0, 'c'], [69, 'c']] as const) {
+      const [col, row] = [cell % 14, Math.floor(cell / 14)];
+      const next = cloudy(ALL.map((line, r) => (r === row ? line.slice(0, col) + other + line.slice(col + 1) : line)));
+      expect(differencesOutside(changedBetween(before, next)!, was, wholePicture(next)).outside, `${col},${row} to ${other}`).toEqual([]);
+    }
+    const clear = landOf(ALL, form, { marked: MARKED });
+    expect(differencesOutside(changedBetween(before, clear)!, was, wholePicture(clear)).outside).toEqual([]);
+  });
+
+  it('changes little for a changed cell', () => {
+    const rows = Array.from({ length: 24 }, () => 'c'.repeat(24));
+    const [before, next] = [rows, rows.map((line, r) => (r === 12 ? `${line.slice(0, 12)}g${line.slice(13)}` : line))]
+      .map(cells => new Land(hexScene(letterMap(cells, { g: 'grass', c: CITY_LOOKS.gabled }))));
+    const box = changedBetween(before, next)!;
+    expect(Math.max(box.right - box.left, box.bottom - box.top)).toBeLessThan(10 * TILE_SIDE);
+  });
+
+  it.each(FORMS.flatMap(form => ['rows', 'scattered', 'each'].flatMap(layout => TILE_PARAMS.size.map(size => [form, layout, size] as const))))('has a house in every patch, one of a single cell and under a marker too: %s, %s, %s', (form, layout, size) => {
+    const rows = Array.from({ length: 24 }, (_, r) => Array.from({ length: 24 }, (_, c) => (r % 3 === 1 && (c % 4 === 1 || (r % 2 === 0 && c % 4 === 2)) ? 'c' : 'g')).join(''));
+    for (const isMarked of [false, true]) {
+      const cells = rows.flatMap((line, r) => [...line].flatMap((letter, c) => (letter === 'c' ? [[c, r] as const] : [])));
+      const land = landOf(rows, form, { layout: layout as 'rows', size, density: 'sparse', marked: isMarked ? cells : [] });
+      const { scene } = land;
+      const built = new Set(housesOf(land).map(({ plot: { x, width }, foot }) => land.cellAt(x + (width >> 1), foot * TILE_SIDE - 1)));
+      // The foot of one can be on what the ground of the city takes of the cell beside it.
+      const near = (cell: number) => [cell, ...besides(scene, cell)].some(at => built.has(at));
+      const bare = Array.from(scene.terrain.keys()).filter(cell => scene.looks[scene.terrain[cell]].city && !near(cell) && !besides(scene, cell).some(at => scene.terrain[at] === scene.terrain[cell]));
+      expect(bare).toEqual([]);
+    }
+  });
+
+  it.each(FORMS)('has its houses with straight edges too: %s', form => {
+    const [normal, straight] = (['normal', 'straight'] as const).map(edge => housesOf(landOf(ALL, form, { edge })).length);
+    expect(straight).toBeGreaterThan(normal * 0.6);
+  });
+
+  it.each(FORMS)('stands up in front of land with straight edges as of any other: %s', form => {
+    const rows = [...Array<string>(4).fill('g'.repeat(16)), ...Array<string>(4).fill('c'.repeat(16))];
+    const roomAlong = (edge: 'normal' | 'straight') => {
+      const looks = [{ kind: 'desert', edge }, CITY_LOOKS[form]] as const;
+      const land = new Land(hexScene({ cols: 16, rows: 8, looks, cells: [...rows.join('')].map(letter => (letter === 'c' ? 1 : 0)) }));
+      return Math.max(...housesOf(land).filter(({ foot }) => foot < 5.5).map(({ plot }) => plot.room));
+    };
+    expect(roomAlong('straight')).toBeGreaterThan(roomAlong('normal') - 3);
+  });
+
+  it.each(FORMS.flatMap(form => (['normal', 'large'] as const).map(size => [form, size] as const)))('hides no marker and nothing large right north of it: %s, %s', (form, size) => {
+    const [cols, north] = [32, 3];
+    const problems: string[] = [];
+    for (const first of [0, 1, 2, 3]) {
+      const at = Array.from({ length: 7 }, (_, i) => first + i * 4);
+      const row = Array.from({ length: cols }, (_, col) => (at.includes(col) && col % 8 < 4 ? 'k' : 'g')).join('');
+      const rows = [...Array<string>(north).fill('g'.repeat(cols)), row, ...Array<string>(5).fill('c'.repeat(cols))];
+      const land = landOf(rows, form, { size, marked: at.filter(col => row[col] === 'g').map(col => [col, north]) });
+      const kept = at.flatMap(col => {
+        const cell = north * cols + col;
+        if (row[col] === 'k') return land.propsOf(cell).map(({ x, foot, prop: { height } }) => ({ x, y: foot - height / 2 }));
+        return [centreOfCell(land.scene, cell)];
+      });
+      for (const house of housesOf(land)) {
+        const { pixels, left, top } = land.city!.pieceOf(house);
+        for (let i = 0; i < pixels.width * pixels.height; i++) {
+          const [x, y] = [left + i % pixels.width + 0.5, top + Math.floor(i / pixels.width) + 0.5];
+          if (pixels.data[i * 4 + 3] > 200 && kept.some(middle => Math.abs(x - middle.x * TILE_SIDE) < 4 && Math.abs(y - middle.y * TILE_SIDE) < 4)) problems.push(`${first}: ${x},${y}`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it.each(FORMS)('puts no part of a house on a strip north of it, in the dark, off the map or over what else stands there: %s', form => {
+    const land = landOf(ALL, form, { marked: MARKED });
+    const { scene } = land;
+    const castle = land.propsOf(ALL[0].length * 7 + 4)[0];
+    const problems: string[] = [];
+    for (const house of housesOf(land)) {
+      const { pixels, left, top, foot } = land.city!.pieceOf(house);
+      for (let i = 0; i < pixels.width * pixels.height; i++) {
+        const [x, y] = [left + i % pixels.width, top + Math.floor(i / pixels.width)];
+        // A shadow is no part of it.
+        if (pixels.data[i * 4 + 3] < 200 || y >= foot * TILE_SIDE) continue;
+        const terrain = land.terrainAt(x, y);
+        if (terrain === UNSEEN || scene.looks[terrain].band) problems.push(`${x},${y}`);
+        const isOverCastle = Math.abs(x + 0.5 - castle.x * TILE_SIDE) < 4 && Math.abs(y + 0.5 - (castle.foot - castle.prop.height / 2) * TILE_SIDE) < 4;
+        if (isOverCastle) problems.push(`castle ${x},${y}`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('is the same picture smaller where the map is too large for whole cells', () => {
+    const rows = Array.from({ length: 160 }, (_, r) => (r < 14 ? `${'c'.repeat(14)}${'g'.repeat(146)}` : 'g'.repeat(160)));
+    const land = landOf(rows, 'gabled');
+    expect(land.scene.side).toBeLessThan(TILE_SIDE);
+    const box = { left: 0, top: 0, right: 14 * land.scene.side, bottom: 14 * land.scene.side };
+    const whole = landPainter(land)(box);
+    expect(differingPieces(landPainter(landOf(rows, 'gabled')), [...piecesOf(box, () => 48 * 31)].reverse(), whole)).toEqual([]);
+    expect(housesOf(land).length).toBeGreaterThan(400);
+  });
+
+  it.each(FORMS)('goes by its settings but for the land around it, and shows houses in a sample: %s', form => {
+    expect(usefulParams(CITY_LOOKS[form])).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'above']);
+    expect(usefulParams({ ...CITY_LOOKS[form], layout: 'each' })).toEqual(['size', 'layout', 'tone', 'edge', 'above']);
+    const { ground, height, liquid } = CITY_LOOKS[form];
+    expect(firstDifference(paintSample(CITY_LOOKS[form]), paintSample({ ground, height, liquid, props: [] }))).not.toBeNull();
+  });
+});
+
+describe('readTileRecipe with buildings', () => {
+  const city = { ground: { base: '#8d7c68' }, buildings: { form: 'gabled', walls: ['#e2d2b0'] } };
+
+  it('fills in how high and how wide they are', () => {
+    expect(readTileRecipe(city)).toEqual({ recipe: expect.objectContaining({ buildings: { form: 'gabled', walls: ['#e2d2b0'], storeys: 2, width: 9 } }) as unknown, problems: [] });
+  });
+
+  it.each(Object.entries({
+    'a liquid': { liquid: true },
+    'a strip': { strip: { width: 4 } },
+    'a gate': { gate: { across: { width: 8, height: 8, shapes: [{ kind: 'rect', x: 0, y: 0, w: 8, h: 8, color: '#000000' }] } } },
+    'props that grow': { props: [{ grows: true, width: 20, height: 18, amount: 4, shapes: [{ kind: 'peak', x: 0, y: 0, w: 20, h: 18, color: '#777777' }] }] },
+  }))('leaves them out with %s', (_, other) => {
+    const { recipe, problems } = readTileRecipe({ ...city, ...other });
+    expect(recipe).not.toHaveProperty('buildings');
+    expect(problems.map(({ path }) => path)).toEqual([['buildings']]);
+  });
+
+  it('leaves them out without a colour for the walls', () => {
+    const { recipe, problems } = readTileRecipe({ ...city, buildings: { form: 'flat' } });
+    expect(recipe).not.toHaveProperty('buildings');
+    expect(problems.map(({ path }) => path.join('.'))).toEqual(['buildings.walls']);
+  });
+});
