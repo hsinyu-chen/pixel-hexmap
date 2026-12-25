@@ -513,10 +513,10 @@ export class Bands {
     // Across from a side it comes in by, it goes on into the dark.
     const goesOn = (side: number) => sides.includes(turned(side, 3)) && this.terrainAt(beside(at, side)) === UNSEEN;
     const ends = ALL_SIDES.filter(side => sides.includes(side) || goesOn(side));
-    return (look.isStrip ? runsOf(ends) : [runsOf(ends).flat()]).map(run => {
+    return (look.isStrip ? runsOf(ends) : [ends]).map(run => {
       const points = run.flatMap(side => {
         const point = cut(side)?.[0] ?? this.crossingAt(at, side, terrain);
-        return run.includes(turned(side, 1)) ? [point, cornerOf(at, side)] : [point];
+        return look.isStrip && run.includes(turned(side, 1)) ? [point, cornerOf(at, side)] : [point];
       });
       // Over more than half of the way round the middle is among them already.
       const isWhole = run.length > (look.isStrip ? SIDES.length / 2 : 2);
