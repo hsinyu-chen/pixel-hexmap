@@ -1,4 +1,4 @@
-import type { LLMProviderConfig } from '@hcs/llm-core';
+import { LLMHttpError, type LLMProviderConfig } from '@hcs/llm-core';
 import { describe, expect, it } from 'vitest';
 import type { Connection } from './asking';
 import { failureOf, withoutKey } from './failure';
@@ -40,7 +40,7 @@ describe('failureOf', () => {
   });
 
   it('sends nobody to look for a key where the settings have no place for one', () => {
-    expect(failureOf(new Error('llama.cpp OAI error (401): Invalid API Key'), to({}, { providerName: 'llama.cpp' }), false)).toEqual({ kind: 'locked', says: 'llama.cpp OAI error (401): Invalid API Key' });
+    expect(failureOf(new LLMHttpError('llama.cpp OAI error (401): Invalid API Key', 401), to({}, { providerName: 'llama.cpp' }), false)).toEqual({ kind: 'locked', says: 'llama.cpp OAI error (401): Invalid API Key' });
   });
 
   it('says which settings lack something', () => {
@@ -48,11 +48,11 @@ describe('failureOf', () => {
   });
 
   it.each([
-    [new Error(`OpenAI API error (401): {"error": {"message": "Wrong key: ${KEY}"}}`), 'refused', 'Wrong key: •••'],
-    [new Error('OpenAI API error (403): {"message": "Not for you"}'), 'refused', 'Not for you'],
+    [new LLMHttpError(`OpenAI API error (401): {"error": {"message": "Wrong key: ${KEY}"}}`, 401), 'refused', 'Wrong key: •••'],
+    [new LLMHttpError('OpenAI API error (403): {"message": "Not for you"}', 403), 'refused', 'Not for you'],
     [Object.assign(new Error(JSON.stringify({ error: { code: 400, message: JSON.stringify({ error: { message: 'API key not valid.' } }) } })), { status: 400 }), 'refused', 'API key not valid.'],
-    [new Error('OpenAI API error (429): {"error": "Too many for this API key"}'), 'service', 'Too many for this API key'],
-    [new Error('llama.cpp OAI error (500): out of memory'), 'service', 'llama.cpp OAI error (500): out of memory'],
+    [new LLMHttpError('OpenAI API error (429): {"error": "Too many for this API key"}', 429), 'service', 'Too many for this API key'],
+    [new LLMHttpError('llama.cpp OAI error (500): out of memory', 500), 'service', 'llama.cpp OAI error (500): out of memory'],
     ['odd', 'service', 'odd'],
   ])('reads what a service says: %s', (error, kind, says) => {
     expect(failureOf(error, to({ apiKey: ` ${KEY} ` }), false)).toEqual({ kind, says });
@@ -67,7 +67,7 @@ describe('failureOf', () => {
   });
 
   it('makes a long text short, with no piece of the key at its end', () => {
-    const { says } = failureOf(new Error(`Error (500):\n${'x '.repeat(85)}${KEY}${' y'.repeat(200)}`), to({ apiKey: KEY }), false);
+    const { says } = failureOf(new LLMHttpError(`Error (500):\n${'x '.repeat(85)}${KEY}${' y'.repeat(200)}`, 500), to({ apiKey: KEY }), false);
     expect(says!.length).toBeLessThanOrEqual(201);
     expect(says).toMatch(/•••.*…$/);
     expect(says).not.toContain('sk-');

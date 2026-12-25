@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { LLMHttpError } from '@hcs/llm-core';
 import { BUILTIN_TILE_IDS, UNSEEN } from 'pixel-hexmap';
 import { mapPrompt } from 'pixel-hexmap/prompt';
 import { describe, expect, it, vi } from 'vitest';
@@ -256,7 +257,7 @@ describe('DescribedMap', () => {
     await type('A river');
     const cells = page.state.cells();
     await draw();
-    await answer(new Error('OpenAI API error (500): {"error": {"message": "out of memory"}}'));
+    await answer(new LLMHttpError('OpenAI API error (500): {"error": {"message": "out of memory"}}', 500));
     expect(told()).toContain('It said: out of memory');
     await draw();
     await answer({ text: JSON.stringify({ ...ANSWER, things: [] }) });

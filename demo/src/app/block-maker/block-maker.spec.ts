@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { LLMHttpError } from '@hcs/llm-core';
 import { BUILTIN_TILE_IDS } from 'pixel-hexmap';
 import { LOOK_PROMPTS } from 'pixel-hexmap/prompt';
 import { describe, expect, it, vi } from 'vitest';
@@ -289,7 +290,7 @@ describe('BlockMaker', () => {
     await connected();
     await type('Glass');
     await draw();
-    await answer(new Error('OpenAI API error (401): {"error": {"message": "Wrong key: test-only-key"}}'));
+    await answer(new LLMHttpError('OpenAI API error (401): {"error": {"message": "Wrong key: test-only-key"}}', 401));
     expect(told()).toContain('did not accept your key');
     expect(told()).toContain('It said: Wrong key: •••');
     expect(page.host.innerHTML).not.toContain('test-only-key');

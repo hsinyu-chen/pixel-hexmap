@@ -51,19 +51,12 @@ export function failureOf(error: unknown, { provider, settings }: Connection, is
     if (!isNear(address, provider.getCapabilities(settings).isLocalProvider)) return { kind: 'noService' };
     return { kind: isSecure ? 'noServerFromWeb' : 'noServer' };
   }
-  const status = statusOf(error, message);
+  const { status } = Object(error) as { readonly status?: unknown };
   if (status === undefined && !provider.isConfigured(settings)) return { kind: 'incomplete' };
   // Gemini answers 400 to a wrong key.
   const isRefused = status === 401 || status === 403 || (status === 400 && /api.?key/i.test(message));
   const refused = provider.providerName === HAS_NO_KEY ? 'locked' : 'refused';
   return { kind: isRefused ? refused : 'service', says: cut(withoutKey(saidIn(message), key)) };
-}
-
-function statusOf(error: unknown, message: string): number | undefined {
-  const { status } = Object(error) as { readonly status?: unknown };
-  if (typeof status === 'number') return status;
-  const [, inMessage] = /\((\d{3})\)/.exec(message) ?? [];
-  return inMessage === undefined ? undefined : Number(inMessage);
 }
 
 /** Whether `address` is on the computer of the visitor or in the network around it. */
