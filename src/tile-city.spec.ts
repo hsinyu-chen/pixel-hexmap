@@ -19,11 +19,12 @@ const CITY_LOOKS = {
     props: [{ name: 'tree', amount: 3, grows: false, width: 7, height: 9, shapes: [{ kind: 'ellipse', x: 0, y: 0, w: 7, h: 9, color: '#2f6b3a', glow: false }] }],
     buildings: { form: 'gabled', walls: ['#e2d2b0', '#cdb48c'], roofs: ['#c8603a', '#7d5d44'], beams: '#5a3f2e', storeys: 2, width: 9 },
   },
+  curved: { height: 5, liquid: false, ground: paved('#a89c84'), props: [], buildings: { form: 'curved', walls: ['#f1e8d6'], roofs: ['#6f818f', '#5c6d7b'], beams: '#8a3a2c', storeys: 1, width: 12 } },
   flat: { height: 5, liquid: false, ground: paved('#4a4c52'), props: [], layout: 'rows', buildings: { form: 'flat', walls: ['#8d9092', '#8a6f63'], signs: ['#a34b3c'], storeys: 3, width: 11 } },
   tower: { height: 5, liquid: false, ground: paved('#171925'), props: [], buildings: { form: 'tower', walls: ['#14151f', '#1f2030'], windows: ['#e9f2ff'], signs: ['#2de2e6', '#a03cd8'], storeys: 12, width: 8 } },
 } as const satisfies Readonly<Record<string, TileRecipe>>;
 
-const FORMS = ['gabled', 'flat', 'tower'] as const;
+const FORMS = ['gabled', 'curved', 'flat', 'tower'] as const;
 type Form = typeof FORMS[number];
 
 /** `c` is the city, `n` the same with nothing over it; `?` was never seen. */

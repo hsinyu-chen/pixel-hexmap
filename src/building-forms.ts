@@ -3,6 +3,7 @@ import type { CityLook } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
 import { mixed, type Rgb } from './tile-pixels.js';
 import type { BuildingForm } from './tile-recipe.js';
+import { clamp } from './tile-values.js';
 
 /** A building where it stands, in pixels at `TILE_SIDE` a cell: its first column, how wide it is, and the row of its foot. */
 export interface Building {
@@ -28,6 +29,8 @@ interface FormRule {
   readonly lanes: Omit<NetRule, 'way'>;
   /** They are the higher the further inside. */
   readonly rises: boolean;
+  /** How far down one stands on the ground, in pixels: how close behind each other two can be. */
+  readonly deep: number;
   /** Where there is less room than this to the north, none stands. */
   readonly lowest: number;
   readonly draw: (building: Building, look: CityLook, put: Put) => void;
@@ -145,6 +148,52 @@ function drawGabled(building: Building, look: CityLook, put: Put): void {
   if (dice(13) < 0.3 && look.signs.length > 0) put(width - 2, Math.min(3, high - 1), pick(look.signs, dice(14)));
 }
 
+/** Tiled roofs along the front, flatter towards the eaves, whose ends turn up; in some a lower one runs round under the upper storey. */
+function drawCurved(building: Building, look: CityLook, put: Put): void {
+  const { width, room } = building;
+  const { beams, line, scale, storeys } = look;
+  const dice = diceOf(building);
+  const [roof, wall, outline] = [roofOf(building, look, dice), pick(look.walls, dice(5)), outlineOf(dice)];
+  let high = Math.round((storeys * STOREY + Math.floor(dice(6) * 2)) * scale);
+  let slope = Math.round((3 + Math.floor(dice(9) * 2) + (width >= 8 * scale ? 1 : 0) + (width >= 11 * scale ? 1 : 0)) * scale);
+  const [skirt, upper] = [Math.max(2, Math.round(2 * scale)), Math.max(2, Math.round(3 * scale))];
+  const isDouble = dice(7) < 0.35 && width >= 7 && high + skirt + upper + slope < room - 1;
+  while (high + slope > room - 1 && high + slope > 5) {
+    if (high > 2) high--;
+    else slope--;
+  }
+  const walls = (from: number, up: number, rows: number) => {
+    for (let i = from; i < width - from; i++) {
+      for (let j = up; j < up + rows; j++) {
+        const isPost = beams !== null && (i - from) % 4 === 0;
+        const color = isPost ? beams : j % 3 === 1 && i % 2 === 1 ? windowOf(look, wall, hash(building.x + i, building.foot - j, SALT.floor) < 0.45, dice(12)) : wall;
+        put(i, j, i > width / 2 ? mixed(color, DARK, 0.1) : color);
+      }
+    }
+  };
+  const tiles = (up: number, rows: number, most: number) => {
+    for (let j = 0; j <= rows; j++) {
+      const inset = j === rows ? Math.round(most) - 1 : Math.round(Math.sqrt(j / rows) * most);
+      for (let i = inset; i < width - inset; i++) {
+        const isEnd = i === inset || i === width - 1 - inset;
+        let color = mixed(roof, DARK, (i % 2 === 0 ? 0.14 : 0) + (i > width / 2 ? 0.1 : 0));
+        if (j === 0) color = mixed(roof, DARK, 0.42);
+        else if (j === rows) color = mixed(roof, PALE, 0.3);
+        put(i, up + j, isEnd ? mixed(color, line, outline) : color);
+      }
+    }
+    for (const i of [0, width - 1]) put(i, up + 1, mixed(roof, line, 0.45));
+  };
+  drawShadow(width, put);
+  walls(1, 0, high);
+  if (isDouble) {
+    tiles(high, skirt, 1);
+    walls(2, high + skirt + 1, upper - 1);
+    high += skirt + upper;
+  }
+  tiles(high, slope, clamp(width / 6, 1, 3));
+}
+
 function drawFlat(building: Building, look: CityLook, put: Put): void {
   const { width, room, isOpen } = building;
   const { line, scale, storeys } = look;
@@ -240,7 +289,8 @@ const lit: FormRule['pave'] = (ground, x, y, isLane, look) => {
 };
 
 export const BUILDING_RULES: Readonly<Record<BuildingForm, FormRule>> = {
-  gabled: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, lowest: 6, draw: drawGabled, pave: trodden },
-  flat: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, lowest: 6, draw: drawFlat, pave: ground => ground },
-  tower: { lanes: { quarter: 72, closed: 0.25, widest: 18, squares: 0.12 }, rises: true, lowest: 7, draw: drawTower, pave: lit },
+  gabled: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 7, lowest: 6, draw: drawGabled, pave: trodden },
+  curved: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 5, lowest: 6, draw: drawCurved, pave: trodden },
+  flat: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 7, lowest: 6, draw: drawFlat, pave: ground => ground },
+  tower: { lanes: { quarter: 72, closed: 0.25, widest: 18, squares: 0.12 }, rises: true, deep: 7, lowest: 7, draw: drawTower, pave: lit },
 };

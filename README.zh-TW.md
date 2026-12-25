@@ -214,7 +214,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels`;形狀裡的 `peak` 長成山,`top` 可以給山頂另一種顏色,`mound` 長成又圓又低的丘陵,只畫在自己那片地上 |
 | `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成,2–9,牆可以到 1、`line` 是標線(`markings`)的顏色,在牆上是正面那條線的顏色,要立起來成為牆就寫 `wall` |
 | `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted` |
-| `buildings` | 像 `city` 一樣用房屋蓋滿整片地,只留巷道:`form`(`gabled` 斜屋頂、`flat` 平屋頂、`tower` 高樓);`walls`、`roofs`、亮燈的 `windows`、`signs` 各最多 12 色,`beams` 一色;`storeys` 1–12 層;`width` 是房屋寬幾個像素,4–16;`props` 偶爾會取代一棟房屋 |
+| `buildings` | 像 `city` 一樣用房屋蓋滿整片地,只留巷道:`form`(`gabled` 斜屋頂、`curved` 翹簷瓦頂、`flat` 平屋頂、`tower` 高樓);`walls`、`roofs`、亮燈的 `windows`、`signs` 各最多 12 色,`beams` 一色;`storeys` 1–12 層;`width` 是房屋寬幾個像素,4–16;`props` 偶爾會取代一棟房屋 |
 | `above` | 飄在上面的東西:上面那幾個字之一,或寫 `kind`(`ribbons` `puffs` `streaks` `rain` `snow` `smoke` `birds` `drones` `lights`)、`amount` 1–9、`colors` 1–4 色 |
 
 上面那幾項設定也可以寫進配方。[`recipe.schema.json`](recipe.schema.json) 用 JSON Schema 列出每個欄位與範圍,給編輯器用。給語言模型的是[另一份比較簡單的](#讓模型寫一份)。

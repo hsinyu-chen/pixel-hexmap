@@ -10,7 +10,7 @@ export const BOX_SHAPES = [...FILLED_SHAPES, 'line'] as const;
 export type BoxShapeKind = typeof BOX_SHAPES[number];
 
 /** What the buildings of a city can be: with a pitched roof, about half of them their gable to the front; with a flat one; or high, the more so the further inside. */
-export const BUILDING_FORMS = ['gabled', 'flat', 'tower'] as const;
+export const BUILDING_FORMS = ['gabled', 'curved', 'flat', 'tower'] as const;
 export type BuildingForm = typeof BUILDING_FORMS[number];
 
 /** The most of each part a recipe keeps; what is over is left out. */

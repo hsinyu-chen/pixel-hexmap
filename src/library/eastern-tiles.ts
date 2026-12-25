@@ -114,13 +114,13 @@ export const EASTERN_TILES = {
     PAGODA,
   ]),
   city: builtOver(['#a89c84', '#9a8e77', '#b8ac94'], {
-    form: 'gabled',
+    form: 'curved',
     walls: ['#f1e8d6', '#e2d6be', '#cfc2a8'],
     roofs: ['#6f818f', '#7d8e9c', '#5c6d7b', '#8797a3', '#566673', '#4a5a67', '#64757f'],
     beams: '#8a3a2c',
     storeys: 1,
-    width: 10,
-  }, [{ ...HOUSE, amount: 8 }, { ...PAGODA, amount: 3 }, pieceProp({ name: 'tree', amount: 7, part: 'tree' })]),
+    width: 12,
+  }, [{ ...HOUSE, amount: 5 }, { ...PAGODA, amount: 1 }, pieceProp({ name: 'tree', amount: 4, part: 'tree' })]),
   structure: {
     height: 4,
     liquid: false,

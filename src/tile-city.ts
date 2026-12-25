@@ -27,8 +27,6 @@ export interface House {
 const OTHER = -1;
 const KEPT = -2;
 
-/** How far down a building stands on the ground, in pixels at {@link TILE_SIDE} a cell. */
-const DEEP = 7;
 /** The least ground a building takes, in pixels. */
 const LEAST = { width: 4, deep: 4 } as const;
 /** How far off the middle of its cell the one building of a cell can be, in pixels, the nearest first. */
@@ -226,7 +224,7 @@ export class City {
   /** Houses packed from north to south, nothing in line, fewer at some of the edges. */
   private packed(of: number, city: CityLook, { left, top, width, height, free }: Plot): House[] {
     const { narrowest, widest, scale } = city;
-    const deep = Math.max(LEAST.deep, Math.round(DEEP * scale));
+    const deep = Math.max(LEAST.deep, Math.round(city.rule.deep * scale));
     const houses: House[] = [];
     // By column: how many rows up to the one being filled are free.
     const above = new Uint8Array(width);

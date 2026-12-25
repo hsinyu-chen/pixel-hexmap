@@ -137,12 +137,12 @@ export const XIANXIA_TILES = {
     ],
   },
   city: builtOver(['#c9d8d2', '#bacbc4', '#e2eeea'], {
-    form: 'gabled',
+    form: 'curved',
     walls: ['#ffffff', '#f1f7f6', '#dfe9ea'],
     roofs: ['#5fc4b8', '#4cb0a6', '#74d0c2', '#3f9c96', '#2f8a88', '#8fd8cc'],
     storeys: 2,
-    width: 11,
-  }, [{ ...PAGODA, amount: 7 }, { ...COURTYARD_HOUSE, amount: 4 }, { ...PALACE_HALL, amount: 4 }]),
+    width: 12,
+  }, [{ ...PAGODA, amount: 5 }, { ...COURTYARD_HOUSE, amount: 2 }, { ...PALACE_HALL, amount: 2 }]),
   structure: {
     height: 4,
     liquid: false,
