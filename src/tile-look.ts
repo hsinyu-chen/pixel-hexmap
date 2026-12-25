@@ -1,4 +1,4 @@
-import { DENSITY_SCALES, SIZE_SCALES, adjusted, paramsOf, standsAround } from './tile-params.js';
+import { DENSITY_SCALES, SIZE_SCALES, adjusted, hasStraightEdges, paramsOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { TALLEST, peakTones, type PeakTones } from './tile-peak.js';
 import { emptyPixels, lightness, mixed, rgbOf, type Rgb } from './tile-pixels.js';
@@ -129,9 +129,8 @@ const STONE = { wall: rgbOf('#7f7a73'), foot: rgbOf('#4f4b48') };
 
 export function lookOf(recipe: TileRecipe, side: number): TileLook {
   const { height, liquid } = recipe;
-  const { density, size, layout, edge } = paramsOf(recipe);
-  // Of what stands on the land around it the edges can neither show nor be picked, without any land beside it too.
-  const isStraight = (edge === 'straight' && !standsAround(recipe)) || recipe.strip?.wall !== undefined;
+  const { density, size, layout } = paramsOf(recipe);
+  const isStraight = hasStraightEdges(recipe);
   const { ground, props, strip, gate } = adjusted(recipe);
   const crowding = DENSITY_SCALES[density];
   const base = rgbOf(ground.base);

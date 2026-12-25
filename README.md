@@ -140,6 +140,8 @@ const scene = hexScene({
 
 Not every setting makes a difference to every look; `usefulParams(recipeOf('town'))` lists those that do.
 
+Looks whose ground is the same are one piece of land where they touch, without a border between them: a sparse forest goes on into a dense one, and mountains of two looks rise as one range.
+
 ## A look of your own
 
 A look is a recipe: a ground with patterns, and up to three things that stand on it. A thing is one of the ready-made pictures, in any colour, or drawn from shapes or pixels.

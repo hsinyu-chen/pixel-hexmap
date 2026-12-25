@@ -1,9 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { drawnCellAt, drawnCentre, hexDistance } from './hex-layout.js';
-import { SHADES, type HexMap } from './hex-map.js';
+import { SHADES, UNSEEN, type HexMap } from './hex-map.js';
+import type { KindTile } from './terrain-tile.js';
 import { Land } from './tile-land.js';
 import { TILE_LIBRARY, tileIn } from './tile-library.js';
 import { lookOf } from './tile-look.js';
+import { hash } from './tile-noise.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { lightness, rgbOf, type Pixels } from './tile-pixels.js';
 import { TILE_PATTERNS, TILE_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
@@ -493,6 +495,47 @@ describe('changedBox', () => {
       expect(Object.values(box).every(Number.isInteger), cell.join()).toBe(true);
       expect(scenePainter(next)(box).data).toHaveLength((box.right - box.left) * (box.bottom - box.top) * 4);
     }
+  });
+
+  it('stays around the cells of a terrain whose density changes, not all of the land it is one piece with', () => {
+    const wood = (density: 'normal' | 'dense') => lined(letterMap(Array.from({ length: 6 }, () => 'ff' + 'o'.repeat(18)), { f: { kind: 'forest', density }, o: { kind: 'forest', density: 'sparse' } }));
+    const box = boxBetween(wood('normal'), wood('dense'))!;
+    expect(box.left).toBe(0);
+    expect(box.right).toBeLessThan(6 * TILE_SIDE);
+  });
+
+  it('holds all of a town that stands on land which looks another way', () => {
+    const town = (tone: 'normal' | 'dark') => lined(letterMap(['wwwwwwwwwwww', 'gttttttttttt', 'wwwwwwwwwwww'], { w: 'sea', g: { kind: 'grass', tone }, t: 'town' }));
+    const [before, next] = [town('normal'), town('dark')];
+    expect(differencesOutside(boxBetween(before, next)!, pictured(before), pictured(next)).outside).toEqual([]);
+  });
+
+  it.each(Array.from({ length: 24 }, (_, i) => i))('holds every pixel that differs once cells or a look change on a map of terrains some of which have the same ground, map %i', seed => {
+    let drawn = 0;
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(hash(seed, drawn++, 1) * list.length)];
+    const [cols, count] = [12, 8];
+    const numbers = (length: number) => Array.from({ length }, (_, i) => i);
+    const densities = ['sparse', 'normal', 'dense'] as const;
+    const kinds = ['grass', 'forest', 'mountain', 'town', 'river', 'road', 'wall', 'farmland', 'snow'] as const;
+    const first = numbers(6).map(i => ({ kind: pick(i < 2 ? kinds.slice(0, 3) : kinds), density: pick(densities) }));
+    const looks: readonly KindTile[] = [...first, { ...first[0], density: pick(densities) }, { ...first[1], density: pick(densities) }];
+    const cells = numbers(cols * 10);
+    const middles = numbers(12).map(() => ({ cell: pick(cells), look: pick(numbers(count)) }));
+    const farOff = (a: number, b: number) => Math.hypot(a % cols - b % cols, Math.floor(a / cols) - Math.floor(b / cols));
+    const dark = new Set(seed % 4 === 0 ? numbers(12).map(() => pick(cells)) : []);
+    const map: HexMap = {
+      cols,
+      rows: 10,
+      cells: cells.map(cell => (dark.has(cell) ? UNSEEN : middles.reduce((near, middle) => (farOff(middle.cell, cell) < farOff(near.cell, cell) ? middle : near)).look)),
+      looks,
+      keepClear: seed % 5 === 0 ? [pick(cells)] : [],
+    };
+    const [at, look] = [pick(cells), pick(numbers(count))];
+    const change = pick([{ density: pick(densities) }, { tone: 'dark' }, { size: 'large' }] as const);
+    const changed: HexMap = seed % 2 ? { ...map, cells: Array.from(map.cells, (of, cell) => (cell === at ? look : of)) } : { ...map, looks: looks.map((tile, i) => (i === look ? { ...tile, ...change } : tile)) };
+    const [before, next] = [map, changed].map(one => new Land(hexScene(one)));
+    const box = changedBetween(before, next) ?? { left: 0, top: 0, right: 0, bottom: 0 };
+    expect(differencesOutside(box, wholePicture(before), wholePicture(next)).outside).toEqual([]);
   });
 
   it('is nothing for a map that shows the same, a change in a cell never seen included', () => {

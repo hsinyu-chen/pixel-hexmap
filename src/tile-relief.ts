@@ -8,9 +8,9 @@ import type { TileScene } from './tile-scene.js';
 import { enlargedRoom } from './tile-sprite.js';
 import { clamp } from './tile-values.js';
 
-/** How deep inside a terrain counts as deepest, in cells, and how far around a cell the deepest one is looked for. */
+/** How deep inside its land counts as deepest, in cells, and how far around a cell the deepest one is looked for. */
 const MOST_DEEP = 3;
-/** How much further than {@link MOST_DEEP} the middle of a cell is from any other terrain when all of the cell is that deep. */
+/** How much further than {@link MOST_DEEP} the middle of a cell is from any other land when all of the cell is that deep. */
 const HALF_CELL = 0.56;
 
 /** The part of the way in from the edge where nothing stands, and how fast props thin out and shrink from the middle outward. */
@@ -92,7 +92,7 @@ export class Relief {
   /** How far to either side of its foot the slopes of the largest prop hide a small one, in cells. */
   private readonly slopes: number;
   private readonly marks: readonly SheetPoint[];
-  /** By a cell's row-major index, NaN until it is asked for: how far its middle is from any other terrain, and the deepest cell of its terrain around it. */
+  /** By a cell's row-major index, NaN until it is asked for: how far its middle is from any other land, and the deepest cell of its own around it. */
   private readonly distances: Float64Array;
   private readonly deepest: Float64Array;
   private readonly high: Scatter;
@@ -126,7 +126,7 @@ export class Relief {
     this.influence = Math.floor(Math.max(this.reach.side + 1.5, this.high.reach.x + 1.5, this.reach.up + 1.34, this.high.reach.y + 1.34));
   }
 
-  /** How deep the middle of `cell` lies inside its terrain, in cells, at most {@link MOST_DEEP}; 0 where nothing grows. */
+  /** How deep the middle of `cell` lies inside its land, in cells, at most {@link MOST_DEEP}; 0 where nothing grows. */
   depthOf(cell: number): number {
     return this.grows(cell) ? Math.min(MOST_DEEP, this.distanceOf(cell)) : 0;
   }
@@ -150,12 +150,12 @@ export class Relief {
     });
   }
 
-  /** Whether no cell beside `cell` is of its terrain. */
+  /** Whether no cell beside `cell` is of its land. */
   private isAlone(cell: number): boolean {
-    const { cols, rows, terrain } = this.scene;
+    const { cols, rows, land } = this.scene;
     return SIDES.every((_, side) => {
       const [col, row] = pastSide(cell % cols, Math.floor(cell / cols), side);
-      return col < 0 || row < 0 || col >= cols || row >= rows || terrain[row * cols + col] !== terrain[cell];
+      return col < 0 || row < 0 || col >= cols || row >= rows || land[row * cols + col] !== land[cell];
     });
   }
 
@@ -194,12 +194,12 @@ export class Relief {
     return grown && !this.onSlope(grown) ? grown : null;
   }
 
-  /** How far inside its terrain a point is, from 0 where the bare edge ends to 1 in the middle, and how deep the terrain is around it; null for none that grows and on the bare edge. */
+  /** How far inside its land a point is, from 0 where the bare edge ends to 1 in the middle, and how deep that is around it; null for none that grows and on the bare edge. */
   private insideAt(x: number, y: number): { readonly terrain: number; readonly inside: number; readonly most: number } | null {
-    const { scene, scene: { terrain } } = this;
+    const { scene, scene: { terrain, land } } = this;
     const cell = drawnCellAt(scene, { x, y });
     if (cell === null || !this.grows(cell)) return null;
-    const depth = this.distanceOf(cell) >= MOST_DEEP + HALF_CELL ? MOST_DEEP : this.distanceAt(terrain[cell], x, y, MOST_DEEP);
+    const depth = this.distanceOf(cell) >= MOST_DEEP + HALF_CELL ? MOST_DEEP : this.distanceAt(land[cell], x, y, MOST_DEEP);
     const most = Math.max(depth, this.deepestAround(cell));
     const inside = (depth / most - BARE) / (1 - BARE);
     return inside > 0 ? { terrain: terrain[cell], inside, most } : null;
@@ -259,14 +259,14 @@ export class Relief {
   private distanceOf(cell: number): number {
     if (Number.isNaN(this.distances[cell])) {
       const { x, y } = this.centreOf(cell);
-      this.distances[cell] = this.distanceAt(this.scene.terrain[cell], x, y, MOST_DEEP + HALF_CELL);
+      this.distances[cell] = this.distanceAt(this.scene.land[cell], x, y, MOST_DEEP + HALF_CELL);
     }
     return this.distances[cell];
   }
 
-  /** How far a point is from any cell that is not seen as `terrain`, at most `most`. */
-  private distanceAt(terrain: number, x: number, y: number, most: number): number {
-    const { cols, rows, terrain: terrains } = this.scene;
+  /** How far a point is from any cell that is not seen as `of`, one of {@link TileScene.land}, at most `most`. */
+  private distanceAt(of: number, x: number, y: number, most: number): number {
+    const { cols, rows, land } = this.scene;
     let nearest = most;
     // A hexagon further off than this along a row or across them is further off than `most`.
     const along = most + 0.5;
@@ -275,7 +275,7 @@ export class Relief {
     const [west, east] = [Math.floor(x - 1 - along), Math.floor(x - 0.5 + along)];
     for (let row = north; row <= south; row++) {
       for (let col = west; col <= east; col++) {
-        if (row >= 0 && col >= 0 && row < rows && col < cols && terrains[row * cols + col] === terrain) continue;
+        if (row >= 0 && col >= 0 && row < rows && col < cols && land[row * cols + col] === of) continue;
         const centre = drawnCentre(col, row);
         nearest = Math.min(nearest, hexDistance(x - centre.x, y - centre.y));
       }
@@ -283,16 +283,16 @@ export class Relief {
     return Math.max(0, nearest);
   }
 
-  /** The depth of the deepest cell of the terrain of `cell` within {@link MOST_DEEP} cells of it. */
+  /** The depth of the deepest cell of the land of `cell` within {@link MOST_DEEP} cells of it. */
   private deepestAround(cell: number): number {
     if (Number.isNaN(this.deepest[cell])) {
-      const { cols, rows, terrain } = this.scene;
+      const { cols, rows, land } = this.scene;
       const [c, r] = [cell % cols, Math.floor(cell / cols)];
       let most = 0;
       for (let row = Math.max(0, r - MOST_DEEP); row <= Math.min(rows - 1, r + MOST_DEEP) && most < MOST_DEEP; row++) {
         for (let col = Math.max(0, c - MOST_DEEP); col <= Math.min(cols - 1, c + MOST_DEEP); col++) {
           const at = row * cols + col;
-          if (terrain[at] === terrain[cell] && (row - r) ** 2 + (col - c) ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, this.depthOf(at));
+          if (land[at] === land[cell] && (row - r) ** 2 + (col - c) ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, this.depthOf(at));
         }
       }
       this.deepest[cell] = most;

@@ -107,7 +107,7 @@ export function paintSample(recipe: TileRecipe): Pixels {
 /** A map seen all over of the terrains that look like `recipes`, by their indexes in the cells of `terrain`, row by row. */
 function sampleLand(recipes: readonly TileRecipe[], side: number, { cols, terrain }: { readonly cols: number; readonly terrain: Int16Array }): Land {
   const looks = recipes.map(recipe => lookOf(recipe, side));
-  return new Land({ cols, rows: terrain.length / cols, side, looks, keys: looks.map(() => ''), terrain, ground: terrain, shade: new Uint8Array(terrain.length), marked: new Set(), gridLines: false });
+  return new Land({ cols, rows: terrain.length / cols, side, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), terrain, land: terrain, ground: terrain, shade: new Uint8Array(terrain.length), marked: new Set(), gridLines: false });
 }
 
 /** The end of a wall that looks like `recipe` and comes from the west, with its tower. */

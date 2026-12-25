@@ -46,6 +46,11 @@ export function standsAround(recipe: TileRecipe): boolean {
   return paramsOf(recipe).land === 'around' && canStandAround(recipe);
 }
 
+/** Whether the edges of `recipe` run straight. Of what stands on the land around it they can neither show nor be picked, without any land beside it too. */
+export function hasStraightEdges(recipe: TileRecipe): boolean {
+  return (paramsOf(recipe).edge === 'straight' && !standsAround(recipe)) || recipe.strip?.wall !== undefined;
+}
+
 /** The parameters that make a difference to `recipe`. */
 export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
   const grows = recipe.props.some(prop => prop.grows);

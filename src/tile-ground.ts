@@ -13,9 +13,10 @@ export interface FootedTerrain {
  * By a cell's row-major index: the index of the terrain whose ground shows there, given that of its own in `terrain`, negative for a cell
  * never seen, which counts for nothing. Those that stand on the land around them take it from their edge inwards, a ring at a time, each
  * cell what most of the cells beside it show, of two as many the lower one and then the one with the lower index; with none around they show their own.
+ * `land` has for each cell the one terrain that stands for all with the ground of its own, where several have the same.
  */
-export function shownGround(terrain: Int16Array, { cols, rows }: GridSize, terrains: readonly FootedTerrain[]): Int16Array {
-  const ground = terrain.slice();
+export function shownGround(terrain: Int16Array, { cols, rows }: GridSize, terrains: readonly FootedTerrain[], land = terrain): Int16Array {
+  const ground = land.slice();
   const footingOf = (at: number) => terrains[terrain[at]]?.footing;
   const isOpen = Array.from(terrain, (_, at) => footingOf(at) === 'around');
   if (!isOpen.includes(true)) return ground;

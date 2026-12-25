@@ -5,10 +5,11 @@ import { UNKNOWN_TILE_KIND, isBuiltinLook, isOwnLook, isTileKind, styleOf, type 
 import { shownGround, type Footing } from './tile-ground.js';
 import { tileIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
-import { paramsOf, standsAround } from './tile-params.js';
+import { adjusted, hasStraightEdges, standsAround } from './tile-params.js';
 import { colorOf, rgbOf } from './tile-pixels.js';
 import { TILE_SIDE, changingParams, type TileRecipe } from './tile-recipe.js';
 import { assertTileStyle, isLandKind, type TileStyle } from './tile-sets.js';
+import { isRecord } from './tile-values.js';
 
 /** The grounds of the terrains without a look of their own, in order, starting over after the last: dark enough for the white marks on them, neighbours told apart. */
 export const TERRAIN_PALETTE = [
@@ -43,9 +44,13 @@ export interface TileScene {
   readonly looks: readonly TileLook[];
   /** What tells the look of a terrain from another's, by its index. */
   readonly keys: readonly string[];
+  /** What tells the ground of a terrain from another's, by its index: the same for terrains that are one piece of land where they touch, which a gate and one with its colour of the palette never are with another. */
+  readonly groundKeys: readonly string[];
   /** By a cell's row-major index: the index of its terrain, or {@link UNSEEN}. */
   readonly terrain: Int16Array;
-  /** By a cell's row-major index: the index of the terrain whose ground shows there, another than its own where that stands on the land around it; or {@link UNSEEN}. */
+  /** By a cell's row-major index: the index of the first terrain with the ground of its own, which stands for all of them; or {@link UNSEEN}. */
+  readonly land: Int16Array;
+  /** By a cell's row-major index: the index in {@link land} of what shows there, another than its own where that stands on the land around it; or {@link UNSEEN}. */
   readonly ground: Int16Array;
   /** By a cell's row-major index: one of `SHADES`. */
   readonly shade: Uint8Array;
@@ -112,24 +117,42 @@ export function hexScene(map: HexMap): TileScene {
   const { cols, rows, shades, keepClear = [], gridLines = false } = map;
   const side = pixelsPerCell(map);
   const recipes = map.looks.map((look, i) => recipeOf(look, map, i));
+  const tiles = map.looks.map(tileOf);
+  const groundKeys = recipes.map((recipe, i) => (recipe.gate || hasPaletteColor(tiles[i]) ? `${i} ${groundKey(recipe)}` : groundKey(recipe)));
   const terrain = Int16Array.from(map.cells);
+  const land = terrain.map(of => (of === UNSEEN ? UNSEEN : groundKeys.indexOf(groundKeys[of])));
   return {
     cols,
     rows,
     side,
     looks: recipes.map(recipe => lookOf(recipe, side)),
     keys: recipes.map((recipe, i) => `${i} ${JSON.stringify(recipe)}`),
+    groundKeys,
     terrain,
-    ground: shownGround(terrain, map, recipes.map((recipe, i) => ({ footing: footingOf(tileOf(map.looks[i]), recipe), height: recipe.height }))),
+    land,
+    ground: shownGround(terrain, map, recipes.map((recipe, i) => ({ footing: footingOf(tiles[i], recipe), height: recipe.height })), land),
     shade: Uint8Array.from(terrain, (of, cell) => (shades && of !== UNSEEN ? shades[cell] : SHADES.now)),
     marked: new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN)),
     gridLines,
   };
 }
 
+/** Whether `tile` is drawn in the colour of the palette at its place in the looks, there to tell it from the terrains beside it. */
+function hasPaletteColor(tile: TerrainTile | undefined): boolean {
+  return !tile || (!isOwnLook(tile) && !isBuiltinLook(tile));
+}
+
+/** All that shows of `recipe` but for what stands on it. Of that only whether any grows, which the ground darkens under. */
+function groundKey(recipe: TileRecipe): string {
+  const { ground, strip, props } = adjusted(recipe);
+  const parts = { ground, strip, height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), grows: props.some(({ grows }) => grows) };
+  // The fields of a recipe of one's own come in any order.
+  return JSON.stringify(parts, (_, value: unknown) => (isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value));
+}
+
 function footingOf(tile: TerrainTile | undefined, recipe: TileRecipe): Footing {
   if (standsAround(recipe)) return 'around';
-  if (recipe.liquid || recipe.strip || recipe.gate || paramsOf(recipe).edge === 'straight') return 'built';
+  if (recipe.liquid || recipe.strip || recipe.gate || hasStraightEdges(recipe)) return 'built';
   return isOwnLook(tile) || !tile || isLandKind(tile.kind) ? 'land' : 'built';
 }
 

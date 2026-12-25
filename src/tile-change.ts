@@ -23,9 +23,10 @@ export function* changedBox(before: Land, next: Land): Generator<void, PixelBox 
   const { cols, rows, side } = now;
   if (was.cols !== cols || was.rows !== rows || was.side !== side || was.gridLines !== now.gridLines) return wholeBox(now);
   const same = now.keys.map((key, i) => key === was.keys[i]);
+  const sameGround = now.groundKeys.map((key, i) => key === was.groundKeys[i]);
   /** Whether a cell is the land it was, which is what the props around it go by, and whether it shows as it did. */
   const isKept = (at: number) => was.terrain[at] === now.terrain[at] && was.ground[at] === now.ground[at]
-    && (now.terrain[at] === UNSEEN || (same[now.terrain[at]] && same[now.ground[at]] && was.marked.has(at) === now.marked.has(at)));
+    && (now.terrain[at] === UNSEEN || (same[now.terrain[at]] && sameGround[now.ground[at]] && was.marked.has(at) === now.marked.has(at)));
   const looksKept = (at: number) => isKept(at) && (now.terrain[at] === UNSEEN || was.shade[at] === now.shade[at]);
 
   const changed = rectOf({ west: 0, north: 0, east: cols - 1, south: rows - 1 }, cols, at => !looksKept(at));

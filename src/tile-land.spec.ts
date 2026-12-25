@@ -3,10 +3,12 @@ import { drawnCentre } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { TerrainTile } from './terrain-tile.js';
 import { Land } from './tile-land.js';
-import { readTileRecipe } from './tile-recipe.js';
-import { hexScene } from './tile-scene.js';
+import { TILE_PARAMS, readTileRecipe, type TileParamValues } from './tile-recipe.js';
+import { TERRAIN_PALETTE, hexScene, recipeOf } from './tile-scene.js';
+import { BUILTIN_TILE_IDS } from './tile-sets.js';
+import { isRecord } from './tile-values.js';
 import { letterMap, numberOf, seenAs, type At, type Seen } from './testing/letter-map.js';
-import { changedBetween, differencesOutside, wholePicture } from './testing/picture-compare.js';
+import { changedBetween, differencesOutside, firstDifference, wholePicture } from './testing/picture-compare.js';
 
 /** A palace as wide as a cell, so few of them that most cells have none by their even spread. */
 const PALACE = readTileRecipe({ ground: { base: '#806040' }, land: 'around', props: [{ amount: 1, shapes: [{ kind: 'rect', w: 24, h: 22, color: '#c04040' }] }] }).recipe!;
@@ -16,7 +18,7 @@ const COLS = 12;
 const landOf = (rows: readonly string[], places: readonly At[] = [], sight: Seen | null = null) => new Land(hexScene(seenAs(letterMap(rows, TILES, places), sight)));
 /** Grass with a palace in every third cell of every other row. */
 const apart = Array.from({ length: COLS }, (_, r) => Array.from({ length: COLS }, (_, c) => (r % 2 === 1 && c % 3 === 1 ? 'p' : 'g')).join(''));
-const cellsOf = (rows: readonly string[]): At[] => rows.flatMap((row, r) => [...row].flatMap((letter, c): At[] => (letter === 'p' ? [[c, r]] : [])));
+const cellsOf = (rows: readonly string[], letters = 'p'): At[] => rows.flatMap((row, r) => [...row].flatMap((letter, c): At[] => (letters.includes(letter) ? [[c, r]] : [])));
 const standingAt = (land: Land, at: At) => land.propsOf(numberOf(land.scene.cols, at));
 
 describe('what stands on a piece of land', () => {
@@ -63,5 +65,90 @@ describe('what stands on a piece of land', () => {
       return [landOf(rows, places), landOf(apart, places.some(([c, r]) => c === col && r === row) ? places.filter(([c, r]) => c !== col || r !== row) : [...places, [col, row]])];
     });
     for (const next of changes) expect(differencesOutside(changedBetween(before, next)!, picture, wholePicture(next)).outside).toEqual([]);
+  });
+});
+
+describe('terrains whose ground is the same', () => {
+  const [sparse, normal, dense] = TILE_PARAMS.density;
+  const mapOf = (rows: readonly string[], tiles: Readonly<Record<string, TerrainTile>>, places: readonly At[] = []) => new Land(hexScene(letterMap(rows, tiles, places)));
+  /** `rows` with every cell of `letters` of the first of them. */
+  const asOne = (rows: readonly string[], letters: string) => rows.map(row => [...row].map(letter => (letters.includes(letter) ? letters[0] : letter)).join(''));
+  /** For each of `tiles` the one that stands for it, on a map of them all. */
+  const landsOf = (tiles: readonly (TerrainTile | undefined)[]) => [...hexScene({ cols: tiles.length, rows: 1, cells: tiles.map((_, i) => i), looks: tiles }).land];
+
+  it('are one piece of land without a line in it, as thick with things as each says', () => {
+    const rows = ['ggggggggggggg', 'gaaaabbbbcccc', 'gaaabbbbccccg', 'gaaaabbbbcccc', 'gaaabbbbccccg', 'ggggggggggggg'];
+    const forest = (density: TileParamValues['density']) => ({ kind: 'forest', density }) as const;
+    const land = mapOf(rows, { ...TILES, a: forest(sparse), b: forest(normal), c: forest(dense) });
+    const bare = ({ scene }: Land) => wholePicture(new Land({ ...scene, looks: scene.looks.map(look => ({ ...look, props: [] })) }));
+    expect(firstDifference(bare(land), bare(mapOf(asOne(rows, 'abc'), { ...TILES, a: forest(normal) })))).toBeNull();
+    const [few, some, many] = ['a', 'b', 'c'].map(letter => [...rows.join('')].flatMap((at, cell) => (at === letter ? land.propsOf(cell) : [])).length);
+    expect(some).toBeGreaterThan(few);
+    expect(many).toBeGreaterThan(some);
+  });
+
+  it('are one range of mountains, high and dark where they meet, a town on it no part of it', () => {
+    const rows = ['ggggggggggggg', 'gmmmmmmnnnnng', 'gmmmmmnnnnnng', 'gmmtmmmnnnnng', 'gmmmmmnnnnnng', 'gmmmmmmnnnnng', 'ggggggggggggg'];
+    const mountain = (density: TileParamValues['density']) => ({ kind: 'mountain', density }) as const;
+    const others = { ...TILES, t: { kind: 'town' } } as const;
+    const [range, one] = [mapOf(rows, { ...others, m: mountain(sparse), n: mountain(dense) }), mapOf(asOne(rows, 'mn'), { ...others, m: mountain(normal) })];
+    const depths = (land: Land) => rows.flatMap((row, r) => [...row].map((_, c) => {
+      const [cell, { x, y }, { side, ground }] = [numberOf(row.length, [c, r]), drawnCentre(c, r), land.scene];
+      return [land.relief!.depthOf(cell), land.depthAt(cell, ground[cell], Math.floor(x * side), Math.floor(y * side))];
+    }));
+    expect(depths(range)).toEqual(depths(one));
+    expect(range.relief!.depthOf(numberOf(13, [6, 3]))).toBeGreaterThan(2);
+    expect([[3, 3], [2, 3], [4, 3]].map(([c, r]) => range.relief!.depthOf(numberOf(13, [c, r])))).toEqual([0, expect.closeTo(0.5), expect.closeTo(0.5)]);
+    expect(depths(range)[numberOf(13, [3, 3])][1]).toBeCloseTo(0.5, 1);
+  });
+
+  it.each([
+    ['a road', { kind: 'road' }, ['ggggggggg', 'gxxyyxxyy', 'ggggxgggg', 'gggxygggg', 'ggygggxyg', 'gyggggyxg'], ''],
+    ['a wall, thick and thin', { kind: 'wall' }, ['ggggggggg', 'gxxyyxxgg', 'ggggggygg', 'gxyxyggxg', 'gyxyxggyg', 'gxyyxgxgg', 'gyxxyyggg'], ''],
+    ['a field with straight edges', { kind: 'farmland', edge: 'straight' }, ['ggggggggg', 'gxxyygggg', 'gxyxyggxg', 'ggyxxgggy', 'ggggggggg'], ''],
+    ['mountains, their edge of the one and their middle of the other', { kind: 'mountain' }, ['ggggggggggg', 'gxxxxxxxxxg', 'gxxyyyyyxxg', 'gxyyyyyyyxg', 'gxyyyyyyyxg', 'gxyyyyyyyxg', 'gxxyyyyyxxg', 'gxxxxxxxxxg', 'ggggggggggg'], ''],
+    ['mountains of two cells, a marker in each', { kind: 'mountain' }, Array.from({ length: 16 }, (_, r) => (r % 2 ? 'gxy' : 'ggg').repeat(7)), 'xy'],
+  ] as const)('go on into a copy pixel for pixel as into themselves: %s', (_case, tile, rows, marked) => {
+    const tiles = { ...TILES, x: tile, y: { ...tile, density: normal } };
+    const places = cellsOf(rows, marked);
+    expect(firstDifference(wholePicture(mapOf(rows, tiles, places)), wholePicture(mapOf(asOne(rows, 'xy'), tiles, places)))).toBeNull();
+  });
+
+  it('count together for what stands on the land around it', () => {
+    const tiles = { d: { kind: 'desert' }, a: { kind: 'forest', density: sparse }, b: { kind: 'forest', density: dense }, t: { kind: 'town' } } as const;
+    expect(mapOf(['ddd', 'atb', 'dab'], tiles).scene.ground[4]).toBe(1);
+    expect(mapOf(['ddd', 'dtb', 'dab'], tiles).scene.ground[4]).toBe(0);
+  });
+
+  it('are two lands when things grow on one of them alone, whichever is first in `looks`', () => {
+    const rows = ['ggggggggggggg', 'gmmmmmggbbbbg', 'gmmmmmggbbbbg', 'gmmmmmggbbbbg', 'gmmmmmggbbbbg', 'ggggggggggggg'];
+    const [m, b] = [recipeOf('mountain'), { ...recipeOf('mountain'), props: [] }];
+    expect(firstDifference(wholePicture(mapOf(rows, { ...TILES, m, b })), wholePicture(mapOf(rows, { ...TILES, b, m })))).toBeNull();
+  });
+
+  it('are those that differ in nothing but their density, size and layout and what stands there, with fields in any order', () => {
+    const forest = recipeOf('forest');
+    expect(landsOf([{ kind: 'forest' }, { kind: 'forest', density: sparse, size: 'large', layout: 'rows' }, { ...forest, props: [] }])).toEqual([0, 0, 0]);
+    const others: readonly TerrainTile[] = [
+      { kind: 'forest' }, { kind: 'forest', tone: 'dark' }, { kind: 'forest', edge: 'straight' }, { ...forest, height: 9 }, { ...forest, liquid: true },
+      { ...forest, strip: { width: 5 } }, { ...forest, strip: { width: 6 } }, { ...forest, ground: { ...forest.ground, layers: [] } },
+    ];
+    expect(landsOf(others)).toEqual(others.map((_, i) => i));
+
+    const backwards = (value: unknown): unknown => (Array.isArray(value) ? value.map(backwards) : isRecord(value) ? Object.fromEntries(Object.entries(value).reverse().map(([key, field]) => [key, backwards(field)])) : value);
+    for (const kind of BUILTIN_TILE_IDS.filter(id => id !== 'gate')) {
+      expect(landsOf([{ kind }, readTileRecipe(recipeOf(kind)).recipe, backwards(recipeOf(kind)) as TerrainTile]), kind).toEqual([0, 0, 0]);
+    }
+  });
+
+  it('are none of the colours of the palette, however many, and no gates', () => {
+    const plain = Array.from({ length: TERRAIN_PALETTE.length + 1 }, () => undefined);
+    expect(landsOf([...plain, null, { kind: 'plain' }])).toEqual(Array.from({ length: plain.length + 2 }, (_, i) => i));
+    expect(landsOf([{ kind: 'gate' }, { kind: 'gate' }])).toEqual([0, 1]);
+  });
+
+  it('tell nothing of a cell never seen', () => {
+    const { land, ground } = mapOf(['g-g'], TILES).scene;
+    expect([land[1], ground[1]]).toEqual([UNSEEN, UNSEEN]);
   });
 });

@@ -208,7 +208,10 @@ describe('what stands on the land around it', () => {
     expect(cells(around, 1).every(cell => around.propsOf(cell).length > 0)).toBe(true);
   });
 
-  const groundOf = (tile: TerrainTile, beside: TerrainTile) => new Land(sceneOf(['bbb', 'btb', 'bbb'], { b: beside, t: tile })).scene.ground[4] === 0 ? 'around' : 'own';
+  const groundOf = (tile: TerrainTile, beside: TerrainTile) => {
+    const { ground, land } = sceneOf(['bbb', 'btb', 'bbb'], { b: beside, t: tile });
+    return ground[4] === land[4] ? 'own' : 'around';
+  };
 
   it.each(TILE_SET_IDS)('is a settlement or a large building of the %s style', set => {
     expect((['town', 'structure'] as const).map(kind => paramsOf(tileIn({ set, scale: 'region' }, kind)).land)).toEqual(['around', 'around']);

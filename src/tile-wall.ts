@@ -139,8 +139,8 @@ export class Mason {
   private isInside(cell: number): boolean {
     const { land } = this;
     const { beside } = land.around(cell);
-    return land.scene.terrain[cell] === this.terrain
-      && [cell, ...beside.filter((_, side) => SIDES[side][1] < 0)].every(at => at >= 0 && land.scene.terrain[at] === this.terrain && land.around(at).isPlain);
+    return land.scene.ground[cell] === this.terrain
+      && [cell, ...beside.filter((_, side) => SIDES[side][1] < 0)].every(at => at >= 0 && land.scene.ground[at] === this.terrain && land.around(at).isPlain);
   }
 
   /** The pixels of the ground that count to `cell`, with the rows past it where the wall goes on into the dark. */

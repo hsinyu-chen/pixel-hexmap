@@ -100,7 +100,7 @@ export interface Surroundings {
   /** Its shade; {@link DARK} for a cell never seen, and -1 off the grid. */
   readonly shades: readonly number[];
   readonly darkest: number;
-  /** How deep the cell and those of its terrain around it are inside that, when they all are as deep; otherwise null. */
+  /** How deep the cell and those of its land around it are inside that, when they all are as deep; otherwise null. */
   readonly evenDepth: number | null;
   /** The bands of those of `kinds` that lie in one, in the same order, and whether the edges of any of them wander. */
   readonly bands: readonly Band[];
@@ -203,7 +203,7 @@ function widened({ side, up, down }: Reach, by: number): Reach {
 }
 
 /**
- * How the terrains of a scene lie: which one each pixel of the picture shows, the cells of one terrain that touch being one
+ * How the terrains of a scene lie: which one each pixel of the picture shows, the cells of one ground that touch being one
  * piece of land, and where their props stand. A cell never seen counts as none of them.
  */
 export class Land {
@@ -412,16 +412,16 @@ export class Land {
   /** How deep inside `terrain` a pixel of `cell` is, in cells: between the depths of the cells of that terrain around it, each counted by its pull. */
   depthAt(cell: number, terrain: number, px: number, py: number): number {
     const { beside, evenDepth } = this.around(cell);
-    const terrains = this.scene.terrain;
-    if (evenDepth !== null && terrains[cell] === terrain) return evenDepth;
+    const { land } = this.scene;
+    if (evenDepth !== null && land[cell] === terrain) return evenDepth;
     const { x: dx, y: dy } = this.offsetOf(cell, px, py);
     let [pulled, deep] = [0, 0];
-    if (terrains[cell] === terrain) {
+    if (land[cell] === terrain) {
       pulled = pull(dx, dy);
       deep = pulled * this.depthOf(cell);
     }
     for (let i = 0; i < SIDES.length; i++) {
-      if (beside[i] < 0 || terrains[beside[i]] !== terrain) continue;
+      if (beside[i] < 0 || land[beside[i]] !== terrain) continue;
       const by = pull(dx - SIDES[i][0], dy - SIDES[i][1]);
       pulled += by;
       deep += by * this.depthOf(beside[i]);
@@ -431,8 +431,8 @@ export class Land {
 
   /**
    * The evenly spread props whose middle is in `cell`. A terrain's props are spread evenly over the whole picture, across the borders of
-   * its cells, and only those that fit on it stand; a cell where none of its props fits has one in the middle. One to a cell each stands above the middle. The first cell of a piece
-   * of land has one even without a point of the spread in it, or with a marker in the way, so that none is bare all over.
+   * its cells, and only those that fit on it stand; a cell where none of its props fits has one in the middle. One to a cell each stands above the middle. Of the
+   * cells of one look that touch, the first has one even without a point of the spread in it, or with a marker in the way, so that they are not all bare.
    */
   propsOf(cell: number): readonly Standing[] {
     return this.props[cell] ??= this.standingOn(cell);
@@ -499,7 +499,7 @@ export class Land {
     if (layout === 'each' && props.length > 0) return [this.putAbove(cell)];
     const spread = this.spreadOn(cell);
     if (spread.length > 0 || props.length === 0) return spread;
-    // Every piece of land has a cell with none of it before it on any side.
+    // Of the cells of one look that touch, one has none of them before it on any side.
     return this.around(cell).beside.some(at => at >= 0 && at < cell && terrain[at] === terrain[cell]) ? [] : [this.putOn(cell)];
   }
 
