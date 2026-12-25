@@ -1,4 +1,5 @@
 import type { Style } from '../tile-sets.js';
+import { GREY_MIST } from './above-looks.js';
 import { crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, tilledSoil, troddenEarth } from './grounds.js';
 import { pieceProp } from './piece-pictures.js';
 import { BARE_TREE_ROWS, REED_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
@@ -236,6 +237,7 @@ export const GOTHIC_TILES = {
     height: 5,
     liquid: false,
     ground: { base: '#74796f', layers: [...mottled('#6a6f65', '#7f847a'), { pattern: 'blotches', color: '#87828a', size: 6, amount: 3 }, { pattern: 'grains', color: '#a09ba3', size: 3, amount: 1 }] },
+    above: GREY_MIST,
     props: [
       drawn('broken arches', 5, { o: '#1f1d27', l: '#cdc8cc', m: '#a29ca4', d: '#736d79', k: '#3d3947', g: '#5f7458' }, [
         '....oo............',
@@ -276,6 +278,7 @@ export const GOTHIC_TILES = {
         { pattern: 'blotches', color: '#465761', size: 7, amount: 3 },
       ],
     },
+    above: GREY_MIST,
     props: [
       drawn('withered reeds', 6, { d: '#38403a', l: '#b3ab8a', t: '#7a6250' }, REED_ROWS),
       {

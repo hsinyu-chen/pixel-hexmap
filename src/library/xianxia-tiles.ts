@@ -1,4 +1,5 @@
 import type { Style } from '../tile-sets.js';
+import { FEW_RIBBONS, RIBBONS } from './above-looks.js';
 import { EASTERN_TILES } from './eastern-tiles.js';
 import { crackedEarth, forestFloor, meadow, openSea, pavedRoad, runningWater, stillWater, tilledSoil } from './grounds.js';
 import { SPACE_TILES } from './space-tiles.js';
@@ -75,6 +76,7 @@ export const XIANXIA_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#a9c4c6', layers: [...mottled('#9db9bc', '#b6d0d1'), { pattern: 'waves', color: '#eef8fa', size: 9, amount: 4 }] },
+    above: RIBBONS,
     props: [mountains([13, 22], 6, '#5f9ea6', '#f7ffff')],
   },
   road: pavedRoad(['#dfe9e2', '#d3dfd8', '#ebf3ed', '#c1d5cb']),
@@ -136,6 +138,7 @@ export const XIANXIA_TILES = {
     liquid: false,
     ground: { base: '#d3ded6', layers: [...mottled('#c9d5cc', '#dee8e0'), { pattern: 'plates', color: '#9fbcae', size: 10, amount: 5 }] },
     land: 'around',
+    above: FEW_RIBBONS,
     props: [
       drawn('palace on a cloud', 3, { o: '#1d3a44', R: '#66b6b2', r: '#2a9a94', x: '#1d6c68', W: '#e1edf1', w: '#d3e4ea', V: '#fbfaf2', v: '#e4e4da', u: '#b9bcb4', g: '#e0b24a', k: '#8a4a34' }, [
         '.........ooggoo.........',

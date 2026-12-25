@@ -6,7 +6,7 @@ English | [繁體中文](README.zh-TW.md)
 
 Give it a hexagon map, one kind of terrain for each cell, and it draws the map as pixel art: borders that blend, mountains that grow into ranges, roads, rivers and walls that run on from cell to cell, houses, moving water, fog. There are no image files and no dependencies, and it works in the browser and in Node.
 
-- 26 kinds of terrain in 13 styles, each with up to seven settings, for maps of a region and maps of a village.
+- 26 kinds of terrain in 13 styles, each with up to eight settings, for maps of a region and maps of a village.
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
 - Random maps from a seed, with climates and biomes of your own.
 - The same map gives the same picture, every time.
@@ -142,8 +142,11 @@ const scene = hexScene({
 | `edge` | `normal` `straight` | whether the border wanders or runs straight |
 | `width` | `narrow` `normal` `wide` `highway` | how wide a road or a track is |
 | `markings` | `none` `drawn` | whether the lines along a road show; if you leave it out they do where its edges are straight |
+| `above` | `none` `clouds` `rain` `snow` `smoke` `birds` `lights` | what floats over it, drawn as the style has it |
 
 A `highway` with straight edges has four lanes. Not every setting makes a difference to every look: a cobbled road has no lines to draw, for one; `usefulParams(recipeOf('town'))` lists those that do.
+
+What floats over a look goes a little past it, over whatever is beside it, and stays clear of the cells in `keepClear`. A few looks have something from the start, such as the mountains of xianxia with their clouds; `above: 'none'` takes it away.
 
 Looks whose ground is the same are one piece of land where they touch, without a border between them: a sparse forest goes on into a dense one, and mountains of two looks rise as one range.
 
@@ -211,6 +214,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `props` | up to 3 things: `part` with a `color`, or `width`, `height` and `shapes`; `amount` 1–9; with `grows` those with `shapes` stand taller further inside, as mountains do, but not with `pixels`; of the shapes a `peak` rises into mountains, with a `top` of another colour if you like, and a `mound` into round, low hills that stay on their own land |
 | `strip` | it runs through its cells as a road does: `width` in tenths of a cell, from 2 to 9, or from 1 for a wall, `line`, the colour of its `markings` or of the line along the front of a wall, and `wall` to stand up as one |
 | `gate` | what stands in the middle of a gate: a picture `across`, and for other directions `down` and `slanted` |
+| `above` | what floats over it: one of the words above, or `kind` (`ribbons` `puffs` `streaks` `rain` `snow` `smoke` `birds` `drones` `lights`), `amount` 1–9 and 1 to 4 `colors` |
 
 The settings above go into a recipe as well. [`recipe.schema.json`](recipe.schema.json) has every field and its range as a JSON Schema, for an editor. A language model gets [a simpler one](#let-a-model-write-one).
 

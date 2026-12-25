@@ -1,4 +1,5 @@
 import type { Style } from '../tile-sets.js';
+import { DRONES } from './above-looks.js';
 import { dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater } from './grounds.js';
 import { LEAF_TREE_ROWS, SOLAR_FIELD_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
@@ -148,6 +149,7 @@ export const CYBERPUNK_TILES = {
     liquid: false,
     ground: { base: '#50526b', layers: [...mottled('#4a4c64', '#585a74'), { pattern: 'plates', color: '#2f8f9c', size: 9, amount: 5 }] },
     land: 'around',
+    above: DRONES,
     props: [
       drawn('arcology', 3, { o: '#0d0c18', W: '#828398', w: '#474868', s: '#35354d', p: '#8a8db0', m: '#ff4fa8', c: '#4ff0f0', y: '#ffe08a', b: '#6fb8e8', k: '#17162a' }, [
         '..........ompo..........',

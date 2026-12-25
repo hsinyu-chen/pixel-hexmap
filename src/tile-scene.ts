@@ -72,13 +72,13 @@ export type PixelBox = Box;
 export function recipeOf(look: TerrainLook, style: TileStyle = {}, index = 0): TileRecipe {
   const tile = tileOf(look);
   const plain = () => plainRecipe(TERRAIN_PALETTE[index % TERRAIN_PALETTE.length]);
-  if (isOwnLook(tile)) return tile ? withPictures(tile) : plain();
+  if (isOwnLook(tile)) return tile ? withPictures(tile, style.set) : plain();
   if (tile && !isTileKind(tile.kind)) throw new Error(`"${String(tile.kind)}": ${UNKNOWN_TILE_KIND}`);
   const drawnIn = tile ? styleOf(tile, style) : style;
   assertTileStyle(drawnIn);
   const recipe = isBuiltinLook(tile) ? tileIn(drawnIn, tile.kind) : plain();
   const { above, ...params } = changingParams(tile ?? {});
-  const changes = { ...params, ...(above !== undefined && above !== paramsOf(recipe).above && { above: aboveIn(above) }) };
+  const changes = { ...params, ...(above !== undefined && above !== paramsOf(recipe).above && { above: aboveIn(above, drawnIn.set) }) };
   return Object.keys(changes).length > 0 ? { ...recipe, ...changes } : recipe;
 }
 

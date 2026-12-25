@@ -6,7 +6,7 @@
 
 給它一張六角格地圖,每格是一種地形,它就畫成像素風的圖:相鄰的地形自然混在一起,山連成山脈,路、河、城牆一格接一格連成線,有房子、會動的水,還有霧。不需要圖檔,也沒有相依套件,瀏覽器和 Node 都能用。
 
-- 26 種地形、13 種風格,每種地形最多七項設定;可以畫一個地區,也可以畫一座村子。
+- 26 種地形、13 種風格,每種地形最多八項設定;可以畫一個地區,也可以畫一座村子。
 - 自己的圖樣和整套風格都是一份資料,有 47 個現成的小圖可以拿來組。
 - 用種子做出隨機地圖,氣候與生態系可以自己訂。
 - 同一張地圖每次畫出來都一樣。
@@ -142,8 +142,11 @@ const scene = hexScene({
 | `edge` | `normal` `straight` | 邊界自然彎曲或筆直 |
 | `width` | `narrow` `normal` `wide` `highway` | 路與小徑有多寬 |
 | `markings` | `none` `drawn` | 路上的標線畫不畫;沒寫時,邊界筆直的路才畫 |
+| `above` | `none` `clouds` `rain` `snow` `smoke` `birds` `lights` | 飄在上面的東西,樣子跟著風格 |
 
 邊界筆直的 `highway` 是四線道。不是每項設定對每種圖樣都有差別,例如石子路沒有標線;`usefulParams(recipeOf('town'))` 會列出有差別的。
+
+飄在上面的東西會稍微超出那片地,蓋到旁邊的圖塊,但會讓開 `keepClear` 的格子。有幾種圖樣本來就有,例如仙俠的山有雲;寫 `above: 'none'` 就拿掉。
 
 地面相同的圖樣相鄰時是同一片土地,中間沒有邊界:稀疏的森林直接接著茂密的,兩種設定的山會連成同一座山脈。
 
@@ -211,6 +214,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels`;形狀裡的 `peak` 長成山,`top` 可以給山頂另一種顏色,`mound` 長成又圓又低的丘陵,只畫在自己那片地上 |
 | `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成,2–9,牆可以到 1、`line` 是標線(`markings`)的顏色,在牆上是正面那條線的顏色,要立起來成為牆就寫 `wall` |
 | `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted` |
+| `above` | 飄在上面的東西:上面那幾個字之一,或寫 `kind`(`ribbons` `puffs` `streaks` `rain` `snow` `smoke` `birds` `drones` `lights`)、`amount` 1–9、`colors` 1–4 色 |
 
 上面那幾項設定也可以寫進配方。[`recipe.schema.json`](recipe.schema.json) 用 JSON Schema 列出每個欄位與範圍,給編輯器用。給語言模型的是[另一份比較簡單的](#讓模型寫一份)。
 

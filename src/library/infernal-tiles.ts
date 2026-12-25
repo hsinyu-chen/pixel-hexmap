@@ -1,4 +1,5 @@
 import type { Style } from '../tile-sets.js';
+import { EMBERS } from './above-looks.js';
 import { dirtRoad, dunes, fineSand, forestFloor, hillside, meadow, pavedRoad, stillWater, strewnRubble, tilledSoil } from './grounds.js';
 import { BARE_TREE_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
@@ -57,6 +58,7 @@ export const INFERNAL_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#45303a', layers: [...mottled('#3d2a33', '#4f3843'), { pattern: 'cracks', color: '#e0582c', size: 9, amount: 1 }] },
+    above: EMBERS,
     props: [mountains([21, 17], 5, '#4c3644', '#ff8a3c')],
   },
   road: pavedRoad(['#453644', '#3e303d', '#4e3e4d', '#342735'], [

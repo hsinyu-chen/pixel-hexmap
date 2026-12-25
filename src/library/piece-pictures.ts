@@ -1,5 +1,6 @@
 import { BLACK, colorOf, lightness, mixed, rgbOf, type Rgb } from '../tile-pixels.js';
 import type { PieceProp, PixelShape, TileProp, TileRecipe, WrittenRecipe } from '../tile-recipe.js';
+import type { TileStyle } from '../tile-sets.js';
 import { aboveIn } from './above-looks.js';
 import { PIECE_PICTURES } from './pieces.js';
 import { drawn } from './tile-parts.js';
@@ -20,10 +21,10 @@ export function pieceProp({ name, amount, part, color }: PieceProp): TileProp {
 /** What {@link withPictures} gave last: who shows a sample of a recipe draws it again only for another object. */
 const WITH_PICTURES = new WeakMap<WrittenRecipe, TileRecipe>();
 
-/** `recipe` with the picture of each prop that only names one, and with what floats over it where a word says that; the same object each time. */
-export function withPictures(recipe: WrittenRecipe): TileRecipe {
+/** `recipe` with the picture of each prop that only names one, and with what floats over it in the style `set` where a word says that; the same object each time. */
+export function withPictures(recipe: WrittenRecipe, set?: TileStyle['set']): TileRecipe {
   const { above: named, ...rest } = recipe;
-  const above = typeof named === 'string' ? aboveIn(named) : named;
+  const above = typeof named === 'string' ? aboveIn(named, set) : named;
   const known = WITH_PICTURES.get(recipe);
   if (known && known.above === above) return known;
   const pictured = { ...rest, ...(above && { above }), props: recipe.props.map(prop => ('part' in prop ? pieceProp(prop) : prop)) };

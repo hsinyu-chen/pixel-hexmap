@@ -9,6 +9,7 @@ import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
 import { ABOVE_WORDS, TILE_PARAMS, TILE_SIDE, readTileRecipe, type AboveKind, type TileAbove, type WrittenRecipe } from './tile-recipe.js';
 import { hexScene, recipeOf, wholeBox } from './tile-scene.js';
+import { BUILTIN_TILE_IDS, TILE_SET_IDS, type TileStyle } from './tile-sets.js';
 import { boxOfFloating, type Floating } from './tile-sky.js';
 
 const KINDS = Object.keys(ABOVE) as AboveKind[];
@@ -177,9 +178,29 @@ describe('`above` of a look', () => {
     expect(recipeOf({ kind: 'grass', above: 'none' }, { set }).above).toBeUndefined();
   });
 
-  it('has a drawing for every word, which goes by that word', () => {
+  it.each(TILE_SET_IDS)('has a drawing for every word in every style, which goes by that word: %s', set => {
     const words = TILE_PARAMS.above.filter(word => word !== 'none');
-    expect(words.map(word => ABOVE_WORDS[recipeOf({ kind: 'grass', above: word }).above!.kind])).toEqual(words);
+    expect(words.map(word => ABOVE_WORDS[recipeOf({ kind: 'grass', above: word }, { set }).above!.kind])).toEqual(words);
+  });
+
+  it('is drawn as the style of the map has it, of the tile before that, and in a style of its own as in the medieval one', () => {
+    const cloudsIn = (style?: TileStyle['set'], set?: TileStyle['set']) => recipeOf({ kind: 'grass', above: 'clouds', ...(typeof set === 'string' && { set }) }, { set: style }).above;
+    expect(cloudsIn('xianxia')).toMatchObject({ kind: 'ribbons' });
+    expect(cloudsIn('cyberpunk', 'xianxia')).toBe(cloudsIn('xianxia'));
+    expect(cloudsIn({ grass: looks().m })).toBe(cloudsIn('medieval'));
+    expect(recipeOf(looks('clouds').m, { set: 'xianxia' }).above).toBe(cloudsIn('xianxia'));
+    expect(recipeOf(looks('clouds').m, { set: 'gothic' }).above).toBe(cloudsIn('gothic'));
+    const scenes = (['xianxia', 'gothic'] as const).map(set => landOf({ ...mapOf(ROWS, 'clouds'), set }));
+    expect(changedBetween(scenes[0], scenes[1])).not.toBeNull();
+  });
+
+  it('is there from the start for a few tiles of a few styles, and can be taken away', () => {
+    const [found, taken] = [undefined, 'none' as const].map(word => TILE_SET_IDS.flatMap(set => BUILTIN_TILE_IDS.flatMap(kind => {
+      const over = recipeOf({ kind, above: word }, { set, scale: 'village' }).above;
+      return over ? [`${set} ${kind}: ${over.kind} ${over.amount}`] : [];
+    })));
+    expect(found).toEqual(['xianxia mountain: ribbons 9', 'xianxia structure: ribbons 4', 'cyberpunk structure: drones 6', 'gothic ruins: ribbons 4', 'gothic swamp: ribbons 4', 'infernal mountain: lights 7']);
+    expect(taken).toEqual([]);
   });
 
   it('is drawn in the tone of the terrain', () => {
