@@ -63,7 +63,7 @@ export const XIANXIA_TILES = {
         '......ottto......',
         '.....oottttoo....',
       ]),
-      drawn('peach tree', 2, { o: '#5c2a48', l: '#ffe3ef', m: '#ffb0cf', d: '#d97aa6', t: '#8a5a48' }, [
+      drawn('peach tree', 6, { o: '#5c2a48', l: '#ffe3ef', m: '#ffb0cf', d: '#d97aa6', t: '#8a5a48' }, [
         '...ooooo...',
         '..ollllmoo.',
         '.ollmllmmmo',
