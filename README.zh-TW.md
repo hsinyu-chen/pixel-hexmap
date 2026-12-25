@@ -514,7 +514,7 @@ npm install
 npm start
 ```
 
-`npm run pictures` 重畫這一頁的圖,`npm run schema` 從 `src/tile-recipe.ts` 的欄位寫出 `recipe.schema.json`。這一頁的程式碼取自 [`examples/`](examples),測試會執行它們。這些指令稿需要 Node 22.18 以上。
+`npm run pictures` 重畫這一頁的圖,`npm run schema` 從 `src/tile-recipe.ts` 的型別與欄位寫出 `recipe.schema.json`。這一頁的程式碼取自 [`examples/`](examples),測試會執行它們。這些指令稿需要 Node 22.18 以上。
 
 ## 授權
 

@@ -1,44 +1,166 @@
-import { COLOR_SCHEMA, SHOWN_MISTAKES, color, flag, isAbsent, list, mapping, named, oneByKind, oneOf, optional, own, someOf, text, whole, type Field, type Optional, type Raw, type Read } from './tile-fields.js';
-import { TILE_PIECES } from './tile-pieces.js';
+import { COLOR_SCHEMA, SHOWN_MISTAKES, color, flag, isAbsent, list, mapping, named, oneByKind, oneOf, optional, own, someOf, text, whole, without, type Field, type FieldsOf, type Raw, type TileProblem } from './tile-fields.js';
+import { TILE_PIECES, type TilePiece } from './tile-pieces.js';
+import { FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, TILE_SIDE, type BoxShapeKind, type TileParams, type TilePattern } from './tile-terms.js';
 import { isRecord } from './tile-values.js';
 
-/** The side of a cell a recipe's sizes count on, in pixels. */
-export const TILE_SIDE = 24;
-
-export const TILE_PATTERNS = ['grains', 'blotches', 'waves', 'cracks', 'bricks', 'plates', 'stripes', 'dots'] as const;
-export type TilePattern = typeof TILE_PATTERNS[number];
-
-const FILLED_SHAPES = ['rect', 'ellipse', 'dome', 'triangle', 'triangle_down', 'diamond'] as const;
-export const BOX_SHAPES = [...FILLED_SHAPES, 'line'] as const;
-export type BoxShapeKind = typeof BOX_SHAPES[number];
-
-/** The most of each part a recipe keeps; what is over is left out. */
-export const TILE_LIMITS = { layers: 6, props: 3, shapes: 12, side: TILE_SIDE, gateSide: 32, colors: 12 } as const;
-
-export const MAX_LEVEL = 9;
-/** The least width of a strip that lies flat, in tenths of a cell: of a narrower one hardly any ground would show. */
-export const MIN_STRIP = 2;
+export type { TileProblem } from './tile-fields.js';
+export * from './tile-terms.js';
 
 /** A pattern of one colour over the ground. */
-const LAYER = mapping('A layer', {
+export interface TileLayer {
+  readonly pattern: TilePattern;
+  readonly color: string;
+  /** From 1, fine, to 16, coarse. */
+  readonly size: number;
+  /** From 1, sparse, to 9, dense. */
+  readonly amount: number;
+}
+
+/** A shape that fills its box; a line goes from `x`, `y` to `x + w`, `y + h`. */
+export interface BoxShape {
+  readonly kind: BoxShapeKind;
+  /** From the left of the canvas. */
+  readonly x: number;
+  /** From its top. */
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly color: string;
+  /** Unshaded, with a little light around it. */
+  readonly glow: boolean;
+}
+
+/** A mountain with its foot along the bottom of the box: its light, veins and outline come from `color`. */
+export interface PeakShape extends Omit<BoxShape, 'kind' | 'glow'> {
+  readonly kind: 'peak';
+  /** What covers its tip, snow for one. */
+  readonly top?: string;
+}
+
+/** A round, low hill with its foot along the bottom of the box, where it fades into the ground: its light, its shade and its outline come from `color`. One that grows is drawn only on its own land. */
+export interface MoundShape extends Omit<BoxShape, 'kind' | 'glow'> {
+  readonly kind: 'mound';
+}
+
+/** Pixels drawn as they are. */
+export interface PixelShape extends Pick<BoxShape, 'x' | 'y'> {
+  readonly kind: 'pixels';
+  /** A character for each pixel; `.` and a space draw nothing. */
+  readonly rows: readonly string[];
+  /** The colour of each character. */
+  readonly palette: Readonly<Record<string, string>>;
+}
+
+/** The shapes that rise into ranges when a prop of them grows. */
+export type RiseShape = PeakShape | MoundShape;
+
+export type TileShape = BoxShape | RiseShape | PixelShape;
+
+/** A picture of shapes on a canvas. */
+export interface TilePicture {
+  /** Drawn one over the other, the first at the bottom. */
+  readonly shapes: readonly TileShape[];
+  /** The width of its canvas in pixels; a cell is 24. */
+  readonly width: number;
+  /** The height of its canvas in pixels. */
+  readonly height: number;
+}
+
+/** Something small that stands on the terrain. */
+export interface TileProp extends TilePicture {
+  /** For whoever reads the look. */
+  readonly name: string;
+  /** From 1, one in many cells, to 9, several in each. */
+  readonly amount: number;
+  /**
+   * It stands thicker and larger the further inside the terrain, as mountains do, and not along the edge: `width` and `height` are only its proportions.
+   * Any other is spread evenly, at that size. Not with `pixels`.
+   */
+  readonly grows: boolean;
+}
+
+/** A prop that is a ready-made picture. */
+export interface PieceProp extends Pick<TileProp, 'name' | 'amount'> {
+  /** The name of a ready-made picture. */
+  readonly part: TilePiece;
+  /** The colour of its body; as it is drawn without one. */
+  readonly color?: string;
+}
+
+/** How a strip stands up as a wall, with its ground on top. */
+export interface TileWall {
+  /** Its front; the ground, darker, without it. */
+  readonly face?: string;
+  /** The edges of its top; the ground, lighter, without it. */
+  readonly edge?: string;
+  /** What stands at its ends, corners and gates. */
+  readonly tower?: TilePicture;
+  /** How high it stands, in pixels. */
+  readonly rises: number;
+  /** How many battlements a cell has along each edge; 0 for even edges. */
+  readonly teeth: number;
+}
+
+/** How a terrain runs through its cells as a strip. */
+export interface TileStrip {
+  /** The colour of the markings along its middle, or of a line along the front of a `wall`. */
+  readonly line?: string;
+  readonly wall?: TileWall;
+  /** In tenths of a cell, from 2 to 9; from 1 with a `wall`. */
+  readonly width: number;
+}
+
+/** What stands in the middle of each cell of a gate, by how the wall there runs. One left out is as `across`. */
+export interface TileGate {
+  /** Where the wall runs across the map. */
+  readonly across: TilePicture;
+  /** Where it runs down the map. */
+  readonly down?: TilePicture;
+  /** Where it runs from the lower left to the upper right; mirrored for the other way. */
+  readonly slanted?: TilePicture;
+}
+
+/** A recipe as it is written, where a prop can name its picture. */
+export interface WrittenRecipe extends TileParams {
+  readonly ground: {
+    readonly base: string;
+    /** Patterns over the base, the last one on top. */
+    readonly layers: readonly TileLayer[];
+  };
+  /** From 0 to 9: where two terrains meet, the higher one lies over the lower one. */
+  readonly height: number;
+  /** It has a bank and foam where another terrain lies over it, and its `waves` move. */
+  readonly liquid: boolean;
+  /** It runs through its cells as a strip, as roads and walls do, and the land beside them fills the rest. Not for a liquid. */
+  readonly strip?: TileStrip;
+  /** What stands in the middle of each cell of a gate, where the strips beside it go on to; the land there fills the rest. Not for a liquid or a strip. */
+  readonly gate?: TileGate;
+  /** What stands on it. Nothing does on a wall and in a gate. */
+  readonly props: readonly (TileProp | PieceProp)[];
+}
+
+/** How a terrain looks. Colours are `#rrggbb`, every number is in its range and no list is over its limit. */
+export interface TileRecipe extends WrittenRecipe {
+  /** What stands on it. Nothing does on a wall and in a gate. */
+  readonly props: readonly TileProp[];
+}
+
+const LAYER = mapping<TileLayer>('A layer', {
   pattern: oneOf(TILE_PATTERNS),
   color: color(),
-  size: whole(1, 16, 5, 'From fine to coarse.'),
-  amount: whole(1, MAX_LEVEL, 4, 'From sparse to dense.'),
+  size: whole(1, 16, 5),
+  amount: whole(1, MAX_LEVEL, 4),
 });
-export type TileLayer = Read<typeof LAYER>;
 
 /** The characters of a pixel row that draw nothing. */
 const BLANK = '. ';
 
-/** The colour of each character of the rows of pixels. */
-const PALETTE: Field<Readonly<Record<string, string>>> = {
+const PALETTE: Field<PixelShape['palette']> = {
   schema: {
     type: 'object',
     maxProperties: TILE_LIMITS.colors,
     propertyNames: { type: 'string', pattern: '^[!-\\-/-\\uD7FF\\uE000-\\uFFFF]$' },
     additionalProperties: color().schema,
-    description: 'The colour of each character.',
   },
   read: (raw, path, report) => {
     if (!isRecord(raw)) return null;
@@ -55,7 +177,7 @@ const PALETTE: Field<Readonly<Record<string, string>>> = {
   },
 };
 
-/** Pixels drawn as they are, a character of `rows` each: its colour in `palette`, or nothing where it has none. */
+/** {@link PixelShape} on a canvas of up to `side` pixels. */
 const pixelsWithin = (side: number) => {
   const row: Field<string> = {
     schema: { type: 'string', maxLength: side },
@@ -65,8 +187,8 @@ const pixelsWithin = (side: number) => {
       return typeof raw === 'string' ? raw.slice(0, side) : '';
     },
   };
-  const { schema, read: readRows } = list(row, side, 'A character for each pixel; `.` and a space draw nothing.');
-  const pixels = mapping('A shape', {
+  const { schema, read: readRows } = list(row, side);
+  const pixels = mapping<PixelShape>('A shape', {
     kind: oneOf(['pixels']),
     x: whole(-side, side, 0),
     y: whole(-side, side, 0),
@@ -92,151 +214,78 @@ const pixelsWithin = (side: number) => {
 /** Every shape on a canvas of up to `side` pixels, each in the box `x`, `y`, `w`, `h` of it. */
 const shapesWithin = (side: number) => {
   const box = (least: number) => ({
-    x: whole(-side, side, 0, 'From the left of the canvas.'),
-    y: whole(-side, side, 0, 'From its top.'),
+    x: whole(-side, side, 0),
+    y: whole(-side, side, 0),
     color: color(),
     w: whole(least, side, 1),
     h: whole(least, side, 1),
   });
-  const glow = flag('Unshaded, with a little light around it.');
+  const glow = flag();
   return {
-    filled: mapping('A shape', { kind: oneOf(FILLED_SHAPES), ...box(1), glow }),
-    line: mapping('A shape', { kind: oneOf(['line']), ...box(-side), glow }, 'It goes from `x`, `y` to `x + w`, `y + h`.'),
-    /** Its light, veins and outline come from `color`. */
-    peak: mapping('A shape', { kind: oneOf(['peak']), ...box(1), top: optional(color('What covers its tip, snow for one.')) }, 'A mountain with its foot along the bottom of the box.'),
-    /** Its light, its shade and its outline come from `color`, and at its foot it fades into the ground. */
-    mound: mapping('A shape', { kind: oneOf(['mound']), ...box(1) }, 'A round, low hill with its foot along the bottom of the box. One that grows is drawn only on its own land.'),
+    filled: mapping<BoxShape>('A shape', { kind: oneOf(FILLED_SHAPES), ...box(1), glow }),
+    line: mapping<BoxShape>('A shape', { kind: oneOf(['line']), ...box(-side), glow }),
+    peak: mapping<PeakShape>('A shape', { kind: oneOf(['peak']), ...box(1), top: optional(color()) }),
+    mound: mapping<MoundShape>('A shape', { kind: oneOf(['mound']), ...box(1) }),
     pixels: pixelsWithin(side),
   };
 };
-const shapeOf = ({ filled, line, peak, mound, pixels }: ReturnType<typeof shapesWithin>) => oneByKind('A shape', [filled, line, peak, mound, pixels]);
-const SHAPES = shapesWithin(TILE_LIMITS.side);
-const [SHAPE, GATE_SHAPE] = [shapeOf(SHAPES), shapeOf(shapesWithin(TILE_LIMITS.gateSide))];
-export type BoxShape = Read<typeof SHAPES.filled | typeof SHAPES.line>;
-export type PeakShape = Read<typeof SHAPES.peak>;
-export type MoundShape = Read<typeof SHAPES.mound>;
-export type PixelShape = Read<typeof SHAPES.pixels>;
-/** The shapes that rise into ranges when a prop of them grows. */
-export type RiseShape = PeakShape | MoundShape;
-export type TileShape = BoxShape | RiseShape | PixelShape;
+const shapeOf = ({ filled, line, peak, mound, pixels }: ReturnType<typeof shapesWithin>) => oneByKind<TileShape>('A shape', [filled, line, peak, mound, pixels]);
+const [SHAPE, GATE_SHAPE] = [TILE_LIMITS.side, TILE_LIMITS.gateSide].map(side => shapeOf(shapesWithin(side)));
 
 /** The canvas of `what`, up to `side` pixels wide and high, and what is drawn on it. */
 const canvas = (what: string, side: number, shape: Field<TileShape>) => ({
-  shapes: someOf(shape, TILE_LIMITS.shapes, `The ${what} has no shape to draw, so it is left out.`, 'Drawn one over the other, the first at the bottom.'),
-  width: whole(3, side, TILE_SIDE, `The width of its canvas in pixels; a cell is ${TILE_SIDE}.`),
+  shapes: someOf(shape, TILE_LIMITS.shapes, `The ${what} has no shape to draw, so it is left out.`),
+  width: whole(3, side, TILE_SIDE),
   height: whole(3, side, TILE_SIDE),
 });
-const TOWER = mapping('A tower', canvas('tower', TILE_LIMITS.side, named('shape', SHAPE)));
-const GATE_PICTURE = mapping('A picture', canvas('picture', TILE_LIMITS.gateSide, GATE_SHAPE));
-/** A picture of shapes on a canvas. */
-export type TilePicture = Read<typeof TOWER>;
+const TOWER = mapping<TilePicture>('A tower', canvas('tower', TILE_LIMITS.side, named('shape', SHAPE)));
+const GATE_PICTURE = mapping<TilePicture>('A picture', canvas('picture', TILE_LIMITS.gateSide, GATE_SHAPE));
 
-const NAME_AND_AMOUNT = { name: text('For whoever reads the look.'), amount: whole(1, MAX_LEVEL, 5, 'From one in many cells to several in each.') };
-/** Something small that stands on the terrain. */
-const SHAPED_PROP = mapping('A prop', {
-  ...NAME_AND_AMOUNT,
-  ...canvas('prop', TILE_LIMITS.side, named('shape', SHAPE)),
-  /** One that grows has none of it along the edge, and `width` and `height` are only its proportions; any other is spread evenly at that size. */
-  grows: flag('It stands thicker and larger the further inside the terrain, as mountains do. Not with `pixels`.'),
-});
-export type TileProp = Read<typeof SHAPED_PROP>;
-const PIECE_PROP = mapping('A prop', {
-  part: oneOf(TILE_PIECES, 'The name of a ready-made picture.'),
-  color: optional(color('The colour of its body; as it is drawn without one.')),
-  ...NAME_AND_AMOUNT,
-}, 'A prop that is a ready-made picture.', 'Left out: beside `part` a prop takes only color, amount and name.');
-/** A prop that is a ready-made picture: its body in `color`, or in the colours it is drawn in without one. */
-export type PieceProp = Read<typeof PIECE_PROP>;
+const NAME_AND_AMOUNT = { name: text(), amount: whole(1, MAX_LEVEL, 5) };
+const SHAPED_PROP = mapping<TileProp>('A prop', { ...NAME_AND_AMOUNT, ...canvas('prop', TILE_LIMITS.side, named('shape', SHAPE)), grows: flag() });
+const PIECE_PROP = mapping<PieceProp>('A prop', { part: oneOf(TILE_PIECES), color: optional(color()), ...NAME_AND_AMOUNT }, 'Left out: beside `part` a prop takes only color, amount and name.');
 const PROP: Field<TileProp | PieceProp> = {
   schema: { oneOf: [PIECE_PROP.schema, SHAPED_PROP.schema] },
   read: (raw, path, report) => {
-    const { part, ...shaped } = isRecord(raw) ? raw : {};
-    if (!isAbsent(part)) return PIECE_PROP.read(raw, path, report);
-    const prop = SHAPED_PROP.read(isRecord(raw) ? shaped : raw, path, report);
+    if (isRecord(raw) && !isAbsent(own(raw, 'part'))) return PIECE_PROP.read(raw, path, report);
+    const prop = SHAPED_PROP.read(isRecord(raw) ? without(raw, 'part') : raw, path, report);
     if (!prop?.grows || prop.shapes.every(({ kind }) => kind !== 'pixels')) return prop;
     report([...path, 'grows'], 'A prop with `pixels` cannot be drawn larger, so it is spread evenly instead.');
     return { ...prop, grows: false };
   },
 };
 
-/** How a strip stands up as a wall, with its ground on top. */
-const WALL = mapping('`wall`', {
-  /** The ground darker for its front and lighter for the edges, without these. */
-  face: optional(color('Its front.')),
-  edge: optional(color('The edges of its top.')),
-  tower: optional(TOWER, 'What stands at its ends, corners and gates.'),
-  rises: whole(3, 12, 8, 'How high it stands, in pixels.'),
-  teeth: whole(0, MAX_LEVEL, 0, 'How many battlements a cell has.'),
-});
-export type TileWall = Read<typeof WALL>;
+const WALL = mapping<TileWall>('`wall`', { face: optional(color()), edge: optional(color()), tower: optional(TOWER), rises: whole(3, 12, 8), teeth: whole(0, MAX_LEVEL, 0) });
 
-const FLAT_STRIP = mapping('`strip`', {
-  line: optional(color('The colour of the markings along its middle, or of a line along the front of a `wall`.')),
-  wall: optional(named('wall', WALL)),
-  width: whole(MIN_STRIP, MAX_LEVEL, 6, 'In tenths of a cell; from 1 with a `wall`.'),
-});
-const WALLED_STRIP = mapping('`strip`', { ...FLAT_STRIP.fields, wall: named('wall', WALL), width: whole(1, MAX_LEVEL, 6) });
-/** How a terrain runs through its cells as a strip. */
-export type TileStrip = Read<typeof FLAT_STRIP>;
+const FLAT_STRIP = mapping<TileStrip>('`strip`', { line: optional(color()), wall: optional(named('wall', WALL)), width: whole(MIN_STRIP, MAX_LEVEL, 6) });
+const WALLED_STRIP = mapping<TileStrip & { readonly wall: TileWall }>('`strip`', { ...FLAT_STRIP.fields, wall: named('wall', WALL), width: whole(1, MAX_LEVEL, 6) });
 const STRIP: Field<TileStrip> = {
   schema: { anyOf: [FLAT_STRIP.schema, WALLED_STRIP.schema] },
   read: (raw, path, report) => (isRecord(raw) && isRecord(own(raw, 'wall')) ? WALLED_STRIP : FLAT_STRIP).read(raw, path, report),
 };
 
-const GATE = mapping('`gate`', {
-  across: optional(named('gatePicture', GATE_PICTURE), 'Where the wall runs across the map.'),
-  down: optional(named('gatePicture', GATE_PICTURE), 'Where it runs down the map.'),
-  slanted: optional(named('gatePicture', GATE_PICTURE), 'Where it runs from the lower left to the upper right; mirrored for the other way.'),
-});
-/** What stands in the middle of each cell of a gate, by how the wall there runs. One left out is as `across`. */
-export type TileGate = Read<typeof GATE> & { readonly across: TilePicture };
-
-/**
- * What can be changed of any look with a word: how many props stand on it, how large they are, whether they are scattered, in rows or one to a cell, whether
- * they stand on the land around the terrain or on its own ground, the tone of all its colours, whether its edges run straight or wander, how wide
- * a strip is that is no wall, and whether the lines along it are drawn.
- */
-export const TILE_PARAMS = {
-  density: ['sparse', 'normal', 'dense'],
-  size: ['small', 'normal', 'large'],
-  layout: ['scattered', 'rows', 'each'],
-  land: ['around', 'own'],
-  tone: ['normal', 'dark', 'pale', 'warm', 'cold'],
-  edge: ['normal', 'straight'],
-  width: ['narrow', 'normal', 'wide', 'highway'],
-  markings: ['none', 'drawn'],
-} as const;
-export type TileParam = keyof typeof TILE_PARAMS;
-export type TileParamValues = { readonly [P in TileParam]: typeof TILE_PARAMS[P][number] };
-/** One left out is as the look has it, and as `paramsOf` says where that leaves it out too. */
-export type TileParams = Partial<TileParamValues>;
-export const TILE_PARAM_KEYS = Object.keys(TILE_PARAMS) as readonly TileParam[];
-const PARAM_DESCRIPTIONS: Readonly<Partial<Record<TileParam, string>>> = { markings: 'Whether the lines along a road show; without it they do where its edges are straight.' };
-const PARAMS = Object.fromEntries(TILE_PARAM_KEYS.map(key => [key, optional(oneOf(TILE_PARAMS[key], PARAM_DESCRIPTIONS[key], '; it is left out'))])) as unknown as {
-  readonly [P in TileParam]: Field<TileParamValues[P]> & Optional;
+const ACROSS: Field<TilePicture> = {
+  schema: named('gatePicture', GATE_PICTURE).schema,
+  read: (raw, path, report) => {
+    const picture = isAbsent(raw) ? null : GATE_PICTURE.read(raw, path, report);
+    if (!picture) report(path, 'A gate needs a picture `across`, so `gate` is left out.');
+    return picture;
+  },
 };
+/** `across` is read last: without it nothing after it is read, and what is wrong in the others is to be told too. */
+const GATE = mapping<TileGate>('`gate`', { down: optional(named('gatePicture', GATE_PICTURE)), slanted: optional(named('gatePicture', GATE_PICTURE)), across: ACROSS });
 
-const RECIPE = mapping('A tile recipe', {
-  ground: mapping('`ground`', { base: color(), layers: list(LAYER, TILE_LIMITS.layers, 'Patterns over the base, the last one on top.') }),
-  height: whole(0, MAX_LEVEL, 5, 'Where two terrains meet, the higher one lies over the lower one.'),
-  liquid: flag('It has a bank and foam where another terrain lies over it, and its `waves` move.'),
-  /** The land beside its cells fills what the strip leaves of them. */
-  strip: optional(STRIP, 'It runs through its cells as a strip, as roads and walls do. Not for a liquid.'),
-  /** The strips beside its cells all go on to the middle of them, where this stands, and the land there fills the rest. */
-  gate: optional({ ...GATE, schema: { ...GATE.schema, required: ['across'] } }, 'What stands in the middle of each cell of a gate. Not for a liquid or a strip.'),
-  props: list(PROP, TILE_LIMITS.props, 'What stands on it. Nothing does on a wall and in a gate.'),
+const PARAMS = Object.fromEntries(TILE_PARAM_KEYS.map(key => [key, optional(oneOf(TILE_PARAMS[key], '; it is left out'))])) as unknown as FieldsOf<TileParams>;
+
+const RECIPE = mapping<WrittenRecipe>('A tile recipe', {
+  ground: mapping<WrittenRecipe['ground']>('`ground`', { base: color(), layers: list(LAYER, TILE_LIMITS.layers) }),
+  height: whole(0, MAX_LEVEL, 5),
+  liquid: flag(),
+  strip: optional(STRIP),
+  gate: optional(GATE),
+  props: list(PROP, TILE_LIMITS.props),
   ...PARAMS,
 });
-/** A recipe as it is written, where a prop can name its picture. */
-export type WrittenRecipe = Omit<Read<typeof RECIPE>, 'gate'> & { readonly gate?: TileGate };
-/** How a terrain looks. Colours are `#rrggbb`, every number is in its range and no list is over its limit. */
-export type TileRecipe = Omit<WrittenRecipe, 'props'> & { readonly props: readonly TileProp[] };
-
-/** One thing wrong with a recipe, at `path` inside it. */
-export interface TileProblem {
-  readonly path: readonly (string | number)[];
-  readonly message: string;
-}
 
 /**
  * The recipe `raw`, plain data, describes, with what is wrong in it: a part that cannot be read is left out and a number
@@ -249,16 +298,15 @@ export function readTileRecipe(raw: unknown): { readonly recipe: WrittenRecipe |
   if (!read) return { recipe: null, problems };
   const { strip, gate, props, ...rest } = read;
   const runs = strip && !rest.liquid ? strip : null;
-  const opens = gate?.across && !rest.liquid && !runs ? { ...gate, across: gate.across } : null;
+  const opens = gate && !rest.liquid && !runs ? gate : null;
   if (strip && !runs) report(['strip'], 'A liquid cannot run as a strip, so `strip` is left out.');
-  if (gate && (rest.liquid || runs)) report(['gate'], 'Neither a liquid nor a strip can be a gate, so `gate` is left out.');
-  else if (gate && !opens) report(['gate', 'across'], 'A gate needs a picture `across`, so `gate` is left out.');
+  if (gate && !opens) report(['gate'], 'Neither a liquid nor a strip can be a gate, so `gate` is left out.');
   const isBare = opens !== null || runs?.wall !== undefined;
   if (isBare && props.length > 0) report(['props'], opens ? 'Nothing stands in a gate but its own pictures, so `props` is left out.' : 'Nothing stands on a wall but its tower, so `props` is left out.');
   return { recipe: { ...rest, props: isBare ? [] : props, ...(runs && { strip: runs }), ...(opens && { gate: opens }) }, problems };
 }
 
-/** What `recipe.schema.json` says; `npm run schema` writes it. */
+/** What `recipe.schema.json` holds a recipe to; `npm run schema` writes it, with what the types here say of each field. */
 export const RECIPE_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'A look of pixel-hexmap',
@@ -272,16 +320,10 @@ export const RECIPE_SCHEMA = {
   $defs: { color: COLOR_SCHEMA, shape: SHAPE.schema, wall: WALL.schema, gatePicture: GATE_PICTURE.schema },
 };
 
-const PARAMS_ALONE = mapping('A tile', PARAMS, undefined, `Left out: beside \`kind\` a tile takes only set, ${TILE_PARAM_KEYS.join(', ')}.`);
+const PARAMS_ALONE = mapping<TileParams>('A tile', PARAMS, `Left out: beside \`kind\` a tile takes only set, ${TILE_PARAM_KEYS.join(', ')}.`);
 
 /** The parameters of a look named by the `kind` of `raw`, with what is wrong in them; beside `kind` and `set`, which are not read here, nothing else counts. */
 export function readTileParams(raw: Raw): { readonly params: TileParams; readonly problems: readonly TileProblem[] } {
   const problems: TileProblem[] = [];
-  const others = Object.fromEntries(Object.entries(raw).filter(([key]) => key !== 'kind' && key !== 'set'));
-  return { params: PARAMS_ALONE.read(others, [], (path, message) => void problems.push({ path, message })) ?? {}, problems };
-}
-
-/** The parameters of `params` that say something: `normal` is what a look has without one. */
-export function changingParams(params: TileParams): TileParams {
-  return Object.fromEntries(TILE_PARAM_KEYS.filter(key => (params[key] ?? 'normal') !== 'normal').map(key => [key, params[key]]));
+  return { params: PARAMS_ALONE.read(without(raw, 'kind', 'set'), [], (path, message) => void problems.push({ path, message })) ?? {}, problems };
 }

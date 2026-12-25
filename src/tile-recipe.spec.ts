@@ -182,7 +182,24 @@ describe('readTileRecipe', () => {
     ]);
   });
 
+  it('tells what is wrong in the other pictures of a gate without its front', () => {
+    const { problems } = read({ ground: GROUND, gate: { down: { shapes: [] }, slanted: { shapes: [BOX], width: 99 } } });
+    expect(problems.map(problem => problem.split(':')[0])).toEqual(['gate.down.shapes', 'gate.slanted.width', 'gate.across']);
+  });
+
+  it('gives every recipe lists of its own where none are written', () => {
+    const [one, other] = [read({ ground: GROUND }), read({ ground: GROUND })].map(({ recipe }) => recipe);
+    expect(one.props).not.toBe(other.props);
+    expect(one.ground.layers).not.toBe(other.ground.layers);
+  });
+
+  it('reads no value of a key it does not know', () => {
+    const { recipe, problems } = read({ ground: GROUND, props: [{ shapes: [BOX], get unknown() { throw new Error('read'); } }] });
+    expect([recipe.props.length, problems]).toEqual([1, ['props.0.unknown: Unknown key.']]);
+  });
+
   it('never reads a field an object inherits', () => {
+    expect(readTileRecipe({ ground: GROUND, props: [Object.assign(Object.create({ part: 'rock' }) as object, { shapes: [BOX] })] }).recipe?.props[0]).not.toHaveProperty('part');
     const raw: unknown = Object.create({ ground: GROUND });
     expect(readTileRecipe(raw).recipe).toBeNull();
   });

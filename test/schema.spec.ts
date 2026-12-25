@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { BUILTIN_TILE_IDS, TILE_SCALES, TILE_SET_IDS, readTileRecipe } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { describe, expect, it } from 'vitest';
+import { withWords } from '../scripts/schema-words.js';
 import { RECIPE_SCHEMA } from '../src/tile-recipe.js';
 
 type Json = string | number | boolean | readonly Json[] | { readonly [key: string]: Json };
@@ -67,7 +68,7 @@ function difference(recipe: Json): string[] {
 
 describe('recipe.schema.json', () => {
   it('is what `npm run schema` writes', () => {
-    expect(written).toBe(`${JSON.stringify(RECIPE_SCHEMA, null, 2)}\n`);
+    expect(written).toBe(`${JSON.stringify(withWords(RECIPE_SCHEMA), null, 2)}\n`);
   });
 
   it('takes every built-in look and the recipes here', () => {

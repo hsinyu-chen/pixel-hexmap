@@ -514,7 +514,7 @@ npm install
 npm start
 ```
 
-`npm run pictures` draws the pictures of this page anew, `npm run schema` writes `recipe.schema.json` from the fields in `src/tile-recipe.ts`. The code on this page is taken from [`examples/`](examples), which the tests run. The scripts need Node 22.18 or later.
+`npm run pictures` draws the pictures of this page anew, `npm run schema` writes `recipe.schema.json` from the types and the fields in `src/tile-recipe.ts`. The code on this page is taken from [`examples/`](examples), which the tests run. The scripts need Node 22.18 or later.
 
 ## Licence
 

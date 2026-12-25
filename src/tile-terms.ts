@@ -1,0 +1,47 @@
+/** The side of a cell a recipe's sizes count on, in pixels. */
+export const TILE_SIDE = 24;
+
+export const TILE_PATTERNS = ['grains', 'blotches', 'waves', 'cracks', 'bricks', 'plates', 'stripes', 'dots'] as const;
+export type TilePattern = typeof TILE_PATTERNS[number];
+
+/** The kinds of shapes that fill their box. */
+export const FILLED_SHAPES = ['rect', 'ellipse', 'dome', 'triangle', 'triangle_down', 'diamond'] as const;
+export const BOX_SHAPES = [...FILLED_SHAPES, 'line'] as const;
+export type BoxShapeKind = typeof BOX_SHAPES[number];
+
+/** The most of each part a recipe keeps; what is over is left out. */
+export const TILE_LIMITS = { layers: 6, props: 3, shapes: 12, side: TILE_SIDE, gateSide: 32, colors: 12 } as const;
+
+export const MAX_LEVEL = 9;
+/** The least width of a strip that lies flat, in tenths of a cell: of a narrower one hardly any ground would show. */
+export const MIN_STRIP = 2;
+
+/** What can be changed of any look with a word. */
+export const TILE_PARAMS = {
+  /** How many props stand on it. */
+  density: ['sparse', 'normal', 'dense'],
+  /** How large its props are. */
+  size: ['small', 'normal', 'large'],
+  /** Whether its props are scattered, in rows or one to a cell. */
+  layout: ['scattered', 'rows', 'each'],
+  /** Whether its props stand on the land around the terrain or on its own ground. */
+  land: ['around', 'own'],
+  /** The tone of all its colours. */
+  tone: ['normal', 'dark', 'pale', 'warm', 'cold'],
+  /** Whether its edges run straight or wander. */
+  edge: ['normal', 'straight'],
+  /** How wide a strip is that is no wall. */
+  width: ['narrow', 'normal', 'wide', 'highway'],
+  /** Whether the lines along a road show; without it they do where its edges are straight. */
+  markings: ['none', 'drawn'],
+} as const;
+export type TileParam = keyof typeof TILE_PARAMS;
+export type TileParamValues = { readonly [P in keyof typeof TILE_PARAMS]: typeof TILE_PARAMS[P][number] };
+/** One left out is as the look has it, and as `paramsOf` says where that leaves it out too. */
+export type TileParams = Partial<TileParamValues>;
+export const TILE_PARAM_KEYS = Object.keys(TILE_PARAMS) as readonly TileParam[];
+
+/** The parameters of `params` that say something: `normal` is what a look has without one. */
+export function changingParams(params: TileParams): TileParams {
+  return Object.fromEntries(TILE_PARAM_KEYS.filter(key => (params[key] ?? 'normal') !== 'normal').map(key => [key, params[key]]));
+}
