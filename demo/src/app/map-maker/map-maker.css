@@ -1,0 +1,60 @@
+section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.make {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper-light);
+  font-weight: 600;
+}
+
+.main:hover:not(:disabled) {
+  background: #8a3420;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+label span {
+  color: var(--faint-ink);
+}
+
+label input {
+  width: 9rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+pre {
+  margin: 0;
+  padding: 0.75rem;
+  background: #1d252d;
+  color: #e9e2d0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,9 @@
 import type { TileParam, TileParamValues } from 'pixel-hexmap';
+import type { Land } from 'pixel-hexmap/random';
 import type { Origin } from '../blocks';
+import type { SliderKey } from '../map-maker/map-maker';
 import type { StyleId, Tool } from '../map-state';
+import type { RandomSettings } from '../random-map';
 import type { StartMapId } from '../start-maps';
 
 type NamesOf<K extends string> = Record<K, string>;
@@ -21,7 +24,8 @@ export const EN = {
   clickTo: 'Click to',
   tools: { explore: 'walk', paint: 'paint' } satisfies NamesOf<Tool>,
   startWith: 'Start with another map',
-  startMaps: { island: 'Island', village: 'Village', random: 'Random' } satisfies NamesOf<StartMapId>,
+  startMaps: { island: 'Island', village: 'Village' } satisfies NamesOf<StartMapId>,
+  random: 'Random',
   undo: 'Undo',
   zoomOut: 'Zoom out',
   zoomIn: 'Zoom in',
@@ -32,8 +36,8 @@ export const EN = {
   unseen: 'not seen yet',
   notPainted: 'This browser could not paint the map.',
 
-  sidebar: 'Blocks and style',
-  tabs: { paint: 'Paint', style: 'Style', recipe: 'Recipe' },
+  sidebar: 'Blocks, map and style',
+  tabs: { paint: 'Paint', map: 'Map', style: 'Style', recipe: 'Recipe' },
 
   kinds: {
     grass: 'Grass', farmland: 'Farmland', garden: 'Garden', forest: 'Forest', hills: 'Hills', mountain: 'Mountain', road: 'Road', track: 'Track', square: 'Square',
@@ -66,6 +70,26 @@ export const EN = {
     markings: { none: 'None', drawn: 'Drawn' },
   } satisfies { [P in TileParam]: NamesOf<TileParamValues[P]> },
   asTheMap: 'Same as the map',
+
+  randomMap: 'Random map',
+  another: 'Another map',
+  seed: 'Seed',
+  randomHelp: 'Every change makes a new map, and Undo brings the one before back. The same seed with the same settings always gives the same map.',
+  land: 'Land',
+  lands: { island: 'Island', archipelago: 'Archipelago', continent: 'Continent', inland: 'Inland' } satisfies NamesOf<Land>,
+  climate: 'Climate',
+  climates: { temperate: 'Temperate', arctic: 'Arctic', desert: 'Desert', tropical: 'Tropical', swampy: 'Swampy', alpine: 'Alpine', own: 'My own' } satisfies NamesOf<RandomSettings['climate']>,
+  sliders: {
+    temperature: { name: 'Warmth', low: 'Cold', high: 'Hot' },
+    moisture: { name: 'Wetness', low: 'Dry', high: 'Wet' },
+    mountains: { name: 'Mountains', low: 'None', high: 'Many' },
+    towns: { name: 'Towns', low: 'None', high: 'Many' },
+  } satisfies Record<SliderKey, NamesOf<'name' | 'low' | 'high'>>,
+  inCode: 'These settings in code',
+  codeLacks: 'Your changed blocks and the style are not in it.',
+  copyCode: 'Copy code',
+  codeCopied: 'The code is copied.',
+  codeNotCopied: 'This browser did not copy the code. Select it and copy it yourself.',
 
   mapStyle: 'Style of the map',
   styles: {

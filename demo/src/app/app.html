@@ -27,6 +27,7 @@
       @for (id of startMaps; track id) {
         <button type="button" (click)="start(id)">{{ words().startMaps[id] }}</button>
       }
+      <button type="button" (click)="state.another()">{{ words().random }}</button>
     </span>
     <span class="group end">
       <button type="button" [disabled]="!state.canUndo()" (click)="state.undo()">{{ words().undo }}</button>
@@ -46,6 +47,7 @@
   <div id="panel" class="panel" role="tabpanel" tabindex="0" [attr.aria-labelledby]="'tab-' + tab()">
     @switch (tab()) {
       @case ('paint') { <app-block-picker (editRecipe)="goToTab('recipe')" (told)="tell($event)" /> }
+      @case ('map') { <app-map-maker (told)="tell($event)" /> }
       @case ('style') { <app-style-picker /> }
       @case ('recipe') { <app-recipe-editor /> }
     }

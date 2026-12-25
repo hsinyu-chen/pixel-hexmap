@@ -1,0 +1,5 @@
+<label [for]="id">{{ label() }}</label>
+<span class="low" [id]="id + '-low'">{{ low() }}</span>
+<input #range type="range" min="0" [id]="id" [max]="most()" [step]="step()" [value]="value()" [attr.aria-describedby]="id + '-low ' + id + '-high'"
+  (pointerdown)="end()" (input)="slide(range.valueAsNumber)" (change)="end()">
+<span [id]="id + '-high'">{{ high() }}</span>

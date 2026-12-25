@@ -1,0 +1,25 @@
+<section aria-labelledby="random-title">
+  <h2 id="random-title">{{ words().randomMap }}</h2>
+  <div class="make">
+    <button type="button" class="main" (click)="state.another()">{{ words().another }}</button>
+    <label>
+      <span>{{ words().seed }}</span>
+      <input #seed type="text" autocomplete="off" autocapitalize="off" spellcheck="false" [maxLength]="longestSeed" [value]="state.random().seed" (change)="sow(seed)" (keydown.enter)="sowAgain(seed, $event)">
+    </label>
+  </div>
+  <p class="note">{{ words().randomHelp }}</p>
+
+  <app-choice [label]="words().land" [options]="lands" [names]="words().lands" [value]="state.random().land" (valueChange)="state.makeRandom({ land: $event })" />
+  <app-choice [label]="words().climate" [options]="climates" [names]="words().climates" [value]="state.random().climate" (valueChange)="setClimate($event)" />
+  @for (slider of sliders; track slider.key) {
+    @let said = words().sliders[slider.key];
+    <app-slider [label]="said.name" [low]="said.low" [high]="said.high" [most]="slider.most" [step]="slider.step" [value]="state.random()[slider.key]" (slid)="slide(slider.key, $event)" />
+  }
+
+  <header>
+    <h2>{{ words().inCode }}</h2>
+    <button type="button" (click)="copyCode()">{{ words().copyCode }}</button>
+  </header>
+  <p class="note">{{ words().codeLacks }}</p>
+  <pre><code>{{ code() }}</code></pre>
+</section>

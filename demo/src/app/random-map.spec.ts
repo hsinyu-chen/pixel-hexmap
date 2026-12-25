@@ -1,32 +1,46 @@
-import { BUILTIN_TILE_IDS } from 'pixel-hexmap';
 import { hexScene } from 'pixel-hexmap/draw';
+import { CLIMATES, DEFAULT_BIOMES, LANDS, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { describe, expect, it } from 'vitest';
-import { besides, randomMap } from './random-map';
+import { FIRST_RANDOM, codeOf, freshSeed, randomMapOf, type RandomSettings } from './random-map';
 
-describe('randomMap', () => {
-  const seeds = Array.from({ length: 40 }, (_, seed) => seed * 7919);
+const CLIMATE_NAMES = Object.keys(CLIMATES) as ClimateName[];
+const VARIED: readonly RandomSettings[] = LANDS.flatMap(land => CLIMATE_NAMES.map((climate, i) => ({ ...FIRST_RANDOM, land, climate, ...CLIMATES[climate], towns: i * 2, seed: `${land}${i}` })));
 
-  it('is the same for the same seed, and another for another', () => {
-    expect(randomMap(5)).toEqual(randomMap(5));
-    expect(randomMap(5).cells).not.toEqual(randomMap(6).cells);
-  });
-
-  it.each(seeds)('is an island whose rivers go down to the sea: seed %i', seed => {
-    const map = randomMap(seed);
-    expect(() => hexScene(map)).not.toThrow();
-    const kindOf = (cell: number) => BUILTIN_TILE_IDS[map.cells[cell]];
-    expect(map.cells.filter((_, cell) => kindOf(cell) !== 'sea').length).toBeGreaterThan(100);
-
-    // A road over a river is a bridge, so the water goes on under it.
-    const reached = new Set(map.cells.map((_, cell) => cell).filter(cell => kindOf(cell) === 'sea'));
-    const open = [...reached];
-    for (let cell = open.pop(); cell !== undefined; cell = open.pop()) {
-      for (const next of besides(cell)) {
-        if (reached.has(next) || !['river', 'road', 'structure', 'town'].includes(kindOf(next))) continue;
-        reached.add(next);
-        open.push(next);
-      }
+describe('randomMapOf', () => {
+  it('can be drawn, and is walked from the first town, or from land where there is none', () => {
+    for (const settings of [...VARIED, { ...FIRST_RANDOM, temperature: 0, moisture: 0, mountains: 0 }, { ...FIRST_RANDOM, temperature: 1, moisture: 1, mountains: 1 }]) {
+      const map = randomMapOf(settings);
+      expect(() => hexScene(map)).not.toThrow();
+      expect(map.walked).toHaveLength(1);
+      const look = map.looks[map.cells[map.walked![0]]];
+      if (settings.towns > 0) expect(look).toBe('structure');
+      else expect(DEFAULT_BIOMES.map(biome => biome.look)).toContain(look);
     }
-    expect(map.cells.map((_, cell) => cell).filter(cell => kindOf(cell) === 'river' && !reached.has(cell))).toEqual([]);
   });
+});
+
+describe('codeOf', () => {
+  /** The map that `code` makes, as whoever copies it gets it. */
+  const run = (code: string) => new Function('randomMap', 'CLIMATES', `${code.replace(/^import [^;]*;/, '')}\nreturn map;`)(randomMap, CLIMATES) as ReturnType<typeof randomMap>['map'];
+
+  it.each([
+    ...VARIED,
+    { ...FIRST_RANDOM, climate: 'own', temperature: 0.35, seed: `it's \\ 島 "\${1}` } as const,
+  ])('makes the map there is: $land, $climate, $seed', settings => {
+    const { cols, rows, cells, looks } = randomMapOf(settings);
+    expect(run(codeOf(settings))).toEqual({ cols, rows, cells, looks });
+  });
+
+  it('names the climate, or its numbers where those are of one\'s own', () => {
+    expect(codeOf(FIRST_RANDOM)).toContain('...CLIMATES.temperate,');
+    const own = codeOf({ ...FIRST_RANDOM, climate: 'own' });
+    expect(own).not.toContain('CLIMATES');
+    expect(own).toContain('temperature: 0.55,');
+  });
+});
+
+it('gives seeds that are short and seldom the same', () => {
+  const seeds = Array.from({ length: 50 }, freshSeed);
+  for (const seed of seeds) expect(seed).toMatch(/^[a-z2-9]{4}$/);
+  expect(new Set(seeds).size).toBeGreaterThan(45);
 });

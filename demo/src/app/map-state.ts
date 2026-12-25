@@ -6,6 +6,7 @@ import {
 import { recipeOf } from 'pixel-hexmap/draw';
 import { parchment } from '../../../examples/style';
 import { BUILTIN_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, placedOn, readLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
+import { FIRST_RANDOM, freshSeed, randomMapOf, type RandomSettings } from './random-map';
 import type { SharedMap } from './share';
 import { START_MAPS } from './start-maps';
 import { written } from './written';
@@ -24,8 +25,8 @@ interface Draft extends Pick<Block, 'from' | 'number' | 'look'> {
   readonly text: string;
 }
 
-/** What is noted to come back to, only what the step after it changes; `writes` is the place of the block whose recipe that step writes. */
-type Before = Partial<SharedMap> & { readonly draft?: Draft | null; readonly writes?: number };
+/** What is noted to come back to, only what the step after it changes; `writes` is the place of the block whose recipe that step writes, `turn` the one of {@link MapState.makeRandom}. */
+type Before = Partial<SharedMap> & { readonly random?: RandomSettings; readonly draft?: Draft | null; readonly writes?: number; readonly turn?: symbol };
 
 /** How far somebody sees, and how far they remember well and at all, in cells. */
 const SIGHT = { now: 3, faded: 3.5, old: 4.5 };
@@ -68,6 +69,9 @@ export class MapState {
 
   private readonly before = signal<readonly Before[]>([]);
   readonly canUndo = computed(() => this.before().length > 0);
+
+  /** What the last random map was made with, and the next one is but for its seed; no link carries it. */
+  readonly random = signal(FIRST_RANDOM);
 
   readonly style = computed<TileStyle>(() => styleOf(this.styleId(), this.scale()));
 
@@ -181,12 +185,34 @@ export class MapState {
   }
 
   /** Puts `map` in the place of the one there is, with a block for each look it uses, as {@link placedOn} finds them. False, with nothing changed, where those would be too many. */
-  show({ cols, rows, cells, looks, scale = 'region', walked = [0] }: NewMap): boolean {
-    const placed = placedOn(this.blocks(), { cells, looks });
+  show(map: NewMap): boolean {
+    const placed = this.placed(map);
     if (!placed) return false;
-    this.note({ ...this.size(), cells: this.cells(), blocks: this.blocks(), scale: this.scale(), walked: this.walked() });
-    this.put({ cols, rows, ...placed, scale, walked });
+    this.noteMap();
+    this.put(placed);
     return true;
+  }
+
+  /** Shows the random map of the settings there are, with `changed` among them. What is changed on end in one `turn` is one step to undo. */
+  makeRandom(changed: Partial<RandomSettings>, turn = Symbol()): void {
+    const random = { ...this.random(), ...changed };
+    if (this.before().at(-1)?.turn !== turn) this.noteMap(turn);
+    // It names nothing but kinds, whose blocks are always there.
+    this.put({ ...this.placed(randomMapOf(random))!, random });
+  }
+
+  /** Shows a random map with another seed. */
+  another(): void {
+    this.makeRandom({ seed: freshSeed() });
+  }
+
+  private placed({ cols, rows, cells, looks, scale = 'region', walked = [0] }: NewMap): Before | null {
+    const placed = placedOn(this.blocks(), { cells, looks });
+    return placed && { cols, rows, ...placed, scale, walked };
+  }
+
+  private noteMap(turn?: symbol): void {
+    this.note({ ...this.size(), cells: this.cells(), blocks: this.blocks(), scale: this.scale(), walked: this.walked(), random: this.random(), turn });
   }
 
   /** Paints `painted` with the chosen block, and says whether that changed anything. Where it `begins` a stroke, what was there is noted for {@link undo}. */
@@ -237,13 +263,14 @@ export class MapState {
     this.before.update(all => [...all.slice(1 - MOST_UNDO), before]);
   }
 
-  private put({ cols, rows, cells, blocks, draft, scale, walked, style, gridLines, fog }: Before): void {
+  private put({ cols, rows, cells, blocks, draft, scale, walked, random, style, gridLines, fog }: Before): void {
     if (cols !== undefined && rows !== undefined) this.size.set({ cols, rows });
     if (cells !== undefined) this.cells.set(cells);
     if (blocks !== undefined) this.blocks.set(blocks);
     if (draft !== undefined) this.draft.set(draft);
     if (scale !== undefined) this.scale.set(scale);
     if (walked !== undefined) this.walked.set(walked);
+    if (random !== undefined) this.random.set(random);
     if (style !== undefined) this.styleId.set(style);
     if (gridLines !== undefined) this.gridLines.set(gridLines);
     if (fog !== undefined) this.fog.set(fog);

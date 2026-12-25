@@ -52,6 +52,51 @@ describe('MapState', () => {
     expect(one.shared()).toEqual(before);
   });
 
+  describe('with a random map', () => {
+    it('makes another each time with the settings there are, and brings the one before back with its settings', () => {
+      const one = state();
+      const start = one.shared();
+      one.makeRandom({ land: 'inland', seed: 'a' });
+      const [first, settings] = [one.shared(), one.random()];
+      one.another();
+      expect(one.random()).toEqual({ ...settings, seed: one.random().seed });
+      expect(one.cells()).not.toEqual(first.cells);
+      one.undo();
+      expect([one.shared(), one.random()]).toEqual([first, settings]);
+      one.undo();
+      expect([one.shared(), one.canUndo()]).toEqual([start, false]);
+    });
+
+    it('takes a change that goes on back at once', () => {
+      const one = state();
+      const [start, settings] = [one.shared(), one.random()];
+      const turn = Symbol();
+      for (const moisture of [0.1, 0.2, 0.3]) one.makeRandom({ moisture }, turn);
+      one.undo();
+      expect([one.shared(), one.random(), one.canUndo()]).toEqual([start, settings, false]);
+    });
+
+    it('draws it with the blocks of its kinds as they are set, and adds none, however many there are', () => {
+      const one = state();
+      one.set('density', 'dense');
+      while (!one.isFull()) one.copy();
+      const blocks = one.blocks();
+      one.scale.set('village');
+      one.another();
+      expect(one.blocks()).toEqual(blocks);
+      expect(one.cells()).toContain(placeOf('forest'));
+      expect(Math.max(...one.cells())).toBeLessThan(BUILTIN_TILE_IDS.length);
+      expect(one.scale()).toBe('region');
+    });
+
+    it('leaves its settings out of a link', () => {
+      const one = state();
+      const keys = Object.keys(one.shared());
+      one.another();
+      expect(Object.keys(one.shared())).toEqual(keys);
+    });
+  });
+
   it('brings back all that opening a link changed', () => {
     const one = state();
     one.copy();
@@ -248,7 +293,7 @@ describe('MapState', () => {
 
       it('keeps the text while other maps are loaded, and when they are undone', () => {
         const one = halfWritten();
-        one.show(START_MAPS.random());
+        one.another();
         expect(one.recipeText()).toBe(HALF);
         one.show(START_MAPS.village());
         expect(one.recipeText()).toBe(HALF);

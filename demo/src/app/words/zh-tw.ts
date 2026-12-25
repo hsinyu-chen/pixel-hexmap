@@ -16,7 +16,8 @@ export const ZH_TW: Words = {
   clickTo: '點地圖時',
   tools: { explore: '走過去', paint: '畫上去' },
   startWith: '換一張地圖',
-  startMaps: { island: '島', village: '村莊', random: '隨機' },
+  startMaps: { island: '島', village: '村莊' },
+  random: '隨機',
   undo: '復原',
   zoomOut: '縮小',
   zoomIn: '放大',
@@ -27,8 +28,8 @@ export const ZH_TW: Words = {
   unseen: '還沒看過',
   notPainted: '這個瀏覽器畫不出地圖。',
 
-  sidebar: '圖塊與風格',
-  tabs: { paint: '畫地圖', style: '風格', recipe: '配方' },
+  sidebar: '圖塊、地圖與風格',
+  tabs: { paint: '畫地圖', map: '新地圖', style: '風格', recipe: '配方' },
 
   kinds: {
     grass: '草地', farmland: '耕地', garden: '菜園', forest: '森林', hills: '丘陵', mountain: '山', road: '路', track: '土路', square: '廣場',
@@ -61,6 +62,26 @@ export const ZH_TW: Words = {
     markings: { none: '不畫', drawn: '畫' },
   },
   asTheMap: '跟地圖一樣',
+
+  randomMap: '隨機地圖',
+  another: '換一張',
+  seed: '種子',
+  randomHelp: '每改一項就換一張新的地圖，按「復原」回到上一張。種子和設定都一樣，做出來的地圖就一樣。',
+  land: '陸地',
+  lands: { island: '島', archipelago: '群島', continent: '大陸', inland: '內陸' },
+  climate: '氣候',
+  climates: { temperate: '溫帶', arctic: '極地', desert: '沙漠', tropical: '熱帶', swampy: '沼澤', alpine: '高山', own: '自訂' },
+  sliders: {
+    temperature: { name: '冷熱', low: '冷', high: '熱' },
+    moisture: { name: '乾濕', low: '乾', high: '濕' },
+    mountains: { name: '山', low: '沒有', high: '很多' },
+    towns: { name: '城鎮', low: '沒有', high: '很多' },
+  },
+  inCode: '這些設定寫成程式',
+  codeLacks: '不含你改過的圖塊與風格。',
+  copyCode: '複製程式碼',
+  codeCopied: '已複製程式碼。',
+  codeNotCopied: '這個瀏覽器沒有複製成功，請自己選取再複製。',
 
   mapStyle: '地圖的風格',
   styles: {

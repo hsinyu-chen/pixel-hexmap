@@ -41,8 +41,8 @@ describe('App', () => {
   const status = () => host.querySelector('[role=status]')!.textContent;
 
   it.each([
-    ['English', 'Paint'], ['English', 'Style'], ['English', 'Recipe'],
-    ['中文', '畫地圖'], ['中文', '風格'], ['中文', '配方'],
+    ['English', 'Paint'], ['English', 'Map'], ['English', 'Style'], ['English', 'Recipe'],
+    ['中文', '畫地圖'], ['中文', '新地圖'], ['中文', '風格'], ['中文', '配方'],
   ])('has nothing axe finds in %s, with %s open', async (language, tab) => {
     if (language === '中文') await click('nav button', language);
     await click('.actions button');
@@ -108,7 +108,7 @@ describe('App', () => {
 
   it('opens on Paint, and moves between the tabs with the arrow keys', async () => {
     const selected = () => host.querySelector('[role=tab][aria-selected=true]')!.textContent;
-    expect(all('[role=tab]').map(({ textContent }) => textContent)).toEqual(['Paint', 'Style', 'Recipe']);
+    expect(all('[role=tab]').map(({ textContent }) => textContent)).toEqual(['Paint', 'Map', 'Style', 'Recipe']);
     expect(selected()).toBe('Paint');
     all('[role=tab]', 'Paint')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     await fixture.whenStable();
@@ -183,6 +183,120 @@ describe('App', () => {
     state.take(placeOf('grass'));
     await fixture.whenStable();
     expect(names().filter(name => name.startsWith('Garden'))).toEqual([]);
+  });
+
+  describe('with random maps', () => {
+    const slider = (label: string) => all<HTMLLabelElement>('app-slider label', label)[0].control as HTMLInputElement;
+    const slide = async (label: string, value: number, end = true) => {
+      slider(label).value = `${value}`;
+      slider(label).dispatchEvent(new Event('input'));
+      if (end) slider(label).dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    };
+    const checked = () => [...host.querySelectorAll<HTMLInputElement>('app-choice input:checked')].map(({ value }) => value);
+    const seed = () => host.querySelector<HTMLInputElement>('.make input')!;
+    const code = () => host.querySelector('pre')!.textContent;
+
+    it.each(['Paint', 'Map', 'Style', 'Recipe'])('makes another with one press, with %s open', async tab => {
+      await click('[role=tab]', tab);
+      const before = state.cells();
+      await click('.bar button', 'Random');
+      const first = state.cells();
+      await click('.bar button', 'Random');
+      expect([before, first]).not.toContainEqual(state.cells());
+      await click('.bar button', 'Undo');
+      expect(state.cells()).toBe(first);
+    });
+
+    it('sets the sliders to the climate, which is one\'s own once they are moved', async () => {
+      await click('[role=tab]', 'Map');
+      expect(checked()).toEqual(['island', 'temperate']);
+      await click('app-choice input[value=alpine]');
+      expect(['Warmth', 'Wetness', 'Mountains'].map(label => slider(label).valueAsNumber)).toEqual([0.35, 0.5, 0.85]);
+      expect(code()).toContain('...CLIMATES.alpine,');
+      await slide('Towns', 7);
+      expect([checked(), state.random().towns]).toEqual([['island', 'alpine'], 7]);
+      await slide('Wetness', 0.9);
+      expect(checked()).toEqual(['island', 'own']);
+      expect(state.random()).toMatchObject({ temperature: 0.35, moisture: 0.9, mountains: 0.85 });
+      await click('.bar button', 'Undo');
+      expect([checked(), slider('Wetness').valueAsNumber]).toEqual([['island', 'alpine'], 0.5]);
+    });
+
+    it('takes back what one drag did with the keys while the slider has the focus, and each drag for itself', async () => {
+      await click('[role=tab]', 'Map');
+      for (const value of [0.2, 0.3]) await slide('Warmth', value, false);
+      // Back where it began, which is no change.
+      await slide('Warmth', 0.55, false);
+      slider('Warmth').dispatchEvent(new Event('pointerdown'));
+      for (const value of [0.7, 0.8]) await slide('Warmth', value, false);
+      const undo = () => slider('Warmth').dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      undo();
+      expect(state.random()).toMatchObject({ climate: 'own', temperature: 0.55 });
+      undo();
+      expect([state.random().climate, state.canUndo()]).toEqual(['temperate', false]);
+    });
+
+    it('keeps what was painted after a drag that ended where it began', async () => {
+      await click('[role=tab]', 'Map');
+      slider('Warmth').dispatchEvent(new Event('pointerdown'));
+      for (const value of [0.7, 0.55]) await slide('Warmth', value, false);
+      state.take(placeOf('void'));
+      state.paint([0, 1, 2], true);
+      const painted = state.cells();
+      await slide('Warmth', 0.6);
+      expect(state.cells()).not.toEqual(painted);
+      await click('.bar button', 'Undo');
+      expect(state.cells()).toBe(painted);
+      expect(slider('Warmth').valueAsNumber).toBe(0.55);
+    });
+
+    it('keeps the map before a drag that goes on after it was undone', async () => {
+      await click('[role=tab]', 'Map');
+      const before = state.cells();
+      slider('Warmth').dispatchEvent(new Event('pointerdown'));
+      await slide('Warmth', 0.7, false);
+      state.undo();
+      await slide('Warmth', 0.8);
+      expect(state.cells()).not.toEqual(before);
+      state.undo();
+      expect([state.cells(), state.canUndo()]).toEqual([before, false]);
+    });
+
+    it('makes the map of a seed that is typed, again with Enter, and another one without any', async () => {
+      await click('[role=tab]', 'Map');
+      const type = async (text: string, event: Event) => {
+        seed().value = text;
+        seed().dispatchEvent(event);
+        await fixture.whenStable();
+      };
+      const enter = (init?: KeyboardEventInit) => new KeyboardEvent('keydown', { key: 'Enter', ...init });
+      await type(' treasure ', new Event('change'));
+      const made = state.cells();
+      expect([seed().value, state.random().seed]).toEqual(['treasure', 'treasure']);
+      expect(code()).toContain("seed: 'treasure',");
+      await click('.bar button', 'Island');
+      await type('treasure', new Event('change'));
+      expect(state.cells()).not.toEqual(made);
+      for (const composing of [{ isComposing: true }, { keyCode: 229 }]) await type('treasure', enter(composing));
+      expect(state.cells()).not.toEqual(made);
+      await type('treasure', enter());
+      expect(state.cells()).toEqual(made);
+      await type(' ', new Event('change'));
+      expect(seed().value).toMatch(/^\w{4}$/);
+      expect(state.random().seed).toBe(seed().value);
+    });
+
+    it('copies the code, and says so', async () => {
+      await click('[role=tab]', 'Map');
+      const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      await click('header button', 'Copy code');
+      expect(write).toHaveBeenCalledWith(code());
+      expect(status()).toBe('The code is copied.');
+      write.mockRejectedValue(new Error('denied'));
+      await click('header button', 'Copy code');
+      expect(status()).toContain('did not copy');
+    });
   });
 
   it('says that there is no room for more blocks', async () => {

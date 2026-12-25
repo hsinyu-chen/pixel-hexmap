@@ -3,6 +3,7 @@ import { BlockPicker } from './block-picker/block-picker';
 import { MOST_ADDED } from './blocks';
 import { Choice } from './choice/choice';
 import { LANGUAGES, Language, type LanguageId } from './language';
+import { MapMaker } from './map-maker/map-maker';
 import { MapStage } from './map-stage/map-stage';
 import { MapState, type Tool } from './map-state';
 import { RecipeEditor } from './recipe-editor/recipe-editor';
@@ -10,7 +11,7 @@ import { packed, unpacked } from './share';
 import { START_MAPS, type StartMapId } from './start-maps';
 import { StylePicker } from './style-picker/style-picker';
 
-const TABS = ['paint', 'style', 'recipe'] as const;
+const TABS = ['paint', 'map', 'style', 'recipe'] as const;
 type Tab = typeof TABS[number];
 
 const TOOLS: readonly Tool[] = ['explore', 'paint'];
@@ -20,7 +21,7 @@ const TOLD_MS = 6000;
 
 @Component({
   selector: 'app-root',
-  imports: [BlockPicker, Choice, MapStage, RecipeEditor, StylePicker],
+  imports: [BlockPicker, Choice, MapMaker, MapStage, RecipeEditor, StylePicker],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '(window:hashchange)': 'openLink()', '(window:keydown.control.z)': 'undo($event)', '(window:keydown.meta.z)': 'undo($event)' },
@@ -60,7 +61,7 @@ export class App {
 
   protected undo(event: Event): void {
     // A field has an undo of its own.
-    if (event.target instanceof Element && event.target.matches('textarea, input:not([type=radio], [type=checkbox])')) return;
+    if (event.target instanceof Element && event.target.matches('textarea, input:not([type=radio], [type=checkbox], [type=range])')) return;
     event.preventDefault();
     this.stage().release();
     this.state.undo();
