@@ -6,4 +6,5 @@ export { paintMap, paintSample } from './tile-paint.js';
 export { paramsOf, usefulParams } from './tile-params.js';
 export { colorOf, lightness, mixed, rgbOf, type Pixels, type Rgb } from './tile-pixels.js';
 export { hexScene, pictureSize, pixelsPerCell, recipeOf, type PixelBox, type TileScene } from './tile-scene.js';
-export { SHADOW, drawSprite, type Sprite } from './tile-sprite.js';
+export { drawSprite, type Sprite } from './tile-sprite.js';
+export { SHADOW } from './tile-summits.js';

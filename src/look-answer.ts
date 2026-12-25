@@ -1,7 +1,8 @@
 import { AMOUNT_WORDS, HEIGHT_WORDS, MOST_SHAPES, NO_PATTERN, type LookWay } from './look-prompts.js';
 import { colorOf, lightness, mixed, rgbOf, type Rgb } from './tile-pixels.js';
 import { BOX_SHAPES, TILE_SIDE, readTileRecipe, type TileLayer, type TileProp, type WrittenRecipe } from './tile-recipe.js';
-import { SHADOW, drawSprite } from './tile-sprite.js';
+import { drawSprite } from './tile-sprite.js';
+import { SHADOW } from './tile-summits.js';
 import { isRecord } from './tile-values.js';
 
 type Raw = Readonly<Record<string, unknown>>;

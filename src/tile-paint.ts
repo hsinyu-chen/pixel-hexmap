@@ -8,8 +8,7 @@ import { TILE_SIDE, type TileRecipe } from './tile-recipe.js';
 import { boxOf, type Grown } from './tile-relief.js';
 import { RISES } from './tile-rises.js';
 import { wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
-import { SHADOW as FOOT_SHADOW } from './tile-sprite.js';
-import { summitsOf, type Rise } from './tile-summits.js';
+import { summitsOf, type Pen, type Summit } from './tile-summits.js';
 import { clamp } from './tile-values.js';
 import { cornerOf, type WallPiece } from './tile-wall.js';
 import { WATER_FRAMES, swayed } from './tile-water.js';
@@ -41,7 +40,6 @@ const FADE_FREQUENCY = 2.5;
 
 /** How far the ground of a terrain with growing props darkens a cell further inside, from what depth on, and at most. */
 const DEEPENING = { from: 0.5, perCell: 0.22, most: 0.55 };
-const FOOT_SHADOW_SHARE = 0.3;
 
 /** What {@link Painter.standers} has beside the lands: nothing standing there, and a wall, which no land of props has. */
 const NOBODY = -1;
@@ -282,26 +280,23 @@ class Painter {
         continue;
       }
       const { keepsToLand } = RISES[part.shape.kind];
-      for (const summit of summitsOf(part.shape, prop, scale, form)) this.rise(part.drawn(summit, 1 / this.scale), x * side + summit.x / this.scale, foot * side + summit.foot / this.scale, of, keepsToLand);
+      for (const summit of summitsOf(part.shape, prop, scale, form)) part.draw(summit, 1 / this.scale, this.penFor(summit, grown, of, keepsToLand));
     }
   }
 
-  /** Draws `rise` of the land `of` with the middle of its foot at `x`, `foot`, on the pixels of the cells ever seen; one that keeps to its land neither on other ground nor over what stands on that. */
-  private rise(rise: Rise, x: number, foot: number, of: number, keepsToLand: boolean): void {
-    const middle = Math.round(x) - this.box.left;
-    const top = Math.round(foot) - rise.rows + 1 - this.box.top;
-    for (let row = Math.max(0, -top); row < Math.min(rise.rows, this.height - top); row++) {
-      for (let i = Math.max(-middle, -rise.west[row]); i <= Math.min(this.width - 1 - middle, rise.east[row]); i++) {
-        const at = (top + row) * this.width + middle + i;
-        if (this.isDark(at) || (keepsToLand && !this.isOnly(at, of))) continue;
-        this.standers[at] = of;
-        const isShadow = row === rise.rows - 1;
-        const color = isShadow ? FOOT_SHADOW : rise.colorAt(i, row);
-        const share = isShadow ? FOOT_SHADOW_SHARE : rise.shareAt(i, row);
-        if (share < 1) this.blend(at, color, share);
-        else this.set(at, color);
-      }
-    }
+  /** What draws `summit` of a grown prop of the land `of`, on the pixels of the cells ever seen; of one that keeps to its land neither on other ground nor over what stands on that. */
+  private penFor(summit: Summit, { x, foot }: Grown, of: number, keepsToLand: boolean): Pen {
+    const { scene: { side }, scale, box, width, height } = this;
+    const middle = Math.round(x * side + summit.x / scale) - box.left;
+    const ground = Math.round(foot * side + summit.foot / scale) - box.top;
+    const put: Pen['put'] = (i, up, color, share) => {
+      const at = (ground - up) * width + middle + i;
+      if (this.isDark(at) || (keepsToLand && !this.isOnly(at, of))) return;
+      this.standers[at] = of;
+      if (share < 1) this.blend(at, color, share);
+      else this.set(at, color);
+    };
+    return { west: -middle, east: width - 1 - middle, low: ground - height + 1, high: ground, put };
   }
 
   /** Whether a pixel shows the land `of` and nothing that stands on another. */

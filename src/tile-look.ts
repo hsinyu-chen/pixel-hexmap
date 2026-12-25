@@ -3,9 +3,9 @@ import { PATTERN_COVERS } from './tile-patterns.js';
 import { TALLEST } from './tile-peak.js';
 import { emptyPixels, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type BoxShape, type RiseShape, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
-import { RISES, isRise, type RiseRule } from './tile-rises.js';
+import { RISES, isRise } from './tile-rises.js';
 import { drawEnlarged, drawSized, type PropSprite, type Sprite } from './tile-sprite.js';
-import type { Rise, Summit } from './tile-summits.js';
+import type { RiseRule } from './tile-summits.js';
 
 /** A recipe made ready to draw at one number of pixels a cell. */
 export interface TileLook {
@@ -94,7 +94,7 @@ export interface GrowingProp {
 }
 
 export type GrowingPart =
-  | { readonly shape: RiseShape; readonly drawn: (summit: Summit, scale: number) => Rise }
+  | { readonly shape: RiseShape; readonly draw: ReturnType<RiseRule['drawer']> }
   /** The shapes between two that rise, `scale` times as large as in the recipe. */
   | { readonly drawnAt: (scale: number) => Sprite };
 
@@ -244,7 +244,7 @@ function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; r
   for (const shape of shapes) {
     if (isRise(shape)) {
       close();
-      parts.push({ shape, drawn: RISES[shape.kind].drawer(shape, ground, ink) });
+      parts.push({ shape, draw: RISES[shape.kind].drawer(shape, ground, ink) });
     } else if (shape.kind !== 'pixels') boxes.push(shape);
   }
   close();

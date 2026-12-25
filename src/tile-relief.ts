@@ -3,10 +3,10 @@ import { UNSEEN } from './hex-map.js';
 import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { TILE_SIDE } from './tile-recipe.js';
-import { RISES, type RiseRule } from './tile-rises.js';
+import { RISES } from './tile-rises.js';
 import type { TileScene } from './tile-scene.js';
-import { enlargedRoom } from './tile-sprite.js';
-import { FORM_KINDS, summitsOf, type DrawnRoom, type Form } from './tile-summits.js';
+import { RIM } from './tile-sprite.js';
+import { FORM_KINDS, summitsOf, type Form, type RiseRule } from './tile-summits.js';
 import { clamp } from './tile-values.js';
 
 /** How deep inside its land counts as deepest, in cells, and how far around a cell the deepest one is looked for. */
@@ -64,17 +64,18 @@ export interface Reach {
 export function boxOf({ prop, x, foot, height, form }: Grown, side: number): CellBox {
   const scale = height / prop.height;
   const box = { left: x, right: x, top: foot, bottom: foot };
-  const cover = (middle: number, half: number, { aside, above, below }: DrawnRoom) => {
+  const cover = (middle: number, half: number, aside: number, above: number, below: number) => {
     box.left = Math.min(box.left, x + (middle - half) / TILE_SIDE - aside / side);
     box.right = Math.max(box.right, x + (middle + half) / TILE_SIDE + aside / side);
     box.top = Math.min(box.top, foot - height / TILE_SIDE - above / side);
     box.bottom = Math.max(box.bottom, foot + below / side);
   };
+  // Its height and the middle of its foot are rounded to whole pixels, and that of a sprite's canvas up to a whole one more.
   for (const part of prop.parts) {
-    if ('drawnAt' in part) cover(0, prop.width * scale / 2, enlargedRoom(prop));
+    if ('drawnAt' in part) cover(0, prop.width * scale / 2, RIM + prop.width / prop.height / 2 + 1, RIM + 1.5, RIM + 0.5);
     else {
-      const { halfSpan, room } = RISES[part.shape.kind];
-      for (const summit of summitsOf(part.shape, prop, scale, form)) cover(summit.x, halfSpan(summit), room);
+      const { halfSpan, aside } = RISES[part.shape.kind];
+      for (const summit of summitsOf(part.shape, prop, scale, form)) cover(summit.x, halfSpan(summit), aside, 1.5, 1.5);
     }
   }
   return box;

@@ -1,13 +1,12 @@
 import { emptyPixels, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type BoxShape, type BoxShapeKind, type PixelShape, type RiseShape, type TilePicture } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
-import { summitsOf, type DrawnRoom, type Form, type Rise } from './tile-summits.js';
+import { SHADOW, summitsOf, type Form, type Pen, type Summit } from './tile-summits.js';
 
 /** Room around a prop's canvas for its outline, its glow and its shadow. */
 export const RIM = 2;
 const LIT: Rgb = [255, 250, 225];
 const SHADED: Rgb = [10, 8, 30];
-export const SHADOW: Rgb = [10, 16, 10];
 const OUTLINE_KEPT = 0.38;
 const SHADOW_ALPHA = 56;
 /** The light around a glowing shape one and two pixels off it. */
@@ -60,8 +59,8 @@ export function drawSized(prop: TilePicture, ground: Rgb, side: number, ink: Ink
   for (const shape of prop.shapes) {
     if (shape.kind === 'pixels') canvas.pixels(shape, scale);
     else if (isRise(shape)) {
-      const drawn = RISES[shape.kind].drawer(shape, ground, ink);
-      for (const summit of summitsOf(scaledShape(shape, scale), { width, height }, 1, PLAIN)) canvas.rise(drawn(summit, 1), width / 2 + summit.x, height + summit.foot);
+      const draw = RISES[shape.kind].drawer(shape, ground, ink);
+      for (const summit of summitsOf(scaledShape(shape, scale), canvas, 1, PLAIN)) draw(summit, 1, canvas.penFor(summit));
     } else canvas.box(shape, scale);
   }
   const fit = side / TILE_SIDE;
@@ -84,16 +83,11 @@ function scaledShape<S extends BoxShape | RiseShape>(shape: S, scale: number): S
   return { ...shape, x: scaled(shape.x), y: scaled(shape.y), ...(shape.kind === 'line' ? { w, h } : { w: Math.max(1, w), h: Math.max(1, h) }) };
 }
 
-/** How far past `scale` times the canvas {@link drawEnlarged} draws once its height is rounded, up to a whole pixel more, and put on whole pixels. */
-export function enlargedRoom({ width, height }: { readonly width: number; readonly height: number }): DrawnRoom {
-  return { aside: RIM + width / height / 2 + 1, above: RIM + 1.5, below: RIM + 0.5 };
-}
-
 class PropCanvas {
   private readonly out: Pixels;
   private readonly edges = new Map<number, Edge>();
 
-  constructor(private readonly width: number, private readonly height: number, private readonly ink: Ink) {
+  constructor(readonly width: number, readonly height: number, private readonly ink: Ink) {
     this.out = emptyPixels(width + 2 * RIM, height + 2 * RIM);
   }
 
@@ -103,15 +97,11 @@ class PropCanvas {
     else this.fill(scaled, INSIDE[shape.kind]);
   }
 
-  /** Draws `rise` but for its shadow with the middle of its foot at `x`, `foot`, over the canvas's edge where its outline needs the room. */
-  rise(rise: Rise, x: number, foot: number): void {
-    const [middle, top] = [Math.floor(x), Math.round(foot) - rise.rows + 1];
-    for (let row = 0; row < rise.rows - 1; row++) {
-      for (let i = -rise.west[row]; i <= rise.east[row]; i++) {
-        const share = rise.shareAt(i, row);
-        this.put(middle + i, top + row, rise.colorAt(i, row), share < 1 ? 'faded' : 'own', { room: 1, share });
-      }
-    }
+  /** What draws `summit` but for its shadow, over the canvas's edge where its outline needs the room. */
+  penFor(summit: Summit): Pen {
+    const [middle, foot] = [Math.floor(this.width / 2 + summit.x), Math.round(this.height + summit.foot)];
+    const put: Pen['put'] = (i, up, color, share) => this.put(middle + i, foot - up, color, share < 1 ? 'faded' : 'own', { room: 1, share });
+    return { west: -Infinity, east: Infinity, low: 1, high: Infinity, put };
   }
 
   private fill({ x, y, w, h, color, glow }: BoxShape, inside: (u: number, v: number) => boolean): void {

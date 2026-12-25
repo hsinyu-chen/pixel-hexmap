@@ -8,7 +8,8 @@ import { rgbOf, type Pixels } from './tile-pixels.js';
 import { TILE_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
 import { RISES } from './tile-rises.js';
 import { hexScene, wholeBox, type TileScene } from './tile-scene.js';
-import { SHADOW, drawSprite, type Sprite } from './tile-sprite.js';
+import { drawSprite, type Sprite } from './tile-sprite.js';
+import { SHADOW } from './tile-summits.js';
 import { letterMap } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, firstDifference, wholePicture } from './testing/picture-compare.js';
 
