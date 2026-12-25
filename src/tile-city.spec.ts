@@ -5,6 +5,7 @@ import { letterMap, type At } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, firstDifference, pixelWords, wholePicture } from './testing/picture-compare.js';
 import { LanePlan, planOf, type LaneRule } from './tile-lanes.js';
 import { Land } from './tile-land.js';
+import { hash } from './tile-noise.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { usefulParams } from './tile-params.js';
 import { rgbOf } from './tile-pixels.js';
@@ -298,6 +299,56 @@ describe('City', () => {
     expect(usefulParams({ ...CITY_LOOKS[form], layout: 'each' })).toEqual(['size', 'layout', 'tone', 'edge', 'above']);
     const { ground, height, liquid } = CITY_LOOKS[form];
     expect(firstDifference(paintSample(CITY_LOOKS[form]), paintSample({ ground, height, liquid, props: [] }))).not.toBeNull();
+  });
+});
+
+describe('City.takeOver', () => {
+  /** The houses of every cell; which one is asked for first makes no difference. */
+  function housesIn({ city, scene: { terrain } }: Land, isLastFirst = false): string[] {
+    const cells = Array.from(terrain, (_, cell) => cell);
+    if (isLastFirst) for (const cell of [...cells].reverse()) city!.housesOf(cell);
+    return cells.map(cell => city!.housesOf(cell).map(({ of, plot, prop }) => JSON.stringify([of, plot, prop?.x, prop?.foot])).join());
+  }
+  const changed = (rows: readonly string[], [col, row]: At, to: string) => rows.map((line, r) => (r === row ? line.slice(0, col) + to + line.slice(col + 1) : line));
+
+  function expectSameHouses(before: () => Land, next: () => Land): void {
+    const [was, now] = [before(), next()];
+    housesIn(was);
+    changedBetween(was, now);
+    expect(housesIn(now)).toEqual(housesIn(next(), true));
+  }
+
+  const modern = { g: 'grass', c: 'city', k: 'structure', w: 'wall', d: 'gate', s: 'river', t: 'town' } as const;
+  it.each([
+    ['whose ground goes on under all of a town', ['cttttttttttt', ...Array.from({ length: 8 }, () => 'tttttttttttt')], [9, 7], 'g'],
+    ['whose ground reaches past gates', ['dddcddcccddccc', 'dddcddcccdddww', 'cdddddccdddddc', 'cdddddwcwwcdcd', 'cdddddddwwddcc'], [9, 2], 'w'],
+    ['whose streets run on past what changed', ['ssccccccckssc', 'sscccsccckkkc', 'ccssssssskkkk', 'ccsssscsskkkk', 'ccssskcccckkk', 'cckscccccsskk', 'sskcckksssskk', 'sckckkscccckk'], [3, 4], 'k'],
+  ] as const)('finds the houses of a city %s', (_case, rows, at, to) => {
+    const land = (lines: readonly string[]) => new Land(hexScene({ ...letterMap(lines, modern), set: 'modern' }));
+    expectSameHouses(() => land(rows), () => land(changed(rows, at, to)));
+  });
+
+  it.each(FORMS)('finds the houses behind something high that moves for a marker, and back: %s', form => {
+    const mast: TileRecipe = { height: 5, liquid: false, ground: paved('#777066'), layout: 'each', props: [{ name: 'mast', amount: 1, grows: false, width: 8, height: 66, shapes: [{ kind: 'rect', x: 0, y: 0, w: 8, h: 66, color: '#555555', glow: false }] }] };
+    const rows = Array.from({ length: 9 }, (_, r) => (r === 5 ? 'ccccmcccc' : 'ccccccccc'));
+    const [bare, marked] = [[], [[4, 5]] as const].map(cells => () => new Land(hexScene(letterMap(rows, { c: CITY_LOOKS[form], m: mast }, cells))));
+    expectSameHouses(bare, marked);
+    expectSameHouses(marked, bare);
+  });
+
+  it.each(FORMS)('finds the houses after one change upon another: %s', form => {
+    let rows: readonly string[] = ALL;
+    let before = landOf(rows, form);
+    housesIn(before);
+    for (let step = 0; step < 12; step++) {
+      const by = (of: number, count: number) => Math.floor(hash(step, of, 5) * count);
+      const at: At = [by(1, rows[0].length), by(2, rows.length)];
+      rows = changed(rows, at, 'cccccngkrwdsmt?'[by(4, 15)]);
+      const next = landOf(rows, form);
+      changedBetween(before, next);
+      expect(housesIn(next), `change ${step + 1} at ${at.join()}`).toEqual(housesIn(landOf(rows, form), true));
+      before = next;
+    }
   });
 });
 

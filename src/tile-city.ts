@@ -1,7 +1,7 @@
 import { TALLEST_BUILDING, type Building } from './building-forms.js';
 import { centreOfCell, sheetSpan, type SheetPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
-import { cellsIn, type Box, type Reach } from './tile-box.js';
+import { cellsIn, meet, widened, type Box, type Reach } from './tile-box.js';
 import { Depth } from './tile-depth.js';
 import type { Land, Standing } from './tile-land.js';
 import type { CityLook, LookProp } from './tile-look.js';
@@ -23,9 +23,12 @@ export interface House {
   readonly foot: number;
 }
 
-/** What a pixel of the map is to the buildings, other than the index of the city whose ground it shows: ground a roof can hide, and what none does. */
+/** What a pixel of the map is to the buildings, other than the index of the city whose ground it shows: ground a roof can hide, and what none does; that and all below it, too. */
 const OTHER = -1;
 const KEPT = -2;
+/** A pixel that was `ground` until something stood on it, which none hides, and the other way round. */
+const covered = (ground: number) => (ground > KEPT ? KEPT - 2 - ground : ground);
+const uncovered = (ground: number) => (ground < KEPT ? KEPT - 2 - ground : ground);
 
 /** The least ground a building takes, in pixels. */
 const LEAST = { width: 4, deep: 4 } as const;
@@ -66,6 +69,12 @@ interface Plot {
   readonly free: Uint8Array;
 }
 
+/** What is built on a quarter, and the squares it lies in, in cells. */
+interface Quarter {
+  readonly houses: readonly House[];
+  readonly box: Box;
+}
+
 /** Where the houses of the cities of a map stand. A quarter between the lanes is built on by itself, from north to south, and what is not in one of its houses does not change it. */
 export class City {
   /** How far the houses are drawn past the reach of the cell they are asked for by, and over how many cells that keep theirs a difference can reach. */
@@ -77,8 +86,10 @@ export class City {
   private readonly canvas = new PieceCanvas(0, WIDEST, TALLEST_BUILDING + 2);
   /** By a piece of the map, {@link TILE_SIDE} pixels a side: what each of its pixels is to the houses. */
   private readonly grounds: (Int16Array | undefined)[] = [];
+  /** Those of an older map with the same terrains there, under what stood on them. */
+  private readonly olderGrounds: (Int16Array | undefined)[] = [];
   /** The quarters built on, and by a cell the houses with their foot in the square of its column and row. */
-  private readonly built = new Set<string>();
+  private readonly built = new Map<string, Quarter>();
   private readonly spread: (House[] | undefined)[] = [];
   private readonly standing: (readonly House[])[] = [];
 
@@ -98,6 +109,37 @@ export class City {
     const widest = Math.max(...looks.map(city => city.widest), ...props.map(prop => prop.width * TILE_SIDE));
     this.reach = { side: (widest / 2 + 2) / TILE_SIDE, up: (TALLEST_BUILDING + 2) / TILE_SIDE, down: 3 / TILE_SIDE };
     this.influence = Math.ceil(Math.max(TALLEST_BUILDING, ...looks.map(({ fringe }) => RAGGED.least + fringe)) / TILE_SIDE + GROUND_REACH);
+  }
+
+  /** Takes over what `before` has found where it would find the same: it is the one of a map that shows other terrains only in the box `ground`, and other things, but for houses, only in `changed` around that. */
+  takeOver(before: City, ground: Box, changed: Box): void {
+    const { cols } = this.land.scene;
+    /** By square, as {@link grounds} are: 1 where the houses may be others. */
+    const isOpen = new Uint8Array((cols + 1) * (this.land.scene.rows + 1));
+    const squareOf = (col: number, row: number): Box => ({ left: col, top: row, right: col + 1, bottom: row + 1 });
+    const evenly = (by: number): Reach => ({ side: by, up: by, down: by });
+    const open = (box: Box) => {
+      for (const at of cellsIn({ cols: cols + 1, rows: this.land.scene.rows + 1 }, { west: box.left, north: box.top, east: box.right, south: box.bottom })) isOpen[at] = 1;
+    };
+    // What a pixel shows is found by whole ones.
+    const [inGround, inChanged] = [ground, changed].map(box => widened(box, evenly(1 / TILE_SIDE)));
+    before.grounds.forEach((found, at) => {
+      const square = squareOf(at % (cols + 1), Math.floor(at / (cols + 1)));
+      if (!meet(square, inChanged)) this.grounds[at] = found;
+      else if (!meet(square, inGround)) this.olderGrounds[at] = found;
+    });
+    const near = widened(changed, evenly(this.influence));
+    open(near);
+    for (const [key, quarter] of before.built) {
+      if (meet(quarter.box, near)) open(quarter.box);
+      else this.settle(key, quarter);
+    }
+    before.standing.forEach((houses, cell) => {
+      const [col, row] = [cell % cols, Math.floor(cell / cols)];
+      // The house a cell has by itself goes by those of the cells around it.
+      const around = cellsIn({ cols: cols + 1, rows: this.land.scene.rows + 1 }, { west: col - 1, north: row - 1, east: col + 2, south: row + 2 });
+      if (around.every(at => isOpen[at] === 0)) this.standing[cell] = houses;
+    });
   }
 
   /** The houses that are drawn for `cell`, from north to south: those in the square of its column and row, and the one it has when its city has no other. */
@@ -134,6 +176,7 @@ export class City {
     // The picture is half a cell wider and higher than its columns and rows.
     for (const down of row === rows - 1 ? [row, row + 1] : [row]) {
       for (const along of col === cols - 1 ? [col, col + 1] : [col]) {
+        if (!this.isNearCity(along, down)) continue;
         for (const of of new Set(this.groundIn(along, down))) {
           const city = of >= 0 ? scene.looks[of].city : null;
           if (!city || city.isEach) continue;
@@ -142,6 +185,13 @@ export class City {
       }
     }
     return this.spread[cell] ?? [];
+  }
+
+  /** Whether a city is near enough to a square for its ground to reach in: that goes up to two cells far, past a strip. */
+  private isNearCity(col: number, row: number): boolean {
+    const { scene: { looks, terrain, ground }, scene } = this.land;
+    const isCity = (of: number) => of !== UNSEEN && looks[of].city !== null;
+    return cellsIn(scene, { west: col - 3, north: row - 3, east: col + 3, south: row + 3 }).some(at => isCity(terrain[at]) || isCity(ground[at]));
   }
 
   /** The house `cell` has though none was built there: in a city with one to a cell, or in the first cell of a city that has none around that. */
@@ -191,7 +241,6 @@ export class City {
   private build(of: number, city: CityLook, quarter: number): void {
     const key = `${of} ${quarter}`;
     if (this.built.has(key)) return;
-    this.built.add(key);
     const { cols, rows } = this.land.scene;
     const parts = city.plan.piecesOf(quarter).filter(({ col, row }) => col >= 0 && row >= 0 && col <= cols && row <= rows);
     if (parts.length === 0) return;
@@ -214,7 +263,17 @@ export class City {
       }
     }
     const plot = { left: west * TILE_SIDE, top: north * TILE_SIDE, width, height, free };
-    for (const house of city.isJoined ? this.joined(of, city, plot, lowest) : this.packed(of, city, plot)) {
+    this.settle(key, {
+      houses: city.isJoined ? this.joined(of, city, plot, lowest) : this.packed(of, city, plot),
+      box: { left: west, top: north, right: west + width / TILE_SIDE, bottom: north + height / TILE_SIDE },
+    });
+  }
+
+  /** Notes what is built on a quarter. */
+  private settle(key: string, quarter: Quarter): void {
+    this.built.set(key, quarter);
+    const { cols, rows } = this.land.scene;
+    for (const house of quarter.houses) {
       const { x, width: wide, foot } = house.plot;
       const cell = Math.min(rows - 1, Math.floor(foot / TILE_SIDE)) * cols + Math.min(cols - 1, Math.floor((x + (wide >> 1)) / TILE_SIDE));
       (this.spread[cell] ??= []).push(house);
@@ -304,13 +363,13 @@ export class City {
     let room = TALLEST_BUILDING;
     for (let i = x; i < x + width; i++) {
       for (let up = 1; up < room; up++) {
-        if (this.groundAt(i, foot - up) === KEPT || lanes?.isLane(i, foot - up)) room = up;
+        if (this.groundAt(i, foot - up) <= KEPT || lanes?.isLane(i, foot - up)) room = up;
       }
     }
     return room;
   }
 
-  /** What a pixel is to the houses: the index of a city, {@link OTHER} or {@link KEPT}. */
+  /** What a pixel is to the houses: the index of a city, {@link OTHER}, or {@link KEPT} and below. */
   private groundAt(x: number, y: number): number {
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) return KEPT;
     return this.groundIn(Math.floor(x / TILE_SIDE), Math.floor(y / TILE_SIDE))[(y % TILE_SIDE) * TILE_SIDE + x % TILE_SIDE];
@@ -318,24 +377,31 @@ export class City {
 
   /** {@link groundAt} of the pixels of the square in a column and a row, on the map or at its eastern or southern edge. */
   private groundIn(col: number, row: number): Int16Array {
-    return this.grounds[row * (this.land.scene.cols + 1) + col] ??= this.groundOf(col, row);
+    const at = row * (this.land.scene.cols + 1) + col;
+    return this.grounds[at] ??= this.withStanding(col, row, this.olderGrounds[at]?.map(uncovered) ?? this.groundOf(col, row));
   }
 
   private groundOf(col: number, row: number): Int16Array {
-    const { land, width, height } = this;
-    const { side, looks, terrain, marked } = land.scene;
+    const { land, land: { scene: { side, looks } }, width, height } = this;
+    const scale = side / TILE_SIDE;
+    return Int16Array.from({ length: TILE_SIDE * TILE_SIDE }, (_, i) => {
+      const [x, y] = [col * TILE_SIDE + i % TILE_SIDE, row * TILE_SIDE + Math.floor(i / TILE_SIDE)];
+      const of = x < width && y < height ? land.terrainAt(Math.floor((x + 0.5) * scale), Math.floor((y + 0.5) * scale)) : UNSEEN;
+      return of === UNSEEN || looks[of].band?.isStrip ? KEPT : looks[of].city ? of : OTHER;
+    });
+  }
+
+  /** Covers in `found`, the ground of a square, what the markers and the things that stand on the map take. */
+  private withStanding(col: number, row: number, found: Int16Array): Int16Array {
+    const { land } = this;
+    const { side, terrain, marked } = land.scene;
     const [left, top] = [col * TILE_SIDE, row * TILE_SIDE];
     const scale = side / TILE_SIDE;
-    const found = new Int16Array(TILE_SIDE * TILE_SIDE);
-    for (let i = 0; i < found.length; i++) {
-      const [x, y] = [left + i % TILE_SIDE, top + Math.floor(i / TILE_SIDE)];
-      const of = x < width && y < height ? land.terrainAt(Math.floor((x + 0.5) * scale), Math.floor((y + 0.5) * scale)) : UNSEEN;
-      found[i] = of === UNSEEN || looks[of].band?.isStrip ? KEPT : looks[of].city ? of : OTHER;
-    }
     const keep = (from: SheetPoint, wide: number, high: number, isSolid: (i: number, j: number) => boolean) => {
       for (let y = Math.max(top, from.y); y < Math.min(top + TILE_SIDE, from.y + high); y++) {
         for (let x = Math.max(left, from.x); x < Math.min(left + TILE_SIDE, from.x + wide); x++) {
-          if (isSolid(x - from.x, y - from.y)) found[(y - top) * TILE_SIDE + x - left] = KEPT;
+          const at = (y - top) * TILE_SIDE + x - left;
+          if (isSolid(x - from.x, y - from.y)) found[at] = covered(found[at]);
         }
       }
     };

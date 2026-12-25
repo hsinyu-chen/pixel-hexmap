@@ -12,6 +12,8 @@ export const WATER_CANVASES = WATER_FRAMES - 1;
 
 /** How long painted pieces wait for the next ones: after any change of a canvas the browser hands all of it to the screen anew. */
 const SHOW_MS = 100;
+/** How long the map stays as it is before its water is painted, which takes far longer than a change of a few cells. */
+const CALM_MS = 300;
 
 /** How many pixels the next piece of a picture has. */
 interface Pace {
@@ -40,6 +42,8 @@ export class HexCanvas {
   private unpainted: PixelBox | null = null;
   private readonly landPace: Pace = { pixels: FIRST_PIECE_PIXELS };
   private painting = new AbortController();
+  /** Shows the painted pieces of the land that wait. */
+  private showWaiting: () => void = () => undefined;
 
   /** The land and the box of the water while all of the picture is on the canvas. */
   private water: { readonly land: Land; readonly box: PixelBox } | null = null;
@@ -53,6 +57,8 @@ export class HexCanvas {
    * could not be painted, and the next one is then painted all of it.
    */
   async show(scene: TileScene): Promise<void> {
+    // Whoever changes the map faster than it is painted sees it change all the same.
+    this.showWaiting();
     this.painting.abort();
     this.painting = new AbortController();
     try {
@@ -64,7 +70,8 @@ export class HexCanvas {
   }
 
   /**
-   * Paints the later frames of the water, each on one of `canvases`, which get the size of the box `onWater` was told.
+   * Paints the later frames of the water, each on one of `canvases`, which get the size of the box `onWater` was told, once
+   * the map has stayed as it is for a moment.
    * Resolves to whether all of them are painted: not without water, before the picture is done, or once it is stopped.
    */
   async moveWater(canvases: readonly HTMLCanvasElement[]): Promise<boolean> {
@@ -77,6 +84,8 @@ export class HexCanvas {
       canvas.width = box.right - box.left;
       canvas.height = box.bottom - box.top;
     }
+    await new Promise(resolve => setTimeout(resolve, CALM_MS));
+    if (signal.aborted) return false;
     const paint = waterPainter(land);
     await this.paintPieces(box, { pixels: FIRST_PIECE_PIXELS }, signal, piece => {
       const frames = paint(piece);
@@ -117,6 +126,8 @@ export class HexCanvas {
     }, left => {
       this.unpainted = left;
       if (!left) this.setWater(land);
+    }, showWaiting => {
+      this.showWaiting = showWaiting;
     });
   }
 
@@ -138,7 +149,7 @@ export class HexCanvas {
 
   /**
    * Paints `box` by `paint`, which returns what shows the piece, or null for one with nothing to show. `shown` is told
-   * what is left each time pieces were shown, null at the end.
+   * what is left each time pieces were shown, null at the end, and `waits` what shows those painted since.
    */
   private async paintPieces(
     box: PixelBox,
@@ -146,9 +157,19 @@ export class HexCanvas {
     stop: AbortSignal,
     paint: (piece: PixelBox) => (() => void) | null,
     shown: (left: PixelBox | null) => void = () => undefined,
+    waits: (showWaiting: () => void) => void = () => undefined,
   ): Promise<void> {
     let waiting: (() => void)[] = [];
     let shownAt = performance.now();
+    let left: PixelBox | null = box;
+    const showWaiting = () => {
+      if (waiting.length === 0) return;
+      for (const show of waiting) show();
+      waiting = [];
+      shownAt = performance.now();
+      shown(left);
+    };
+    waits(showWaiting);
     for (const piece of piecesOf(box, () => pace.pixels)) {
       const start = performance.now();
       const show = paint(piece);
@@ -160,12 +181,8 @@ export class HexCanvas {
       }
       const rowDone = piece.right === box.right;
       const last = rowDone && piece.bottom === box.bottom;
-      if (last || end - shownAt >= SHOW_MS) {
-        for (const show of waiting) show();
-        waiting = [];
-        shownAt = end;
-        shown(last ? null : { ...box, top: rowDone ? piece.bottom : piece.top });
-      }
+      left = last ? null : { ...box, top: rowDone ? piece.bottom : piece.top };
+      if (last || end - shownAt >= SHOW_MS) showWaiting();
       await pageTurn();
       if (stop.aborted) return;
     }

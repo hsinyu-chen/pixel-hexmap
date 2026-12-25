@@ -539,6 +539,13 @@ describe('changedBox', () => {
     expect(differencesOutside(box, wholePicture(before), wholePicture(next)).outside).toEqual([]);
   });
 
+  it('stays around a cell that changes away from the roads of a map, and holds all of a road that turns', () => {
+    const land = (row: string) => new Land(lined(letterMap(['gggggggggggggggg', 'gggggggggggggggg', '================', 'gggggggggggggggg', 'gggggggggggggggg', 'gggggggggggggggg', row, 'gggggggggggggggg'], { g: 'grass', '=': 'road', d: 'desert' })));
+    const box = changedBetween(land('gggggggggggggggg'), land('gggggggdgggggggg'))!;
+    expect((box.right - box.left) / TILE_SIDE).toBeLessThan(7);
+    expect(box.top / TILE_SIDE).toBeGreaterThan(2);
+  });
+
   it('is nothing for a map that shows the same, a change in a cell never seen included', () => {
     const sight = new Map([...all].filter(([at]) => at < 5 * SIDE));
     const before = lined(letterMap(rows, tiles), sight);

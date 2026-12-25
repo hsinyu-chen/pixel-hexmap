@@ -68,9 +68,10 @@ describe('HexCanvas', () => {
 
   const show = (map: HexMap) => hex.show(hexScene(map));
 
-  /** Gives the page its turns, but no more than any picture here takes, until `reached`. */
+  /** Gives the page its turns, but for no longer than any picture here takes, until `reached`. */
   async function until(reached: () => boolean): Promise<void> {
-    for (let i = 0; i < 5000 && !reached(); i++) await pageTurn();
+    const start = Date.now();
+    while (!reached() && Date.now() - start < 5000) await pageTurn();
     expect(reached()).toBe(true);
   }
 
@@ -137,6 +138,25 @@ describe('HexCanvas', () => {
     const snow = seenAs(lakeIn('snow'), new Map([[0, SHADES.now], [1, SHADES.now], [(LAKE.row + 1) * SIZE, SHADES.now]]));
     await Promise.all([dropped, show(snow)]);
     expect(firstDifference(shown(puts), expected(snow))).toBeNull();
+  });
+
+  it('shows what is painted of a map when a newer one comes, however fast they come', async () => {
+    await show(lakeIn());
+    const first = puts.length;
+    // Too slow a clock for a tenth of a second to go by.
+    tickingClock(0.5);
+    const seen: number[] = [];
+    let last = Promise.resolve();
+    for (const lake of ['www', 'ww', 'w', '']) {
+      last = show(lakeIn('snow', lake));
+      const { asked } = turns;
+      await until(() => turns.asked > asked + 12);
+      seen.push(puts.length);
+    }
+    expect(seen[1]).toBeGreaterThan(first);
+    expect(seen[3]).toBeGreaterThan(seen[1]);
+    await last;
+    expect(firstDifference(shown(puts), expected(lakeIn('snow', '')))).toBeNull();
   });
 
   it.each([
@@ -254,6 +274,18 @@ describe('HexCanvas', () => {
       const canvases = waves();
       expect(await hex.moveWater(canvases)).toBe(true);
       expectFrames(canvases, next);
+    });
+
+    it('is not painted while the map goes on changing', async () => {
+      const canvases = waves();
+      const isPainted = () => canvases.every(wave => puts.some(put => put.canvas === wave));
+      for (const kind of ['grass', 'snow', 'grass'] as const) {
+        await show(lakeIn(kind));
+        void hex.moveWater(canvases);
+        await new Promise(resolve => setTimeout(resolve, 150));
+        expect(isPainted()).toBe(false);
+      }
+      await until(isPainted);
     });
 
     it('goes on through a map that shows the same', async () => {

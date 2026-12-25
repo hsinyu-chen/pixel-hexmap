@@ -27,11 +27,14 @@ export function* changedBox(before: Land, next: Land): Generator<void, PixelBox 
   const changed = rectOf({ west: 0, north: 0, east: cols - 1, south: rows - 1 }, cols, at => !looksKept(at));
   if (!changed) return null;
   const withProps = (box: Box) => around([before, next].map(({ propReach }) => widened(box, propReach.changed)));
-  let box = withProps({ left: changed.west - GROUND_REACH.before, top: changed.north - GROUND_REACH.before, right: changed.east + GROUND_REACH.after, bottom: changed.south + GROUND_REACH.after });
+  let ground: Box = { left: changed.west - GROUND_REACH.before, top: changed.north - GROUND_REACH.before, right: changed.east + GROUND_REACH.after, bottom: changed.south + GROUND_REACH.after };
   const moved = rectOf(changed, cols, at => !isKept(at));
-  if (!moved) return pixelBoxOf(box, now);
-  const banded = before.bands || next.bands ? beyond(moved, BAND_REACH) : moved;
-  if (banded !== moved) box = around([box, withProps(boxOfCells(banded))]);
+  if (!moved) return pixelBoxOf(withProps(ground), now);
+  const banded = before.bands || next.bands ? changedBands(before, next, moved) : moved;
+  if (banded !== moved) ground = around([ground, boxOfCells(banded)]);
+  let box = withProps(ground);
+  yield;
+  if (before.city) next.city?.takeOver(before.city, ground, box);
   for (const changes of [changedRelief(before, next, moved), changedCity(before, next, banded), changedSky(before, next, moved)]) {
     for (const parts of changes) {
       box = around([box, ...parts]);
@@ -39,6 +42,22 @@ export function* changedBox(before: Land, next: Land): Generator<void, PixelBox 
     }
   }
   return pixelBoxOf(box, now);
+}
+
+/** The rectangle around the cells of `moved` and those near it in which a band runs, or a gate stands, another way. */
+function changedBands(before: Land, next: Land, moved: CellRect): CellRect {
+  const { cols, rows, terrain } = next.scene;
+  const { west, north, east, south } = beyond(moved, BAND_REACH);
+  const within = { west: Math.max(0, west), north: Math.max(0, north), east: Math.min(cols - 1, east), south: Math.min(rows - 1, south) };
+  const isIn = (at: number) => at >= 0 && at % cols >= moved.west && at % cols <= moved.east && Math.floor(at / cols) >= moved.north && Math.floor(at / cols) <= moved.south;
+  return rectOf(within, cols, at => isIn(at) || (terrain[at] !== UNSEEN && keyOfBands(before, at) !== keyOfBands(next, at))) ?? moved;
+}
+
+/** Tells apart how the bands run through a cell, and how a gate stands there. */
+function keyOfBands(land: Land, cell: number): string {
+  const { bands, faint } = land.around(cell);
+  const isGate = land.scene.looks[land.scene.terrain[cell]].gate !== null;
+  return JSON.stringify([bands.map(({ terrain, courses }) => [terrain, courses]), faint, isGate && land.bands?.gateIn(cell)]);
 }
 
 /** The pixels of the picture of `scene` that `box` reaches over. */
