@@ -33,8 +33,8 @@ export function putPixels(canvas: HTMLCanvasElement, { width, height, data }: Pi
  * Paints maps on a canvas, whose size in pixels it sets. A map is painted piece by piece, each as large as the time the last
  * one took allows, giving the page a turn after each, and only where it differs from what is painted already.
  *
- * `onWater` is told the part of the picture that water moves in, in pixels, as the last piece shows, null when there is
- * none or its cells are too small for waves; and null before the picture changes, which stops the water.
+ * `onWater` is told the part of the picture that water moves in, in pixels, as the last piece or a kept picture shows,
+ * null when there is none or its cells are too small for waves; and null before the picture changes, which stops the water.
  */
 export class HexCanvas {
   /** The land on the canvas, but for the part still {@link unpainted}. */
@@ -67,6 +67,29 @@ export class HexCanvas {
       this.shown = null;
       throw e;
     }
+  }
+
+  /**
+   * Puts `picture`, the one `scene` was painted to before, on the canvas at once in place of what is painted there, and goes
+   * on from it as {@link show} does. It is only read, and can be the canvas itself. Throws, with nothing changed, where it has
+   * not the size of the picture of `scene`; whether it is that one is not looked at.
+   */
+  showKept(scene: TileScene, picture: HTMLCanvasElement | OffscreenCanvas | ImageBitmap): void {
+    const { width, height } = pictureSize(scene);
+    if (picture.width !== width || picture.height !== height) throw new Error(`The kept picture is ${picture.width} × ${picture.height} pixels, that of the scene ${width} × ${height}.`);
+    this.painting.abort();
+    // What waits is of the map before.
+    this.showWaiting = () => undefined;
+    this.setWater(null);
+    this.shown = null;
+    if (picture !== this.canvas) {
+      // Also takes away what the page set on the context, which `drawImage` would go by.
+      [this.canvas.width, this.canvas.height] = [width, height];
+      this.canvas.getContext('2d')?.drawImage(picture, 0, 0);
+    }
+    this.shown = new Land(scene);
+    this.unpainted = null;
+    this.setWater(this.shown);
   }
 
   /**
