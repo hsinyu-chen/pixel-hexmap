@@ -420,7 +420,7 @@ const scene = hexScene({
 
 <img src="docs/places.png" width="936" alt="A picture of each of the 42 kinds of place, with its name, a town in each of the other styles, and a lighthouse in ruins and as a dark shape.">
 
-A town, a village, a house, an inn, a shop, a factory, a tower and ruins look like the buildings of the style, as do a castle, a palace, a temple, a mine, a shrine and woods where the style has them; every other kind has one picture for all styles. For a style of your own, pick the built-in one that comes closest.
+A town, a village, a house, an inn, a shop, a factory, a tower and ruins look like the buildings of the style, as do a castle, a palace, a temple and a mine where the style has them; every other kind has one picture for all styles, which `ironfaith` draws in its own colours or replaces. For a style of your own, pick the built-in one that comes closest.
 
 A picture is at most 32 pixels wide and 36 high, where a cell is 24. It is not a part of the map: lay it over that yourself. It stands on the lower edge of its canvas, which has `rim` more pixels on every side, for its shadow. `ruinOf` leaves it broken and scorched, `silhouetteOf` is for a place somebody only heard of; both take any picture, one from `drawSprite` too.
 

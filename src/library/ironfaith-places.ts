@@ -1,14 +1,44 @@
+import { ashen } from './ironfaith-ashes.js';
 import { BONE, BRASS, CLOTH, DARK, FIRE, IRON, LAMP, SHADE, SMOKE } from './ironfaith-paint.js';
 import { IRONFAITH_TILES } from './ironfaith-tiles.js';
 import { grouped, standing, type Places } from './place-parts.js';
+import { SHARED_PLACES } from './shared-places.js';
 import { pixelPicture } from './tile-parts.js';
 
-const LAMP_POST = standing(IRONFAITH_TILES.grass, 'lamp');
 const DEAD_TREE = standing(IRONFAITH_TILES.forest, 'dead tree');
 const STUMP = standing(IRONFAITH_TILES.forest, 'stump');
+/** A spit of ash in dull water. */
+const SPIT = pixelPicture({ w: '#456068', c: '#7fa09e', b: '#c9bd9f', d: '#837862', B: BONE.B }, [
+  '.........wwwwwwwwwwwwww.........',
+  '......wwwccccccbdccccccwww......',
+  '...wwwcccbbbbbbbbbbdbbbcccwww...',
+  '..wwccbbbdbbbbbbbbbbbbdbbbccww..',
+  '.wwccbbbbbbbdbbbbbbbbbbbbdbccww.',
+  'wwccbbbbbbbbbbbdbbbbbbbbbbbbccww',
+  'wwccBdBBBBBBBBBBBBdBBBBBBBBBccww',
+  'wwccBBBBdBBBBBBBBBBBBdBBBBBBccww',
+  '.wwccBBBBBBdBBBBBBBBBBBBdBBccww.',
+  '..wwccBBBBBBBBdBBBBBBBBBBBccww..',
+  '...wwwcccBBBBBBBBdBBBBBcccwww...',
+  '......wwwccccccBBccccccwww......',
+  '.........wwwwwwwwwwwwww.........',
+]);
+/** A lit sign, over the letter on the shared picture. */
+const SIGN = pixelPicture({ ...LAMP, o: IRON.o, m: IRON.m, d: IRON.d, F: FIRE.F }, [
+  '.ooooooo.',
+  'ommmmmmdo',
+  'omyyyyndo',
+  'omyFFyndo',
+  'omyFFyndo',
+  'omyyynndo',
+  'omnnnnndo',
+  'odddddddo',
+  '.ooooooo.',
+]);
 
-/** Pointed gables edged in bone, lamps behind iron. */
+/** Pointed gables edged in bone, lamps behind iron; what the style does not draw itself is the shared picture in its colours. */
 export const IRONFAITH_PLACES = {
+  ...Object.fromEntries(Object.entries(SHARED_PLACES).map(([kind, picture]) => [kind, ashen(picture)])),
   town: pixelPicture({ ...IRON, ...CLOTH, ...LAMP, w: '#d8ccb0', v: '#b0a488', g: BRASS.g, b: BONE.b }, [
     '................g...............',
     '................o...............',
@@ -343,7 +373,78 @@ export const IRONFAITH_PLACES = {
     'olloolllmmolookyyykoodommmddoddo',
     'oooooooooooooooyyyoooooooooooooo',
   ]),
-  shrine: grouped([LAMP_POST, 1, 17], [LAMP_POST, 16, 17], [standing(IRONFAITH_TILES.city, 'church'), 4, 0]),
+  shrine: pixelPicture({ ...IRON, ...BONE, ...CLOTH, ...LAMP, k: DARK, g: BRASS.g }, [
+    '...............g...............',
+    '...g..........ogo.........g....',
+    '...g.........o.b.o........g....',
+    '...oo.......o.blB.o.......oo...',
+    '...oo......oobllmBoo......oo...',
+    '...oo.....oobbllmBBoo.....oo...',
+    '...oo....oobblllmmBBoo....oo...',
+    '..oldo...obbllllmmmBBo...oldo..',
+    '..oldo..obblllllmmmmBBo..oldo..',
+    '..oldo.obblllllommmmmBBo.oldo..',
+    '.oooooobbllllloRommmmmBBoooooo.',
+    '.olllobbhlllloRRRommmmmBBodddo.',
+    '.ogggbbhhllloRRRRRommmmmBBgggo.',
+    '.olllbhhhlloRnyyynRommmmmBdddo.',
+    '.olllohhhloRyoooooyRommmmodddo.',
+    '.olooohhhlonobbbbBonommmmooodo.',
+    '.ooyyohhhoRyobkbkBoyRommmoyyoo.',
+    '.ooynohhhoRyobbkbBoyRommmoynoo.',
+    '.ooynohhhoRyyobbBoyyRommmoynoo.',
+    '.oonnohhhoRnyoBbBoynRommmonnoo.',
+    '.ooooohhhoRRyyoooyyRRommmooooo.',
+    '.olllnhhhoRoooooooooRommmndddo.',
+    '.olllyhhnoRorrrRRRRoRonmmydddo.',
+    '.ollobohyoRorgrRRgRoRoymoboddo.',
+    '.onlobooboRorrrRRRRoRoboobodno.',
+    '.oylobooboRorrrRRRRoRoboobodyo.',
+    '.obooooooooooooooooooooooooobo.',
+    '.obohhhhhhhhllllllllmmmmmmmobo.',
+    '.obohhhhhhhhllllllllmmmmmmmobo.',
+    'ooooooooooooooooooooooooooooooo',
+    'ollllllllllmmmmmmmmmmdddddddddo',
+    'ollllllllllmmmmmmmmmmdddddddddo',
+    'ooooooooooooooooooooooooooooooo',
+  ]),
+  monument: pixelPicture({ ...IRON, ...BONE, ...BRASS, ...LAMP, k: DARK }, [
+    '...........g...........',
+    '...........g...........',
+    '...........o...........',
+    '..........olo..........',
+    '.........olldo.........',
+    '........ollmddo........',
+    '........ollmddo........',
+    '........ollmddo........',
+    '........ooooooo........',
+    '........obbbbBo........',
+    '........obkbkBo........',
+    '........obbkbBo........',
+    '........oobbBoo........',
+    '........olooodo........',
+    '........ollmddo........',
+    '........ollmddo........',
+    '........ogggggo........',
+    '.......ohllmdddo.......',
+    '.......ohggggddo.......',
+    '.......ohllmdddo.......',
+    '.......ohgggggdo.......',
+    '.......ohllmdddo.......',
+    '.......ohggggddo.......',
+    '.......ohllmdddo.......',
+    '.......ohllmdddo.......',
+    '.n.ooooooooooooooooo.n.',
+    '.y.ohhlllllmmmmmmddo.y.',
+    'oboohGGGGGGGGGGGGGdoobo',
+    'oboohhlllllmmmmmmddoobo',
+    'oboohhlllllmmmmmmddoobo',
+    'ooooooooooooooooooooooo',
+    'ohhllllllmmmmmddddddddo',
+    'ooooooooooooooooooooooo',
+    'ohhllllllmmmmmddddddddo',
+    'ooooooooooooooooooooooo',
+  ]),
   mine: pixelPicture({ ...IRON, ...BONE, ...LAMP, x: SHADE, e: '#808287', k: DARK, f: FIRE.f, g: BRASS.g }, [
     '.....y....................y.....',
     '.....o....................o.....',
@@ -454,4 +555,6 @@ export const IRONFAITH_PLACES = {
     'ooooo.o..............oooooooo...',
   ]),
   woods: grouped([DEAD_TREE, 10, 0], [STUMP, 1, 5], [DEAD_TREE, 17, 6], [DEAD_TREE, 4, 8]),
+  beach: grouped([SPIT, 0, 7], [STUMP, 2, 4], [standing(IRONFAITH_TILES.desert, 'hull'), 8, 0]),
+  station: grouped([ashen(SHARED_PLACES.station), 0, 0], [SIGN, 22, 0]),
 } satisfies Places;

@@ -18,7 +18,7 @@ const OWN = (() => {
   return {
     medieval: [], modern: some, eastern: most, xianxia: most, oasis: most, wasteland: most, gothic: most,
     steampunk: all, western: all, cyberpunk: all, space: all, colony: all, infernal: all,
-    ironfaith: [...all, 'shrine', 'woods'],
+    ironfaith: PLACE_KINDS,
   } satisfies Record<TileSetId, readonly PlaceKind[]>;
 })();
 
