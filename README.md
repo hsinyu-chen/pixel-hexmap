@@ -6,15 +6,18 @@ English | [繁體中文](README.zh-TW.md)
 
 Give it a hexagon map, one kind of terrain for each cell, and it draws the map as pixel art: borders that blend, mountains that grow into ranges, roads, rivers and walls that run on from cell to cell, houses, moving water, fog. There are no image files and no dependencies, and it works in the browser and in Node.
 
+**[Try it in the browser](https://hsinyu-chen.github.io/pixel-hexmap/)**: paint a map, change its style, make tiles of your own.
+
 - 27 kinds of terrain in 13 styles, each with up to eight settings, for maps of a region and maps of a village.
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
 - Random maps from a seed, with climates and biomes of your own.
+- A language model, a local one too, can write a look or lay out a whole map from a sentence.
 - The same map gives the same picture, every time.
 
 ## Install
 
 ```sh
-npm install github:<owner>/pixel-hexmap
+npm install github:hsinyu-chen/pixel-hexmap
 ```
 
 It is built while it is installed. npm 12 installs from git only when told to: add `--allow-git=root`. pnpm asks you to allow its build, and says how.

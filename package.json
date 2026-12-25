@@ -13,6 +13,9 @@
     "canvas",
     "worldbuilding"
   ],
+  "homepage": "https://hsinyu-chen.github.io/pixel-hexmap/",
+  "repository": "github:hsinyu-chen/pixel-hexmap",
+  "bugs": "https://github.com/hsinyu-chen/pixel-hexmap/issues",
   "license": "MIT",
   "author": "hsinyu.chen",
   "type": "module",
