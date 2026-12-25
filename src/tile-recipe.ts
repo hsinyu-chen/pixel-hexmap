@@ -1,6 +1,6 @@
 import { COLOR_SCHEMA, SHOWN_MISTAKES, color, flag, isAbsent, list, mapping, named, oneByKind, oneOf, optional, own, someOf, text, whole, without, type Field, type FieldsOf, type Raw, type TileProblem } from './tile-fields.js';
 import { TILE_PIECES, type TilePiece } from './tile-pieces.js';
-import { FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, TILE_SIDE, type BoxShapeKind, type TileParams, type TilePattern } from './tile-terms.js';
+import { ABOVE_WORDS, FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, TILE_SIDE, type AboveKind, type AboveWord, type BoxShapeKind, type TileParams, type TilePattern } from './tile-terms.js';
 import { isRecord } from './tile-values.js';
 
 export type { TileProblem } from './tile-fields.js';
@@ -120,8 +120,18 @@ export interface TileGate {
   readonly slanted?: TilePicture;
 }
 
-/** A recipe as it is written, where a prop can name its picture. */
-export interface WrittenRecipe extends TileParams {
+/** What floats over a terrain and a little past it. */
+export interface TileAbove {
+  /** What it is, and with it how it is drawn and how far past the terrain it goes. */
+  readonly kind: AboveKind;
+  /** From 1, few, to 9, many. */
+  readonly amount: number;
+  /** One to four, from its light to its shade. */
+  readonly colors: readonly string[];
+}
+
+/** A recipe as it is written, where a prop can name its picture, and a word what floats over it. */
+export interface WrittenRecipe extends Omit<TileParams, 'above'> {
   readonly ground: {
     readonly base: string;
     /** Patterns over the base, the last one on top. */
@@ -137,12 +147,16 @@ export interface WrittenRecipe extends TileParams {
   readonly gate?: TileGate;
   /** What stands on it. Nothing does on a wall and in a gate. */
   readonly props: readonly (TileProp | PieceProp)[];
+  /** What floats over it: a word for how the style of the map draws that, or how it is drawn. */
+  readonly above?: AboveWord | TileAbove;
 }
 
 /** How a terrain looks. Colours are `#rrggbb`, every number is in its range and no list is over its limit. */
 export interface TileRecipe extends WrittenRecipe {
   /** What stands on it. Nothing does on a wall and in a gate. */
   readonly props: readonly TileProp[];
+  /** What floats over it. */
+  readonly above?: TileAbove;
 }
 
 const LAYER = mapping<TileLayer>('A layer', {
@@ -277,6 +291,16 @@ const GATE = mapping<TileGate>('`gate`', { down: optional(named('gatePicture', G
 
 const PARAMS = Object.fromEntries(TILE_PARAM_KEYS.map(key => [key, optional(oneOf(TILE_PARAMS[key], '; it is left out'))])) as unknown as FieldsOf<TileParams>;
 
+const ABOVE = mapping<TileAbove>('`above`', {
+  kind: oneOf(Object.keys(ABOVE_WORDS) as AboveKind[]),
+  amount: whole(1, MAX_LEVEL, 5),
+  colors: someOf(color(), 4, 'It needs a colour, so `above` is left out.'),
+});
+const WORD_OR_ABOVE: Field<AboveWord | TileAbove> = {
+  schema: { oneOf: [PARAMS.above.schema, ABOVE.schema] },
+  read: (raw, path, report) => (isRecord(raw) ? ABOVE : PARAMS.above).read(raw, path, report),
+};
+
 const RECIPE = mapping<WrittenRecipe>('A tile recipe', {
   ground: mapping<WrittenRecipe['ground']>('`ground`', { base: color(), layers: list(LAYER, TILE_LIMITS.layers) }),
   height: whole(0, MAX_LEVEL, 5),
@@ -285,6 +309,7 @@ const RECIPE = mapping<WrittenRecipe>('A tile recipe', {
   gate: optional(GATE),
   props: list(PROP, TILE_LIMITS.props),
   ...PARAMS,
+  above: optional(WORD_OR_ABOVE),
 });
 
 /**

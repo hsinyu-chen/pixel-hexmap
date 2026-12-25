@@ -34,6 +34,13 @@ export function lightness([r, g, b]: Rgb): number {
   return 0.3 * r + 0.59 * g + 0.11 * b;
 }
 
+/** Lays `color` over the pixel at index `at`, hiding `share` of what is there. */
+export function layOver({ data }: Pixels, at: number, color: Rgb, share: number): void {
+  const behind: Rgb = [data[at * 4], data[at * 4 + 1], data[at * 4 + 2]];
+  const alpha = share + data[at * 4 + 3] / 255 * (1 - share);
+  data.set([...mixed(color, behind, 1 - share / alpha), alpha * 255], at * 4);
+}
+
 export function emptyPixels(width: number, height: number): Pixels {
   return { width, height, data: new Uint8ClampedArray(width * height * 4) };
 }

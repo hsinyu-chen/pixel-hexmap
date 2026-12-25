@@ -345,6 +345,63 @@
         "drawn"
       ],
       "description": "Whether the lines along a road show; without it they do where its edges are straight."
+    },
+    "above": {
+      "oneOf": [
+        {
+          "enum": [
+            "none",
+            "clouds",
+            "rain",
+            "snow",
+            "smoke",
+            "birds",
+            "lights"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "colors"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "ribbons",
+                "puffs",
+                "streaks",
+                "rain",
+                "snow",
+                "smoke",
+                "birds",
+                "drones",
+                "lights"
+              ],
+              "description": "What it is, and with it how it is drawn and how far past the terrain it goes."
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9,
+              "default": 5,
+              "description": "From 1, few, to 9, many."
+            },
+            "colors": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/color"
+              },
+              "minItems": 1,
+              "description": "One to four, from its light to its shade."
+            }
+          },
+          "description": "What floats over a terrain and a little past it."
+        }
+      ],
+      "description": "What floats over it: a word for how the style of the map draws that, or how it is drawn."
     }
   },
   "allOf": [

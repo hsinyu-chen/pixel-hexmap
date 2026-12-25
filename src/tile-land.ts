@@ -8,6 +8,7 @@ import { hash, noise } from './tile-noise.js';
 import { TILE_SIDE } from './tile-recipe.js';
 import { MARKER_ROOM, Relief } from './tile-relief.js';
 import type { TileScene } from './tile-scene.js';
+import { skyOf, type Sky } from './tile-sky.js';
 import { RIM as SPRITE_RIM, type PropSprite } from './tile-sprite.js';
 import { chosen, remembered } from './tile-values.js';
 import { Mason, towersIn, wallReach, type WallPiece } from './tile-wall.js';
@@ -206,6 +207,8 @@ export class Land {
   readonly propReach: ReturnType<typeof propReaches>;
   /** Where the terrains that lie in bands do; null without any. */
   readonly bands: Bands | null;
+  /** What floats over the terrains; null for nothing. */
+  readonly sky: Sky | null;
   private readonly table: HexTable;
   private readonly surroundings: Surroundings[] = [];
   private readonly props: (readonly Standing[])[] = [];
@@ -221,6 +224,7 @@ export class Land {
   constructor(readonly scene: TileScene) {
     this.relief = Relief.of(scene);
     this.bands = Bands.of(scene);
+    this.sky = skyOf(scene);
     this.propReach = propReaches(scene);
     this.masons = scene.looks.map((_, terrain) => Mason.of(this, terrain));
     this.table = hexTable(scene.side);

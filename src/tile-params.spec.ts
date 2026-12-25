@@ -142,8 +142,8 @@ describe('the tone of a terrain', () => {
     expect(lineIn('cold')).toEqual([0x9b, 0x86, 0x7a]);
   });
 
-  it('is all there is to change of a wall, and colours its front, its edges, its line and its tower', () => {
-    expect(usefulParams(tileIn({ set: 'colony' }, 'wall'))).toEqual(['tone']);
+  it('is all there is to change of a wall but for what floats over it, and colours its front, its edges, its line and its tower', () => {
+    expect(usefulParams(tileIn({ set: 'colony' }, 'wall'))).toEqual(['tone', 'above']);
     const wall = { rises: 9, teeth: 3, face: '#c08040', edge: '#c08040', tower: { width: 3, height: 3, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['o'], palette: { o: '#c08040' } }] } } as const;
     const { band } = lookOf({ ...tileIn({ set: 'colony' }, 'wall'), strip: { width: 3, line: '#c08040', wall }, tone: 'cold' }, TILE_SIDE);
     expect([band?.line, band?.wall?.face, band?.wall?.edge, band?.wall?.line]).toEqual([null, [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a]]);
@@ -206,17 +206,17 @@ describe('the width of a strip', () => {
 
 describe('the markings of a road', () => {
   const asphalt = tileIn({ set: 'modern' }, 'road');
-  const lineOf = (params: TileParams, side = TILE_SIDE, recipe: TileRecipe = asphalt) => lookOf({ ...recipe, ...params }, side).band!;
+  const lineOf = (params: Omit<TileParams, 'above'>, side = TILE_SIDE, recipe: TileRecipe = asphalt) => lookOf({ ...recipe, ...params }, side).band!;
 
   it('show where its edges are straight, and where it says so whatever they are', () => {
-    const isLined = (params: TileParams) => lineOf(params).line !== null;
+    const isLined = (params: Omit<TileParams, 'above'>) => lineOf(params).line !== null;
     expect([isLined({}), isLined({ edge: 'normal' }), isLined({ edge: 'straight' })]).toEqual([false, false, true]);
     expect([isLined({ markings: 'drawn' }), isLined({ edge: 'straight', markings: 'none' })]).toEqual([true, false]);
     expect([paramsOf(asphalt), paramsOf({ ...asphalt, edge: 'straight' }), paramsOf({ ...asphalt, edge: 'straight', markings: 'none' })].map(({ markings }) => markings)).toEqual(['none', 'drawn', 'none']);
   });
 
   it('are of no use to one without a colour for them, nor to a wall, whose line stays', () => {
-    expect(usefulParams(asphalt)).toEqual(['tone', 'edge', 'width', 'markings']);
+    expect(usefulParams(asphalt)).toEqual(['tone', 'edge', 'width', 'markings', 'above']);
     expect(usefulParams(tileIn({}, 'road'))).not.toContain('markings');
     expect(lineOf({ markings: 'drawn' }, TILE_SIDE, tileIn({}, 'road')).line).toBeNull();
     expect(lineOf({ markings: 'none' }, TILE_SIDE, tileIn({ set: 'colony' }, 'wall')).wall!.line).not.toBeNull();
@@ -235,7 +235,7 @@ describe('a recipe whose prop names its picture', () => {
   const recipe = readable(written);
 
   it('takes each parameter as any other does', () => {
-    expect(usefulParams(recipe)).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge']);
+    expect(usefulParams(recipe)).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'above']);
     const [sparse, normal, dense] = TILE_PARAMS.density.map(density => standing(readTileRecipe({ ...written, density }).recipe));
     expect(dense).toBeGreaterThan(normal * 1.3);
     expect(sparse).toBeLessThan(normal * 0.75);
@@ -316,20 +316,20 @@ describe('what stands on the land around it', () => {
 
 describe('usefulParams', () => {
   it('leaves out how what is not there stands, and what does not change what is', () => {
-    expect(usefulParams(tileIn({}, 'sea'))).toEqual(['tone', 'edge']);
-    expect(usefulParams(tileIn({}, 'mountain'))).toEqual(['density', 'size', 'tone', 'edge']);
-    expect(usefulParams({ ...tileIn({}, 'ruins'), liquid: true })).toEqual(['density', 'size', 'layout', 'tone', 'edge']);
-    expect(usefulParams({ ...tileIn({}, 'ruins'), strip: { width: 5 } })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'width']);
-    expect(usefulParams(tileIn({}, 'road'))).toEqual(['tone', 'edge', 'width']);
+    expect(usefulParams(tileIn({}, 'sea'))).toEqual(['tone', 'edge', 'above']);
+    expect(usefulParams(tileIn({}, 'mountain'))).toEqual(['density', 'size', 'tone', 'edge', 'above']);
+    expect(usefulParams({ ...tileIn({}, 'ruins'), liquid: true })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'above']);
+    expect(usefulParams({ ...tileIn({}, 'ruins'), strip: { width: 5 } })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'width', 'above']);
+    expect(usefulParams(tileIn({}, 'road'))).toEqual(['tone', 'edge', 'width', 'above']);
   });
 
   it('leaves out how densely things stand of which each cell has one', () => {
-    expect(usefulParams({ ...tileIn({}, 'town'), layout: 'each' })).toEqual(['size', 'layout', 'land', 'tone']);
+    expect(usefulParams({ ...tileIn({}, 'town'), layout: 'each' })).toEqual(['size', 'layout', 'land', 'tone', 'above']);
   });
 
   it('has edges for what stands on its own ground alone', () => {
-    expect(usefulParams({ ...tileIn({}, 'town'), land: 'own' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge']);
-    expect(usefulParams({ ...tileIn({}, 'town'), land: 'around' })).toEqual(['density', 'size', 'layout', 'land', 'tone']);
+    expect(usefulParams({ ...tileIn({}, 'town'), land: 'own' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'above']);
+    expect(usefulParams({ ...tileIn({}, 'town'), land: 'around' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'above']);
     expect(usefulParams({ ...tileIn({}, 'mountain'), land: 'around' })).toContain('edge');
   });
 });

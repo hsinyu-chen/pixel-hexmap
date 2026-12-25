@@ -1,3 +1,4 @@
+import { aboveLook, type AboveLook } from './tile-above.js';
 import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
@@ -33,6 +34,8 @@ export interface TileLook {
   readonly growing: readonly GrowingProp[];
   /** What the ground of a terrain with {@link growing} props darkens to deep inside. */
   readonly deep: Rgb;
+  /** What floats over it; null for nothing. */
+  readonly above: AboveLook | null;
 }
 
 /** How a terrain that lies in a band runs through its cells. */
@@ -125,7 +128,7 @@ const EARTH = { wall: rgbOf('#7a4a34'), foot: rgbOf('#56301f') };
 const STONE = { wall: rgbOf('#7f7a73'), foot: rgbOf('#4f4b48') };
 
 export function lookOf(recipe: TileRecipe, side: number): TileLook {
-  const { height, liquid, ground, props, gate } = recipe;
+  const { height, liquid, ground, props, gate, above } = recipe;
   const { density, size, layout } = paramsOf(recipe);
   const isStraight = hasStraightEdges(recipe);
   const strip = stripOf(recipe);
@@ -171,6 +174,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
     gate: gate ? gateOf(gate, picture) : null,
     growing: growingProps(props.filter(({ grows }) => grows), base, ink, SIZE_SCALES[size], crowding),
     deep: mixed(base, DEEP, 0.4),
+    above: above ? aboveLook(above, ink, side) : null,
   };
 }
 

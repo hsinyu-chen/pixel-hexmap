@@ -172,8 +172,8 @@ describe('a gate', () => {
     expect(feet(['ggrrrgg', 'ggrrrgg', 'wwjjjww', 'ggrrrgg', 'ggrrrgg'])).toEqual([thin, thin, thin]);
   });
 
-  it('has only its size and its tone to set', () => {
-    expect(usefulParams(tileIn({}, 'gate'))).toEqual(['size', 'tone']);
+  it('has only its size, its tone and what floats over it to set', () => {
+    expect(usefulParams(tileIn({}, 'gate'))).toEqual(['size', 'tone', 'above']);
     const heightOf = (size: 'normal' | 'large') => landOf(GATE, null, [], { j: { ...TILES.j, size } }).propsOf(numberOf(7, [3, 2]))[0].prop.height;
     expect(heightOf('large')).toBeGreaterThan(heightOf('normal'));
   });
@@ -182,7 +182,7 @@ describe('a gate', () => {
     const left = { land: 'own', edge: 'straight', layout: 'rows', density: 'dense' } as const;
     const pictureOf = (tile: object) => wholePicture(landOf(GATE, null, [], { j: tile as TileRecipe })).data;
     expect(pictureOf({ ...TILES.j, ...left })).toEqual(pictureOf(TILES.j));
-    expect(usefulParams({ ...tileIn({}, 'gate'), ...left })).toEqual(['size', 'tone']);
+    expect(usefulParams({ ...tileIn({}, 'gate'), ...left })).toEqual(['size', 'tone', 'above']);
   });
 
   const RANDOM = Array.from({ length: 24 }, (_, n) => {

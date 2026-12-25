@@ -82,7 +82,7 @@ describe('the towers of a wall', () => {
   });
 
   it('are as large whatever the size of the props of a terrain says', () => {
-    const [plain, large] = [TILES.w, TILES.l].map(tile => lookOf({ ...tile, props: [] }, TILE_SIDE).band?.wall?.tower);
+    const [plain, large] = [TILES.w, TILES.l].map(tile => lookOf({ ...tile, props: [], above: undefined }, TILE_SIDE).band?.wall?.tower);
     expect(large).toEqual(plain);
   });
 

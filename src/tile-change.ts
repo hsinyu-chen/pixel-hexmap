@@ -4,6 +4,7 @@ import { around, boxOfCells, cellsIn, widened, type Box, type CellRect } from '.
 import type { Land } from './tile-land.js';
 import { boxOf, type Grown, type Relief } from './tile-relief.js';
 import { insideOf, wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
+import { boxOfFloating, type Floating } from './tile-sky.js';
 
 /** How far past its row and its column, counted from 0, a cell changes the ground, in cells: its border blends into the cells around it. */
 const GROUND_REACH = { before: 1, after: 2.5 };
@@ -33,6 +34,14 @@ export function* changedBox(before: Land, next: Land): Generator<void, PixelBox 
   if (moved && (before.relief || next.relief)) {
     for (const parts of changedRelief(before, next, moved)) {
       box = around([box, ...parts]);
+      yield;
+    }
+  }
+  if (moved && (before.sky || next.sky)) {
+    const by = Math.max(before.sky?.influence ?? 0, next.sky?.influence ?? 0);
+    for (const cell of cellsIn(now, beyond(moved, by))) {
+      const [old, floating] = [before, next].map(({ sky }) => sky?.over(cell) ?? []);
+      box = around([box, ...unlike(old, floating, floatsAlike).map(thing => boxOfFloating(thing, side))]);
       yield;
     }
   }
@@ -109,9 +118,18 @@ function ringOf(rect: CellRect, ring: number, size: GridSize): number[] {
 function differencesIn(cell: number, { relief: before }: Land, { relief: next, scene: { cols, side } }: Land): Box[] {
   const [col, row] = [cell % cols, Math.floor(cell / cols)];
   const [old, now] = [before, next].map(relief => relief?.standingOn(cell) ?? []);
-  const parts = [...old.filter(grown => !now.some(other => isSame(grown, other))), ...now.filter(grown => !old.some(other => isSame(grown, other)))].map(grown => boxOf(grown, side));
+  const parts = unlike(old, now, isSame).map(grown => boxOf(grown, side));
   if ((before?.depthOf(cell) ?? 0) !== (next?.depthOf(cell) ?? 0)) parts.push({ left: col - 1, top: row - 1, right: col + 2.5, bottom: row + 2.5 });
   return parts;
+}
+
+/** Those of either list that the other has nothing the same as. */
+function unlike<T>(a: readonly T[], b: readonly T[], isSame: (a: T, b: T) => boolean): T[] {
+  return [[a, b], [b, a]].flatMap(([some, others]) => some.filter(thing => !others.some(other => isSame(thing, other))));
+}
+
+function floatsAlike(a: Floating, b: Floating): boolean {
+  return a.x === b.x && a.foot === b.foot && a.share === b.share;
 }
 
 function isSame(a: Grown, b: Grown): boolean {

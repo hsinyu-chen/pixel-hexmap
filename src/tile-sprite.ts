@@ -1,4 +1,4 @@
-import { BLACK, emptyPixels, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
+import { BLACK, emptyPixels, layOver, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type BoxShape, type BoxShapeKind, type PixelShape, type RiseShape, type TilePicture } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
 import { LIGHT, SHADOW, summitsOf, type Form, type Pen, type Summit } from './tile-summits.js';
@@ -52,7 +52,11 @@ export function drawSprite(prop: TilePicture, ground: Rgb, side: number): Sprite
 
 /** What {@link drawSprite} draws, with its colours in `ink` and `size` times as large; its width and height are in cells. */
 export function drawSized(prop: TilePicture, ground: Rgb, side: number, ink: Ink, size: number): PropSprite {
-  const { pixels, rim } = drawScaled(prop, ground, ink, Math.min(prop.width, prop.height) <= LEAST_SHRUNK_SIDE ? Math.max(1, size) : size);
+  return atSide(drawScaled(prop, ground, ink, Math.min(prop.width, prop.height) <= LEAST_SHRUNK_SIDE ? Math.max(1, size) : size), side);
+}
+
+/** A sprite drawn at {@link TILE_SIDE} pixels a cell, at `side` of them. */
+export function atSide({ pixels, rim }: Sprite, side: number): PropSprite {
   const fit = side / TILE_SIDE;
   const sprite = fit === 1 ? { pixels, rim } : { pixels: shrunk(pixels, fit), rim: rim * fit };
   return { sprite, width: (pixels.width - 2 * rim) / TILE_SIDE, height: (pixels.height - 2 * rim) / TILE_SIDE };
@@ -173,10 +177,7 @@ class PropCanvas {
   private put(x: number, y: number, color: Rgb, edge: Edge, { room = 0, share = 1 } = {}): void {
     if (x < -room || y < -room || x >= this.width + room || y >= this.height + room) return;
     const at = (y + RIM) * this.out.width + x + RIM;
-    const { data } = this.out;
-    const behind: Rgb = [data[at * 4], data[at * 4 + 1], data[at * 4 + 2]];
-    const alpha = share + data[at * 4 + 3] / 255 * (1 - share);
-    data.set([...mixed(color, behind, 1 - share / alpha), alpha * 255], at * 4);
+    layOver(this.out, at, color, share);
     if (edge !== 'faded' || !this.edges.has(at)) this.edges.set(at, edge);
   }
 }

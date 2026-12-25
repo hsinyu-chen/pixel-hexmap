@@ -1,13 +1,17 @@
 import { colorOf, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
-import { MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, type TileParam, type TileParamValues, type TileParams, type TileRecipe, type TileStrip } from './tile-recipe.js';
+import { ABOVE_WORDS, MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, type TileParam, type TileParamValues, type TileRecipe, type TileStrip, type WrittenRecipe } from './tile-recipe.js';
 import { clamp } from './tile-values.js';
 
+/** The parameters of a recipe or of a look that is changed. */
+type Params = Pick<WrittenRecipe, TileParam>;
+
 /** The parameters of a recipe that names none, but for its markings, which follow its edges. */
-const TILE_DEFAULTS: Omit<TileParamValues, 'markings'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal' };
+const TILE_DEFAULTS: Omit<TileParamValues, 'markings'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal', above: 'none' };
 
 /** What `recipe` is drawn with, each parameter it leaves out as well. */
-export function paramsOf(recipe: TileParams): TileParamValues {
-  return { ...TILE_DEFAULTS, markings: recipe.edge === 'straight' ? 'drawn' : 'none', ...recipe };
+export function paramsOf(recipe: Params): TileParamValues {
+  const { above = TILE_DEFAULTS.above } = recipe;
+  return { ...TILE_DEFAULTS, markings: recipe.edge === 'straight' ? 'drawn' : 'none', ...recipe, above: typeof above === 'string' ? above : ABOVE_WORDS[above.kind] };
 }
 
 /** How many times as many props stand on the terrain. */
@@ -64,12 +68,13 @@ export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
     edge: !standsAround(recipe) && !recipe.strip?.wall && !recipe.gate,
     width: isWay,
     markings: isWay && recipe.strip.line !== undefined,
+    above: true,
   };
   return TILE_PARAM_KEYS.filter(key => matters[key]);
 }
 
 /** What the colours of `recipe` are drawn in. */
-export function inkOf(recipe: TileParams): Ink {
+export function inkOf(recipe: Params): Ink {
   const tone = TONES[paramsOf(recipe).tone];
   return color => rgbOf(colorOf(tone(rgbOf(color))));
 }

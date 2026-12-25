@@ -34,12 +34,21 @@ export const TILE_PARAMS = {
   width: ['narrow', 'normal', 'wide', 'highway'],
   /** Whether the lines along a road show; without it they do where its edges are straight. */
   markings: ['none', 'drawn'],
+  /** What floats over it, drawn as the style has it. */
+  above: ['none', 'clouds', 'rain', 'snow', 'smoke', 'birds', 'lights'],
 } as const;
 export type TileParam = keyof typeof TILE_PARAMS;
 export type TileParamValues = { readonly [P in keyof typeof TILE_PARAMS]: typeof TILE_PARAMS[P][number] };
 /** One left out is as the look has it, and as `paramsOf` says where that leaves it out too. */
 export type TileParams = Partial<TileParamValues>;
 export const TILE_PARAM_KEYS = Object.keys(TILE_PARAMS) as readonly TileParam[];
+
+export type AboveWord = TileParamValues['above'];
+/** Each kind of thing that can float over a terrain, and the word it goes by. */
+export const ABOVE_WORDS = {
+  ribbons: 'clouds', puffs: 'clouds', streaks: 'clouds', rain: 'rain', snow: 'snow', smoke: 'smoke', birds: 'birds', drones: 'birds', lights: 'lights',
+} as const satisfies Readonly<Record<string, AboveWord>>;
+export type AboveKind = keyof typeof ABOVE_WORDS;
 
 /** The parameters of `params` that say something: `normal` is what a look has without one. */
 export function changingParams(params: TileParams): TileParams {

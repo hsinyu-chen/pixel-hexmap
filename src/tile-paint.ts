@@ -26,8 +26,10 @@ const BANK = { wall: 1.6, foot: 2.6, foam: 3.8, thinFoam: 5.6 };
 const BRIDGE_SHADOW = { near: 1.2, far: 4 };
 /** How far the thin foam washes in and out, in the same pixels, and how much its gaps close and open with it. */
 const WASH = { width: 0.9, gaps: 0.15 };
-/** Between which distances from the middle of a cell to keep clear the fog over it clears, in cells, so that a marker there is on clear ground. */
+/** Between which distances from the middle of a cell to keep clear what covers it clears, in cells, so that a marker there is on clear ground. */
 const CLEARING = { from: 0.18, to: 0.48 };
+/** Before and behind every foot on a map: where what floats there has its own. */
+const OFF_GROUND = 1e6;
 /** How dark the line between two cells is. */
 const LINE_SHARE = 0.13;
 
@@ -75,7 +77,7 @@ const WIDE_SAMPLE_CELLS = 3;
 /** What a sample of a wall stands on. */
 const UNDER_WALL: TileRecipe = { height: 0, liquid: false, ground: { base: '#8d9a78', layers: [] }, props: [] };
 
-/** A square piece, {@link TILE_SIDE} pixels a side, of land that looks like `recipe`: where the props that show whole cover the most, or around the largest of those that grow; of a wall, its end. */
+/** A square piece, {@link TILE_SIDE} pixels a side, of land that looks like `recipe`: where the props that show whole cover the most, or around the largest of those that grow; of a wall, its end. What floats over it is left out, which would blur the rest at this size. */
 export function paintSample(recipe: TileRecipe): Pixels {
   if (recipe.strip?.wall) return paintWallEnd(recipe);
   const wide = recipe.props.some(({ grows }) => grows);
@@ -109,7 +111,7 @@ export function paintSample(recipe: TileRecipe): Pixels {
 
 /** A map seen all over of the terrains that look like `recipes`, by their indexes in the cells of `terrain`, row by row. */
 function sampleLand(recipes: readonly TileRecipe[], side: number, { cols, terrain }: { readonly cols: number; readonly terrain: Int16Array }): Land {
-  const looks = recipes.map(recipe => lookOf(recipe, side));
+  const looks = recipes.map(recipe => lookOf({ ...recipe, above: undefined }, side));
   return new Land({ cols, rows: terrain.length / cols, side, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), terrain, land: terrain, ground: terrain, shade: new Uint8Array(terrain.length), marked: new Set(), gridLines: false });
 }
 
@@ -242,26 +244,27 @@ class Painter {
 
   private props(): void {
     const { scene, scene: { side, terrain, land: lands }, box, land } = this;
-    const { relief, propReach: { drawn } } = land;
+    const { relief, sky, propReach: { drawn } } = land;
     const part = { left: box.left / side, top: box.top / side, right: box.right / side, bottom: box.bottom / side };
     const standing: { readonly foot: number; readonly draw: () => void }[] = [];
     const stand = <T extends { readonly foot: number }>(things: readonly T[], draw: (thing: T) => void) => {
       for (const thing of things) standing.push({ foot: thing.foot, draw: () => draw(thing) });
     };
-    for (const cell of cellsReaching(scene, part, farthest(relief ? [drawn, relief.reach] : [drawn]))) {
+    for (const cell of cellsReaching(scene, part, farthest([drawn, ...[relief, sky].flatMap(of => (of ? [of.reach] : []))]))) {
       if (terrain[cell] === UNSEEN) continue;
       stand(land.propsOf(cell), prop => this.prop(prop, lands[cell]));
       stand(relief?.standingOn(cell) ?? [], grown => this.grown(grown, lands[cell]));
       stand(land.wallsOf(cell), piece => this.stamp(piece.pixels, piece, WALL));
       stand(land.towersOf(cell), tower => this.prop(tower, WALL));
+      for (const floating of sky?.over(cell) ?? []) standing.push({ foot: floating.foot + (floating.isBehind ? -OFF_GROUND : OFF_GROUND), draw: () => this.prop(floating, NOBODY, floating.share) });
     }
     this.standers.fill(NOBODY);
     for (const { draw } of standing.sort((a, b) => a.foot - b.foot)) draw();
   }
 
-  /** Draws a prop of the land `of` where it stands. */
-  private prop(standing: Standing, of: number): void {
-    this.stamp(standing.prop.sprite.pixels, cornerOf(standing, this.scene.side), of);
+  /** Draws a prop of the land `of` where it stands, as {@link stamp} does. */
+  private prop(standing: Standing, of: number, share?: number): void {
+    this.stamp(standing.prop.sprite.pixels, cornerOf(standing, this.scene.side), of, share);
   }
 
   /** Draws a grown prop of the land `of` part by part at its own size. */
@@ -308,17 +311,17 @@ class Painter {
     return this.cells[at] < 0 || this.scene.terrain[this.cells[at]] === UNSEEN;
   }
 
-  /** Draws `pixels` of a thing of the land `of` with their upper left one at `corner`, on the pixels of the cells ever seen. */
-  private stamp(pixels: Pixels, corner: { readonly left: number; readonly top: number }, of: number): void {
+  /** Draws `pixels` of a thing of the land `of` with their upper left one at `corner`, on the pixels of the cells ever seen; with a `share` of itself only as strong as that, and clear of the markers. */
+  private stamp(pixels: Pixels, corner: { readonly left: number; readonly top: number }, of: number, share?: number): void {
     const left = corner.left - this.box.left;
     const top = corner.top - this.box.top;
     const { data } = this.out;
     for (let j = Math.max(0, -top); j < Math.min(pixels.height, this.height - top); j++) {
       for (let i = Math.max(0, -left); i < Math.min(pixels.width, this.width - left); i++) {
         const from = (j * pixels.width + i) * 4;
-        const alpha = pixels.data[from + 3] / 255;
         const at = (top + j) * this.width + left + i;
-        if (alpha === 0 || this.isDark(at)) continue;
+        if (pixels.data[from + 3] === 0 || this.isDark(at)) continue;
+        const alpha = pixels.data[from + 3] / 255 * (share === undefined ? 1 : share * this.clearing(at, corner.left + i, corner.top + j));
         this.standers[at] = of;
         for (let k = 0; k < 3; k++) data[at * 4 + k] += (pixels.data[from + k] - data[at * 4 + k]) * alpha;
       }
@@ -327,7 +330,7 @@ class Painter {
 
   /** Draws the lines between the cells, then dims each cell seen by its shade, fading into it from the darker cells beside it. */
   private fog(): void {
-    const { scene: { side, terrain, shade, marked }, cells, land } = this;
+    const { scene: { side, terrain, shade }, cells, land } = this;
     this.eachPixel((at, px, py) => {
       const cell = cells[at];
       if (cell < 0 || terrain[cell] === UNSEEN) return;
@@ -341,9 +344,14 @@ class Painter {
         else if (darkest >= level) this.dim(at, faded(land.shareOfShade(cell, px, py, level, SHADES.old) * waver, SHADE_FADE));
       }
       if (darkest !== DARK) return;
-      const clearing = marked.has(cell) ? faded(land.offCentre(cell, px, py), CLEARING) : 1;
-      this.blend(at, onLine ? FOG_LINE : FOG, faded(land.shareOfShade(cell, px, py, DARK, DARK) * waver, FOG_FADE) * clearing);
+      this.blend(at, onLine ? FOG_LINE : FOG, faded(land.shareOfShade(cell, px, py, DARK, DARK) * waver, FOG_FADE) * this.clearing(at, px, py));
     });
+  }
+
+  /** How much of what covers a pixel is left there: less towards the middle of a cell with a marker. */
+  private clearing(at: number, px: number, py: number): number {
+    const cell = this.cells[at];
+    return this.scene.marked.has(cell) ? faded(this.land.offCentre(cell, px, py), CLEARING) : 1;
   }
 
   /** Greys and darkens a pixel by one shade, or by `share` of it. */

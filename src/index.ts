@@ -5,8 +5,8 @@ export { TILE_KINDS, isBuiltinLook, isOwnLook, isTileKind, readTerrainTile, type
 export { TILE_PIECES, type TilePiece } from './tile-pieces.js';
 export {
   BOX_SHAPES, TILE_LIMITS, TILE_PARAMS, TILE_PATTERNS, TILE_SIDE, changingParams, readTileRecipe,
-  type BoxShape, type BoxShapeKind, type MoundShape, type PeakShape, type PieceProp, type PixelShape, type TileGate, type TileLayer, type TileParam, type TileParamValues,
-  type TileParams, type TilePattern, type TilePicture, type TileProblem, type TileProp, type TileRecipe, type TileShape, type TileStrip, type TileWall, type WrittenRecipe,
+  type AboveKind, type AboveWord, type BoxShape, type BoxShapeKind, type MoundShape, type PeakShape, type PieceProp, type PixelShape, type TileAbove, type TileGate, type TileLayer,
+  type TileParam, type TileParamValues, type TileParams, type TilePattern, type TilePicture, type TileProblem, type TileProp, type TileRecipe, type TileShape, type TileStrip, type TileWall, type WrittenRecipe,
 } from './tile-recipe.js';
 export {
   BUILTIN_TILE_IDS, DEFAULT_TILE_SET, TILE_SCALES, TILE_SET_IDS, UNKNOWN_TILE_SET, isTileSetId, kindsAt,

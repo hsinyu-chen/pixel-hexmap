@@ -1,12 +1,13 @@
 import { sheetSpan, type GridSize } from './hex-layout.js';
 import { SHADES, UNSEEN, assertHexMap, type HexMap, type TerrainLook } from './hex-map.js';
+import { aboveIn } from './library/above-looks.js';
 import { withPictures } from './library/piece-pictures.js';
 import { UNKNOWN_TILE_KIND, isBuiltinLook, isOwnLook, isTileKind, styleOf, type TerrainTile } from './terrain-tile.js';
 import { around, type Box } from './tile-box.js';
 import { shownGround, type Footing } from './tile-ground.js';
 import { tileIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
-import { hasStraightEdges, inkOf, standsAround, stripOf } from './tile-params.js';
+import { hasStraightEdges, inkOf, paramsOf, standsAround, stripOf } from './tile-params.js';
 import { colorOf, rgbOf } from './tile-pixels.js';
 import { TILE_SIDE, changingParams, type TileRecipe } from './tile-recipe.js';
 import { assertTileStyle, isLandKind, type TileStyle } from './tile-sets.js';
@@ -76,7 +77,8 @@ export function recipeOf(look: TerrainLook, style: TileStyle = {}, index = 0): T
   const drawnIn = tile ? styleOf(tile, style) : style;
   assertTileStyle(drawnIn);
   const recipe = isBuiltinLook(tile) ? tileIn(drawnIn, tile.kind) : plain();
-  const changes = changingParams(tile ?? {});
+  const { above, ...params } = changingParams(tile ?? {});
+  const changes = { ...params, ...(above !== undefined && above !== paramsOf(recipe).above && { above: aboveIn(above) }) };
   return Object.keys(changes).length > 0 ? { ...recipe, ...changes } : recipe;
 }
 
