@@ -272,6 +272,24 @@ describe('BlockMaker', () => {
     expect(maker().querySelector('select')!.value).toBe('Other');
   });
 
+  it.each<[string, Availability]>([['nothing else', 'unavailable'], ['the one in the browser', 'available']])('says so where the saved ones cannot be read at first, beside %s, and tries again', async (_, available) => {
+    await connected();
+    await type('Glass');
+    const reading = vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new Error('no'); });
+    await visit(available);
+    await vi.waitFor(() => expect(told()).toBe('Your saved models cannot be read right now.'));
+    expect(await violations()).toEqual([]);
+    await press('Try again');
+    expect(told()).toBe('Your saved models cannot be read right now.');
+    reading.mockRestore();
+    button('Try again')!.focus();
+    await press('Try again');
+    await vi.waitFor(() => expect(maker().querySelector('select')?.value).toBe('Mine'));
+    await fixture.whenStable();
+    expect([button('Try again'), told(), button('Draw it')!.disabled]).toEqual([undefined, '', false]);
+    expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
+  });
+
   it('says why another model is to be chosen, too, after a block of one that was deleted meanwhile', async () => {
     await connected();
     await type('Glass');

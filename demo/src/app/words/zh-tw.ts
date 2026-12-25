@@ -70,6 +70,8 @@ export const ZH_TW: Words = {
   modelSettings: '模型設定',
   chooseModel: '選一個模型',
   modelGone: '你原本選的模型不能用了。',
+  modelsUnread: '現在讀不到你存好的模型。',
+  tryAgain: '再試一次',
   chooseToGoOn: '請自己選一個模型再繼續。',
   draw: '畫出來',
   stop: '停止',

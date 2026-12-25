@@ -81,6 +81,8 @@ export const EN = {
   modelSettings: 'Model settings',
   chooseModel: 'Choose a model',
   modelGone: 'The model you had chosen can no longer be used.',
+  modelsUnread: 'Your saved models cannot be read right now.',
+  tryAgain: 'Try again',
   chooseToGoOn: 'Please choose another model.',
   draw: 'Draw it',
   stop: 'Stop',

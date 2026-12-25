@@ -120,6 +120,7 @@ describe('The model that is asked', () => {
         const open = fails();
         visit();
         await settled();
+        expect(page.models.isLost() && set !== BUILT_IN, past.join(' > ')).toBe(false);
         open.mockRestore();
       },
     };

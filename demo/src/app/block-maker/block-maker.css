@@ -11,7 +11,7 @@ section, form {
   gap: 0.6rem;
 }
 
-form > button {
+form > button, .again {
   justify-self: start;
 }
 

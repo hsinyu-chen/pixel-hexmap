@@ -51,11 +51,12 @@ export class BlockMaker {
 
   protected readonly hasFailed = computed(() => {
     const [outcome, news] = [this.making.outcome(), this.making.news()];
-    return outcome ? typeof outcome === 'object' && 'failure' in outcome : news === 'failed' || news === 'gone';
+    return outcome ? typeof outcome === 'object' && 'failure' in outcome : news === 'failed' || news === 'gone' || this.models.isUnread();
   });
   /** What there is to tell, in the order it is read. */
   protected readonly told = computed<readonly string[]>(() => {
     if (this.asking.isRunning()) return [this.words().asking];
+    if (this.models.isUnread()) return [...this.toldLast(), this.words().modelsUnread];
     if (!this.models.isLost()) return this.toldLast();
     const [words, outcome] = [this.words(), this.making.outcome()];
     const isTold = outcome !== null && typeof outcome === 'object' && 'failure' in outcome && (outcome.failure.kind === 'gone' || outcome.failure.kind === 'absent');

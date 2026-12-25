@@ -22,7 +22,7 @@ export class SavedModels {
   private readonly window = inject(DOCUMENT).defaultView;
   /** This browser keeps what is saved on this page; not where its site data is blocked. */
   readonly areKept = signal(true);
-  /** Null until they were looked for. */
+  /** Null until they were read. */
   private readonly read = signal<readonly SavedModel[] | null>(null);
   readonly all = computed(() => this.read() ?? []);
   /** The browser has a model of its own; null until that was asked. */
@@ -36,6 +36,8 @@ export class SavedModels {
     const chosen = this.chosen();
     return (chosen === BUILT_IN ? this.hasBuiltIn() : this.all().some(({ id }) => id === chosen)) ? chosen : null;
   });
+  /** The chosen one is among those saved here, which could not be read yet: nobody knows whether it is there. */
+  readonly isUnread = computed(() => this.read() === null && !this.areKept() && this.chosen() !== null && this.chosen() !== BUILT_IN);
   /** The chosen one was looked for, and is not there. */
   readonly isLost = computed(() => this.chosen() !== null && this.toAsk() === null && (this.chosen() === BUILT_IN ? this.hasBuiltIn : this.read)() !== null);
 
@@ -54,7 +56,16 @@ export class SavedModels {
     try {
       this.window?.localStorage.setItem(STORED_AS, id);
     } catch {
-      // In a browser that keeps nothing it is chosen until the page is left.
+      this.forget();
+    }
+  }
+
+  /** Has the next visit begin without a choice, where the new one cannot be kept: the one before is not to come back by itself. */
+  private forget(): void {
+    try {
+      this.window?.localStorage.removeItem(STORED_AS);
+    } catch {
+      // A browser that keeps nothing holds no choice from before.
     }
   }
 
@@ -72,7 +83,7 @@ export class SavedModels {
     // A later one knows more.
     if (reading !== this.readings) return;
     this.areKept.set(saved !== null);
-    this.read.set(saved ? sorted(saved.map(({ id, name }) => ({ id, name }))) : this.all());
+    if (saved) this.read.set(sorted(saved.map(({ id, name }) => ({ id, name }))));
   }
 
   private stored(): string | null {

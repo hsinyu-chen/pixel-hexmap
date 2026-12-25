@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { BrowserIndexedDBStorage } from '@hcs/llm-core';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MODELS_DATABASE, SavedModels } from './saved-models';
+import { BUILT_IN, MODELS_DATABASE, SavedModels } from './saved-models';
 
 describe('SavedModels', () => {
   beforeEach(() => {
@@ -82,6 +82,33 @@ describe('SavedModels', () => {
     await models.refresh();
     expect([models.toAsk(), models.all().length]).toEqual(['1', 1]);
     open.mockRestore();
+  });
+
+  it('does not call the chosen one gone where the first reading fails', async () => {
+    await save(new BrowserIndexedDBStorage(MODELS_DATABASE), '1', 'Work');
+    TestBed.inject(SavedModels).choose('1');
+    TestBed.resetTestingModule();
+    const open = vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new Error('no'); });
+    const models = TestBed.inject(SavedModels);
+    await models.refresh();
+    expect([models.toAsk(), models.isLost(), models.isUnread()]).toEqual([null, false, true]);
+    models.choose(BUILT_IN);
+    expect(models.isUnread()).toBe(false);
+    models.choose('1');
+    open.mockRestore();
+    await models.refresh();
+    expect([models.toAsk(), models.isLost(), models.isUnread()]).toEqual(['1', false, false]);
+  });
+
+  it('does not turn back to the choice before when the new one cannot be kept', () => {
+    const models = TestBed.inject(SavedModels);
+    models.choose('1');
+    const keep = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    models.choose('2');
+    expect(models.chosen()).toBe('2');
+    keep.mockRestore();
+    TestBed.resetTestingModule();
+    expect(TestBed.inject(SavedModels).chosen()).toBeNull();
   });
 
   it('does not lose the one that was just connected to a reading that began before', async () => {
