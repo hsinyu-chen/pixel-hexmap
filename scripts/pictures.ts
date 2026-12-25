@@ -12,7 +12,7 @@ const picture = (map: HexMap) => paintMap(hexScene(map));
 
 /** The island in slanted slices, each in another style. */
 function hero(): void {
-  const slices: readonly TileSetId[] = ['medieval', 'xianxia', 'gothic', 'cyberpunk'];
+  const slices: readonly TileSetId[] = ['oasis', 'xianxia', 'medieval', 'cyberpunk'];
   const pictures = slices.map(set => picture({ ...ISLAND, set }));
   const { width, height } = pictures[0];
   const sheet = new Sheet(width, height);
@@ -77,6 +77,21 @@ const CORNER = lettered([
 function styles(): void {
   const { width, height } = picture(CORNER);
   gallery('docs/styles.png', TILE_SET_IDS, 3, { width, height }, set => [set], (sheet, set, left, top) => sheet.lay(picture({ ...CORNER, set }), left, top));
+}
+
+/** A part of a city within its wall, and the way through the gate to its large building. */
+const CITY = lettered([
+  '.cccccccc',
+  'cccccCccc',
+  'cccccc=cc',
+  'ccccc=ccc',
+  '#####G###',
+  '"....=..f',
+]);
+
+function cities(): void {
+  const { width, height } = picture(CITY);
+  gallery('docs/cities.png', TILE_SET_IDS, 2, { width: width * 2, height: height * 2 }, set => [set], (sheet, set, left, top) => sheet.lay(picture({ ...CITY, set }), left, top, 2));
 }
 
 function pieces(): void {
@@ -179,4 +194,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, settings, pieces, villages, own, climates, fog]) draw();
+for (const draw of [logo, hero, looks, styles, cities, settings, pieces, villages, own, climates, fog]) draw();

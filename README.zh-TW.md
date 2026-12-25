@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-<img src="docs/hero.png" width="876" alt="一座有山、河、城牆與港口的島,切成四片:中世紀、仙俠、哥德、賽博龐克。">
+<img src="docs/hero.png" width="876" alt="一座有山有河的島,上面有四座城(其中一座圍著城牆)和一個海邊小鎮,切成四片:綠洲、仙俠、中世紀、賽博龐克。">
 
 給它一張六角格地圖,每格是一種地形,它就畫成像素風的圖:相鄰的地形自然混在一起,山連成山脈,路、河、城牆一格接一格連成線,有房子、會動的水,還有霧。不需要圖檔,也沒有相依套件,瀏覽器和 Node 都能用。
 
@@ -98,6 +98,10 @@ writeFileSync('map.png', PNG.sync.write(png));
 <img src="docs/looks.png" width="876" alt="27 種地形各一張樣本,附名稱。">
 
 `road`、`track`、`river`、`wall`、`fence` 會一格接一格連起來;路經過水面就成了橋。`gate` 放在兩格城牆之間。`town` 與 `structure` 站在周圍的土地上。`city` 用房屋和巷道蓋滿自己的每一格,會讓開站在裡面的東西、路和城牆;村子的地圖上畫成 `town`。`garden`、`square`、`fence`、`graveyard` 是給[村子](#畫一座村子)用的,圖上畫的就是村子裡的樣子;在其他地圖會分別畫成 `farmland`、`town`、`wall`、`ruins`。`plain` 或 `null` 是單一顏色,依它在 `looks` 的順序從十二色裡配一色。
+
+<img src="docs/cities.png" width="948" alt="一座有城牆、城門、道路與大型建築的城,用 13 種風格各畫一次,附名稱。">
+
+每種風格的 `city`、`wall` 與 `gate`、`road`、`structure`。自己的城由 [`buildings`](#自己的圖樣) 決定房屋的樣子。
 
 ## 風格
 

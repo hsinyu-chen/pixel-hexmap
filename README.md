@@ -2,7 +2,7 @@
 
 English | [繁體中文](README.zh-TW.md)
 
-<img src="docs/hero.png" width="876" alt="An island with mountains, a river, a walled city and a port, cut into four slices: medieval, xianxia, gothic and cyberpunk.">
+<img src="docs/hero.png" width="876" alt="An island with mountains, a river, four cities, one of them walled, and a town by the sea, cut into four slices: oasis, xianxia, medieval and cyberpunk.">
 
 Give it a hexagon map, one kind of terrain for each cell, and it draws the map as pixel art: borders that blend, mountains that grow into ranges, roads, rivers and walls that run on from cell to cell, houses, moving water, fog. There are no image files and no dependencies, and it works in the browser and in Node.
 
@@ -98,6 +98,10 @@ writeFileSync('map.png', PNG.sync.write(png));
 <img src="docs/looks.png" width="876" alt="A sample of each of the 27 kinds of terrain, with its name.">
 
 `road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road over water is a bridge. A `gate` goes between two cells of a wall. A `town` and a `structure` stand on the land around them. A `city` fills all of its cells with houses and the lanes between them, and leaves room for what stands in it, for a road and for a wall; a map of a village draws a `town` for it. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
+
+<img src="docs/cities.png" width="948" alt="A walled city with its gate, a road and a large building, in each of the 13 styles, with their names.">
+
+A `city`, a `wall` with its `gate`, a `road` and a `structure`, in every style. The houses of a city of your own go by its [`buildings`](#a-look-of-your-own).
 
 ## Styles
 

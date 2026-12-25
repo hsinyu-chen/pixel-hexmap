@@ -20,7 +20,7 @@ function numbers(cols: number, ...at: readonly (readonly [col: number, row: numb
 
 /** The maps to begin with. */
 export const START_MAPS = {
-  island: (): NewMap => ({ ...withVineyard(ISLAND, [29, 13]), walked: numbers(ISLAND.cols, [27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]) }),
+  island: (): NewMap => ({ ...withVineyard(ISLAND, [24, 15]), walked: numbers(ISLAND.cols, [27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]) }),
   village: (): NewMap => ({ ...withVineyard(VILLAGE, [4, 11]), scale: 'village', walked: numbers(VILLAGE.cols, [14, 1], [13, 4], [13, 6], [10, 6], [7, 7]) }),
 } as const;
 export type StartMapId = keyof typeof START_MAPS;
