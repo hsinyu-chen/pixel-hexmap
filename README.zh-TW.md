@@ -393,9 +393,9 @@ const foodAt = (cell: number) => {
 
 地圖的 `looks` 依表的順序先放生態系:格子的數字小於 `biomes.length` 時就是第幾個生態系,拿它也能查你遊戲裡的資料。後面依序是 `sea`、`lake`、`river`、`road`、`town`、`structure`、`farmland`。`towns` 指的那一格是 `structure`,城鎮的房子與田在它周圍。
 
-## 霧
+## 戰爭迷霧
 
-格子不寫圖樣而寫 `UNSEEN`,就是霧,圖上看不出那裡有什麼。`shades` 讓一段時間以前看過的地方變暗。`keepClear` 讓格子的中間空著,留給你自己畫的標記。這裡的 `map` 是你自己的地圖,`cells` 要是一般的陣列;`daysSince` 記著每個看過的格子是幾天前看的。
+格子不寫圖樣而寫 `UNSEEN`,就是迷霧,圖上看不出那裡有什麼。`shades` 讓一段時間以前看過的地方變暗。`keepClear` 讓格子的中間空著,留給你自己畫、不會移動的標記,例如地點的名字;會走動的標記直接畫在上面,不然走到哪裡,哪裡的房子就會讓開。這裡的 `map` 是你自己的地圖,`cells` 要是一般的陣列;`daysSince` 記著每個看過的格子是幾天前看的。
 
 <!-- examples/fog.ts#fog -->
 ```ts
@@ -408,7 +408,6 @@ const scene = hexScene({
   ...map,
   cells: map.cells.map((look, cell) => (daysSince.has(cell) ? look : UNSEEN)),
   shades: map.cells.map((_, cell) => shadeOf(daysSince.get(cell) ?? 0)),
-  keepClear: [here],
 });
 ```
 

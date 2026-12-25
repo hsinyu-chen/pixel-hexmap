@@ -472,7 +472,8 @@ describe('MapState', () => {
     const before = seen();
     one.walk(0);
     expect(seen()).toBeGreaterThan(before);
-    expect(one.map().keepClear).toEqual([0]);
+    expect(one.here()).toBe(0);
+    expect(one.map().keepClear, 'houses step aside for whoever walks').toBeUndefined();
     expect(one.blockAt(0)?.from).toBe('sea');
     expect(one.blockAt(one.cells().length - 1)).toBeNull();
     one.take(placeOf('road'));
