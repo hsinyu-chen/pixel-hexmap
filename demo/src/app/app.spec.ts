@@ -228,6 +228,23 @@ describe('App', () => {
     expect(document.activeElement).toBe(all('.actions button', 'Edit its recipe')[0]);
   });
 
+  it('shows what floats over a block from the start, changes it, and gives it back with Reset', async () => {
+    const above = () => all('app-block-picker app-choice fieldset').find(row => row.querySelector('legend')!.textContent === 'Above')!;
+    const chosen = () => above().querySelector<HTMLInputElement>('input:checked')!.value;
+    await click('[role=tab]', 'Paint');
+    state.take(placeOf('mountain'));
+    await fixture.whenStable();
+    expect(chosen()).toBe('none');
+    state.styleId.set('xianxia');
+    await fixture.whenStable();
+    expect(chosen()).toBe('clouds');
+    above().querySelector<HTMLInputElement>('input[value=none]')!.click();
+    await fixture.whenStable();
+    expect([chosen(), state.block().look]).toEqual(['none', { kind: 'mountain', above: 'none' }]);
+    await click('app-block-picker button', 'Reset');
+    expect(chosen()).toBe('clouds');
+  });
+
   it('hides the copies of what the scale has no use for, but not the chosen one', async () => {
     await click('[role=tab]', 'Paint');
     state.scale.set('village');
