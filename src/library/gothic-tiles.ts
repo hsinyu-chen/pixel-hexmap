@@ -1,6 +1,6 @@
 import type { Style } from '../tile-sets.js';
 import { pieceProp } from './piece-pictures.js';
-import { BARE_TREE_ROWS, REED_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { BARE_TREE_ROWS, REED_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 
 const SLATE = { o: '#17151f', r: '#7d7899', q: '#524d6b' };
 const STONE = { w: '#aba4a8', v: '#837c85', d: '#5f5864', k: '#241f2b' };
@@ -75,9 +75,7 @@ export const GOTHIC_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#5d5b68', layers: mottled('#54525f', '#686673') },
-    props: [
-      { name: 'peak', amount: 6, width: 17, height: 19, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 17, h: 19, color: '#5c5b6e', top: '#acbad6' }] },
-    ],
+    props: [mountains([17, 19], 6, '#5c5b6e', '#acbad6')],
   },
   road: {
     height: 3,

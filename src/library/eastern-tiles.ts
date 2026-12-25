@@ -1,6 +1,6 @@
 import type { Style } from '../tile-sets.js';
 import { pieceProp } from './piece-pictures.js';
-import { REED_ROWS, ROCK_ROWS, TUFT, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { REED_ROWS, ROCK_ROWS, TUFT, drawn, gatehouse, mottled, mountains, standingWall } from './tile-parts.js';
 
 const BAMBOO = { o: '#17331a', l: '#8dbd52', m: '#5b943d', d: '#3b7034', s: '#25502a', c: '#b7c96e', n: '#64823a' };
 
@@ -83,8 +83,8 @@ export const EASTERN_TILES = {
     liquid: false,
     ground: { base: '#a39a72', layers: mottled('#958c66', '#b0a781') },
     props: [
-      { name: 'slender peak', amount: 5, width: 15, height: 24, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 15, h: 24, color: '#86b09a', top: '#4f86a2' }] },
-      { name: 'broad peak', amount: 5, width: 22, height: 20, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 22, h: 20, color: '#8fae8c', top: '#5f9a8c' }] },
+      { ...mountains([15, 24], 5, '#86b09a', '#4f86a2'), name: 'slender peak' },
+      { ...mountains([22, 20], 5, '#8fae8c', '#5f9a8c'), name: 'broad peak' },
     ],
   },
   road: {

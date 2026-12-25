@@ -1,5 +1,5 @@
 import type { Style } from '../tile-sets.js';
-import { LEAF_TREE_ROWS, SOLAR_FIELD_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { LEAF_TREE_ROWS, SOLAR_FIELD_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const TOWER = { o: '#0b0d1c', l: '#6d76a8', m: '#3d4470', d: '#272c4e', k: '#121428' };
@@ -77,9 +77,7 @@ export const CYBERPUNK_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#494a60', layers: mottled('#424358', '#525369') },
-    props: [
-      { name: 'peak', amount: 5, width: 21, height: 17, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 21, h: 17, color: '#4d5170', top: '#9a94bc' }] },
-    ],
+    props: [mountains([21, 17], 5, '#4d5170', '#9a94bc')],
   },
   road: {
     height: 3,

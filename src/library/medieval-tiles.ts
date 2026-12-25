@@ -1,6 +1,6 @@
 import type { Style } from '../tile-sets.js';
 import { pieceProp } from './piece-pictures.js';
-import { LEAF_TREE_ROWS, PINE_ROWS, ROCK_ROWS, TUFT, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { LEAF_TREE_ROWS, PINE_ROWS, ROCK_ROWS, TUFT, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 
 const LEAF_TREE_COLORS = { o: '#1b3d20', d: '#2b6233', m: '#40854a', l: '#74b267', t: '#4a2f1d' };
 
@@ -39,9 +39,7 @@ export const MEDIEVAL_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#7c766f', layers: mottled('#716b64', '#878179') },
-    props: [
-      { name: 'peak', amount: 6, width: 24, height: 15, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 15, color: '#9c958c', top: '#f0f3f5' }] },
-    ],
+    props: [mountains([24, 15], 6, '#9c958c', '#f0f3f5')],
   },
   road: {
     height: 3,

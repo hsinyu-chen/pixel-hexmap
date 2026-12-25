@@ -1,6 +1,6 @@
 import type { Style } from '../tile-sets.js';
 import { pieceProp } from './piece-pictures.js';
-import { BARE_TREE_ROWS, DRY_GRASS_ROWS, REED_ROWS, ROCK_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { BARE_TREE_ROWS, DRY_GRASS_ROWS, REED_ROWS, ROCK_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 
 const DRY_GRASS_COLORS = { d: '#7d6a35', l: '#d8c47a' };
 
@@ -108,9 +108,7 @@ export const WASTELAND_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#8a6547', layers: mottled('#7e5b3f', '#967052') },
-    props: [
-      { name: 'peak', amount: 6, width: 24, height: 15, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 15, color: '#ab5c3a', top: '#dc9a58' }] },
-    ],
+    props: [mountains([24, 15], 6, '#ab5c3a', '#dc9a58')],
   },
   road: {
     height: 3,

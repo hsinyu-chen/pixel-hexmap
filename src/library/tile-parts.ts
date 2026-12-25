@@ -25,6 +25,11 @@ export function rollingHill(color: string): TileProp {
   return { name: 'hill', amount: 4, width: 24, height: 7, grows: true, shapes: [{ kind: 'mound', x: 0, y: 0, w: 24, h: 7, color }] };
 }
 
+/** Mountains of the colour `color`, their tips covered in `top`. */
+export function mountains([width, height]: readonly [width: number, height: number], amount: number, color: string, top: string): TileProp {
+  return { name: 'peak', amount, width, height, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: width, h: height, color, top }] };
+}
+
 /** A wall of the colour `top` with a little `grain` on top, and a tower drawn pixel by pixel. */
 export function standingWall(
   { top, grain, ...strip }: { readonly top: string; readonly grain: string; readonly width: number; readonly line?: string },

@@ -1,5 +1,5 @@
 import type { Style } from '../tile-sets.js';
-import { CROP_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { CROP_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const CLAY = { o: '#4a2f1c', l: '#fbe8c0', m: '#e2c08a', d: '#b48a58', k: '#5a3a26' };
@@ -54,9 +54,7 @@ export const OASIS_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#a8693f', layers: mottled('#9b5e37', '#b5764b') },
-    props: [
-      { name: 'peak', amount: 5, width: 24, height: 15, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 15, color: '#c07a48', top: '#f4cc8e' }] },
-    ],
+    props: [mountains([24, 15], 5, '#c07a48', '#f4cc8e')],
   },
   road: {
     height: 3,

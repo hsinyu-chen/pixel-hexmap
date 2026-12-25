@@ -1,7 +1,7 @@
 import type { Style } from '../tile-sets.js';
 import { pieceProp } from './piece-pictures.js';
 import { PIECE_PICTURES } from './pieces.js';
-import { HULL, REED_ROWS, SMALL_CRATER_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { HULL, REED_ROWS, SMALL_CRATER_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 
 const PINK_CRYSTAL = { o: '#5a2a4c', l: '#ffd9ee', m: '#ec8fc0', d: '#b0588f' };
 const RED_CRATER = { o: '#6d4436', l: '#d3a38f', m: '#b98672', d: '#7d5040', k: '#5a372c' };
@@ -68,9 +68,7 @@ export const SPACE_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#84625c', layers: mottled('#795852', '#906e67') },
-    props: [
-      { name: 'peak', amount: 5, width: 20, height: 17, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 20, h: 17, color: '#b57a66', top: '#f0c9a0' }] },
-    ],
+    props: [mountains([20, 17], 5, '#b57a66', '#f0c9a0')],
   },
   road: {
     height: 3,

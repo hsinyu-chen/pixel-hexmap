@@ -1,5 +1,5 @@
 import type { Style } from '../tile-sets.js';
-import { BARE_TREE_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { BARE_TREE_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const BASALT = { o: '#120a12', l: '#8a7484', m: '#574454', d: '#372838', k: '#1c121e' };
@@ -76,9 +76,7 @@ export const INFERNAL_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#45303a', layers: [...mottled('#3d2a33', '#4f3843'), { pattern: 'cracks', color: '#e0582c', size: 9, amount: 1 }] },
-    props: [
-      { name: 'peak', amount: 5, width: 21, height: 17, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 21, h: 17, color: '#4c3644', top: '#ff8a3c' }] },
-    ],
+    props: [mountains([21, 17], 5, '#4c3644', '#ff8a3c')],
   },
   road: {
     height: 3,

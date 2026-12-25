@@ -1,7 +1,7 @@
 import type { Style } from '../tile-sets.js';
 import { EASTERN_TILES } from './eastern-tiles.js';
 import { SPACE_TILES } from './space-tiles.js';
-import { RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 
 const PALACE = { o: '#20343c', y: '#ffd76a', r: '#5fc4b8', q: '#2f8a88', w: '#ffffff', v: '#cfdfe4', d: '#9fb6c0' };
 const CLOUD = { c: '#ffffff', s: '#c4d9ea' };
@@ -89,9 +89,7 @@ export const XIANXIA_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#a9c4c6', layers: [...mottled('#9db9bc', '#b6d0d1'), { pattern: 'waves', color: '#eef8fa', size: 9, amount: 4 }] },
-    props: [
-      { name: 'peak', amount: 6, width: 13, height: 22, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 13, h: 22, color: '#5f9ea6', top: '#f7ffff' }] },
-    ],
+    props: [mountains([13, 22], 6, '#5f9ea6', '#f7ffff')],
   },
   road: {
     height: 3,

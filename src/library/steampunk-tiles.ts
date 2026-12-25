@@ -1,5 +1,5 @@
 import type { Style } from '../tile-sets.js';
-import { CROP_ROWS, LEAF_TREE_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { CROP_ROWS, LEAF_TREE_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const BRASS = { o: '#24170f', l: '#f0c878', m: '#c08c40', d: '#80562a' };
@@ -84,9 +84,7 @@ export const STEAMPUNK_TILES = {
     height: 8,
     liquid: false,
     ground: { base: '#6e6258', layers: mottled('#64594f', '#7a6e63') },
-    props: [
-      { name: 'peak', amount: 5, width: 21, height: 17, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 21, h: 17, color: '#7a6656', top: '#dcc8ac' }] },
-    ],
+    props: [mountains([21, 17], 5, '#7a6656', '#dcc8ac')],
   },
   road: {
     height: 3,
