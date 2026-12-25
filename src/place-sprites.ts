@@ -51,6 +51,14 @@ const SOLID_ALPHA = 200;
 
 interface Point { readonly x: number; readonly y: number }
 
+const keyOf = ({ x, y }: Point) => `${x},${y}`;
+
+/** Every pixel of a picture row by row, and of `room` more on every side. */
+function gridOf(width: number, height: number, room = 0): Point[] {
+  const across = width + 2 * room;
+  return Array.from({ length: across * (height + 2 * room) }, (_, at) => ({ x: at % across - room, y: Math.floor(at / across) - room }));
+}
+
 /** The solid pixels of `sprite`, and what there is to know of them. */
 function solidOf({ pixels: { width, height, data } }: Sprite) {
   const isInside = ({ x, y }: Point) => x >= 0 && y >= 0 && x < width && y < height;
@@ -59,8 +67,7 @@ function solidOf({ pixels: { width, height, data } }: Sprite) {
     const [r, g, b] = data.subarray((y * width + x) * 4);
     return [r, g, b];
   };
-  const all = Array.from({ length: width * height }, (_, at): Point => ({ x: at % width, y: Math.floor(at / width) }));
-  return { all, solid: all.filter(isSolid), isSolid, colorAt };
+  return { solid: gridOf(width, height).filter(isSolid), isInside, isSolid, colorAt };
 }
 
 /** The pixels beside one along the rows and columns. */
@@ -71,7 +78,6 @@ const around = ({ x, y }: Point): Point[] => [-1, 0, 1].flatMap(down => [-1, 0, 
 
 /** `points` in groups of those that hold together by the pixels `near` each. */
 function connected(points: readonly Point[], near: (at: Point) => readonly Point[]): Point[][] {
-  const keyOf = ({ x, y }: Point) => `${x},${y}`;
   const left = new Map(points.map(point => [keyOf(point), point]));
   return points.flatMap(first => {
     if (!left.delete(keyOf(first))) return [];
@@ -81,31 +87,59 @@ function connected(points: readonly Point[], near: (at: Point) => readonly Point
   });
 }
 
-/** An empty picture as large as `sprite`, and what paints a pixel of it. */
-function canvasLike({ pixels: { width, height } }: Sprite) {
-  const pixels = emptyPixels(width, height);
-  const put = ({ x, y }: Point, color: Rgb, alpha = 255) => pixels.data.set([...color, alpha], (y * width + x) * 4);
-  const isEmpty = ({ x, y }: Point) => pixels.data[(y * width + x) * 4 + 3] === 0;
+/** An empty picture as large as `sprite` with `room` more on every side, and what paints a pixel of it, counted from the corner of `sprite`. */
+function canvasLike({ pixels: { width, height } }: Sprite, room = 0) {
+  const pixels = emptyPixels(width + 2 * room, height + 2 * room);
+  const indexOf = ({ x, y }: Point) => ((y + room) * pixels.width + x + room) * 4;
+  const put = (at: Point, color: Rgb, alpha = 255) => pixels.data.set([...color, alpha], indexOf(at));
+  const isEmpty = (at: Point) => pixels.data[indexOf(at) + 3] === 0;
   return { pixels, put, isEmpty };
+}
+
+/** The first `count` rings of pixels around what is solid in `sprite`, from the inside out, counted from the corner of its picture and outside of it too. A gap inside the picture has them only where more of it stays open than they take. */
+export function ringsAround(sprite: Sprite, count: number): Point[][] {
+  const { pixels: { width, height } } = sprite;
+  const { isSolid } = solidOf(sprite);
+  const gaps = connected(gridOf(width, height, count).filter(at => !isSolid(at)), besides).map(gap => {
+    let [rest, isBefore] = [gap, isSolid];
+    const rings = Array.from({ length: count }, () => {
+      const ring = rest.filter(at => besides(at).some(isBefore));
+      const taken = new Set(ring.map(keyOf));
+      rest = rest.filter(at => !taken.has(keyOf(at)));
+      isBefore = at => taken.has(keyOf(at));
+      return ring;
+    });
+    return { rings, isOpen: rest.length > gap.length - rest.length };
+  });
+  // The first gap holds the corner of the grid, so it is what lies around the picture.
+  const ringed = gaps.filter(({ isOpen }, at) => at === 0 || isOpen);
+  return Array.from({ length: count }, (_, ring) => ringed.flatMap(({ rings }) => rings[ring]));
+}
+
+/** `sprite` with an edge around it, a ring of pixels in each of `colors` from the inside out, and its picture as much larger on every side. */
+export function outlined(sprite: Sprite, ...colors: readonly Rgb[]): Sprite {
+  const { pixels: { width, height, data }, rim } = sprite;
+  const room = colors.length;
+  const { pixels, put } = canvasLike(sprite, room);
+  for (let y = 0; y < height; y++) pixels.data.set(data.subarray(y * width * 4, (y + 1) * width * 4), ((y + room) * pixels.width + room) * 4);
+  for (const [i, ring] of ringsAround(sprite, room).entries()) for (const at of ring) put(at, colors[i]);
+  return { pixels, rim: rim + room };
 }
 
 const UNKNOWN = { light: [74, 81, 112], dark: [30, 33, 52], rim: [205, 214, 236] } as const satisfies Record<string, Rgb>;
 /** The pixels of the smallest square that is room enough for a rim on both sides and an opening between. */
-const ROOM = Array.from({ length: 9 }, (_, at): Point => ({ x: at % 3, y: Math.floor(at / 3) }));
+const ROOM = gridOf(3, 3);
 
 /** `sprite` as somebody knows it who only heard of it: two dark tones, the lighter one where the picture is light, inside a pale rim. */
 export function silhouetteOf(sprite: Sprite): Sprite {
-  const { all, solid, isSolid, colorAt } = solidOf(sprite);
+  const { solid, isInside, isSolid, colorAt } = solidOf(sprite);
   const { pixels, put } = canvasLike(sprite);
   const mean = solid.reduce((total, at) => total + lightness(colorAt(at)), 0) / solid.length;
   for (const at of solid) put(at, lightness(colorAt(at)) > mean ? UNKNOWN.light : UNKNOWN.dark);
-  const isRim = (at: Point) => besides(at).some(isSolid);
+  // A slit that only the rim would fill stays open.
   const isRoomy = ({ x, y }: Point) => ROOM.some(from => ROOM.every(to => !isSolid({ x: x + to.x - from.x, y: y + to.y - from.y })));
-  for (const gap of connected(all.filter(at => !isSolid(at)), besides)) {
-    const edge = gap.filter(isRim);
-    // More rim than opening is a pale blot: a gap like that between the struts of a lattice stays open, and so does a slit in any.
-    if (edge.length * 2 < gap.length) for (const at of edge.filter(isRoomy)) put(at, UNKNOWN.rim);
-  }
+  const [rim] = ringsAround(sprite, 1);
+  for (const at of rim) if (isInside(at) && isRoomy(at)) put(at, UNKNOWN.rim);
   return { ...sprite, pixels };
 }
 

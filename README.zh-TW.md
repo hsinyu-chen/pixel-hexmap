@@ -418,16 +418,18 @@ const scene = hexScene({
 
 `drawPlace` 給地圖上的一個地點一張小圖:燈塔、礦場、橋……共 42 種,名稱在 `PLACE_KINDS`,`isPlaceKind` 判斷一個字是不是其中之一。
 
-<img src="docs/places.png" width="936" alt="42 種地點各一張小圖和名稱,其他風格的城鎮各一張,還有一座毀壞的燈塔和一座只有深色輪廓的燈塔。">
+<img src="docs/places.png" width="936" alt="42 種地點各一張小圖和名稱,其他風格的城鎮各一張,還有毀壞的、只有深色輪廓的和加了白邊的燈塔各一座。">
 
 城鎮、村莊、房子、客棧、商店、工廠、塔和遺跡長得像那種風格的建築;城堡、宮殿、神殿和礦場在風格有自己的建築時也是。其他種類各有一張,所有風格共用,只有 `ironfaith` 換成自己的顏色或自己的圖。用自己的風格時,挑一個最接近的內建風格。
 
 一張小圖最寬 32、最高 36 個像素(一格是 24)。它不是地圖的一部分,要自己疊上去。圖站在畫布的下緣,畫布每一邊另外多 `rim` 個像素,留給影子。`ruinOf` 把圖變成燒過的廢墟,`silhouetteOf` 給只聽說過的地方用;兩個都能用在任何一張圖上,`drawSprite` 畫出來的也可以。
 
+`outlined` 讓圖從地形上跳出來:給幾個顏色,就沿著外形由內到外描幾圈,一圈一個像素,`rim` 也跟著加幾個像素。圖中間的洞如果描了會幾乎填滿,例如鐵塔的支架之間,就留著不描。`ringsAround` 給出這幾圈是哪些像素,可以自己畫邊,例如會動的邊。
+
 <!-- examples/places.ts#places -->
 ```ts
 import { drawnCentre, isPlaceKind } from 'pixel-hexmap';
-import { HexCanvas, drawPlace, hexScene, putPixels, ruinOf, silhouetteOf } from 'pixel-hexmap/draw';
+import { HexCanvas, drawPlace, hexScene, outlined, putPixels, rgbOf, ruinOf, silhouetteOf } from 'pixel-hexmap/draw';
 
 const map = { cols: 6, rows: 4, cells: Array<number>(24).fill(0), looks: ['grass'], set: 'eastern' } as const;
 const places = [
@@ -435,6 +437,7 @@ const places = [
   { kind: 'mill', col: 4, row: 1, burnt: true },
   { kind: 'bridge', col: 3, row: 3, onlyHeardOf: true },
 ];
+const edge = ['#ffffff', '#1d1626'].map(rgbOf);   // from the inside out
 
 const frame = document.createElement('div');
 frame.style.cssText = 'position: relative; image-rendering: pixelated';
@@ -446,7 +449,7 @@ await new HexCanvas(land).show(hexScene(map));
 for (const { kind, col, row, burnt, onlyHeardOf } of places) {
   if (!isPlaceKind(kind)) continue;
   const whole = drawPlace(kind, map.set);
-  const { pixels, rim } = onlyHeardOf ? silhouetteOf(whole) : burnt ? ruinOf(whole) : whole;
+  const { pixels, rim } = outlined(onlyHeardOf ? silhouetteOf(whole) : burnt ? ruinOf(whole) : whole, ...edge);
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [pixels.width, pixels.height];
   putPixels(canvas, pixels, 0, 0);

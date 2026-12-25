@@ -1,7 +1,7 @@
 // Draws the pictures of the READMEs and the logo and icon of the demo page, with the built package: `npm run pictures`.
 import { writeFileSync } from 'node:fs';
 import { BUILTIN_TILE_IDS, DEFAULT_TILE_SET, PLACE_KINDS, SHADES, TILE_PARAMS, TILE_PIECES, TILE_SET_IDS, UNSEEN, drawnCentre, halfHeightAt, type BuiltinTileId, type HexMap, type KindTile, type PlaceKind, type TileKind, type TileSetId } from 'pixel-hexmap';
-import { drawPlace, drawSprite, hexScene, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
+import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
 import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
@@ -104,7 +104,7 @@ function pieces(): void {
   });
 }
 
-/** Every kind of place, a town in the other styles, and one place as a ruin and as somebody knows it who only heard of it. */
+/** Every kind of place, a town in the other styles, and one place as a ruin, as somebody knows it who only heard of it and with an edge. */
 function places(): void {
   const box = { width: 120, height: 88 };
   const as = (kind: PlaceKind, lines: readonly string[], set: TileSetId = DEFAULT_TILE_SET, change = (sprite: Sprite) => sprite) => ({ lines, set, sprite: change(drawPlace(kind, set)) });
@@ -113,6 +113,7 @@ function places(): void {
     ...TILE_SET_IDS.filter(set => set !== DEFAULT_TILE_SET).map(set => as('town', ['town', set], set)),
     as('lighthouse', ['ruined'], DEFAULT_TILE_SET, ruinOf),
     as('lighthouse', ['heard of'], DEFAULT_TILE_SET, silhouetteOf),
+    as('lighthouse', ['outlined'], DEFAULT_TILE_SET, sprite => outlined(sprite, ...['#ffffff', '#ffffff', '#1d1626'].map(rgbOf))),
   ];
   const ground = (set: TileSetId) => picture({ cols: 5, rows: 4, cells: Array<number>(20).fill(0), looks: ['grass'], set, keepClear: [...Array(20).keys()] });
   gallery('docs/places.png', items, 7, box, ({ lines }) => lines, (sheet, { set, sprite: { pixels, rim } }, left, top) => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ashen } from './library/ironfaith-ashes.js';
 import { PLACE_KINDS, type PlaceKind } from './place-kinds.js';
-import { drawPlace, ruinOf, silhouetteOf } from './place-sprites.js';
+import { drawPlace, outlined, ringsAround, ruinOf, silhouetteOf } from './place-sprites.js';
 import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
 import { firstDifference, pixelWords } from './testing/picture-compare.js';
-import { lightness, rgbOf } from './tile-pixels.js';
+import { lightness, rgbOf, type Rgb } from './tile-pixels.js';
 import { TILE_LIMITS, type TilePicture } from './tile-recipe.js';
 import { TILE_SET_IDS, type TileSetId } from './tile-sets.js';
 import { SHADOW_ALPHA, drawSprite, type Sprite } from './tile-sprite.js';
@@ -51,6 +51,14 @@ function strayOf(sprite: Sprite, change: (sprite: Sprite) => Sprite, rim = 0): s
   const [left, right, top, foot] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   return drawnIn(changed.data, 1).filter(({ x, y }) => x < left - rim || x > right + rim || y < top - 1 || y > foot + 1).map(({ x, y }) => `${x},${y}`);
 }
+/** `rows` of one colour, darker than any stone. */
+const block = (rows: readonly string[]) => drawSprite({ width: rows[0].length, height: rows.length, shapes: [{ kind: 'pixels', x: 0, y: 0, rows, palette: { x: '#5a2020' } }] }, GRASS, 24);
+const wall = (width: number, height: number) => Array<string>(height).fill('x'.repeat(width));
+/** A wall of `side` pixels a side around an opening of `open`. */
+const frame = (side: number, open: number) => {
+  const thick = (side - open) / 2;
+  return block(wall(side, side).map((row, y) => (y < thick || y >= side - thick ? row : `${'x'.repeat(thick)}${'.'.repeat(open)}${'x'.repeat(thick)}`)));
+};
 const differs = (a: Sprite, b: Sprite) => firstDifference(a.pixels, b.pixels) !== null;
 
 describe.each(TILE_SET_IDS)('drawPlace in %s', set => {
@@ -137,10 +145,6 @@ describe.each([['ruinOf', ruinOf, 0], ['silhouetteOf', silhouetteOf, 1]] as cons
 });
 
 describe('ruinOf', () => {
-  /** `rows` of one colour, darker than any stone. */
-  const block = (rows: readonly string[]) => drawSprite({ width: rows[0].length, height: rows.length, shapes: [{ kind: 'pixels', x: 0, y: 0, rows, palette: { x: '#5a2020' } }] }, GRASS, 24);
-  const wall = (width: number, height: number) => Array<string>(height).fill('x'.repeat(width));
-
   it('gives a picture back as it is where nothing in it is solid', () => {
     const empty = drawSprite({ width: 8, height: 8, shapes: [] }, GRASS, 24);
     expect(firstDifference(ruinOf(empty).pixels, empty.pixels)).toBeNull();
@@ -223,7 +227,79 @@ describe('ruinOf', () => {
   });
 });
 
+describe('ringsAround', () => {
+  it('gives the pixels one, two and more steps off what is solid, outside of the picture too', () => {
+    const { pixels, rim } = block(wall(3, 2));
+    const rings = ringsAround({ pixels, rim }, 4);
+    expect(rings.map(ring => ring.length)).toEqual([10, 14, 18, 22]);
+    const beyond = (at: number, length: number) => Math.max(rim - at, 0, at - (rim + length - 1));
+    rings.forEach((ring, i) => {
+      for (const { x, y } of ring) expect(beyond(x, 3) + beyond(y, 2), `${x},${y}`).toBe(i + 1);
+    });
+    expect(Math.min(...rings[3].map(({ x }) => x))).toBe(rim - 4);
+  });
+
+  it('has a gap inside a picture ringed only where more of it stays open than the rings take', () => {
+    const inside = (open: number, count: number) => {
+      const side = open + 4;
+      const { pixels, rim } = frame(side, open);
+      return ringsAround({ pixels, rim }, count).flat().filter(({ x, y }) => x >= rim && y >= rim && x < rim + side && y < rim + side).length;
+    };
+    expect([6, 7].map(open => inside(open, 1))).toEqual([0, 24]);
+    expect([13, 14].map(open => inside(open, 2))).toEqual([0, 2 * 48]);
+  });
+
+  it('has nothing to ring where nothing is solid, and no rings where none are asked for', () => {
+    expect(ringsAround(drawSprite({ width: 8, height: 8, shapes: [] }, GRASS, 24), 2)).toEqual([[], []]);
+    expect(ringsAround(block(wall(3, 3)), 0)).toEqual([]);
+  });
+});
+
+describe('outlined', () => {
+  const [INNER, OUTER]: readonly Rgb[] = [[250, 240, 10], [20, 10, 240]];
+  const colorAt = ({ pixels: { width, data } }: Sprite, x: number, y: number) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
+
+  it('lays the colours around every picture from the inside out, and leaves what is solid in it', () => {
+    for (const set of TILE_SET_IDS) {
+      for (const kind of PLACE_KINDS) {
+        const sprite = drawPlace(kind, set);
+        const edged = outlined(sprite, INNER, OUTER);
+        expect([edged.pixels.width, edged.pixels.height, edged.rim], `${set} ${kind}`).toEqual([sprite.pixels.width + 4, sprite.pixels.height + 4, sprite.rim + 2]);
+        const changed = drawnOf(sprite).filter(({ x, y, color }) => String(colorAt(edged, x + edged.rim, y + edged.rim)) !== String(color));
+        expect(changed, `${set} ${kind}`).toEqual([]);
+        const [inner, outer] = [INNER, OUTER].map(rgb => drawnOf(edged).filter(({ color }) => String(color) === String([...rgb, 255])).map(({ x, y }) => `${x},${y}`));
+        const expected = ringsAround(sprite, 2).map(ring => ring.map(({ x, y }) => `${x - sprite.rim},${y - sprite.rim}`));
+        expect([inner.sort(), outer.sort()], `${set} ${kind}`).toEqual(expected.map(ring => ring.sort()));
+        expect(firstDifference(sprite.pixels, drawPlace(kind, set).pixels), `${set} ${kind}`).toBeNull();
+      }
+    }
+  });
+
+  it('leaves the gaps of a lattice open', () => {
+    for (const set of ['colony', 'wasteland'] as const) {
+      const tower = drawPlace('tower', set);
+      const edged = outlined(tower, INNER, INNER, OUTER);
+      const { width, height } = marginsOf(tower);
+      const inner = drawnOf(edged).filter(({ color }) => String(color) === String([...INNER, 255]));
+      const middle = inner.filter(({ x, y }) => x > width * 0.35 && x < width * 0.65 && y > height * 0.6 && y < height * 0.8);
+      expect(middle, set).toEqual([]);
+    }
+  });
+
+  it('gives the same picture where there is no colour', () => {
+    const town = drawPlace('town', 'medieval');
+    expect(firstDifference(outlined(town).pixels, town.pixels)).toBeNull();
+    expect(outlined(town).rim).toBe(town.rim);
+  });
+});
+
 describe('silhouetteOf', () => {
+  it('has its rim in a picture that fills its canvas for the most part', () => {
+    const { pixels, rim } = silhouetteOf(block(wall(13, 8)));
+    const isPale = ([r, g, b]: readonly number[]) => lightness([r, g, b]) > 200;
+    expect(drawnOf({ pixels, rim }).filter(({ color }) => isPale(color))).toHaveLength(2 * (13 + 8));
+  });
+
   it('is two dark tones, both of them there, inside a pale rim', () => {
     for (const kind of PLACE_KINDS) {
       const silhouette = silhouetteOf(drawPlace(kind, 'medieval'));

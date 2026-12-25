@@ -16,7 +16,7 @@ const MIN_ROUNDED_SIDE = 7;
 /** A prop whose shorter side is at most this many pixels loses its shape when it is drawn smaller. */
 const LEAST_SHRUNK_SIDE = 4;
 
-/** A prop drawn once: its picture, {@link RIM} wider than the prop on every side. */
+/** A prop drawn once: its picture, `rim` wider than the prop on every side. */
 export interface Sprite {
   readonly pixels: Pixels;
   /** The room around the prop inside the picture, in the picture's pixels. */
