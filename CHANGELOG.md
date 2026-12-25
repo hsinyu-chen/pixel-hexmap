@@ -2,10 +2,6 @@
 
 Until 1.0 the format of looks and the functions may change in any minor version; each such change is written here.
 
-## 0.4.0
-
-- `hexScene` makes each look ready once: a second map with the same looks is there much sooner. A recipe of your own that changes has to be a new object.
-
 ## 0.3.0
 
 - A fourteenth style, `ironfaith`: holy war in the far future, in soot and bone, with cathedrals of iron, smelters and wrecks on the ash, and every kind of place in its colours.
@@ -13,7 +9,7 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 - `outlined` lays an edge around a picture of a place, or any other, a ring of pixels in each colour it is given; `ringsAround` says which pixels those are.
 - `silhouetteOf` gives a picture its rim wherever the canvas leaves room: one that filled most of its canvas had none.
 - `HexCanvas` keeps up with a map that changes while somebody paints on it: near a city or a road it repaints far less, it shows what it has painted when the next change comes, and `moveWater` waits until the map has stayed as it is for a moment.
-- `hexScene` makes the pictures of a look once, however many maps show it.
+- `hexScene` makes each look ready once: a second map with the same looks is there much sooner. A recipe of your own that changes has to be a new object.
 
 ## 0.2.0
 

@@ -57,11 +57,11 @@ export class HexCanvas {
    * could not be painted, and the next one is then painted all of it.
    */
   async show(scene: TileScene): Promise<void> {
-    // Whoever changes the map faster than it is painted sees it change all the same.
-    this.showWaiting();
     this.painting.abort();
     this.painting = new AbortController();
     try {
+      // Whoever changes the map faster than it is painted sees it change all the same.
+      this.showWaiting();
       await this.paint(scene, this.painting.signal);
     } catch (e) {
       this.shown = null;
@@ -164,8 +164,9 @@ export class HexCanvas {
     let left: PixelBox | null = box;
     const showWaiting = () => {
       if (waiting.length === 0) return;
-      for (const show of waiting) show();
+      const pieces = waiting;
       waiting = [];
+      for (const show of pieces) show();
       shownAt = performance.now();
       shown(left);
     };

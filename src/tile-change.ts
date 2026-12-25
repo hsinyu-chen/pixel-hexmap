@@ -55,9 +55,9 @@ function changedBands(before: Land, next: Land, moved: CellRect): CellRect {
 
 /** Tells apart how the bands run through a cell, and how a gate stands there. */
 function keyOfBands(land: Land, cell: number): string {
-  const { bands, faint } = land.around(cell);
+  const { bands, faint, kinds } = land.around(cell);
   const isGate = land.scene.looks[land.scene.terrain[cell]].gate !== null;
-  return JSON.stringify([bands.map(({ terrain, courses }) => [terrain, courses]), faint, isGate && land.bands?.gateIn(cell)]);
+  return JSON.stringify([bands.map(({ terrain, courses }) => [terrain, courses]), faint?.map(({ x, y, kind }) => [x, y, kinds[kind]]), isGate && land.bands?.gateIn(cell)]);
 }
 
 /** The pixels of the picture of `scene` that `box` reaches over. */

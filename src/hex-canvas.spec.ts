@@ -199,6 +199,24 @@ describe('HexCanvas', () => {
     expect(firstDifference(shown(puts.slice(first)), expected(lakeIn('grass', 'ww')))).toBeNull();
   });
 
+  it('leaves out what a canvas would not take of a map once the next one comes', async () => {
+    await show(lakeIn());
+    const snow = expected(lakeIn('snow')).data.slice(0, 3).join();
+    const contextOf = vi.mocked(HTMLCanvasElement.prototype.getContext).getMockImplementation()!;
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation(function (this: HTMLCanvasElement, ...args: unknown[]) {
+      const context = Reflect.apply(contextOf, this, args) as unknown as CanvasRenderingContext2D;
+      const put = context.putImageData.bind(context) as (image: ImageData, x: number, y: number) => void;
+      return { ...context, putImageData: (image: ImageData, x: number, y: number) => {
+        if (image.data.slice(0, 3).join() === snow) throw new Error('no snow');
+        put(image, x, y);
+      } } as never;
+    });
+    await expect(show(lakeIn('snow'))).rejects.toThrow('no snow');
+    const first = puts.length;
+    await show(lakeIn('grass', 'ww'));
+    expect(firstDifference(shown(puts.slice(first)), expected(lakeIn('grass', 'ww')))).toBeNull();
+  });
+
   it('stops at the next piece once it is told to', async () => {
     tickingClock(30);
     const painting = show(lakeIn());

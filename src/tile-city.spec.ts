@@ -318,22 +318,22 @@ describe('City.takeOver', () => {
     expect(housesIn(now)).toEqual(housesIn(next(), true));
   }
 
-  const modern = { g: 'grass', c: 'city', k: 'structure', w: 'wall', d: 'gate', s: 'river', t: 'town' } as const;
+  const modern = { g: 'grass', c: 'city', k: 'structure', w: 'wall', d: 'gate', s: 'river', t: 'town', r: 'track' } as const;
   it.each([
     ['whose ground goes on under all of a town', ['cttttttttttt', ...Array.from({ length: 8 }, () => 'tttttttttttt')], [9, 7], 'g'],
     ['whose ground reaches past gates', ['dddcddcccddccc', 'dddcddcccdddww', 'cdddddccdddddc', 'cdddddwcwwcdcd', 'cdddddddwwddcc'], [9, 2], 'w'],
+    ['beside a road that sees the city come', ['gwr', 'wrr', 'cww', 'rww', 'wrr'], [0, 0], 'c'],
     ['whose streets run on past what changed', ['ssccccccckssc', 'sscccsccckkkc', 'ccssssssskkkk', 'ccsssscsskkkk', 'ccssskcccckkk', 'cckscccccsskk', 'sskcckksssskk', 'sckckkscccckk'], [3, 4], 'k'],
   ] as const)('finds the houses of a city %s', (_case, rows, at, to) => {
     const land = (lines: readonly string[]) => new Land(hexScene({ ...letterMap(lines, modern), set: 'modern' }));
     expectSameHouses(() => land(rows), () => land(changed(rows, at, to)));
   });
 
-  it.each(FORMS)('finds the houses behind something high that moves for a marker, and back: %s', form => {
-    const mast: TileRecipe = { height: 5, liquid: false, ground: paved('#777066'), layout: 'each', props: [{ name: 'mast', amount: 1, grows: false, width: 8, height: 66, shapes: [{ kind: 'rect', x: 0, y: 0, w: 8, h: 66, color: '#555555', glow: false }] }] };
-    const rows = Array.from({ length: 9 }, (_, r) => (r === 5 ? 'ccccmcccc' : 'ccccccccc'));
-    const [bare, marked] = [[], [[4, 5]] as const].map(cells => () => new Land(hexScene(letterMap(rows, { c: CITY_LOOKS[form], m: mast }, cells))));
-    expectSameHouses(bare, marked);
-    expectSameHouses(marked, bare);
+  it('finds the ground under something high that stands elsewhere once the land beside it is another', () => {
+    const mast: TileRecipe = { height: 5, liquid: false, ground: paved('#777066'), size: 'large', props: [{ name: 'mast', amount: 1, grows: false, width: 12, height: 66, shapes: [{ kind: 'rect', x: 0, y: 0, w: 12, h: 66, color: '#555555', glow: false }] }] };
+    const rows = ['mmccc', 'mmmmm', 'ccmmm', 'mmmcc', 'mcmmm'];
+    const land = (lines: readonly string[]) => new Land(hexScene(letterMap(lines, { c: { ...CITY_LOOKS.curved, buildings: { ...CITY_LOOKS.curved.buildings, width: 4 } }, m: mast })));
+    expectSameHouses(() => land(rows), () => land(changed(rows, [4, 4], 'c')));
   });
 
   it.each(FORMS)('finds the houses after one change upon another: %s', form => {
