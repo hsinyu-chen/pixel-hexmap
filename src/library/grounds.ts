@@ -1,0 +1,45 @@
+import type { TileLayer, TileProp, TileRecipe } from '../tile-recipe.js';
+import { mottled } from './tile-parts.js';
+
+type Pattern = Omit<TileLayer, 'color'>;
+type Colors<P extends readonly Pattern[]> = readonly [base: string, dark: string, light: string, ...patterns: { readonly [K in keyof P]: string }];
+
+/**
+ * A ground that several styles have, each in its own colours: the base, its darker and its lighter patches, and one for each of `patterns`.
+ * A number changed here changes all of them; a style that is to differ writes its ground out.
+ */
+function ground<const P extends readonly Pattern[]>(height: number, patterns: P, same: Partial<TileRecipe> = {}) {
+  return ([base, dark, light, ...colors]: Colors<P>, props: readonly TileProp[] = []): TileRecipe => ({
+    height,
+    liquid: false,
+    ...same,
+    ground: { base, layers: [...mottled(dark, light), ...patterns.map((pattern, i) => ({ ...pattern, color: colors[i] }))] },
+    props,
+  });
+}
+
+export const meadow = ground(5, []);
+export const hillside = ground(6, []);
+export const forestFloor = ground(7, []);
+export const mountainside = ground(8, []);
+
+export const dunes = ground(2, [{ pattern: 'waves', size: 7, amount: 5 }]);
+export const fineSand = ground(2, [{ pattern: 'grains', size: 1, amount: 1 }]);
+export const driftedSnow = ground(6, [{ pattern: 'waves', size: 8, amount: 3 }]);
+export const crackedEarth = ground(4, [{ pattern: 'cracks', size: 8, amount: 1 }]);
+
+export const openSea = ground(0, [{ pattern: 'waves', size: 6, amount: 2 }], { liquid: true });
+export const stillWater = ground(0, [{ pattern: 'waves', size: 8, amount: 1 }], { liquid: true });
+export const runningWater = ground(1, [{ pattern: 'waves', size: 5, amount: 2 }], { liquid: true });
+
+export const tilledSoil = ground(5, [{ pattern: 'grains', size: 3, amount: 1 }]);
+/** Between houses, where many feet go. */
+export const troddenEarth = ground(4, [{ pattern: 'grains', size: 1, amount: 1 }], { land: 'around' });
+/** Flagstones around one large building. */
+export const flaggedCourt = ground(4, [{ pattern: 'plates', size: 8, amount: 5 }], { land: 'around' });
+/** Where people work: stained, with grit in it. */
+export const stainedYard = ground(4, [{ pattern: 'blotches', size: 6, amount: 2 }, { pattern: 'grains', size: 3, amount: 1 }]);
+export const strewnRubble = ground(5, [{ pattern: 'blotches', size: 7, amount: 2 }, { pattern: 'grains', size: 3, amount: 1 }]);
+
+export const pavedRoad = ground(3, [{ pattern: 'bricks', size: 3, amount: 5 }], { strip: { width: 3 } });
+export const dirtRoad = ground(3, [{ pattern: 'grains', size: 4, amount: 1 }], { strip: { width: 3 } });

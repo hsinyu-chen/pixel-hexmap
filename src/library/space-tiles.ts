@@ -1,4 +1,5 @@
 import type { Style } from '../tile-sets.js';
+import { driftedSnow, dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stillWater, strewnRubble, tilledSoil } from './grounds.js';
 import { pieceProp } from './piece-pictures.js';
 import { PIECE_PICTURES } from './pieces.js';
 import { HULL, REED_ROWS, SMALL_CRATER_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
@@ -14,22 +15,13 @@ const TORN_HULL = { ...WRECK, l: '#c9d3df', k: '#232838', f: '#ffb04a', e: '#8f7
 
 /** A far planet and the dark around it: its land, and what a crew built on it. */
 export const SPACE_TILES = {
-  grass: {
-    height: 5,
-    liquid: false,
-    ground: { base: '#73729a', layers: mottled('#6a698f', '#7e7da5') },
-    props: [
-      drawn('tuft', 6, { d: '#4e4c74', l: '#aaa9d2' }, TUFT_ROWS),
-      pieceProp({ name: 'glowing mushrooms', amount: 1, part: 'mushrooms' }),
-      pieceProp({ name: 'glowing bush', amount: 1, part: 'bush' }),
-    ],
-  },
+  grass: meadow(['#73729a', '#6a698f', '#7e7da5'], [
+    drawn('tuft', 6, { d: '#4e4c74', l: '#aaa9d2' }, TUFT_ROWS),
+    pieceProp({ name: 'glowing mushrooms', amount: 1, part: 'mushrooms' }),
+    pieceProp({ name: 'glowing bush', amount: 1, part: 'bush' }),
+  ]),
   farmland: {
-    height: 5,
-    liquid: false,
-    layout: 'rows',
-    ground: { base: '#649782', layers: [...mottled('#5a8b77', '#70a48e'), { pattern: 'grains', color: '#527e6c', size: 3, amount: 1 }] },
-    props: [
+    ...tilledSoil(['#649782', '#5a8b77', '#70a48e', '#527e6c'], [
       drawn('glasshouse', 3, { o: '#17332c', w: '#e2fff0', g: '#8df5ae', h: '#4fcf86', p: '#2a9660', q: '#1d6d4a', s: '#aebccb', d: '#7787a0' }, [
         '..ooooooooooooo..',
         '.owwwwwwwwwwwwwo.',
@@ -47,29 +39,15 @@ export const SPACE_TILES = {
         'g.g.g.g.g',
         'h.h.h.h.h',
       ]),
-    ],
+    ]),
+    layout: 'rows',
   },
-  forest: {
-    height: 7,
-    liquid: false,
-    ground: { base: '#2d4a63', layers: mottled('#264058', '#365670') },
-    props: [
-      pieceProp({ name: 'umbrella tree', amount: 7, part: 'umbrella_tree' }),
-      pieceProp({ name: 'bulb tree', amount: 7, part: 'bulb_tree' }),
-    ],
-  },
-  hills: {
-    height: 6,
-    liquid: false,
-    ground: { base: '#8986b2', layers: mottled('#7f7ca7', '#9593bd') },
-    props: [rollingHill('#9f9dca')],
-  },
-  mountain: {
-    height: 8,
-    liquid: false,
-    ground: { base: '#84625c', layers: mottled('#795852', '#906e67') },
-    props: [mountains([20, 17], 5, '#b57a66', '#f0c9a0')],
-  },
+  forest: forestFloor(['#2d4a63', '#264058', '#365670'], [
+    pieceProp({ name: 'umbrella tree', amount: 7, part: 'umbrella_tree' }),
+    pieceProp({ name: 'bulb tree', amount: 7, part: 'bulb_tree' }),
+  ]),
+  hills: hillside(['#8986b2', '#7f7ca7', '#9593bd'], [rollingHill('#9f9dca')]),
+  mountain: mountainside(['#84625c', '#795852', '#906e67'], [mountains([20, 17], 5, '#b57a66', '#f0c9a0')]),
   road: {
     height: 3,
     liquid: false,
@@ -214,85 +192,55 @@ export const SPACE_TILES = {
       pieceProp({ name: 'pipes', amount: 3, part: 'pipes' }),
     ],
   },
-  ruins: {
-    height: 5,
-    liquid: false,
-    ground: { base: '#75635f', layers: [...mottled('#6b5a56', '#806d69'), { pattern: 'blotches', color: '#5a4b4a', size: 7, amount: 2 }, { pattern: 'grains', color: '#88766f', size: 3, amount: 1 }] },
-    props: [
-      drawn('crashed saucer', 2, { ...TORN_HULL, q: '#d8ffff', b: '#4fc4d6', c: '#2f8fa8', s: '#a59a98' }, [
-        '........s..............',
-        '.......sss.............',
-        '........ss..oooooo.....',
-        '.......s...oqbbbccoo...',
-        '........ooooqqbbccclloo',
-        '....ooollllllllllllmmmo',
-        '..oolllllkkllllmmmmmmdo',
-        '.ollfllkkfkkmmmfmmdddo.',
-        'olllllmkkkkmmmmmmddoo..',
-        'ommmmmmmkkmmdddddddo...',
-        '.oodddddddddddddoo.....',
-        'eehhoooooooooooohhee...',
-        '.eeeeeehhhhheeeeee.....',
-      ]),
-      drawn('torn off stern', 3, { ...TORN_HULL, r: '#c8643c' }, [
-        '...........oooo....',
-        '..........orrrdo...',
-        '..ooooo..orrrdo....',
-        '.olddddooorrdooo...',
-        'olkkkkkdlllllllmoo.',
-        'olkfkkkkollllllmmdo',
-        'olkkkfkkollmlmmmmdo',
-        'olkkkkkkolmmmmmddo.',
-        'omkkfkkkommmmdddo..',
-        '.omkkkkdmmdddddo...',
-        'eeooooooooooooohe..',
-        '.eehhheeeehhheee...',
-      ]),
-      pieceProp({ name: 'scrap', amount: 4, part: 'scrap' }),
-    ],
-  },
-  sea: {
-    height: 0,
-    liquid: true,
-    ground: { base: '#1b6b7c', layers: [...mottled('#186273', '#207687'), { pattern: 'waves', color: '#5fe0d2', size: 6, amount: 2 }] },
-    props: [],
-  },
-  lake: {
-    height: 0,
-    liquid: true,
-    ground: { base: '#218590', layers: [...mottled('#1e7b87', '#28909a'), { pattern: 'waves', color: '#86f2e0', size: 8, amount: 1 }] },
-    props: [],
-  },
-  river: {
-    height: 1,
-    liquid: true,
-    ground: { base: '#2a98a0', layers: [...mottled('#268e97', '#35a6ad'), { pattern: 'waves', color: '#a4fbea', size: 5, amount: 2 }] },
-    props: [],
-  },
+  ruins: strewnRubble(['#75635f', '#6b5a56', '#806d69', '#5a4b4a', '#88766f'], [
+    drawn('crashed saucer', 2, { ...TORN_HULL, q: '#d8ffff', b: '#4fc4d6', c: '#2f8fa8', s: '#a59a98' }, [
+      '........s..............',
+      '.......sss.............',
+      '........ss..oooooo.....',
+      '.......s...oqbbbccoo...',
+      '........ooooqqbbccclloo',
+      '....ooollllllllllllmmmo',
+      '..oolllllkkllllmmmmmmdo',
+      '.ollfllkkfkkmmmfmmdddo.',
+      'olllllmkkkkmmmmmmddoo..',
+      'ommmmmmmkkmmdddddddo...',
+      '.oodddddddddddddoo.....',
+      'eehhoooooooooooohhee...',
+      '.eeeeeehhhhheeeeee.....',
+    ]),
+    drawn('torn off stern', 3, { ...TORN_HULL, r: '#c8643c' }, [
+      '...........oooo....',
+      '..........orrrdo...',
+      '..ooooo..orrrdo....',
+      '.olddddooorrdooo...',
+      'olkkkkkdlllllllmoo.',
+      'olkfkkkkollllllmmdo',
+      'olkkkfkkollmlmmmmdo',
+      'olkkkkkkolmmmmmddo.',
+      'omkkfkkkommmmdddo..',
+      '.omkkkkdmmdddddo...',
+      'eeooooooooooooohe..',
+      '.eehhheeeehhheee...',
+    ]),
+    pieceProp({ name: 'scrap', amount: 4, part: 'scrap' }),
+  ]),
+  sea: openSea(['#1b6b7c', '#186273', '#207687', '#5fe0d2']),
+  lake: stillWater(['#218590', '#1e7b87', '#28909a', '#86f2e0']),
+  river: runningWater(['#2a98a0', '#268e97', '#35a6ad', '#a4fbea']),
   beach: {
     height: 2,
     liquid: false,
     ground: { base: '#c3b4cb', layers: [...mottled('#b8a8c1', '#cfc1d6'), { pattern: 'grains', color: '#e4daea', size: 1, amount: 1 }, { pattern: 'dots', color: '#8fe6e6', size: 10, amount: 1 }] },
     props: [],
   },
-  desert: {
-    height: 2,
-    liquid: false,
-    ground: { base: '#d59a7c', layers: [...mottled('#ca8f71', '#dfa78a'), { pattern: 'waves', color: '#b97d60', size: 7, amount: 5 }] },
-    props: [
-      drawn('tall crystals', 2, PINK_CRYSTAL, PIECE_PICTURES.crystals.rows),
-      drawn('leaning crystals', 2, PINK_CRYSTAL, PIECE_PICTURES.leaning_crystals.rows),
-    ],
-  },
-  snow: {
-    height: 6,
-    liquid: false,
-    ground: { base: '#dfe8ee', layers: [...mottled('#d2dde6', '#edf3f7'), { pattern: 'waves', color: '#bccbd8', size: 8, amount: 3 }] },
-    props: [
-      pieceProp({ name: 'tall crystals', amount: 3, part: 'crystals' }),
-      pieceProp({ name: 'leaning crystals', amount: 3, part: 'leaning_crystals' }),
-    ],
-  },
+  desert: dunes(['#d59a7c', '#ca8f71', '#dfa78a', '#b97d60'], [
+    drawn('tall crystals', 2, PINK_CRYSTAL, PIECE_PICTURES.crystals.rows),
+    drawn('leaning crystals', 2, PINK_CRYSTAL, PIECE_PICTURES.leaning_crystals.rows),
+  ]),
+  snow: driftedSnow(['#dfe8ee', '#d2dde6', '#edf3f7', '#bccbd8'], [
+    pieceProp({ name: 'tall crystals', amount: 3, part: 'crystals' }),
+    pieceProp({ name: 'leaning crystals', amount: 3, part: 'leaning_crystals' }),
+  ]),
   swamp: {
     height: 4,
     liquid: false,

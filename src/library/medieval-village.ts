@@ -1,3 +1,4 @@
+import { meadow } from './grounds.js';
 import { MEDIEVAL_TILES } from './medieval-tiles.js';
 import { BOULDER_ROWS, ROCK_ROWS, drawn, mottled } from './tile-parts.js';
 import { gabledHouse, roundTree, tieredFir, type Village } from './village-parts.js';
@@ -13,16 +14,11 @@ const WOOD = { o: '#33221a', l: '#c08f58', m: '#9c6d3e', d: '#734d2b' };
 const STONE = { o: '#2f2d2c', l: '#cbc7be', m: '#a19c93', d: '#77726b' };
 
 export const MEDIEVAL_VILLAGE = {
-  grass: {
-    height: 5,
-    liquid: false,
-    ground: { base: '#6fa04a', layers: mottled('#649345', '#7aac54') },
-    props: [
-      drawn('tuft', 8, { d: '#4a7a36', l: '#9ccb68' }, ['l..l.', 'd.ld.', '.dd..']),
-      drawn('flowers', 3, { r: '#e8c34a', w: '#f6f0e0', s: '#4c7f35' }, ['r..w.', 's.rs.', '..s..']),
-      drawn('bush', 1, LEAVES, roundTree(10, 8, 0)),
-    ],
-  },
+  grass: meadow(['#6fa04a', '#649345', '#7aac54'], [
+    drawn('tuft', 8, { d: '#4a7a36', l: '#9ccb68' }, ['l..l.', 'd.ld.', '.dd..']),
+    drawn('flowers', 3, { r: '#e8c34a', w: '#f6f0e0', s: '#4c7f35' }, ['r..w.', 's.rs.', '..s..']),
+    drawn('bush', 1, LEAVES, roundTree(10, 8, 0)),
+  ]),
   farmland: {
     height: 5,
     liquid: false,
