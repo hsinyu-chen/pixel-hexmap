@@ -1,4 +1,4 @@
-import { DOCUMENT, Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
+import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 
 /** The database of this browser that the library keeps the settings of each model in. */
 export const MODELS_DATABASE = 'pixel-hexmap-models';
@@ -14,45 +14,81 @@ export interface SavedModel {
   readonly name: string;
 }
 
-/** The models there are to choose from and the chosen one. Those a visitor has connected are read without the library: that is loaded once one of them is to be asked or set. */
+const STORED_AS = 'pixel-hexmap-demo-model';
+
+/** The models there are, and the one the visitor chose. Those they connected are read without the library: that is loaded once one of them is to be asked or set. */
 @Injectable({ providedIn: 'root' })
 export class SavedModels {
   private readonly window = inject(DOCUMENT).defaultView;
   /** This browser keeps what is saved on this page; not where its site data is blocked. */
   readonly areKept = signal(true);
-  readonly all = signal<readonly SavedModel[]>([]);
-  /** The browser has a model of its own to choose beside the saved ones. */
-  readonly hasBuiltIn = signal(false);
-  readonly isNone = computed(() => this.all().length === 0 && !this.hasBuiltIn());
-  /**
-   * The id of the model to ask, a saved one or {@link BUILT_IN}; undefined where none was ever chosen, and null once the chosen one is gone. No other
-   * takes its place unasked: another one can cost money, and gets the words of the visitor. One that was just connected is chosen.
-   */
-  readonly chosen = linkedSignal<{ readonly all: readonly SavedModel[]; readonly hasBuiltIn: boolean }, string | null | undefined>({
-    source: () => ({ all: this.all(), hasBuiltIn: this.hasBuiltIn() }),
-    computation: ({ all, hasBuiltIn }, previous) => {
-      const chosen = previous?.value;
-      if (typeof chosen === 'string' && !(chosen === BUILT_IN ? hasBuiltIn : all.some(({ id }) => id === chosen))) return null;
-      const added = all.filter(({ id }) => !previous?.source.all.some(known => known.id === id));
-      // Several at once are not what somebody just connected.
-      if (added.length === 0 || (chosen === null && added.length > 1)) return chosen;
-      return added[0].id;
-    },
+  /** Null until they were looked for. */
+  private readonly read = signal<readonly SavedModel[] | null>(null);
+  readonly all = computed(() => this.read() ?? []);
+  /** The browser has a model of its own; null until that was asked. */
+  readonly hasBuiltIn = signal<boolean | null>(null);
+
+  private readonly set = signal(this.stored());
+  /** The id the visitor chose, a saved one or {@link BUILT_IN}, there or not; null for somebody who never did. */
+  readonly chosen = this.set.asReadonly();
+  /** The chosen one, if it is there. */
+  readonly toAsk = computed(() => {
+    const chosen = this.chosen();
+    return (chosen === BUILT_IN ? this.hasBuiltIn() : this.all().some(({ id }) => id === chosen)) ? chosen : null;
   });
+  /** The chosen one was looked for, and is not there. */
+  readonly isLost = computed(() => this.chosen() !== null && this.toAsk() === null && (this.chosen() === BUILT_IN ? this.hasBuiltIn : this.read)() !== null);
+
+  private readings = 0;
 
   constructor() {
     void this.refresh();
   }
 
-  /** Reads again what is saved. */
+  /**
+   * Chooses the model `id`, for later visits with this browser as well. Only for an act of the visitor: another model can cost money, and gets
+   * their words.
+   */
+  choose(id: string): void {
+    this.set.set(id);
+    try {
+      this.window?.localStorage.setItem(STORED_AS, id);
+    } catch {
+      // In a browser that keeps nothing it is chosen until the page is left.
+    }
+  }
+
+  /** Chooses a model that the visitor just connected here. */
+  add({ id, name }: SavedModel): void {
+    this.readings++;
+    this.read.set(sorted([...this.all().filter(one => one.id !== id), { id, name }]));
+    this.choose(id);
+  }
+
+  /** Reads again what is saved; where that fails, the list stays as it was. */
   async refresh(): Promise<void> {
+    const reading = ++this.readings;
     const saved = await savedIn(this.window).catch(() => null);
+    // A later one knows more.
+    if (reading !== this.readings) return;
     this.areKept.set(saved !== null);
-    this.all.set((saved ?? []).map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)));
+    this.read.set(saved ? sorted(saved.map(({ id, name }) => ({ id, name }))) : this.all());
+  }
+
+  private stored(): string | null {
+    try {
+      return this.window?.localStorage.getItem(STORED_AS) ?? null;
+    } catch {
+      return null;
+    }
   }
 }
 
-/** Rejects where the browser gives a page no database. */
+function sorted(models: readonly SavedModel[]): readonly SavedModel[] {
+  return [...models].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Rejects where they cannot be read, as in a browser that gives a page no database. */
 function savedIn(window: Window | null): Promise<readonly SavedModel[]> {
   return new Promise((resolve, reject) => {
     const opening = window!.indexedDB.open(MODELS_DATABASE);
@@ -68,9 +104,9 @@ function savedIn(window: Window | null): Promise<readonly SavedModel[]> {
       try {
         const reading = database.transaction(STORE).objectStore(STORE).getAll();
         reading.onsuccess = () => resolve(reading.result);
-        reading.onerror = () => resolve([]);
-      } catch {
-        resolve([]);
+        reading.onerror = () => reject(reading.error);
+      } catch (e) {
+        reject(e);
       } finally {
         database.close();
       }

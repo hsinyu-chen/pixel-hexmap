@@ -94,10 +94,19 @@ describe('BlockMaker', () => {
     button(text)!.click();
     await fixture.whenStable();
   };
-  const connected = async (names = ['Mine', 'Other']) => {
-    for (const name of names) await storage.save({ id: name, name, provider: 'openai', settings: {} });
+  /** Reads the saved models again, as when the settings are closed. */
+  const refreshed = async () => {
     await TestBed.inject(SavedModels).refresh();
     await fixture.whenStable();
+  };
+  const saved = async (...names: string[]) => {
+    for (const name of names) await storage.save({ id: name, name, provider: 'openai', settings: {} });
+    await refreshed();
+  };
+  /** Saves models, the first of which the visitor chooses. */
+  const connected = async (names = ['Mine', 'Other']) => {
+    await saved(...names);
+    await choose(names[0]);
   };
   const type = async (sentence: string) => {
     const field = maker().querySelector<HTMLInputElement>('input[name=sentence]')!;
@@ -243,6 +252,43 @@ describe('BlockMaker', () => {
     asked[0].answer({ text: JSON.stringify(GLASS) });
     await new Promise(resolve => setTimeout(resolve));
     expect(state.blocks().some(({ name }) => name === 'Glass')).toBe(false);
+  });
+
+  it('leaves the choice to somebody who made none, and does not call that gone', async () => {
+    await saved('Mine', 'Other');
+    expect([maker().querySelector('select')!.selectedOptions[0].textContent, button('Draw it')!.disabled, told()]).toEqual(['Choose a model', true, '']);
+    await choose('Other');
+    expect(button('Draw it')!.disabled).toBe(false);
+  });
+
+  it('stays with the chosen one when the saved ones cannot be read, and when they can again', async () => {
+    await connected();
+    await choose('Other');
+    const reading = vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new Error('no'); });
+    await refreshed();
+    expect([maker().querySelector('select')!.value, told()]).toEqual(['Other', '']);
+    reading.mockRestore();
+    await refreshed();
+    expect(maker().querySelector('select')!.value).toBe('Other');
+  });
+
+  it('says why another model is to be chosen, too, after a block of one that was deleted meanwhile', async () => {
+    await connected();
+    await type('Glass');
+    await draw();
+    await storage.delete('Mine');
+    await refreshed();
+    await answer();
+    expect([...maker().querySelectorAll('.told p')].map(({ textContent }) => textContent)).toEqual([
+      '“Glass” is added to your blocks.', 'The model says: Green glass that glows.', 'The model you had chosen can no longer be used.', 'Please choose another model.',
+    ]);
+    await saved('Mine');
+    expect([maker().querySelector('select')!.value, button('Draw it')!.disabled]).toEqual(['Mine', false]);
+  });
+
+  it('calls the list of models by its name alone', async () => {
+    await connected();
+    expect([...maker().querySelector('select')!.labels].map(({ textContent }) => textContent)).toEqual(['Model']);
   });
 
   it('asks no other model in the place of one that was deleted', async () => {
@@ -391,14 +437,24 @@ describe('BlockMaker', () => {
       expect(parts()!.querySelector<HTMLInputElement>('input:checked')!.value).toBe('shapes');
     });
 
-    it('stays the chosen one until another is connected', async () => {
+    it('stays the chosen one when another tab connects a model, and when the page is opened anew', async () => {
       await visit('available');
       await press('Use the one built in');
-      await TestBed.inject(SavedModels).refresh();
-      await fixture.whenStable();
-      expect(select().value).toBe('built-in');
-      await connected();
-      expect(select().value).toBe('Mine');
+      await saved('Paid');
+      expect(select().value).toBe(BUILT_IN);
+      const browser = await visit('available');
+      await vi.waitFor(() => expect(select().value).toBe(BUILT_IN));
+      await type('Glass');
+      await press('Draw it');
+      await vi.waitFor(() => expect(browser.asked).toEqual(['Terrain: Glass']));
+      expect(asked).toEqual([]);
+    });
+
+    it('is offered beside the settings only to somebody who has nothing else', async () => {
+      await visit('available');
+      expect([button('Use the one built in') !== undefined, maker().querySelector('form')]).toEqual([true, null]);
+      await saved('Paid');
+      expect([button('Use the one built in'), select().selectedOptions[0].textContent, button('Draw it')!.disabled, told()]).toEqual([undefined, 'Choose a model', true, '']);
     });
 
     it('downloads only what somebody agreed to, and leaves them to their map meanwhile', async () => {
@@ -525,9 +581,9 @@ describe('BlockMaker', () => {
         // Somebody comes back to it in the list.
         'while nothing is asked': async browser => {
           browser.available = 'unavailable';
-          TestBed.inject(SavedModels).chosen.set(undefined);
+          TestBed.inject(SavedModels).choose('another');
           await fixture.whenStable();
-          TestBed.inject(SavedModels).chosen.set(BUILT_IN);
+          TestBed.inject(SavedModels).choose(BUILT_IN);
         },
         'at an asking': async browser => {
           browser.available = 'unavailable';
@@ -543,33 +599,33 @@ describe('BlockMaker', () => {
           browser.fail(new DOMException('', 'NetworkError'));
         },
       };
-      const cases = Object.keys(finds).flatMap(when => [[], ['Mine'], ['Mine', 'Other']].map(saved => ({ when, saved, count: saved.length })));
+      const cases = Object.keys(finds).flatMap(when => [[], ['Mine'], ['Mine', 'Other']].map(others => ({ when, others, count: others.length })));
 
-      it.each(cases)('is not replaced by another: $when, with $count others', async ({ when, saved }) => {
+      it.each(cases)('is not replaced by another: $when, with $count others', async ({ when, others }) => {
         const browser = await visit('available');
-        if (saved.length > 0) await connected(saved);
-        await (saved.length > 0 ? choose(BUILT_IN) : press('Use the one built in'));
+        if (others.length > 0) await connected(others);
+        await (others.length > 0 ? choose(BUILT_IN) : press('Use the one built in'));
         await type('Glass');
         await finds[when](browser);
         await vi.waitFor(() => expect(GONE.some(text => told().includes(text))).toBe(true));
         await fixture.whenStable();
         expect(await violations()).toEqual([]);
         expect([asked, browser.asked, TestBed.inject(BlockMaking).sentence()]).toEqual([[], [], 'Glass']);
-        if (saved.length === 0) {
+        if (others.length === 0) {
           expect([maker().querySelector('form'), button('Use the one built in')]).toEqual([null, undefined]);
           if (when === 'at an asking') expect(document.activeElement).toBe(button('Connect a model'));
           await connected(['New']);
           expect([select().value, maker().querySelector<HTMLInputElement>('input[name=sentence]')!.value]).toEqual(['New', 'Glass']);
           return;
         }
-        expect(told()).toContain('Please choose another one.');
-        expect([...select().options].map(({ textContent, selected }) => [textContent, selected])).toEqual([['Choose a model', true], ...saved.map(name => [name, false])]);
+        expect(told()).toContain('Please choose another model.');
+        expect([...select().options].map(({ textContent, selected }) => [textContent, selected])).toEqual([['Choose a model', true], ...others.map(name => [name, false])]);
         expect(maker().querySelector<HTMLInputElement>('input[name=sentence]')!.value).toBe('Glass');
         expect(button('Draw it')!.disabled).toBe(true);
         maker().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
         await new Promise(resolve => setTimeout(resolve, 20));
         expect(asked).toEqual([]);
-        await choose(saved.at(-1)!);
+        await choose(others.at(-1)!);
         expect([told().includes('Please choose'), button('Draw it')!.disabled]).toEqual([false, false]);
         await draw();
         expect(asked[0].contents[0].parts[0].text).toBe('Terrain: Glass');
@@ -584,8 +640,34 @@ describe('BlockMaker', () => {
       await TestBed.inject(SavedModels).refresh();
       await fixture.whenStable();
       expect([...select().options].map(({ value }) => value)).toEqual(['', BUILT_IN]);
-      expect([select().value, button('Draw it')!.disabled, told()]).toEqual(['', true, 'The model you had chosen can no longer be used.Please choose another one.']);
+      expect([select().value, button('Draw it')!.disabled, told()]).toEqual(['', true, 'The model you had chosen can no longer be used.Please choose another model.']);
       expect([asked, browser.asked, browser.createdFrom]).toEqual([[], [], []]);
+    });
+
+    it('is gone where that is found out as the download is pressed', async () => {
+      const browser = await visit('downloadable');
+      await press('Use the one built in');
+      browser.available = 'unavailable';
+      button('Download it')!.focus();
+      await press('Download it');
+      await vi.waitFor(() => expect(told()).toBe('The model you had chosen can no longer be used.'));
+      await fixture.whenStable();
+      expect([button('Use the one built in'), maker().querySelector('form'), browser.createdFrom]).toEqual([undefined, null, []]);
+      expect(document.activeElement).toBe(button('Connect a model'));
+    });
+
+    it('says the same of a full disk however often the download is pressed', async () => {
+      const browser = await visit('downloadable');
+      await press('Use the one built in');
+      await press('Download it');
+      browser.available = 'unavailable';
+      browser.fail(new DOMException('', 'QuotaExceededError'));
+      for (let time = 0; time < 2; time++) {
+        await vi.waitFor(() => expect(told()).toContain('not enough free space'));
+        await fixture.whenStable();
+        await press('Download it');
+      }
+      expect(browser.createdFrom.length).toBe(1);
     });
 
     it('takes two presses of the download for one', async () => {
@@ -643,14 +725,49 @@ describe('BlockMaker', () => {
       expect(state.cells()).not.toBe(cells);
     });
 
+    const newOne = async () => {
+      (await shown('.primary-btn')).click();
+      (await shown<HTMLButtonElement>('.final-actions .primary-btn')).click();
+      await shown('.config-card');
+    };
+
+    it('chooses the one that is saved there, the last of several, but not one that is only changed', async () => {
+      await connected();
+      await press('Model settings');
+      await newOne();
+      const first = TestBed.inject(SavedModels).toAsk();
+      await newOne();
+      const [second, all] = [TestBed.inject(SavedModels).toAsk(), await storage.getAll()];
+      expect(new Set([first, second, 'Mine', 'Other'])).toEqual(new Set(all.map(({ id }) => id)));
+      dialog().close();
+      await fixture.whenStable();
+      expect(maker().querySelector('select')!.value).toBe(second);
+      await choose('Mine');
+      await press('Model settings');
+      const edit = await shown<HTMLButtonElement>('.config-card .edit-btn, .config-card button');
+      edit.click();
+      (await shown<HTMLButtonElement>('.final-actions .primary-btn')).click();
+      await shown('.config-card');
+      dialog().close();
+      await fixture.whenStable();
+      expect(maker().querySelector('select')!.value).toBe('Mine');
+    });
+
+    it('changes nothing for a model that another tab connects meanwhile', async () => {
+      await connected();
+      await press('Model settings');
+      await storage.save({ id: 'Another', name: 'Another', provider: 'openai', settings: {} });
+      dialog().close();
+      await vi.waitFor(() => expect(maker().querySelectorAll('option').length).toBe(3));
+      expect(maker().querySelector('select')!.value).toBe('Mine');
+    });
+
     it('shows the model that was connected, and puts the focus on the sentence', async () => {
       await press('Connect a model');
       await press('Go on');
       (await shown('.primary-btn')).click();
       (await shown<HTMLButtonElement>('.final-actions .primary-btn')).click();
       await shown('.config-card');
-      // A browser gives the focus back to the button that opened it.
-      button('Connect a model')!.focus();
       dialog().close();
       await vi.waitFor(() => expect(maker().querySelector('select')?.textContent.trim()).toBe('New Profile'));
       await fixture.whenStable();

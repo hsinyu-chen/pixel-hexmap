@@ -24,7 +24,7 @@ export class BlockMaking {
   /** The ways the model to ask can take: the one in the browser draws no good shapes. */
   readonly ways = computed<readonly LookWay[]>(() => (this.builtIn.isChosen() ? ['parts'] : ['parts', 'shapes']));
   /** What there is to tell of the models: that the chosen one is gone, or how far the one in the browser is. */
-  readonly news = computed(() => (this.models.chosen() === null ? 'gone' as const : this.builtIn.news()));
+  readonly news = computed(() => (this.models.isLost() ? 'gone' as const : this.builtIn.news()));
   /** That of the last sentence; null where something later is to be told, the {@link news}. */
   readonly outcome = linkedSignal<{ readonly news: unknown; readonly failure: Failure | null }, Outcome | null>({
     source: () => ({ news: this.news(), failure: this.asking.failure() }),

@@ -54,8 +54,8 @@ export class Asking {
 
   /** The answer to `question`, which is loaded once it is needed; null when there is none, for what {@link failure} says or because it was stopped. */
   async ask<T>(question: () => Promise<Question<T>>): Promise<T | null> {
-    const id = this.models.chosen();
-    if (this.isRunning() || typeof id !== 'string') return null;
+    const id = this.models.toAsk();
+    if (this.isRunning() || id === null) return null;
     const run = this.start();
     let connection: Connection | undefined;
     try {

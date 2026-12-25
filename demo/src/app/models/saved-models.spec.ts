@@ -3,11 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { BrowserIndexedDBStorage } from '@hcs/llm-core';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUILT_IN, MODELS_DATABASE, SavedModels } from './saved-models';
+import { MODELS_DATABASE, SavedModels } from './saved-models';
 
 describe('SavedModels', () => {
   beforeEach(() => {
     globalThis.indexedDB = new IDBFactory();
+    localStorage.clear();
   });
 
   const save = (storage: BrowserIndexedDBStorage, id: string, name: string) => storage.save({ id, name, provider: 'openai', settings: { apiKey: 'test-only' } });
@@ -24,10 +25,10 @@ describe('SavedModels', () => {
   it('finds nothing at first, and leaves the database for the library to make', async () => {
     const models = TestBed.inject(SavedModels);
     await models.refresh();
-    expect([models.all(), models.chosen(), await indexedDB.databases()]).toEqual([[], undefined, []]);
+    expect([models.all(), models.chosen(), await indexedDB.databases()]).toEqual([[], null, []]);
     await save(new BrowserIndexedDBStorage(MODELS_DATABASE), '1', 'Work');
     await models.refresh();
-    expect(models.chosen()).toBe('1');
+    expect(models.all()).toEqual([{ id: '1', name: 'Work' }]);
   });
 
   it('knows a browser that keeps nothing for the page', async () => {
@@ -40,54 +41,62 @@ describe('SavedModels', () => {
     open.mockRestore();
   });
 
-  const [a, b, c] = ['a', 'b', 'c'].map(id => ({ id, name: id }));
-
-  it('chooses the first one for somebody who chose none, and the one that was just added', () => {
+  it('chooses nothing by itself', async () => {
+    const storage = new BrowserIndexedDBStorage(MODELS_DATABASE);
     const models = TestBed.inject(SavedModels);
-    models.hasBuiltIn.set(true);
-    expect(models.chosen()).toBeUndefined();
-    models.all.set([a, c]);
-    expect(models.chosen()).toBe('a');
-    models.all.set([a, b, c]);
-    expect(models.chosen()).toBe('b');
-    models.chosen.set('c');
-    models.all.set([a, { ...c, name: 'other' }]);
-    expect(models.chosen()).toBe('c');
-  });
-
-  it.each([
-    ['another', [a]], ['several others', [a, b]], ['none', []], ['another that came with that', [a, { id: 'd', name: 'd' }]],
-  ])('chooses no other one in the place of a saved one that is gone: with %s left', (_, left) => {
-    const models = TestBed.inject(SavedModels);
-    for (const hasBuiltIn of [true, false]) {
-      models.hasBuiltIn.set(hasBuiltIn);
-      models.all.set([a, b, c]);
-      models.chosen.set('c');
-      models.all.set(left);
-      expect([models.chosen(), models.isNone()]).toEqual([null, left.length === 0 && !hasBuiltIn]);
+    for (const id of ['1', '2']) {
+      await save(storage, id, id);
+      await models.refresh();
+      expect([models.chosen(), models.toAsk(), models.isLost()]).toEqual([null, null, false]);
     }
   });
 
-  it.each([['none', []], ['one', [a]], ['several', [a, b]]])('chooses no saved one in the place of the one in the browser: with %s', (_, saved) => {
+  it('keeps the choice for the next visit, whatever comes and goes', async () => {
+    const storage = new BrowserIndexedDBStorage(MODELS_DATABASE);
+    await save(storage, '1', 'Work');
     const models = TestBed.inject(SavedModels);
-    models.hasBuiltIn.set(true);
-    models.all.set(saved);
-    models.chosen.set(BUILT_IN);
-    models.hasBuiltIn.set(false);
-    expect(models.chosen()).toBeNull();
-    models.hasBuiltIn.set(true);
-    expect(models.chosen()).toBeNull();
+    await models.refresh();
+    models.choose('1');
+    expect(Object.values(localStorage)).toEqual(['1']);
+    TestBed.resetTestingModule();
+    const later = TestBed.inject(SavedModels);
+    // It is not called gone before it was looked for.
+    expect([later.chosen(), later.toAsk(), later.isLost()]).toEqual(['1', null, false]);
+    await save(storage, '2', 'Home');
+    await later.refresh();
+    expect(later.toAsk()).toBe('1');
+    await storage.delete('1');
+    await later.refresh();
+    expect([later.toAsk(), later.isLost()]).toEqual([null, true]);
+    await save(storage, '1', 'Work');
+    await later.refresh();
+    expect([later.toAsk(), later.isLost()]).toEqual(['1', false]);
   });
 
-  it('chooses for somebody whose model is gone the one they connect next, but not among several that are back', () => {
+  it('keeps the list there was where it cannot be read', async () => {
+    await save(new BrowserIndexedDBStorage(MODELS_DATABASE), '1', 'Work');
     const models = TestBed.inject(SavedModels);
-    models.all.set([a, b]);
-    models.chosen.set('b');
-    models.all.set([]);
-    expect(models.chosen()).toBeNull();
-    models.all.set([a, b]);
-    expect(models.chosen()).toBeNull();
-    models.all.set([a, b, c]);
-    expect(models.chosen()).toBe('c');
+    await models.refresh();
+    models.choose('1');
+    const open = vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new Error('no'); });
+    await models.refresh();
+    expect([models.toAsk(), models.all().length]).toEqual(['1', 1]);
+    open.mockRestore();
+  });
+
+  it('does not lose the one that was just connected to a reading that began before', async () => {
+    const models = TestBed.inject(SavedModels);
+    const early = models.refresh();
+    models.add({ id: '1', name: 'Work' });
+    await early;
+    expect([models.toAsk(), models.all()]).toEqual(['1', [{ id: '1', name: 'Work' }]]);
+  });
+
+  it('chooses for as long as the page is open in a browser that keeps nothing', () => {
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new Error('denied'); });
+    const models = TestBed.inject(SavedModels);
+    models.add({ id: '1', name: 'Work' });
+    expect(models.toAsk()).toBe('1');
+    vi.restoreAllMocks();
   });
 });

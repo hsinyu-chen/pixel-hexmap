@@ -33,7 +33,7 @@ form > input::placeholder {
   font-size: 0.8125rem;
 }
 
-.field span {
+.field label {
   color: var(--faint-ink);
 }
 

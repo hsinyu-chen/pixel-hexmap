@@ -54,7 +54,7 @@ export class BuiltIn {
   private readonly models = inject(SavedModels);
   readonly step = signal<BuiltInStep>('absent');
   readonly isReady = computed(() => this.step() === 'ready' || this.step() === 'downloaded');
-  readonly isChosen = computed(() => this.models.chosen() === BUILT_IN);
+  readonly isChosen = computed(() => this.models.toAsk() === BUILT_IN);
   /** The step there is, if it is one to tell the visitor of. */
   readonly news = computed(() => {
     const step = this.step();
@@ -62,7 +62,7 @@ export class BuiltIn {
   });
   /** How much of the download is there. */
   readonly percent = signal(0);
-  readonly downloadFailure = signal<DownloadFailure>('unknown');
+  readonly downloadFailure = signal<DownloadFailure | null>(null);
 
   private isFetching = false;
   /** The visitor was told how much the download is, and pressed the button. */
@@ -85,7 +85,10 @@ export class BuiltIn {
   };
 
   constructor() {
-    if (!this.api) return;
+    if (!this.api) {
+      this.models.hasBuiltIn.set(false);
+      return;
+    }
     void this.look().then(found => this.settle(found));
     effect(() => {
       if (this.isChosen()) void untracked(() => this.fetch());
@@ -121,7 +124,6 @@ export class BuiltIn {
     } catch (e) {
       if (e instanceof Unanswered) return;
       const failure = downloadFailureOf(e);
-      // A full disk makes the model unavailable, too, and room can be made.
       if (failure !== 'noSpace' && await this.look() === 'unavailable') return this.settle('unavailable');
       this.downloadFailure.set(failure);
       this.step.set('failed');
@@ -138,6 +140,7 @@ export class BuiltIn {
       this.settle(found);
       throw new Unanswered(found === 'unavailable' ? 'absent' : 'removed');
     }
+    this.downloadFailure.set(null);
     if (found !== 'available') {
       this.percent.set(0);
       this.step.set('downloading');
@@ -150,8 +153,11 @@ export class BuiltIn {
   }
 
   private settle(found: Availability): void {
-    this.models.hasBuiltIn.set(found !== 'unavailable');
-    if (found === 'unavailable') this.step.set('absent');
+    // A full disk makes the model unavailable, too, and room can be made.
+    const isFull = found === 'unavailable' && this.downloadFailure() === 'noSpace';
+    this.models.hasBuiltIn.set(found !== 'unavailable' || isFull);
+    if (isFull) this.step.set('failed');
+    else if (found === 'unavailable') this.step.set('absent');
     else if (found !== 'available') this.step.set('downloadable');
     else if (!this.isReady()) this.step.set('ready');
   }

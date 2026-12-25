@@ -31,11 +31,14 @@ describe('Asking', () => {
     TestBed.configureTestingModule({ providers: [{ provide: CONNECT, useValue: (id: string) => connect(id) }] });
     models = TestBed.inject(SavedModels);
     await models.refresh();
-    models.all.set([{ id: 'a', name: 'Mine' }]);
+    models.add({ id: 'a', name: 'Mine' });
     asking = TestBed.runInInjectionContext(() => new Asking());
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
 
   it('reads the JSON among the words of an answer, without what the model thought', async () => {
     answers({ text: '{"said": "thought"}', thought: true }, { text: 'Here:\n```json\n{"said": ' }, { text: '"yes"}\n```' }, { finishReason: 'stop' });
@@ -193,7 +196,7 @@ describe('Asking', () => {
     stream = sent;
     const [first, second] = [ask(), ask()];
     expect([await first, await second]).toEqual(['yes', null]);
-    models.all.set([]);
+    models.choose('gone');
     expect(await ask()).toBeNull();
     expect(sent).toHaveBeenCalledTimes(1);
   });

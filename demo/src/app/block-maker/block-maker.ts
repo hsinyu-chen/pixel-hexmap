@@ -36,10 +36,9 @@ export class BlockMaker {
   private readonly stopButton = viewChild<ElementRef<HTMLButtonElement>>('stopButton');
 
   protected readonly BUILT_IN = BUILT_IN;
-  /** The chosen model is gone, and there are others: which one is for the visitor to say. */
-  protected readonly mustChoose = computed(() => this.models.chosen() === null && !this.models.isNone());
-  /** There is a model to ask, or one to choose. */
-  protected readonly isConnected = computed(() => typeof this.models.chosen() === 'string' || this.mustChoose());
+  /** There are models to choose from; the one in the browser alone is offered beside connecting one until somebody chose any. */
+  protected readonly hasChoice = computed(() => this.models.all().length > 0 || (this.models.hasBuiltIn() === true && this.models.chosen() !== null));
+  protected readonly mustChoose = computed(() => this.hasChoice() && this.models.toAsk() === null);
   /** The model in the browser is chosen and not there yet. */
   protected readonly isAwaited = computed(() => this.builtIn.isChosen() && !this.builtIn.isReady());
   protected readonly most = MOST_ADDED;
@@ -57,7 +56,10 @@ export class BlockMaker {
   /** What there is to tell, in the order it is read. */
   protected readonly told = computed<readonly string[]>(() => {
     if (this.asking.isRunning()) return [this.words().asking];
-    return this.mustChoose() ? [...this.toldLast(), this.words().chooseToGoOn] : this.toldLast();
+    if (!this.models.isLost()) return this.toldLast();
+    const [words, outcome] = [this.words(), this.making.outcome()];
+    const isTold = outcome !== null && typeof outcome === 'object' && 'failure' in outcome && (outcome.failure.kind === 'gone' || outcome.failure.kind === 'absent');
+    return [...this.toldLast(), ...(isTold ? [] : [words.modelGone]), ...(this.mustChoose() ? [words.chooseToGoOn] : [])];
   });
   private readonly toldLast = computed<readonly string[]>(() => {
     const [words, outcome, news] = [this.words(), this.making.outcome(), this.making.news()];
@@ -72,9 +74,9 @@ export class BlockMaker {
         return [words.made(this.language.nameOf(outcome.added)), ...(outcome.says ? [words.modelSays(outcome.says)] : [])];
     }
     switch (news) {
-      case null: return [];
-      case 'gone': return [words.modelGone];
-      case 'failed': return [words.notDownloaded[this.builtIn.downloadFailure()]];
+      case null:
+      case 'gone': return [];
+      case 'failed': return [words.notDownloaded[this.builtIn.downloadFailure()!]];
       default: return [words[news]];
     }
   });
@@ -86,7 +88,7 @@ export class BlockMaker {
       const select = this.model()?.nativeElement;
       this.models.all();
       this.models.hasBuiltIn();
-      if (select) select.value = this.models.chosen() ?? '';
+      if (select) select.value = this.models.toAsk() ?? '';
     });
   }
 
@@ -100,7 +102,8 @@ export class BlockMaker {
     // The effects of a component come before its template changes: what has the focus is still there.
     effect(() => {
       this.asking.isRunning();
-      this.models.chosen();
+      this.models.toAsk();
+      this.hasChoice();
       this.builtIn.step();
       this.state.isFull();
       const had = this.document.activeElement;
@@ -133,5 +136,8 @@ export class BlockMaker {
   protected settingsClosed(): void {
     this.isOpen.set(false);
     void this.models.refresh();
+    // The button that opened them, which a browser gives the focus back to, goes with the first model.
+    const active = this.document.activeElement;
+    if (!active || active === this.document.body || this.dialog().nativeElement.contains(active)) this.sentence()?.nativeElement.focus();
   }
 }

@@ -19,7 +19,7 @@ describe('BuiltIn', () => {
     await new Promise(resolve => setTimeout(resolve));
     const models = TestBed.inject(SavedModels);
     await models.refresh();
-    models.chosen.set(BUILT_IN);
+    models.choose(BUILT_IN);
     await settled();
     const asking = TestBed.runInInjectionContext(() => new Asking());
     /** Asks, and gives the answer to come once the model has the question. */
@@ -31,7 +31,10 @@ describe('BuiltIn', () => {
     return { browser, builtIn, models, asking, ask };
   };
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
 
   it.each([
     [undefined, 'absent'], ['unavailable', 'absent'], ['downloadable', 'downloadable'], ['downloading', 'downloadable'], ['available', 'ready'],
@@ -112,19 +115,19 @@ describe('BuiltIn', () => {
   it('lets go of the model when another one is chosen, but not of an answer on its way', async () => {
     const { browser, models, ask } = await visit('available');
     const { answer } = await ask();
-    models.chosen.set('another');
+    models.choose('another');
     await settled();
     expect(browser.basesDestroyed).toBe(0);
     browser.answer('{"n": 1}');
     expect(await answer).toBe('{"n":1}');
     expect(browser.basesDestroyed).toBe(1);
-    models.chosen.set(BUILT_IN);
+    models.choose(BUILT_IN);
     await settled();
     const next = await ask();
     browser.answer('{"n": 2}');
     await next.answer;
     expect(browser.basesDestroyed).toBe(1);
-    models.chosen.set('another');
+    models.choose('another');
     await settled();
     expect([browser.createdFrom.length, browser.basesDestroyed]).toEqual([2, 2]);
   });
@@ -175,9 +178,9 @@ describe('BuiltIn', () => {
 
   it('takes a press for its own while it looks whether another page downloads', async () => {
     const { browser, builtIn, models } = await visit('downloadable');
-    models.chosen.set('another');
+    models.choose('another');
     TestBed.tick();
-    models.chosen.set(BUILT_IN);
+    models.choose(BUILT_IN);
     TestBed.tick();
     void builtIn.download();
     await settled();
@@ -195,7 +198,29 @@ describe('BuiltIn', () => {
     browser.available = available;
     browser.fail(new DOMException('', name));
     await coming;
-    expect([builtIn.step(), models.hasBuiltIn(), models.chosen()]).toEqual([step, step === 'failed', step === 'failed' ? BUILT_IN : null]);
+    expect([builtIn.step(), models.toAsk(), models.isLost()]).toEqual([step, step === 'failed' ? BUILT_IN : null, step !== 'failed']);
+  });
+
+  it('says the same each time while the disk is full, and downloads once there is room', async () => {
+    const { browser, builtIn, models } = await visit('downloadable');
+    const coming = builtIn.download();
+    await settled();
+    browser.available = 'unavailable';
+    browser.fail(new DOMException('', 'QuotaExceededError'));
+    await coming;
+    for (let press = 0; press < 2; press++) {
+      expect([builtIn.step(), builtIn.downloadFailure(), models.toAsk()]).toEqual(['failed', 'noSpace', BUILT_IN]);
+      await builtIn.download();
+    }
+    models.choose('another');
+    await settled();
+    models.choose(BUILT_IN);
+    await settled();
+    expect([builtIn.step(), browser.createdFrom.length]).toEqual(['failed', 1]);
+    browser.available = 'downloadable';
+    void builtIn.download();
+    await settled();
+    expect([builtIn.step(), browser.createdFrom.length]).toEqual(['downloading', 2]);
   });
 
   it('tells of a model that came until it is asked something', async () => {

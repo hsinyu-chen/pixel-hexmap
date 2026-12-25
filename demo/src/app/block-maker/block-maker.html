@@ -1,6 +1,6 @@
 <section aria-labelledby="describe">
   <h2 id="describe">{{ words().describe }}</h2>
-  @if (isConnected()) {
+  @if (hasChoice()) {
     <form (submit)="draw($event)">
       <input #sentence type="text" name="sentence" required autocomplete="off" aria-labelledby="describe" [maxLength]="longest" [placeholder]="words().example"
         [value]="making.sentence()" (input)="making.sentence.set(sentence.value)">
@@ -8,9 +8,9 @@
         <app-choice [label]="words().way" [options]="making.ways()" [names]="words().ways" [(value)]="making.way" />
         <p class="note">{{ words().wayHelp }}</p>
       }
-      <label class="field">
-        <span>{{ words().model }}</span>
-        <select #model (change)="models.chosen.set(model.value)">
+      <div class="field">
+        <label for="model">{{ words().model }}</label>
+        <select #model id="model" (change)="models.choose(model.value)">
           @if (mustChoose()) {
             <option value="" disabled>{{ words().chooseModel }}</option>
           }
@@ -22,7 +22,7 @@
           }
         </select>
         <button type="button" class="plain" (click)="openSettings()">{{ models.all().length > 0 ? words().modelSettings : words().connect }}</button>
-      </label>
+      </div>
       @if (isAwaited()) {
         @if (builtIn.step() === 'downloading') {
           <div class="actions">
@@ -52,7 +52,7 @@
     }
     <div class="actions">
       @if (models.hasBuiltIn()) {
-        <button type="button" class="main" (click)="models.chosen.set(BUILT_IN)">{{ words().useBuiltIn }}</button>
+        <button type="button" class="main" (click)="models.choose(BUILT_IN)">{{ words().useBuiltIn }}</button>
       }
       <button #connectButton type="button" (click)="openSettings()">{{ words().connect }}</button>
     </div>
@@ -62,7 +62,7 @@
       <p>{{ line }}</p>
     }
   </div>
-  @if (isConnected()) {
+  @if (hasChoice()) {
     <details>
       <summary>{{ builtIn.isChosen() ? words().aboutBuiltIn : words().aboutKeys }}</summary>
       <ng-container [ngTemplateOutlet]="listed" [ngTemplateOutletContext]="{ $implicit: builtIn.isChosen() ? words().builtInNotes : keyNotes() }" />

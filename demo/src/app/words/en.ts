@@ -81,7 +81,7 @@ export const EN = {
   modelSettings: 'Model settings',
   chooseModel: 'Choose a model',
   modelGone: 'The model you had chosen can no longer be used.',
-  chooseToGoOn: 'Please choose another one.',
+  chooseToGoOn: 'Please choose another model.',
   draw: 'Draw it',
   stop: 'Stop',
   asking: 'The model is making your block.',
