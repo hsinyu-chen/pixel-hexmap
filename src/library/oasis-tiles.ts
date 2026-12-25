@@ -1,5 +1,5 @@
 import type { Style } from '../tile-sets.js';
-import { dirtRoad, flaggedCourt, forestFloor, hillside, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, strewnRubble, troddenEarth } from './grounds.js';
+import { builtOver, dirtRoad, flaggedCourt, forestFloor, hillside, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, strewnRubble, troddenEarth } from './grounds.js';
 import { CROP_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
@@ -19,6 +19,16 @@ const PALM_ROWS = [
   '......otuo...',
   '.....ootuoo..',
 ];
+const MARKET_TENT = drawn('market tent', 2, { o: '#4a2f1c', r: '#d8573c', w: '#fff4dc', k: '#5a3a26', t: '#9a6a3e' }, [
+  '......o......',
+  '....oorooo...',
+  '..oowrwrwroo.',
+  '.orwrwrwrwrwo',
+  '.ooooooooooo.',
+  '..otkkkkkto..',
+  '..otkkkkkto..',
+  '..ooooooooo..',
+]);
 
 /** Caravan cities between dunes and oases, and the kings buried under the sand. */
 export const OASIS_TILES = {
@@ -73,17 +83,27 @@ export const OASIS_TILES = {
       'olmllkkmmmdddmo',
       'ooooooooooooooo',
     ]),
-    drawn('market tent', 2, { o: '#4a2f1c', r: '#d8573c', w: '#fff4dc', k: '#5a3a26', t: '#9a6a3e' }, [
-      '......o......',
-      '....oorooo...',
-      '..oowrwrwroo.',
-      '.orwrwrwrwrwo',
-      '.ooooooooooo.',
-      '..otkkkkkto..',
-      '..otkkkkkto..',
-      '..ooooooooo..',
-    ]),
+    MARKET_TENT,
   ]),
+  city: builtOver(['#c8a876', '#b99866', '#dcbf8e'], {
+    form: 'flat',
+    walls: ['#d8ae74', '#caa066', '#e2bd84', '#bd9058'],
+    roofs: ['#f2d49a', '#e8c384', '#deb272', '#f7dfae', '#d2a264', '#ecca8e'],
+    signs: ['#d8573c', '#2f93b0', '#e8b04a'],
+    storeys: 2,
+    width: 9,
+  }, [{ ...MARKET_TENT, amount: 6 }, drawn('domed house', 6, { ...CLAY, ...DOME }, [
+    '....y....',
+    '...ooo...',
+    '..obbeo..',
+    '.ocbbbeo.',
+    '.ocbbbeo.',
+    'ooooooooo',
+    'ollmmmddo',
+    'olmkkkmdo',
+    'olmkkkmdo',
+    'ooooooooo',
+  ]), drawn('palm', 4, PALM, PALM_ROWS)]),
   structure: flaggedCourt(['#d2b98c', '#c8ae81', '#dec699', '#5aa6b0'], [
     drawn('domed palace', 3, { o: '#3a2418', R: '#69b1c6', r: '#2f93b0', x: '#21677b', W: '#eedab2', w: '#e6c98e', s: '#aa9569', g: '#f2c14a', k: '#5a3520', b: '#3f7f92' }, [
       '...........oo...........',

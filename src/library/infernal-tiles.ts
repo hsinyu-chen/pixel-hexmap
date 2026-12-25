@@ -1,11 +1,28 @@
 import type { Style } from '../tile-sets.js';
 import { EMBERS } from './above-looks.js';
-import { dirtRoad, dunes, fineSand, forestFloor, hillside, meadow, pavedRoad, stillWater, strewnRubble, tilledSoil } from './grounds.js';
+import { builtOver, dirtRoad, dunes, fineSand, forestFloor, hillside, meadow, pavedRoad, stillWater, strewnRubble, tilledSoil } from './grounds.js';
 import { BARE_TREE_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const BASALT = { o: '#120a12', l: '#8a7484', m: '#574454', d: '#372838', k: '#1c121e' };
 const FIRE = { f: '#ffe08a', g: '#ff8a2c', h: '#d8402c' };
+const DEMON_KEEP = drawn('demon keep', 4, { ...BASALT, ...FIRE }, [
+  '..o.........o..',
+  '..oo.......oo..',
+  '.olo...o...olo.',
+  '.olmo.olo.olmo.',
+  '.olmo.olmoolmo.',
+  '.olmoollmmolmo.',
+  '.olmoollmdolmo.',
+  '.olfollfgmofdo.',
+  '.olmoolfgdolmo.',
+  '.olmoollmdolmo.',
+  'oolmllllmmddmoo',
+  'olfgllkkkmdfgdo',
+  'olllllkgkmmdddo',
+  'ollllkgfgkmmddo',
+  'ooooooooooooooo',
+]);
 
 /** The realm of demons: basalt, bone and rivers of fire. */
 export const INFERNAL_TILES = {
@@ -75,23 +92,7 @@ export const INFERNAL_TILES = {
     land: 'around',
     ground: { base: '#5c4550', layers: [...mottled('#523d47', '#67505b'), { pattern: 'cracks', color: '#a83c30', size: 9, amount: 1 }] },
     props: [
-      drawn('demon keep', 4, { ...BASALT, ...FIRE }, [
-        '..o.........o..',
-        '..oo.......oo..',
-        '.olo...o...olo.',
-        '.olmo.olo.olmo.',
-        '.olmo.olmoolmo.',
-        '.olmoollmmolmo.',
-        '.olmoollmdolmo.',
-        '.olfollfgmofdo.',
-        '.olmoolfgdolmo.',
-        '.olmoollmdolmo.',
-        'oolmllllmmddmoo',
-        'olfgllkkkmdfgdo',
-        'olllllkgkmmdddo',
-        'ollllkgfgkmmddo',
-        'ooooooooooooooo',
-      ]),
+      DEMON_KEEP,
       drawn('horned hut', 5, { ...BASALT, ...FIRE, r: '#a03a38', q: '#6e2430', b: '#f0e0c4' }, [
         'b.........b',
         'bb..ooo..bb',
@@ -107,6 +108,34 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
+  city: builtOver(['#2a1c26', '#21151e', '#38262f'], {
+    form: 'tower',
+    walls: ['#372838', '#2b1e2c', '#443244', '#1f1520'],
+    roofs: ['#574454', '#6b2a2c', '#4a3848'],
+    windows: ['#ffe08a', '#ff8a2c'],
+    signs: ['#ff7a2c', '#c8321c', '#ff5020'],
+    storeys: 6,
+    width: 9,
+  }, [
+    drawn('horned tower', 7, { ...BASALT, ...FIRE, r: '#b03030', q: '#6b1f26', w: '#f0e0c8' }, [
+      'w.....w',
+      'ow...wo',
+      '.oo.oo.',
+      '.orrqo.',
+      'orrrqqo',
+      'ooooooo',
+      '.olmdo.',
+      '.ofgdo.',
+      '.olmdo.',
+      '.ogfdo.',
+      '.olmdo.',
+      '.olmdo.',
+      '.ofgdo.',
+      '.olmdo.',
+      '.ooooo.',
+    ]),
+    { ...DEMON_KEEP, amount: 6 },
+  ]),
   structure: {
     height: 4,
     liquid: false,

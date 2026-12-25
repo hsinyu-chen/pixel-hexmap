@@ -1,5 +1,5 @@
 import type { Style } from '../tile-sets.js';
-import { driftedSnow, dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stillWater, strewnRubble, tilledSoil } from './grounds.js';
+import { builtOver, driftedSnow, dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stillWater, strewnRubble, tilledSoil } from './grounds.js';
 import { pieceProp } from './piece-pictures.js';
 import { PIECE_PICTURES } from './pieces.js';
 import { HULL, REED_ROWS, SMALL_CRATER_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
@@ -12,6 +12,23 @@ const GLOOM = { k: '#27324a' };
 const WRECK = { o: '#1c1f2b', l: '#b9c4d2', m: '#8693a8', d: '#56627a' };
 /** A hull torn open and sunk into the ground, with what still burns inside. */
 const TORN_HULL = { ...WRECK, l: '#c9d3df', k: '#232838', f: '#ffb04a', e: '#8f7a72', h: '#6b5a56' };
+const LIVING_TOWER = drawn('living tower', 3, { ...HULL, ...SHINE, ...GLOOM, c: '#ffd76a', t: '#3fc6d6' }, [
+  '....o....',
+  '...ooo...',
+  '..oqlmo..',
+  '.oqllmmo.',
+  '.ooooooo.',
+  '.olccmco.',
+  '.olllmdo.',
+  '.ottttto.',
+  '.olccmco.',
+  '.olllmdo.',
+  '.ottttto.',
+  '.olccmco.',
+  '.olllmdo.',
+  '.olkkmdo.',
+  'ooooooooo',
+]);
 
 /** A far planet and the dark around it: its land, and what a crew built on it. */
 export const SPACE_TILES = {
@@ -69,23 +86,7 @@ export const SPACE_TILES = {
     ground: { base: '#7d8696', layers: [...mottled('#737c8c', '#8892a2'), { pattern: 'plates', color: '#747d8d', size: 4, amount: 5 }] },
     props: [
       pieceProp({ name: 'dome', amount: 4, part: 'dome' }),
-      drawn('living tower', 3, { ...HULL, ...SHINE, ...GLOOM, c: '#ffd76a', t: '#3fc6d6' }, [
-        '....o....',
-        '...ooo...',
-        '..oqlmo..',
-        '.oqllmmo.',
-        '.ooooooo.',
-        '.olccmco.',
-        '.olllmdo.',
-        '.ottttto.',
-        '.olccmco.',
-        '.olllmdo.',
-        '.ottttto.',
-        '.olccmco.',
-        '.olllmdo.',
-        '.olkkmdo.',
-        'ooooooooo',
-      ]),
+      LIVING_TOWER,
       drawn('dish', 1, { ...HULL, ...SHINE, r: '#ff5a4a' }, [
         '.oo........',
         'oqlo...oo..',
@@ -103,6 +104,15 @@ export const SPACE_TILES = {
       ]),
     ],
   },
+  city: builtOver(['#3a4358', '#333b4f', '#465068'], {
+    form: 'tower',
+    walls: ['#c3cfdc', '#b9c5d6', '#d6dee7', '#a3b1c6', '#8391a9'],
+    roofs: ['#e3eaf3', '#ffffff', '#cfe6f0'],
+    windows: ['#2f8fb8', '#3fc6d6', '#27507a'],
+    signs: ['#6ff2ff', '#4aa0ff', '#3fd0e0'],
+    storeys: 7,
+    width: 8,
+  }, [pieceProp({ name: 'dome', amount: 8, part: 'dome' }), { ...LIVING_TOWER, amount: 4 }]),
   structure: {
     height: 4,
     liquid: false,

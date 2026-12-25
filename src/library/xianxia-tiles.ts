@@ -1,13 +1,58 @@
 import type { Style } from '../tile-sets.js';
 import { FEW_RIBBONS, RIBBONS } from './above-looks.js';
 import { EASTERN_TILES } from './eastern-tiles.js';
-import { crackedEarth, forestFloor, meadow, openSea, pavedRoad, runningWater, stillWater, tilledSoil } from './grounds.js';
+import { builtOver, crackedEarth, forestFloor, meadow, openSea, pavedRoad, runningWater, stillWater, tilledSoil } from './grounds.js';
 import { SPACE_TILES } from './space-tiles.js';
 import { RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 
 const PALACE = { o: '#20343c', y: '#ffd76a', r: '#5fc4b8', q: '#2f8a88', w: '#ffffff', v: '#cfdfe4', d: '#9fb6c0' };
 const CLOUD = { c: '#ffffff', s: '#c4d9ea' };
 const JADE = { o: '#2a4a48', l: '#f4fffa', m: '#b8dccf', d: '#7fb0a4' };
+const PAGODA = drawn('pagoda', 3, { ...PALACE, ...CLOUD, k: '#3a4a58' }, [
+  '.....y.....',
+  '....oyo....',
+  '...orrqo...',
+  '..orrrqqo..',
+  '..ooooooo..',
+  '...owvdo...',
+  '.oorrrqqoo.',
+  '.ooooooooo.',
+  '..owykvdo..',
+  'oorrrrqqqoo',
+  'ooooooooooo',
+  '..owykvdo..',
+  '..owykvdo..',
+  '.ooooooooo.',
+  '.ccscccscc.',
+  '..ccc.ccc..',
+]);
+const COURTYARD_HOUSE = drawn('courtyard house', 5, { o: '#20343c', r: '#8fa4ac', q: '#5f7680', w: '#ffffff', v: '#d8e2e4', d: '#a9b8bc', k: '#5a4438', t: '#a5714e' }, [
+  'o...........o',
+  'oo.........oo',
+  '.orrrrrqqqqo.',
+  'orrrrrrqqqqqo',
+  'ooooooooooooo',
+  '.owtwkktvtdo.',
+  '.owtwkktvtdo.',
+  '.ooooooooooo.',
+]);
+const PALACE_HALL = drawn('palace', 2, { ...PALACE, ...CLOUD, k: '#3a4a58' }, [
+  '.........y.........',
+  '........oyo........',
+  '......oorrqoo......',
+  '..o.oorrrrqqqoo.o..',
+  '..ooorrrrrqqqqooo..',
+  '...ooooooooooooo...',
+  '....owwyvyvyvdo....',
+  'o.oorrrrrrrqqqqoo.o',
+  'ooorrrrrrrrqqqqqooo',
+  '.ooooooooooooooooo.',
+  '..owywwykkkywvydo..',
+  '..owywwykkkywvydo..',
+  '.ooooooooooooooooo.',
+  'cscccsscccsccsscccs',
+  '.ccc..cccc..ccc.cc.',
+]);
 
 /** Peaks among the clouds where the immortals live, and what their old wars left. */
 export const XIANXIA_TILES = {
@@ -86,53 +131,18 @@ export const XIANXIA_TILES = {
     land: 'around',
     ground: { base: '#c9d8d2', layers: [...mottled('#becec8', '#d5e2dd'), { pattern: 'waves', color: '#f6fbfb', size: 9, amount: 3 }] },
     props: [
-      drawn('palace', 2, { ...PALACE, ...CLOUD, k: '#3a4a58' }, [
-        '.........y.........',
-        '........oyo........',
-        '......oorrqoo......',
-        '..o.oorrrrqqqoo.o..',
-        '..ooorrrrrqqqqooo..',
-        '...ooooooooooooo...',
-        '....owwyvyvyvdo....',
-        'o.oorrrrrrrqqqqoo.o',
-        'ooorrrrrrrrqqqqqooo',
-        '.ooooooooooooooooo.',
-        '..owywwykkkywvydo..',
-        '..owywwykkkywvydo..',
-        '.ooooooooooooooooo.',
-        'cscccsscccsccsscccs',
-        '.ccc..cccc..ccc.cc.',
-      ]),
-      drawn('pagoda', 3, { ...PALACE, ...CLOUD, k: '#3a4a58' }, [
-        '.....y.....',
-        '....oyo....',
-        '...orrqo...',
-        '..orrrqqo..',
-        '..ooooooo..',
-        '...owvdo...',
-        '.oorrrqqoo.',
-        '.ooooooooo.',
-        '..owykvdo..',
-        'oorrrrqqqoo',
-        'ooooooooooo',
-        '..owykvdo..',
-        '..owykvdo..',
-        '.ooooooooo.',
-        '.ccscccscc.',
-        '..ccc.ccc..',
-      ]),
-      drawn('courtyard house', 5, { o: '#20343c', r: '#8fa4ac', q: '#5f7680', w: '#ffffff', v: '#d8e2e4', d: '#a9b8bc', k: '#5a4438', t: '#a5714e' }, [
-        'o...........o',
-        'oo.........oo',
-        '.orrrrrqqqqo.',
-        'orrrrrrqqqqqo',
-        'ooooooooooooo',
-        '.owtwkktvtdo.',
-        '.owtwkktvtdo.',
-        '.ooooooooooo.',
-      ]),
+      PALACE_HALL,
+      PAGODA,
+      COURTYARD_HOUSE,
     ],
   },
+  city: builtOver(['#c9d8d2', '#bacbc4', '#e2eeea'], {
+    form: 'gabled',
+    walls: ['#ffffff', '#f1f7f6', '#dfe9ea'],
+    roofs: ['#5fc4b8', '#4cb0a6', '#74d0c2', '#3f9c96', '#2f8a88', '#8fd8cc'],
+    storeys: 2,
+    width: 11,
+  }, [{ ...PAGODA, amount: 7 }, { ...COURTYARD_HOUSE, amount: 4 }, { ...PALACE_HALL, amount: 4 }]),
   structure: {
     height: 4,
     liquid: false,

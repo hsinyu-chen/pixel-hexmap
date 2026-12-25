@@ -1,11 +1,50 @@
 import type { Style } from '../tile-sets.js';
-import { dirtRoad, forestFloor, hillside, meadow, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, strewnRubble, tilledSoil } from './grounds.js';
+import { builtOver, dirtRoad, forestFloor, hillside, meadow, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, strewnRubble, tilledSoil } from './grounds.js';
 import { CROP_ROWS, LEAF_TREE_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const BRASS = { o: '#24170f', l: '#f0c878', m: '#c08c40', d: '#80562a' };
 const BRICK = { r: '#a8583e', q: '#7c3c2c', w: '#ffd98a', k: '#2c2220' };
 const SMOKE = { s: '#c4bcb0', t: '#968e84' };
+const BRICK_HOUSE = drawn('brick house', 5, { ...BRICK, ...SMOKE, o: '#24170f', l: '#6d6470', m: '#4a444e', d: '#c9a070' }, [
+  '..s..........',
+  '..st.........',
+  '...ts........',
+  '.ooo.........',
+  '.oqo..oo.....',
+  '.oqooollmoo..',
+  '.oqolllmmmmo.',
+  '.ooolllmmmmmo',
+  'ollllllmmmmmo',
+  'ooooooooooooo',
+  '.orwwrrqwwqo.',
+  '.orwwrrqwwqo.',
+  '.ordddddddqo.',
+  '.orwwrkkqwqo.',
+  '.orwwrkkqwqo.',
+  '.ooooooooooo.',
+]);
+const CLOCK_TOWER = drawn('clock tower', 2, { ...BRASS, ...BRICK, c: '#fff0c4' }, [
+  '.....o.....',
+  '....olo....',
+  '....olo....',
+  '...ollmo...',
+  '..ollmmdo..',
+  '..ooooooo..',
+  '..oocccoo..',
+  '..occkcco..',
+  '..ocokkco..',
+  '..occccco..',
+  '..oocccoo..',
+  '..ooooooo..',
+  '..orrrqqo..',
+  '..orwrwqo..',
+  '..orrrqqo..',
+  '..orwrwqo..',
+  '..orrrqqo..',
+  '..orkkqqo..',
+  '..ooooooo..',
+]);
 
 /** Brick, brass and coal smoke: cities that run on steam. */
 export const STEAMPUNK_TILES = {
@@ -72,45 +111,8 @@ export const STEAMPUNK_TILES = {
     land: 'around',
     ground: { base: '#9a8878', layers: [...mottled('#8e7d6d', '#a69483'), { pattern: 'bricks', color: '#8b7a6b', size: 3, amount: 5 }] },
     props: [
-      drawn('brick house', 5, { ...BRICK, ...SMOKE, o: '#24170f', l: '#6d6470', m: '#4a444e', d: '#c9a070' }, [
-        '..s..........',
-        '..st.........',
-        '...ts........',
-        '.ooo.........',
-        '.oqo..oo.....',
-        '.oqooollmoo..',
-        '.oqolllmmmmo.',
-        '.ooolllmmmmmo',
-        'ollllllmmmmmo',
-        'ooooooooooooo',
-        '.orwwrrqwwqo.',
-        '.orwwrrqwwqo.',
-        '.ordddddddqo.',
-        '.orwwrkkqwqo.',
-        '.orwwrkkqwqo.',
-        '.ooooooooooo.',
-      ]),
-      drawn('clock tower', 2, { ...BRASS, ...BRICK, c: '#fff0c4' }, [
-        '.....o.....',
-        '....olo....',
-        '....olo....',
-        '...ollmo...',
-        '..ollmmdo..',
-        '..ooooooo..',
-        '..oocccoo..',
-        '..occkcco..',
-        '..ocokkco..',
-        '..occccco..',
-        '..oocccoo..',
-        '..ooooooo..',
-        '..orrrqqo..',
-        '..orwrwqo..',
-        '..orrrqqo..',
-        '..orwrwqo..',
-        '..orrrqqo..',
-        '..orkkqqo..',
-        '..ooooooo..',
-      ]),
+      BRICK_HOUSE,
+      CLOCK_TOWER,
       drawn('airship', 1, { ...BRASS, c: '#e8d6ae', r: '#a8583e', q: '#7c3c2c' }, [
         '.....ooooooooo.......',
         '...oocccrcccrmoo..oo.',
@@ -127,6 +129,33 @@ export const STEAMPUNK_TILES = {
       ]),
     ],
   },
+  city: builtOver(['#6f6055', '#62544a', '#807064'], {
+    form: 'gabled',
+    walls: ['#a8583e', '#96503a', '#7c3c2c', '#b06a4a', '#8c4632'],
+    roofs: ['#4a444e', '#5a5460', '#3e3944', '#6d6470', '#c08c40', '#5f8a78'],
+    beams: '#c08c40',
+    windows: ['#ffd98a', '#ffc65a'],
+    signs: ['#f0c878'],
+    storeys: 3,
+    width: 10,
+  }, [{ ...BRICK_HOUSE, amount: 5 }, CLOCK_TOWER, drawn('chimney', 6, { ...BRICK, ...SMOKE, o: '#24170f', d: '#c9a070' }, [
+    '..ss..',
+    '.sst..',
+    '.stt..',
+    '..st..',
+    '..t...',
+    '.oooo.',
+    '.oddo.',
+    '.orqo.',
+    '.orqo.',
+    '.orqo.',
+    '.orqo.',
+    '.orqo.',
+    '.orqo.',
+    'orrqqo',
+    'orrqqo',
+    'oooooo',
+  ])]),
   structure: {
     height: 4,
     liquid: false,

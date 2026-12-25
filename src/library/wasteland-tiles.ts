@@ -1,11 +1,41 @@
 import type { Style } from '../tile-sets.js';
-import { driftedSnow, dunes, hillside, mountainside, openSea, runningWater, stillWater, strewnRubble, troddenEarth } from './grounds.js';
+import { builtOver, driftedSnow, dunes, hillside, mountainside, openSea, runningWater, stillWater, strewnRubble, troddenEarth } from './grounds.js';
 import { pieceProp } from './piece-pictures.js';
 import { BARE_TREE_ROWS, DRY_GRASS_ROWS, REED_ROWS, ROCK_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 
 const DRY_GRASS_COLORS = { d: '#7d6a35', l: '#d8c47a' };
 
 const RUST = { o: '#2b1a14', l: '#d08a58', m: '#a85c38', d: '#743c26' };
+const WATER_TOWER = drawn('water tower', 2, { ...RUST, k: '#3b2a22' }, [
+  '....ooo....',
+  '..oolmdoo..',
+  '.ollmmmddo.',
+  'ooooooooooo',
+  '.olmmmmddo.',
+  '.olmmdmddo.',
+  '.ollmmmddo.',
+  '.olmmdmddo.',
+  'ooooooooooo',
+  '.ok.....ko.',
+  '.okk...kko.',
+  '.ok.kkk.ko.',
+  '.ok.kkk.ko.',
+  '.okk...kko.',
+  '.ok.....ko.',
+  'ooo.....ooo',
+]);
+const SCRAP_FENCE = drawn('scrap fence', 2, { o: '#2a1f1a', r: '#a8542f', R: '#d07a48', g: '#7d7a72', G: '#a9a69c', b: '#6d5a48', B: '#93795f', d: '#4a3a30', k: '#3a302a', y: '#d8b04a' }, [
+  '.........ooo........',
+  '....ooo.oGggo.ooo...',
+  '.oooGggooyyyooBbbo..',
+  'oRrrGggookkkRrBbboo.',
+  'oRrrGggBbkkkRrBbbRro',
+  'oRrrGggBbkkkRrBbbRro',
+  'oddddddddkkkdddddddo',
+  'oRrrGggBbkkkRrBbbRro',
+  'oRrrGggBbkkkRrBbbRro',
+  '.oooooooooooooooooo.',
+]);
 
 /** What is left of a world that ended, and what its survivors made of it. */
 export const WASTELAND_TILES = {
@@ -126,37 +156,20 @@ export const WASTELAND_TILES = {
   },
   town: troddenEarth(['#98815f', '#8c7655', '#a38d6b', '#b7a17e'], [
     pieceProp({ name: 'tin shack', amount: 5, part: 'hut' }),
-    drawn('water tower', 2, { ...RUST, k: '#3b2a22' }, [
-      '....ooo....',
-      '..oolmdoo..',
-      '.ollmmmddo.',
-      'ooooooooooo',
-      '.olmmmmddo.',
-      '.olmmdmddo.',
-      '.ollmmmddo.',
-      '.olmmdmddo.',
-      'ooooooooooo',
-      '.ok.....ko.',
-      '.okk...kko.',
-      '.ok.kkk.ko.',
-      '.ok.kkk.ko.',
-      '.okk...kko.',
-      '.ok.....ko.',
-      'ooo.....ooo',
-    ]),
-    drawn('scrap fence', 2, { o: '#2a1f1a', r: '#a8542f', R: '#d07a48', g: '#7d7a72', G: '#a9a69c', b: '#6d5a48', B: '#93795f', d: '#4a3a30', k: '#3a302a', y: '#d8b04a' }, [
-      '.........ooo........',
-      '....ooo.oGggo.ooo...',
-      '.oooGggooyyyooBbbo..',
-      'oRrrGggookkkRrBbboo.',
-      'oRrrGggBbkkkRrBbbRro',
-      'oRrrGggBbkkkRrBbbRro',
-      'oddddddddkkkdddddddo',
-      'oRrrGggBbkkkRrBbbRro',
-      'oRrrGggBbkkkRrBbbRro',
-      '.oooooooooooooooooo.',
-    ]),
+    WATER_TOWER,
+    SCRAP_FENCE,
   ]),
+  city: {
+    ...builtOver(['#7d6a52', '#6e5c46', '#94805f'], {
+      form: 'flat',
+      walls: ['#8b7765', '#7d7a72', '#a0582f', '#6d5a48'],
+      roofs: ['#a85c38', '#8f4c2e', '#c07a4a', '#743c26', '#8f8c84', '#a9a69c', '#93795f'],
+      signs: ['#3a302a', '#d8b04a'],
+      storeys: 1,
+      width: 9,
+    }, [pieceProp({ name: 'tin shack', amount: 6, part: 'hut' }), WATER_TOWER, { ...SCRAP_FENCE, amount: 3 }]),
+    density: 'sparse',
+  },
   structure: {
     height: 4,
     liquid: false,

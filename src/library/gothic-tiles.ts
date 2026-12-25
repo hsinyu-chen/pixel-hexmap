@@ -1,12 +1,51 @@
 import type { Style } from '../tile-sets.js';
 import { GREY_MIST } from './above-looks.js';
-import { crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, tilledSoil, troddenEarth } from './grounds.js';
+import { builtOver, crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, tilledSoil, troddenEarth } from './grounds.js';
 import { pieceProp } from './piece-pictures.js';
 import { BARE_TREE_ROWS, REED_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 
 const SLATE = { o: '#17151f', r: '#7d7899', q: '#524d6b' };
 const STONE = { w: '#aba4a8', v: '#837c85', d: '#5f5864', k: '#241f2b' };
 const CANDLE = { f: '#ffc65c' };
+const GABLED_HOUSE = drawn('gabled house', 4, { ...SLATE, ...STONE, ...CANDLE, t: '#4a3a3e' }, [
+  '.....o.....',
+  '....oro....',
+  '....orqo...',
+  '...orrqo...',
+  '...orrqqo..',
+  '..orrfqqo..',
+  '..orrfqqqo.',
+  '.orrrrqqqo.',
+  'orrrrrqqqqo',
+  'ooooooooooo',
+  '.owwtvvtdo.',
+  '.owftvftdo.',
+  '.owftkftdo.',
+  '.owwtkvtdo.',
+  '.ooooooooo.',
+]);
+const CHAPEL = drawn('chapel', 2, { ...SLATE, ...STONE, ...CANDLE, g: '#d9b45a' }, [
+  '.......g.......',
+  '......ggg......',
+  '.......g.......',
+  '......oro......',
+  '......oro......',
+  '.....orrqo.....',
+  '.....orrqo.....',
+  '....orrrqqo....',
+  '....orrrqqo....',
+  '.o.ooooooooo.o.',
+  'oro.owwvvdo.oro',
+  'orooowoovdoooqo',
+  'orrowofffvdoqqo',
+  'orrowofffvdoqqo',
+  'oooowwoovvdoooo',
+  'owvowwwvvvdovdo',
+  'ofvowwooovdofdo',
+  'ofvowokkkodofdo',
+  'owvowokkkodovdo',
+  'ooooooooooooooo',
+]);
 
 /** Haunted villages with their chapels and graves, and land where the sun seldom shines. */
 export const GOTHIC_TILES = {
@@ -74,45 +113,8 @@ export const GOTHIC_TILES = {
     strip: { width: 3 },
   },
   town: troddenEarth(['#6f6a74', '#65606a', '#7a757f', '#8b8690'], [
-    drawn('gabled house', 4, { ...SLATE, ...STONE, ...CANDLE, t: '#4a3a3e' }, [
-      '.....o.....',
-      '....oro....',
-      '....orqo...',
-      '...orrqo...',
-      '...orrqqo..',
-      '..orrfqqo..',
-      '..orrfqqqo.',
-      '.orrrrqqqo.',
-      'orrrrrqqqqo',
-      'ooooooooooo',
-      '.owwtvvtdo.',
-      '.owftvftdo.',
-      '.owftkftdo.',
-      '.owwtkvtdo.',
-      '.ooooooooo.',
-    ]),
-    drawn('chapel', 2, { ...SLATE, ...STONE, ...CANDLE, g: '#d9b45a' }, [
-      '.......g.......',
-      '......ggg......',
-      '.......g.......',
-      '......oro......',
-      '......oro......',
-      '.....orrqo.....',
-      '.....orrqo.....',
-      '....orrrqqo....',
-      '....orrrqqo....',
-      '.o.ooooooooo.o.',
-      'oro.owwvvdo.oro',
-      'orooowoovdoooqo',
-      'orrowofffvdoqqo',
-      'orrowofffvdoqqo',
-      'oooowwoovvdoooo',
-      'owvowwwvvvdovdo',
-      'ofvowwooovdofdo',
-      'ofvowokkkodofdo',
-      'owvowokkkodovdo',
-      'ooooooooooooooo',
-    ]),
+    GABLED_HOUSE,
+    CHAPEL,
     drawn('cottage', 3, { ...SLATE, ...STONE, ...CANDLE, t: '#4a3a3e' }, [
       '..........oo..',
       '.o.......owvo.',
@@ -126,6 +128,37 @@ export const GOTHIC_TILES = {
       '.owtwwtkktvdo.',
       '.oooooooooooo.',
     ]),
+  ]),
+  city: builtOver(['#625d68', '#57525d', '#726d78'], {
+    form: 'gabled',
+    walls: ['#aba4a8', '#97909a', '#837c85', '#736c78'],
+    roofs: ['#524d6b', '#474263', '#3d3955', '#625c80', '#343048', '#454a70'],
+    beams: '#4a3a3e',
+    windows: ['#ffc65c'],
+    storeys: 3,
+    width: 8,
+  }, [
+    drawn('spire', 7, { ...SLATE, ...STONE, ...CANDLE, g: '#d9b45a' }, [
+      '...g...',
+      '...o...',
+      '...o...',
+      '..oro..',
+      '..oro..',
+      '..orq..',
+      '.orrqo.',
+      '.orrqo.',
+      '.orrqo.',
+      'orrrqqo',
+      'ooooooo',
+      '.owvdo.',
+      '.owfdo.',
+      '.owfdo.',
+      '.owvdo.',
+      '.owvdo.',
+      '.ooooo.',
+    ]),
+    { ...GABLED_HOUSE, amount: 6 },
+    { ...CHAPEL, amount: 4 },
   ]),
   structure: flaggedCourt(['#75687a', '#6b5f70', '#807385', '#4b4152'], [
     drawn('cathedral', 3, { o: '#17141f', R: '#797d98', r: '#454a70', x: '#30344e', W: '#a7a3b4', w: '#7d7890', s: '#5c596b', y: '#f4c85a', m: '#b03a5a', k: '#241d2c', g: '#c9a24a' }, [

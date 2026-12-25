@@ -1,5 +1,5 @@
 import type { Style } from '../tile-sets.js';
-import { dunes, forestFloor, hillside, openSea, runningWater, stainedYard, stillWater, strewnRubble, tilledSoil, troddenEarth } from './grounds.js';
+import { builtOver, dunes, forestFloor, hillside, openSea, runningWater, stainedYard, stillWater, strewnRubble, tilledSoil, troddenEarth } from './grounds.js';
 import { SPACE_TILES } from './space-tiles.js';
 import { CRATER_ROWS, ROCK_ROWS, SCRAP_ROWS, SMALL_CRATER_ROWS, SOLAR_FIELD_ROWS, TANK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
 
@@ -7,6 +7,20 @@ const PANEL = { o: '#22262e', l: '#f2f0ea', m: '#cfccc4', d: '#97948e' };
 const MARK = { y: '#f08a2c' };
 const GLASS = { c: '#8fe0f0', k: '#2f3540' };
 const MOON_CRATER = { o: '#55534f', l: '#cfccc6', m: '#a7a49e', d: '#6c6a66', k: '#4a4845' };
+const LIVING_MODULES = drawn('living modules', 5, { ...PANEL, ...GLASS, ...MARK, r: '#ff5a4a' }, [
+  '....oooooo.........',
+  '..oolllllmoo..r....',
+  '.olllllllmmmo.o....',
+  '.olccllccmmdooooo..',
+  '.olccllccmmdlllmdo.',
+  '.oyyyyyyyyyydlccdo.',
+  '.ollllllmmmdolccdo.',
+  '.olllkkkmmmdollmdo.',
+  '.omllkkkmmddoommdo.',
+  '..ooooooooooooooo..',
+  '..o.o.......o..o...',
+]);
+const SOLAR_FIELD = drawn('solar field', 1, { o: '#1c2234', l: '#6f9cec', b: '#3a5aa8', d: '#283c70' }, SOLAR_FIELD_ROWS);
 
 /** Settlements on worlds without air: dust, rock, and what people brought with them. */
 export const COLONY_TILES = {
@@ -74,19 +88,7 @@ export const COLONY_TILES = {
     strip: { width: 3 },
   },
   town: troddenEarth(['#b39880', '#a78c75', '#bfa48c', '#cdb29a'], [
-    drawn('living modules', 5, { ...PANEL, ...GLASS, ...MARK, r: '#ff5a4a' }, [
-      '....oooooo.........',
-      '..oolllllmoo..r....',
-      '.olllllllmmmo.o....',
-      '.olccllccmmdooooo..',
-      '.olccllccmmdlllmdo.',
-      '.oyyyyyyyyyydlccdo.',
-      '.ollllllmmmdolccdo.',
-      '.olllkkkmmmdollmdo.',
-      '.omllkkkmmddoommdo.',
-      '..ooooooooooooooo..',
-      '..o.o.......o..o...',
-    ]),
+    LIVING_MODULES,
     drawn('mast', 2, { ...PANEL, w: '#ffffff', r: '#ff5a4a' }, [
       '....r....',
       '....o....',
@@ -104,8 +106,20 @@ export const COLONY_TILES = {
       '.o.....o.',
       'ooo...ooo',
     ]),
-    drawn('solar field', 1, { o: '#1c2234', l: '#6f9cec', b: '#3a5aa8', d: '#283c70' }, SOLAR_FIELD_ROWS),
+    SOLAR_FIELD,
   ]),
+  city: {
+    ...builtOver(['#a98f78', '#9b826b', '#bca48c'], {
+      form: 'flat',
+      walls: ['#cfccc4', '#dedad0', '#b9b5ac'],
+      roofs: ['#f2f0ea', '#e4e1da', '#d5d0c8', '#ffffff', '#e8e4da', '#f08a2c'],
+      windows: ['#8fe0f0'],
+      signs: ['#f08a2c', '#5fb8d0'],
+      storeys: 1,
+      width: 12,
+    }, [{ ...LIVING_MODULES, amount: 7 }, { ...SOLAR_FIELD, amount: 4 }]),
+    layout: 'rows',
+  },
   structure: {
     height: 4,
     liquid: false,

@@ -1,5 +1,5 @@
 import type { Style } from '../tile-sets.js';
-import { dunes, meadow, mountainside, pavedRoad, stainedYard, troddenEarth } from './grounds.js';
+import { builtOver, dunes, meadow, mountainside, pavedRoad, stainedYard, troddenEarth } from './grounds.js';
 import { pieceProp } from './piece-pictures.js';
 import { REED_ROWS, ROCK_ROWS, TUFT, drawn, gatehouse, mottled, mountains, standingWall } from './tile-parts.js';
 
@@ -7,6 +7,36 @@ const BAMBOO = { o: '#17331a', l: '#8dbd52', m: '#5b943d', d: '#3b7034', s: '#25
 
 const ROOF = { o: '#1e232b', r: '#a9b8c2', l: '#7d8e9c', t: '#566673', d: '#414e5a' };
 const WALL = { w: '#f1e8d6', v: '#cfc2a8', p: '#9c3b2c', b: '#5a4030' };
+const HOUSE = drawn('house', 6, { ...ROOF, ...WALL }, [
+  '...ooooooo...',
+  '..orrrrrllo..',
+  'o.oltltltdo.o',
+  'oooltltltdooo',
+  'olltltltltddo',
+  '.ooooooooooo.',
+  '..opwwpvvpo..',
+  '..opwbpbvpo..',
+  '..ooooooooo..',
+]);
+const PAGODA = drawn('pagoda', 2, { ...ROOF, ...WALL, g: '#e2b64c' }, [
+  '......g......',
+  '......g......',
+  '.....ooo.....',
+  '..o.orldo.o..',
+  '..oorltddoo..',
+  '...ooooooo...',
+  '....opwpo....',
+  '.o.orlltdo.o.',
+  '.oorlltdddoo.',
+  '..ooooooooo..',
+  '...opwpvpo...',
+  'o.orllltddo.o',
+  'oorrllltdddoo',
+  '.ooooooooooo.',
+  '..opwwpvvpo..',
+  '..opwbbbvpo..',
+  '..ooooooooo..',
+]);
 
 /** The old East: its land, and what people built and planted on it. */
 export const EASTERN_TILES = {
@@ -80,37 +110,17 @@ export const EASTERN_TILES = {
   ]),
   road: pavedRoad(['#b4ad9c', '#a69f8e', '#c4bdad', '#a79f8e']),
   town: troddenEarth(['#b3a68f', '#a79a83', '#bfb39c', '#cfc4ae'], [
-    drawn('house', 6, { ...ROOF, ...WALL }, [
-      '...ooooooo...',
-      '..orrrrrllo..',
-      'o.oltltltdo.o',
-      'oooltltltdooo',
-      'olltltltltddo',
-      '.ooooooooooo.',
-      '..opwwpvvpo..',
-      '..opwbpbvpo..',
-      '..ooooooooo..',
-    ]),
-    drawn('pagoda', 2, { ...ROOF, ...WALL, g: '#e2b64c' }, [
-      '......g......',
-      '......g......',
-      '.....ooo.....',
-      '..o.orldo.o..',
-      '..oorltddoo..',
-      '...ooooooo...',
-      '....opwpo....',
-      '.o.orlltdo.o.',
-      '.oorlltdddoo.',
-      '..ooooooooo..',
-      '...opwpvpo...',
-      'o.orllltddo.o',
-      'oorrllltdddoo',
-      '.ooooooooooo.',
-      '..opwwpvvpo..',
-      '..opwbbbvpo..',
-      '..ooooooooo..',
-    ]),
+    HOUSE,
+    PAGODA,
   ]),
+  city: builtOver(['#a89c84', '#9a8e77', '#b8ac94'], {
+    form: 'gabled',
+    walls: ['#f1e8d6', '#e2d6be', '#cfc2a8'],
+    roofs: ['#6f818f', '#7d8e9c', '#5c6d7b', '#8797a3', '#566673', '#4a5a67', '#64757f'],
+    beams: '#8a3a2c',
+    storeys: 1,
+    width: 10,
+  }, [{ ...HOUSE, amount: 8 }, { ...PAGODA, amount: 3 }, pieceProp({ name: 'tree', amount: 7, part: 'tree' })]),
   structure: {
     height: 4,
     liquid: false,
