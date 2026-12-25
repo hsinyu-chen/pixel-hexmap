@@ -49,7 +49,7 @@ export const ZH_TW: Words = {
   removed: (block, instead) => `刪掉了「${block}」，用到它的格子改成「${instead}」。`,
   everyOne: block => `地圖上所有的「${block}」`,
   reset: '還原預設',
-  settings: { set: '風格', density: '疏密', size: '大小', layout: '排列', land: '地面', tone: '色調', edge: '邊線' },
+  settings: { set: '風格', density: '疏密', size: '大小', layout: '排列', land: '地面', tone: '色調', edge: '邊線', width: '寬度', markings: '標線' },
   values: {
     density: { sparse: '疏', normal: '普通', dense: '密' },
     size: { small: '小', normal: '普通', large: '大' },
@@ -57,12 +57,14 @@ export const ZH_TW: Words = {
     land: { around: '周圍的地', own: '自己的地面' },
     tone: { normal: '普通', dark: '暗', pale: '淡', warm: '暖', cold: '冷' },
     edge: { normal: '自然', straight: '筆直' },
+    width: { narrow: '細', normal: '普通', wide: '寬', highway: '公路' },
+    markings: { none: '不畫', drawn: '畫' },
   },
   asTheMap: '跟地圖一樣',
 
   mapStyle: '地圖的風格',
   styles: {
-    medieval: '中世紀奇幻', eastern: '東方古風', xianxia: '仙境', oasis: '沙漠古國', steampunk: '蒸汽龐克', modern: '現代都市',
+    medieval: '中世紀奇幻', eastern: '東方古風', xianxia: '仙境', oasis: '沙漠古國', steampunk: '蒸汽龐克', western: '西部', modern: '現代都市',
     cyberpunk: '賽博龐克', space: '科幻太空', colony: '殖民星球', wasteland: '末日廢土', gothic: '哥德暗黑', infernal: '魔界', parchment: '羊皮紙',
   },
   parchmentNote: '「羊皮紙」不是內建的，是 README 裡自己寫一套風格的範例。',

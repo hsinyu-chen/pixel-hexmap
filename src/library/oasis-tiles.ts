@@ -62,14 +62,14 @@ export const OASIS_TILES = {
     liquid: false,
     ground: { base: '#a88760', layers: [...mottled('#9f7e57', '#b3926b'), { pattern: 'grains', color: '#9a7a54', size: 4, amount: 1 }] },
     props: [],
-    strip: { width: 5 },
+    strip: { width: 3 },
   },
   tiledRoad: {
     height: 3,
     liquid: false,
     ground: { base: '#dcc9a0', layers: [...mottled('#d0bd94', '#e8d6ae'), { pattern: 'bricks', color: '#6ea4a4', size: 3, amount: 5 }] },
     props: [],
-    strip: { width: 6 },
+    strip: { width: 3 },
   },
   domeCity: {
     height: 4,

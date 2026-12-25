@@ -91,10 +91,13 @@ function pieces(): void {
 
 /** Each setting in all its values, on the kind that shows it best. */
 function settings(): void {
-  const shown = { density: 'forest', size: 'town', layout: 'town', land: 'town', tone: 'forest', edge: 'sea' } as const satisfies Record<keyof typeof TILE_PARAMS, TileKind>;
-  const items = Object.entries(shown).flatMap(([param, kind]) => TILE_PARAMS[param as keyof typeof TILE_PARAMS].map(value => ({ param, kind, value })));
-  gallery('docs/settings.png', items, 6, PATCH_SIZE, ({ param, value }) => [param, value], (sheet, { param, kind, value }, left, top) => {
-    sheet.lay(picture(patch(kind, { [param]: value })), left, top);
+  const shown: Record<keyof typeof TILE_PARAMS, KindTile> = {
+    density: { kind: 'forest' }, size: { kind: 'town' }, layout: { kind: 'town' }, land: { kind: 'town' }, tone: { kind: 'forest' }, edge: { kind: 'sea' }, width: { kind: 'road' },
+    markings: { kind: 'road', set: 'modern' },
+  };
+  const items = Object.entries(shown).flatMap(([param, look]) => TILE_PARAMS[param as keyof typeof TILE_PARAMS].map(value => ({ param, look, value })));
+  gallery('docs/settings.png', items, 6, PATCH_SIZE, ({ param, value }) => [param, value], (sheet, { param, look: { kind, ...look }, value }, left, top) => {
+    sheet.lay(picture(patch(kind, { ...look, [param]: value })), left, top);
   });
 }
 

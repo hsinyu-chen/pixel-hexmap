@@ -14,15 +14,15 @@ const SHAPE_KINDS = [...BOX_SHAPES, 'peak', 'pixels'] as const;
 /** The most of each part a recipe keeps; what is over is left out. */
 export const TILE_LIMITS = { layers: 6, props: 3, shapes: 12, side: TILE_SIDE, gateSide: 32, colors: 12 } as const;
 
-const MAX_LEVEL = 9;
+export const MAX_LEVEL = 9;
 const MAX_LAYER_SIZE = 16;
 const LAYER_SIZE = 5;
 const LAYER_AMOUNT = 4;
 const PROP_AMOUNT = 5;
 const MIN_PROP_SIDE = 3;
 const HEIGHT = 5;
-/** The widths of a strip and of one that stands up as a wall, in tenths of a cell; a narrower one would be all outline. */
-const MIN_STRIP = 3;
+/** The widths of a strip and of one that stands up as a wall, in tenths of a cell; of a narrower one that lies flat hardly any ground would show. */
+export const MIN_STRIP = 2;
 const MIN_WALL = 1;
 const STRIP_WIDTH = 6;
 /** How high a wall stands, in pixels. */
@@ -88,7 +88,8 @@ export interface TileProp {
 
 /**
  * What can be changed of any look with a word: how many props stand on it, how large they are, whether they are scattered, in rows or one to a cell, whether
- * they stand on the land around the terrain or on its own ground, the tone of all its colours, and whether its edges run straight or wander.
+ * they stand on the land around the terrain or on its own ground, the tone of all its colours, whether its edges run straight or wander, how wide
+ * a strip is that is no wall, and whether the lines along it are drawn.
  */
 export const TILE_PARAMS = {
   density: ['sparse', 'normal', 'dense'],
@@ -97,12 +98,14 @@ export const TILE_PARAMS = {
   land: ['around', 'own'],
   tone: ['normal', 'dark', 'pale', 'warm', 'cold'],
   edge: ['normal', 'straight'],
+  width: ['narrow', 'normal', 'wide', 'highway'],
+  markings: ['none', 'drawn'],
 } as const;
 export type TileParam = keyof typeof TILE_PARAMS;
 export type TileParamValues = { readonly [P in TileParam]: typeof TILE_PARAMS[P][number] };
-/** One left out is as the look has it, and as `TILE_DEFAULTS` says where that leaves it out too. */
+/** One left out is as the look has it, and as `paramsOf` says where that leaves it out too. */
 export type TileParams = Partial<TileParamValues>;
-export const TILE_PARAM_KEYS = ['density', 'size', 'layout', 'land', 'tone', 'edge'] as const satisfies readonly TileParam[];
+export const TILE_PARAM_KEYS = ['density', 'size', 'layout', 'land', 'tone', 'edge', 'width', 'markings'] as const satisfies readonly TileParam[];
 
 /** A picture of shapes on a canvas. */
 export type TilePicture = Pick<TileProp, 'width' | 'height' | 'shapes'>;
@@ -120,7 +123,7 @@ export interface TileWall {
   readonly tower?: TilePicture;
 }
 
-/** How a terrain runs through its cells as a strip: its `width` in tenths of a cell, and the colour of a broken `line` along its middle, or of a whole one along the front of a `wall`. */
+/** How a terrain runs through its cells as a strip: its `width` in tenths of a cell, and the colour of its `line`: of the markings along its middle, or of a whole line along the front of a `wall`. */
 export interface TileStrip {
   readonly width: number;
   readonly line?: string;

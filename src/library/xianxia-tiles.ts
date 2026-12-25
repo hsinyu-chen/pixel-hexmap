@@ -96,7 +96,7 @@ export const XIANXIA_TILES = {
     liquid: false,
     ground: { base: '#dfe9e2', layers: [...mottled('#d3dfd8', '#ebf3ed'), { pattern: 'bricks', color: '#c1d5cb', size: 3, amount: 5 }] },
     props: [],
-    strip: { width: 6 },
+    strip: { width: 3 },
   },
   cloudPalaces: {
     height: 4,

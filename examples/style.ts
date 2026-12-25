@@ -23,7 +23,7 @@ const parchment: OwnTileSet = {
     ground: { base: '#cfb888', layers: [grain] },
     props: [{ name: 'peak', amount: 6, width: 24, height: 20, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 20, color: '#a98d5f', top: '#f5e9cb' }] }],
   }),
-  road: recipe({ height: 3, ground: { base: '#b08d58' }, strip: { width: 3, line: ink } }),
+  road: recipe({ height: 3, ground: { base: '#b08d58' }, strip: { width: 3, line: ink }, markings: 'drawn' }),
   town: recipe({ height: 3, land: 'around', ground: { base: paper }, props: [{ part: 'house', color: red, amount: 7 }] }),
 };
 

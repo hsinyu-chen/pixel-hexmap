@@ -53,7 +53,7 @@ export const WASTELAND_TILES = {
     liquid: false,
     ground: { base: '#8a6844', layers: [...mottled('#7e5e3c', '#96744f'), { pattern: 'grains', color: '#6b4d31', size: 5, amount: 1 }] },
     props: [],
-    strip: { width: 5 },
+    strip: { width: 3 },
   },
   brokenRoad: {
     height: 3,
@@ -69,7 +69,7 @@ export const WASTELAND_TILES = {
     props: [
       drawn('weeds', 4, { d: '#6b6a35', l: '#b9b266' }, DRY_GRASS_ROWS),
     ],
-    strip: { width: 6, line: '#cfc39a' },
+    strip: { width: 3, line: '#cfc39a' },
   },
   tinShacks: {
     height: 4,

@@ -63,14 +63,14 @@ export const MODERN_TILES = {
     liquid: false,
     ground: { base: '#b0a287', layers: [...mottled('#a4967b', '#bcae94'), { pattern: 'grains', color: '#d2c6ae', size: 2, amount: 2 }] },
     props: [],
-    strip: { width: 5 },
+    strip: { width: 3 },
   },
   asphalt: {
     height: 3,
     liquid: false,
     ground: { base: '#5b5e64', layers: [...mottled('#55585e', '#62656b'), { pattern: 'grains', color: '#70737a', size: 1, amount: 1 }] },
     props: [],
-    strip: { width: 6, line: '#e8e4d2' },
+    strip: { width: 3, line: '#e8e4d2' },
   },
   cityBlocks: {
     height: 4,

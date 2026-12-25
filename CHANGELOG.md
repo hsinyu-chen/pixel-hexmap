@@ -4,4 +4,4 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 
 ## 0.1.0
 
-The first version: 26 kinds of terrain in 12 styles, two scales, looks and styles of one's own, fog, moving water, random maps, and the prompts by which a language model writes a look.
+The first version: 26 kinds of terrain in 13 styles, two scales, roads from narrow ones to a highway of four lanes, walls and wide strips with cut corners where three cells meet, at slanted gates and at the edge of the map, looks and styles of one's own, fog, moving water, random maps, and the prompts by which a language model writes a look.

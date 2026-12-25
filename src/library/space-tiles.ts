@@ -42,14 +42,14 @@ export const SPACE_TILES = {
     liquid: false,
     ground: { base: '#a59cb4', layers: [...mottled('#998fa8', '#b1a9c0'), { pattern: 'grains', color: '#857c95', size: 5, amount: 1 }] },
     props: [],
-    strip: { width: 5 },
+    strip: { width: 3 },
   },
   lightWay: {
     height: 3,
     liquid: false,
     ground: { base: '#4b5464', layers: [...mottled('#465060', '#525c6d'), { pattern: 'plates', color: '#424a59', size: 4, amount: 5 }] },
     props: [],
-    strip: { width: 6, line: '#6ff0f0' },
+    strip: { width: 3, line: '#6ff0f0' },
   },
   habDomes: {
     height: 4,

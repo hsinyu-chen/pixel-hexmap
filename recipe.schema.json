@@ -36,7 +36,9 @@
     "layout": { "enum": [ "scattered", "rows", "each" ] },
     "land": { "enum": [ "around", "own" ] },
     "tone": { "enum": [ "normal", "dark", "pale", "warm", "cold" ] },
-    "edge": { "enum": [ "normal", "straight" ] }
+    "edge": { "enum": [ "normal", "straight" ] },
+    "width": { "enum": [ "narrow", "normal", "wide", "highway" ] },
+    "markings": { "enum": [ "none", "drawn" ], "description": "Whether the lines along a road show; without it they do where its edges are straight." }
   },
   "allOf": [
     {
@@ -155,8 +157,8 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "width": { "type": "integer", "minimum": 3, "maximum": 9, "default": 6, "description": "In tenths of a cell; from 1 with a `wall`." },
-            "line": { "$ref": "#/$defs/color", "description": "The broken line along its middle; with a `wall` a whole one along its front." }
+            "width": { "type": "integer", "minimum": 2, "maximum": 9, "default": 6, "description": "In tenths of a cell; from 1 with a `wall`." },
+            "line": { "$ref": "#/$defs/color", "description": "The colour of the markings along its middle." }
           }
         },
         {
@@ -165,7 +167,7 @@
           "required": [ "wall" ],
           "properties": {
             "width": { "type": "integer", "minimum": 1, "maximum": 9, "default": 6 },
-            "line": { "$ref": "#/$defs/color", "description": "The broken line along its middle; with a `wall` a whole one along its front." },
+            "line": { "$ref": "#/$defs/color", "description": "The line along its front." },
             "wall": { "$ref": "#/$defs/wall" }
           }
         }

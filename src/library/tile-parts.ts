@@ -149,6 +149,16 @@ export const ROCK_ROWS = [
   '.ooo.',
 ];
 
+export const BOULDER_ROWS = [
+  '...oooo...',
+  '.oolllmoo.',
+  'olllllmmdo',
+  'ollllmmddo',
+  'ollmmmmddo',
+  '.ommmdddo.',
+  '..oooooo..',
+];
+
 export const HILL_ROWS = [
   '.....oooooo......',
   '...oollllmmoo....',

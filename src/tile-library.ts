@@ -11,6 +11,8 @@ import { OASIS_TILES } from './library/oasis-tiles.js';
 import { SPACE_TILES } from './library/space-tiles.js';
 import { STEAMPUNK_TILES } from './library/steampunk-tiles.js';
 import { WASTELAND_TILES } from './library/wasteland-tiles.js';
+import { WESTERN_TILES } from './library/western-tiles.js';
+import { WESTERN_VILLAGE } from './library/western-village.js';
 import { XIANXIA_TILES } from './library/xianxia-tiles.js';
 import type { Village } from './library/village-parts.js';
 import { withPictures } from './library/piece-pictures.js';
@@ -20,7 +22,7 @@ import { DEFAULT_TILE_SET, REGION_STAND_INS, TILE_SET_IDS, isVillageKind, type B
 
 const TILES = {
   ...NATURE_TILES, ...MEDIEVAL_TILES, ...EASTERN_TILES, ...SPACE_TILES, ...MODERN_TILES, ...WASTELAND_TILES, ...GOTHIC_TILES,
-  ...CYBERPUNK_TILES, ...XIANXIA_TILES, ...COLONY_TILES, ...STEAMPUNK_TILES, ...OASIS_TILES, ...INFERNAL_TILES,
+  ...CYBERPUNK_TILES, ...XIANXIA_TILES, ...COLONY_TILES, ...STEAMPUNK_TILES, ...WESTERN_TILES, ...OASIS_TILES, ...INFERNAL_TILES,
 };
 
 /** The name of a built-in tile, which no file ever holds. */
@@ -245,6 +247,26 @@ const TILE_SETS: Readonly<Record<TileSetId, Readonly<Partial<Record<RegionTileId
     beach: 'greyShore',
     barren: 'slagHeaps',
   },
+  western: {
+    grass: 'goldenPrairie',
+    farmland: 'cattleRanch',
+    forest: 'cottonwoods',
+    hills: 'paintedHills',
+    mountain: 'redButtes',
+    road: 'wagonRoad',
+    track: 'wagonTrail',
+    town: 'frontierTown',
+    structure: 'cavalryFort',
+    wall: 'palisade',
+    gate: 'timberGate',
+    industry: 'miningCamp',
+    ruins: 'ghostTown',
+    river: 'muddyRiver',
+    desert: 'saguaroDesert',
+    snow: 'highCountry',
+    swamp: 'bayou',
+    barren: 'alkaliFlat',
+  },
   oasis: {
     grass: 'oasisGrass',
     farmland: 'dateGrove',
@@ -292,7 +314,7 @@ const TILE_SETS: Readonly<Record<TileSetId, Readonly<Partial<Record<RegionTileId
 };
 
 /** Where a map shows single houses, what each style that has looks of its own for that draws a kind of terrain with; one it leaves out is drawn as on any other map. */
-const VILLAGES: Readonly<Partial<Record<TileSetId, Village>>> = { medieval: MEDIEVAL_VILLAGE };
+const VILLAGES: Readonly<Partial<Record<TileSetId, Village>>> = { medieval: MEDIEVAL_VILLAGE, western: WESTERN_VILLAGE };
 
 /** What a map in a style draws a terrain of `kind` with. */
 export function tileIn({ set = DEFAULT_TILE_SET, scale = 'region' }: TileStyle, kind: BuiltinTileId): TileRecipe {

@@ -6,7 +6,7 @@
 
 給它一張六角格地圖,每格是一種地形,它就畫成像素風的圖:相鄰的地形自然混在一起,山連成山脈,路、河、城牆一格接一格連成線,有房子、會動的水,還有霧。不需要圖檔,也沒有相依套件,瀏覽器和 Node 都能用。
 
-- 26 種地形、12 種風格,每種地形最多六項設定;可以畫一個地區,也可以畫一座村子。
+- 26 種地形、13 種風格,每種地形最多七項設定;可以畫一個地區,也可以畫一座村子。
 - 自己的圖樣和整套風格都是一份資料,有 47 個現成的小圖可以拿來組。
 - 用種子做出隨機地圖,氣候與生態系可以自己訂。
 - 同一張地圖每次畫出來都一樣。
@@ -101,13 +101,13 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 ## 風格
 
-<img src="docs/styles.png" width="948" alt="同一段海岸用 12 種風格各畫一次,附名稱。">
+<img src="docs/styles.png" width="948" alt="同一段海岸用 13 種風格各畫一次,附名稱。">
 
 整張地圖的風格由 `set` 決定:`hexScene({ …, set: 'gothic' })`。
 
 ## 畫一座村子
 
-寫 `scale: 'village'` 時,一格是一棟房子,而不是城鎮的一部分。`medieval` 有專為這種比例畫的圖樣;其他風格的房子和一般地圖相同,庭園、廣場、籬笆、墓地則借用中世紀的。
+寫 `scale: 'village'` 時,一格是一棟房子,而不是城鎮的一部分。`medieval` 和 `western` 有專為這種比例畫的圖樣;其他風格的房子和一般地圖相同,庭園、廣場、籬笆、墓地則借用中世紀的。
 
 <img src="docs/village.png" width="588" alt="海邊的村子:帶庭園的房子圍著廣場與城樓,有田地、小徑與圍起來的墓地。">
 
@@ -140,8 +140,10 @@ const scene = hexScene({
 | `land` | `around` `own` | 站在周圍的土地上,或自己的地面上 |
 | `tone` | `normal` `dark` `pale` `warm` `cold` | 全部的顏色 |
 | `edge` | `normal` `straight` | 邊界自然彎曲或筆直 |
+| `width` | `narrow` `normal` `wide` `highway` | 路與小徑有多寬 |
+| `markings` | `none` `drawn` | 路上的標線畫不畫;沒寫時,邊界筆直的路才畫 |
 
-不是每項設定對每種圖樣都有差別;`usefulParams(recipeOf('town'))` 會列出有差別的。
+邊界筆直的 `highway` 是四線道。不是每項設定對每種圖樣都有差別,例如石子路沒有標線;`usefulParams(recipeOf('town'))` 會列出有差別的。
 
 地面相同的圖樣相鄰時是同一片土地,中間沒有邊界:稀疏的森林直接接著茂密的,兩種設定的山會連成同一座山脈。
 
@@ -207,7 +209,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `height` | 0–9;兩種地形相接時,高的蓋在低的上面 |
 | `liquid` | 和陸地相接處有岸與泡沫;它的 `waves` 會動 |
 | `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels` |
-| `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成、`line`,要立起來成為牆就寫 `wall` |
+| `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成,2–9,牆可以到 1、`line` 是標線(`markings`)的顏色,在牆上是正面那條線的顏色,要立起來成為牆就寫 `wall` |
 | `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted` |
 
 上面那幾項設定也可以寫進配方。[`recipe.schema.json`](recipe.schema.json) 用 JSON Schema 列出每個欄位與範圍,給編輯器用。給語言模型的是[另一份比較簡單的](#讓模型寫一份)。
@@ -286,7 +288,7 @@ const parchment: OwnTileSet = {
     ground: { base: '#cfb888', layers: [grain] },
     props: [{ name: 'peak', amount: 6, width: 24, height: 20, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 20, color: '#a98d5f', top: '#f5e9cb' }] }],
   }),
-  road: recipe({ height: 3, ground: { base: '#b08d58' }, strip: { width: 3, line: ink } }),
+  road: recipe({ height: 3, ground: { base: '#b08d58' }, strip: { width: 3, line: ink }, markings: 'drawn' }),
   town: recipe({ height: 3, land: 'around', ground: { base: paper }, props: [{ part: 'house', color: red, amount: 7 }] }),
 };
 

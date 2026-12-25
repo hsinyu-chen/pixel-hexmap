@@ -40,14 +40,14 @@ export const GOTHIC_TILES = {
     liquid: false,
     ground: { base: '#54443c', layers: [...mottled('#4a3b34', '#5f4e45'), { pattern: 'blotches', color: '#3f3f4c', size: 5, amount: 1 }, { pattern: 'grains', color: '#756256', size: 1, amount: 1 }] },
     props: [],
-    strip: { width: 5 },
+    strip: { width: 3 },
   },
   mossyRoad: {
     height: 3,
     liquid: false,
     ground: { base: '#85828a', layers: [...mottled('#7b7880', '#918e96'), { pattern: 'bricks', color: '#78757e', size: 3, amount: 5 }, { pattern: 'blotches', color: '#768073', size: 7, amount: 1 }] },
     props: [],
-    strip: { width: 6 },
+    strip: { width: 3 },
   },
   spireTown: {
     height: 4,

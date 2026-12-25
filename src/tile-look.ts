@@ -41,8 +41,10 @@ export interface BandLook {
   readonly isStrip: boolean;
   /** Its edges wander; else they are straight, or curves where it turns. */
   readonly wanders: boolean;
-  /** The colour of the broken line along its middle; null for none, and for a wall. */
+  /** The colour of the lines along it, a broken one in its middle where it has no {@link lanes}; null for none, and for a wall. */
   readonly line: Rgb | null;
+  /** Of a road with four lanes, whose middle line is unbroken: how far off that the broken line on either side is, and half its width, in cells. */
+  readonly lanes: { readonly off: number; readonly half: number } | null;
   /** How it stands up as a wall; null for one that lies flat. */
   readonly wall: WallLook | null;
 }
@@ -116,8 +118,10 @@ const LAYER_SALT = 100;
 const DEEP: Rgb = [20, 22, 40];
 /** The width of the band of a terrain with straight edges that is no strip, in tenths of a cell. */
 const FULL_WIDTH = 8.4;
+/** The least width of a straight strip with four lanes, in tenths of a cell, how far off its middle the lines beside that are, in cells, and the fewest pixels a cell has for them to be told apart. */
+const LANES = { width: 7, off: 4.5 / TILE_SIDE, side: TILE_SIDE / 2 } as const;
 /** The ground under a gate, which it hides. */
-const GATE_BAND: BandLook = { half: 0.2, isStrip: true, wanders: false, line: null, wall: null };
+const GATE_BAND: BandLook = { half: 0.2, isStrip: true, wanders: false, line: null, lanes: null, wall: null };
 const BLACK: Rgb = [0, 0, 0];
 const LIT: Rgb = [255, 255, 240];
 const FROTH: Rgb = [240, 250, 250];
@@ -152,6 +156,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
       isStrip: strip !== undefined,
       wanders: !isStraight,
       line: strip?.line === undefined || strip.wall ? null : rgbOf(strip.line),
+      lanes: strip && isStraight && strip.width >= LANES.width && side >= LANES.side ? { off: LANES.off, half: 0.5 / side } : null,
       wall: strip ? wallOf(strip, base, side) : null,
     } : null,
     flows: liquid && ground.layers.some(({ pattern }) => pattern === 'waves'),

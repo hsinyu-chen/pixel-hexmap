@@ -54,7 +54,7 @@ export const EN = {
   removed: (block: string, instead: string) => `“${block}” is removed. Its cells are “${instead}” now.`,
   everyOne: (block: string) => `Every “${block}” on the map`,
   reset: 'Reset',
-  settings: { set: 'Style', density: 'Density', size: 'Size', layout: 'Layout', land: 'Ground', tone: 'Colours', edge: 'Edges' } satisfies NamesOf<TileParam | 'set'>,
+  settings: { set: 'Style', density: 'Density', size: 'Size', layout: 'Layout', land: 'Ground', tone: 'Colours', edge: 'Edges', width: 'Width', markings: 'Markings' } satisfies NamesOf<TileParam | 'set'>,
   values: {
     density: { sparse: 'Sparse', normal: 'Normal', dense: 'Dense' },
     size: { small: 'Small', normal: 'Normal', large: 'Large' },
@@ -62,12 +62,14 @@ export const EN = {
     land: { around: 'The land around it', own: 'Its own' },
     tone: { normal: 'Normal', dark: 'Dark', pale: 'Pale', warm: 'Warm', cold: 'Cold' },
     edge: { normal: 'Natural', straight: 'Straight' },
+    width: { narrow: 'Narrow', normal: 'Normal', wide: 'Wide', highway: 'Highway' },
+    markings: { none: 'None', drawn: 'Drawn' },
   } satisfies { [P in TileParam]: NamesOf<TileParamValues[P]> },
   asTheMap: 'Same as the map',
 
   mapStyle: 'Style of the map',
   styles: {
-    medieval: 'Medieval', eastern: 'Eastern', xianxia: 'Xianxia', oasis: 'Oasis', steampunk: 'Steampunk', modern: 'Modern',
+    medieval: 'Medieval', eastern: 'Eastern', xianxia: 'Xianxia', oasis: 'Oasis', steampunk: 'Steampunk', western: 'Western', modern: 'Modern',
     cyberpunk: 'Cyberpunk', space: 'Space', colony: 'Colony', wasteland: 'Wasteland', gothic: 'Gothic', infernal: 'Infernal', parchment: 'Parchment',
   } satisfies NamesOf<StyleId>,
   parchmentNote: '“Parchment” does not come with the package: it is the example in the README of a style that you write yourself.',

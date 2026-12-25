@@ -17,14 +17,14 @@ export const MEDIEVAL_TILES = {
     liquid: false,
     ground: { base: '#918b80', layers: [...mottled('#878176', '#9c968b'), { pattern: 'bricks', color: '#827c72', size: 3, amount: 5 }] },
     props: [],
-    strip: { width: 6 },
+    strip: { width: 3 },
   },
   dirtTrack: {
     height: 3,
     liquid: false,
     ground: { base: '#b58d5c', layers: [...mottled('#a98152', '#c19b6a'), { pattern: 'grains', color: '#d0ac7a', size: 1, amount: 1 }] },
     props: [],
-    strip: { width: 5 },
+    strip: { width: 3 },
   },
   town: {
     height: 4,

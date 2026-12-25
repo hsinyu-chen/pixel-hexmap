@@ -1,7 +1,7 @@
 import { SIDES, drawnCentre, halfHeightAt, pastSide } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { BandLook, GateLie } from './tile-look.js';
-import { TILE_SIDE } from './tile-recipe.js';
+import { MIN_STRIP, TILE_SIDE } from './tile-recipe.js';
 import type { TileScene } from './tile-scene.js';
 import { clamp } from './tile-values.js';
 
@@ -45,14 +45,16 @@ export interface BandSpot {
   readonly edge: number;
   /** Whether each band is a bridge where it is nearest. */
   readonly isBridge: readonly boolean[];
-  /** It is on the line along the middle of the band it is on. */
+  /** It is on a line along the band it is on. */
   readonly onLine: boolean;
 }
 
 /** How far inside its band the middle of a cell is at least, in cells, so that it shows its own terrain. */
 const MIDDLE_ROOM = 0.05;
-/** Half the width of the line along the middle of a band, in cells, and how many dashes of it a cell has. */
-const LINE = { half: 0.042, dashes: 2 } as const;
+/** Half the width of the line along the middle of a band, in cells, and how many dashes of a broken one a cell has. */
+const LINE = { half: 1 / TILE_SIDE, dashes: 2 } as const;
+/** What counts as nothing beside half a pixel, in cells. */
+const HAIR = 1e-6;
 /**
  * Two bands with no more room between them than this, in cells, meet in the middle of it. Around a crossing it is what lies between two
  * side by side: with more, its corners would fill up. Strips go on to each other by themselves.
@@ -66,9 +68,7 @@ const MOST_SHORT = 0.35;
 export const TOWER_FOOT = 0.1;
 /** How far the edge of a way that wanders is most often off where it runs, in cells, and how wide the narrowest way is. */
 const SWAY = 0.05;
-const LEAST_WAY = 0.3;
-/** How far the corner that three cells share is from the lines between the middles of their sides, in cells: half of a strip at least so wide covers it. */
-const CORNER_GAP = Math.sqrt(3) / 12;
+const LEAST_WAY = MIN_STRIP / 10;
 /** How far a hexagon reaches north and south of its middle, in cells. */
 const HALF_HEIGHT = halfHeightAt(0);
 /** The cosine of the least a strip goes on straight without a corner. */
@@ -513,10 +513,10 @@ export class Bands {
     // Across from a side it comes in by, it goes on into the dark.
     const goesOn = (side: number) => sides.includes(turned(side, 3)) && this.terrainAt(beside(at, side)) === UNSEEN;
     const ends = ALL_SIDES.filter(side => sides.includes(side) || goesOn(side));
-    return (look.isStrip ? runsOf(ends) : [ends]).map(run => {
+    return (look.isStrip ? runsOf(ends) : [runsOf(ends).flat()]).map(run => {
       const points = run.flatMap(side => {
         const point = cut(side)?.[0] ?? this.crossingAt(at, side, terrain);
-        return look.half < CORNER_GAP && run.includes(turned(side, 1)) ? [point, cornerOf(at, side)] : [point];
+        return run.includes(turned(side, 1)) ? [point, cornerOf(at, side)] : [point];
       });
       // Over more than half of the way round the middle is among them already.
       const isWhole = run.length > (look.isStrip ? SIDES.length / 2 : 2);
@@ -703,9 +703,16 @@ function spotBeside(band: Band, land: number, x: number, y: number): BandSpot {
   return { on: 0, far: [Infinity], edge: -outside, isBridge, onLine: isOnLine(band.look, near, x, y) };
 }
 
-/** Whether a point near a band is on a dash of the line along its middle. */
-function isOnLine({ half, line }: BandLook, { outside, course }: Nearness, x: number, y: number): boolean {
-  if (!line || !course.isLine || outside + half > LINE.half) return false;
+/** Whether a point near a band is on a line along it: the one in its middle, or a dash of that or of one between two lanes. */
+function isOnLine({ line, lanes }: BandLook, { course, offX, offY }: Nearness, x: number, y: number): boolean {
+  if (!line || !course.isLine || course.points.length === 1) return false;
+  const off = Math.hypot(offX, offY);
+  // Its width counts along the rows or the columns, whichever it crosses more squarely: so a slanted line has as many pixels in each.
+  const squareness = off > 0 ? Math.max(Math.abs(offX), Math.abs(offY)) / off : 1;
+  const isWithin = (far: number, half: number) => Math.abs(far + HAIR) < half * squareness;
+  const isMiddle = isWithin((Math.abs(offY) > HAIR ? offY : offX) < 0 ? -off : off, LINE.half);
+  if (lanes && isMiddle) return true;
+  if (lanes ? !isWithin(off - lanes.off, lanes.half) : !isMiddle) return false;
   // Even about the middle of the cell, so that the dashes go on evenly from one cell to the next.
   return Math.abs(shareAlong(course.points, x, y) * LINE.dashes % 1 - 0.5) < 0.25;
 }

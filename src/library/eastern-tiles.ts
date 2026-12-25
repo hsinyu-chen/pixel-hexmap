@@ -46,7 +46,7 @@ export const EASTERN_TILES = {
     liquid: false,
     ground: { base: '#b4ad9c', layers: [...mottled('#a69f8e', '#c4bdad'), { pattern: 'bricks', color: '#a79f8e', size: 3, amount: 5 }] },
     props: [],
-    strip: { width: 6 },
+    strip: { width: 3 },
   },
   tiledRoofs: {
     height: 4,

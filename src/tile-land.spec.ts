@@ -126,6 +126,14 @@ describe('terrains whose ground is the same', () => {
     expect(firstDifference(wholePicture(mapOf(rows, { ...TILES, m, b })), wholePicture(mapOf(rows, { ...TILES, b, m })))).toBeNull();
   });
 
+  it.each([['drawn', 'none'], ['none', 'drawn']] as const)('are two lands along a road whose markings begin or end, each with its own: %s, then %s', (west, east) => {
+    const road = (markings: TileParamValues['markings']) => ({ ...recipeOf('road'), strip: { width: 3, line: '#ff00ff' }, edge: 'straight', markings }) as const;
+    const { width, height, data } = wholePicture(mapOf(['gggggggg', 'xxxxyyyy', 'gggggggg'], { ...TILES, x: road(west), y: road(east) }));
+    const lined = Array.from({ length: width * height }, (_, at) => at).filter(at => data[at * 4] === 255 && data[at * 4 + 1] === 0 && data[at * 4 + 2] === 255).map(at => at % width);
+    const middle = drawnCentre(4, 1).x * 24 - 12;
+    expect([lined.some(x => x < middle), lined.some(x => x > middle)]).toEqual([west === 'drawn', east === 'drawn']);
+  });
+
   it('are those that differ in nothing but their density, size and layout and what stands there, with fields in any order', () => {
     const forest = recipeOf('forest');
     expect(landsOf([{ kind: 'forest' }, { kind: 'forest', density: sparse, size: 'large', layout: 'rows' }, { ...forest, props: [] }])).toEqual([0, 0, 0]);

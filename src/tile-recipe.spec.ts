@@ -120,7 +120,8 @@ describe('readTileRecipe', () => {
     };
     expect(strip({ width: 4, line: '#ffffff' })).toEqual([{ width: 4, line: '#ffffff' }]);
     expect(strip({})).toEqual([{ width: 6 }]);
-    expect(strip({ width: 1 })).toEqual([{ width: 3 }, 'strip.width']);
+    expect(strip({ width: 2 })).toEqual([{ width: 2 }]);
+    expect(strip({ width: 1 })).toEqual([{ width: 2 }, 'strip.width']);
     expect(strip({ line: 'white', wide: 3 })).toEqual([{ width: 6 }, 'strip.wide', 'strip.line']);
     expect(strip(4)).toEqual([undefined, 'strip']);
     expect(strip({ width: 4 }, true)).toEqual([undefined, 'strip']);
@@ -138,7 +139,7 @@ describe('readTileRecipe', () => {
     expect(recipe.props).toEqual([]);
     expect(recipe.strip?.wall).toEqual({ rises: 12, teeth: 0 });
     expect(problems.map(problem => problem.split(': ')[0])).toEqual(['strip.wall.gate', 'strip.wall.face', 'strip.wall.tower.amount', 'strip.wall.tower.shapes', 'strip.wall.rises', 'strip.wall.teeth', 'props']);
-    expect([read({ ground: GROUND, strip: { width: 1, wall: {} } }).recipe.strip?.width, read({ ground: GROUND, strip: { width: 1 } }).recipe.strip?.width]).toEqual([1, 3]);
+    expect([read({ ground: GROUND, strip: { width: 1, wall: {} } }).recipe.strip?.width, read({ ground: GROUND, strip: { width: 1 } }).recipe.strip?.width]).toEqual([1, 2]);
     expect(read({ ground: GROUND, liquid: true, strip: { wall } }).recipe.strip).toBeUndefined();
   });
 
@@ -204,6 +205,13 @@ describe('readTileRecipe', () => {
     const { recipe, problems } = read({ ground: GROUND, density: null });
     expect(['density', 'size', 'tone'].some(key => key in recipe)).toBe(false);
     expect(problems).toEqual([]);
+  });
+
+  it('reads how wide a strip is, a word of its own beside the number of the strip', () => {
+    expect(read({ ground: GROUND, strip: { width: 4 }, width: 'narrow' })).toMatchObject({ recipe: { strip: { width: 4 }, width: 'narrow' }, problems: [] });
+    const { recipe, problems } = read({ ground: GROUND, strip: { width: 4 }, width: 3 });
+    expect(recipe.width).toBeUndefined();
+    expect(problems).toEqual(['width: `width` must be one of narrow, normal, wide, highway; it is left out.']);
   });
 
   describe('a prop that names its picture', () => {

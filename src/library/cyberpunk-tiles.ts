@@ -92,14 +92,14 @@ export const CYBERPUNK_TILES = {
       ],
     },
     props: [],
-    strip: { width: 5 },
+    strip: { width: 3 },
   },
   neonRoad: {
     height: 3,
     liquid: false,
     ground: { base: '#2a2b3e', layers: [...mottled('#262738', '#303147'), { pattern: 'grains', color: '#3e3f58', size: 1, amount: 1 }] },
     props: [],
-    strip: { width: 6, line: '#ff4fa8' },
+    strip: { width: 3, line: '#ff4fa8' },
   },
   neonTowers: {
     height: 4,

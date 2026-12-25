@@ -84,7 +84,7 @@ export const INFERNAL_TILES = {
     liquid: false,
     ground: { base: '#806468', layers: [...mottled('#75595e', '#8c6f73'), { pattern: 'grains', color: '#5a4248', size: 4, amount: 1 }] },
     props: [],
-    strip: { width: 5 },
+    strip: { width: 3 },
   },
   skullRoad: {
     height: 3,
@@ -97,7 +97,7 @@ export const INFERNAL_TILES = {
         '.gg.',
       ]),
     ],
-    strip: { width: 6 },
+    strip: { width: 3 },
   },
   demonTown: {
     height: 4,

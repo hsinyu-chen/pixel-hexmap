@@ -92,14 +92,14 @@ export const STEAMPUNK_TILES = {
     liquid: false,
     ground: { base: '#7f6247', layers: [...mottled('#74583e', '#8b6e52'), { pattern: 'grains', color: '#4f3c2c', size: 4, amount: 1 }] },
     props: [],
-    strip: { width: 5 },
+    strip: { width: 3 },
   },
   settRoad: {
     height: 3,
     liquid: false,
     ground: { base: '#85796c', layers: [...mottled('#7a6f62', '#918577'), { pattern: 'bricks', color: '#6f6458', size: 3, amount: 5 }] },
     props: [],
-    strip: { width: 6 },
+    strip: { width: 3 },
   },
   brickTown: {
     height: 4,

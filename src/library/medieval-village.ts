@@ -1,6 +1,6 @@
 import { MEDIEVAL_TILES } from './medieval-tiles.js';
 import { NATURE_TILES } from './nature-tiles.js';
-import { ROCK_ROWS, drawn, mottled } from './tile-parts.js';
+import { BOULDER_ROWS, ROCK_ROWS, drawn, mottled } from './tile-parts.js';
 import { gabledHouse, roundTree, tieredFir, type Village } from './village-parts.js';
 
 const WALLS = { o: '#33201c', w: '#ead9b8', v: '#cdb892', b: '#6b4a30', k: '#7a5230', g: '#8fc4dc', s: '#a39b90', t: '#857d73' };
@@ -77,11 +77,11 @@ export const MEDIEVAL_VILLAGE = {
         '.oollmmmmdddddooo..',
         '...oooooooooooo....',
       ]),
-      drawn('boulder', 5, STONE, ['...oooo...', '.oolllmoo.', 'olllllmmdo', 'ollllmmddo', 'ollmmmmddo', '.ommmdddo.', '..oooooo..']),
+      drawn('boulder', 5, STONE, BOULDER_ROWS),
       drawn('stones', 5, STONE, ROCK_ROWS),
     ],
   },
-  road: { ...MEDIEVAL_TILES.cobbledRoad, strip: { width: 8 } },
+  road: { ...MEDIEVAL_TILES.cobbledRoad, strip: { width: 4 } },
   square: {
     height: 7,
     liquid: false,

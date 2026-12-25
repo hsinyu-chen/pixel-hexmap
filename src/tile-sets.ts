@@ -26,7 +26,7 @@ export function isLandKind(kind: string): boolean {
 }
 
 /** The styles a map can be drawn in, in the order they are offered. */
-export const TILE_SET_IDS = ['medieval', 'eastern', 'xianxia', 'oasis', 'steampunk', 'modern', 'cyberpunk', 'space', 'colony', 'wasteland', 'gothic', 'infernal'] as const;
+export const TILE_SET_IDS = ['medieval', 'eastern', 'xianxia', 'oasis', 'steampunk', 'western', 'modern', 'cyberpunk', 'space', 'colony', 'wasteland', 'gothic', 'infernal'] as const;
 export type TileSetId = typeof TILE_SET_IDS[number];
 
 /** The style of a map that names none. */

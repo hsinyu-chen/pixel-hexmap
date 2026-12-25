@@ -74,14 +74,14 @@ export const COLONY_TILES = {
     liquid: false,
     ground: { base: '#c9a586', layers: [...mottled('#bd997b', '#d5b192'), { pattern: 'grains', color: '#a98567', size: 5, amount: 1 }] },
     props: [],
-    strip: { width: 5 },
+    strip: { width: 3 },
   },
   landingStrip: {
     height: 3,
     liquid: false,
     ground: { base: '#a9a8a4', layers: [...mottled('#9f9e9a', '#b4b3af'), { pattern: 'plates', color: '#969590', size: 4, amount: 5 }] },
     props: [],
-    strip: { width: 6, line: MARK.y },
+    strip: { width: 3, line: MARK.y },
   },
   colonyModules: {
     height: 4,

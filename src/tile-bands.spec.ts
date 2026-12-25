@@ -69,6 +69,12 @@ function withoutEdge(land: Land): string[] {
 }
 
 describe('a terrain with straight edges', () => {
+  it('has the same bank where two of its cells beside each other lie on its first and its last side as where they lie further round', () => {
+    const below = ['ggggg', 'ggggg', 'ggwwg', 'ggwgg', 'ggggg'];
+    const [around, over] = [below, [...below].reverse()].map(rows => shown(landOf(rows, null, BARE), BARE));
+    expect(over.reverse()).toEqual(around);
+  });
+
   it('is only one that says so', () => {
     expect(Object.values(TILE_LIBRARY).filter(recipe => 'edge' in recipe)).toEqual([]);
   });
@@ -383,6 +389,52 @@ describe('a strip', () => {
     const [x] = pixelOf(drawnCentre(3, 3));
     expect(parting.slice(x - 10, x + 10)).not.toContain('-');
     expect(stripsOf(['ggggg', 'rrrrr', 'ggggg']).scene.looks.every(look => !look.band?.line)).toBe(true);
+  });
+
+  /** For each line of the picture at `side` pixels a cell, the parts of it that are on a line along a road of four lanes, as `[first, last]`. */
+  function linesOn(rows: readonly string[], side: number): (readonly [number, number])[][] {
+    const lined = { ...STRIPS, r: { ...bare('#888888', 4), ...STRAIGHT, strip: { width: 7, line: '#ffffff' } } };
+    const map = hexScene(letterMap(rows, lined));
+    const land = new Land({ ...map, side, looks: Object.values(lined).map(tile => lookOf(recipeOf(tile), side)) });
+    const { width, height } = pictureSize(land.scene);
+    return Array.from({ length: height }, (_, y) => {
+      const on = Array.from({ length: width }, (__, x) => x).filter(x => {
+        const cell = land.cellAt(x, y);
+        return cell >= 0 && !land.around(cell).isPlain && land.borderAt(cell, x, y).onLine;
+      });
+      return on.filter(x => !on.includes(x - 1)).map(first => [first, on.find(x => x >= first && !on.includes(x + 1))!] as const);
+    });
+  }
+
+  it.each([24, 12])('has an unbroken line and a broken one on either side of it where it has four lanes, with %i pixels a cell', side => {
+    const across = linesOn(['ggggggg', 'rrrrrrr', 'ggggggg'], side).filter(parts => parts.length > 0);
+    const dashed = [...across.slice(0, 1), ...across.slice(-1)];
+    expect(across.slice(1, -1).map(parts => parts.length)).toEqual(Array(side / 12).fill(1));
+    expect(dashed.map(parts => parts.length > 10 && parts.every(([first, last]) => last - first + 1 <= side / 3))).toEqual([true, true]);
+  });
+
+  it.each([24, 12])('draws the middle one of them as one line where it is slanted, as wide in every row, with %i pixels a cell', side => {
+    const rows = ['ggggrgg', 'gggrggg', 'gggrggg', 'ggrgggg', 'ggrgggg', 'grggggg', 'grggggg'];
+    const [top, foot] = [drawnCentre(4, 0), drawnCentre(1, 6)];
+    const middles = linesOn(rows, side).map((parts, y) => {
+      const x = top.x + (foot.x - top.x) * ((y + 0.5) / side - top.y) / (foot.y - top.y);
+      return parts.filter(([first, last]) => first / side <= x + 1 / 24 && (last + 1) / side >= x - 1 / 24);
+    }).slice(side, -side);
+    expect(middles.length).toBeGreaterThan(4 * side);
+    expect(middles.filter(parts => parts.length !== 1 || parts[0][1] - parts[0][0] + 1 !== side / 12)).toEqual([]);
+    const firsts = middles.map(([[first]]) => first);
+    expect(firsts.slice(1).filter((first, i) => first > firsts[i] || first < firsts[i] - 1)).toEqual([]);
+  });
+
+  it('has no line on a cell by itself, however wide it is', () => {
+    expect(linesOn(['ggggg', 'ggrgg', 'ggggg'], 24).flat()).toEqual([]);
+  });
+
+  it.each([2, 3, 4, 6])('shows none of its outline within three of its cells that meet, %i tenths of a cell wide', width => {
+    const land = landOf(['ggggg', 'grrgg', 'ggrgg', 'ggggg'], null, { ...STRIPS, r: { ...bare('#888888', 4), ...STRAIGHT, strip: { width } } });
+    const cells = [drawnCentre(1, 1), drawnCentre(2, 1), drawnCentre(2, 2)];
+    const [x, y] = pixelOf({ x: cells.reduce((sum, cell) => sum + cell.x / 3, 0), y: cells.reduce((sum, cell) => sum + cell.y / 3, 0) });
+    expect(land.borderAt(land.cellAt(x, y), x, y).inside).toBeGreaterThan(width / 20 - 0.03);
   });
 });
 

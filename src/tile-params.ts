@@ -1,19 +1,22 @@
 import { colorOf, lightness, mixed, rgbOf, type Rgb } from './tile-pixels.js';
-import { TILE_PARAM_KEYS, type PixelShape, type TileParam, type TileParamValues, type TileParams, type TilePicture, type TileRecipe, type TileShape, type TileStrip } from './tile-recipe.js';
+import { MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, type PixelShape, type TileParam, type TileParamValues, type TileParams, type TilePicture, type TileRecipe, type TileShape, type TileStrip } from './tile-recipe.js';
 import { scaledShape } from './tile-sprite.js';
+import { clamp } from './tile-values.js';
 
-/** The parameters of a recipe that names none. */
-const TILE_DEFAULTS: TileParamValues = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal' };
+/** The parameters of a recipe that names none, but for its markings, which follow its edges. */
+const TILE_DEFAULTS: Omit<TileParamValues, 'markings'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal' };
 
 /** What `recipe` is drawn with, each parameter it leaves out as well. */
 export function paramsOf(recipe: TileParams): TileParamValues {
-  return { ...TILE_DEFAULTS, ...recipe };
+  return { ...TILE_DEFAULTS, markings: recipe.edge === 'straight' ? 'drawn' : 'none', ...recipe };
 }
 
 /** How many times as many props stand on the terrain. */
 export const DENSITY_SCALES: Readonly<Record<TileParamValues['density'], number>> = { sparse: 0.5, normal: 1, dense: 1.8 };
 /** How many times as large the props are. */
 export const SIZE_SCALES: Readonly<Record<TileParamValues['size'], number>> = { small: 0.75, normal: 1, large: 1.5 };
+/** How many times as wide a strip is that is no wall. */
+const WIDTH_SCALES: Readonly<Record<TileParamValues['width'], number>> = { narrow: 2 / 3, normal: 1, wide: 1.5, highway: 7 / 3 };
 /** A prop whose shorter side is at most this many pixels loses its shape when it is drawn smaller. */
 const LEAST_SHRUNK_SIDE = 4;
 
@@ -54,6 +57,7 @@ export function hasStraightEdges(recipe: TileRecipe): boolean {
 /** The parameters that make a difference to `recipe`. */
 export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
   const grows = recipe.props.some(prop => prop.grows);
+  const isWay = recipe.strip !== undefined && !recipe.strip.wall;
   const matters: Readonly<Record<TileParam, boolean>> = {
     density: grows || (recipe.props.length > 0 && paramsOf(recipe).layout !== 'each'),
     size: recipe.props.length > 0 || recipe.gate !== undefined,
@@ -61,23 +65,30 @@ export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
     land: canStandAround(recipe),
     tone: true,
     edge: !standsAround(recipe) && !recipe.strip?.wall && !recipe.gate,
+    width: isWay,
+    markings: isWay && recipe.strip.line !== undefined,
   };
   return TILE_PARAM_KEYS.filter(key => matters[key]);
 }
 
-/** The ground, the props, the strip and the gate of `recipe` in its tone, and the evenly spread props and the gate in its size. */
+/** The ground, the props, the strip and the gate of `recipe` in its tone, the evenly spread props and the gate in its size, and the strip in its width, with a line where that is drawn. */
 export function adjusted(recipe: TileRecipe): Pick<TileRecipe, 'ground' | 'props' | 'strip' | 'gate'> {
   const { ground, props, strip, gate } = recipe;
-  const { size, tone } = paramsOf(recipe);
+  const { size, tone, width, markings } = paramsOf(recipe);
   const toned = (color: string) => colorOf(TONES[tone](rgbOf(color)));
   const picture = <T extends TilePicture>(drawn: T): T => ({ ...drawn, shapes: drawn.shapes.map(shape => recolored(shape, toned)) });
   const sized = <T extends TilePicture>(drawn: T): T => picture(resized(drawn, SIZE_SCALES[size]));
   return {
     ground: { base: toned(ground.base), layers: ground.layers.map(layer => ({ ...layer, color: toned(layer.color) })) },
     props: props.map(prop => (prop.grows ? picture(prop) : sized(prop))),
-    ...(strip && { strip: recoloredStrip(strip, toned) }),
+    ...(strip && { strip: recoloredStrip(strip.wall ? strip : laid(strip, WIDTH_SCALES[width], markings), toned) }),
     ...(gate && { gate: { across: sized(gate.across), ...(gate.down && { down: sized(gate.down) }), ...(gate.slanted && { slanted: sized(gate.slanted) }) } }),
   };
+}
+
+/** The strip of a way at `scale` of its width. */
+function laid({ width, line }: TileStrip, scale: number, markings: TileParamValues['markings']): TileStrip {
+  return { width: clamp(Math.round(width * scale), MIN_STRIP, MAX_LEVEL), ...(line !== undefined && markings === 'drawn' && { line }) };
 }
 
 function recoloredStrip({ width, line, wall }: TileStrip, toned: (color: string) => string): TileStrip {

@@ -6,7 +6,7 @@ English | [繁體中文](README.zh-TW.md)
 
 Give it a hexagon map, one kind of terrain for each cell, and it draws the map as pixel art: borders that blend, mountains that grow into ranges, roads, rivers and walls that run on from cell to cell, houses, moving water, fog. There are no image files and no dependencies, and it works in the browser and in Node.
 
-- 26 kinds of terrain in 12 styles, each with up to six settings, for maps of a region and maps of a village.
+- 26 kinds of terrain in 13 styles, each with up to seven settings, for maps of a region and maps of a village.
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
 - Random maps from a seed, with climates and biomes of your own.
 - The same map gives the same picture, every time.
@@ -101,13 +101,13 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 ## Styles
 
-<img src="docs/styles.png" width="948" alt="The same coast in each of the 12 styles, with their names.">
+<img src="docs/styles.png" width="948" alt="The same coast in each of the 13 styles, with their names.">
 
 `set` picks the style of the map: `hexScene({ …, set: 'gothic' })`.
 
 ## Maps of a village
 
-With `scale: 'village'` a cell holds one house instead of a part of a town. `medieval` has looks of its own for this; the other styles draw houses as they do on any map and borrow the garden, the square, the fence and the graveyard.
+With `scale: 'village'` a cell holds one house instead of a part of a town. `medieval` and `western` have looks of their own for this; the other styles draw houses as they do on any map and borrow the garden, the square, the fence and the graveyard of `medieval`.
 
 <img src="docs/village.png" width="588" alt="A village by the sea: houses with gardens around a square with a keep, fields, tracks and a fenced graveyard.">
 
@@ -140,8 +140,10 @@ const scene = hexScene({
 | `land` | `around` `own` | whether they stand on the land around them or on ground of their own |
 | `tone` | `normal` `dark` `pale` `warm` `cold` | all of the colours |
 | `edge` | `normal` `straight` | whether the border wanders or runs straight |
+| `width` | `narrow` `normal` `wide` `highway` | how wide a road or a track is |
+| `markings` | `none` `drawn` | whether the lines along a road show; if you leave it out they do where its edges are straight |
 
-Not every setting makes a difference to every look; `usefulParams(recipeOf('town'))` lists those that do.
+A `highway` with straight edges has four lanes. Not every setting makes a difference to every look: a cobbled road has no lines to draw, for one; `usefulParams(recipeOf('town'))` lists those that do.
 
 Looks whose ground is the same are one piece of land where they touch, without a border between them: a sparse forest goes on into a dense one, and mountains of two looks rise as one range.
 
@@ -207,7 +209,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `height` | 0–9; where two terrains meet, the higher one lies over the lower one |
 | `liquid` | a bank and foam where land meets it; its `waves` move |
 | `props` | up to 3 things: `part` with a `color`, or `width`, `height` and `shapes`; `amount` 1–9; with `grows` those with `shapes` stand taller further inside, as mountains do, but not with `pixels` |
-| `strip` | it runs through its cells as a road does: `width` in tenths of a cell, `line`, and `wall` to stand up as one |
+| `strip` | it runs through its cells as a road does: `width` in tenths of a cell, from 2 to 9, or from 1 for a wall, `line`, the colour of its `markings` or of the line along the front of a wall, and `wall` to stand up as one |
 | `gate` | what stands in the middle of a gate: a picture `across`, and for other directions `down` and `slanted` |
 
 The settings above go into a recipe as well. [`recipe.schema.json`](recipe.schema.json) has every field and its range as a JSON Schema, for an editor. A language model gets [a simpler one](#let-a-model-write-one).
@@ -286,7 +288,7 @@ const parchment: OwnTileSet = {
     ground: { base: '#cfb888', layers: [grain] },
     props: [{ name: 'peak', amount: 6, width: 24, height: 20, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 20, color: '#a98d5f', top: '#f5e9cb' }] }],
   }),
-  road: recipe({ height: 3, ground: { base: '#b08d58' }, strip: { width: 3, line: ink } }),
+  road: recipe({ height: 3, ground: { base: '#b08d58' }, strip: { width: 3, line: ink }, markings: 'drawn' }),
   town: recipe({ height: 3, land: 'around', ground: { base: paper }, props: [{ part: 'house', color: red, amount: 7 }] }),
 };
 

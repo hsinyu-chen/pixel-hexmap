@@ -53,7 +53,7 @@ describe('the styles', () => {
   });
 
   it.each(Object.entries({
-    grass: '990a2e9d', farmland: '13f6b1a2', forest: 'e441620b', hills: 'f2d007f4', mountain: 'a3d54792', track: '09211975', town: '255b7ee8',
+    grass: '990a2e9d', farmland: '13f6b1a2', forest: 'e441620b', hills: 'f2d007f4', mountain: 'a3d54792', track: '65e15057', town: '255b7ee8',
     sea: 'cea0ad6f', lake: 'cff1f530', river: '9fa756d3', beach: '94b18e20', desert: 'ed08d499', snow: '4c26d92b', swamp: '3b75d823',
   } satisfies Partial<Record<BuiltinTileId, string>>))('draw %s of a map without a style as they always have', (id, hash) => {
     const rows = Array.from({ length: 7 }, (_, r) => Array.from({ length: 7 }, (_, c) => (r % 6 === 0 || c % 6 === 0 ? 'b' : 'a')).join(''));
@@ -84,7 +84,7 @@ describe('a map in another style', () => {
     expect(landOf(map, 'space', 'village').scene.keys[1]).toBe(`1 ${JSON.stringify(MEDIEVAL_VILLAGE.town)}`);
   });
 
-  it.each([...TILE_SET_IDS.map(set => [set, 'region'] as const), ['medieval', 'village'] as const])('is painted the same in pieces as at once: %s, a %s', (set, scale) => {
+  it.each([...TILE_SET_IDS.map(set => [set, 'region'] as const), ...(['medieval', 'western'] as const).map(set => [set, 'village'] as const)])('is painted the same in pieces as at once: %s, a %s', (set, scale) => {
     const land = landOf(everything, set, scale);
     expect(differingPieces(landPainter(land), [...piecesOf(wholeBox(land.scene), () => 48 * 37)].reverse(), wholePicture(land))).toEqual([]);
   });
@@ -129,9 +129,9 @@ describe('a style of one\'s own', () => {
 });
 
 describe('variesByStyle', () => {
-  it('holds for each built-in look on the map of a region, and in a village for all but those every style draws the same', () => {
+  it('holds for each built-in look at both scales', () => {
     const same = (scale: TileScale) => BUILTIN_TILE_IDS.filter(kind => !variesByStyle({ kind }, scale));
-    expect([same('region'), same('village')]).toEqual([[], ['garden', 'square', 'fence', 'graveyard']]);
+    expect([same('region'), same('village')]).toEqual([[], ['garden']]);
   });
 
   it('holds for no plain colour, no look of a terrain\'s own and none', () => {
