@@ -1,6 +1,6 @@
 import type { Style } from '../tile-sets.js';
 import { DRONES } from './above-looks.js';
-import { dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater } from './grounds.js';
+import { builtOver, dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater } from './grounds.js';
 import { LEAF_TREE_ROWS, SOLAR_FIELD_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
@@ -144,6 +144,15 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
+  city: builtOver(['#171925', '#1c2233', '#232a3c'], {
+    form: 'tower',
+    walls: ['#14151f', '#1a1b28', '#101119', '#1f2030', '#181d2a'],
+    roofs: ['#343a58', '#3a3f5e', '#2c3150'],
+    windows: ['#e9f2ff', '#9fd9e8', '#ffd9a0'],
+    signs: ['#2de2e6', '#a03cd8', '#2a86d0', '#ff3f7f', '#ff5a4a', '#47f0a8'],
+    storeys: 12,
+    width: 8,
+  }),
   structure: {
     height: 4,
     liquid: false,

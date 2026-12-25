@@ -1,5 +1,5 @@
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, output, viewChild } from '@angular/core';
-import { TILE_PARAMS, TILE_SET_IDS, kindsAt, type TileParam } from 'pixel-hexmap';
+import { BUILTIN_TILE_IDS, TILE_PARAMS, TILE_SET_IDS, kindsAt, type TileParam } from 'pixel-hexmap';
 import { paramsOf, recipeOf, usefulParams, variesByStyle } from 'pixel-hexmap/draw';
 import { LONGEST_NAME, MOST_ADDED, ORIGINS } from '../blocks';
 import { Choice } from '../choice/choice';
@@ -31,8 +31,8 @@ export class BlockPicker {
 
   /** The blocks that a map of this scale is painted with and the chosen one, those that come from the same side by side. */
   protected readonly cards = computed(() => {
-    const [chosen, style, all] = [this.state.chosen(), this.state.style(), kindsAt('village')];
-    const hidden = all.filter(kind => !kindsAt(this.state.scale()).includes(kind)) as readonly string[];
+    const [chosen, style, offered] = [this.state.chosen(), this.state.style(), kindsAt(this.state.scale())];
+    const hidden: readonly string[] = BUILTIN_TILE_IDS.filter(kind => !offered.includes(kind));
     return this.state.blocks()
       .map((block, place) => ({ place, from: block.from, key: `${block.from} ${block.number}`, name: this.language.nameOf(block), recipe: recipeOf(block.look, style) }))
       .filter(({ from, place }) => place === chosen || !hidden.includes(from))

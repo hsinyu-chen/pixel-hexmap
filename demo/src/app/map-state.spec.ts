@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { BUILTIN_TILE_IDS, UNSEEN, type BuiltinTileId, type TerrainLook, type WrittenRecipe } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MOST_ADDED, MOST_BLOCKS, type Block } from './blocks';
+import { BUILTIN_BLOCKS, MOST_ADDED, MOST_BLOCKS, type Block } from './blocks';
 import { MapState } from './map-state';
 import { FIRST_RANDOM, FRESH_SEED } from './random-map';
 import { readShared } from './share';
@@ -63,7 +63,7 @@ describe('MapState', () => {
     const before = one.shared();
     const looks: TerrainLook[] = [{ kind: 'forest', density: 'sparse' }];
     expect(one.show({ cols: 2, rows: 1, cells: [0, 0], looks, scale: 'village', walked: [1] })).toBe(true);
-    expect(one.shared()).toMatchObject({ cols: 2, rows: 1, cells: [27, 27], scale: 'village', walked: [1] });
+    expect(one.shared()).toMatchObject({ cols: 2, rows: 1, cells: [28, 28], scale: 'village', walked: [1] });
     one.undo();
     expect(one.shared()).toEqual(before);
   });
@@ -131,7 +131,7 @@ describe('MapState', () => {
     one.copy();
     one.set('tone', 'dark');
     const before = one.shared();
-    one.open({ ...before, cols: 1, rows: 1, cells: [0], style: 'space', blocks: before.blocks.slice(0, 26), fog: true, walked: [0] });
+    one.open({ ...before, cols: 1, rows: 1, cells: [0], style: 'space', blocks: before.blocks.slice(0, BUILTIN_BLOCKS.length), fog: true, walked: [0] });
     expect(called(one.block())).toBe('forest 1');
     one.undo();
     expect(one.shared()).toEqual(before);
@@ -343,7 +343,7 @@ describe('MapState', () => {
 
       it('keeps the text through a link that has the same block, and brings it back after one with another', () => {
         const one = halfWritten();
-        const link = JSON.stringify({ v: 1, ...one.shared() });
+        const link = JSON.stringify({ v: 2, ...one.shared() });
         one.open(readShared(JSON.parse(link))!);
         expect(one.recipeText()).toBe(HALF);
         one.open(readShared(JSON.parse(link.replace('#ffffff', '#abcdef')))!);

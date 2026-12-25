@@ -6,7 +6,7 @@ English | [繁體中文](README.zh-TW.md)
 
 Give it a hexagon map, one kind of terrain for each cell, and it draws the map as pixel art: borders that blend, mountains that grow into ranges, roads, rivers and walls that run on from cell to cell, houses, moving water, fog. There are no image files and no dependencies, and it works in the browser and in Node.
 
-- 26 kinds of terrain in 13 styles, each with up to eight settings, for maps of a region and maps of a village.
+- 27 kinds of terrain in 13 styles, each with up to eight settings, for maps of a region and maps of a village.
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
 - Random maps from a seed, with climates and biomes of your own.
 - The same map gives the same picture, every time.
@@ -95,9 +95,9 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 ## Kinds of terrain
 
-<img src="docs/looks.png" width="876" alt="A sample of each of the 26 kinds of terrain, with its name.">
+<img src="docs/looks.png" width="876" alt="A sample of each of the 27 kinds of terrain, with its name.">
 
-`road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road over water is a bridge. A `gate` goes between two cells of a wall. A `town` and a `structure` stand on the land around them. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
+`road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road over water is a bridge. A `gate` goes between two cells of a wall. A `town` and a `structure` stand on the land around them. A `city` fills all of its cells with houses and the lanes between them, and leaves room for what stands in it, for a road and for a wall; a map of a village draws a `town` for it. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
 
 ## Styles
 
@@ -134,9 +134,9 @@ const scene = hexScene({
 
 | Setting | Values | What it changes |
 |---|---|---|
-| `density` | `sparse` `normal` `dense` | how many things stand there |
+| `density` | `sparse` `normal` `dense` | how many things stand there; in a city, how narrow the lanes are |
 | `size` | `small` `normal` `large` | how large they are |
-| `layout` | `scattered` `rows` `each` | whether they are strewn about, in rows, or one to a cell |
+| `layout` | `scattered` `rows` `each` | whether they are strewn about, in rows, or one to a cell; in a city, whether lanes wind between the houses or streets run straight |
 | `land` | `around` `own` | whether they stand on the land around them or on ground of their own |
 | `tone` | `normal` `dark` `pale` `warm` `cold` | all of the colours |
 | `edge` | `normal` `straight` | whether the border wanders or runs straight |
@@ -148,7 +148,7 @@ A `highway` with straight edges has four lanes. Not every setting makes a differ
 
 What floats over a look goes a little past it, over whatever is beside it, and stays clear of the cells in `keepClear`. A few looks have something from the start, such as the mountains of xianxia with their clouds; `above: 'none'` takes it away.
 
-Looks whose ground is the same are one piece of land where they touch, without a border between them: a sparse forest goes on into a dense one, and mountains of two looks rise as one range.
+Looks whose ground is the same are one piece of land where they touch, without a border between them: a sparse forest goes on into a dense one, and mountains of two looks rise as one range. Two cities are one only where their houses are the same too.
 
 ## A look of your own
 
@@ -214,6 +214,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `props` | up to 3 things: `part` with a `color`, or `width`, `height` and `shapes`; `amount` 1–9; with `grows` those with `shapes` stand taller further inside, as mountains do, but not with `pixels`; of the shapes a `peak` rises into mountains, with a `top` of another colour if you like, and a `mound` into round, low hills that stay on their own land |
 | `strip` | it runs through its cells as a road does: `width` in tenths of a cell, from 2 to 9, or from 1 for a wall, `line`, the colour of its `markings` or of the line along the front of a wall, and `wall` to stand up as one |
 | `gate` | what stands in the middle of a gate: a picture `across`, and for other directions `down` and `slanted` |
+| `buildings` | they cover all of it but the lanes, as in a city: `form` (`gabled` `flat` `tower`), up to 12 colours each for the `walls`, the `roofs`, lit `windows` and `signs`, one for the `beams`, `storeys` 1–12, and `width` in pixels, 4–16; a prop takes the place of a house now and then |
 | `above` | what floats over it: one of the words above, or `kind` (`ribbons` `puffs` `streaks` `rain` `snow` `smoke` `birds` `drones` `lights`), `amount` 1–9 and 1 to 4 `colors` |
 
 The settings above go into a recipe as well. [`recipe.schema.json`](recipe.schema.json) has every field and its range as a JSON Schema, for an editor. A language model gets [a simpler one](#let-a-model-write-one).

@@ -113,8 +113,8 @@ describe('the size of the props of a terrain', () => {
 describe('the tone of a terrain', () => {
   const inTone = (recipe: TileRecipe, tone: TileParams['tone']) => paintSample({ ...recipe, tone });
 
-  /** Liquids so red that a warm tone cannot make them redder, what is as blue as a cold one already, and what is as dark or as thin, half or more of its sample the ground it stands on. */
-  const ENDS = { dark: ['infernal wall', 'medieval village fence', 'western village fence'], warm: ['infernal sea', 'infernal river', 'infernal lake'], cold: ['cyberpunk void'] };
+  /** Liquids so red that a warm tone cannot make them redder, what is as blue as a cold one already, and what a dark tone changes little: what is nearly black, and what is so thin that half or more of its sample is the ground it stands on. */
+  const ENDS = { dark: ['infernal wall', 'cyberpunk city', 'medieval village fence', 'western village fence'], warm: ['infernal sea', 'infernal river', 'infernal lake'], cold: ['cyberpunk void'] };
 
   it.each(BUILT_IN_LOOKS)('draws %s darker, paler, warmer and colder', (name, recipe) => {
     const plain = paintSample(recipe);
@@ -284,10 +284,10 @@ describe('what stands on the land around it', () => {
     expect((['town', 'structure'] as const).map(kind => paramsOf(tileIn({ set, scale: 'region' }, kind)).land)).toEqual(['around', 'around']);
   });
 
-  it('stands on land and on a look of its own, but not on water, what is built or what runs in a band', () => {
+  it('stands on land, in a city and on a look of its own, but not on water, what else is built or what runs in a band', () => {
     const town = { kind: 'town' } as const;
     const kindsOf = (ground: 'around' | 'own') => BUILTIN_TILE_IDS.filter(kind => kind !== 'town' && groundOf(town, { kind }) === ground);
-    expect(kindsOf('around')).toEqual(['grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'graveyard', 'beach', 'desert', 'snow', 'swamp', 'barren']);
+    expect(kindsOf('around')).toEqual(['grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'city', 'graveyard', 'beach', 'desert', 'snow', 'swamp', 'barren']);
     expect(kindsOf('own')).toEqual(['road', 'track', 'square', 'structure', 'wall', 'gate', 'fence', 'industry', 'ruins', 'sea', 'lake', 'river', 'void']);
     expect([groundOf(town, { kind: 'plain' }), groundOf(town, BLOCK)]).toEqual(['around', 'around']);
     expect([groundOf(town, { kind: 'grass', edge: 'straight' }), groundOf(town, { ...BLOCK, liquid: true }), groundOf(town, { ...BLOCK, strip: { width: 5 } })]).toEqual(['own', 'own', 'own']);

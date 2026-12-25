@@ -138,10 +138,11 @@ describe('variesByStyle', () => {
 });
 
 describe('a scale', () => {
-  it('offers the kinds that only a village shows for a village alone, and draws them on any map', () => {
+  it('offers the kinds that only a village shows for a village alone and a city for any other, and draws them all on both', () => {
     const only = ['garden', 'square', 'fence', 'graveyard'];
     expect(BUILTIN_TILE_IDS.filter(id => !kindsAt('region').includes(id))).toEqual(only);
-    expect(kindsAt('village')).toEqual(BUILTIN_TILE_IDS);
+    expect(BUILTIN_TILE_IDS.filter(id => !kindsAt('village').includes(id))).toEqual(['city']);
+    for (const set of ['western', 'cyberpunk', { town: OWN!, city: regionTile('space', 'grass') }] as const) expect(tileIn({ set, scale: 'village' }, 'city')).toEqual(tileIn({ set, scale: 'village' }, 'town'));
     expect(only.map(id => regionTile('space', id as BuiltinTileId))).toEqual((['farmland', 'town', 'wall', 'ruins'] as const).map(id => regionTile('space', id)));
   });
 

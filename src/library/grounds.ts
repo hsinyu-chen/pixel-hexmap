@@ -1,4 +1,4 @@
-import type { TileLayer, TileProp, TileRecipe } from '../tile-recipe.js';
+import type { TileBuildings, TileLayer, TileProp, TileRecipe } from '../tile-recipe.js';
 import { mottled } from './tile-parts.js';
 
 type Pattern = Omit<TileLayer, 'color'>;
@@ -33,10 +33,16 @@ export const stillWater = ground(0, [{ pattern: 'waves', size: 8, amount: 1 }], 
 export const runningWater = ground(1, [{ pattern: 'waves', size: 5, amount: 2 }], { liquid: true });
 
 export const tilledSoil = ground(5, [{ pattern: 'grains', size: 3, amount: 1 }]);
-/** Between houses, where many feet go. */
+/** Where many feet go. */
 export const troddenEarth = ground(4, [{ pattern: 'grains', size: 1, amount: 1 }], { land: 'around' });
 /** Flagstones around one large building. */
 export const flaggedCourt = ground(4, [{ pattern: 'plates', size: 8, amount: 5 }], { land: 'around' });
+/** A city: what shows of its ground between the `buildings`, the base with darker patches and lighter grit. */
+export function builtOver([base, dark, light]: Colors<[]>, buildings: TileBuildings, props: readonly TileProp[] = []): TileRecipe {
+  const layers: TileLayer[] = [{ pattern: 'blotches', color: dark, size: 5, amount: 3 }, { pattern: 'grains', color: light, size: 1, amount: 3 }];
+  return { height: 5, liquid: false, ground: { base, layers }, props, buildings };
+}
+
 /** Where people work: stained, with grit in it. */
 export const stainedYard = ground(4, [{ pattern: 'blotches', size: 6, amount: 2 }, { pattern: 'grains', size: 3, amount: 1 }]);
 export const strewnRubble = ground(5, [{ pattern: 'blotches', size: 7, amount: 2 }, { pattern: 'grains', size: 3, amount: 1 }]);

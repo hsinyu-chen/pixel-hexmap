@@ -1,5 +1,5 @@
 import type { Style } from '../tile-sets.js';
-import { crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, forestFloor, hillside, meadow, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, tilledSoil, troddenEarth } from './grounds.js';
+import { builtOver, crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, forestFloor, hillside, meadow, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, tilledSoil, troddenEarth } from './grounds.js';
 import { pieceProp } from './piece-pictures.js';
 import { LEAF_TREE_ROWS, PINE_ROWS, ROCK_ROWS, TUFT, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
 
@@ -28,6 +28,14 @@ export const MEDIEVAL_TILES = {
   town: troddenEarth(['#a98e74', '#9e8367', '#b39980', '#c4ab90'], [
     pieceProp({ name: 'house', amount: 7, part: 'house' }),
   ]),
+  city: builtOver(['#8d7c68', '#7d6d5b', '#9c8b76'], {
+    form: 'gabled',
+    walls: ['#e2d2b0', '#d6c09a', '#cdb48c', '#b9a68c'],
+    roofs: ['#c8603a', '#b5502f', '#cf744b', '#a94a30', '#7d5d44', '#6b4f3d', '#8a6b4e', '#5f4a40', '#74604f'],
+    beams: '#5a3f2e',
+    storeys: 2,
+    width: 10,
+  }, [pieceProp({ name: 'tree', amount: 5, part: 'tree' })]),
   structure: flaggedCourt(['#918a7e', '#857e73', '#9d968a', '#6d665b'], [
     drawn('castle', 3, { o: '#241d22', R: '#ca7569', r: '#b5402f', x: '#7f2d21', W: '#cfcbc2', w: '#b9b2a6', s: '#89847b', k: '#3a2c26', y: '#ffd98a', f: '#d8482f' }, [
       '............oooo........',

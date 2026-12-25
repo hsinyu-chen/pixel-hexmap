@@ -1,5 +1,5 @@
 import type { Style } from '../tile-sets.js';
-import { flaggedCourt, meadow, stainedYard } from './grounds.js';
+import { builtOver, flaggedCourt, meadow, stainedYard } from './grounds.js';
 import { pieceProp } from './piece-pictures.js';
 import { DRY_GRASS_ROWS, TUFT, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
 
@@ -125,6 +125,17 @@ export const MODERN_TILES = {
         'oooooooooooo',
       ]),
     ],
+  },
+  city: {
+    ...builtOver(['#4a4c52', '#45474d', '#54565c'], {
+      form: 'flat',
+      walls: ['#8d9092', '#9c9a94', '#7c8083', '#a8a59c', '#8a6f63', '#b0b2b0'],
+      roofs: ['#c9cdd0', '#b4b9bc', '#dfe1df', '#a4aaa8', '#b9c9bd', '#9db5a8', '#8f9496', '#b8433a', '#8c4a3f', '#cfc8b8', '#a9bcc6'],
+      signs: ['#a34b3c', '#3e6f63', '#c9b878'],
+      storeys: 3,
+      width: 11,
+    }),
+    layout: 'rows',
   },
   structure: flaggedCourt(['#d3c8b4', '#ccc1ad', '#dad0bd', '#b5a994'], [
     drawn('stadium', 3, { o: '#22303c', W: '#dde3e9', w: '#cdd6de', s: '#989ea4', q: '#8f6a5a', g: '#5fae4f', l: '#bfe6b0', b: '#4f86ae', p: '#6f7f8c', y: '#fff2b0' }, [

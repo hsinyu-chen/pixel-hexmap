@@ -3,7 +3,7 @@ import { isRecord } from './tile-values.js';
 
 /** The kinds of terrain there is a look for, in the order they are offered. */
 export const BUILTIN_TILE_IDS = [
-  'grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'road', 'track', 'square', 'town', 'structure', 'wall', 'gate', 'fence', 'graveyard', 'industry', 'ruins',
+  'grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'road', 'track', 'square', 'town', 'city', 'structure', 'wall', 'gate', 'fence', 'graveyard', 'industry', 'ruins',
   'sea', 'lake', 'river', 'beach', 'desert', 'snow', 'swamp', 'barren', 'void',
 ] as const;
 export type BuiltinTileId = typeof BUILTIN_TILE_IDS[number];
@@ -13,12 +13,15 @@ export const REGION_STAND_INS = { garden: 'farmland', square: 'town', fence: 'wa
 export type VillageTileId = keyof typeof REGION_STAND_INS;
 export type RegionTileId = Exclude<BuiltinTileId, VillageTileId>;
 
+/** What a kind too large for a map with single houses is drawn as on one. */
+export const VILLAGE_STAND_INS: Readonly<Partial<Record<BuiltinTileId, BuiltinTileId>>> = { city: 'town' };
+
 export function isVillageKind(kind: string): kind is VillageTileId {
   return Object.hasOwn(REGION_STAND_INS, kind);
 }
 
-/** The kinds of terrain that nobody built and that are no water. */
-const LAND_KINDS: readonly string[] = ['grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'graveyard', 'beach', 'desert', 'snow', 'swamp', 'barren'] satisfies BuiltinTileId[];
+/** The kinds of terrain with room for a house on them: those that nobody built and that are no water, and a city. */
+const LAND_KINDS: readonly string[] = ['grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'city', 'graveyard', 'beach', 'desert', 'snow', 'swamp', 'barren'] satisfies BuiltinTileId[];
 
 /** Whether the terrain a look by the name `kind` is of is land that houses can stand on; the plain colour is, not knowing what it is of. */
 export function isLandKind(kind: string): boolean {
@@ -66,5 +69,5 @@ export function assertTileStyle({ set, scale }: TileStyle): void {
 
 /** The kinds of terrain offered for a map of `scale`. */
 export function kindsAt(scale: TileScale): readonly BuiltinTileId[] {
-  return scale === 'village' ? BUILTIN_TILE_IDS : BUILTIN_TILE_IDS.filter(kind => !isVillageKind(kind));
+  return BUILTIN_TILE_IDS.filter(kind => (scale === 'village' ? !(kind in VILLAGE_STAND_INS) : !isVillageKind(kind)));
 }

@@ -17,7 +17,7 @@ import type { Village } from './library/village-parts.js';
 import { withPictures } from './library/piece-pictures.js';
 import { isBuiltinLook, type BuiltinTile, type TerrainTile } from './terrain-tile.js';
 import type { TileRecipe } from './tile-recipe.js';
-import { DEFAULT_TILE_SET, REGION_STAND_INS, TILE_SET_IDS, isVillageKind, type BuiltinTileId, type Style, type TileScale, type TileSetId, type TileStyle } from './tile-sets.js';
+import { DEFAULT_TILE_SET, REGION_STAND_INS, TILE_SET_IDS, VILLAGE_STAND_INS, isVillageKind, type BuiltinTileId, type Style, type TileScale, type TileSetId, type TileStyle } from './tile-sets.js';
 
 /** What each style draws the kinds of terrain with. */
 const STYLES: Readonly<Record<TileSetId, Style>> = {
@@ -41,6 +41,8 @@ const VILLAGES: Readonly<Partial<Record<TileSetId, Village>>> = { medieval: MEDI
 
 /** What a map in a style draws a terrain of `kind` with. */
 export function tileIn({ set = DEFAULT_TILE_SET, scale = 'region' }: TileStyle, kind: BuiltinTileId): TileRecipe {
+  const larger = scale === 'village' ? VILLAGE_STAND_INS[kind] : undefined;
+  if (larger) return tileIn({ set, scale }, larger);
   const drawn = isVillageKind(kind) ? REGION_STAND_INS[kind] : kind;
   if (typeof set === 'object') {
     const own = set[kind] ?? (scale === 'region' ? set[drawn] : undefined);

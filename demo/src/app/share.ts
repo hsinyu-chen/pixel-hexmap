@@ -12,7 +12,7 @@ export interface SharedMap extends GridSize, Placed {
   readonly walked: readonly number[];
 }
 
-const VERSION = 1;
+const VERSION = 2;
 const MOST_CELLS = 10_000;
 /** The most bytes of a map once it is unpacked: a short link can hold a very long text. */
 const MOST_TEXT = 200_000;
