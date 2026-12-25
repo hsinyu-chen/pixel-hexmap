@@ -10,10 +10,10 @@ interface Answer {
 const { system, schema } = mapPrompt({ cols: 32, rows: 20 });
 
 describe('mapPrompt', () => {
-  it('lists every style and every kind of terrain of a region but the track, once and with what it is', () => {
+  it('lists every style and every kind of terrain of a region but the track, once and with what it is, and snow as tundra', () => {
     const lines = system.split('\n');
-    for (const name of [...TILE_SET_IDS, ...kindsAt('region')]) {
-      expect(lines.filter(line => line.startsWith(`  ${name}: `) && line.length > name.length + 4), name).toHaveLength(name === 'track' ? 0 : 1);
+    for (const name of [...TILE_SET_IDS, ...kindsAt('region'), 'tundra']) {
+      expect(lines.filter(line => line.startsWith(`  ${name}: `) && line.length > name.length + 4), name).toHaveLength(['track', 'snow'].includes(name) ? 0 : 1);
     }
   });
 

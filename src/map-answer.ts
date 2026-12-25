@@ -1,6 +1,6 @@
 import type { GridSize, SheetPoint } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
-import { KIND_SUBJECTS, MOST_THINGS, SHAPE_RULES, STYLE_SUBJECTS } from './map-prompts.js';
+import { KIND_SUBJECTS, MOST_THINGS, SHAPE_RULES, STYLE_SUBJECTS, kindNamed } from './map-prompts.js';
 import { cellsOf, type MapStep } from './map-steps.js';
 import { assertWhole, clamp, isRecord } from './tile-values.js';
 
@@ -28,7 +28,7 @@ export function mapFromAnswer(answer: unknown, { cols, rows }: GridSize): Planne
   const { plan, style, base, things } = answer;
   const steps = Array.isArray(things) ? things.flatMap(thing => stepOf(thing, { cols, rows })).slice(0, MOST_THINGS) : [];
   if (!isKeyOf(KIND_SUBJECTS, base) || steps.length === 0) return null;
-  const kinds = cellsOf({ cols, rows }, base, steps);
+  const kinds = cellsOf({ cols, rows }, kindNamed(base), steps);
   const looks = [...new Set(kinds)];
   return {
     map: { cols, rows, cells: kinds.map(kind => looks.indexOf(kind)), looks, ...(isKeyOf(STYLE_SUBJECTS, style) && { set: style }) },
@@ -41,7 +41,7 @@ function stepOf(thing: unknown, size: GridSize): MapStep[] {
   if (!isRecord(thing)) return [];
   const { terrain, shape, points } = thing;
   const read = Array.isArray(points) ? points.slice(0, MOST_POINTS).flatMap(point => pointOf(point, size)) : [];
-  return isKeyOf(KIND_SUBJECTS, terrain) && isKeyOf(SHAPE_RULES, shape) && read.length > 0 ? [{ terrain, shape, points: read }] : [];
+  return isKeyOf(KIND_SUBJECTS, terrain) && isKeyOf(SHAPE_RULES, shape) && read.length > 0 ? [{ terrain: kindNamed(terrain), shape, points: read }] : [];
 }
 
 function pointOf(point: unknown, { cols, rows }: GridSize): SheetPoint[] {

@@ -6,13 +6,21 @@ import { assertWhole } from './tile-values.js';
 /** The kinds of terrain a model lays a map out of: all of a region but the track, which `road` stands for. */
 export type MapKind = Exclude<RegionTileId, 'track'>;
 
-/** What each kind of terrain is, to a model. */
-export const KIND_SUBJECTS: Readonly<Record<MapKind, string>> = {
+/** What a model calls a kind of terrain. It would put mere `snow` wherever there are mountains with snow on them, so that goes by a name without the word. */
+type KindName = Exclude<MapKind, 'snow'> | 'tundra';
+
+/** The kind that a model calls `name`. */
+export function kindNamed(name: KindName): MapKind {
+  return name === 'tundra' ? 'snow' : name;
+}
+
+/** What each kind of terrain is, to a model, by its name for it. */
+export const KIND_SUBJECTS: Readonly<Record<KindName, string>> = {
   grass: 'open grassland, meadow, steppe',
   farmland: 'cultivated fields, crops',
   forest: 'trees covering the ground',
   hills: 'rolling or raised land',
-  mountain: 'peaks and steep rock',
+  mountain: 'peaks and steep rock, bare or snow-capped',
   road: 'a road, track or path',
   town: 'houses or other dwellings',
   industry: 'factories, mines, machinery',
@@ -25,7 +33,7 @@ export const KIND_SUBJECTS: Readonly<Record<MapKind, string>> = {
   river: 'running water, a canal',
   beach: 'sand or shingle by water',
   desert: 'dry sand',
-  snow: 'snow or ice',
+  tundra: 'level land under snow or ice',
   swamp: 'wet ground, marsh',
   barren: 'bare earth or rock with almost nothing on it',
   void: 'empty space, an abyss',

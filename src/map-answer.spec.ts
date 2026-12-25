@@ -32,7 +32,7 @@ const answer = { plan: 'A wood in a meadow.', style: 'eastern', base: 'grass', t
 describe('mapFromAnswer', () => {
   it('lets a river run from the mountains through the wall of a port into the sea', () => {
     const map = mapOf(RIVER_ANSWER);
-    expect(joins(map, ['river'], cellsOf(map, 'snow'), cellsOf(map, 'sea'))).toBe(true);
+    expect(joins(map, ['river'], cellsOf(map, 'mountain'), cellsOf(map, 'sea'))).toBe(true);
     expect(joins(map, ['river'], cellsOf(map, 'forest'), cellsOf(map, 'town'))).toBe(true);
     expect(cellsOf(map, 'gate')).toHaveLength(1);
     expect(cellsOf(map, 'gate').flatMap(gate => besides(map, gate)).filter(cell => cellsOf(map, 'wall').includes(cell)).length).toBeGreaterThan(0);
@@ -56,7 +56,7 @@ describe('mapFromAnswer', () => {
   it('is the same for the same answer, today as when this was written', () => {
     const maps = [RIVER_ANSWER, CASTLE_ANSWER, WALL_ANSWER].flatMap(given => [SIZE, { cols: 60, rows: 40 }].map(size => mapOf(given, size)));
     const letters = maps.flatMap(({ cells, looks }) => cells.map(look => BUILTIN_TILE_IDS.findIndex(kind => kind === looks[look])));
-    expect(letters.reduce((sum, letter) => hash(letter, 1, sum) * 4294967296, 0).toString(16)).toBe('6d57c4ce');
+    expect(letters.reduce((sum, letter) => hash(letter, 1, sum) * 4294967296, 0).toString(16)).toBe('8fcc3c15');
   });
 
   it('gives the map in the style of the answer, with the kinds that are on it, and the plan', () => {
