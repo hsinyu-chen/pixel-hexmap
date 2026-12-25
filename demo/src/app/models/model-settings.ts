@@ -1,5 +1,5 @@
 import { Component, inject, output } from '@angular/core';
-import { DEFAULT_LLM_TRANSLATIONS, LLM_STORAGE_TOKEN, LLM_TRANSLATIONS, ZH_LLM_TRANSLATIONS } from '@hcs/llm-angular-common';
+import { DEFAULT_LLM_TRANSLATIONS, LLM_STORAGE_TOKEN, LLM_TRANSLATIONS, ZH_LLM_TRANSLATIONS, type LLMTranslations } from '@hcs/llm-angular-common';
 import { LLMSettingsComponent } from '@hcs/llm-angular-settings';
 import { GeminiConfigComponent } from '@hcs/llm-angular-ui-gemini';
 import { LlamaConfigComponent } from '@hcs/llm-angular-ui-llama-cpp';
@@ -29,7 +29,12 @@ function storageWith(added: (model: SavedModel) => void): ILLMStorage {
   };
 }
 
-/** The library's own screen to connect models with, over the whole window and in the language the page has when it opens. */
+/** The texts of the library's screen in the language of the page: it reads them each time it renders, so they change with that. */
+function textsIn({ id }: Language): LLMTranslations {
+  return { get settings() { return (id() === 'zh-TW' ? ZH_LLM_TRANSLATIONS : DEFAULT_LLM_TRANSLATIONS).settings; } };
+}
+
+/** The library's own screen to connect models with, over the whole window and in the language of the page. */
 @Component({
   selector: 'app-model-settings',
   imports: [LLMSettingsComponent],
@@ -43,7 +48,7 @@ function storageWith(added: (model: SavedModel) => void): ILLMStorage {
       },
     },
     { provide: LLMManager, useFactory: () => new LLMManager(inject(LLM_STORAGE_TOKEN), PROVIDERS) },
-    { provide: LLM_TRANSLATIONS, useFactory: () => (inject(Language).id() === 'zh-TW' ? ZH_LLM_TRANSLATIONS : DEFAULT_LLM_TRANSLATIONS) },
+    { provide: LLM_TRANSLATIONS, useFactory: () => textsIn(inject(Language)) },
   ],
 })
 export class ModelSettings {

@@ -60,6 +60,16 @@ describe('ModelSettings', () => {
     expect(JSON.stringify(saved)).not.toMatch(/test-only|example\.com/);
   });
 
+  it('changes its language with the page, in the form of the provider as well', async () => {
+    const texts = () => ['h2', 'label[for=providerSelect]', 'label[for=openaiKey]', '.final-actions .primary-btn'].map(selector => host().querySelector(selector)!.textContent);
+    expect(texts()).toEqual(['LLM Configuration Management', 'Provider:', 'API Key:', 'Save Changes']);
+    await type('openaiKey', KEY);
+    TestBed.inject(Language).choose('zh-TW');
+    await fixture.whenStable();
+    expect(texts()).toEqual(['LLM 設定管理', '供應商:', 'API 金鑰:', '儲存設定']);
+    expect(field('openaiKey').value).toBe(KEY);
+  });
+
   it('stays open and says why where a model cannot be saved', async () => {
     vi.spyOn(MODEL_STORAGE, 'save').mockRejectedValue(new Error('The disk is full.'));
     await press('.final-actions .primary-btn');
