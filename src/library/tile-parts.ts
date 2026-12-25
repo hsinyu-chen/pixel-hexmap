@@ -47,7 +47,7 @@ export function standingWall(
     liquid: false,
     ground: { base: top, layers: [{ pattern: 'grains', color: grain, size: 2, amount: 2 }] },
     props: [],
-    strip: { ...strip, wall: { ...wall, tower: { width: rows[0].length, height: rows.length, shapes: [{ kind: 'pixels', x: 0, y: 0, rows, palette }] } } },
+    strip: { ...strip, wall: { ...wall, tower: pixelPicture(palette, rows) } },
   };
 }
 

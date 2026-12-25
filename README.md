@@ -9,7 +9,7 @@ Give it a hexagon map, one kind of terrain for each cell, and it draws the map a
 **[Try it in the browser](https://hsinyu-chen.github.io/pixel-hexmap/)**: paint a map, change its style, make tiles of your own.
 
 - 27 kinds of terrain in 13 styles, each with up to eight settings, for maps of a region and maps of a village.
-- Small pictures for 42 kinds of place, from a lighthouse to a spaceport, that look like the style of the map.
+- Small pictures for 42 kinds of place, from a lighthouse to a spaceport; a town, an inn or ruins look like the buildings of the map's style.
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
 - Random maps from a seed, with climates and biomes of your own.
 - A language model, a local one too, can write a look or lay out a whole map from a sentence.

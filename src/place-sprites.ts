@@ -12,11 +12,11 @@ import { STEAMPUNK_PLACES } from './library/steampunk-places.js';
 import { WASTELAND_PLACES } from './library/wasteland-places.js';
 import { WESTERN_PLACES } from './library/western-places.js';
 import { XIANXIA_PLACES } from './library/xianxia-places.js';
-import type { PlaceKind } from './place-kinds.js';
+import { PLACE_KINDS, isPlaceKind, type PlaceKind } from './place-kinds.js';
 import { hash, noise } from './tile-noise.js';
 import { BLACK, emptyPixels, lightness, mixed, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE } from './tile-recipe.js';
-import type { TileSetId } from './tile-sets.js';
+import { UNKNOWN_TILE_SET, isTileSetId, type TileSetId } from './tile-sets.js';
 import { SHADOW_ALPHA, drawSprite, type Sprite } from './tile-sprite.js';
 import { SHADOW } from './tile-summits.js';
 
@@ -39,6 +39,8 @@ const PLACES: Readonly<Record<TileSetId, Places>> = {
 
 /** The small picture of a place on a map of `style`: at most 32 pixels wide and 36 high where a cell is 24, in the middle over its lower edge. */
 export function drawPlace(kind: PlaceKind, style: TileSetId): Sprite {
+  if (!isPlaceKind(kind)) throw new Error(`"${String(kind)}": No kind of place has this name; there are ${PLACE_KINDS.join(', ')}.`);
+  if (!isTileSetId(style)) throw new Error(`"${String(style)}": ${UNKNOWN_TILE_SET}`);
   return drawSprite(PLACES[style][kind] ?? SHARED_PLACES[kind], BLACK, TILE_SIDE);
 }
 
@@ -62,14 +64,17 @@ function solidOf({ pixels: { width, height, data } }: Sprite) {
 /** The pixels beside one along the rows and columns. */
 const besides = ({ x, y }: Point): Point[] => [{ x: x - 1, y }, { x: x + 1, y }, { x, y: y - 1 }, { x, y: y + 1 }];
 
-/** `points` in groups of those that lie side by side. */
-function connected(points: readonly Point[]): Point[][] {
+/** One with all that touch it, at a corner too. */
+const around = ({ x, y }: Point): Point[] => [-1, 0, 1].flatMap(down => [-1, 0, 1].map(across => ({ x: x + across, y: y + down })));
+
+/** `points` in groups of those that hold together by the pixels `near` each. */
+function connected(points: readonly Point[], near: (at: Point) => readonly Point[]): Point[][] {
   const keyOf = ({ x, y }: Point) => `${x},${y}`;
   const left = new Map(points.map(point => [keyOf(point), point]));
   return points.flatMap(first => {
     if (!left.delete(keyOf(first))) return [];
     const group = [first];
-    for (const point of group) for (const near of besides(point)) if (left.delete(keyOf(near))) group.push(near);
+    for (const point of group) for (const other of near(point)) if (left.delete(keyOf(other))) group.push(other);
     return [group];
   });
 }
@@ -83,6 +88,8 @@ function canvasLike({ pixels: { width, height } }: Sprite) {
 }
 
 const UNKNOWN = { light: [74, 81, 112], dark: [30, 33, 52], rim: [205, 214, 236] } as const satisfies Record<string, Rgb>;
+/** The pixels of the smallest square that is room enough for a rim on both sides and an opening between. */
+const ROOM = Array.from({ length: 9 }, (_, at): Point => ({ x: at % 3, y: Math.floor(at / 3) }));
 
 /** `sprite` as somebody knows it who only heard of it: two dark tones, the lighter one where the picture is light, inside a pale rim. */
 export function silhouetteOf(sprite: Sprite): Sprite {
@@ -91,10 +98,11 @@ export function silhouetteOf(sprite: Sprite): Sprite {
   const mean = solid.reduce((total, at) => total + lightness(colorAt(at)), 0) / solid.length;
   for (const at of solid) put(at, lightness(colorAt(at)) > mean ? UNKNOWN.light : UNKNOWN.dark);
   const isRim = (at: Point) => besides(at).some(isSolid);
-  for (const gap of connected(all.filter(at => !isSolid(at)))) {
+  const isRoomy = ({ x, y }: Point) => ROOM.some(from => ROOM.every(to => !isSolid({ x: x + to.x - from.x, y: y + to.y - from.y })));
+  for (const gap of connected(all.filter(at => !isSolid(at)), besides)) {
     const edge = gap.filter(isRim);
-    // A gap that would be more rim than opening is a pale blot, as between the struts of a lattice: it stays open.
-    if (edge.length * 2 < gap.length) for (const at of edge) put(at, UNKNOWN.rim);
+    // More rim than opening is a pale blot: a gap like that between the struts of a lattice stays open, and so does a slit in any.
+    if (edge.length * 2 < gap.length) for (const at of edge.filter(isRoomy)) put(at, UNKNOWN.rim);
   }
   return { ...sprite, pixels };
 }
@@ -105,7 +113,7 @@ const ASH: Rgb = [150, 142, 134];
 /** How much of its height a column loses along the top, at least and at most: the most is lost where the picture is high and full, since what stands alone at the top tells the kind and a low part would fall in two. */
 const BROKEN = { least: 0.03, most: 0.34 } as const;
 /** A piece that nothing holds is gone when it is higher over the foot than `above` of the height and no larger than `size` of the picture: smoke, or the tip of a spire. */
-const HANGING = { above: 0.4, size: 0.1 } as const;
+const HANGING = { above: 0.3, size: 0.1 } as const;
 /** Rubble, in the tones `l`, `m` and `d` from light to dark and an outline `o`: for either side of the foot, and what may lie between. */
 const HEAPS = [
   ['...oo....', '..ollo...', '.oolmdoo.', 'olmoodmlo', 'olmdoommo', '.ooooooo.'],
@@ -115,12 +123,14 @@ const STONE = ['.oo..', 'olmo.', 'omddo', '.ooo.'] as const;
 /** At less than this height only single stones lie beside it: a heap would hide it. */
 const LOW = 20;
 
-/** `sprite` in ruins: broken along the top, scorched, with rubble at its foot. */
+/** `sprite` in ruins: broken along the top, scorched, with rubble at its foot where it has the room; one with nothing solid in it as it is. */
 export function ruinOf(sprite: Sprite): Sprite {
   const { solid, colorAt } = solidOf(sprite);
+  if (solid.length === 0) return sprite;
   const { pixels, put, isEmpty } = canvasLike(sprite);
   const [xs, ys] = [solid.map(({ x }) => x), solid.map(({ y }) => y)];
   const [left, right, top, foot] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const high = Math.max(1, foot - top);
   const salt = solid.length;
 
   const tops = new Map<number, number>();
@@ -131,16 +141,16 @@ export function ruinOf(sprite: Sprite): Sprite {
     const most = (foot - highest) * BROKEN.most;
     const rows = widths.slice(highest, highest + Math.ceil(most) + 1);
     const fullness = rows.reduce((total, width) => total + width, 0) / rows.length / widest;
-    const bite = Math.max(0, noise(x / 4, 0, salt) * 1.8 - 0.8) * fullness ** 2 * ((foot - highest) / (foot - top));
+    const bite = Math.max(0, noise(x / 4, 0, salt) * 1.8 - 0.8) * fullness ** 2 * ((foot - highest) / high);
     return [x, highest + Math.round((foot - highest) * BROKEN.least + most * bite + hash(x >> 1, 1, salt) * 2 * fullness)];
   }));
   const isGone = ({ x, y }: Point) => y < (breaks.get(x) ?? 0);
-  const hangs = (part: readonly Point[]) => part.length < solid.length * HANGING.size && Math.max(...part.map(({ y }) => y)) < foot - (foot - top) * HANGING.above;
-  for (const at of connected(solid.filter(at => !isGone(at))).filter(part => !hangs(part)).flat()) {
+  const hangs = (part: readonly Point[]) => part.length < solid.length * HANGING.size && Math.max(...part.map(({ y }) => y)) < foot - high * HANGING.above;
+  for (const at of connected(solid.filter(at => !isGone(at)), around).filter(part => !hangs(part)).flat()) {
     const color = colorAt(at);
     const grey = lightness(color);
     const isTop = isGone({ x: at.x, y: at.y - 1 });
-    const down = (at.y - (breaks.get(at.x) ?? 0)) / (foot - top);
+    const down = (at.y - (breaks.get(at.x) ?? 0)) / high;
     const soot = 0.14 + 0.5 * Math.max(0, 1 - down * 3) + (noise(at.x / 5, at.y / 5, salt + 1) > 0.62 ? 0.26 : 0);
     put(at, mixed(mixed(color, [grey, grey, grey], 0.35), isTop ? BLACK : SOOT, isTop ? 0.75 : soot));
   }
@@ -153,12 +163,16 @@ export function ruinOf(sprite: Sprite): Sprite {
   }));
   const footing = solid.filter(({ y }) => y > foot - STONE.length).map(({ x }) => x);
   const [from, to] = [Math.max(left, Math.min(...footing) - 3), Math.min(right, Math.max(...footing) + 3)];
-  const [one, other] = foot - top < LOW ? [STONE, STONE] : hash(0, 2, salt) < 0.5 ? HEAPS : [HEAPS[1], HEAPS[0]];
-  const isRoomy = to - from + 1 > one[0].length + STONE[0].length + other[0].length;
-  lay(one, from);
-  if (isRoomy) lay(STONE, from + one[0].length + 1 + Math.floor(hash(1, 2, salt) * 4));
-  const last = isRoomy ? other : STONE;
-  lay(last, to + 1 - last[0].length);
-  for (let x = left; x <= right; x++) if (!isEmpty({ x, y: foot })) put({ x, y: foot + 1 }, SHADOW, SHADOW_ALPHA);
+  const room = to - from + 1;
+  const fits = (rubble: readonly string[]) => rubble[0].length <= room && rubble.length <= foot - top + 1;
+  const [one, other] = foot - top < LOW || !HEAPS.every(fits) ? [STONE, STONE] : hash(0, 2, salt) < 0.5 ? HEAPS : [HEAPS[1], HEAPS[0]];
+  const isRoomy = room > one[0].length + STONE[0].length + other[0].length;
+  if (fits(STONE)) {
+    lay(one, from);
+    if (isRoomy) lay(STONE, from + one[0].length + 1 + Math.floor(hash(1, 2, salt) * 4));
+    const last = isRoomy ? other : STONE;
+    lay(last, to + 1 - last[0].length);
+  }
+  if (foot + 1 < pixels.height) for (let x = left; x <= right; x++) if (!isEmpty({ x, y: foot })) put({ x, y: foot + 1 }, SHADOW, SHADOW_ALPHA);
   return { ...sprite, pixels };
 }

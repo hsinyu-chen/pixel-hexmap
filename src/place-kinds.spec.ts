@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLACE_KINDS, isPlaceKind } from './place-kinds.js';
 import { PLACE_SUBJECTS } from './place-subjects.js';
+import { hashOf } from './testing/picture-compare.js';
 
 describe('PLACE_KINDS', () => {
   it('names each of the 42 kinds once', () => {
@@ -21,5 +22,9 @@ describe('PLACE_SUBJECTS', () => {
     expect(Object.keys(PLACE_SUBJECTS)).toEqual(PLACE_KINDS);
     expect(new Set(Object.values(PLACE_SUBJECTS)).size).toBe(PLACE_KINDS.length);
     for (const [kind, subject] of Object.entries(PLACE_SUBJECTS)) expect(subject.trim().length, kind).toBeGreaterThan(5);
+  });
+
+  it('has each sentence letter for letter as it was measured', () => {
+    expect(hashOf(new TextEncoder().encode(JSON.stringify(PLACE_SUBJECTS)))).toBe('535f7ade');
   });
 });
