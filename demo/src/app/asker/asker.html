@@ -1,0 +1,108 @@
+<section aria-labelledby="describe">
+  <h2 id="describe">{{ words().describe }}</h2>
+  @if (hasChoice()) {
+    <form (submit)="draw($event)">
+      <input #sentence type="text" name="sentence" required autocomplete="off" aria-labelledby="describe" [maxLength]="longest" [placeholder]="words().example"
+        [value]="making().sentence()" (input)="making().sentence.set(sentence.value)">
+      <ng-content />
+      <div class="field">
+        <label for="model">{{ words().model }}</label>
+        <select #model id="model" (change)="models.choose(model.value)">
+          @if (mustChoose()) {
+            <option value="" disabled>{{ words().chooseModel }}</option>
+          }
+          @for (saved of models.all(); track saved.id) {
+            <option [value]="saved.id">{{ saved.name }}</option>
+          }
+          @if (models.hasBuiltIn()) {
+            <option [value]="BUILT_IN">{{ words().builtIn }}</option>
+          }
+        </select>
+        <button type="button" class="plain" (click)="openSettings()">{{ models.all().length > 0 ? words().modelSettings : words().connect }}</button>
+      </div>
+      @if (isAwaited()) {
+        @if (builtIn.step() === 'downloading') {
+          <div class="actions">
+            <progress max="100" [value]="builtIn.percent()" [attr.aria-label]="words().downloading"></progress>
+            <span class="clock">{{ builtIn.percent() < 100 ? words().downloadedSoFar(builtIn.percent()) : words().gettingReady }}</span>
+          </div>
+        } @else {
+          <p class="note">{{ words().firstDownload }}</p>
+          <button type="button" class="main" (click)="builtIn.download()">{{ words().download }}</button>
+        }
+      }
+      <div class="actions">
+        <button #drawButton type="submit" class="main" [disabled]="!making().canDraw()" [attr.aria-disabled]="asking.isRunning()">{{ words().draw }}</button>
+        @if (asking.isRunning()) {
+          <button #stopButton type="button" (click)="asking.stop()">{{ words().stop }}</button>
+          <span class="clock">{{ asking.isThinking() ? words().thinkingFor(asking.seconds()) : words().drawingFor(asking.seconds()) }}</span>
+        }
+      </div>
+      <ng-content select="[below]" />
+    </form>
+  } @else {
+    <p class="note">{{ words().describeHelp }}</p>
+    @if (models.hasBuiltIn()) {
+      <p class="note">{{ words().builtInHelp }}</p>
+    }
+    <div class="actions">
+      @if (models.hasBuiltIn()) {
+        <button type="button" class="main" (click)="models.choose(BUILT_IN)">{{ words().useBuiltIn }}</button>
+      }
+      <button #connectButton type="button" (click)="openSettings()">{{ words().connect }}</button>
+    </div>
+  }
+  <div class="told" aria-live="polite" [class.failed]="hasFailed()" [class.visually-hidden]="asking.isRunning()">
+    @for (line of told(); track $index) {
+      <p>{{ line }}</p>
+    }
+  </div>
+  @if (models.isUnread()) {
+    <button type="button" class="again" (click)="models.refresh()">{{ words().tryAgain }}</button>
+  }
+  @if (hasChoice()) {
+    <details>
+      <summary>{{ builtIn.isChosen() ? words().aboutBuiltIn : words().aboutKeys }}</summary>
+      <ng-container [ngTemplateOutlet]="listed" [ngTemplateOutletContext]="{ $implicit: builtIn.isChosen() ? words().builtInNotes : keyNotes() }" />
+    </details>
+  }
+</section>
+
+<dialog #dialog tabindex="-1" [attr.aria-label]="words().modelSettings" (close)="settingsClosed()">
+  @if (isOpen() && !isInformed()) {
+    <div class="card">
+      @if (models.areKept()) {
+        <h2>{{ words().aboutKeys }}</h2>
+        <ng-container [ngTemplateOutlet]="listed" [ngTemplateOutletContext]="{ $implicit: keyNotes() }" />
+      } @else {
+        <p>{{ words().notKept }}</p>
+      }
+      <div class="actions">
+        @if (models.areKept()) {
+          <button type="button" class="main" (click)="goOn()">{{ words().goOn }}</button>
+        }
+        <button type="button" (click)="closeSettings()">{{ words().cancel }}</button>
+      </div>
+    </div>
+  }
+  @defer (when isInformed(); prefetch when isOpen()) {
+    @if (isOpen() && isInformed()) {
+      <app-model-settings (closed)="closeSettings()" />
+    }
+  } @loading {
+    <p class="card">{{ words().loading }}</p>
+  } @error {
+    <div class="card" role="alert">
+      <p>{{ words().failures('').notLoaded }}</p>
+      <button type="button" (click)="closeSettings()">{{ words().cancel }}</button>
+    </div>
+  }
+</dialog>
+
+<ng-template #listed let-notes>
+  <ul class="notes">
+    @for (note of notes; track $index) {
+      <li>{{ note }}</li>
+    }
+  </ul>
+</ng-template>

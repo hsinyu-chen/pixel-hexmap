@@ -61,7 +61,7 @@ describe('The model that is asked', () => {
     ] });
     page = {
       models: TestBed.inject(SavedModels),
-      asking: TestBed.runInInjectionContext(() => new Asking()),
+      asking: TestBed.inject(Asking),
       settings: TestBed.createComponent(ModelSettings).debugElement.injector.get(LLM_STORAGE_TOKEN),
     };
   };

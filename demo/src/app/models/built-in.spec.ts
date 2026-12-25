@@ -21,7 +21,7 @@ describe('BuiltIn', () => {
     await models.refresh();
     models.choose(BUILT_IN);
     await settled();
-    const asking = TestBed.runInInjectionContext(() => new Asking());
+    const asking = TestBed.inject(Asking);
     /** Asks, and gives the answer to come once the model has the question. */
     const ask = async (question = QUESTION) => {
       const [before, answer] = [browser.asked.length, asking.ask(() => Promise.resolve(question))];
@@ -59,7 +59,7 @@ describe('BuiltIn', () => {
     for (const n of [1, 2]) {
       const { answer } = await ask();
       browser.answer(`{"n": ${n}}`);
-      expect(await answer).toBe(`{"n":${n}}`);
+      expect(await answer).toEqual({ answer: `{"n":${n}}` });
     }
     expect(browser).toMatchObject({ systems: ['Say it.'], asked: ['What?', 'What?'], basesDestroyed: 0, clonesDestroyed: 2 });
     expect(new Set(browser.languages)).toEqual(new Set(['en']));
@@ -71,19 +71,19 @@ describe('BuiltIn', () => {
     ['notDone', new DOMException('The model crashed', 'UnknownError'), 2],
     ['notDone', new TypeError('what'), 2],
   ])('says why there is no answer: %s, and can be asked again', async (kind, error, bases) => {
-    const { browser, asking, ask } = await visit('available');
+    const { browser, ask } = await visit('available');
     const { answer } = await ask();
     browser.refuse(error);
-    expect([await answer, asking.failure()]).toEqual([null, { kind }]);
+    expect(await answer).toEqual({ failure: { kind } });
     await ask();
     expect([browser.createdFrom.length, browser.basesDestroyed, browser.clonesDestroyed]).toEqual([bases, bases - 1, 1]);
   });
 
   it.each([['notDone', ' '], ['unreadable', '{"look": "Green gl']])('calls an answer without an end or a word %s', async (kind, text) => {
-    const { browser, asking, ask } = await visit('available');
+    const { browser, ask } = await visit('available');
     const { answer } = await ask();
     browser.answer(text);
-    expect([await answer, asking.failure()]).toEqual([null, { kind }]);
+    expect(await answer).toEqual({ failure: { kind } });
   });
 
   it('lets go of the model when it is stopped', async () => {
@@ -91,7 +91,7 @@ describe('BuiltIn', () => {
     const { answer } = await ask();
     asking.stop();
     expect([asking.isRunning(), browser.options[0].signal.aborted]).toEqual([false, true]);
-    expect([await answer, asking.failure(), browser.clonesDestroyed, browser.basesDestroyed]).toEqual([null, null, 1, 0]);
+    expect([await answer, browser.clonesDestroyed, browser.basesDestroyed]).toEqual([null, 1, 0]);
   });
 
   it.each(['never comes', 'comes late', 'fails late'])('makes a new session after a stop, where the first one %s', async how => {
@@ -107,8 +107,8 @@ describe('BuiltIn', () => {
     browser.isSlow = false;
     const { answer } = await ask();
     browser.answer('{"n": 1}');
-    expect(await answer).toBe('{"n":1}');
-    expect([browser.createdFrom.length, asking.failure(), browser.basesDestroyed]).toEqual([2, null, how === 'comes late' ? 1 : 0]);
+    expect(await answer).toEqual({ answer: '{"n":1}' });
+    expect([browser.createdFrom.length, browser.basesDestroyed]).toEqual([2, how === 'comes late' ? 1 : 0]);
     expect(browser.signals[1]!.aborted).toBe(false);
   });
 
@@ -119,7 +119,7 @@ describe('BuiltIn', () => {
     await settled();
     expect(browser.basesDestroyed).toBe(0);
     browser.answer('{"n": 1}');
-    expect(await answer).toBe('{"n":1}');
+    expect(await answer).toEqual({ answer: '{"n":1}' });
     expect(browser.basesDestroyed).toBe(1);
     models.choose(BUILT_IN);
     await settled();
@@ -152,7 +152,7 @@ describe('BuiltIn', () => {
       // Longer than a session is kept that nobody asks.
       await minutes(6);
       browser.answer('{"n": 1}');
-      expect(await answer).toBe('{"n":1}');
+      expect(await answer).toEqual({ answer: '{"n":1}' });
     };
     await answered();
     await minutes(4.9);
@@ -253,7 +253,7 @@ describe('BuiltIn', () => {
     'downloads nothing for a question when the model is %s by then', async (available, kind, step) => {
       const { browser, builtIn, asking } = await visit('available');
       browser.available = available;
-      expect(await asking.ask(() => Promise.resolve(QUESTION))).toBeNull();
-      expect([asking.failure(), builtIn.step(), browser.createdFrom]).toEqual([{ kind }, step, []]);
+      expect(await asking.ask(() => Promise.resolve(QUESTION))).toEqual({ failure: { kind } });
+      expect([builtIn.step(), browser.createdFrom]).toEqual([step, []]);
     });
 });

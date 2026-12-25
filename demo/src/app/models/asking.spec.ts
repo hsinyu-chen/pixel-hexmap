@@ -32,7 +32,7 @@ describe('Asking', () => {
     models = TestBed.inject(SavedModels);
     await models.refresh();
     models.add({ id: 'a', name: 'Mine' });
-    asking = TestBed.runInInjectionContext(() => new Asking());
+    asking = TestBed.inject(Asking);
   });
 
   afterEach(() => {
@@ -42,8 +42,8 @@ describe('Asking', () => {
 
   it('reads the JSON among the words of an answer, without what the model thought', async () => {
     answers({ text: '{"said": "thought"}', thought: true }, { text: 'Here:\n```json\n{"said": ' }, { text: '"yes"}\n```' }, { finishReason: 'stop' });
-    expect(await ask()).toBe('yes');
-    expect([asking.isRunning(), asking.failure()]).toEqual([false, null]);
+    expect(await ask()).toEqual({ answer: 'yes' });
+    expect(asking.isRunning()).toBe(false);
   });
 
   it('sends the prompt, the schema and the signal, and leaves the settings as they are', async () => {
@@ -71,7 +71,7 @@ describe('Asking', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect([asking.seconds(), asking.isThinking()]).toEqual([4, false]);
     steps[1]();
-    expect(await answer).toBe('yes');
+    expect(await answer).toEqual({ answer: 'yes' });
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -85,9 +85,9 @@ describe('Asking', () => {
     void ask();
     await vi.waitFor(() => expect(signal).toBeDefined());
     asking.stop();
-    expect([asking.isRunning(), signal?.aborted, asking.failure()]).toEqual([false, true, null]);
+    expect([asking.isRunning(), signal?.aborted]).toEqual([false, true]);
     answers({ text: '{"said": "again"}' });
-    expect(await ask()).toBe('again');
+    expect(await ask()).toEqual({ answer: 'again' });
   });
 
   it('has no use for an answer that comes after the stop, nor for its failure', async () => {
@@ -106,7 +106,7 @@ describe('Asking', () => {
       const second = ask();
       late(fails);
       expect(await first).toBeNull();
-      expect([asking.isRunning(), asking.failure()]).toEqual([true, null]);
+      expect(asking.isRunning()).toBe(true);
       await new Promise(resolve => setTimeout(resolve));
       asking.stop();
       end(false);
@@ -138,18 +138,18 @@ describe('Asking', () => {
     ['endless', [{ text: 'Hm. '.repeat(13_000), thought: true }, { text: 'Hm. '.repeat(13_000), thought: true }, { text: '{"said": "yes"}' }]],
   ])('calls it %s', async (kind, chunks) => {
     answers(...chunks);
-    expect(await ask()).toBeNull();
-    expect([asking.failure(), asking.isRunning()]).toEqual([{ kind }, false]);
+    expect(await ask()).toEqual({ failure: { kind } });
+    expect(asking.isRunning()).toBe(false);
   });
 
   it('lets a model think for longer than it may answer', async () => {
     answers({ text: 'Hm. '.repeat(13_000), thought: true }, { text: '{"said": "yes"}' });
-    expect(await ask()).toBe('yes');
+    expect(await ask()).toEqual({ answer: 'yes' });
   });
 
   it('takes an answer that is whole although it ran into the longest one', async () => {
     answers({ text: '{"said": "yes"}' }, { finishReason: 'length' });
-    expect(await ask()).toBe('yes');
+    expect(await ask()).toEqual({ answer: 'yes' });
   });
 
   it('closes the connection of an answer without an end', async () => {
@@ -167,35 +167,29 @@ describe('Asking', () => {
       yield { text: '{' };
       throw new TypeError('network error');
     };
-    await ask();
-    expect(asking.failure()).toEqual({ kind: 'broken' });
+    expect(await ask()).toEqual({ failure: { kind: 'broken' } });
     // eslint-disable-next-line require-yield
     stream = async function* () { throw new TypeError('Failed to fetch'); };
-    await ask();
-    expect(asking.failure()).toEqual({ kind: 'noServer' });
+    expect(await ask()).toEqual({ failure: { kind: 'noServer' } });
   });
 
   it('says so when the settings are gone, and looks again which there are', async () => {
     const refresh = vi.spyOn(models, 'refresh').mockResolvedValue();
     connect = () => Promise.resolve(undefined);
-    await ask();
-    expect(asking.failure()).toEqual({ kind: 'gone' });
+    expect(await ask()).toEqual({ failure: { kind: 'gone' } });
     expect(refresh).toHaveBeenCalled();
   });
 
-  it('says so when the part that asks does not load, and forgets that with the next question', async () => {
+  it('says so when the part that asks does not load', async () => {
     connect = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
-    await ask();
-    expect(asking.failure()).toEqual({ kind: 'notLoaded' });
-    void ask();
-    expect(asking.failure()).toBeNull();
+    expect(await ask()).toEqual({ failure: { kind: 'notLoaded' } });
   });
 
   it('asks nothing without a model, and one thing at a time', async () => {
     const sent = vi.fn<Stream>(async function* () { yield { text: '{"said": "yes"}' }; });
     stream = sent;
     const [first, second] = [ask(), ask()];
-    expect([await first, await second]).toEqual(['yes', null]);
+    expect([await first, await second]).toEqual([{ answer: 'yes' }, null]);
     models.choose('gone');
     expect(await ask()).toBeNull();
     expect(sent).toHaveBeenCalledTimes(1);

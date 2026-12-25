@@ -1,4 +1,4 @@
-import { DOCUMENT, InjectionToken, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import type { LLMProvider, LLMProviderConfig } from '@hcs/llm-core';
 import { BuiltIn } from './built-in';
 import { Unanswered, failureOf, type Failure } from './failure';
@@ -29,6 +29,9 @@ export interface Question<T> {
   readonly read: (answer: unknown) => T | null;
 }
 
+/** What came of a question: the answer as it was read, or why there is none. */
+export type Answered<T> = { readonly answer: T } | { readonly failure: Failure };
+
 /** A longer answer repeats itself. */
 const LONGEST_ANSWER = 20_000;
 /** Three times the 8192 tokens, some 33 000 characters, that the settings let a model think at most on a server of one's own: it goes in circles. */
@@ -36,7 +39,8 @@ const LONGEST_THOUGHT = 100_000;
 /** How the providers say that an answer ran into the longest one allowed. */
 const CUT_REASONS: readonly unknown[] = ['length', 'MAX_TOKENS', 'max_output_tokens'];
 
-/** Asks the chosen model one thing at a time, and holds how that goes. Made where `inject` works. */
+/** Asks the chosen model one thing at a time, for the whole page, and holds how that goes. */
+@Injectable({ providedIn: 'root' })
 export class Asking {
   private readonly connect = inject(CONNECT);
   private readonly models = inject(SavedModels);
@@ -49,11 +53,9 @@ export class Asking {
   readonly seconds = signal(0);
   /** The model thinks, and has not begun to answer. */
   readonly isThinking = signal(false);
-  /** Why the last question has no answer; null for one that was stopped. */
-  readonly failure = signal<Failure | null>(null);
 
-  /** The answer to `question`, which is loaded once it is needed; null when there is none, for what {@link failure} says or because it was stopped. */
-  async ask<T>(question: () => Promise<Question<T>>): Promise<T | null> {
+  /** What comes of `question`, which is loaded once it is needed; null when it was stopped, or not asked at all. */
+  async ask<T>(question: () => Promise<Question<T>>): Promise<Answered<T> | null> {
     const id = this.models.toAsk();
     if (this.isRunning() || id === null) return null;
     const run = this.start();
@@ -63,12 +65,12 @@ export class Asking {
       if (!found) throw new Unanswered('gone');
       connection = found;
       const answer = await this.answerTo(asked, connection, run.signal);
-      return run.signal.aborted ? null : answer;
+      return run.signal.aborted ? null : { answer };
     } catch (e) {
       if (run.signal.aborted) return null;
-      this.failure.set(connection ? failureOf(e, connection, this.isSecure) : { kind: (e as Unanswered).kind });
-      if (this.failure()?.kind === 'gone') void this.models.refresh();
-      return null;
+      const failure = connection ? failureOf(e, connection, this.isSecure) : { kind: (e as Unanswered).kind };
+      if (failure.kind === 'gone') void this.models.refresh();
+      return { failure };
     } finally {
       this.end(run);
     }
@@ -83,7 +85,6 @@ export class Asking {
   private start(): AbortController {
     const [run, began] = [new AbortController(), Date.now()];
     this.running.set(run);
-    this.failure.set(null);
     this.isThinking.set(false);
     this.seconds.set(0);
     this.clock = setInterval(() => this.seconds.set(Math.floor((Date.now() - began) / 1000)), 1000);
