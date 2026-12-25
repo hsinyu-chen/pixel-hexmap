@@ -554,16 +554,14 @@ import { HexCanvas, hexScene, pictureKey } from 'pixel-hexmap/draw';
 
 const pictures = new Map<string, HTMLCanvasElement>();
 const painter = new HexCanvas(canvas);
-let latest = '';
 
 async function show(map: HexMap) {
   const scene = hexScene(map);
-  const key = latest = pictureKey(scene);
+  const key = pictureKey(scene);
   const kept = pictures.get(key);
   if (kept) return painter.showKept(scene, kept);
-  await painter.show(scene);
-  // A newer map has ended the painting of this one.
-  if (latest !== key) return;
+  // Only a part of it is painted when a newer map comes.
+  if (!await painter.show(scene)) return;
   const picture = document.createElement('canvas');
   [picture.width, picture.height] = [canvas.width, canvas.height];
   picture.getContext('2d')?.drawImage(canvas, 0, 0);
@@ -575,7 +573,7 @@ async function show(map: HexMap) {
 
 ## 放進別的引擎
 
-`HexCanvas` 也能畫在不在頁面上的 canvas,引擎再把那張 canvas 當成貼圖。用 PixiJS 8 是這樣,`map` 是你自己的地圖:
+canvas 不在頁面上,`HexCanvas` 也能畫,引擎再把那張 canvas 當成貼圖。用 PixiJS 8 是這樣,`map` 是你自己的地圖:
 
 <!-- examples/engines/pixi.ts#map -->
 ```ts

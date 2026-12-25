@@ -20,7 +20,10 @@ export function fakeCanvas(): CanvasPut[] {
   /** By canvas: what was put on it since it was empty. */
   const shown = new WeakMap<HTMLCanvasElement, CanvasPut[]>();
   for (const side of ['width', 'height'] as const) {
-    const set = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, side)!.set!;
+    const setterOf = () => Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, side)!.set!;
+    // The setter of an earlier call that nobody took away would end up calling itself.
+    if (vi.isMockFunction(setterOf())) vi.mocked(setterOf()).mockRestore();
+    const set = setterOf();
     vi.spyOn(HTMLCanvasElement.prototype, side, 'set').mockImplementation(function (this: HTMLCanvasElement, value: number) {
       shown.delete(this);
       set.call(this, value);

@@ -45,6 +45,15 @@ describe('fakeCanvas', () => {
     expect(reds(puts[puts.length - 1])).toEqual([0, 0]);
   });
 
+  it('takes the size of a canvas when it is called again with the one before still there', () => {
+    const again = fakeCanvas();
+    filled(3, 5);
+    expect(again.map(({ width }) => width)).toEqual([3]);
+    vi.resetAllMocks();
+    fakeCanvas();
+    expect(filled(4, 5).canvas.width).toBe(4);
+  });
+
   it('says that it draws no canvas in another size', () => {
     expect(() => filled(2, 1).context.drawImage(filled(2, 5).canvas, 0, 0, 4, 2)).toThrow('own size');
   });

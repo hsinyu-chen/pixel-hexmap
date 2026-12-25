@@ -6,6 +6,7 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 
 - `pictureKey` gives a text that is the same for scenes with the same picture and another for any other picture, to keep pictures by.
 - `showKept` of `HexCanvas` puts a picture that was painted before on the canvas and goes on from there, so that a map is there at once.
+- `show` of `HexCanvas` resolves to whether all of the map is on the canvas: false once a newer one or `stop` ended it.
 - `fakeCanvas` takes another canvas by `drawImage`, in its own size.
 - A setting of a recipe that is there but `undefined` counts as left out; with `density`, `size` or `tone` the look was drawn wrong or not at all.
 

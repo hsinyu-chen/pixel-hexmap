@@ -80,8 +80,8 @@ export class HexMapView {
       this.failure.set(false);
       return;
     }
-    painter.show(scene).then(() => {
-      picture.isWhole = true;
+    painter.show(scene).then(isWhole => {
+      picture.isWhole = isWhole;
       this.failure.set(false);
     }, (e: unknown) => {
       console.error('The map could not be painted.', e);

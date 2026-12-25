@@ -53,16 +53,17 @@ export class HexCanvas {
   constructor(private readonly canvas: HTMLCanvasElement, private readonly onWater: (box: PixelBox | null) => void = () => undefined) {}
 
   /**
-   * Paints `scene`, and stops what is painted of the one before. Resolves once it is painted or stopped; rejects when it
-   * could not be painted, and the next one is then painted all of it.
+   * Paints `scene`, and stops what is painted of the one before. Resolves to whether all of it is on the canvas: not once it
+   * is stopped. Rejects when it could not be painted, and the next one is then painted all of it.
    */
-  async show(scene: TileScene): Promise<void> {
+  async show(scene: TileScene): Promise<boolean> {
     this.painting.abort();
-    this.painting = new AbortController();
+    const { signal } = this.painting = new AbortController();
     try {
       // Whoever changes the map faster than it is painted sees it change all the same.
       this.showWaiting();
-      await this.paint(scene, this.painting.signal);
+      await this.paint(scene, signal);
+      return !signal.aborted;
     } catch (e) {
       this.shown = null;
       throw e;

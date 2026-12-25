@@ -123,6 +123,19 @@ describe('the examples', () => {
     expect(firstDifference(joinedPicture(canvas, puts.slice(before)), paintMap(hexScene(VILLAGE)))).toBeNull();
   });
 
+  it('kept: keeps the whole of a map that is shown again before it is painted', async () => {
+    const { pictures, show } = await import('../examples/kept.ts');
+    const twice = { ...ISLAND, set: 'xianxia' as const };
+    pictures.clear();
+    const first = show(twice);
+    const second = show(twice);
+    await first;
+    expect(pictures.size).toBe(0);
+    await second;
+    const [kept] = pictures.values();
+    expect(firstDifference(shownOn(kept), paintMap(hexScene(twice)))).toBeNull();
+  });
+
   it('moving water: lays the frames over the map once they are painted, and paints anew what a click changes', async () => {
     const { canvas, cells, frame, painter, waves } = await import('../examples/moving-water.ts');
     const areLaid = () => expect([frame.children.length, ...waves.map(({ width }) => width > 0)]).toEqual([1 + WATER_CANVASES, ...waves.map(() => true)]);

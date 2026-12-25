@@ -554,16 +554,14 @@ import { HexCanvas, hexScene, pictureKey } from 'pixel-hexmap/draw';
 
 const pictures = new Map<string, HTMLCanvasElement>();
 const painter = new HexCanvas(canvas);
-let latest = '';
 
 async function show(map: HexMap) {
   const scene = hexScene(map);
-  const key = latest = pictureKey(scene);
+  const key = pictureKey(scene);
   const kept = pictures.get(key);
   if (kept) return painter.showKept(scene, kept);
-  await painter.show(scene);
-  // A newer map has ended the painting of this one.
-  if (latest !== key) return;
+  // Only a part of it is painted when a newer map comes.
+  if (!await painter.show(scene)) return;
   const picture = document.createElement('canvas');
   [picture.width, picture.height] = [canvas.width, canvas.height];
   picture.getContext('2d')?.drawImage(canvas, 0, 0);
@@ -622,7 +620,7 @@ await show(map);
 
 [`examples/engines/phaser.ts`](examples/engines/phaser.ts) does the same with Phaser 3 and 4. In every engine:
 
-- Tell the engine after each `show` that the canvas is another.
+- Tell the engine after each `show` that what is on the canvas has changed.
 - Before the picture changes, `HexCanvas` empties the canvases of the water and tells `onWater` null: take them off the map. Once the picture is done it tells `onWater` where water moves now, and you call `moveWater` again.
 - Scale by whole numbers and turn smoothing off, or the pixels blur.
 

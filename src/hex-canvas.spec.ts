@@ -153,7 +153,7 @@ describe('HexCanvas', () => {
     // Too slow a clock for a tenth of a second to go by.
     tickingClock(0.5);
     const seen: number[] = [];
-    let last = Promise.resolve();
+    let last: Promise<unknown> = Promise.resolve();
     for (const lake of ['www', 'ww', 'w', '']) {
       last = show(lakeIn('snow', lake));
       const { asked } = turns;
@@ -237,6 +237,16 @@ describe('HexCanvas', () => {
     await stopped;
     await show(lakeIn('snow', 'ww'));
     expect(firstDifference(shown(puts), expected(lakeIn('snow', 'ww')))).toBeNull();
+  });
+
+  it('says whether all of a map is painted: not of one that a newer one ended, the same map shown again included', async () => {
+    const first = show(lakeIn());
+    const second = show(lakeIn());
+    expect([await first, await second]).toEqual([false, true]);
+    expect(await show(lakeIn())).toBe(true);
+    const stopped = show(lakeIn('snow'));
+    hex.stop();
+    expect(await stopped).toBe(false);
   });
 
   it('stops at the next piece once it is told to', async () => {

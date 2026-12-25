@@ -10,9 +10,9 @@ const ENGINES = [['pixi.js@8.24.0', 'engines/pixi.ts'], ['phaser@3.90.0', 'engin
 const project = mkdtempSync(join(tmpdir(), 'pixel-hexmap-'));
 const run = (command: string, cwd = project) => execSync(command, { cwd, stdio: ['ignore', 'inherit', 'inherit'] });
 
-/** Checks the types of `files` of the project. */
-function checkTypes(files: readonly string[]): void {
-  writeFileSync(join(project, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, skipLibCheck: true, allowImportingTsExtensions: true, target: 'ES2022', module: 'NodeNext', types: [] }, files }));
+/** Checks the types of `files` of the project, and unless `skipLibCheck` those of the packages they use. */
+function checkTypes(files: readonly string[], skipLibCheck = false): void {
+  writeFileSync(join(project, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, skipLibCheck, allowImportingTsExtensions: true, target: 'ES2022', module: 'NodeNext', types: [] }, files }));
   run(`node "${join(process.cwd(), 'node_modules/typescript/bin/tsc')}"`);
 }
 
@@ -39,7 +39,7 @@ try {
   for (const [engine, file] of ENGINES) {
     run(`npm install --no-audit --no-fund --ignore-scripts ${engine}`);
     copyFileSync(join('examples', file), join(project, file));
-    checkTypes([file]);
+    checkTypes([file], true);
   }
   console.log('Installed, drawn and type-checked in an empty project.');
 } finally {
