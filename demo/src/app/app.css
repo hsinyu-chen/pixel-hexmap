@@ -183,6 +183,29 @@ aside {
   padding: 0;
 }
 
+dialog {
+  width: 32rem;
+  max-width: calc(100% - 1.5rem);
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+dialog::backdrop {
+  background: #0f171fb3;
+}
+
+dialog form {
+  display: grid;
+  gap: 0.6rem;
+}
+
+dialog button {
+  justify-self: end;
+}
+
 @media (max-width: 56rem) {
   :host {
     grid-template: auto auto 1fr / minmax(0, 1fr);

@@ -7,7 +7,7 @@ import { App } from './app';
 import { MOST_ADDED } from './blocks';
 import { MapState } from './map-state';
 import { FRESH_SEED } from './random-map';
-import { packed } from './share';
+import { packed, unpacked } from './share';
 
 describe('App', () => {
   let puts: CanvasPut[];
@@ -382,11 +382,49 @@ describe('App', () => {
     expect(document.activeElement!.textContent.trim()).toBe('English');
   });
 
-  it('makes a link to the page as it was opened, its file named', async () => {
-    history.replaceState(null, '', '/some/index.html?a=1');
-    await click('.top .main');
-    await vi.waitFor(() => expect(location.href).toContain('/some/index.html?a=1#map='));
-    history.replaceState(null, '', '/');
+  describe('where the link is copied', () => {
+    const LINK = /^(.*)#map=(.+)$/;
+    afterEach(() => history.replaceState(null, '', '/'));
+
+    it.each(['', '#map=xyz'])('gives the page as it was opened, its file named, and leaves the address alone: with "%s" in it', async hash => {
+      const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      history.replaceState(null, '', `/some/index.html?a=1${hash}`);
+      const address = location.href;
+      await click('.top .main');
+      await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+      const [, page, map] = LINK.exec(write.mock.calls[0][0])!;
+      expect(page).toBe(address.split('#')[0]);
+      expect(await unpacked(map)).toEqual(state.shared());
+      expect(location.href).toBe(address);
+    });
+
+    it('gives the map as it was changed since the page was opened by a link', async () => {
+      await click('.bar button', 'Island');
+      const opened = await packed(state.shared());
+      await visitLink(opened!);
+      await vi.waitFor(() => expect(state.isRandom()).toBe(false));
+      state.take(placeOf('void'));
+      state.paint([0, 1, 2], true);
+      const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      await click('.top .main');
+      await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+      expect((await unpacked(LINK.exec(write.mock.calls[0][0])![2]))!.cells).toEqual(state.cells());
+      expect(location.hash).toBe(`#map=${opened}`);
+    });
+
+    it('shows the link to select where it cannot be copied', async () => {
+      vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+      const address = location.href;
+      await click('.top .main');
+      const box = host.querySelector('dialog')!;
+      await vi.waitFor(() => expect(box.open).toBe(true));
+      const field = box.querySelector('input')!;
+      expect(await unpacked(LINK.exec(field.value)![2])).toEqual(state.shared());
+      expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
+      expect(location.href).toBe(address);
+      const { violations } = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
+      expect(violations.map(({ id }) => id)).toEqual([]);
+    });
   });
 
   it('opens the map of a link, and says so when it cannot', async () => {

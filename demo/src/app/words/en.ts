@@ -113,7 +113,8 @@ export const EN = {
 
   pictureFailed: 'This browser could not make the picture.',
   linkCopied: 'The link to this map is copied.',
-  linkInBar: 'The link to this map is in the address bar.',
+  linkNotCopied: 'This browser did not copy the link. Copy it from here:',
+  close: 'Close',
   linkTooLong: 'There are too many blocks for a link.',
   linkBroken: 'The map of this link could not be read; it may be cut off.',
   mapTooRich: (most: number) => `This map needs more blocks, and you can add no more than ${most}. Remove some first.`,

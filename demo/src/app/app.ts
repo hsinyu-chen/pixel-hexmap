@@ -32,6 +32,8 @@ export class App {
   protected readonly words = this.language.words;
   private readonly document = inject(DOCUMENT);
   private readonly stage = viewChild.required(MapStage);
+  private readonly linkBox = viewChild.required<ElementRef<HTMLDialogElement>>('linkBox');
+  private readonly linkField = viewChild.required<ElementRef<HTMLInputElement>>('linkField');
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
 
   protected readonly startMaps = Object.keys(START_MAPS) as StartMapId[];
@@ -90,16 +92,17 @@ export class App {
   }
 
   protected async share(): Promise<void> {
-    const { defaultView, location } = this.document;
     const map = await packed(this.state.shared());
     if (map === null) return this.tell(this.words().linkTooLong);
-    // A bare `#` would go by the base of the page, which leaves out the name of its file.
-    defaultView?.history.replaceState(null, '', `${location.pathname}${location.search}#${LINK_KEY}${map}`);
+    const link = `${this.document.location.href.split('#')[0]}#${LINK_KEY}${map}`;
     try {
-      await defaultView?.navigator.clipboard.writeText(location.href);
+      await this.document.defaultView!.navigator.clipboard.writeText(link);
       this.tell(this.words().linkCopied);
     } catch {
-      this.tell(this.words().linkInBar);
+      const field = this.linkField().nativeElement;
+      field.value = link;
+      this.linkBox().nativeElement.showModal();
+      field.select();
     }
   }
 

@@ -54,4 +54,12 @@
   </div>
 </aside>
 
+<dialog #linkBox aria-labelledby="link-title">
+  <form method="dialog">
+    <label id="link-title" for="link">{{ words().linkNotCopied }}</label>
+    <input #linkField id="link" type="text" readonly>
+    <button>{{ words().close }}</button>
+  </form>
+</dialog>
+
 <p class="told" role="status">{{ told() }}</p>
