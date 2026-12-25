@@ -217,6 +217,21 @@ describe('HexCanvas', () => {
     expect(firstDifference(shown(puts.slice(first)), expected(lakeIn('grass', 'ww')))).toBeNull();
   });
 
+  it('paints all of the next map when a canvas would not take what was waiting', async () => {
+    await show(lakeIn());
+    const contextOf = vi.mocked(HTMLCanvasElement.prototype.getContext);
+    // Too slow a clock for a tenth of a second to go by, so that pieces wait.
+    tickingClock(0.5);
+    const stopped = show(lakeIn('snow'));
+    const { asked } = turns;
+    await until(() => turns.asked > asked + 12);
+    contextOf.mockImplementationOnce(() => { throw new Error('lost'); });
+    await expect(show(lakeIn('snow', 'www'))).rejects.toThrow('lost');
+    await stopped;
+    await show(lakeIn('snow', 'ww'));
+    expect(firstDifference(shown(puts), expected(lakeIn('snow', 'ww')))).toBeNull();
+  });
+
   it('stops at the next piece once it is told to', async () => {
     tickingClock(30);
     const painting = show(lakeIn());

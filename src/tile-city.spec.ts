@@ -329,7 +329,7 @@ describe('City.takeOver', () => {
     expectSameHouses(() => land(rows), () => land(changed(rows, at, to)));
   });
 
-  it('finds the ground under something high that stands elsewhere once the land beside it is another', () => {
+  it('finds the ground under something high that is gone once the land beside it is another', () => {
     const mast: TileRecipe = { height: 5, liquid: false, ground: paved('#777066'), size: 'large', props: [{ name: 'mast', amount: 1, grows: false, width: 12, height: 66, shapes: [{ kind: 'rect', x: 0, y: 0, w: 12, h: 66, color: '#555555', glow: false }] }] };
     const rows = ['mmccc', 'mmmmm', 'ccmmm', 'mmmcc', 'mcmmm'];
     const land = (lines: readonly string[]) => new Land(hexScene(letterMap(lines, { c: { ...CITY_LOOKS.curved, buildings: { ...CITY_LOOKS.curved.buildings, width: 4 } }, m: mast })));
