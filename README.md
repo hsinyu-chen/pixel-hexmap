@@ -393,9 +393,9 @@ const foodAt = (cell: number) => {
 
 In the `looks` of the map the biomes come first, in their order: a cell with a number below `biomes.length` is that biome, which finds it in the tables of your game as well. After them come `sea`, `lake`, `river`, `road`, `town`, `structure` and `farmland`, in this order. The cell that `towns` names is the `structure`; the houses and fields of the town lie around it.
 
-## Fog
+## Fog of war
 
-A cell with `UNSEEN` in place of its look is fog, and the picture gives nothing away of it. `shades` darkens what was seen some time ago. `keepClear` keeps the middle of cells free, for a marker you draw there. Here `map` is a map of your own, whose `cells` are an ordinary array, and `daysSince` says of each cell that was seen how long ago that is.
+A cell with `UNSEEN` in place of its look is fog, and the picture gives nothing away of it. `shades` darkens what was seen some time ago. `keepClear` keeps the middle of cells free, for a marker of your own that stays where it is, such as the name of a place. Draw a marker that moves on top of the picture instead, or the houses step aside wherever it goes. Here `map` is a map of your own, whose `cells` are an ordinary array, and `daysSince` says of each cell that was seen how long ago that is.
 
 <!-- examples/fog.ts#fog -->
 ```ts
@@ -408,7 +408,6 @@ const scene = hexScene({
   ...map,
   cells: map.cells.map((look, cell) => (daysSince.has(cell) ? look : UNSEEN)),
   shades: map.cells.map((_, cell) => shadeOf(daysSince.get(cell) ?? 0)),
-  keepClear: [here],
 });
 ```
 

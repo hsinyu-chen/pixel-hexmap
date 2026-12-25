@@ -98,7 +98,7 @@ export class MapState {
 
   readonly map = computed<HexMap>(() => {
     const base = { ...this.size(), ...this.style(), looks: this.blocks().map(({ look }) => look), gridLines: this.gridLines() };
-    return this.fog() ? { ...base, ...this.seen(), keepClear: [this.here()] } : { ...base, cells: this.cells() };
+    return this.fog() ? { ...base, ...this.seen() } : { ...base, cells: this.cells() };
   });
 
   /** Which cells are seen, and how long ago. */
