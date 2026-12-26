@@ -7,10 +7,9 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 - `HexView`, for maps of any size: it shows the part of a map that is in sight in whatever scrolls on the page, paints it in workers and ahead of where somebody scrolls to, and draws the map another way from far away. A map of 300 × 300 cells is there in less than a second. [More](README.md#large-maps).
 - `pixel-hexmap/worker`, a new entry: what a worker of `HexView` runs, for bundlers that do not find it by themselves.
 - `pixel-hexmap/gestures`, a new entry that draws nothing: `MapGestures` tells how the wheel, a mouse, a pen and fingers drag a map, zoom it and make strokes on it, and leaves it to the page what to do about that.
-- Mountains fade into the ground at their foot, as hills do, with no dark line under them.
+- Mountains fade into the ground at their foot, as hills do, with no dark line under them, and so does every `peak` of a look of your own.
 - Maps are painted in about two thirds of the time, and with those of 300 × 300 cells and more what is known of walls and mountains takes far less memory.
 - `mapFromAnswer` also gives `things`: what the model put on the map, each with its name, its terrain and the cells it shows on.
-- `pixel-hexmap/testing` has `firePointer` and `fireWheel` for tests of a page with gestures.
 
 ## 1.0.0
 

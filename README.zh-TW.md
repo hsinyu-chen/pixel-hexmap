@@ -959,12 +959,12 @@ view.moveWater(true);
 await view.show(map);
 ```
 
-- 拉遠之後換一種畫法,有一格 24、12、6、4、2 像素五級:樹、房子和山變少、變大,河、路和城牆變寬,每座城鎮上面多一張小圖。看得出街區的大城不放小圖。每樣東西的位置都不變。
+- 拉遠之後換一種畫法,有一格 24、12、6、4、2 像素五級:樹、房子和山變少、變大,河、路和城牆變寬。從 6 像素起,地區地圖上的每座城鎮與城市上面多一張小圖;看得出街區的大城,還有你自己寫的圖樣,都不放。每樣東西的位置都不變。
 - `show` 收的是地圖本身,不是 scene,而且只畫和上一張不同的地方。看得到的部分都畫好時,結果是 true。
 - `setFilters` 和 `setHdrLights` 的作用和 `HexCanvas` 的一樣,但不用給 canvas。水也不用,`moveWater` 讓它在一格 12 像素以上時流動。
 - 一格在元素裡的位置用 `cellAt` 和 `centerOf` 算,換算成 `mapSpan` 的比例。你放進這個元素的東西會疊在地圖上面。
 - `new HexView(sheet, { workers, mostPixels })`:不寫的話用 3 個 Worker,畫好的部分最多留 1,600 萬像素,每個 4 位元組。留少一點比較省記憶體,但捲回來時要重畫的比較多。
-- Vite 和 webpack 會自己找到 Worker 的程式。Angular 不會處理套件裡的 Worker:在你自己的 worker 檔裡 import `pixel-hexmap/worker`,再傳入 `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`。Worker 開不起來時,由網頁自己一點一點畫。
+- Vite 8 和 webpack 會自己找到 Worker 的程式。Vite 7 的開發伺服器要在設定裡加上 `optimizeDeps: { exclude: ['pixel-hexmap'] }`。Angular 不會處理套件裡的 Worker:在你自己的 worker 檔裡 import `pixel-hexmap/worker`,再傳入 `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`。Worker 開不起來時,由網頁自己一點一點畫。
 - `dispose()` 會停掉 Worker,並把地圖從網頁上拿掉。
 
 `HexCanvas` 和 `paintMap` 畫的是一整張圖,一格寬 24 像素。地圖太大時格子會縮小,最小 2 像素,讓一張圖不超過 400 萬像素、單邊不超過 16,384 像素,這是各家瀏覽器都畫得出來的大小;`pixelsPerCell` 會告訴你一格是幾像素。小於 24 時水不會動。大約從一百萬格、或單邊八千格起,就算每格 2 像素也會超過上限。

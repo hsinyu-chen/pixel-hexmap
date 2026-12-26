@@ -58,9 +58,10 @@ async function through(bytes: Uint8Array<ArrayBuffer>, change: CompressionStream
   return whole;
 }
 
-function ofRandom({ cols: _cols, rows: _rows, cells, ...map }: SharedMap, random: RandomSettings): object {
+function ofRandom(map: SharedMap, random: RandomSettings): object {
   const before = cellsOf(random);
-  return { v: RANDOM_VERSION, ...map, random, painted: cells.flatMap((place, cell) => (place === before[cell] ? [] : [cell, place])) };
+  // JSON leaves out what is undefined.
+  return { v: RANDOM_VERSION, ...map, cols: undefined, rows: undefined, cells: undefined, random, painted: map.cells.flatMap((place, cell) => (place === before[cell] ? [] : [cell, place])) };
 }
 
 /** The places of the blocks in a random map: it names nothing but kinds, which have the same place in every list. */

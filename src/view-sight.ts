@@ -8,18 +8,23 @@ export interface Sight {
   readonly width: number;
 }
 
+/** What is around an element on the page, past the edge of a shadow tree too. */
+function holderOf({ assignedSlot, parentElement, parentNode }: Element): Element | null {
+  return assignedSlot ?? parentElement ?? (parentNode as Partial<ShadowRoot> | null)?.host ?? null;
+}
+
 /** Tells what of `element` is in sight, and when that can have changed: something around it scrolled or took another size. */
 export class SightWatcher {
   private readonly over = new AbortController();
   private readonly resizes: ResizeObserver;
   private readonly watched = new Set<Element>();
+  private readonly roots = new Set<Node>();
 
-  constructor(private readonly element: HTMLElement, onChange: () => void) {
+  constructor(private readonly element: HTMLElement, private readonly onChange: () => void) {
     this.resizes = new ResizeObserver(onChange);
     const { signal } = this.over;
     const document = element.ownerDocument;
-    // Only from here down does the scrolling of any element pass by.
-    document.addEventListener('scroll', onChange, { capture: true, passive: true, signal });
+    this.follow(document);
     // Also comes when the page is on another screen or zoomed.
     document.defaultView?.addEventListener('resize', onChange, { signal });
   }
@@ -31,7 +36,7 @@ export class SightWatcher {
     let part: Box = { left: Math.max(left, 0), top: Math.max(top, 0), right: Math.min(right, page.clientWidth), bottom: Math.min(bottom, page.clientHeight) };
     const isScroller = (around: Element) => /auto|scroll|hidden|clip/.test(window?.getComputedStyle(around).overflow ?? '');
     this.watch(element);
-    for (let around = element.parentElement; around; around = around.parentElement) {
+    for (let around = holderOf(element); around; around = holderOf(around)) {
       this.watch(around);
       // The page itself scrolls under the window, and gives the `overflow` of its body to that where it has none of its own.
       if (around === page || !isScroller(around) || (around === element.ownerDocument.body && !isScroller(page))) continue;
@@ -59,5 +64,13 @@ export class SightWatcher {
     if (this.watched.has(element)) return;
     this.watched.add(element);
     this.resizes.observe(element);
+    this.follow(element.getRootNode());
+  }
+
+  /** Hears of all that scrolls in `root`: the scrolling of an element passes by only on the way down, and not outside the shadow tree it is in. */
+  private follow(root: Node): void {
+    if (this.roots.has(root)) return;
+    this.roots.add(root);
+    root.addEventListener('scroll', this.onChange, { capture: true, passive: true, signal: this.over.signal });
   }
 }

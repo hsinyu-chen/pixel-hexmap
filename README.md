@@ -959,12 +959,12 @@ view.moveWater(true);
 await view.show(map);
 ```
 
-- From far away a map is drawn another way, at 24, 12, 6, 4 and 2 pixels a cell: trees, houses and mountains are fewer and larger, rivers, roads and walls wider, and each town has a small picture over it. A city that is seen by itself has none. Nothing changes its place.
+- From far away a map is drawn another way, at 24, 12, 6, 4 and 2 pixels a cell: trees, houses and mountains are fewer and larger, rivers, roads and walls wider. From 6 on each town and city of a map of a region has a small picture over it, but for a city that is seen by itself and for looks of your own. Nothing changes its place.
 - `show` takes the map itself, not a scene, and paints only what differs from the one before. It resolves to true once all in sight is there.
 - `setFilters` and `setHdrLights` do what those of `HexCanvas` do, and need no canvas for it. Nor does the water, which `moveWater` sets going from 12 pixels a cell on.
 - `cellAt` and `centerOf` tell where a cell is in the element, as shares of what `mapSpan` gives. What you put into the element lies over the map.
 - `new HexView(sheet, { workers, mostPixels })`: 3 workers without a word, and 16 million pixels that are kept of what was painted, at 4 bytes each. Fewer take less memory, and more is painted again when somebody comes back.
-- Vite and webpack find the worker by themselves. Angular does not for a package: import `pixel-hexmap/worker` in a worker file of your own, and give `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`. Where no worker starts, the page paints by itself, a little at a time.
+- Vite 8 and webpack find the worker by themselves. The development server of Vite 7 does with `optimizeDeps: { exclude: ['pixel-hexmap'] }` in its configuration. Angular does not for a package: import `pixel-hexmap/worker` in a worker file of your own, and give `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`. Where no worker starts, the page paints by itself, a little at a time.
 - `dispose()` stops the workers and takes the map off the page.
 
 What `HexCanvas` and `paintMap` draw is one picture. In it a cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2 pixels, so that a picture has at most 4 million pixels and no side over 16,384, which every browser can draw; `pixelsPerCell` says how many a cell has. Below 24 the water stands still. From about a million cells, or 8,000 along one side, even 2 pixels are more than these limits.

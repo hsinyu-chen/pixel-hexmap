@@ -81,6 +81,20 @@ describe('the examples', () => {
     expect(paintMap(scene).width).toBe(16.5 * 24);
   });
 
+  it('large-map: paints what is in sight of a map of 300 × 300 cells', PATIENCE, async () => {
+    vi.stubGlobal('Worker', class { constructor() { throw new Error('There are none here.'); } });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 240, bottom: 160, width: 240, height: 160 } as DOMRect);
+    // Nothing is laid out here, and what scrolls would have nothing in sight.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(240);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(160);
+    await import('../examples/large-map.ts');
+    vi.unstubAllGlobals();
+    const sheet = document.querySelector<HTMLElement>('body > div > div')!;
+    expect(sheet.style.width).toBe(`${300.5 * 24}px`);
+    expect(puts.length).toBeGreaterThan(0);
+    expect(sheet.childElementCount).toBe(0);
+  });
+
   it('random: makes a map, and one with biomes of its own', async () => {
     const { biomes, foodAt, island, map, rivers, roads, scene, towns } = await import('../examples/random.ts');
     expect(paintMap(scene).width).toBe(40.5 * 24);

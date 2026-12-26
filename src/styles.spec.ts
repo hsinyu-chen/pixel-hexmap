@@ -51,7 +51,7 @@ describe('the styles', () => {
   });
 
   it.each(Object.entries({
-    grass: '88431d21', farmland: '2cbee040', forest: '8772784c', hills: '2f5cbfad', mountain: '55f5aee9', track: '521e5526', town: '255b7ee8',
+    grass: '88431d21', farmland: '2cbee040', forest: '8772784c', hills: '2f5cbfad', mountain: 'a116f2b6', track: '521e5526', town: '255b7ee8',
     sea: 'c7ea9893', lake: '295bc318', river: '52ef4b87', beach: 'c7112017', desert: '50fbbceb', snow: 'bcc22ea0', swamp: '2669350e',
   } satisfies Partial<Record<TerrainKind, string>>))('draw %s of a map without a style as they always have', (id, hash) => {
     const rows = Array.from({ length: 7 }, (_, r) => Array.from({ length: 7 }, (_, c) => (r % 6 === 0 || c % 6 === 0 ? 'b' : 'a')).join(''));

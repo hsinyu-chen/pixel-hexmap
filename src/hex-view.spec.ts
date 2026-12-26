@@ -233,6 +233,21 @@ describe('HexView', () => {
     await eventually(() => bench.expectShown(bare));
   });
 
+  it('hears of what scrolls in a shadow tree, and of what does around that', async () => {
+    const [outer, host] = [document.createElement('div'), document.createElement('div')];
+    bench.open();
+    outer.append(host);
+    document.body.append(outer);
+    host.attachShadow({ mode: 'open' }).append(bench.page.scroller);
+    await bench.view.show(MAP);
+    bench.page.scrollTo(530, 330);
+    await eventually(() => bench.expectShown(MAP));
+    outer.style.overflow = 'hidden';
+    const asked = vi.spyOn(outer, 'getBoundingClientRect');
+    outer.dispatchEvent(new Event('scroll'));
+    await eventually(() => expect(asked).toHaveBeenCalled());
+  });
+
   it('takes everything off the page and does nothing more once it is disposed of', async () => {
     bench.open();
     await bench.view.show(MAP);
@@ -256,5 +271,7 @@ describe('HexView', () => {
     await bench.view.show(MAP);
     expect([...bench.page.box.children].map(({ tagName }) => tagName.toLowerCase())).toEqual(['div', 'svg']);
     expect(bench.page.box.style.position).toBe('relative');
+    const { zIndex, pointerEvents } = (bench.page.box.firstElementChild as HTMLElement).style;
+    expect([zIndex, pointerEvents, bench.page.box.style.isolation]).toEqual(['-1', 'none', 'isolate']);
   });
 });

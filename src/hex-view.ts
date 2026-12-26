@@ -76,7 +76,9 @@ export class HexView {
   constructor(private readonly box: HTMLElement, { mostPixels = MOST_PIXELS, ...options }: HexViewOptions = {}) {
     this.mostPixels = mostPixels;
     this.frame = box.ownerDocument.createElement('div');
-    this.frame.style.cssText = 'position: absolute; inset: 0; overflow: clip; pointer-events: none';
+    this.frame.style.cssText = 'position: absolute; inset: 0; overflow: clip; pointer-events: none; z-index: -1';
+    // Else that would be under what the box itself lies on.
+    box.style.isolation = 'isolate';
     box.prepend(this.frame);
     this.stage = new ViewStage(this.frame, spot => this.shownOf(spot));
     this.lessMotion = box.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
