@@ -1,6 +1,7 @@
-import { grouped, piece, standing, type Places } from './place-parts.js';
+import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
 import { LAMPLIGHT, WASTELAND_TILES } from './wasteland-tiles.js';
+import { TIN_SHACK, WASTELAND_TOWNS } from './wasteland-towns.js';
 
 /** Windows, lighter at the top than at the bottom, and what burns, from the outside of a flame to its middle. */
 const PANES = { y: LAMPLIGHT, n: '#f0902e' };
@@ -42,12 +43,11 @@ const PAINTED_TANK = pixelPicture({ o: '#2b1a14', l: '#cf7c4c', m: '#a85a38', d:
   'olo...............olo',
   'olo...............olo',
 ]);
-const TIN_SHACK = standing(WASTELAND_TILES.town, 'tin shack');
 
 /** What was put together from scrap. */
 export const WASTELAND_PLACES = {
+  ...WASTELAND_TOWNS,
   town: grouped([PAINTED_TANK, 6, 0], [TIN_SHACK, 0, 20], [TIN_SHACK, 17, 20], [standing(WASTELAND_TILES.town, 'scrap fence'), 6, 25]),
-  village: grouped([piece('burning_drum'), 23, 1], [TIN_SHACK, 7, 0], [TIN_SHACK, 0, 10], [TIN_SHACK, 16, 12]),
   house: pixelPicture({ o: '#2b1a14', p: '#d0d2ca', w: '#b4bebc', v: '#8a9698', u: '#646f72', b: '#8a6a48', c: '#6a4c32', d: '#74402a', m: '#a85a38', l: '#cf7c4c', h: '#f0a878', y: '#ffcb6a', n: '#f0902e', t: '#4c4844', s: '#6f6a64', Y: '#ffcb6a' }, [
     '....oooo...................',
     '...opwvuo..................',
@@ -132,7 +132,6 @@ export const WASTELAND_PLACES = {
     'otttooooooooooooooooooooottto.',
     '.ooo.....................ooo..',
   ], { y: LAMPLIGHT }),
-  castle: standing(WASTELAND_TILES.structure, 'bunker'),
   palace: pixelPicture({ o: '#2b1a14', r: '#c8402f', q: '#8a2a22', d: '#74664e', l: '#c4b494', m: '#9c8c70', w: '#b4bebc', v: '#8a9698', k: '#2a2422', y: '#ffcb6a', n: '#f0902e', h: '#e4d8bc', b: '#8a6a48', c: '#6a4c32', u: '#646f72', p: '#d0d2ca', C: '#bba888', f: '#ff8a2c', Y: '#fff0b0', s: '#ffd24a', g: '#cf7c4c', t: '#a85a38', x: '#f0a878', a: '#efe2c4', e: '#74402a' }, [
     '................orrrr...........',
     '................orrrqq..........',

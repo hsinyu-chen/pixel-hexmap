@@ -1,9 +1,8 @@
 import { grouped, standing, type Places } from './place-parts.js';
-import { pixelPicture } from './tile-parts.js';
 import { LAMPLIGHT, STEAMPUNK_TILES } from './steampunk-tiles.js';
+import { BRICK_HOUSE, PANES, STEAMPUNK_TOWNS } from './steampunk-towns.js';
+import { pixelPicture } from './tile-parts.js';
 
-/** Windows, lighter at the top than at the bottom. */
-const PANES = { y: LAMPLIGHT, n: '#f0a83c' };
 const GREAT_CLOCK = pixelPicture({ o: '#24191a', t: '#aaa39c', l: '#6a6472', w: '#b5664a', v: '#94503c', k: '#33211c', b: '#d8a24c', f: '#fff6d8', h: '#8e8894', m: '#524d5a', d: '#f0a83c' }, [
   '..........b..........',
   '.........ooo.........',
@@ -42,13 +41,12 @@ const GREAT_CLOCK = pixelPicture({ o: '#24191a', t: '#aaa39c', l: '#6a6472', w: 
   'olllllllllllllllllllo',
   'ooooooooooooooooooooo',
 ], { f: LAMPLIGHT });
-const BRICK_HOUSE = standing(STEAMPUNK_TILES.town, 'brick house');
 const GAS_HOLDER = standing(STEAMPUNK_TILES.industry, 'gas holder');
 
 /** Brick under slate, with brass and clocks. */
 export const STEAMPUNK_PLACES = {
+  ...STEAMPUNK_TOWNS,
   town: grouped([GREAT_CLOCK, 6, 0], [BRICK_HOUSE, 0, 19], [BRICK_HOUSE, 19, 20]),
-  village: grouped([standing(STEAMPUNK_TILES.city, 'chimney'), 24, 0], [BRICK_HOUSE, 9, 0], [BRICK_HOUSE, 0, 9], [BRICK_HOUSE, 17, 10]),
   house: pixelPicture({ o: '#24191a', w: '#b5664a', s: '#d8d2cc', t: '#aaa39c', v: '#94503c', h: '#8e8894', l: '#6a6472', m: '#524d5a', d: '#3a3640', y: '#ffe08a', n: '#f0a83c', k: '#33211c', b: '#d8a24c', g: '#a87434' }, [
     '......ss..................',
     '.....sst..................',
@@ -147,44 +145,6 @@ export const STEAMPUNK_PLACES = {
     '..owwvwwwwvwwwwvwwokkkkkovo..',
     '..ooooooooooooooooooooooooo..',
   ], { y: LAMPLIGHT, f: LAMPLIGHT }),
-  castle: pixelPicture({ o: '#24191a', w: '#a5a3b0', u: '#54525f', s: '#d8d2cc', t: '#aaa39c', v: '#7a7888', h: '#8e8894', l: '#6a6472', m: '#524d5a', d: '#3a3640', y: '#ffe08a', n: '#f0a83c', k: '#33211c', b: '#d8a24c', c: '#a87434', e: '#6e4a22', g: '#6a6876' }, [
-    '.......................ss.......',
-    '......................sst.......',
-    '.....................sstt.......',
-    '.............oooo.....tt........',
-    '............ohhhho..ooso........',
-    '...........olllmmmo.owuo........',
-    '...........oddddddo.owuo........',
-    '..........ollllmmmmoowuo........',
-    '....b.....ollllmmmmoowuo...b....',
-    '....b....oddddddddddowuo...b....',
-    '...ooo..bbbbbbbbbbbbbbbb..ooo...',
-    '..obbbo...owwwvvvvvuuouo.obbbo..',
-    '.obbbbco..owowoooovuoouoobbbbco.',
-    'obbbbcceo.owwoyyyyouuouobbbbcceo',
-    'obbbcceeo.ouuoyyyyouuouobbbcceeo',
-    'ooooooooo.owwonnnnouuooooooooooo',
-    'ooooooooo.owwonnnnouuo.ooooooooo',
-    'owwvvvvuoooooooooooooooowwvvvvuo',
-    'bbbbbbbbbowowowovowouowbbbbbbbbb',
-    'owwvvvvuoowooowooowooowowwvvvvuo',
-    'ouuuuuuuowwwvvvvvvvvvuuouuuuuuuo',
-    'ooooovvuobbbbbbbbbbbbbbowwvooooo',
-    'ogggkvvuowwwvoooooovvuuowwvkgggo',
-    'ooooovououuuokkkkkkouuuowovooooo',
-    'owwvvvvuowwokkkkokkkouuowwvvvvuo',
-    'ouuuuuuuowokkokkokkokououuuuuuuo',
-    'owwvvvvuookkobooboocokoowwvvvvuo',
-    'owwooovuookkkobbbccokkoowwooovuo',
-    'owooyoouookkkobkkkcokkoowooyoouo',
-    'owwonovuookoobbkkkceoooowwonovuo',
-    'ouuooouuookkkockkkeokkoouuooouuo',
-    'owwvvvvuookkkoccceeokkoowwvvvvuo',
-    'owwvvvvuookkocooeooeokoowwvvvvuo',
-    'owovvvouookkkokkokkokkoowovvvouo',
-    'owwvvvvuoooooooooooooooowwvvvvuo',
-    'ooooooooo..............ooooooooo',
-  ], PANES),
   palace: standing(STEAMPUNK_TILES.structure, 'works hall'),
   tower: GREAT_CLOCK,
   temple: pixelPicture({ o: '#24191a', w: '#b5664a', v: '#94503c', b: '#d8a24c', c: '#a87434', e: '#6e4a22', f: '#fff6d8', l: '#7fc8b0', m: '#559c8a', d: '#366c62', y: '#ffe08a', n: '#f0a83c' }, [

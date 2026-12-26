@@ -119,14 +119,14 @@ describe('the pictures over towns', () => {
 
   it('is one for the towns up to three cells apart, in their middle, larger from three cells on and in the style of the first', () => {
     const marks = marksOf(letterMap(TOWNS, LOOKS));
-    expect(marks.map(({ key }) => key)).toEqual(['village medieval', 'castle medieval', 'village medieval']);
-    expect(marksOf({ ...letterMap(['gy'], LOOKS), style: 'gothic' }).map(({ key }) => key)).toEqual(['village cyberpunk']);
+    expect(marks.map(({ key }) => key)).toEqual(['small medieval', 'large medieval', 'small medieval']);
+    expect(marksOf({ ...letterMap(['gy'], LOOKS), style: 'gothic' }).map(({ key }) => key)).toEqual(['small cyberpunk']);
     expect(marks[2].y).toBeCloseTo(6.75);
   });
 
-  it('is not over a city as large as anybody sees it by itself, and over none of the ones of today a castle', () => {
+  it('is not over a city as large as anybody sees it by itself', () => {
     const city = { ...letterMap(Array.from({ length: 20 }, () => 't'.repeat(20)), LOOKS), style: 'modern' } as const;
-    expect(FAR.map(([side]) => marksOf(city, side).map(({ key }) => key))).toEqual([[], [], [], ['town modern']]);
+    expect(FAR.map(([side]) => marksOf(city, side).map(({ key }) => key))).toEqual([[], [], [], ['large modern']]);
   });
 
   it('is found to go where a recipe that looks the same comes in place of the name', () => {

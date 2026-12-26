@@ -1,6 +1,7 @@
-import { grouped, piece, standing, type Places } from './place-parts.js';
+import { grouped, standing, type Places } from './place-parts.js';
 import { FIRELIGHT, pixelPicture } from './tile-parts.js';
 import { LAMPLIGHT, RED_LANTERN, SPIRIT_LIGHT, XIANXIA_TILES } from './xianxia-tiles.js';
+import { XIANXIA_TOWNS } from './xianxia-towns.js';
 
 const GOLDEN_PAGODA = pixelPicture({ g: '#ffd96a', o: '#17323c', w: '#ffffff', v: '#e4ecec', k: '#2c5a64', h: '#fff4bc', d: '#a87a2c', l: '#f6d06a', m: '#dca840', s: '#9cc0c8', r: '#9cc4d8', q: '#dceef6', y: '#17323c' }, [
   '................g...............',
@@ -40,27 +41,11 @@ const GOLDEN_PAGODA = pixelPicture({ g: '#ffd96a', o: '#17323c', w: '#ffffff', v
   '......rrr...rrrr...rrr...rr.....',
 ], { y: LAMPLIGHT, k: LAMPLIGHT });
 const COURTYARD_HOUSE = standing(XIANXIA_TILES.town, 'courtyard house');
-const JADE_HUT = pixelPicture({ o: '#17323c', w: '#ffffff', v: '#d4e4e8', k: '#2c5a64', g: '#ffd96a', h: '#a8ecd8', d: '#24706e', l: '#5cc4ae', m: '#389c90', y: '#2c5a64' }, [
-  '.....ooooooo.....',
-  '.....ohhhhho.....',
-  '....odlldmmdo....',
-  '...ohdlldmmdho...',
-  '..ohldlldmmdmho..',
-  'oohlldlldmmdmmhoo',
-  'ooooldlldmmdmoooo',
-  '..owooooooooovo..',
-  '..owwwooooovvvo..',
-  '..owywokgkovyvo..',
-  '..owywokgkovyvo..',
-  '..owwwokkkovvvo..',
-  '..owwwokkkovvvo..',
-  '.ooooooooooooooo.',
-], { y: LAMPLIGHT, g: LAMPLIGHT });
 
 /** Jade roofs, some of them on clouds. */
 export const XIANXIA_PLACES = {
+  ...XIANXIA_TOWNS,
   town: grouped([GOLDEN_PAGODA, 0, 0], [COURTYARD_HOUSE, 0, 27], [COURTYARD_HOUSE, 19, 27]),
-  village: grouped([piece('blossom_tree'), 19, 0], [JADE_HUT, 5, 2], [JADE_HUT, 0, 13], [JADE_HUT, 15, 14]),
   house: pixelPicture({ o: '#17323c', w: '#ffffff', v: '#d4e4e8', y: '#ffe9a0', k: '#2c5a64', s: '#e4eeee', t: '#b4c8cc', h: '#a8ecd8', d: '#24706e', l: '#5cc4ae', m: '#389c90', g: '#ffd96a', r: '#9cc0c8' }, [
     '......ggooooooooooogg.....',
     '......oohhhhhhhhhhhoo.....',
@@ -141,44 +126,6 @@ export const XIANXIA_PLACES = {
     '...osssssssssssstttttttto...',
     '...oooooooooooooooooooooo...',
   ], { y: LAMPLIGHT, g: RED_LANTERN, q: RED_LANTERN, X: LAMPLIGHT }),
-  castle: pixelPicture({ o: '#17323c', l: '#e4eeee', d: '#84a0a8', m: '#b4c8cc', k: '#2c5a64', w: '#ffffff', v: '#d4e4e8', h: '#a8ecd8', g: '#ffd96a', s: '#5cc4ae', r: '#24706e', q: '#389c90', y: '#2c5a64' }, [
-    '..........g..........g..........',
-    '..........ggoooooooogg..........',
-    '..........oghhhhhhhhgo..........',
-    '.........oohsrssrqqrhoo.........',
-    '......ooohhssrssrqqrqhhooo......',
-    '......oooorssrssrqqrqqoooo......',
-    '..........oooooooooooo..........',
-    '..........oowyywwyyvooo.........',
-    '..........oooooooooooho.........',
-    '.......o.orssrssrqqrqqro.o......',
-    '....ooohohrssrssrqqrqqrhohooo...',
-    '....oooohsrssrssrqqrqqrqhoooo...',
-    '........ooooooooooooooooo.......',
-    '........owkkwwwyywwvkkvo........',
-    '.......oooooooooooooooooo.......',
-    '......ohhhhhhhhhhhhhhhhhho......',
-    '......orssrssrssrqqrqqrqqo......',
-    '.....osrssrssrssrqqrqqrqqro.....',
-    'oo.oohsrssrssrssrqqrqqrqqrhoo.oo',
-    'ooohhssrssrssrssrqqrqqrqqrqhhooo',
-    '..oorssrssrssrssrqqrqqrqqrqqoo..',
-    '....oooooooooooooooooooooooo....',
-    '.....owwyywwwkkwwwyyvvvkkvo.....',
-    '.....owwyywwwkkwwwyyvvvkkvo.....',
-    '.....owwwwwwwwwwwwwwvvvvvvo.....',
-    '....oowwwwwwwwwwwwwwvvvvvvoo....',
-    '....oooooooooooooooooooooooo....',
-    '....oddddlddddldddddddddmddo....',
-    '....ollllldloooooooommdmmmmo....',
-    '...odllllldloggggggommdmmmmmo...',
-    '...oddlddddlokkookkodmddddmdo...',
-    '...ollldllllokkookkommmmmdmmo...',
-    '..olllldllllokkookkommmmmdmmmo..',
-    '..olddddldddokkookkodddmddddmo..',
-    '..oldllllldlokkookkommdmmmmmdo..',
-    '.oooooooooooooooooooooooooooooo.',
-  ], { y: LAMPLIGHT }),
   palace: standing(XIANXIA_TILES.structure, 'palace on a cloud'),
   tower: pixelPicture({ g: '#ffd96a', o: '#17323c', w: '#ffffff', v: '#d4e4e8', k: '#2c5a64', h: '#a8ecd8', d: '#24706e', l: '#5cc4ae', m: '#389c90', s: '#9cc0c8', r: '#9cc4d8', q: '#dceef6', y: '#17323c' }, [
     '................g...............',

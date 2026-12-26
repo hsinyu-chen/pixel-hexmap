@@ -1,5 +1,5 @@
 import type { HexMap } from './hex-map.js';
-import { litScene, scenesOf, type HexScene, type PixelBox } from './hex-scene.js';
+import { litScene, scenesOf, type PixelBox } from './hex-scene.js';
 import { isOtherAllOver } from './map-change.js';
 import type { MapFilter } from './map-filter.js';
 import { pacedPixels, type Pace } from './page-turn.js';

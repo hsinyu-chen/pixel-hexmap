@@ -1,6 +1,7 @@
+import { INFERNAL_TILES, LIGHT } from './infernal-tiles.js';
+import { HORNED_HUT, INFERNAL_TOWNS } from './infernal-towns.js';
 import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
-import { INFERNAL_TILES, LIGHT } from './infernal-tiles.js';
 
 const FIRELIGHT = { f: LIGHT.flame, y: LIGHT.hot };
 const BEACON = pixelPicture({ o: '#160a12', f: '#ff6a28', v: '#86667a', u: '#5c4252', w: '#b49aa8', c: '#efe2c4', y: '#ffd76a', l: '#fff6c8' }, [
@@ -41,13 +42,12 @@ const BEACON = pixelPicture({ o: '#160a12', f: '#ff6a28', v: '#86667a', u: '#5c4
   'ofvvvvvooooooouuufuuo',
   'ooooooooooooooooooooo',
 ], { ...FIRELIGHT, l: LIGHT.white });
-const HORNED_HUT = standing(INFERNAL_TILES.town, 'horned hut');
 const LAVA_FORGE = standing(INFERNAL_TILES.industry, 'lava forge');
 
 /** Red roofs with horns, and fire inside. */
 export const INFERNAL_PLACES = {
+  ...INFERNAL_TOWNS,
   town: grouped([BEACON, 5, 0], [standing(INFERNAL_TILES.town, 'demon keep'), 0, 20], [HORNED_HUT, 20, 24]),
-  village: grouped([HORNED_HUT, 9, 0], [HORNED_HUT, 0, 7], [HORNED_HUT, 18, 7]),
   house: pixelPicture({ o: '#160a12', w: '#8a7482', v: '#5f4552', u: '#432f3a', h: '#c8707a', l: '#9c2c3a', m: '#74202c', d: '#4c1620', c: '#efe2c4', e: '#bba888', k: '#1c0d14', f: '#ff6a28', y: '#ffd76a' }, [
     '....oo..............oo....',
     '....oco............oco....',
@@ -142,7 +142,6 @@ export const INFERNAL_PLACES = {
     '...owwwwwwvvvvvvvofyyyfoo...',
     '...oooooooooooooooooooooo...',
   ], FIRELIGHT),
-  castle: standing(INFERNAL_TILES.structure, 'demon castle'),
   palace: pixelPicture({ o: '#160a12', w: '#8a7482', v: '#5f4552', u: '#432f3a', l: '#9c2c3a', h: '#c8707a', m: '#74202c', d: '#4c1620', c: '#efe2c4', e: '#bba888', f: '#ff6a28', y: '#ffd76a', k: '#1c0d14' }, [
     '........o..............o........',
     '........o..............o........',

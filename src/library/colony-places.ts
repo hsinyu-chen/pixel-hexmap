@@ -1,6 +1,7 @@
+import { COLONY_TILES, LIGHT } from './colony-tiles.js';
+import { COLONY_TOWNS, LIVING_MODULES, SEALED_BASE } from './colony-towns.js';
 import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
-import { COLONY_TILES, LIGHT } from './colony-tiles.js';
 
 const MAST = pixelPicture({ o: '#2a2a30', q: '#ffffff', l: '#f2f0ea', m: '#cfccc4', d: '#9a978f', t: '#e58a3c', k: '#3a3a42', h: '#ff5a4a' }, [
   '.........h.........',
@@ -40,14 +41,12 @@ const MAST = pixelPicture({ o: '#2a2a30', q: '#ffffff', l: '#f2f0ea', m: '#cfccc
   'ollllllokkkommmmmmo',
   'ooooooooooooooooooo',
 ], { h: LIGHT.beacon });
-const SEALED_BASE = standing(COLONY_TILES.structure, 'sealed base');
-const LIVING_MODULES = standing(COLONY_TILES.town, 'living modules');
 const TANKS = standing(COLONY_TILES.industry, 'tanks');
 
 /** Sealed modules on legs. */
 export const COLONY_PLACES = {
+  ...COLONY_TOWNS,
   town: grouped([MAST, 11, 0], [SEALED_BASE, 7, 13], [LIVING_MODULES, -1, 24], [LIVING_MODULES, 12, 25]),
-  village: grouped([standing(COLONY_TILES.town, 'solar field'), 8, 0], [LIVING_MODULES, -1, 8], [LIVING_MODULES, 12, 14]),
   house: pixelPicture({ o: '#2a2a30', q: '#ffffff', m: '#cfccc4', B: '#7a9ce0', b: '#3a5fb0', l: '#f2f0ea', d: '#9a978f', t: '#e58a3c', c: '#5fe0ee', x: '#5fe0ee', k: '#3a3a42', C: '#5fb4d0', h: '#ff5a4a', w: '#1c2536', v: '#a8e4f4' }, [
     '....h..........oooooooo.....',
     '....o.........oBboBboBo.....',
@@ -132,7 +131,6 @@ export const COLONY_PLACES = {
     '..oo..................oohhhhhhh',
     '..oo..................oo.......',
   ], { y: LIGHT.window, n: LIGHT.work, c: LIGHT.window, C: LIGHT.window }),
-  castle: SEALED_BASE,
   palace: pixelPicture({ t: '#e58a3c', o: '#3a6a80', a: '#d4f4ff', b: '#94d4ec', B: '#6ab0d0', g: '#7ac068', G: '#4c9450', l: '#f2f0ea', m: '#cfccc4', q: '#ffffff', c: '#a8e4f4', C: '#5fb4d0', d: '#9a978f', h: '#2a2a30', w: '#2c6a3c', v: '#6b4a30', s: '#ffd76a' }, [
     '................htttt...........',
     '................httt............',

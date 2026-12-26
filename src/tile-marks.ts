@@ -1,10 +1,13 @@
 import { centerOf, type MapPoint } from './hex-layout.js';
 import type { HexScene } from './hex-scene.js';
-import { drawPlace } from './place-sprites.js';
 import type { StyleId } from './styles.js';
 import { cellsIn, type Box } from './tile-box.js';
 import type { Standing } from './tile-land.js';
+import { BLACK } from './tile-pixels.js';
+import { CELL_SIDE } from './tile-recipe.js';
+import { drawSprite } from './tile-sprite.js';
 import { recalled } from './tile-values.js';
+import { townPicture } from './town-pictures.js';
 
 /** How many columns and rows apart two cells of one town are at most, and from how many cells on it is a large one. */
 const TOGETHER = 3;
@@ -16,8 +19,8 @@ const SEEN_BY_ITSELF = 64 ** 2;
 const KEPT_PICTURES = 100;
 
 const pictureOf = recalled(KEPT_PICTURES, (key: string) => {
-  const [kind, style] = key.split(' ') as ['village' | 'town' | 'castle', StyleId];
-  return drawPlace(kind, style);
+  const [size, style] = key.split(' ') as ['small' | 'large', StyleId];
+  return drawSprite(townPicture(size, style), BLACK, CELL_SIDE);
 });
 
 /** The picture over a town. */
@@ -49,8 +52,7 @@ export function marksOf(scene: HexScene): readonly Mark[] {
     }
     if (cells.length * side ** 2 >= SEEN_BY_ITSELF) continue;
     const { x, y } = middleOf(cells.map(cell => centerOf(scene, cell)));
-    const style = towns[terrain[first]]!;
-    const key = `${cells.length < LARGE ? 'village' : style === 'modern' ? 'town' : 'castle'} ${style}`;
+    const key = `${cells.length < LARGE ? 'small' : 'large'} ${towns[terrain[first]]!}`;
     const sprite = pictureOf(key);
     const { pixels, rim, light = pixels } = sprite;
     const [width, height] = [pixels.width, pixels.height].map(length => (length - 2 * rim) / side);

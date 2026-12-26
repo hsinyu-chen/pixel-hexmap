@@ -1,6 +1,7 @@
 import { grouped, standing, type Places } from './place-parts.js';
-import { pixelPicture } from './tile-parts.js';
 import { LIGHT, SPACE_TILES } from './space-tiles.js';
+import { DOME, SPACE_TOWNS } from './space-towns.js';
+import { pixelPicture } from './tile-parts.js';
 
 const VIEW_TOWER = pixelPicture({ o: '#1c2536', c: '#5fe0ee', C: '#2f9fc4', q: '#ffffff', l: '#e3eaf3', m: '#b9c5d6', d: '#8391a9', k: '#27324a', h: '#ff5a4a', w: '#3fc6d6', v: '#ffd76a', s: '#f0a83c' }, [
   '........h.........',
@@ -39,12 +40,11 @@ const VIEW_TOWER = pixelPicture({ o: '#1c2536', c: '#5fe0ee', C: '#2f9fc4', q: '
   '.olllllokkomddddo.',
   'oooooooooooooooooo',
 ], { c: LIGHT.strip, C: LIGHT.band, v: LIGHT.window, s: LIGHT.window, h: LIGHT.beacon });
-const DOME = standing(SPACE_TILES.town, 'dome');
 
 /** White domes and round towers. */
 export const SPACE_PLACES = {
+  ...SPACE_TOWNS,
   town: grouped([VIEW_TOWER, 7, 0], [standing(SPACE_TILES.town, 'living tower'), 23, 15], [DOME, 0, 21], [DOME, 15, 23]),
-  village: grouped([standing(SPACE_TILES.town, 'dish'), 21, 0], [DOME, 7, 2], [DOME, 0, 12], [DOME, 15, 13]),
   house: pixelPicture({ o: '#1c2536', l: '#e3eaf3', q: '#ffffff', m: '#b9c5d6', d: '#8391a9', y: '#ffd76a', k: '#27324a', c: '#5fe0ee', C: '#2f9fc4', h: '#ff5a4a', w: '#3fc6d6' }, [
     '............h............',
     '............o............',
@@ -130,41 +130,6 @@ export const SPACE_PLACES = {
     '.oloooooooooooooommmokkkkoddo.',
     '.oooooooooooooooooooooooooooo.',
   ], { y: LIGHT.window, n: LIGHT.ember, c: LIGHT.strip }),
-  castle: pixelPicture({ o: '#1c2536', c: '#5fe0ee', q: '#ffffff', C: '#2f9fc4', l: '#e3eaf3', m: '#b9c5d6', d: '#8391a9', y: '#ffd76a', k: '#27324a', h: '#ff5a4a', w: '#3fc6d6' }, [
-    '...............h................',
-    '...............o................',
-    '...............o................',
-    '..............oooo..............',
-    '............ooccccoo............',
-    '...........oqccccccco...........',
-    '...........occcccccco...........',
-    'ho........occccccccCCo........oh',
-    'ooo.......occcccccCCCo.......ooo',
-    '.ollo....oooooooooooooo....ollo.',
-    '..omo....oqlllllmmmmmdo....omo..',
-    '....oo...owwwwwwwwwwwwo...oo....',
-    '..ooqmoo.oqlllllmmmmmdo.ooqmoo..',
-    '.oqqqmmmooqlllllmmmmmdooqqqmmmo.',
-    '.oqqqmmmooqoooooooooodooqqqmmmo.',
-    '.oqqqmmmooqoyyoyyoyyodooqqqmmmo.',
-    '.oooooooooqoooooooooodooooooooo.',
-    '..olmmmddooolooomooomoolllmmmo..',
-    '.ollmmmddolololomolomoolllmmmdo.',
-    '.wwwwwwwwoloooloooloooowwwwwwww.',
-    '.ollmmmddommmmmmmmmmmmolllmmmdo.',
-    'olllmmmddowwwwwwwwwwwwolllmmmddo',
-    'olllmmmddommmoooooommmolllmmmddo',
-    'ollooooddommokkkkkkommollooooddo',
-    'olloyyoddomoooooooooomolloyyoddo',
-    'ollooooddookoCCccCCokoollooooddo',
-    'olllmmmddookoCCccCCokoolllmmmddo',
-    'olllmmmddookoCCccCCokoolllmmmddo',
-    'olllmmmddookoCCccCCokoolllmmmddo',
-    'olllmmmddookoCCccCCokoolllmmmddo',
-    'olllmmmddookoCCccCCokoolllmmmddo',
-    'olllmmmddookoCCccCCokoolllmmmddo',
-    'oooooooooooooooooooooooooooooooo',
-  ], { y: LIGHT.window, c: LIGHT.strip, h: LIGHT.beacon }),
   palace: standing(SPACE_TILES.structure, 'great dome'),
   tower: VIEW_TOWER,
   temple: pixelPicture({ o: '#1c2536', q: '#ffffff', x: '#ffffff', l: '#e3eaf3', d: '#8391a9', m: '#b9c5d6', h: '#a8f6ff', w: '#1c6a8a', v: '#5fe0ee', s: '#2f9fc4', k: '#3fc6d6' }, [

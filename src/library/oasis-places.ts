@@ -1,6 +1,7 @@
+import { LAMPLIGHT, OASIS_TILES } from './oasis-tiles.js';
+import { CLAY_HOUSES, MARKET_TENT, OASIS_TOWNS } from './oasis-towns.js';
 import { grouped, standing, type Places } from './place-parts.js';
 import { FIRELIGHT, pixelPicture } from './tile-parts.js';
-import { LAMPLIGHT, OASIS_TILES } from './oasis-tiles.js';
 
 const DOME_AND_MINARET = pixelPicture({ o: '#4f2f1c', l: '#4cb4cc', m: '#2f8cac', d: '#1f6684', w: '#fbe9c0', k: '#5a3420', u: '#c49c60', v: '#e6c88e', h: '#a8ecf0', s: '#ffd45a', g: '#a8713e' }, [
   '................ss...',
@@ -34,13 +35,11 @@ const DOME_AND_MINARET = pixelPicture({ o: '#4f2f1c', l: '#4cb4cc', m: '#2f8cac'
   '..............owwvuo.',
   '..............oooooo.',
 ], { k: LAMPLIGHT });
-const CLAY_HOUSES = standing(OASIS_TILES.town, 'clay houses');
-const MARKET_TENT = standing(OASIS_TILES.town, 'market tent');
 
 /** Clay walls and blue domes. */
 export const OASIS_PLACES = {
+  ...OASIS_TOWNS,
   town: grouped([DOME_AND_MINARET, 6, 0], [CLAY_HOUSES, 0, 24], [MARKET_TENT, 18, 25]),
-  village: grouped([standing(OASIS_TILES.city, 'palm'), 17, 0], [standing(OASIS_TILES.city, 'domed house'), 8, 3], [CLAY_HOUSES, 0, 10], [MARKET_TENT, 15, 13]),
   house: pixelPicture({ o: '#4f2f1c', w: '#fbe9c0', v: '#e6c88e', l: '#4cb4cc', m: '#2f8cac', d: '#1f6684', k: '#5a3420', f: '#e89a60', a: '#c8703c', h: '#ffd45a', s: '#a8713e' }, [
     '.................hh.......',
     '................oooo......',
@@ -124,39 +123,6 @@ export const OASIS_PLACES = {
     '..owrmmmmmmmmmrkkkkoffaao.',
     '..owrmmmmmmmmmrkkkkofaaao.',
     '..oorrrrrrrrrrrooooooooo..',
-  ], { K: LAMPLIGHT }),
-  castle: pixelPicture({ o: '#4f2f1c', w: '#fbe9c0', v: '#e6c88e', l: '#4cb4cc', m: '#2f8cac', d: '#1f6684', k: '#5a3420', b: '#a8713e', u: '#c49c60', h: '#ffd45a', K: '#5a3420' }, [
-    '................h...............',
-    '...............ooo..............',
-    '..............olllo.............',
-    '.............olllmmo............',
-    '............olllmmmdo...........',
-    '............ollmmmddo...........',
-    '............ooooooooo...........',
-    '............owwwwvvvo...........',
-    '............owwwwvvvo...........',
-    '............owwwwvvvo...........',
-    'oooooooooo..owwwovvvo.oooooooooo',
-    'owwowwowwo..owwoKovvo.owwowwowwo',
-    'owvowvowvo..owwoKovvo.owvowvowvo',
-    'oooooooooo..owwoKovvo.oooooooooo',
-    'owwwwvvvuoo.ooooooovooowwwwvvvuo',
-    'owwwwvvvuoo.owowowovowowwwwvvvuo',
-    'owwwwvvvuoooowooowooowowwwwvvvuo',
-    'owwwoovvuowwwwwwwwwvvvowwwoovvuo',
-    'owwoKKovuowwwwwwwwwvvvowwoKKovuo',
-    'owwoKKovuowwwooooooovvowwoKKovuo',
-    'owwoKKovuowwobbbbbbbovowwoKKovuo',
-    'owwoooovuowwooooooooovowwoooovuo',
-    'owwwwvvvuowwookkkkkoovowwwwvvvuo',
-    'ollllllllowwookkkkkoovollllllllo',
-    'owwwwvvvuowwoohhhhhoovowwwwvvvuo',
-    'owbbwvvvuowwookkkkkoovowbbwvvvuo',
-    'owwwwvvvuowwookkkkkoovowwwwvvvuo',
-    'owwwwvbbuowwookkkkkoovowwwwvbbuo',
-    'owwwwvvvuowwookkkkkoovowwwwvvvuo',
-    'owwwwvvvuoooooooooooooowwwwvvvuo',
-    'oooooooooo............oooooooooo',
   ], { K: LAMPLIGHT }),
   palace: standing(OASIS_TILES.structure, 'domed palace'),
   tower: pixelPicture({ o: '#4f2f1c', w: '#fbe9c0', v: '#e6c88e', k: '#5a3420', h: '#a8ecf0', l: '#4cb4cc', m: '#2f8cac', d: '#1f6684', s: '#ffd45a', g: '#a8713e', K: '#5a3420' }, [

@@ -1,8 +1,7 @@
-import { grouped, piece, standing, type Places } from './place-parts.js';
+import { GOTHIC_TILES } from './gothic-tiles.js';
+import { COTTAGE, GABLED_HOUSE, GOTHIC_TOWNS, LIT_AT_NIGHT } from './gothic-towns.js';
+import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
-import { CANDLELIGHT, GOTHIC_TILES } from './gothic-tiles.js';
-
-const LIT_AT_NIGHT = { y: CANDLELIGHT.bright, n: CANDLELIGHT.dim };
 
 const PALE_SPIRES = pixelPicture({ o: '#15121e', w: '#dcd8e8', v: '#b4b0c6', u: '#827e9a', l: '#9088c0', h: '#c0bce0', m: '#6c649c', d: '#4c4674', g: '#f0c45a', y: '#ffe08a', n: '#f0a83c' }, [
   '.........g.........',
@@ -41,13 +40,11 @@ const PALE_SPIRES = pixelPicture({ o: '#15121e', w: '#dcd8e8', v: '#b4b0c6', u: 
   'owvvowwvvvvvvuowvvo',
   'ooooooooooooooooooo',
 ], LIT_AT_NIGHT);
-const GABLED_HOUSE = standing(GOTHIC_TILES.town, 'gabled house');
-const COTTAGE = standing(GOTHIC_TILES.town, 'cottage');
 
 /** Pointed roofs and lit windows. */
 export const GOTHIC_PLACES = {
+  ...GOTHIC_TOWNS,
   town: grouped([PALE_SPIRES, 6, 0], [GABLED_HOUSE, 0, 20], [COTTAGE, 18, 24]),
-  village: grouped([piece('bare_tree'), 14, 0], [GABLED_HOUSE, 4, 3], [COTTAGE, 0, 14], [GABLED_HOUSE, 16, 11]),
   house: pixelPicture({ o: '#15121e', v: '#85819a', u: '#5f5b74', m: '#575078', d: '#3c3656', w: '#aeaabb', l: '#746c9a', h: '#9d95c0', y: '#ffe08a', n: '#f0a83c', b: '#4a3a38', g: '#f0c45a', Y: '#ffe08a', N: '#f0a83c' }, [
     '........g.................',
     '........o.................',
@@ -147,44 +144,6 @@ export const GOTHIC_PLACES = {
     '..owooooooooooovvvokkkkouo..',
     '..owwwwwwwvvvvvvvvokkkkouo..',
     '..oooooooooooooooooooooooo..',
-  ], LIT_AT_NIGHT),
-  castle: pixelPicture({ o: '#15121e', w: '#aeaabb', v: '#85819a', u: '#5f5b74', l: '#746c9a', m: '#575078', h: '#9d95c0', d: '#3c3656', r: '#a83048', q: '#6e1e34', y: '#ffe08a', n: '#f0a83c', k: '#1c1826', s: '#f0c45a', Y: '#ffe08a', N: '#f0a83c' }, [
-    '...............oorrr............',
-    '...............oorqqr...........',
-    '...............ooqq.............',
-    '...ss.........olmo.........ss...',
-    '...oo........ohldmo........oo...',
-    '...oo........ohlmmo........oo...',
-    '...oo.......ohhlmmdo.......oo...',
-    '...oo......ohhhlmdmmo......oo...',
-    '...oo.....ohhhlldmmmdo.....oo...',
-    '..olmo....ohhhllmmmdmo....olmo..',
-    '..olmo...ohhhhllmmdmmmo...olmo..',
-    '..olmo..oooooooooooooooo..olmo..',
-    '.ohldmo...owwwvvvvvuuo...ohldmo.',
-    '.ohlmmo...owwwvvvvvuuo...ohlmmo.',
-    '.ohlmmo...owuuvoouuuuo...ohlmmo.',
-    'ohhlmdmo..owwwoyyovuuo..ohhlmdmo',
-    'oooooooo..owwwoyyovuuo..oooooooo',
-    'owwvvvuo..owwwonnovuuo..owwvvvuo',
-    'owwvvvuo..owwuonnouuuo..owwvvvuo',
-    'owuoovuooooowooooooooo.oowuoovuo',
-    'owoyyouoovvoovvooovvoouuowoYYouo',
-    'owoyyouoooooooooooooooooowoYYouo',
-    'owonnouowwwwvvvvvvvvvuuuowoNNouo',
-    'owoooouowwwwvvvoovvvvuuuowoooouo',
-    'owwvvvuowwwuuvokkovvvuuuowwvvvuo',
-    'owwvvvuowwwwvukkukouvuuuowwvvvuo',
-    'owwvvvuowwwooukkukkuouuuowwvvvuo',
-    'owwoouuowwwokukkukkuouuuowwoouuo',
-    'owoYYououwwouuuuuuuuouuuowoyyouo',
-    'owoYYouowwwokukkukkuouuuowoyyouo',
-    'owoNNouowwwokukkukkuouuuowonnouo',
-    'ouoooouowwwokukkukkuouuuouoooouo',
-    'owwvvvuouuwokukkukkuouuuowwvvvuo',
-    'owwvvvuowwwokukkukkuouuuowwvvvuo',
-    'owwvvvuoooooooooooooooooowwvvvuo',
-    'oooooooo................oooooooo',
   ], LIT_AT_NIGHT),
   palace: pixelPicture({ o: '#15121e', w: '#aeaabb', v: '#85819a', u: '#5f5b74', h: '#9d95c0', d: '#3c3656', l: '#746c9a', m: '#575078', y: '#ffe08a', n: '#f0a83c', k: '#6e1e34', K: '#a83048', s: '#cfcbd8', g: '#f0c45a', Y: '#ffe08a', N: '#f0a83c' }, [
     '...............gg...............',

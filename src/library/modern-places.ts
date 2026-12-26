@@ -1,91 +1,11 @@
+import { FLOODLIGHT, LAMPLIGHT, MODERN_TILES, RED_LIGHT } from './modern-tiles.js';
+import { MODERN_TOWNS } from './modern-towns.js';
 import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
-import { FLOODLIGHT, LAMPLIGHT, MODERN_TILES, RED_LIGHT } from './modern-tiles.js';
-
-const GLASS_TOWER = pixelPicture({ o: '#1e2733', h: '#dff4ff', g: '#64a8d4', y: '#ffe08a', d: '#2c5880', c: '#9cd4f0', G: '#3f78a8', l: '#e2483a' }, [
-  '......l.......',
-  '......o.......',
-  '......o.......',
-  '...oooooooo...',
-  '...ohhgyydo...',
-  '...ohcgyydo...',
-  '...oGGGGddo...',
-  'oooooooooooooo',
-  'ohhgccgccoGGdo',
-  'ohcgccgccoGGdo',
-  'oGGGGGGGGodddo',
-  'occgyygyyoGGdo',
-  'occgyygyyoGGdo',
-  'oGGGGGGGGodddo',
-  'occgccgchoGGdo',
-  'occgccghhoGGdo',
-  'oGGGGGGGGodddo',
-  'occgchghhoGGdo',
-  'occghhghcoGGdo',
-  'oGGGGGGGGodddo',
-  'ochgyygccoGGdo',
-  'ohhgyygccoGGdo',
-  'oGGGGGGGGodddo',
-  'ohhgccgccoyydo',
-  'ohcgccgccoyydo',
-  'oGGGGGGGGodddo',
-  'oyygccgyyoyydo',
-  'oyygccgyyoyydo',
-  'oGGGGGGGGodddo',
-  'oyygccgchoyydo',
-  'oyygccghhoyydo',
-  'oGGGGGGGGodddo',
-  'occgchghhoGGdo',
-  'occghhghcoGGdo',
-  'oooooooooooooo',
-], { y: LAMPLIGHT, l: RED_LIGHT });
-const TREE = pixelPicture({ o: '#1e3a22', h: '#a6d468', l: '#76b84e', m: '#4c9240', d: '#357035', u: '#6b4429', t: '#9a6a42' }, [
-  '...ooo...',
-  '.oohlhoo.',
-  'ohhlhlmo.',
-  'ohlhllmo.',
-  'ohlmmmmdo',
-  'olmlmdmdo',
-  '.omdmddo.',
-  '..ommooo.',
-  '..ooouo..',
-  '...otuo..',
-  '...otuo..',
-  '...oooo..',
-]);
-const SLATED_HOUSE = pixelPicture({ o: '#2b2a30', h: '#9aa8b8', l: '#73828f', d: '#48545f', m: '#5f6d7a', b: '#c9c4ba', w: '#fbf6ea', v: '#d9d6ce', g: '#8fd0ec', k: '#b0483c' }, [
-  '..ooooooooooo..',
-  '..ohhhhhhhhho..',
-  '.ollldllmmdmmo.',
-  '.oldlllldmmmmo.',
-  'odddddddddddddo',
-  'ooooooooooooooo',
-  '.obbbbbbbbbbbo.',
-  '.owwwoooowwvvo.',
-  '.owogokkogovvo.',
-  '.owogokkogovvo.',
-  '.owwwokkowwvvo.',
-  '.oooookkoooooo.',
-], { g: LAMPLIGHT });
-const TILED_HOUSE = pixelPicture({ o: '#2b2a30', h: '#e08a70', l: '#c46a54', d: '#863f34', m: '#a85444', b: '#c9c4ba', w: '#fbf6ea', v: '#d9d6ce', g: '#8fd0ec', k: '#b0483c' }, [
-  '..ooooooooooo..',
-  '..ohhhhhhhhho..',
-  '.ollldllmmdmmo.',
-  '.oldlllldmmmmo.',
-  'odddddddddddddo',
-  'ooooooooooooooo',
-  '.obbbbbbbbbbbo.',
-  '.owwwoooowwvvo.',
-  '.owogokkogovvo.',
-  '.owogokkogovvo.',
-  '.owwwokkowwvvo.',
-  '.oooookkoooooo.',
-], { g: LAMPLIGHT });
 
 /** Glass, concrete and suburbs. */
 export const MODERN_PLACES = {
-  town: grouped([GLASS_TOWER, 8, 0], [standing(MODERN_TILES.town, 'tower'), 21, 11], [standing(MODERN_TILES.town, 'apartments'), 0, 17], [standing(MODERN_TILES.town, 'shop'), 13, 28]),
-  village: grouped([TREE, 22, 0], [SLATED_HOUSE, 7, 3], [TILED_HOUSE, 0, 12], [SLATED_HOUSE, 16, 13]),
+  ...MODERN_TOWNS,
   house: pixelPicture({ o: '#2b2a30', s: '#c07a60', t: '#98594a', u: '#b4b0a8', v: '#d9d6ce', g: '#8fd0ec', w: '#fbf6ea', h: '#9aa8b8', l: '#73828f', d: '#48545f', m: '#5f6d7a', k: '#b0483c', y: '#ffd76a', r: '#1e2733', q: '#a8dcf4', b: '#e8523f', c: '#ffe9a0', x: '#b0362c', p: '#20242c', a: '#8a96a4' }, [
     '.................oooo..........',
     '.................osto..........',

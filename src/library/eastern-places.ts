@@ -1,6 +1,7 @@
-import { grouped, piece, standing, type Places } from './place-parts.js';
-import { FIRELIGHT, pixelPicture } from './tile-parts.js';
 import { EASTERN_TILES, LAMPLIGHT, RED_LANTERN } from './eastern-tiles.js';
+import { EASTERN_TOWNS, HOUSE } from './eastern-towns.js';
+import { grouped, standing, type Places } from './place-parts.js';
+import { FIRELIGHT, pixelPicture } from './tile-parts.js';
 
 const RED_PAGODA = pixelPicture({ g: '#f0c65a', o: '#1b2030', w: '#f6efdf', v: '#d8ccb4', k: '#4a2a26', h: '#ffb08a', d: '#862a26', l: '#e2583e', m: '#bc3e30', s: '#c4bfb4', t: '#928d84', r: '#8a2a2a', y: '#1b2030' }, [
   '...........g...........',
@@ -39,12 +40,11 @@ const RED_PAGODA = pixelPicture({ g: '#f0c65a', o: '#1b2030', w: '#f6efdf', v: '
   '.ossssssssssttttttttto.',
   '.ooooooooooooooooooooo.',
 ], { y: LAMPLIGHT, k: LAMPLIGHT });
-const HOUSE = standing(EASTERN_TILES.town, 'house');
 
 /** Pagodas, and halls under roofs with upturned eaves. */
 export const EASTERN_PLACES = {
+  ...EASTERN_TOWNS,
   town: grouped([RED_PAGODA, 5, 0], [HOUSE, 0, 26], [HOUSE, 19, 26]),
-  village: grouped([piece('blossom_tree'), 19, 0], [HOUSE, 8, 4], [HOUSE, 0, 12], [HOUSE, 16, 13]),
   house: pixelPicture({ o: '#1b2030', w: '#f6efdf', v: '#d8ccb4', y: '#ffdf90', k: '#4a2a26', s: '#c4bfb4', t: '#928d84', h: '#8ea2bc', d: '#36445e', l: '#667a98', m: '#4f617e', g: '#f0c65a', r: '#96302e' }, [
     '......ggooooooooooogg.....',
     '......oohhhhhhhhhhhoo.....',
@@ -125,44 +125,6 @@ export const EASTERN_PLACES = {
     '...osssssssssssstttttttto...',
     '...oooooooooooooooooooooo...',
   ], { y: LAMPLIGHT, g: RED_LANTERN, q: RED_LANTERN, U: LAMPLIGHT }),
-  castle: pixelPicture({ o: '#1b2030', l: '#c4bfb4', d: '#6a665f', m: '#928d84', k: '#4a2a26', w: '#f6efdf', v: '#d8ccb4', h: '#8ea2bc', g: '#f0c65a', s: '#667a98', r: '#36445e', q: '#4f617e', y: '#4a2a26' }, [
-    '..........g..........g..........',
-    '..........ggoooooooogg..........',
-    '..........oghhhhhhhhgo..........',
-    '.........oohsrssrqqrhoo.........',
-    '......ooohhssrssrqqrqhhooo......',
-    '......oooorssrssrqqrqqoooo......',
-    '..........oooooooooooo..........',
-    '..........oowyywwyyvooo.........',
-    '..........oooooooooooho.........',
-    '.......o.orssrssrqqrqqro.o......',
-    '....ooohohrssrssrqqrqqrhohooo...',
-    '....oooohsrssrssrqqrqqrqhoooo...',
-    '........ooooooooooooooooo.......',
-    '........owkkwwwyywwvkkvo........',
-    '.......oooooooooooooooooo.......',
-    '......ohhhhhhhhhhhhhhhhhho......',
-    '......orssrssrssrqqrqqrqqo......',
-    '.....osrssrssrssrqqrqqrqqro.....',
-    'oo.oohsrssrssrssrqqrqqrqqrhoo.oo',
-    'ooohhssrssrssrssrqqrqqrqqrqhhooo',
-    '..oorssrssrssrssrqqrqqrqqrqqoo..',
-    '....oooooooooooooooooooooooo....',
-    '.....owwyywwwkkwwwyyvvvkkvo.....',
-    '.....owwyywwwkkwwwyyvvvkkvo.....',
-    '.....owwwwwwwwwwwwwwvvvvvvo.....',
-    '....oowwwwwwwwwwwwwwvvvvvvoo....',
-    '....oooooooooooooooooooooooo....',
-    '....oddddlddddldddddddddmddo....',
-    '....ollllldloooooooommdmmmmo....',
-    '...odllllldloggggggommdmmmmmo...',
-    '...oddlddddlokkookkodmddddmdo...',
-    '...ollldllllokkookkommmmmdmmo...',
-    '..olllldllllokkookkommmmmdmmmo..',
-    '..olddddldddokkookkodddmddddmo..',
-    '..oldllllldlokkookkommdmmmmmdo..',
-    '.oooooooooooooooooooooooooooooo.',
-  ], { y: LAMPLIGHT }),
   palace: standing(EASTERN_TILES.structure, 'palace'),
   tower: pixelPicture({ g: '#f0c65a', o: '#1b2030', w: '#f6efdf', v: '#d8ccb4', k: '#4a2a26', h: '#8ea2bc', d: '#36445e', l: '#667a98', m: '#4f617e', s: '#c4bfb4', t: '#928d84', r: '#96302e', y: '#1b2030' }, [
     '...........g...........',
