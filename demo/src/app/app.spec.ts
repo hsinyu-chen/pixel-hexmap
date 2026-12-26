@@ -2,12 +2,11 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import axe from 'axe-core';
 import { FILTERS, TERRAIN_KINDS, centerOf, mapSpan, type TerrainKind } from 'pixel-hexmap';
 import { HexView } from 'pixel-hexmap/draw';
-import { mockCanvases } from 'pixel-hexmap/testing';
+import { firePointer, fireWheel, mockCanvases, type PointerAt } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { MOST_ADDED } from './blocks';
 import { Day } from './day';
-import { Hdr } from './hdr';
 import { MapState } from './map-state';
 import { FRESH_SEED } from './random-map';
 import { packed, unpacked } from './share';
@@ -81,13 +80,18 @@ describe('App', () => {
     const hdrScreen = Object.assign(new EventTarget(), { matches: true });
     const { matchMedia } = window;
     vi.spyOn(window, 'matchMedia').mockImplementation(query => (query.includes('dynamic-range') ? hdrScreen as unknown as MediaQueryList : matchMedia.call(window, query)));
-    fixture.destroy();
-    TestBed.resetTestingModule();
-    await visit();
+    const lit = vi.spyOn(HexView.prototype, 'setHdrLights').mockResolvedValue(false);
+    const again = async () => {
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      await visit();
+      await fixture.whenStable();
+    };
+    await again();
+    expect(lit).toHaveBeenCalledWith(true);
     expect(box()).toBeNull();
-
-    TestBed.inject(Hdr).works.set(true);
-    await fixture.whenStable();
+    lit.mockResolvedValue(true);
+    await again();
     const warning = () => host.querySelector<HTMLElement>('#hdr-warning')!;
     expect([box()!.checked, warning().hidden, warning().textContent.includes('OLED')]).toEqual([true, false, true]);
     const { violations } = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
@@ -95,6 +99,7 @@ describe('App', () => {
     box()!.click();
     await fixture.whenStable();
     expect([box()!.checked, warning().hidden]).toEqual([false, true]);
+    expect(lit).toHaveBeenLastCalledWith(false);
     hdrScreen.matches = false;
     hdrScreen.dispatchEvent(Object.assign(new Event('change'), { matches: false }));
     await fixture.whenStable();
@@ -107,6 +112,16 @@ describe('App', () => {
     expect([...host.querySelectorAll<HTMLInputElement>('.bar input[type=radio]:checked')].map(({ value }) => value)).toEqual(['night']);
   });
 
+  it('has its water move until that is turned off', async () => {
+    const moved = vi.spyOn(HexView.prototype, 'moveWater');
+    const water = all<HTMLLabelElement>('.toggle', 'Moving water')[0].querySelector('input')!;
+    for (const isMoving of [false, true]) {
+      water.click();
+      await fixture.whenStable();
+      expect(moved).toHaveBeenLastCalledWith(isMoving);
+    }
+  });
+
   it('paints the map with the filters of the hour', async () => {
     const [shown, filtered] = [vi.spyOn(HexView.prototype, 'show'), vi.spyOn(HexView.prototype, 'setFilters')];
     await click('.bar input[value=night]');
@@ -117,36 +132,140 @@ describe('App', () => {
     expect(shown).toHaveBeenLastCalledWith(state.map());
   });
 
-  it('paints where the pointer goes, without a gap, and takes the whole stroke back', async () => {
-    const span = mapSpan(state.size());
-    vi.spyOn(surface(), 'getBoundingClientRect').mockReturnValue({ left: 10, top: 20, width: span.width * 10, height: span.height * 10 } as DOMRect);
-    surface().setPointerCapture = () => undefined;
-    const at = (type: string, col: number, row: number, { pointerType = 'mouse', buttons = 1 } = {}) => {
+  describe('with a mouse and fingers', () => {
+    const scroll = () => host.querySelector<HTMLElement>('.scroll')!;
+    const span = () => mapSpan(state.size());
+    /** The width of the map as the page sets it, which starts at 10, 20 of the window but for what is scrolled. */
+    const width = () => parseFloat(surface().style.width);
+    let scrolled: { x: number; y: number };
+
+    beforeEach(() => {
+      scrolled = { x: 0, y: 0 };
+      vi.spyOn(surface(), 'getBoundingClientRect').mockImplementation(() => ({ left: 10 - scrolled.x, top: 20 - scrolled.y, width: width(), height: parseFloat(surface().style.height) }) as DOMRect);
+      vi.spyOn(scroll(), 'scrollBy').mockImplementation(((x: number, y: number) => {
+        scrolled = { x: scrolled.x + x, y: scrolled.y + y };
+      }) as never);
+      scroll().setPointerCapture = () => undefined;
+    });
+
+    /** Where in the window the centre of a cell is. */
+    function centerOn(col: number, row: number): { x: number; y: number } {
       const { x, y } = centerOf(state.size(), row * state.size().cols + col);
-      surface().dispatchEvent(new PointerEvent(type, { clientX: 10 + x * 10, clientY: 20 + y * 10, button: 0, buttons, pointerType }));
+      return { x: 10 - scrolled.x + x / span().width * width(), y: 20 - scrolled.y + y / span().width * width() };
+    }
+    const fire = (type: string, col: number, row: number, more: Partial<PointerAt> = {}) => firePointer(surface(), type, { ...centerOn(col, row), type: 'mouse', ...more });
+    const frame = async () => {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await fixture.whenStable();
     };
-    const before = state.cells();
-    state.take(placeOf('void'));
-    const painted = () => state.cells().flatMap((place, cell) => (place !== before[cell] ? [cell] : []));
-    at('pointerdown', 3, 0);
-    at('pointermove', 9, 0);
-    at('pointerup', 9, 0);
-    at('pointermove', 20, 0, { buttons: 0 });
-    expect(painted()).toEqual([3, 4, 5, 6, 7, 8, 9]);
-    await fixture.whenStable();
-    await click('.bar button', 'Undo');
-    expect(painted()).toEqual([]);
+    const tap = (col: number, row: number) => {
+      const { x: clientX, y: clientY } = centerOn(col, row);
+      surface().dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY, detail: 1 }));
+    };
 
-    at('pointerdown', 5, 0, { pointerType: 'touch' });
-    expect(painted()).toEqual([]);
-    at('click', 5, 0);
-    expect(painted()).toEqual([5]);
-    state.undo();
+    it('paints where the pointer goes, without a gap, and takes the whole stroke back', async () => {
+      const before = state.cells();
+      state.take(placeOf('void'));
+      const painted = () => state.cells().flatMap((place, cell) => (place !== before[cell] ? [cell] : []));
+      fire('pointerdown', 3, 0);
+      await frame();
+      fire('pointermove', 9, 0);
+      fire('pointerup', 9, 0);
+      fire('pointermove', 20, 0, { buttons: 0 });
+      expect(painted()).toEqual([3, 4, 5, 6, 7, 8, 9]);
+      await fixture.whenStable();
+      await click('.bar button', 'Undo');
+      expect(painted()).toEqual([]);
 
-    at('pointerdown', 3, 0);
-    at('pointermove', 4, 0, { buttons: 2 });
-    at('pointermove', 9, 0, { buttons: 2 });
-    expect(painted()).toEqual([3]);
+      fire('pointerdown', 5, 0, { type: 'touch' });
+      await frame();
+      expect(painted()).toEqual([]);
+      fire('pointerup', 5, 0, { type: 'touch' });
+      tap(5, 0);
+      expect(painted()).toEqual([5]);
+      state.undo();
+
+      fire('pointerdown', 3, 0);
+      fire('pointermove', 4, 0, { buttons: 2 });
+      fire('pointermove', 9, 0, { buttons: 2 });
+      expect(painted()).toEqual([3]);
+    });
+
+    it('goes where somebody who explores presses, and no farther', () => {
+      state.tool.set('explore');
+      fire('pointerdown', 3, 1);
+      fire('pointermove', 9, 1);
+      fire('pointerup', 9, 1);
+      expect(state.here()).toBe(state.size().cols + 3);
+    });
+
+    it.each([['right', 2, 2], ['middle', 1, 4]])('is dragged with the %s button, and paints nothing', async (_name, button, buttons) => {
+      const [before, from] = [state.cells(), scrolled];
+      fire('pointerdown', 9, 9, { button, buttons });
+      await fixture.whenStable();
+      expect(surface().classList).toContain('held');
+      expect(surface().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))).toBe(false);
+      const { x, y } = centerOn(9, 9);
+      firePointer(surface(), 'pointermove', { x: x - 30, y: y - 20, type: 'mouse', button: -1, buttons });
+      await frame();
+      firePointer(surface(), 'pointerup', { x: x - 30, y: y - 20, type: 'mouse', button, buttons: 0 });
+      await fixture.whenStable();
+      expect(scrolled).toEqual({ x: from.x + 30, y: from.y + 20 });
+      expect(surface().classList).not.toContain('held');
+      expect(state.cells()).toBe(before);
+    });
+
+    it('is as large as the wheel and the buttons say, and keeps what is under the cursor there', async () => {
+      const sides = async (turn: () => unknown, times: number) => {
+        const seen = [];
+        for (let i = 0; i < times; i++) {
+          await turn();
+          await frame();
+          seen.push(width() / span().width);
+        }
+        return seen;
+      };
+      const at = centerOn(12, 7);
+      const wheel = (deltaY: number) => () => fireWheel(surface(), { clientX: at.x, clientY: at.y, deltaY });
+      expect(await sides(wheel(-100), 3)).toEqual([72, 96, 96]);
+      expect(centerOn(12, 7).x).toBeCloseTo(at.x);
+      expect(centerOn(12, 7).y).toBeCloseTo(at.y);
+      expect(await sides(wheel(100), 8)).toEqual([72, 48, 24, 12, 6, 4, 2, 2]);
+      expect(centerOn(12, 7).x).toBeCloseTo(at.x);
+      expect(await sides(() => click('.bar button[aria-label="Zoom in"]'), 2)).toEqual([4, 6]);
+    });
+
+    it('is no smaller than the window needs to show all of it, but for the sizes that tell the pictures', async () => {
+      vi.spyOn(scroll(), 'clientWidth', 'get').mockReturnValue(1000);
+      vi.spyOn(scroll(), 'clientHeight', 'get').mockReturnValue(700);
+      const least = async () => {
+        for (let i = 0; i < 9; i++) await click('.bar button[aria-label="Zoom out"]');
+        return width() / span().width;
+      };
+      expect(await least()).toBe(12);
+      state.makeRandom({ size: '300 × 300' });
+      await fixture.whenStable();
+      expect(await least()).toBe(2);
+    });
+
+    it('goes with two fingers, and stops at the nearest size once they let go', async () => {
+      const [a, b] = [centerOn(4, 4), centerOn(8, 4)];
+      const middle = centerOn(6, 4);
+      const finger = (type: string, id: number, { x, y }: { x: number; y: number }) => firePointer(surface(), type, { id, x, y });
+      finger('pointerdown', 1, a);
+      finger('pointerdown', 2, b);
+      finger('pointermove', 1, { x: a.x + 25, y: a.y });
+      finger('pointermove', 2, { x: b.x - 25, y: b.y });
+      await frame();
+      const between = width() / span().width;
+      expect(between).toBeGreaterThan(24);
+      expect(between).toBeLessThan(48);
+      expect(centerOn(6, 4).x).toBeCloseTo(middle.x);
+      finger('pointerup', 2, b);
+      finger('pointerup', 1, a);
+      await fixture.whenStable();
+      expect([24, 48]).toContain(width() / span().width);
+    });
   });
 
   it('goes over the map with the arrow keys and says where it is', async () => {

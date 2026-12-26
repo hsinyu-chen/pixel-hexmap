@@ -1,9 +1,9 @@
-import { Component, ElementRef, afterRenderEffect, computed, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal } from '@angular/core';
 import type { HexMap, MapFilter } from 'pixel-hexmap';
 import { HexView } from 'pixel-hexmap/draw';
 import { Language } from '../language';
 
-/** A map as large as the element is, with filters over it, of which only what is in sight is painted. */
+/** A map as large as the element is, with moving water, filters over it and HDR lights, of which only what is in sight is painted. */
 @Component({
   selector: 'app-scrolled-map',
   templateUrl: './scrolled-map.html',
@@ -13,6 +13,12 @@ import { Language } from '../language';
 export class ScrolledMap {
   readonly map = input.required<HexMap>();
   readonly filters = input<readonly (MapFilter | null)[]>([]);
+
+  readonly waterMoves = input(false);
+  /** Its lights are to be brighter than white. */
+  readonly hdrLights = input(false);
+  /** Tells whether they are, each time they are to be. */
+  readonly hdrWorks = output<boolean>();
 
   protected readonly words = inject(Language).words;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -30,6 +36,21 @@ export class ScrolledMap {
           console.error('The map could not be painted.', e);
           if (isLast) this.failure.set(true);
         });
+      },
+    });
+    afterRenderEffect({ write: () => this.view().moveWater(this.waterMoves()) });
+    afterRenderEffect({
+      write: onCleanup => {
+        if (!this.hdrLights()) return;
+        const view = this.view();
+        let isOver = false;
+        onCleanup(() => {
+          isOver = true;
+          void view.setHdrLights(false);
+        });
+        view.setHdrLights(true).then(works => {
+          if (!isOver) this.hdrWorks.emit(works);
+        }, (e: unknown) => console.error('The HDR lights could not be shown.', e));
       },
     });
     afterRenderEffect({

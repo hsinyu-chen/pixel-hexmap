@@ -146,7 +146,7 @@ export const EN = {
   cancel: 'Cancel',
   loading: 'Loading…',
 
-  choose: 'Choose a block, then paint with it on the map. Hold the right mouse button to drag the map.',
+  choose: 'Choose a block, then paint with it on the map. The wheel zooms, and the right mouse button drags the map.',
   blocks: 'Block to paint with',
   name: 'Name',
   copy: 'Copy block',

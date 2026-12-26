@@ -130,7 +130,7 @@ export const ZH_TW: Words = {
   cancel: '取消',
   loading: '載入中…',
 
-  choose: '選一種圖塊，在地圖上畫。按住滑鼠右鍵可以拖曳地圖。',
+  choose: '選一種圖塊，在地圖上畫。滾輪縮放，按住滑鼠右鍵拖曳地圖。',
   blocks: '要畫的圖塊',
   name: '名稱',
   copy: '複製圖塊',

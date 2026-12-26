@@ -1,5 +1,7 @@
-import { Component, DOCUMENT, ElementRef, afterRenderEffect, computed, inject, signal, untracked, viewChild } from '@angular/core';
-import { CELL_SIDE, cellAt, centerOf, halfHeightAt, mapSpan } from 'pixel-hexmap';
+import { Component, DOCUMENT, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, inject, signal, untracked, viewChild } from '@angular/core';
+import { cellAt, centerOf, halfHeightAt, mapSpan } from 'pixel-hexmap';
+import { MapGestures, type ScreenPoint } from 'pixel-hexmap/gestures';
+import { Hdr } from '../hdr';
 import { Language } from '../language';
 import { pngOf } from '../map-png';
 import { MapState } from '../map-state';
@@ -10,12 +12,12 @@ const CORNERS = [[0, -1], [0.5, -1], [0.5, 1], [0, 1], [-0.5, 1], [-0.5, -1]].ma
 
 const STEPS: Readonly<Record<string, readonly [cols: number, rows: number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-const ZOOMS = [0.5, 1, 2, 3, 4];
-
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
+/** How many pixels of the page a cell can be wide: each a whole number of pixels for every one of the picture. */
+const SIDES = [1, 2, 4, 6, 12, 24, 48, 72, 96];
+/** The one a cell has at first, the same in every window, whatever of the map shows in it. */
+const FIRST_SIDE = 48;
+/** The largest that is of use only for a map which does not fit into the window. */
+const FAR_SIDE = 6;
 
 /** The map with a mark on the cell under the pointer or the one the arrow keys went to, painted on or walked over. */
 @Component({
@@ -29,15 +31,15 @@ export class MapStage {
   private readonly language = inject(Language);
   protected readonly words = this.language.words;
   private readonly document = inject(DOCUMENT);
+  private readonly destroyed = inject(DestroyRef);
   private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
+  protected readonly hdr = inject(Hdr);
 
-  /** Opens the same in every window, whatever of the map shows in it. */
-  protected readonly zoom = signal(2);
+  /** How many pixels of the page a cell is wide; none of {@link SIDES} while two fingers are on the map. */
+  protected readonly side = signal(FIRST_SIDE);
   protected readonly corners = CORNERS;
   protected readonly span = computed(() => mapSpan(this.state.size()));
-  /** How many pixels of the page a cell is wide. */
-  protected readonly side = computed(() => CELL_SIDE * this.zoom());
   protected readonly viewBox = computed(() => `0 0 ${this.span().width} ${this.span().height}`);
 
   /** The cell with the mark; null for none. */
@@ -56,30 +58,33 @@ export class MapStage {
   });
   protected readonly task = computed(() => (this.state.tool() === 'explore' ? this.words().goThere : this.words().paintWith(this.language.nameOf(this.state.block()))));
 
-  /** The stroke drawn with the mouse: where it is, and whether it changed anything yet; null while none is. */
-  private stroke: { at: Point; hasPainted: boolean } | null = null;
-  /** Where the pointer and the scrolled map were added up when the right button took hold of the map; null while it does not. */
-  protected readonly hold = signal<Point | null>(null);
-  /** The last press was not one of the mouse. */
-  private isTouched = false;
-  /** The point of the map in the middle of what shows, as shares of its width and height; the visitor has not chosen it for a map that `opens`. */
-  private readonly middle = signal<Point & { readonly opens: boolean }>({ x: 0.5, y: 0.5, opens: true });
+  private gestures: MapGestures | null = null;
+  /** The stroke going on, and whether it changed anything yet. */
+  private stroke: { hasPainted: boolean } | null = null;
+  /** What two fingers have hold of, and how wide a cell was then. */
+  private pinch: { readonly spot: ScreenPoint; readonly side: number } | null = null;
+  /** The mouse holds the map to drag it. */
+  protected readonly isHeld = signal(false);
+  /** What of the map is to be where in the window, as shares of its width and height; without `at` it `opens`, with that in the middle. */
+  private readonly place = signal<{ readonly spot: ScreenPoint; readonly at?: ScreenPoint }>({ spot: { x: 0.5, y: 0.5 } });
 
   constructor() {
-    // Comes before the effect that sets the middle, so that it runs again once the map has its new size.
+    afterNextRender({ write: () => this.listen() });
+    // Comes before the effect that sets the place, so that it runs again once the map has its new size.
     afterRenderEffect({
       read: () => {
-        this.zoom();
-        const { x, y, opens } = this.middle();
-        const box = this.box().nativeElement;
-        box.scrollTo(x * box.scrollWidth - box.clientWidth / 2, y * box.scrollHeight - box.clientHeight / 2);
-        if (opens) untracked(() => this.showWalker());
+        this.side();
+        const { spot, at } = this.place();
+        const now = this.pointAt(spot);
+        const to = at ?? this.middle();
+        this.box().nativeElement.scrollBy(now.x - to.x, now.y - to.y);
+        if (!at) untracked(() => this.showWalker());
       },
     });
     afterRenderEffect({
       read: () => {
         this.span();
-        this.middle.set({ x: 0.5, y: 0.5, opens: true });
+        this.place.set({ spot: { x: 0.5, y: 0.5 } });
       },
     });
     afterRenderEffect({
@@ -91,11 +96,11 @@ export class MapStage {
     });
   }
 
-  /** Shows the map the next size larger, or smaller for -1. */
-  zoomBy(step: 1 | -1): void {
-    const box = this.box().nativeElement;
-    this.middle.set({ x: (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth, y: (box.scrollTop + box.clientHeight / 2) / box.scrollHeight, opens: false });
-    this.zoom.update(zoom => ZOOMS[ZOOMS.indexOf(zoom) + step] ?? zoom);
+  /** Shows the map so many sizes larger, or smaller below 0, with what is at `at` of the window staying there. */
+  zoomBy(steps: number, at = this.middle()): void {
+    const sides = this.sides();
+    const next = Math.min(Math.max(sides.indexOf(nearestOf(sides, this.side())) + steps, 0), sides.length - 1);
+    this.zoomTo(sides[next], this.spotAt(at), at);
   }
 
   png(): Promise<Blob | null> {
@@ -104,45 +109,59 @@ export class MapStage {
 
   /** Ends the stroke or lets go of the map, and what comes of the mouse until the next press changes nothing. */
   release(): void {
-    this.stroke = null;
-    this.hold.set(null);
+    this.gestures?.stop();
+    this.isHeld.set(false);
   }
 
-  protected press(event: PointerEvent): void {
-    // A finger or a pen scrolls the map; it paints with a tap, which comes as a click.
-    this.isTouched = event.pointerType !== 'mouse';
-    if (this.isTouched || (event.button !== 0 && event.button !== 2)) return;
-    this.surface().nativeElement.setPointerCapture(event.pointerId);
-    if (event.button === 2) {
-      const { scrollLeft, scrollTop } = this.box().nativeElement;
-      this.hold.set({ x: event.clientX + scrollLeft, y: event.clientY + scrollTop });
-      return;
-    }
-    const at = this.pointOf(event);
-    if (this.state.tool() === 'paint') this.stroke = { at, hasPainted: false };
-    this.useAlong(at, at);
+  private listen(): void {
+    const box = this.box().nativeElement;
+    const gestures = new MapGestures(box, {
+      touchScrolls: true,
+      onDrag: ({ x, y }) => box.scrollBy(-x, -y),
+      onZoom: (steps, at) => this.zoomBy(steps, at),
+      onPinch: (times, from, to) => {
+        const { spot, side } = this.pinch ??= { spot: this.spotAt(from), side: this.side() };
+        const sides = this.sides();
+        this.zoomTo(Math.min(Math.max(side * times, sides[0]), sides[sides.length - 1]), spot, to);
+      },
+      onPinchEnd: at => {
+        if (this.pinch) this.zoomTo(nearestOf(this.sides(), this.side()), this.pinch.spot, at);
+        this.pinch = null;
+      },
+      onStroke: points => this.draw(points),
+      onStrokeEnd: () => {
+        this.stroke = null;
+      },
+    });
+    gestures.press = 'stroke';
+    this.gestures = gestures;
+    this.destroyed.onDestroy(() => gestures.dispose());
+  }
+
+  private draw(points: readonly ScreenPoint[]): void {
+    const isFirst = this.stroke === null;
+    this.stroke ??= { hasPainted: false };
+    // Whoever explores goes where they press, and no farther.
+    const along = this.state.tool() === 'paint' ? points.slice(1).flatMap((to, i) => this.cellsAlong(points[i], to)) : [];
+    const cells = isFirst ? [this.cellAt(points[0]), ...along] : along;
+    this.use(cells.filter(cell => cell !== null));
+  }
+
+  protected press({ pointerType, button }: PointerEvent): void {
+    this.isHeld.set(pointerType === 'mouse' && button !== 0);
   }
 
   protected move(event: PointerEvent): void {
-    if (event.pointerType !== 'mouse') return;
-    const hold = this.hold();
-    // With another button held, letting go of the first one comes as a move.
-    if ((event.buttons & (hold ? 2 : 1)) === 0) this.release();
-    else if (hold) return this.box().nativeElement.scrollTo(hold.x - event.clientX, hold.y - event.clientY);
-    const at = this.pointOf(event);
-    this.marked.set(this.cellAt(at));
-    if (!this.stroke) return;
-    this.useAlong(this.stroke.at, at);
-    this.stroke.at = at;
+    if (event.pointerType === 'mouse') this.marked.set(this.cellAt(pointOf(event)));
   }
 
   protected leave(): void {
-    if (!this.stroke) this.marked.set(null);
+    this.marked.set(null);
   }
 
+  /** A finger or a pen scrolls the map, and paints with a tap; what the mouse does is a stroke, after which no click comes. */
   protected tap(event: MouseEvent): void {
-    if (!this.isTouched) return;
-    const cell = this.cellAt(this.pointOf(event));
+    const cell = this.cellAt(pointOf(event));
     this.marked.set(cell);
     if (cell !== null) this.use([cell]);
   }
@@ -168,29 +187,59 @@ export class MapStage {
 
   /** Does with `cells`, touched at once, what the tool does. */
   private use(cells: readonly number[]): void {
+    if (cells.length === 0) return;
     if (this.state.tool() === 'explore') return this.state.walk(cells[cells.length - 1]);
     const hasPainted = this.state.paint(cells, !this.stroke?.hasPainted);
     if (this.stroke && hasPainted) this.stroke.hasPainted = true;
   }
 
-  private useAlong(from: Point, to: Point): void {
-    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) * 3));
-    const cells = Array.from({ length: steps + 1 }, (_, i) => this.cellAt({ x: from.x + (to.x - from.x) * i / steps, y: from.y + (to.y - from.y) * i / steps })).filter(cell => cell !== null);
-    if (cells.length > 0) this.use(cells);
+  /** The cells on the way from one point of the window to another, without a gap and without the one it starts in; null for one off the map. */
+  private cellsAlong(from: ScreenPoint, to: ScreenPoint): readonly (number | null)[] {
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / this.surface().nativeElement.getBoundingClientRect().width * this.span().width * 3));
+    return Array.from({ length: steps }, (_, i) => this.cellAt({ x: from.x + (to.x - from.x) * (i + 1) / steps, y: from.y + (to.y - from.y) * (i + 1) / steps }));
   }
 
-  private centerOf(cell: number): Point {
+  /** The sizes there are for this map and this screen, on which nothing smaller than two of its pixels tells a cell. */
+  private sides(): readonly number[] {
+    const { width, height } = this.span();
+    const { clientWidth, clientHeight } = this.box().nativeElement;
+    const scale = this.document.defaultView?.devicePixelRatio ?? 1;
+    const fits = (side: number) => width * side <= clientWidth && height * side <= clientHeight;
+    return SIDES.filter((side, i) => side * scale >= 2 && (side > FAR_SIDE || !fits(SIDES[i + 1])));
+  }
+
+  private zoomTo(side: number, spot: ScreenPoint, at: ScreenPoint): void {
+    this.side.set(side);
+    this.place.set({ spot, at });
+  }
+
+  private centerOf(cell: number): ScreenPoint {
     return centerOf(this.state.size(), cell);
   }
 
-  private cellAt(point: Point): number | null {
-    return cellAt(this.state.size(), point);
+  /** The cell at `at` of the window; null off the map. */
+  private cellAt(at: ScreenPoint): number | null {
+    const [{ x, y }, { width, height }] = [this.spotAt(at), this.span()];
+    return cellAt(this.state.size(), { x: x * width, y: y * height });
   }
 
-  private pointOf({ clientX, clientY }: MouseEvent): Point {
+  /** What of the map is at `at` of the window, as shares of its width and height. */
+  private spotAt(at: ScreenPoint): ScreenPoint {
     const { left, top, width, height } = this.surface().nativeElement.getBoundingClientRect();
-    const span = this.span();
-    return { x: (clientX - left) / width * span.width, y: (clientY - top) / height * span.height };
+    return { x: (at.x - left) / width, y: (at.y - top) / height };
+  }
+
+  /** Where in the window `spot` of the map is. */
+  private pointAt({ x, y }: ScreenPoint): ScreenPoint {
+    const { left, top, width, height } = this.surface().nativeElement.getBoundingClientRect();
+    return { x: left + x * width, y: top + y * height };
+  }
+
+  /** The middle of what shows, in the window. */
+  private middle(): ScreenPoint {
+    const box = this.box().nativeElement;
+    const { left, top } = box.getBoundingClientRect();
+    return { x: left + box.clientWidth / 2, y: top + box.clientHeight / 2 };
   }
 
   private scrollToMark(): void {
@@ -210,7 +259,7 @@ export class MapStage {
   }
 
   /** How far to scroll until `at` shows, with `room` pixels around it. */
-  private wayTo(at: Point, room: number): { readonly left: number; readonly top: number } {
+  private wayTo(at: ScreenPoint, room: number): { readonly left: number; readonly top: number } {
     const box = this.box().nativeElement;
     const { x, y } = this.placeOf(at);
     const shift = (to: number, from: number, length: number) => Math.min(0, to - room - from) + Math.max(0, to + room - from - length);
@@ -218,8 +267,16 @@ export class MapStage {
   }
 
   /** Where `at` lies in what can be scrolled, in pixels. */
-  private placeOf({ x, y }: Point): Point {
+  private placeOf({ x, y }: ScreenPoint): ScreenPoint {
     const surface = this.surface().nativeElement;
     return { x: surface.offsetLeft + x / this.span().width * surface.offsetWidth, y: surface.offsetTop + y / this.span().height * surface.offsetHeight };
   }
+}
+
+function pointOf({ clientX, clientY }: MouseEvent): ScreenPoint {
+  return { x: clientX, y: clientY };
+}
+
+function nearestOf(sides: readonly number[], side: number): number {
+  return sides.reduce((best, one) => (Math.abs(Math.log(one / side)) < Math.abs(Math.log(best / side)) ? one : best));
 }
