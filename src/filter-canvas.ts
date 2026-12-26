@@ -1,9 +1,9 @@
+import { layFilters, layLights, layersOf, type FilterLayer } from './filter-layers.js';
 import { joinedBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { areLitBy, type MapFilter } from './map-filter.js';
-import { ALL, FilterPart, emptyLike, putPixels, resized, type MapCanvases, type PictureSize, type PiecePainter } from './map-canvases.js';
+import { ALL, FilterPart, emptyLike, putPiece, resized, type MapCanvases, type PictureSize, type PiecePainter } from './map-canvases.js';
 import { regionPainter } from './tile-filter.js';
 import type { Land } from './tile-land.js';
-import { LIGHT_CLEARS } from './tile-lights.js';
 
 /** The picture of a filter over some cells. */
 class Region extends FilterPart {
@@ -20,8 +20,7 @@ class Region extends FilterPart {
     const paint = regionPainter(land, this.filter);
     return piece => {
       const pixels = paint(piece);
-      const { left, top, right, bottom } = piece;
-      return () => (pixels ? putPixels(this.canvas, pixels, left, top) : this.canvas.getContext('2d')?.clearRect(left, top, right - left, bottom - top));
+      return () => putPiece(this.canvas, pixels, piece);
     };
   }
 }
@@ -33,46 +32,6 @@ interface Layers {
 }
 
 const NOTHING: Layers = { filters: [], regions: [] };
-
-/** How bright the ground that shines is among the HDR lights: a whole sea of lava as bright as a window would dazzle. */
-const HDR_GROUND = 0.7;
-
-/** What lays colours and other canvases on one. */
-interface Compositor {
-  readonly fill: (color: string, how: GlobalCompositeOperation, opacity: number) => void;
-  readonly draw: (from: HTMLCanvasElement | null, how: GlobalCompositeOperation, opacity: number) => void;
-}
-
-/** Empties `box` of `canvas`, or all of it, and lays there what `lay` does; nothing on a canvas without a pixel or a 2D context. */
-function composed(canvas: HTMLCanvasElement, box: PixelBox | undefined, lay: (on: Compositor) => void): void {
-  const context = canvas.getContext('2d');
-  const { left, top, right, bottom } = box ?? { left: 0, top: 0, right: canvas.width, bottom: canvas.height };
-  const [width, height] = [right - left, bottom - top];
-  if (!context || width === 0 || height === 0) return;
-  const how = (composite: GlobalCompositeOperation, opacity: number) => {
-    context.globalCompositeOperation = composite;
-    context.globalAlpha = opacity;
-  };
-  context.save();
-  // `destination-in` would clear all of the canvas outside the box.
-  context.beginPath();
-  context.rect(left, top, width, height);
-  context.clip();
-  context.clearRect(left, top, width, height);
-  lay({
-    fill: (color, composite, opacity) => {
-      how(composite, opacity);
-      context.fillStyle = color;
-      context.fillRect(left, top, width, height);
-    },
-    draw: (from, composite, opacity) => {
-      if (!from || opacity === 0) return;
-      how(composite, opacity);
-      context.drawImage(from, left, top, width, height, left, top, width, height);
-    },
-  });
-  context.restore();
-}
 
 /** The canvas that filters lie on, over the canvases of a `map`. */
 export class FilterCanvas {
@@ -159,43 +118,14 @@ export class FilterCanvas {
 
   /** Lays the filters anew, in `box` alone or everywhere. */
   lay(box?: PixelBox): void {
-    const { canvas, map: { picture, guides } } = this;
-    if (!canvas) return;
-    resized(canvas, picture);
-    composed(canvas, box, ({ fill, draw }) => {
-      for (const { color, opacity, lights = 0, region } of this.layers()) {
-        if (region) {
-          draw(region.canvas, 'source-over', 1);
-          continue;
-        }
-        fill(color, 'source-over', opacity);
-        draw(guides.shining, 'destination-out', lights);
-        for (let i = 0; i < LIGHT_CLEARS; i++) draw(guides.lights, 'destination-out', lights);
-        draw(guides.lights, 'source-over', lights);
-      }
-      if (this.laid.filters.length === 0) return;
-      draw(guides.unseen, 'source-atop', 1);
-      // Where nothing of the map is painted yet nothing lies over it.
-      draw(picture, 'destination-in', 1);
-    });
+    if (!this.canvas) return;
+    layFilters(this.canvas, this.map, this.layers(), box);
     this.onLaid(box);
   }
 
-  /** Lays on `canvas`, in `box` alone or everywhere, what shines through the filters in its own colours, as much of it as those over it and the dark leave. */
+  /** {@link layLights} of the filters that lie there. */
   layLights(canvas: HTMLCanvasElement, box?: PixelBox): void {
-    const { guides } = this.map;
-    composed(canvas, box, ({ fill, draw }) => {
-      for (const { color, opacity, lights = 0, region } of this.layers()) {
-        if (region) {
-          draw(region.canvas, 'destination-out', 1);
-          continue;
-        }
-        fill(color, 'destination-out', opacity);
-        draw(guides.shining, 'source-over', lights * HDR_GROUND);
-        draw(guides.lights, 'source-over', lights);
-      }
-      draw(guides.unseen, 'destination-out', 1);
-    });
+    layLights(canvas, this.map.guides, this.layers(), box);
   }
 
   /** Lets the pictures of all regions go; what lies on the canvas stays. */
@@ -204,13 +134,8 @@ export class FilterCanvas {
     this.canvas = null;
   }
 
-  /** The filters that lie there from the bottom up, each over some cells with its picture; one whose picture is not there is left out. */
-  private layers(): readonly (MapFilter & { readonly region: Region | null })[] {
-    const regions = this.laid.regions.values();
-    return this.laid.filters.flatMap(filter => {
-      const region = filter.cells ? regions.next().value : null;
-      return region === undefined ? [] : [{ ...filter, region }];
-    });
+  private layers(): readonly FilterLayer[] {
+    return layersOf(this.laid.filters, this.laid.regions.map(({ canvas }) => canvas));
   }
 
   /** All that is painted for `layers`. */

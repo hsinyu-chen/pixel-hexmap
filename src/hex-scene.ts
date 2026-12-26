@@ -113,10 +113,14 @@ export function pixelsPerCell({ cols, rows }: GridSize): number {
 
 /** What the picture of `map` is painted from; throws where the map does not hold together or names what does not exist. */
 export function hexScene(map: HexMap): HexScene {
+  return scenesOf(map)(pixelsPerCell(map));
+}
+
+/** Gives {@link hexScene} of `map` for each number of pixels a cell, even, that it is asked for: what does not go by that is found once. */
+export function scenesOf(map: HexMap): (side: number) => HexScene {
   assertHexMap(map);
   assertStyle(map);
   const { cols, rows, keepClear = [], gridLines = false } = map;
-  const side = pixelsPerCell(map);
   const recipes = map.looks.map((look, i) => recipeOf(look, map, i));
   const written = map.looks.map(writtenOut);
   const groundKeys = recipes.map((recipe, i) => (recipe.gate || hasPaletteColor(map.looks[i]) ? `${i} ${groundKey(recipe)}` : groundKey(recipe)));
@@ -124,21 +128,13 @@ export function hexScene(map: HexMap): HexScene {
   const land = terrain.map(of => (of === UNSEEN ? UNSEEN : groundKeys.indexOf(groundKeys[of])));
   const footed = recipes.map((recipe, i) => ({ footing: footingOf(written[i], recipe), height: recipe.height }));
   const ground = shownGround(terrain, map, footed, land);
-  const looks = recipes.map(recipe => lookAt(recipe, side));
-  const under = looks.some(({ band }) => band?.covers === false) ? groundUnder(ground, looks, map, terrain, footed, land) : ground;
-  return {
-    cols,
-    rows,
-    side,
-    looks,
-    keys: recipes.map((recipe, i) => `${i} ${JSON.stringify(recipe)}`),
-    groundKeys,
-    terrain,
-    land,
-    ground,
-    under,
-    marked: new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN)),
-    gridLines,
+  const keys = recipes.map((recipe, i) => `${i} ${JSON.stringify(recipe)}`);
+  const marked = new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN));
+  let under: Int16Array | null = null;
+  return side => {
+    const looks = recipes.map(recipe => lookAt(recipe, side));
+    under ??= looks.some(({ band }) => band?.covers === false) ? groundUnder(ground, looks, map, terrain, footed, land) : ground;
+    return { cols, rows, side, looks, keys, groundKeys, terrain, land, ground, under, marked, gridLines };
   };
 }
 

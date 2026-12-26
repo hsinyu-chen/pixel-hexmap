@@ -12,33 +12,61 @@ const GROUND_REACH = { before: 1, after: 2.5 };
 /** How many cells off a cell that is another terrain than it was changes how a band runs, on a map that has any: where it goes under another, where it ends and which way it bends each go by the cells one further along. */
 const BAND_REACH = 6;
 
+/** How near each other changed cells are looked at together, in cells, and the most places they are looked at in: past that all together. */
+const TOGETHER = 6;
+const MOST_PLACES = 24;
+
 /** Finds the part of the picture of `next`, in whole pixels, that differs from the picture of `before`, null for none; a step at a time, each short, for a caller that must not hold up the page. */
 export function* changedBox(before: Land, next: Land): Generator<void, PixelBox | null> {
-  const [was, now] = [before.scene, next.scene];
-  const { cols, rows, side } = now;
-  if (was.cols !== cols || was.rows !== rows || was.side !== side || was.gridLines !== now.gridLines) return wholeBox(now);
+  const { scene } = next;
+  if (!isAsLarge(before.scene, scene)) return wholeBox(scene);
+  const moved = rectOf(gridOf(scene), scene.cols, isOther(before.scene, scene));
+  if (!moved) return null;
+  return (yield* boxesAround(before, next, [moved]))[0];
+}
+
+/** {@link changedBox} in parts, one for each place where cells changed, which can lie over each other: far less than the box around them all where two are far apart. */
+export function* changedBoxes(before: Land, next: Land): Generator<void, readonly PixelBox[]> {
+  const { scene } = next;
+  if (!isAsLarge(before.scene, scene)) return [wholeBox(scene)];
+  return yield* boxesAround(before, next, placesOf(scene, isOther(before.scene, scene)));
+}
+
+/** Whether two maps have the same cells and lines, so that parts of their pictures can be the same. */
+function isAsLarge(was: HexScene, now: HexScene): boolean {
+  return was.cols === now.cols && was.rows === now.rows && was.side === now.side && was.gridLines === now.gridLines;
+}
+
+/** Tells whether a cell is another land than it was, which is what the props around it go by, or shows otherwise. */
+function isOther(was: HexScene, now: HexScene): (at: number) => boolean {
   const same = now.keys.map((key, i) => key === was.keys[i]);
   const sameGround = now.groundKeys.map((key, i) => key === was.groundKeys[i]);
-  /** Whether a cell is the land it was, which is what the props around it go by, and whether it shows as it did. */
-  const isKept = (at: number) => was.terrain[at] === now.terrain[at] && was.ground[at] === now.ground[at] && was.under[at] === now.under[at]
-    && (now.terrain[at] === UNSEEN || (same[now.terrain[at]] && sameGround[now.ground[at]] && sameGround[now.under[at]] && was.marked.has(at) === now.marked.has(at)));
+  return at => was.terrain[at] !== now.terrain[at] || was.ground[at] !== now.ground[at] || was.under[at] !== now.under[at]
+    || (now.terrain[at] !== UNSEEN && (!same[now.terrain[at]] || !sameGround[now.ground[at]] || !sameGround[now.under[at]] || was.marked.has(at) !== now.marked.has(at)));
+}
 
-  const moved = rectOf({ west: 0, north: 0, east: cols - 1, south: rows - 1 }, cols, at => !isKept(at));
-  if (!moved) return null;
+/** What differs between the pictures of `before` and `next` around each of `places`, which hold every cell that is another. */
+function* boxesAround(before: Land, next: Land, places: readonly CellRect[]): Generator<void, PixelBox[]> {
+  if (places.length === 0) return [];
   const withProps = (box: Box) => around([before, next].map(({ propReach }) => widened(box, propReach.changed)));
-  let ground: Box = { left: moved.west - GROUND_REACH.before, top: moved.north - GROUND_REACH.before, right: moved.east + GROUND_REACH.after, bottom: moved.south + GROUND_REACH.after };
-  const banded = before.bands || next.bands ? changedBands(before, next, moved) : moved;
-  if (banded !== moved) ground = around([ground, boxOfCells(banded)]);
-  let box = withProps(ground);
-  yield;
-  if (before.city) next.city?.takeOver(before.city, ground, box);
-  for (const changes of [changedRelief(before, next, moved), changedCity(before, next, banded), changedSky(before, next, moved)]) {
-    for (const parts of changes) {
-      box = around([box, ...parts]);
-      yield;
+  const parts: { readonly moved: CellRect; readonly banded: CellRect; readonly ground: Box; box: Box }[] = [];
+  for (const moved of places) {
+    let ground: Box = { left: moved.west - GROUND_REACH.before, top: moved.north - GROUND_REACH.before, right: moved.east + GROUND_REACH.after, bottom: moved.south + GROUND_REACH.after };
+    const banded = before.bands || next.bands ? changedBands(before, next, moved) : moved;
+    if (banded !== moved) ground = around([ground, boxOfCells(banded)]);
+    parts.push({ moved, banded, ground, box: withProps(ground) });
+    yield;
+  }
+  if (before.city) next.city?.takeOver(before.city, around(parts.map(({ ground }) => ground)), around(parts.map(({ box }) => box)));
+  for (const part of parts) {
+    for (const changes of [changedRelief(before, next, part.moved), changedCity(before, next, part.banded), changedSky(before, next, part.moved)]) {
+      for (const boxes of changes) {
+        part.box = around([part.box, ...boxes]);
+        yield;
+      }
     }
   }
-  return pixelBoxOf(box, now);
+  return parts.map(({ box }) => pixelBoxOf(box, next.scene));
 }
 
 /** The rectangle around the cells of `moved` and those near it in which a band runs, or a gate stands, another way. */
@@ -68,12 +96,33 @@ function beyond({ west, north, east, south }: CellRect, by: number): CellRect {
   return { west: west - by, north: north - by, east: east + by, south: south + by };
 }
 
+/** All cells of a map. */
+function gridOf({ cols, rows }: GridSize): CellRect {
+  return { west: 0, north: 0, east: cols - 1, south: rows - 1 };
+}
+
 /** The part of the picture of `land` that water moves in, in whole pixels; null for none. */
 export function movingBox(land: Land): PixelBox | null {
-  const { cols, rows, terrain } = land.scene;
-  const flowing = rectOf({ west: 0, north: 0, east: cols - 1, south: rows - 1 }, cols, at => terrain[at] !== UNSEEN && land.around(at).flows);
+  const { cols, terrain } = land.scene;
+  const flowing = rectOf(gridOf(land.scene), cols, at => terrain[at] !== UNSEEN && land.around(at).flows);
   if (!flowing) return null;
   return pixelBoxOf(boxOfCells(flowing), land.scene);
+}
+
+/** Rectangles around the cells of a map that `isIn` holds for: one for those near each other, but a single one where that would give too many. */
+function placesOf(size: GridSize, isIn: (at: number) => boolean): readonly CellRect[] {
+  const { cols, rows } = size;
+  const places: { west: number; north: number; east: number; south: number }[] = [];
+  for (let at = 0; at < cols * rows; at++) {
+    if (!isIn(at)) continue;
+    const [col, row] = [at % cols, Math.floor(at / cols)];
+    const place = places.find(({ west, east, south }) => col >= west - TOGETHER && col <= east + TOGETHER && row <= south + TOGETHER);
+    if (!place) {
+      if (places.length === MOST_PLACES) return [rectOf(gridOf(size), cols, isIn)!];
+      places.push({ west: col, north: row, east: col, south: row });
+    } else [place.west, place.east, place.south] = [Math.min(place.west, col), Math.max(place.east, col), row];
+  }
+  return places;
 }
 
 /** The smallest rectangle around the cells of `within`, on a grid of `cols` columns, that `isIn` holds for; null for none. */

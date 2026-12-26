@@ -28,6 +28,12 @@ export function putPixels(canvas: HTMLCanvasElement, { width, height, data }: Pi
   context.putImageData(image, left, top);
 }
 
+/** Puts `pixels` on `canvas` in their place `piece`, or empties it for null. */
+export function putPiece(canvas: HTMLCanvasElement, pixels: Pixels | null, { left, top, right, bottom }: PixelBox): void {
+  if (pixels) putPixels(canvas, pixels, left, top);
+  else canvas.getContext('2d')?.clearRect(left, top, right - left, bottom - top);
+}
+
 /** Gives `canvas` a size, which empties it, unless it has that already; returns whether it had not. */
 export function resized(canvas: HTMLCanvasElement, { width, height }: PictureSize): boolean {
   if (canvas.width === width && canvas.height === height) return false;
@@ -82,11 +88,10 @@ export class GuideCanvases extends FilterPart {
     };
   }
 
-  put(guides: FilterGuides, { left, top, right, bottom }: PixelBox): void {
+  put(guides: FilterGuides, piece: PixelBox): void {
     for (const name of GUIDES) {
-      const pixels = guides[name];
-      if (pixels) putPixels(this[name] ??= emptyLike(this.picture), pixels, left, top);
-      else this[name]?.getContext('2d')?.clearRect(left, top, right - left, bottom - top);
+      const canvas = guides[name] ? this[name] ??= emptyLike(this.picture) : this[name];
+      if (canvas) putPiece(canvas, guides[name], piece);
     }
   }
 
