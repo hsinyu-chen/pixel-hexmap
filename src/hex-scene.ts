@@ -216,9 +216,10 @@ export function joinedBox(a: PixelBox | null, b: PixelBox | null, scene: HexScen
 /** `scene` with the patterns of its terrains in their `lit` colours; `scene` itself where none has one. */
 export function litScene(scene: HexScene): HexScene {
   const { looks, keys, groundKeys } = scene;
-  if (looks.every(({ lit }) => !lit)) return scene;
-  const litKeys = (of: readonly string[]) => of.map((key, i) => (looks[i].lit ? `lit ${key}` : key));
-  return { ...scene, looks: looks.map(look => look.lit ?? look), keys: litKeys(keys), groundKeys: litKeys(groundKeys) };
+  const lit = looks.map(look => look.lit());
+  if (lit.every(look => !look)) return scene;
+  const litKeys = (of: readonly string[]) => of.map((key, i) => (lit[i] ? `lit ${key}` : key));
+  return { ...scene, looks: looks.map((look, i) => lit[i] ?? look), keys: litKeys(keys), groundKeys: litKeys(groundKeys) };
 }
 
 /** The part of `box`, in pixels, that is in the picture of `scene`. */

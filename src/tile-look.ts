@@ -50,7 +50,7 @@ export interface TileLook {
   /** What floats over it; null for nothing. */
   readonly above: AboveLook | null;
   /** The same terrain with its patterns in their `lit` colours; null where none has one. */
-  readonly lit: TileLook | null;
+  readonly lit: () => TileLook | null;
 }
 
 /** How the buildings of a city are; lengths in pixels at {@link CELL_SIDE} a cell. */
@@ -250,10 +250,8 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
     growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size], crowding),
     deep: mixed(base, DEEP, 0.4),
     above: above ? aboveLook(above, ink, side) : null,
-    // Made only once somebody has it get dark.
-    get lit() {
-      return lit ??= ground.layers.some(layer => layer.lit !== undefined) ? lookOf(litRecipe(recipe), side) : null;
-    },
+    // Made only once somebody has it get dark. V8 looks every field of an object with a getter up by its name, and the looks are read for each pixel.
+    lit: () => lit ??= ground.layers.some(layer => layer.lit !== undefined) ? lookOf(litRecipe(recipe), side) : null,
   };
 }
 
