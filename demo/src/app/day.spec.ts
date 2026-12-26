@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { FILTERS, type MapFilter } from 'pixel-hexmap';
+import { FILTERS, daylight, type MapFilter } from 'pixel-hexmap';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Day } from './day';
+import { Day, MAP_TIMES } from './day';
 
 describe('Day', () => {
   let day: Day;
@@ -37,20 +37,36 @@ describe('Day', () => {
     expect(day.filter()).toBe(night);
   });
 
-  it('stands still while it is off or nobody sees the page, and lies over nothing while it is off', () => {
+  it('stands still while nobody sees the page', () => {
     vi.advanceTimersByTime(32_000);
     const hour = day.hour();
-    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     vi.advanceTimersByTime(5000);
     expect(day.hour()).toBe(hour);
-    hidden.mockRestore();
-    day.passes.set(false);
+  });
+
+  it('stays at the time that is chosen, and passes on from there', () => {
+    const lights = MAP_TIMES.slice(1).map(time => {
+      day.choose(time);
+      TestBed.tick();
+      vi.advanceTimersByTime(20_000);
+      return day.filter();
+    });
+    expect(lights).toEqual([FILTERS.dawn, null, FILTERS.dusk, FILTERS.night]);
+    day.choose('dusk');
+    day.choose('passing');
     TestBed.tick();
-    vi.advanceTimersByTime(5000);
-    expect([day.hour(), day.filter()]).toEqual([hour, null]);
-    day.passes.set(true);
+    expect(day.filter()).toEqual(FILTERS.dusk);
+    vi.advanceTimersByTime(16_000);
+    expect(day.filter()).toEqual(FILTERS.night);
+  });
+
+  it('is by day, and stays so, where the system asks for less motion', () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    TestBed.resetTestingModule();
+    const still = TestBed.inject(Day);
     TestBed.tick();
-    vi.advanceTimersByTime(1000);
-    expect(day.hour()).toBeGreaterThan(hour);
+    vi.advanceTimersByTime(20_000);
+    expect([still.time(), still.filter()]).toEqual(['day', daylight(12)]);
   });
 });

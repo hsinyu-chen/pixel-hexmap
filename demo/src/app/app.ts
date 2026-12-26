@@ -4,7 +4,7 @@ import { BlockMaking } from './block-maker/block-making';
 import { BlockPicker } from './block-picker/block-picker';
 import { MOST_ADDED } from './blocks';
 import { Choice } from './choice/choice';
-import { Day } from './day';
+import { Day, MAP_TIMES } from './day';
 import { DescribedMap } from './described-map/described-map';
 import { MapMaking } from './described-map/map-making';
 import { Hdr } from './hdr';
@@ -51,6 +51,7 @@ export class App {
   protected readonly tabs = TABS;
   protected readonly tab = signal<Tab>('map');
   protected readonly tools = TOOLS;
+  protected readonly times = MAP_TIMES;
   protected readonly told = signal('');
   private silence: ReturnType<typeof setTimeout> | undefined;
 

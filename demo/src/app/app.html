@@ -15,7 +15,7 @@
 
   <div class="bar" role="group" [attr.aria-label]="words().view">
     <label class="toggle"><input type="checkbox" [checked]="state.fog()" (change)="state.fog.set(!state.fog())"> {{ words().fog }}</label>
-    <label class="toggle"><input type="checkbox" [checked]="day.passes()" (change)="day.passes.set(!day.passes())"> {{ words().dayAndNight }}</label>
+    <app-choice [label]="words().timeOfDay" [options]="times" [names]="words().times" [value]="day.time()" (valueChange)="day.choose($event)" />
     @if (hdr.isOffered()) {
       <label class="toggle"><input type="checkbox" aria-describedby="hdr-warning" [checked]="hdr.isOn()" (change)="hdr.turn(!hdr.isOn())"> {{ words().hdrLights }}</label>
       <p id="hdr-warning" class="warning" [hidden]="!hdr.isOn()">

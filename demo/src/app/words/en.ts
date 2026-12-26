@@ -2,6 +2,7 @@ import type { TileParam, TileParamValues } from 'pixel-hexmap';
 import type { Land } from 'pixel-hexmap/random';
 import type { LookWay } from 'pixel-hexmap/prompt';
 import type { Origin } from '../blocks';
+import type { MapTime } from '../day';
 import type { SliderKey } from '../map-maker/map-maker';
 import type { PageStyleId, Tool } from '../map-state';
 import type { DownloadFailure } from '../models/built-in';
@@ -22,7 +23,8 @@ export const EN = {
   map: 'Map',
   view: 'View',
   fog: 'Fog of war',
-  dayAndNight: 'Day and night',
+  timeOfDay: 'Time of day',
+  times: { passing: 'passing', dawn: 'dawn', day: 'day', dusk: 'dusk', night: 'night' } satisfies NamesOf<MapTime>,
   hdrLights: 'HDR lights',
   hdrWarning: 'For OLED screens, or Mini LED with many zones. Turn this off if lights get a halo or the dark turns grey.',
   movingWater: 'Moving water',

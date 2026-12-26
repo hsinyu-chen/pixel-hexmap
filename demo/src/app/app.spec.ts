@@ -1,11 +1,12 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import axe from 'axe-core';
-import { TERRAIN_KINDS, centerOf, mapSpan, type TerrainKind } from 'pixel-hexmap';
+import { FILTERS, TERRAIN_KINDS, centerOf, mapSpan, type TerrainKind } from 'pixel-hexmap';
 import { HexCanvas } from 'pixel-hexmap/draw';
 import { mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { MOST_ADDED } from './blocks';
+import { Day } from './day';
 import { Hdr } from './hdr';
 import { MapState } from './map-state';
 import { FRESH_SEED } from './random-map';
@@ -104,6 +105,12 @@ describe('App', () => {
     hdrScreen.dispatchEvent(Object.assign(new Event('change'), { matches: false }));
     await fixture.whenStable();
     expect(box()).toBeNull();
+  });
+
+  it('has the time of day that is chosen', async () => {
+    await click('.bar input[value=night]');
+    expect(TestBed.inject(Day).filter()).toEqual(FILTERS.night);
+    expect([...host.querySelectorAll<HTMLInputElement>('.bar input[type=radio]:checked')].map(({ value }) => value)).toEqual(['night']);
   });
 
   it('paints the map', async () => {
@@ -299,7 +306,7 @@ describe('App', () => {
       if (end) slider(label).dispatchEvent(new Event('change'));
       await fixture.whenStable();
     };
-    const checked = () => [...host.querySelectorAll<HTMLInputElement>('app-choice input:checked')].map(({ value }) => value);
+    const checked = () => [...host.querySelectorAll<HTMLInputElement>('app-map-maker app-choice input:checked')].map(({ value }) => value);
     const seed = () => host.querySelector<HTMLInputElement>('.make input')!;
     const code = () => host.querySelector('pre')!.textContent;
 
