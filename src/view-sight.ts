@@ -1,7 +1,7 @@
 import type { PictureSize } from './map-canvases.js';
 import type { Box } from './tile-box.js';
 
-/** What of an element is in sight, as shares of its width and height, null for nothing; its size as it is laid out, and how many pixels of the screen it is wide. */
+/** What of an element is in sight, as shares of its width and height, null for nothing; its size as it is laid out, and how many pixels of the screen that is wide. */
 export interface Sight {
   readonly part: Box | null;
   readonly size: PictureSize;
@@ -13,24 +13,26 @@ function holderOf({ assignedSlot, parentElement, parentNode }: Element): Element
   return assignedSlot ?? parentElement ?? (parentNode as Partial<ShadowRoot> | null)?.host ?? null;
 }
 
-/** Tells what of `element` is in sight, and when that can have changed: something around it scrolled or took another size. */
-export class SightWatcher {
-  private readonly over = new AbortController();
-  private readonly resizes: ResizeObserver;
-  private readonly watched = new Set<Element>();
-  private readonly followed = new Set<Node>();
+/** What is heard of a page. */
+interface Hearing {
+  readonly document: Document;
+  readonly over: AbortController;
+  readonly resizes: ResizeObserver;
+  readonly moves: MutationObserver;
+  readonly entries: IntersectionObserver;
+  readonly watched: Set<Element>;
+  readonly followed: Set<Node>;
+}
 
-  constructor(private readonly element: HTMLElement, private readonly onChange: () => void) {
-    this.resizes = new ResizeObserver(onChange);
-    const { signal } = this.over;
-    const document = element.ownerDocument;
-    this.follow(document);
-    // Also comes when the page is on another screen or zoomed.
-    document.defaultView?.addEventListener('resize', onChange, { signal });
-  }
+/** Tells what of `element` is in sight, and from the first look on when that can have changed: something around it scrolled or took another size, it came into sight, or it is in another window now. */
+export class SightWatcher {
+  private hearing: Hearing | null = null;
+
+  constructor(private readonly element: HTMLElement, private readonly onChange: () => void) {}
 
   look(): Sight {
     const { element } = this;
+    this.hear(element.ownerDocument);
     const { defaultView: window, documentElement: page } = element.ownerDocument;
     const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
     let part: Box = { left: Math.max(left, 0), top: Math.max(top, 0), right: Math.min(right, page.clientWidth), bottom: Math.min(bottom, page.clientHeight) };
@@ -45,33 +47,60 @@ export class SightWatcher {
       part = { left: Math.max(part.left, x), top: Math.max(part.top, y), right: Math.min(part.right, x + around.clientWidth), bottom: Math.min(part.bottom, y + around.clientHeight) };
     }
     const layout = window?.getComputedStyle(element);
+    // Unlike its box on the screen this goes by no `transform`: one can end with nothing that tells of it, as that of a dialog that opens.
+    const size = { width: parseFloat(layout?.width ?? '') || width, height: parseFloat(layout?.height ?? '') || height };
     const isSeen = part.right > part.left && part.bottom > part.top;
     return {
       part: isSeen ? { left: (part.left - left) / width, top: (part.top - top) / height, right: (part.right - left) / width, bottom: (part.bottom - top) / height } : null,
-      // Unlike its box on the screen this goes by no `transform`, such as one of a gesture that goes on.
-      size: { width: parseFloat(layout?.width ?? '') || width, height: parseFloat(layout?.height ?? '') || height },
-      width: width * (window?.devicePixelRatio ?? 1),
+      size,
+      width: size.width * (element.currentCSSZoom ?? 1) * (window?.devicePixelRatio ?? 1),
     };
   }
 
   end(): void {
-    this.over.abort();
-    this.resizes.disconnect();
+    this.hearing?.over.abort();
+    this.hearing?.resizes.disconnect();
+    this.hearing?.moves.disconnect();
+    this.hearing?.entries.disconnect();
+    this.hearing = null;
+  }
+
+  private hear(document: Document): void {
+    if (this.hearing?.document === document) return;
+    this.end();
+    const window = document.defaultView;
+    const over = new AbortController();
+    // That of another window tells of nothing while nobody can see that one.
+    const resizes = new (window?.ResizeObserver ?? ResizeObserver)(this.onChange);
+    const moves = new MutationObserver(() => {
+      if (this.element.ownerDocument !== document) this.onChange();
+    });
+    // Of what a `transform` brings into sight, such as a panel that slides in, nothing else tells.
+    const entries = new (window?.IntersectionObserver ?? IntersectionObserver)(this.onChange);
+    entries.observe(this.element);
+    this.hearing = { document, over, resizes, moves, entries, watched: new Set(), followed: new Set() };
+    this.follow(document);
+    // Also comes when the page is on another screen or zoomed.
+    window?.addEventListener('resize', this.onChange, { signal: over.signal });
   }
 
   /** Watching one that is watched already would tell of a change each time. */
   private watch(element: Element): void {
     const root = element.getRootNode();
     if ('host' in root) this.follow(root);
-    if (this.watched.has(element)) return;
-    this.watched.add(element);
-    this.resizes.observe(element);
+    const { watched, resizes, moves } = this.hearing!;
+    if (watched.has(element)) return;
+    watched.add(element);
+    resizes.observe(element);
+    moves.observe(element, { childList: true });
   }
 
   /** Hears of all that scrolls in `root`: the scrolling of an element passes by only on the way down, and not outside the shadow tree it is in. */
   private follow(root: Node): void {
-    if (this.followed.has(root)) return;
-    this.followed.add(root);
-    root.addEventListener('scroll', this.onChange, { capture: true, passive: true, signal: this.over.signal });
+    const { followed, over, moves } = this.hearing!;
+    if (followed.has(root)) return;
+    followed.add(root);
+    moves.observe(root, { childList: true });
+    root.addEventListener('scroll', this.onChange, { capture: true, passive: true, signal: over.signal });
   }
 }

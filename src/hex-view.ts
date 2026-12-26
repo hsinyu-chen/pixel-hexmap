@@ -22,6 +22,7 @@ export interface HexViewOptions extends CrewOptions {
 const MOST_PIXELS = 16_000_000;
 /** For how long nothing goes on until it counts as still. */
 const STILL_MS = 200;
+const SIDES = ['left', 'top', 'right', 'bottom'] as const;
 
 /** What shows of a map beside the colours over all of it: whether patterns have their `lit` colours, and the filters over some cells. */
 interface Look {
@@ -255,6 +256,7 @@ export class HexView {
     const { size } = this;
     if (!size) return;
     if (getComputedStyle(this.box).position === 'static') this.box.style.position = 'relative';
+    const before = this.course?.part ?? null;
     const { part, size: frame, width } = this.sight.look();
     if (part) {
       const side = width / mapSpan(size).width;
@@ -264,12 +266,14 @@ export class HexView {
       this.seen = chunksIn(boxAround(part, level, size, 0), level);
       this.wanted = chunksWanted(this.course, level, size, this.flows);
     } else {
+      this.course = null;
       this.stage.rest();
       this.seen = this.wanted = [];
     }
     this.goOn();
     clearTimeout(this.waking);
-    if (!this.isStill || !this.isCalm) this.waking = setTimeout(() => this.watch(), STILL_MS);
+    const isStill = SIDES.every(side => part?.[side] === before?.[side]);
+    if (!isStill || !this.isCalm) this.waking = setTimeout(() => this.watch(), STILL_MS);
   }
 
   /** `part` of the map in sight, with how fast its middle went there from what was before; one that is somewhere else at once did not go there. */
@@ -280,11 +284,6 @@ export class HexView {
     const [x, y] = [part.left + part.right - before.part.left - before.part.right, part.top + part.bottom - before.part.top - before.part.bottom].map(twice => twice / 2);
     const isJump = Math.abs(x) > part.right - part.left || Math.abs(y) > part.bottom - part.top;
     return ms === 0 ? { ...before, part } : { part, dx: isJump ? 0 : x / ms, dy: isJump ? 0 : y / ms, at };
-  }
-
-  /** Nobody scrolls. */
-  private get isStill(): boolean {
-    return !this.course || (this.course.dx === 0 && this.course.dy === 0);
   }
 
   /** Nobody changes the map. */

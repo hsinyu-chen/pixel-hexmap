@@ -278,6 +278,78 @@ describe('HexView', () => {
     await eventually(() => expect(asked).toHaveBeenCalled());
   });
 
+  it('goes along to another window, whose own sizes it goes by', async () => {
+    const next = changedAt(MAP, cellAt(2, 2));
+    const observed: Element[] = [];
+    const ResizesThere = class extends ResizeObserver {
+      override observe = (element: Element) => void observed.push(element);
+    };
+    const there = document.implementation.createHTMLDocument('Another window');
+    Object.defineProperty(there, 'defaultView', { value: Object.create(window, { ResizeObserver: { value: ResizesThere } }) });
+    for (const side of ['clientWidth', 'clientHeight']) Object.defineProperty(there.documentElement, side, { get: () => 1000 });
+    bench.open({ workers: 0 });
+    await bench.view.show(MAP);
+    const left = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+    there.body.append(there.adoptNode(bench.page.scroller));
+    await bench.view.show(next);
+    expect(left).toHaveBeenCalledOnce();
+    expect(observed).toContain(bench.page.box);
+    bench.page.scrollTo(530, 330);
+    await eventually(() => bench.expectShown(next));
+  });
+
+  it('has the level for the size of the box, whatever transform it is under, as in a dialog that opens', async () => {
+    bench.open();
+    const [frame] = bench.page.box.children;
+    const { width, height } = bench.page.box.getBoundingClientRect();
+    Object.assign((frame as HTMLElement).style, { width: `${width}px`, height: `${height}px` });
+    frame.getBoundingClientRect = () => ({ left: 0, top: 0, right: width * 0.8, bottom: height * 0.8, width: width * 0.8, height: height * 0.8 }) as DOMRect;
+    await bench.view.show(MAP);
+    bench.expectShown(MAP);
+  });
+
+  it('goes on in another window it is put into later, and back in its own', async () => {
+    const there = document.implementation.createHTMLDocument('Another window');
+    Object.defineProperty(there, 'defaultView', { value: window });
+    for (const side of ['clientWidth', 'clientHeight']) Object.defineProperty(there.documentElement, side, { get: () => 1000 });
+    bench.open({ workers: 0 });
+    await bench.view.show(MAP);
+    for (const [body, left, top] of [[there.body, 530, 330], [document.body, 0, 330]] as const) {
+      body.append(bench.page.scroller);
+      await new Promise(resolve => setTimeout(resolve));
+      bench.page.scrollTo(left, top);
+      await eventually(() => bench.expectShown(MAP));
+    }
+  });
+
+  it('shows what comes into sight by itself, as in a panel that slides in, until that is there', async () => {
+    const entered: (() => void)[] = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(onEnter: () => void) {
+        entered.push(onEnter);
+      }
+      readonly observe = () => undefined;
+      readonly disconnect = () => undefined;
+    });
+    bench.open({ workers: 0 });
+    let isLeft = 5000;
+    const { scroller } = bench.page;
+    const slide = (element: Element) => {
+      const lie = element.getBoundingClientRect.bind(element);
+      element.getBoundingClientRect = () => {
+        const { left, top, right, bottom, width, height } = lie();
+        return { left: left + isLeft, top, right: right + isLeft, bottom, width, height } as DOMRect;
+      };
+    };
+    for (const element of [scroller, bench.page.box.children[0]]) slide(element);
+    expect(await bench.view.show(MAP)).toBe(true);
+    expect(bench.puts).toEqual([]);
+    isLeft = 1000 - 10;
+    entered[0]();
+    isLeft = 0;
+    await eventually(() => bench.expectShown(MAP));
+  });
+
   it('takes everything off the page and does nothing more once it is disposed of', async () => {
     bench.open();
     await bench.view.show(MAP);

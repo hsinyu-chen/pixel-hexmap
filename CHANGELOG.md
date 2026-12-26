@@ -2,6 +2,12 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## 1.1.1
+
+- `HexView` goes along when its box is put into another window, such as one for picture-in-picture, and back. It heard of what scrolls only in the window it was made in, and of the size of the box and the time for the next frame of the water only while that one was in use.
+- `HexView` goes by the size the box is laid out in, not by a `transform` it is under. In a dialog that grows as it opens it could stay at the pictures for a smaller map until somebody scrolled.
+- `HexView` shows the map in a panel that slides into sight. It stayed empty there until somebody scrolled.
+
 ## 1.1.0
 
 - `HexView`, for maps of any size: it shows the part of a map that is in sight in whatever scrolls on the page, paints it in workers and ahead of where somebody scrolls to, and draws the map another way from far away, which fades in. A map of 300 × 300 cells is there in less than a second. [More](README.md#large-maps).

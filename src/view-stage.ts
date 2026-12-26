@@ -167,7 +167,7 @@ export class ViewStage {
     this.lit = lit;
     if (this.glow) lit?.layLike(this.glow);
     if (isOther) this.hdr.draw();
-    this.beat.run(this.isSeen && this.sheets().some(({ flows }) => flows));
+    this.beat.run(this.isSeen && this.sheets().some(({ flows }) => flows) ? this.frame.ownerDocument.defaultView : null);
   }
 
   /** Moves `sheet` on once it does not cover `least` any more. */
