@@ -8,7 +8,7 @@ import { Land } from './tile-land.js';
 import { mapPainter, piecesOf } from './tile-paint.js';
 import { emptyPixels, type Pixels } from './tile-pixels.js';
 import { recalled } from './tile-values.js';
-import { LEVELS, boxOfChunk, type ChunkSpot } from './view-levels.js';
+import { COARSEST, LEVELS, boxOfChunk, type ChunkSpot } from './view-levels.js';
 
 /** The parts of a chunk that show the map, with its patterns in their usual and in their `lit` colours. Any other part is that of a {@link Region}, by its name. */
 export const DAY = 'day';
@@ -54,30 +54,28 @@ const NO_GUIDES: FilterGuides = { lights: null, shining: null, unseen: null };
 
 /** How many looks and styles are kept ready. */
 const MOST_READY = 200;
-/** The level somebody looks at and the coarsest. */
-const MOST_LANDS = 2;
+/** How many chunks are painted of a land before it is made anew: it keeps what stands in every cell it was asked for. */
+const CHUNKS_OF_LAND = 100;
 
-/** The lands of a map by level, only those used last: each takes a lot of memory. */
+/** The lands of a map. Only that of the level somebody looks at is kept, which takes a lot of memory; the coarsest has as many cells in a chunk as all chunks of that together, and is painted once. */
 class Lands {
-  private readonly lands = new Map<string, Land>();
-
+  private kept: { readonly level: number; readonly isLit: boolean; readonly land: Land; chunks: number } | null = null;
   private sceneAt: ((side: number) => HexScene) | null = null;
 
   constructor(readonly version: number, private readonly map: HexMap) {}
 
   at(level: number, isLit: boolean): Land {
-    const key = `${level} ${isLit}`;
-    const scene = () => (this.sceneAt ??= scenesOf(this.map))(LEVELS[level].side);
-    const land = this.lands.get(key) ?? new Land(isLit ? litScene(scene()) : scene());
-    this.lands.delete(key);
-    this.lands.set(key, land);
-    for (const oldest of this.lands.keys()) if (this.lands.size > MOST_LANDS) this.lands.delete(oldest);
+    const { kept } = this;
+    if (kept?.level === level && kept.isLit === isLit && kept.chunks++ < CHUNKS_OF_LAND) return kept.land;
+    const scene = (this.sceneAt ??= scenesOf(this.map))(LEVELS[level].side);
+    const land = new Land(isLit ? litScene(scene) : scene);
+    if (level !== COARSEST) this.kept = { level, isLit, land, chunks: 1 };
     return land;
   }
 
   /** That of a level in whichever colours it is there. */
   anyAt(level: number): Land {
-    return this.lands.get(`${level} true`) ?? this.at(level, false);
+    return this.at(level, this.kept?.level === level && this.kept.isLit);
   }
 
   boxOf(spot: ChunkSpot): PixelBox {
@@ -91,7 +89,8 @@ export class ChunkPainter {
   /** Those of the map before, until it is asked for something else than what changed. */
   private before: Lands | null = null;
   private regions: ReadonlyMap<string, MapFilter> = new Map();
-  private readonly regionPainters = new Map<string, { readonly land: Land; readonly paint: ReturnType<typeof regionPainter> }>();
+  /** By their filter, for as long as their land is kept. */
+  private readonly regionPainters = new WeakMap<Land, Map<MapFilter, ReturnType<typeof regionPainter>>>();
   private readonly read = recalled(MOST_READY, (text: string) => JSON.parse(text) as unknown);
 
   /** With a `pace` it paints piece by piece, taking a step after each. */
@@ -101,7 +100,6 @@ export class ChunkPainter {
   hear(news: News): void {
     if (news.kind === 'regions') {
       this.regions = new Map(news.regions.map(({ name, filter }) => [name, filter]));
-      for (const name of this.regionPainters.keys()) if (!this.regions.has(name)) this.regionPainters.delete(name);
       return;
     }
     const { version, map: { looks, style, ...rest } } = news;
@@ -138,9 +136,9 @@ export class ChunkPainter {
     const filter = this.regions.get(name);
     if (!filter) return null;
     const land = lands.anyAt(level);
-    let painter = this.regionPainters.get(name);
-    if (painter?.land !== land) this.regionPainters.set(name, painter = { land, paint: regionPainter(land, filter) });
-    const { paint } = painter;
+    const painters = this.regionPainters.get(land) ?? new Map<MapFilter, ReturnType<typeof regionPainter>>();
+    const paint = painters.get(filter) ?? regionPainter(land, filter);
+    this.regionPainters.set(land, painters.set(filter, paint));
     return box => ({ picture: paint(box), ...NO_GUIDES });
   }
 

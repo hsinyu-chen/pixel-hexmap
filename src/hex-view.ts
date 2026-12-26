@@ -13,11 +13,11 @@ import { ViewStage } from './view-stage.js';
 
 /** How a {@link HexView} paints. */
 export interface HexViewOptions extends CrewOptions {
-  /** How many pixels of what is painted are kept, each of 4 bytes, the lights and the dark among them; 32 million without it. What is in sight and right around that is kept in any case, and so is the map as it looks from the farthest. */
+  /** How many pixels of what is painted are kept, each of 4 bytes, the lights and the dark among them; 16 million without it. What is in sight and right around that is kept in any case, and so is the map as it looks from the farthest. */
   readonly mostPixels?: number;
 }
 
-const MOST_PIXELS = 32_000_000;
+const MOST_PIXELS = 16_000_000;
 /** For how long nothing goes on until it counts as still. */
 const STILL_MS = 200;
 
