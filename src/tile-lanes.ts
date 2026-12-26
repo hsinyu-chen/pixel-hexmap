@@ -168,6 +168,9 @@ class Net implements Layout {
 
   draw(left: number, top: number): LanePiece {
     const sites = this.sitesNear(left, top);
+    // No lane is wider and no square larger, so that most pixels are not asked for either.
+    const widest = Math.max(NARROWEST, this.rule.widest) * (1 + WAVER / 2);
+    const largest = SQUARE.least + SQUARE.more;
     return drawn(left, top, (x, y) => {
       const wanderedX = x + (noise(x / BEND, y / BEND, SALT.warpX) - 0.5) * WARP;
       const wanderedY = y + (noise(x / BEND, y / BEND, SALT.warpY) - 0.5) * WARP;
@@ -180,7 +183,8 @@ class Net implements Layout {
         else if (far < last) [third, last] = [site, far];
       }
       const toBorder = (next - near) / (2 * Math.hypot(first.x - second.x, first.y - second.y));
-      const isLane = toBorder < this.widthAt(first, second, x, y) / 2 || Math.sqrt(last) - Math.sqrt(near) < this.squareOf(first, second, third);
+      const toCorner = Math.sqrt(last) - Math.sqrt(near);
+      const isLane = (toBorder < widest / 2 && toBorder < this.widthAt(first, second, x, y) / 2) || (toCorner < largest && toCorner < this.squareOf(first, second, third));
       return { quarter: first.quarter, isLane };
     });
   }
