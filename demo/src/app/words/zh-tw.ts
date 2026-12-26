@@ -163,6 +163,8 @@ export const ZH_TW: Words = {
   randomMap: '隨機地圖',
   another: '換一張',
   seed: '種子',
+  making: '正在產生地圖…',
+  makingTakes: '這麼大的地圖要等幾秒。',
   randomHelp: '每改一項就換一張新的地圖，按「復原」回到上一張。種子和設定都一樣，做出來的地圖就一樣。',
   mapSize: '大小（格）',
   land: '陸地',

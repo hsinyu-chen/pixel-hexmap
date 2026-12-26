@@ -7,7 +7,7 @@ import { recipeOf } from 'pixel-hexmap/draw';
 import { parchment } from '../../../examples/style';
 import { BUILTIN_BLOCKS, FIRST_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, newBlock, placedOn, readBlockLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
 import { Day } from './day';
-import { FIRST_RANDOM, FRESH_SEED, MAP_SIZES, MOST_CARRIED, madeOf, type RandomSettings } from './random-map';
+import { FIRST_RANDOM, FRESH_SEED, MAP_SIZES, MOST_CARRIED, madeOf, makeAside, type RandomSettings } from './random-map';
 import type { SharedMap } from './share';
 import { written } from './written';
 
@@ -84,6 +84,11 @@ export class MapState {
   /** What the last random map was made with, and the next one is but for its seed; a link carries it only with a map of it that is too large to carry each cell. */
   readonly random = signal<RandomSettings>({ ...FIRST_RANDOM, seed: this.freshSeed() });
   private readonly made = computed(() => madeOf(this.random()));
+  /** The random map that is being made, which shows once it is there. */
+  private readonly making = signal<{ readonly random: RandomSettings; readonly stop: () => void } | null>(null);
+  readonly isMaking = computed(() => this.making() !== null);
+  /** {@link random}, or what the one that is being made will have been made with. */
+  readonly asked = computed(() => this.making()?.random ?? this.random());
   /** The map there is is the one of {@link random}, with nothing painted over. */
   readonly isRandom = computed(() => this.shows(this.made()));
 
@@ -232,10 +237,21 @@ export class MapState {
 
   /** Shows the random map of the settings there are, with `changed` among them. What is changed on end in one `turn` is one step to undo. */
   makeRandom(changed: Partial<RandomSettings>, turn = Symbol()): void {
-    const random = { ...this.random(), ...changed };
-    if (this.before().at(-1)?.turn !== turn) this.noteMap({ turn });
-    // It names nothing but kinds, whose blocks are always there.
-    this.put({ ...this.placed(madeOf(random))!, random });
+    const random = { ...this.asked(), ...changed };
+    const show = () => {
+      if (this.before().at(-1)?.turn !== turn) this.noteMap({ turn });
+      // It names nothing but kinds, whose blocks are always there.
+      this.put({ ...this.placed(madeOf(random))!, random });
+    };
+    this.stopMaking();
+    const stop = makeAside(random, show);
+    if (stop) this.making.set({ random, stop });
+    else show();
+  }
+
+  private stopMaking(): void {
+    this.making()?.stop();
+    this.making.set(null);
   }
 
   /** Shows a random map with another seed. */
@@ -304,6 +320,7 @@ export class MapState {
   }
 
   private put({ cols, rows, cells, blocks, draft, scale, walked, random, style, gridLines, fog }: Before): void {
+    this.stopMaking();
     if (cols !== undefined && rows !== undefined) this.size.set({ cols, rows });
     if (cells !== undefined) this.cells.set(cells);
     if (blocks !== undefined) this.blocks.set(blocks);

@@ -76,3 +76,45 @@
 .told:empty {
   padding: 0;
 }
+
+.making {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  background: #0c131acc;
+  color: #f4ecdb;
+  font-size: 1.125rem;
+}
+
+.making p {
+  margin: 0;
+}
+
+.making .takes {
+  font-size: 0.875rem;
+}
+
+.making svg {
+  width: 4em;
+}
+
+.making polygon {
+  fill: none;
+  stroke: #c9a869;
+  stroke-width: 0.08;
+  stroke-dasharray: 2 1;
+  animation: around 1.2s linear infinite;
+}
+
+@keyframes around {
+  to { stroke-dashoffset: -3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .making polygon {
+    animation: none;
+  }
+}

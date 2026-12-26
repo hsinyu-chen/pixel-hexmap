@@ -32,12 +32,12 @@ export class MapMaker {
   protected readonly lands = LANDS;
   protected readonly climates: readonly RandomSettings['climate'][] = [...CLIMATE_NAMES, 'own'];
   protected readonly sliders = SLIDERS;
-  protected readonly mostTowns = computed(() => MAP_SIZES[this.state.random().size].mostTowns);
+  protected readonly mostTowns = computed(() => MAP_SIZES[this.state.asked().size].mostTowns);
   protected readonly longestSeed = LONGEST_SEED;
-  protected readonly code = computed(() => codeOf(this.state.random()));
+  protected readonly code = computed(() => codeOf(this.state.asked()));
 
   protected setSize(size: MapSize): void {
-    this.state.makeRandom(resized(this.state.random(), size));
+    this.state.makeRandom(resized(this.state.asked(), size));
   }
 
   protected setClimate(climate: RandomSettings['climate']): void {
@@ -51,8 +51,8 @@ export class MapMaker {
   protected sow(field: HTMLInputElement): void {
     const seed = field.value.trim();
     if (!seed) this.state.another();
-    else if (seed !== this.state.random().seed) this.state.makeRandom({ seed });
-    field.value = this.state.random().seed;
+    else if (seed !== this.state.asked().seed) this.state.makeRandom({ seed });
+    field.value = this.state.asked().seed;
   }
 
   /** Makes the map of the seed even where that is the one there is: the page may show another map, or this one painted over. */
@@ -61,7 +61,7 @@ export class MapMaker {
     // This Enter only ends a word of Chinese or Japanese; Safari says so by nothing but the 229.
     if (isComposing || keyCode === 229) return;
     const seed = field.value.trim();
-    if (seed !== this.state.random().seed) return this.sow(field);
+    if (seed !== this.state.asked().seed) return this.sow(field);
     this.state.makeRandom({});
     field.value = seed;
   }

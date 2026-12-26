@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TERRAIN_KINDS, UNSEEN, type TerrainKind, type TerrainLook, type WrittenRecipe } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_BLOCKS, MOST_ADDED, MOST_BLOCKS, type Block } from './blocks';
 import { MapState } from './map-state';
 import { FIRST_RANDOM, FRESH_SEED } from './random-map';
@@ -30,6 +30,30 @@ describe('MapState', () => {
   const added = (one: MapState) => one.blocks().slice(TERRAIN_KINDS.length).map(called);
   const base = ({ look }: Block) => (look as WrittenRecipe).ground.base;
   const cellsOf = (one: MapState, place: number) => one.cells().flatMap((at, cell) => (at === place ? [cell] : []));
+
+  it('makes a very large map in a worker, shows it once it is there, and drops it when something else is asked for', () => {
+    const workers: { posted?: unknown; isEnded?: boolean; onmessage?: (event: object) => void }[] = [];
+    vi.stubGlobal('Worker', class {
+      isEnded = false;
+      posted: unknown;
+      constructor() { workers.push(this); }
+      postMessage(settings: unknown) { this.posted = settings; }
+      terminate() { this.isEnded = true; }
+    });
+    const one = state();
+    const before = one.cells();
+    one.makeRandom({ size: '1000 × 1000' });
+    expect([one.isMaking(), one.cells(), one.asked().size, one.random().size]).toEqual([true, before, '1000 × 1000', FIRST_RANDOM.size]);
+    one.makeRandom({ seed: 'large' });
+    expect(workers.map(({ isEnded }) => isEnded)).toEqual([true, false]);
+    expect(workers[1].posted).toEqual({ ...FIRST_RANDOM, size: '1000 × 1000', seed: 'large' });
+    workers[1].onmessage!({ data: { cols: 2, rows: 1, cells: [0, 1], looks: ['sea', 'grass'], walked: [1] } });
+    expect([one.isMaking(), one.size(), one.cells(), one.random().seed]).toEqual([false, { cols: 2, rows: 1 }, [placeOf('sea'), placeOf('grass')], 'large']);
+    one.makeRandom({ seed: 'other' });
+    one.undo();
+    expect([one.isMaking(), workers[2].isEnded, one.cells()]).toEqual([false, true, before]);
+    vi.unstubAllGlobals();
+  });
 
   it('starts with every kind of terrain, the vineyard, the forest to paint with, and a random map that is no step to undo', () => {
     const one = state();

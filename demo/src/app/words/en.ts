@@ -179,6 +179,8 @@ export const EN = {
   randomMap: 'Random map',
   another: 'Another map',
   seed: 'Seed',
+  making: 'Making the map…',
+  makingTakes: 'One of this size takes a few seconds.',
   randomHelp: 'Every change makes a new map, and Undo brings the one before back. The same seed with the same settings always gives the same map.',
   mapSize: 'Size in cells',
   land: 'Land',

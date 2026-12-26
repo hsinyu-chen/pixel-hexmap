@@ -137,6 +137,20 @@ describe('App', () => {
     expect([water().disabled, water().checked]).toEqual([false, true]);
   });
 
+  it('covers the map while a very large one is being made, and leaves it alone until then', async () => {
+    vi.stubGlobal('Worker', class {
+      postMessage() { /* It is still at it. */ }
+      terminate() { /* Nobody waits for it. */ }
+    });
+    const [scroll, making] = [host.querySelector<HTMLElement>('.scroll')!, () => host.querySelector('.making')?.textContent];
+    await click('app-map-maker label', '1000 × 1000');
+    expect([scroll.inert, making()]).toEqual([true, expect.stringContaining('Making the map')]);
+    expect((await axe.run(host)).violations).toEqual([]);
+    await click('app-map-maker label', '36 × 22');
+    expect([scroll.inert, making()]).toEqual([false, undefined]);
+    vi.unstubAllGlobals();
+  });
+
   it('paints the map with the filters of the hour', async () => {
     const [shown, filtered] = [vi.spyOn(HexView.prototype, 'show'), vi.spyOn(HexView.prototype, 'setFilters')];
     await click('.bar input[value=night]');
@@ -161,7 +175,11 @@ describe('App', () => {
         scrolled = { x: scrolled.x + x, y: scrolled.y + y };
       }) as never);
       scroll().setPointerCapture = () => undefined;
+      hasLessMotion(true);
     });
+
+    /** Without it the map glides from one size to the next. */
+    const hasLessMotion = (matches: boolean) => vi.spyOn(window, 'matchMedia').mockReturnValue({ matches } as MediaQueryList);
 
     /** Where in the window the centre of a cell is. */
     function centerOn(col: number, row: number): { x: number; y: number } {
@@ -252,6 +270,24 @@ describe('App', () => {
       expect(await sides(wheel(100), 8)).toEqual([72, 48, 24, 12, 6, 4, 2, 2]);
       expect(centerOn(12, 7).x).toBeCloseTo(at.x);
       expect(await sides(() => click('.bar button[aria-label="Zoom in"]'), 2)).toEqual([4, 6]);
+    });
+
+    it('glides to another size with what is under the cursor staying there, and goes on from there with the next turn of the wheel', async () => {
+      hasLessMotion(false);
+      const at = centerOn(12, 7);
+      const seen = [width() / span().width];
+      const turn = () => fireWheel(surface(), { clientX: at.x, clientY: at.y, deltaY: 100 });
+      turn();
+      await frame();
+      turn();
+      while (seen[seen.length - 1] !== 12) {
+        await new Promise(resolve => setTimeout(resolve, 20));
+        await fixture.whenStable();
+        seen.push(width() / span().width);
+        expect(centerOn(12, 7).x).toBeCloseTo(at.x);
+      }
+      expect(seen).toEqual([...seen].sort((a, b) => b - a));
+      expect(seen.some(side => side < 48 && side > 12)).toBe(true);
     });
 
     it('is no smaller than the window needs to show all of it, but for the sizes that tell the pictures', async () => {

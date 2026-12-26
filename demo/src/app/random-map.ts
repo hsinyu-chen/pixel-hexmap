@@ -8,11 +8,14 @@ export const MAP_SIZES = {
   '100 × 70': { cols: 100, rows: 70, mostTowns: 30 },
   '180 × 120': { cols: 180, rows: 120, mostTowns: 60 },
   '300 × 300': { cols: 300, rows: 300, mostTowns: 100 },
+  '1000 × 1000': { cols: 1000, rows: 1000, mostTowns: 300 },
 } as const;
 export type MapSize = keyof typeof MAP_SIZES;
 export const MAP_SIZE_NAMES = Object.keys(MAP_SIZES) as readonly MapSize[];
 /** How many cells a map has at most for a link to carry each of them where it could do with the settings of a random map, which another version of the package may make another map of. */
 export const MOST_CARRIED = 1000;
+/** How many cells a random map has at most for the page to wait for it: about half a second. */
+const MOST_AT_ONCE = 100_000;
 /** The size of the maps that a model describes. */
 export const MAP_SIZE = { cols: 36, rows: 22 } as const;
 
@@ -79,6 +82,24 @@ export function madeOf(settings: RandomSettings): ReturnType<typeof randomMapOf>
   const map = made.get(settings) ?? randomMapOf(settings);
   made.set(settings, map);
   return map;
+}
+
+/** Has {@link madeOf} ready for `settings` without holding up the page, and then calls `onMade`. Gives what stops that; null where the page can as well make the map at once. */
+export function makeAside(settings: RandomSettings, onMade: () => void): (() => void) | null {
+  const { cols, rows } = MAP_SIZES[settings.size];
+  if (cols * rows <= MOST_AT_ONCE || typeof Worker === 'undefined') return null;
+  const worker = new Worker(new URL('./random-map.worker', import.meta.url), { type: 'module' });
+  const end = () => {
+    worker.terminate();
+    onMade();
+  };
+  worker.onmessage = ({ data }: MessageEvent<ReturnType<typeof randomMapOf>>) => {
+    made.set(settings, data);
+    end();
+  };
+  worker.onerror = end;
+  worker.postMessage(settings);
+  return () => worker.terminate();
 }
 
 /** The code that makes the map of {@link randomMapOf}. */
