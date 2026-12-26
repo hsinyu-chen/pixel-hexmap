@@ -1,5 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import type { HexMap } from 'pixel-hexmap';
+import { FILTERS, type HexMap } from 'pixel-hexmap';
 import { hexScene, paintMap } from 'pixel-hexmap/draw';
 import { fakeCanvas, firstDifference, joinedPicture, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,6 +54,22 @@ describe('HexMapView', () => {
     const count = putsOn(view).length;
     await show(MAP, view);
     expect(putsOn(view)).toHaveLength(count + 1);
+  });
+
+  it('lays the filters over the map and its water, and takes them away again without painting it anew', async () => {
+    const view = TestBed.createComponent(HexMapView);
+    const filters = [FILTERS.night, { ...FILTERS.remembered, cells: [0, 1] }];
+    view.componentRef.setInput('filters', filters);
+    await show(MAP, view);
+    const canvases = [...(view.nativeElement as HTMLElement).querySelectorAll('canvas')];
+    const over = canvases[canvases.length - 1];
+    const overMap = () => joinedPicture(over, puts.filter(put => put.canvas === over));
+    await vi.waitFor(() => expect(overMap().data.some(value => value > 0)).toBe(true));
+    const count = putsOn(view).length;
+    view.componentRef.setInput('filters', [null]);
+    await view.whenStable();
+    expect(overMap().data.some(value => value > 0)).toBe(false);
+    expect(putsOn(view)).toHaveLength(count);
   });
 
   it('keeps no picture for each step of somebody who paints, only the last one', async () => {

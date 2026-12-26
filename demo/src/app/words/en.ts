@@ -22,6 +22,7 @@ export const EN = {
   map: 'Map',
   view: 'View',
   fog: 'Fog of war',
+  dayAndNight: 'Day and night',
   movingWater: 'Moving water',
   lessMotion: ' (off: your system asks for less motion)',
   gridLines: 'Grid lines',

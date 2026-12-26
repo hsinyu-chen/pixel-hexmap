@@ -5,6 +5,7 @@
       <canvas #wave class="wave" [class]="flows() ? 'wave-' + frame : ''" [style.left.px]="box.left" [style.top.px]="box.top"></canvas>
     }
   }
+  <canvas #filter class="filter"></canvas>
 </div>
 @if (failure()) {
   <p>{{ words().notPainted }}</p>

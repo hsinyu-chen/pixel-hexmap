@@ -1,5 +1,5 @@
 import { Component, DOCUMENT, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
-import type { HexMap } from 'pixel-hexmap';
+import type { HexMap, MapFilter } from 'pixel-hexmap';
 import { HexCanvas, WATER_CANVASES, hexScene, pictureKey, type PixelBox } from 'pixel-hexmap/draw';
 import { KeptPictures } from '../kept-pictures';
 import { Language } from '../language';
@@ -9,7 +9,7 @@ function isTouchedUp(map: HexMap, next: HexMap): boolean {
   return map.cols === next.cols && map.rows === next.rows && map.set === next.set && map.scale === next.scale && map.gridLines === next.gridLines;
 }
 
-/** The picture of a map, with the later frames of its water over it. */
+/** The picture of a map, with the later frames of its water and its filters over it. */
 @Component({
   selector: 'app-hex-map-view',
   templateUrl: './hex-map-view.html',
@@ -18,6 +18,7 @@ function isTouchedUp(map: HexMap, next: HexMap): boolean {
 })
 export class HexMapView {
   readonly map = input.required<HexMap>();
+  readonly filters = input<readonly (MapFilter | null)[]>([]);
   readonly waterMoves = input(false);
   /** How many pixels of the page one of the picture takes across. */
   readonly zoom = input(1);
@@ -25,6 +26,7 @@ export class HexMapView {
   private readonly document = inject(DOCUMENT);
   protected readonly words = inject(Language).words;
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly filterCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('filter');
   private readonly waves = viewChildren<ElementRef<HTMLCanvasElement>>('wave');
   protected readonly frames = Array.from({ length: WATER_CANVASES }, (_, i) => i + 1);
 
@@ -42,6 +44,12 @@ export class HexMapView {
   protected readonly failure = signal(false);
 
   constructor() {
+    // Before the effect that paints the map, so that the filters come with it.
+    afterRenderEffect({
+      write: () => {
+        this.painter().layFilters(this.filterCanvas().nativeElement, this.filters()).catch((e: unknown) => console.error('The filters could not be laid.', e));
+      },
+    });
     afterRenderEffect({
       write: () => {
         const [painter, key] = [this.painter(), this.key()];
@@ -75,13 +83,9 @@ export class HexMapView {
     if (this.picture && !isTouchedUp(this.picture.map, map)) this.keep();
     const kept = this.pictures.find(key);
     const picture = this.picture = { key, map, isWhole: kept !== undefined };
-    if (kept) {
-      painter.showKept(scene, kept);
-      this.failure.set(false);
-      return;
-    }
-    painter.show(scene).then(isWhole => {
-      picture.isWhole = isWhole;
+    const showing = kept ? painter.showKept(scene, kept) : painter.show(scene);
+    showing.then(isWhole => {
+      picture.isWhole ||= isWhole;
       this.failure.set(false);
     }, (e: unknown) => {
       console.error('The map could not be painted.', e);
@@ -90,13 +94,16 @@ export class HexMapView {
   }
 
   private keep(): void {
-    if (this.picture?.isWhole) this.pictures.keep(this.picture.key, this.canvas().nativeElement);
+    if (this.picture?.isWhole) this.pictures.keep(this.picture.key, this.painter());
   }
 
-  /** The picture as a PNG file, as the map is now. */
+  /** The picture as a PNG file, as the map is now, with what lies over it. */
   async png(): Promise<Blob | null> {
-    const canvas = this.document.createElement('canvas');
-    await new HexCanvas(canvas).show(this.scene());
+    const [canvas, over] = [this.document.createElement('canvas'), this.document.createElement('canvas')];
+    const painter = new HexCanvas(canvas);
+    await painter.layFilters(over, this.filters());
+    await painter.show(this.scene());
+    canvas.getContext('2d')?.drawImage(over, 0, 0);
     return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   }
 }

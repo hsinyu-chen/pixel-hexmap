@@ -1,16 +1,16 @@
-import { DOCUMENT, Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
+import type { HexCanvas, KeptMap } from 'pixel-hexmap/draw';
 
-/** The most pixels kept, of 4 bytes each: every style of the picker and about fifteen maps of the usual size. */
+/** The most pixels kept, of 4 bytes each: every style of the picker and about fifteen maps of the usual size, or a few of those with their lights. */
 export const MOST_KEPT = 8_000_000;
 
 /** Pictures of maps that were painted once, by their `pictureKey`, for as long as the page is open; the one longest unused goes first. */
 @Injectable({ providedIn: 'root' })
 export class KeptPictures {
-  private readonly document = inject(DOCUMENT);
-  private readonly pictures = new Map<string, HTMLCanvasElement>();
+  private readonly pictures = new Map<string, KeptMap>();
   private pixels = 0;
 
-  find(key: string): HTMLCanvasElement | undefined {
+  find(key: string): KeptMap | undefined {
     const picture = this.pictures.get(key);
     if (!picture) return undefined;
     // A map goes by the order things were put in.
@@ -19,20 +19,17 @@ export class KeptPictures {
     return picture;
   }
 
-  /** Keeps a copy of what `canvas` shows now. */
-  keep(key: string, canvas: HTMLCanvasElement): void {
+  /** Keeps a copy of what `painter` has on its canvas now, which is all of a map. */
+  keep(key: string, painter: Pick<HexCanvas, 'copy'>): void {
     if (this.find(key)) return;
-    const picture = this.document.createElement('canvas');
-    [picture.width, picture.height] = [canvas.width, canvas.height];
-    picture.getContext('2d')?.drawImage(canvas, 0, 0);
+    const picture = painter.copy();
     this.pictures.set(key, picture);
-    this.pixels += picture.width * picture.height;
+    this.pixels += picture.pixels;
     for (const [oldest, unused] of this.pictures) {
       if (this.pixels <= MOST_KEPT) return;
-      this.pixels -= unused.width * unused.height;
+      this.pixels -= unused.pixels;
       this.pictures.delete(oldest);
-      // Safari holds on to the pixels of a canvas that nothing refers to until it has none.
-      unused.width = 0;
+      unused.letGo();
     }
   }
 }

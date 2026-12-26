@@ -1,11 +1,12 @@
 import { DOCUMENT, Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import {
-  BUILTIN_TILE_IDS, SHADES, UNSEEN, drawnCentre, isTileSetId, readTileRecipe,
-  type GridSize, type HexMap, type TileParam, type TileProblem, type TileScale, type TileSetId, type TileStyle, type WrittenRecipe,
+  BUILTIN_TILE_IDS, FILTERS, UNSEEN, drawnCentre, isTileSetId, readTileRecipe,
+  type GridSize, type HexMap, type MapFilter, type TileParam, type TileProblem, type TileScale, type TileSetId, type TileStyle, type WrittenRecipe,
 } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { parchment } from '../../../examples/style';
 import { BUILTIN_BLOCKS, FIRST_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, newBlock, placedOn, readLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
+import { Day } from './day';
 import { FIRST_RANDOM, FRESH_SEED, randomMapOf, type RandomSettings } from './random-map';
 import type { SharedMap } from './share';
 import { written } from './written';
@@ -98,23 +99,22 @@ export class MapState {
 
   readonly map = computed<HexMap>(() => {
     const base = { ...this.size(), ...this.style(), looks: this.blocks().map(({ look }) => look), gridLines: this.gridLines() };
-    return this.fog() ? { ...base, ...this.seen() } : { ...base, cells: this.cells() };
+    const { isKnown } = this.sight();
+    return { ...base, cells: this.fog() ? this.cells().map((place, cell) => (isKnown[cell] ? place : UNSEEN)) : this.cells() };
   });
 
-  /** Which cells are seen, and how long ago. */
-  private readonly seen = computed(() => {
-    const { cols } = this.size();
-    const centreOf = (cell: number) => drawnCentre(cell % cols, Math.floor(cell / cols));
-    const way = this.walked().map(centreOf);
-    const here = centreOf(this.here());
-    const seen = this.cells().map((place, cell) => {
-      const { x, y } = centreOf(cell);
-      const near = Math.min(...way.map(at => Math.hypot(at.x - x, at.y - y)));
-      const shade = Math.hypot(here.x - x, here.y - y) <= SIGHT.now ? SHADES.now : near <= SIGHT.faded ? SHADES.faded : SHADES.old;
-      return { place: near <= SIGHT.old ? place : UNSEEN, shade };
-    });
-    return { cells: seen.map(({ place }) => place), shades: seen.map(({ shade }) => shade) };
+  /** Which cells were ever seen, and what lies over those that are out of sight, twice where they are half forgotten. The same while somebody paints. */
+  private readonly sight = computed(() => {
+    const { cols, rows } = this.size();
+    const centres = Array.from({ length: cols * rows }, (_, cell) => drawnCentre(cell % cols, Math.floor(cell / cols)));
+    const farFrom = (walked: readonly number[]) => centres.map(({ x, y }) => Math.min(...walked.map(at => Math.hypot(centres[at].x - x, centres[at].y - y))));
+    const [near, far] = [farFrom(this.walked()), farFrom([this.here()])];
+    const over = (least: number): MapFilter => ({ ...FILTERS.remembered, cells: [...near.keys()].filter(cell => far[cell] > SIGHT.now && near[cell] > least && near[cell] <= SIGHT.old) });
+    return { isKnown: near.map(by => by <= SIGHT.old), filters: [over(-1), over(SIGHT.faded)] };
   });
+  private readonly day = inject(Day);
+  /** What lies over the map: the light of the hour, and the fog. */
+  readonly filters = computed(() => [this.day.filter(), ...(this.fog() ? this.sight().filters : [])]);
 
   constructor() {
     this.makeRandom({});

@@ -471,6 +471,19 @@ describe('MapState', () => {
     expect(one.addMade(one.block().look, sentence, one.moment())!.name).toBe(name);
   });
 
+  it('lays the fog over what is out of sight, twice where it is half forgotten, and the same while somebody paints', () => {
+    const one = TestBed.inject(MapState);
+    one.show({ cols: 30, rows: 1, cells: Array<number>(30).fill(0), looks: ['grass'], walked: [0, 10, 20] });
+    expect(one.filters()).toEqual([null]);
+    one.fog.set(true);
+    const [, once, twice] = one.filters();
+    expect([once, twice].map(filter => filter!.cells)).toEqual([[...Array.from({ length: 5 }, (_, at) => at), ...Array.from({ length: 9 }, (_, at) => at + 6), 16, 24], [4, 6, 14, 16, 24]]);
+    one.paint([1], true);
+    expect(one.filters()[1]!.cells).toBe(once!.cells);
+    one.walk(21);
+    expect(one.filters()[1]!.cells).not.toBe(once!.cells);
+  });
+
   it('hides under the fog what nobody came near, and walks until a block is taken', () => {
     const one = onIsland();
     one.fog.set(true);

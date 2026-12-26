@@ -1,6 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { drawnCentre, sheetSpan, type GridSize } from 'pixel-hexmap';
-import { fakeCanvas } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapState } from '../map-state';
 import { MapStage } from './map-stage';
@@ -15,7 +14,8 @@ describe('MapStage in a narrow window', () => {
   let box: HTMLElement;
 
   beforeEach(async () => {
-    fakeCanvas();
+    // Nothing here looks at the picture.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     fixture = TestBed.createComponent(MapStage);
     state = TestBed.inject(MapState);
     box = fixture.nativeElement.querySelector('.scroll');

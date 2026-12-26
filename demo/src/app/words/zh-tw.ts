@@ -10,6 +10,7 @@ export const ZH_TW: Words = {
   map: '地圖',
   view: '顯示',
   fog: '戰爭迷霧',
+  dayAndNight: '日夜變化',
   movingWater: '水會流動',
   lessMotion: '（系統設定要減少動畫，所以關著）',
   gridLines: '格線',

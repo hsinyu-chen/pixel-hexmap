@@ -15,6 +15,7 @@
 
   <div class="bar" role="group" [attr.aria-label]="words().view">
     <label class="toggle"><input type="checkbox" [checked]="state.fog()" (change)="state.fog.set(!state.fog())"> {{ words().fog }}</label>
+    <label class="toggle"><input type="checkbox" [checked]="day.passes()" (change)="day.passes.set(!day.passes())"> {{ words().dayAndNight }}</label>
     <label class="toggle">
       <input type="checkbox" [disabled]="state.lessMotion" [checked]="state.waterMoves() && !state.lessMotion" (change)="state.waterMoves.set(!state.waterMoves())">
       {{ words().movingWater }}{{ state.lessMotion ? words().lessMotion : '' }}

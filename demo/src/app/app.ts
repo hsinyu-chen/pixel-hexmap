@@ -4,6 +4,7 @@ import { BlockMaking } from './block-maker/block-making';
 import { BlockPicker } from './block-picker/block-picker';
 import { MOST_ADDED } from './blocks';
 import { Choice } from './choice/choice';
+import { Day } from './day';
 import { DescribedMap } from './described-map/described-map';
 import { MapMaking } from './described-map/map-making';
 import { LANGUAGES, Language, type LanguageId } from './language';
@@ -32,6 +33,7 @@ const TOLD_MS = 6000;
 })
 export class App {
   protected readonly state = inject(MapState);
+  protected readonly day = inject(Day);
   protected readonly language = inject(Language);
   protected readonly words = this.language.words;
   private readonly makings = [inject(BlockMaking), inject(MapMaking)];
