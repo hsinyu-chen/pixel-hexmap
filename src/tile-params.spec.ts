@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { FILTERS, type MapFilter } from './map-filter.js';
 import type { TerrainTile } from './terrain-tile.js';
 import { Land } from './tile-land.js';
 import { tileIn } from './tile-library.js';
 import { lookOf } from './tile-look.js';
+import { layFilters, type FilterGuides } from './tile-filter.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { paramsOf, usefulParams } from './tile-params.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
@@ -14,6 +16,7 @@ import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
 import { letterMap, seenAs, type At, type Seen } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, firstDifference, paintedOnce, wholePicture } from './testing/picture-compare.js';
 
+const NO_GUIDES: FilterGuides = { lights: null, shining: null, unseen: null };
 const readable = (raw: object): TileRecipe => recipeOf(readTileRecipe(raw).recipe!);
 /** A square as large as a prop can be. */
 const BLOCK = readable({ ground: { base: '#806040' }, props: [{ amount: 7, shapes: [{ kind: 'rect', w: 24, h: 24, color: '#ff0000' }] }] });
@@ -213,10 +216,17 @@ describe('the tone of a terrain', () => {
     expect(lookOf({ ...recipe, tone: 'cold' }, TILE_SIDE).line).toEqual(lookOf(cold, TILE_SIDE).line);
   });
 
-  it.each([...BUILT_IN_LOOKS, ['a darker look', DARKEST] as const])('keeps %s in the dark tone lighter than what was never seen', (_name, recipe) => {
+  it.each([...BUILT_IN_LOOKS, ['a darker look', DARKEST] as const])('keeps %s in the dark tone apart in sight, remembered, remembered from long ago, and never seen', (_name, recipe) => {
     const box = { left: 48, top: 48, right: 96, bottom: 96 };
-    const [seen, unseen] = [null, new Set<number>()].map(sight => lightness(painted(sceneOf(square(6), { a: { ...recipe, tone: 'dark' } }, TILE_SIDE, sight), box)));
-    expect(seen).toBeGreaterThan(unseen * 1.5);
+    const [seen, unseen] = [null, new Set<number>()].map(sight => painted(sceneOf(square(6), { a: { ...recipe, tone: 'dark' } }, TILE_SIDE, sight), box));
+    const [once, twice] = [1, 2].map(times => {
+      const picture = { ...seen, data: seen.data.slice() };
+      layFilters(picture, NO_GUIDES, Array<MapFilter>(times).fill(FILTERS.remembered), () => null);
+      return lightness(picture);
+    });
+    expect(lightness(seen)).toBeGreaterThan(once * 1.15);
+    expect(once).toBeGreaterThan(twice * 1.1);
+    expect(lightness(seen)).toBeGreaterThan(lightness(unseen) * 1.5);
   });
 });
 

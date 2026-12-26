@@ -17,7 +17,7 @@ export const FILTERS = {
   dawn: { color: '#ffaa96', share: 0.2, lights: 0.3 },
   dusk: { color: '#d65434', share: 0.27, lights: 0.55 },
   night: { color: '#0e1648', share: 0.58, lights: 1 },
-  remembered: { color: '#1c202a', share: 0.34 },
+  remembered: { color: '#080a10', share: 0.36 },
 } as const satisfies Record<string, MapFilter>;
 
 /** What a time of day looks like, from its first hour to its last; between two of them the light changes evenly. */

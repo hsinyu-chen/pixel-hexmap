@@ -127,8 +127,8 @@ const FORT = pixelPicture({ o: '#2a1a12', l: '#dba970', m: '#a87545', d: '#6f472
   'olmlmlmlmokkkkolmlmlmlmo',
   'oooooooookkkkkkooooooooo',
 ]);
-/** Over the same pixels of the fort, whose palette has no room for a letter of their own. */
-const FORT_WINDOW = pixelPicture({ k: '#1c110b' }, ['kk'], { k: LAMPLIGHT });
+/** Over the same pixels of the fort, whose palette has no room for a letter of their own; as large as it, so that both round alike at another size. */
+const FORT_WINDOWS = pixelPicture({ k: '#1c110b' }, [...Array<string>(9).fill('.'.repeat(24)), '..kk...............kk...', ...Array<string>(11).fill('.'.repeat(24))], { k: LAMPLIGHT });
 
 /** Ranches, mining camps and dusty main streets of the American West. */
 export const WESTERN_TILES = {
@@ -340,7 +340,7 @@ export const WESTERN_TILES = {
     layout: 'rows',
   },
   structure: troddenEarth(['#c0986a', '#b38b5d', '#cda678', '#e0c092'], [
-    { name: 'fort', amount: 3, grows: false, ...grouped([FORT, 0, 0], [FORT_WINDOW, 2, 9], [FORT_WINDOW, 19, 9]) },
+    { name: 'fort', amount: 3, grows: false, ...grouped([FORT, 0, 0], [FORT_WINDOWS, 0, 0]) },
   ]),
   manor: mownLawn(['#a8b45c', '#9ca952', '#b0bb64', '#7a8a3a', '#fbf4e4'], [
     estate('hacienda', [HACIENDA, 0, 0]),

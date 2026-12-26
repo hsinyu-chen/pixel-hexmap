@@ -32,8 +32,6 @@ export class HexCanvas {
   private painting = new AbortController();
   /** The painting that goes on, with all that belongs to it; null for none. */
   private showing: Promise<boolean> | null = null;
-  /** How many cells the map shown last has, painted or not. */
-  private cells: number | null = null;
   private readonly map: MapCanvases;
   private readonly filters: FilterCanvas;
   private laying = new AbortController();
@@ -105,13 +103,13 @@ export class HexCanvas {
    * never were filters, but what shines is kept, and the next filters wait only for the part of the map that changed since.
    *
    * The filters stay for every map that is shown after them, and a new part of it is never there without them. Called before the first map they come with it; called
-   * while one is painted, what has to be painted for them comes once that is done. On a map with fewer cells the ones it does not have count for nothing.
+   * while one is painted, what has to be painted for them comes once that is done. Cells that the map does not have count for nothing.
    *
    * Resolves to whether all of them lie there: not without a map, once other filters came, or once it is stopped; what is left then comes with the next map. Rejects,
    * with nothing changed, where a filter is wrong. The canvas changes only until this or {@link show} has resolved.
    */
   async layFilters(canvas: HTMLCanvasElement, filters: readonly (MapFilter | null)[]): Promise<boolean> {
-    const shown = shownFilters(filters, this.cells);
+    const shown = shownFilters(filters);
     if (canvas === this.map.picture) throw new Error('The filters take another canvas than the map.');
     this.laying.abort();
     const { signal } = this.laying = new AbortController();
@@ -176,7 +174,6 @@ export class HexCanvas {
   private paintNext(scene: TileScene, paint: (stop: AbortSignal) => Promise<void>): Promise<boolean> {
     this.painting.abort();
     const { signal } = this.painting = new AbortController();
-    this.cells = scene.terrain.length;
     const painted = async () => {
       try {
         await paint(signal);

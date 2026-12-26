@@ -208,11 +208,20 @@ describe('layFilters', () => {
     await show(MAP);
     await lay(night);
     const from = puts.length;
-    await expect(lay(veil([MAP.cells.length]))).rejects.toThrow('from 0 to 95');
+    await expect(lay(veil([-1]))).rejects.toThrow('has -1');
     await expect(lay({ ...night, share: 2 })).rejects.toThrow('`share` of filter 0 is 2');
     await expect(hex.layFilters(canvas, [night])).rejects.toThrow('another canvas');
     expect(puts).toHaveLength(from);
     expectLaid(MAP, night);
+  });
+
+  it.each([['larger', MAP, LARGER], ['smaller', LARGER, MAP]] as const)('can be given just before the %s map it is for', async (_case, before, after) => {
+    await show(before);
+    const last = veil(Array.from({ length: COLS }, (_, i) => LARGER.cells.length - 1 - i).concat(cellsOf(0, 4)));
+    const laying = lay(night, last);
+    expect(await show(after)).toBe(true);
+    await laying;
+    expectLaid(after, night, { ...last, cells: last.cells!.filter(cell => cell < after.cells.length) });
   });
 
   it('lies whole again after a map that could not be painted', async () => {
