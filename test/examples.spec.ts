@@ -9,6 +9,7 @@ import { LOOK_PROMPTS, mapPrompt } from 'pixel-hexmap/prompt';
 import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ISLAND, VILLAGE } from '../examples/maps.ts';
+import { fakeFrames, firePointer, fireWheel } from '../src/testing/fake-gestures.ts';
 import { PARTS_ANSWER } from '../src/testing/look-answers.ts';
 import { CASTLE_ANSWER } from '../src/testing/map-answers.ts';
 
@@ -184,5 +185,111 @@ describe('the examples', () => {
     await vi.waitFor(() => expect(firstDifference(shownOn(canvas), expected)).toBeNull(), PATIENCE);
     await vi.waitFor(() => arePainted(puts.map(put => put.canvas).lastIndexOf(canvas)), PATIENCE);
     painter.dispose();
+  });
+
+  describe('gestures', () => {
+    const view = document.defaultView!;
+    const [ownFrame, ownCancel] = [view.requestAnimationFrame, view.cancelAnimationFrame];
+    const mouse = { type: 'mouse' } as const;
+    let frame: () => void;
+
+    beforeEach(() => {
+      frame = fakeFrames(view, () => performance.now());
+      vi.spyOn(HTMLElement.prototype, 'setPointerCapture').mockReturnValue();
+    });
+
+    afterEach(() => {
+      [view.requestAnimationFrame, view.cancelAnimationFrame] = [ownFrame, ownCancel];
+    });
+
+    it('scrolls and zooms a map in its box about the pointer, and plants trees on it', async () => {
+      const { box, canvas, cells, gestures } = await import('../examples/gestures.ts');
+      const widthOf = () => parseFloat(canvas.style.width) || canvas.width;
+      vi.spyOn(canvas, 'getBoundingClientRect').mockImplementation(() => new DOMRect(-box.scrollLeft, -box.scrollTop, widthOf(), widthOf() / canvas.width * canvas.height));
+      const forest = ISLAND.looks.indexOf('forest');
+      const changed = () => cells.flatMap((look, cell) => (look === ISLAND.cells[cell] ? [] : [[cell, look]]));
+
+      firePointer(canvas, 'pointerdown', { x: 200, y: 200, button: 2, buttons: 2, ...mouse });
+      firePointer(canvas, 'pointermove', { x: 150, y: 180, button: -1, buttons: 2, ...mouse });
+      frame();
+      expect([box.scrollLeft, box.scrollTop]).toEqual([50, 20]);
+      firePointer(canvas, 'pointerup', { x: 150, y: 180, button: 2, buttons: 0, ...mouse });
+
+      fireWheel(canvas, { deltaY: -100, clientX: 100, clientY: 60 });
+      frame();
+      expect([widthOf() / canvas.width, box.scrollLeft, box.scrollTop]).toEqual([2, 200, 100]);
+
+      const fingers = [{ id: 1, x: 100, y: 60 }, { id: 2, x: 200, y: 60 }];
+      for (const finger of fingers) firePointer(canvas, 'pointerdown', finger);
+      firePointer(canvas, 'pointermove', { id: 2, x: 240, y: 60 });
+      frame();
+      expect(widthOf() / canvas.width).toBeCloseTo(2.8);
+      // What was between the fingers still is.
+      expect((box.scrollLeft + 170) / 2.8).toBeCloseTo((200 + 150) / 2);
+      for (const finger of fingers) firePointer(canvas, 'pointerup', { ...finger, buttons: 0 });
+      expect(widthOf() / canvas.width).toBe(3);
+      expect(changed()).toEqual([]);
+
+      box.scrollTo(0, 0);
+      const { x, y } = centerOf(ISLAND, ISLAND.cols + 3);
+      const at = { x: x * 72, y: y * 72 };
+      firePointer(canvas, 'pointerdown', { ...at, ...mouse });
+      firePointer(canvas, 'pointermove', { ...at, x: at.x + 72, ...mouse });
+      firePointer(canvas, 'pointerup', { ...at, x: at.x + 72, buttons: 0, ...mouse });
+      expect(changed()).toEqual([[ISLAND.cols + 3, forest], [ISLAND.cols + 4, forest]]);
+      firePointer(canvas, 'pointerdown', at);
+      firePointer(canvas, 'pointerup', { ...at, buttons: 0 });
+      canvas.dispatchEvent(new MouseEvent('click', { detail: 1, clientX: at.x + 144, clientY: at.y }));
+      expect(changed()).toHaveLength(3);
+      gestures.dispose();
+    });
+
+    it('camera: moves a map under it, takes a stroke back as two fingers pinch, and leaves the fingers beside a text to the page', async () => {
+      const { cameraNow, gestures, gesturesBesideText, home, mapNow, setPainting, showHome, view: map } = await import('../examples/gestures-camera.ts');
+      vi.spyOn(map, 'clientWidth', 'get').mockReturnValue(480);
+      vi.spyOn(map, 'clientHeight', 'get').mockReturnValue(320);
+      showHome();
+      const there = cameraNow();
+      const clicked = vi.fn();
+      home.addEventListener('click', clicked);
+
+      // From the button on, which is then not clicked.
+      firePointer(home, 'pointerdown', { x: 200, y: 200, ...mouse });
+      firePointer(home, 'pointermove', { x: 240, y: 220, ...mouse });
+      firePointer(home, 'pointerup', { x: 240, y: 220, buttons: 0, ...mouse });
+      home.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      expect(cameraNow()).toEqual({ x: there.x - 20, y: there.y - 10, zoom: 2 });
+      expect(clicked).not.toHaveBeenCalled();
+
+      setPainting(true);
+      const road = ISLAND.looks.indexOf('road');
+      const roads = () => Array.from(mapNow().cells).filter(look => look === road).length;
+      const before = roads();
+      firePointer(map, 'pointerdown', { x: 100, y: 100 });
+      frame();
+      expect(roads()).toBe(before + 1);
+      firePointer(map, 'pointerdown', { id: 2, x: 200, y: 100 });
+      expect(roads()).toBe(before);
+      firePointer(map, 'pointermove', { id: 2, x: 240, y: 100 });
+      frame();
+      expect(cameraNow().zoom).toBeCloseTo(2.8);
+      firePointer(map, 'pointerup', { id: 2, x: 240, y: 100, buttons: 0 });
+      expect(cameraNow().zoom).toBe(3);
+      setPainting(false);
+      showHome();
+
+      const small = document.createElement('div');
+      const beside = gesturesBesideText(small);
+      const home3 = cameraNow();
+      const dragBy = (type: 'mouse' | 'touch') => {
+        firePointer(small, 'pointerdown', { x: 0, y: 0, type });
+        firePointer(small, 'pointermove', { x: 30, y: 0, type });
+        firePointer(small, 'pointerup', { x: 30, y: 0, buttons: 0, type });
+        return cameraNow().x - home3.x;
+      };
+      expect([small.style.touchAction, dragBy('touch'), dragBy('mouse')]).toEqual(['auto', 0, -10]);
+      beside.dispose();
+      gestures.dispose();
+    });
   });
 });

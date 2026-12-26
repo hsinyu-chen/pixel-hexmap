@@ -32,6 +32,7 @@ npm install pixel-hexmap
 | `pixel-hexmap` | 所有的名稱、圖樣的讀取與檢查、六角格的位置。很小,只讀寫地圖的地方用這個。 |
 | `pixel-hexmap/draw` | 負責畫圖,包含內建圖樣與地點的小圖。 |
 | `pixel-hexmap/prompt` | 請語言模型寫圖樣或排整張地圖用的提示,以及讀取它的回答;還有每種地點的一句說明。 |
+| `pixel-hexmap/gestures` | 回報滾輪、滑鼠、觸控筆與手指的[拖曳與縮放](#拖曳與縮放)。非常小,不畫圖。 |
 | `pixel-hexmap/random` | 用種子做出[隨機地圖](#隨機地圖),也很小。 |
 | `pixel-hexmap/testing` | 幫忙測試會畫地圖的頁面,需要 `vitest`。 |
 
@@ -659,6 +660,65 @@ canvas.addEventListener('click', ({ offsetX, offsetY }) => {
 ```
 
 `dispose()` 停下所有的繪圖,並放掉 `HexCanvas` 在圖以外佔的記憶體。用完地圖時呼叫,例如 canvas 要從頁面拿掉之前。地圖與濾鏡的 canvas 維持原樣;之後要再畫,就建一個新的 `HexCanvas`。
+
+## 拖曳與縮放
+
+`MapGestures` 接在一個元素上,告訴你地圖被拖了多少、要放大幾倍(以哪一點為中心)、筆畫經過哪裡,每個畫面更新最多各說一次,結束時剩下的會立刻補上。它自己不移動任何東西:怎麼捲、有哪幾種大小、點了算什麼,由你決定。這裡的 `box` 是會捲動的元素,裡面是地圖的 `canvas`;`plant` 把視窗上幾個點所在的格子變成森林。
+
+<!-- examples/gestures.ts#gestures -->
+```ts
+import { MapGestures, type ScreenPoint } from 'pixel-hexmap/gestures';
+
+const ZOOMS = [0.5, 1, 2, 3, 4];
+let zoom = 1;
+/** What a pinch has hold of, and the zoom it began at. */
+let pinch: { readonly spot: ScreenPoint; readonly zoom: number } | null = null;
+
+/** What of the map is at `at` of the window, as shares of its width and height. */
+function spotAt(at: ScreenPoint): ScreenPoint {
+  const { left, top, width, height } = canvas.getBoundingClientRect();
+  return { x: (at.x - left) / width, y: (at.y - top) / height };
+}
+
+/** Shows the map at another size, with `spot` of it at `at` of the window. */
+function zoomTo(next: number, spot: ScreenPoint, at: ScreenPoint): void {
+  zoom = Math.min(Math.max(next, ZOOMS[0]), ZOOMS[ZOOMS.length - 1]);
+  canvas.style.width = `${canvas.width * zoom}px`;
+  const { left, top, width, height } = canvas.getBoundingClientRect();
+  box.scrollBy(left + spot.x * width - at.x, top + spot.y * height - at.y);
+}
+
+const gestures = new MapGestures(box, {
+  touchScrolls: true,   // one finger scrolls the box, and a tap comes as a click
+  onDrag: ({ x, y }) => box.scrollBy(-x, -y),
+  onZoom(steps, at) {
+    const next = ZOOMS.indexOf(zoom) + steps;
+    zoomTo(ZOOMS[Math.min(Math.max(next, 0), ZOOMS.length - 1)], spotAt(at), at);
+  },
+  onPinch(times, from, to) {
+    pinch ??= { spot: spotAt(from), zoom };
+    zoomTo(pinch.zoom * times, pinch.spot, to);
+  },
+  onPinchEnd(at) {
+    const nearest = ZOOMS.reduce((best, one) => (Math.abs(one - zoom) < Math.abs(best - zoom) ? one : best));
+    if (pinch) zoomTo(nearest, pinch.spot, at);
+    pinch = null;
+  },
+  onStroke: plant,
+});
+gestures.press = 'stroke';   // the left button plants trees, and the right one drags
+canvas.addEventListener('click', ({ clientX: x, clientY: y }) => plant([{ x, y }]));
+```
+
+- 滾輪、觸控板上的兩指、螢幕上的兩指都是縮放。移動超過 5 像素才算拖曳,從地圖上的按鈕開始拖也可以,拖完那一下不算點。手指在移動中放開,地圖會繼續滑一段,除非系統要求減少動態。橫向滾輪與捲軸留給瀏覽器。
+- `press` 決定左鍵、觸控筆與單指從下一次按下起做什麼:`'drag'` 是拖曳,沒改就是這個;`'stroke'` 是畫。改成畫的時候,中鍵與右鍵照樣可以拖。畫得快時,兩點之間可能超過一格,要沿著中間的線補上。
+- `onStrokeEnd` 告訴你這一筆算不算數:後來變成雙指縮放的就不算。
+- 不寫 `touchScrolls` 時,單指做的事和左鍵一樣。寫了的話,單指與觸控筆照瀏覽器原本的方式捲動,點一下就是點選;雙指縮放要兩指一起開始:瀏覽器一開始捲動,手指就歸它了。
+- 地圖已經到邊時,`onDrag` 要回傳 false,滑行才會立刻停,下一次點才算點;還在滑的時候,點一下只會讓它停住。
+- `stop()` 結束正在做的事,滑行也是,例如要跳到地圖的別處之前。`dispose()` 把手勢從元素上拆掉。
+- 它會設定元素的 `touch-action`。地圖上的名字要加 `user-select: none`,圖片與連結要加 `draggable="false"`,不然瀏覽器會去選取或拖走它們;這些由你設定。
+
+[`examples/gestures-camera.ts`](examples/gestures-camera.ts) 用自己的鏡頭做同樣的事,地圖上有按鈕,可以切換成畫,還有一個函式,讓小地圖把手指留給周圍的頁面。
 
 ## 留著畫過的圖
 

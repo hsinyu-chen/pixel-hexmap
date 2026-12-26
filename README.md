@@ -32,6 +32,7 @@ The package is ESM with types, for any current browser and Node 22 or later.
 | `pixel-hexmap` | The names of everything, the reading and checking of looks, where the hexagons are. Small: use it where maps are only read or written. |
 | `pixel-hexmap/draw` | What draws, with the built-in looks and the pictures of places. |
 | `pixel-hexmap/prompt` | What to ask a language model for a look or a whole map with, and the reading of its answer; what each kind of place is, in a few words. |
+| `pixel-hexmap/gestures` | Tells of [dragging and zooming](#dragging-and-zooming) with the wheel, a mouse, a pen and fingers. Tiny, and draws nothing. |
 | `pixel-hexmap/random` | Makes [random maps](#random-maps) from a seed. Small as well. |
 | `pixel-hexmap/testing` | Helps to test a page that draws maps. Needs `vitest`. |
 
@@ -659,6 +660,65 @@ canvas.addEventListener('click', ({ offsetX, offsetY }) => {
 ```
 
 `dispose()` ends all painting and gives back the memory of what `HexCanvas` keeps beside the picture. Call it when you are done with the map, before the canvas leaves the page for one. The map and its filters stay as they are on their canvases, and to paint on them again takes a new `HexCanvas`.
+
+## Dragging and zooming
+
+`MapGestures` listens to an element and tells how far the map was dragged, how much larger it is to be and about which point, and where a stroke went, each at most once a frame, and what is left at once when it ends. It moves nothing itself: how to scroll, which sizes there are and what a click does is up to you. Here `box` is an element that scrolls, with the `canvas` of a map in it, and `plant` turns the cells at some points of the window into forest.
+
+<!-- examples/gestures.ts#gestures -->
+```ts
+import { MapGestures, type ScreenPoint } from 'pixel-hexmap/gestures';
+
+const ZOOMS = [0.5, 1, 2, 3, 4];
+let zoom = 1;
+/** What a pinch has hold of, and the zoom it began at. */
+let pinch: { readonly spot: ScreenPoint; readonly zoom: number } | null = null;
+
+/** What of the map is at `at` of the window, as shares of its width and height. */
+function spotAt(at: ScreenPoint): ScreenPoint {
+  const { left, top, width, height } = canvas.getBoundingClientRect();
+  return { x: (at.x - left) / width, y: (at.y - top) / height };
+}
+
+/** Shows the map at another size, with `spot` of it at `at` of the window. */
+function zoomTo(next: number, spot: ScreenPoint, at: ScreenPoint): void {
+  zoom = Math.min(Math.max(next, ZOOMS[0]), ZOOMS[ZOOMS.length - 1]);
+  canvas.style.width = `${canvas.width * zoom}px`;
+  const { left, top, width, height } = canvas.getBoundingClientRect();
+  box.scrollBy(left + spot.x * width - at.x, top + spot.y * height - at.y);
+}
+
+const gestures = new MapGestures(box, {
+  touchScrolls: true,   // one finger scrolls the box, and a tap comes as a click
+  onDrag: ({ x, y }) => box.scrollBy(-x, -y),
+  onZoom(steps, at) {
+    const next = ZOOMS.indexOf(zoom) + steps;
+    zoomTo(ZOOMS[Math.min(Math.max(next, 0), ZOOMS.length - 1)], spotAt(at), at);
+  },
+  onPinch(times, from, to) {
+    pinch ??= { spot: spotAt(from), zoom };
+    zoomTo(pinch.zoom * times, pinch.spot, to);
+  },
+  onPinchEnd(at) {
+    const nearest = ZOOMS.reduce((best, one) => (Math.abs(one - zoom) < Math.abs(best - zoom) ? one : best));
+    if (pinch) zoomTo(nearest, pinch.spot, at);
+    pinch = null;
+  },
+  onStroke: plant,
+});
+gestures.press = 'stroke';   // the left button plants trees, and the right one drags
+canvas.addEventListener('click', ({ clientX: x, clientY: y }) => plant([{ x, y }]));
+```
+
+- The wheel, two fingers on a touchpad and two on a screen zoom. A drag starts past 5 pixels, on a button on the map too, and then nothing is clicked. A finger let go of in motion lets the map glide on, unless the system asks for less motion. A sideways wheel and the scroll bars stay with the browser.
+- `press` says what the left button, a pen and one finger do from the next press on: `'drag'`, as it is without a word, or `'stroke'`. While they make strokes, the middle and the right button drag. The points of a fast stroke can be more than a cell apart; go along the line between them.
+- `onStrokeEnd` tells whether a stroke counts: one that turned out to be the beginning of a pinch does not.
+- Without `touchScrolls` one finger does what the left button does. With it one finger and a pen scroll as the browser does and a tap is a click, and a pinch has to begin with both fingers: once the browser scrolls, it keeps them.
+- Return false from `onDrag` when the map is at its edge. A glide then ends at once, and the next tap is a click; while the map glides, a tap only stops it.
+- `stop()` ends what is going on, a glide too, for example before you go to another place on the map. `dispose()` takes the gestures off the element.
+- It sets the `touch-action` of the element. `user-select: none` for names on the map, and `draggable="false"` for pictures and links, are up to you: the browser would select or drag those instead.
+
+[`examples/gestures-camera.ts`](examples/gestures-camera.ts) does the same with a camera of its own, buttons on the map and strokes that can be switched on, and a function for a small map that leaves the fingers to the page around it.
 
 ## Pictures kept for later
 

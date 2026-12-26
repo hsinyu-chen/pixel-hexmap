@@ -26,8 +26,8 @@ try {
   run('node node.ts');
   if (statSync(join(project, 'map.png')).size < 1000) throw new Error('The map is no picture.');
 
-  copyFileSync('examples/looks.ts', join(project, 'looks.ts'));
-  const checked = ['browser.ts', 'model.ts', 'random.ts'];
+  for (const file of ['looks.ts', 'maps.ts']) copyFileSync(join('examples', file), join(project, file));
+  const checked = ['browser.ts', 'gestures.ts', 'gestures-camera.ts', 'model.ts', 'random.ts'];
   for (const file of checked) copyFileSync(join('examples', file), join(project, file));
   run('node random.ts');
   // `model.ts` wants a model that answers, so that only its types are checked.
@@ -35,7 +35,6 @@ try {
   checkTypes(checked);
 
   mkdirSync(join(project, 'engines'));
-  copyFileSync('examples/maps.ts', join(project, 'maps.ts'));
   for (const [engine, file] of ENGINES) {
     run(`npm install --no-audit --no-fund --ignore-scripts ${engine}`);
     copyFileSync(join('examples', file), join(project, file));

@@ -51,6 +51,7 @@ export default defineConfig([
   { files: ['src/testing/*.ts', 'src/*/*.spec.ts'], rules: imports(only('\\.{1,2}/(?!\\.\\.)|vitest$')) },
   { files: ['index', ...LIGHT_FILES].map(name => `src/${name}.ts`), rules: closed(LIGHT_FILES) },
   { files: ['prompt', ...PROMPT_FILES].map(name => `src/${name}.ts`), rules: closed([...LIGHT_FILES, ...PROMPT_FILES, ...MAP_FILES]) },
+  { files: ['src/gestures.ts'], rules: closed(['gestures']) },
   { files: MAP_FILES.map(name => `src/${name}.ts`), rules: closed([...RANDOM_BASE, ...MAP_FILES, 'random/chance', 'random/grid', 'random/reach']) },
   ...[['./', RANDOM_BASE.map(name => `src/${name}.ts`)], ['../', ['src/random/*.ts']]].map(([from, files]) => ({
     files,

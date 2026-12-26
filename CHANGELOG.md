@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## 1.1.0
+
+- `pixel-hexmap/gestures`, a new entry that draws nothing: `MapGestures` tells how the wheel, a mouse, a pen and fingers drag a map, zoom it and make strokes on it, and leaves it to the page what to do about that.
+
 ## 1.0.0
 
 Many names are others, so that one word means one thing: a kind is a sort of terrain, a look is how it is drawn, a recipe is a look written out, and a style is the way all of a map is drawn. [The table](#names-since-040) has all of them.

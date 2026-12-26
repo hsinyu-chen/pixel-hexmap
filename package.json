@@ -38,6 +38,7 @@
     ".": "./dist/index.js",
     "./draw": "./dist/draw.js",
     "./prompt": "./dist/prompt.js",
+    "./gestures": "./dist/gestures.js",
     "./random": "./dist/random/index.js",
     "./testing": "./dist/testing/index.js",
     "./worker": "./dist/worker.js",
