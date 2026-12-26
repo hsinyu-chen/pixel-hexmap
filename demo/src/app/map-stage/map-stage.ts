@@ -152,6 +152,8 @@ export class MapStage {
   }
 
   protected move(event: PointerEvent): void {
+    // Before it is dragged, no event tells that a button was let go of outside.
+    if (event.buttons === 0) this.isHeld.set(false);
     if (event.pointerType === 'mouse') this.marked.set(this.cellAt(pointOf(event)));
   }
 

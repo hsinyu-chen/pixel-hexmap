@@ -122,6 +122,20 @@ describe('App', () => {
     }
   });
 
+  it('says that the water stands still for as long as the system asks for less motion', async () => {
+    const less = Object.assign(new EventTarget(), { matches: true });
+    const { matchMedia } = window;
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => (query.includes('reduced-motion') ? less as unknown as MediaQueryList : matchMedia.call(window, query)));
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    await visit();
+    const water = () => all<HTMLLabelElement>('.toggle', 'Moving water')[0].querySelector('input')!;
+    expect([water().disabled, water().checked]).toEqual([true, false]);
+    less.dispatchEvent(Object.assign(new Event('change'), { matches: false }));
+    await fixture.whenStable();
+    expect([water().disabled, water().checked]).toEqual([false, true]);
+  });
+
   it('paints the map with the filters of the hour', async () => {
     const [shown, filtered] = [vi.spyOn(HexView.prototype, 'show'), vi.spyOn(HexView.prototype, 'setFilters')];
     await click('.bar input[value=night]');
@@ -201,6 +215,10 @@ describe('App', () => {
 
     it.each([['right', 2, 2], ['middle', 1, 4]])('is dragged with the %s button, and paints nothing', async (_name, button, buttons) => {
       const [before, from] = [state.cells(), scrolled];
+      fire('pointerdown', 9, 9, { button, buttons });
+      fire('pointermove', 9, 9, { button: -1, buttons: 0 });
+      await fixture.whenStable();
+      expect(surface().classList).not.toContain('held');
       fire('pointerdown', 9, 9, { button, buttons });
       await fixture.whenStable();
       expect(surface().classList).toContain('held');

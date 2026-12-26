@@ -1,4 +1,4 @@
-import { DOCUMENT, Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
+import { DOCUMENT, DestroyRef, Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import {
   FILTERS, TERRAIN_KINDS, UNSEEN, centerOf, isStyleId, readTileRecipe,
   type GridSize, type HexMap, type MapFilter, type MapScale, type StyleAndScale, type StyleId, type TileParam, type TileProblem, type WrittenRecipe,
@@ -60,9 +60,10 @@ export class MapState {
 
   readonly fog = signal(false);
   readonly waterMoves = signal(true);
-  /** The system asks for less motion, and the stylesheet of the water heeds it. */
-  readonly lessMotion = inject(DOCUMENT).defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? false;
-  readonly waterFlows = computed(() => this.waterMoves() && !this.lessMotion);
+  private readonly stillness = inject(DOCUMENT).defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly isStill = signal(this.stillness?.matches ?? false);
+  /** The system asks for less motion, and the water heeds that by itself. */
+  readonly lessMotion = this.isStill.asReadonly();
   readonly gridLines = signal(false);
   readonly tool = linkedSignal<Tool>(() => (this.fog() ? 'explore' : 'paint'));
   /** The cells walked over, the last one where the walker is. */
@@ -116,6 +117,9 @@ export class MapState {
   readonly filters = computed(() => [this.day.filter(), ...(this.fog() ? this.sight().filters : [])]);
 
   constructor() {
+    const follow = ({ matches }: MediaQueryListEvent) => this.isStill.set(matches);
+    this.stillness?.addEventListener('change', follow);
+    inject(DestroyRef).onDestroy(() => this.stillness?.removeEventListener('change', follow));
     this.makeRandom({});
     this.forget();
   }

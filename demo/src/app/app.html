@@ -24,8 +24,8 @@
       </p>
     }
     <label class="toggle">
-      <input type="checkbox" [disabled]="state.lessMotion" [checked]="state.waterMoves() && !state.lessMotion" (change)="state.waterMoves.set(!state.waterMoves())">
-      {{ words().movingWater }}{{ state.lessMotion ? words().lessMotion : '' }}
+      <input type="checkbox" [disabled]="state.lessMotion()" [checked]="state.waterMoves() && !state.lessMotion()" (change)="state.waterMoves.set(!state.waterMoves())">
+      {{ words().movingWater }}{{ state.lessMotion() ? words().lessMotion : '' }}
     </label>
     <label class="toggle"><input type="checkbox" [checked]="state.gridLines()" (change)="state.gridLines.set(!state.gridLines())"> {{ words().gridLines }}</label>
     @if (state.fog()) {
