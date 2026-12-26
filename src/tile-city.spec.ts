@@ -203,6 +203,45 @@ describe('City', () => {
     expect(share(towers, ({ isPointed }) => isPointed)).toBeLessThan(0.1);
   });
 
+  describe('with flat roofs', () => {
+    const { buildings } = CITY_LOOKS.flat;
+    const cityWith = (more: Partial<TileRecipe['buildings']>, params: TileParams = {}) => new Land(hexScene(letterMap(ALL, { g: 'grass', c: { ...CITY_LOOKS.flat, ...params, buildings: { ...buildings, ...more } }, r: 'road' })));
+    type House = ReturnType<typeof housesOf>[number];
+    const has = (land: Land, house: House, isIt: (r: number, g: number, b: number) => boolean) => {
+      const { data } = land.city!.pieceOf(house).pixels;
+      return Array.from({ length: data.length / 4 }, (_, i) => i * 4).some(i => data[i + 3] === 255 && isIt(data[i], data[i + 1], data[i + 2]));
+    };
+
+    it.each([{ width: 11, size: 'normal' }, { width: 4, size: 'normal' }, { width: 4, size: 'small' }] as const)('has solar panels on every roof with a colour for them, on the same houses as without: %o', ({ width, size }) => {
+      const [bare, covered] = [{ width }, { width, panels: '#3a5aa8' }].map(more => cityWith(more, { size }));
+      const isBlue = (r: number, _g: number, b: number) => b - r > 20;
+      expect(housesOf(covered)).toEqual(housesOf(bare));
+      expect(housesOf(covered).length).toBeGreaterThan(50);
+      // A house of two columns is nothing but its sides.
+      expect(housesOf(covered).filter(house => house.plot.width > 2 && !has(covered, house, isBlue))).toEqual([]);
+      expect(housesOf(bare).filter(house => has(bare, house, isBlue))).toEqual([]);
+    });
+
+    it.each(TILE_PARAMS.size)('has shops on the ground floor of some with a colour for them, the others and all above the shops staying as they are: %s', size => {
+      const [bare, shopping] = [{}, { shops: ['#00ff00'] }].map(more => cityWith(more, { size }));
+      const houses = housesOf(shopping);
+      expect(houses).toEqual(housesOf(bare));
+      const isGreen = (r: number, g: number, b: number) => g - Math.max(r, b) > 60;
+      const shops = houses.filter(house => has(shopping, house, isGreen));
+      expect(shops.length / houses.length).toBeGreaterThan(0.1);
+      expect(shops.length / houses.length).toBeLessThan(0.35);
+      for (const house of houses) {
+        const [was, now] = [bare, shopping].map(land => land.city!.pieceOf(house));
+        if (!shops.includes(house)) expect(now).toEqual(was);
+        else {
+          const above = was.pixels.width * Math.floor(was.pixels.height / 2) * 4;
+          expect(now.pixels.height).toBeGreaterThan(was.pixels.height);
+          expect(now.pixels.data.slice(0, above)).toEqual(was.pixels.data.slice(0, above));
+        }
+      }
+    });
+  });
+
   it('changes little for a changed cell', () => {
     const rows = Array.from({ length: 24 }, () => 'c'.repeat(24));
     const [before, next] = [rows, rows.map((line, r) => (r === 12 ? `${line.slice(0, 12)}g${line.slice(13)}` : line))]

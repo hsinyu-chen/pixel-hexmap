@@ -189,6 +189,10 @@
           "$ref": "#/$defs/color",
           "description": "The colour of the timbers in the walls; none without it."
         },
+        "panels": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of the solar panels that cover the roofs of `flat` buildings; none without it."
+        },
         "windows": {
           "type": "array",
           "maxItems": 12,
@@ -206,6 +210,15 @@
           },
           "minItems": 1,
           "description": "The colours of signs and shop fronts, and of the light in the lanes between towers, most of all the first three."
+        },
+        "shops": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "minItems": 1,
+          "description": "The colours of the signs of shops, each a lit band over a bright glass front: about every fifth `flat` building has one for its ground floor, and most of the high ones among them. None without it."
         },
         "storeys": {
           "type": "integer",

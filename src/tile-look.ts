@@ -66,8 +66,10 @@ export interface CityLook {
   readonly walls: readonly Rgb[];
   readonly roofs: readonly Rgb[];
   readonly beams: Rgb | null;
+  readonly panels: Rgb | null;
   readonly windows: readonly Rgb[];
   readonly signs: readonly Rgb[];
+  readonly shops: readonly Rgb[];
   /** The light in the lanes, and the outlines. */
   readonly haze: readonly Rgb[];
   readonly line: Rgb;
@@ -240,7 +242,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
 
 /** The city of `buildings` on ground of the colour `ground`, with `props` among them, `perCell` of which would stand on a cell. */
 function cityOf(
-  { form, walls, roofs, beams, windows, signs, storeys, width }: TileBuildings,
+  { form, walls, roofs, beams, panels, windows, signs, shops, storeys, width }: TileBuildings,
   ground: Rgb,
   ink: Ink,
   { density, size, layout }: { readonly density: number; readonly size: number; readonly layout: TileParamValues['layout'] },
@@ -263,8 +265,10 @@ function cityOf(
     walls: inWalls,
     roofs: roofs ? roofs.map(ink) : inWalls.map(wall => mixed(wall, LIT, 0.25)),
     beams: beams === undefined ? null : ink(beams),
+    panels: panels === undefined ? null : ink(panels),
     windows: (windows ?? []).map(ink),
     signs: inSigns,
+    shops: (shops ?? []).map(ink),
     haze: inSigns.length > 0 ? inSigns.slice(0, 3).map(sign => mixed(sign, ground, 0.55)) : [ground],
     line: mixed(LINE, ground, 0.2),
     props,

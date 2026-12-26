@@ -140,10 +140,14 @@ export interface TileBuildings {
   readonly roofs?: readonly string[];
   /** The colour of the timbers in the walls; none without it. */
   readonly beams?: string;
+  /** The colour of the solar panels that cover the roofs of `flat` buildings; none without it. */
+  readonly panels?: string;
   /** The colours of lit windows; all are dark without them. */
   readonly windows?: readonly string[];
   /** The colours of signs and shop fronts, and of the light in the lanes between towers, most of all the first three. */
   readonly signs?: readonly string[];
+  /** The colours of the signs of shops, each a lit band over a bright glass front: about every fifth `flat` building has one for its ground floor, and most of the high ones among them. None without it. */
+  readonly shops?: readonly string[];
   /** About how many storeys a building has. */
   readonly storeys: number;
   /** About how wide a building is, in pixels; a cell is 24. */
@@ -332,8 +336,10 @@ const BUILDINGS = mapping<TileBuildings>('`buildings`', {
   walls: colors('Buildings need a colour for their `walls`, so `buildings` is left out.'),
   roofs: optional(colors('`roofs` has no colour, so the roofs go by the walls.')),
   beams: optional(color()),
+  panels: optional(color()),
   windows: optional(colors('`windows` has no colour, so they are dark.')),
   signs: optional(colors('`signs` has no colour, so there are none.')),
+  shops: optional(colors('`shops` has no colour, so there are none.')),
   storeys: whole(1, 12, 2),
   width: whole(4, 16, 9),
 });

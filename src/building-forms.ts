@@ -194,19 +194,49 @@ function drawCurved(building: Building, look: CityLook, put: Put): void {
   tiles(high, slope, clamp(width / 6, 1, 3));
 }
 
+/** How far apart the lines between the solar panels of a roof are, in pixels. */
+const PANEL = { across: 4, down: 3 } as const;
+
+/** The colour of a pixel of solar panels, `i` columns from their western side and `down` rows from their top. */
+function panelAt(panels: Rgb, i: number, down: number): Rgb {
+  const [across, along] = [i % PANEL.across, down % PANEL.down];
+  if (across === PANEL.across - 1 || along === PANEL.down - 1) return mixed(panels, DARK, 0.5);
+  return along === 0 ? mixed(panels, PALE, across === 0 ? 0.5 : 0.2) : panels;
+}
+
+/** The shop that is the ground floor of a building: how many rows its sign and its glass front take, how wide its door is, and how often a building has one, and a high one. */
+const SHOP = { sign: 2, glass: 3, door: 2, usual: 0.2, high: 0.8 } as const;
+const LAMPLIGHT: Rgb = [255, 222, 134];
+const DOOR: Rgb = [176, 228, 240];
+
+/** The colour of a pixel of a shop, `i` columns east of its door and `up` rows above its foot: its glass front, `glass` rows high, and the band of its `sign` over that. */
+function shopAt(sign: Rgb, i: number, up: number, glass: number): Rgb {
+  if (up >= glass) return up === glass ? sign : mixed(sign, PALE, 0.35);
+  if (i >= 0 && i < SHOP.door) return DOOR;
+  if (i === -1 || i === SHOP.door) return mixed(LAMPLIGHT, DARK, 0.75);
+  return up === 0 ? mixed(LAMPLIGHT, DARK, 0.35) : up === glass - 1 ? mixed(LAMPLIGHT, PALE, 0.7) : LAMPLIGHT;
+}
+
 function drawFlat(building: Building, look: CityLook, put: Put): void {
   const { width, room, isOpen } = building;
-  const { line, scale, storeys } = look;
+  const { line, panels, scale, shops, storeys } = look;
   const dice = diceOf(building);
   const [roof, wall] = [pick(look.roofs, dice(1) ** 1.15), pick(look.walls, dice(2))];
   const isTall = storeys > 2 && width > 6 && dice(4) < 0.05;
   const front = dice(10) < 0.75 && look.signs.length > 0 ? pick(look.signs, dice(12)) : mixed(wall, line, 0.8);
   let high = Math.round((storeys * STOREY - 1 + Math.floor(dice(3) * 3) + (isTall ? 14 + Math.floor(dice(5) * 10) : 0)) * scale);
-  let deep = Math.round(look.width * 0.7) + Math.floor(dice(6) * 2);
+  let deep = Math.max(panels ? 3 : 0, Math.round(look.width * 0.7) + Math.floor(dice(6) * 2));
   while (high + deep > room - 1 && high + deep > 5) {
     if (deep > 3) deep--;
     else high--;
   }
+  const [glass, sign] = [SHOP.glass, SHOP.sign].map(rows => Math.max(1, Math.round(rows * scale)));
+  // A shop is higher than the storey it stands for, and lifts the others.
+  const lifted = Math.max(glass + sign, high + glass + sign - Math.round(STOREY * scale));
+  const shop = shops.length > 0 && lifted + deep < room && dice(21) < (isTall ? SHOP.high : SHOP.usual) ? pick(shops, dice(22)) : null;
+  const lift = shop ? lifted - high : 0;
+  high += lift;
+  const door = 1 + Math.floor(dice(23) * (width - SHOP.door - 1));
   const top = high + deep;
   const [isRibbed, isShaded, hasHatch] = [dice(7) < 0.6, dice(8) < 0.5, dice(9) < 0.3];
   const outline = isOpen ? outlineOf(dice) : 0.5;
@@ -216,13 +246,16 @@ function drawFlat(building: Building, look: CityLook, put: Put): void {
       const floor = down - deep;
       let color = roof;
       if (floor < 0) {
-        if (isRibbed && i % 2 === 1) color = mixed(color, DARK, 0.09);
+        const isPanel = panels !== null && i > 0 && i < width - 1 && down > 0 && down < deep - 1;
+        if (isPanel) color = panelAt(panels, i - 1, down - 1);
+        else if (isRibbed && i % 2 === 1) color = mixed(color, DARK, 0.09);
         if (isShaded && i >= width >> 1) color = mixed(color, DARK, 0.13);
-        if (hasHatch && (down === 2 || down === 3) && i >= 1 && i <= 3) color = mixed(roof, DARK, 0.35);
-      } else if (up === 0) color = mixed(front, DARK, 0.2);
+        if (!panels && hasHatch && (down === 2 || down === 3) && i >= 1 && i <= 3) color = mixed(roof, DARK, 0.35);
+      } else if (shop && floor > 0 && up < glass + sign) color = shopAt(shop, i - door, up, glass);
+      else if (up === 0) color = mixed(front, DARK, 0.2);
       else if (floor === 0) color = mixed(wall, DARK, 0.5);
       else if (floor % 2 === 0) color = mixed(wall, DARK, 0.05);
-      else color = i % 3 === 2 ? wall : windowOf(look, wall, hash(building.x + i, building.foot - up, SALT.floor) < 0.3, dice(13));
+      else color = i % 3 === 2 ? wall : windowOf(look, wall, hash(building.x + i, building.foot - up + lift, SALT.floor) < 0.3, dice(13));
       if (i === width - 1) color = mixed(color, line, 0.45);
       if (down === 0 || (isOpen && i === 0)) color = mixed(color, line, outline);
       put(i, up, color);

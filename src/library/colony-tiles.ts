@@ -132,13 +132,14 @@ export const COLONY_TILES = {
   city: {
     ...builtOver(['#a98f78', '#9b826b', '#bca48c'], {
       form: 'flat',
-      walls: ['#cfccc4', '#dedad0', '#b9b5ac'],
-      roofs: ['#f2f0ea', '#e4e1da', '#d5d0c8', '#ffffff', '#e8e4da', '#f08a2c'],
+      walls: ['#dedad0'],
+      roofs: ['#f2f0ea', '#e4e1da'],
+      panels: '#3a5aa8',
       windows: ['#8fe0f0'],
-      signs: ['#f08a2c', '#5fb8d0'],
+      signs: ['#f08a2c'],
       storeys: 1,
       width: 12,
-    }, [{ ...LIVING_MODULES, amount: 7 }, { ...SOLAR_FIELD, amount: 4 }]),
+    }, [{ ...SOLAR_FIELD, amount: 3 }]),
     layout: 'rows',
   },
   structure: {
