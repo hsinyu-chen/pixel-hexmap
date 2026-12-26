@@ -15,10 +15,11 @@ export function townsOf(grid: Grid, sites: readonly number[], groundOf: (cell: n
     const dry = grid.neighbours[cell].filter(beside => !isWater(beside)).length;
     return dry / 6 + (dry < grid.neighbours[cell].length ? 0.35 : 0) - height * 0.7 - Math.abs(temperature - 0.5) * 0.6 - Math.abs(moisture - 0.5) * 0.4 + roll(cell) * 0.6;
   };
-  const worth = new Map(sites.map(cell => [cell, worthOf(cell)]));
+  const worth = new Float64Array(grid.count);
+  for (const cell of sites) worth[cell] = worthOf(cell);
   const least = Math.max(LEAST_APART, sites.length / many * OWN_LAND);
   const towns: number[] = [];
-  for (const site of [...sites].sort((a, b) => worth.get(b)! - worth.get(a)! || a - b)) {
+  for (const site of Int32Array.from(sites).sort((a, b) => worth[b] - worth[a] || a - b)) {
     if (towns.length === many) break;
     if (towns.every(town => apart(grid, town, site) >= least)) towns.push(site);
   }

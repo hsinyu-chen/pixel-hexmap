@@ -48,7 +48,7 @@ export function wayBack({ before }: Reach, cell: number): number[] {
 }
 
 /** Gives back what is added to it from the least on, of two alike the lower cell: a binary heap. */
-class Queue {
+export class Queue {
   private readonly cells: number[] = [];
   private readonly values: number[] = [];
 
@@ -60,6 +60,11 @@ class Queue {
       this.put(at, this.cells[above], this.values[above]);
     }
     this.put(at, cell, value);
+  }
+
+  /** What {@link next} gives back, with its value. */
+  first(): { readonly cell: number; readonly value: number } | null {
+    return this.cells.length > 0 ? { cell: this.cells[0], value: this.values[0] } : null;
   }
 
   next(): number | null {

@@ -1,5 +1,5 @@
 import { cellsWhere, offEdge, type Grid } from './grid.js';
-import { reach, type Reach } from './reach.js';
+import { Queue, reach, type Reach } from './reach.js';
 
 /** The water on the land. */
 export interface Waters {
@@ -62,19 +62,33 @@ function riversOf({ count, span, neighbours }: Grid, isLand: Uint8Array, isLake:
   const joinedBy = (cell: number) => neighbours[cell].reduce((best, beside) => (isRiver[beside] && (best < 0 || place[beside] < place[best]) ? beside : best), -1);
   const leastLength = Math.max(3, Math.round(span / 8));
 
-  const longestSpring = (): number => {
-    const lengths = new Float64Array(count);
-    const joins = new Uint8Array(count);
-    let [spring, most] = [-1, 0];
-    for (const cell of land) {
-      if (isRiver[cell]) continue;
-      const on = isBeside[cell] ? -1 : next[cell];
-      lengths[cell] = (isLake[cell] ? 0 : 1) + (on < 0 ? 0 : lengths[on]);
-      joins[cell] = isBeside[cell] || (on >= 0 && joins[on]) ? 1 : 0;
-      const worth = lengths[cell] * (joins[cell] ? JOINING : 1);
-      if (!isLake[cell] && lengths[cell] >= leastLength && worth > most) [spring, most] = [cell, worth];
+  /** How far it is from `spring` to the sea or to the first river it comes beside, lakes not counted; what counts of that is less where it joins one. */
+  const lengthFrom = (spring: number) => {
+    let length = 0;
+    for (let cell = spring; cell >= 0 && isLand[cell]; cell = next[cell]) {
+      if (!isLake[cell]) length++;
+      if (isBeside[cell]) return { length, worth: length * JOINING };
     }
-    return spring;
+    return { length, worth: length };
+  };
+  // By their places in `order`, the longest first: of two alike the one nearer to the sea.
+  const springs = new Queue();
+  const lengths = new Int32Array(count);
+  for (const cell of land) {
+    lengths[cell] = (isLake[cell] ? 0 : 1) + (next[cell] < 0 ? 0 : lengths[next[cell]]);
+    if (!isLake[cell] && lengths[cell] >= leastLength) springs.add(place[cell], -lengths[cell]);
+  }
+  const longestSpring = (): number => {
+    for (let first = springs.first(); first !== null; first = springs.first()) {
+      springs.next();
+      const spring = order[first.cell];
+      if (isRiver[spring]) continue;
+      const { length, worth } = lengthFrom(spring);
+      if (worth === -first.value) return spring;
+      // A river that came since made it shorter, and never makes one longer.
+      if (length >= leastLength) springs.add(first.cell, -worth);
+    }
+    return -1;
   };
 
   const rivers: number[][] = [];
