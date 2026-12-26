@@ -142,6 +142,15 @@ describe('the pictures over towns', () => {
     expect(FAR.map(([side]) => marksOf(city, side).map(({ key }) => key))).toEqual([[], [], [], ['large modern']]);
   });
 
+  it('is not where it would cover a cell kept clear, on the town or beside it', () => {
+    const rows = Array.from({ length: 30 }, (_, row) => (row === 15 ? `${'g'.repeat(15)}t${'g'.repeat(14)}` : 'g'.repeat(30)));
+    const beside = ([col, row]: At) => FAR.map(([side]) => marksOf(letterMap(rows, LOOKS, [[col, row]]), side).length);
+    expect(beside([15, 15])).toEqual([0, 0, 0, 0]);
+    expect(beside([19, 15])).toEqual([0, 1, 0, 0]);
+    expect(beside([21, 15])).toEqual([0, 1, 1, 0]);
+    expect(beside([29, 15])).toEqual([0, 1, 1, 1]);
+  });
+
   it('is found to go where a recipe that looks the same comes in place of the name', () => {
     const [named, own] = (['town', recipeOf('town')] as const).map(look => farLand(letterMap(['ggggg', 'ggtgg', 'ggggg'], { g: 'grass', t: look }), 2));
     expect([named.marks.length, own.marks.length]).toEqual([1, 0]);

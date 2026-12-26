@@ -470,7 +470,7 @@ const clock = setInterval(() => {
 - The canvases of [moving water](#moving-water) go between the two, so that the water lies under the filters.
 - `setFilters` resolves to true once all of them lie there, and to false when other filters or `dispose` came first, or when there is no map yet.
 
-`keepClear` keeps the middle of cells free, for a marker of your own that stays where it is, such as the name of a place. Draw a marker that moves on top of the picture instead, or the houses step aside wherever it goes.
+`keepClear` keeps the middle of cells free, for a marker of your own that stays where it is, such as the name of a place. Draw a marker that moves on top of the picture instead, or the houses step aside wherever it goes. From far away it also takes the small picture away that [`HexView`](#large-maps) has over a town there.
 
 ### What shines at night
 
@@ -959,7 +959,7 @@ view.moveWater(true);
 await view.show(map);
 ```
 
-- From far away a map is drawn another way, at 24, 12, 6, 4 and 2 pixels a cell: trees, houses and mountains are fewer and larger, rivers, roads and walls wider. From 6 on each town and city of a map of a region has a small picture over it, but for a city that is seen by itself and for looks of your own. Nothing changes its place.
+- From far away a map is drawn another way, at 24, 12, 6, 4 and 2 pixels a cell: trees, houses and mountains are fewer and larger, rivers, roads and walls wider. From 6 on each town and city of a map of a region has a small picture over it, but for a city that is seen by itself, for looks of your own and where it would cover a cell in `keepClear`. Nothing changes its place.
 - `show` takes the map itself, not a scene, and paints only what differs from the one before. It resolves to true once all in sight is there.
 - `setFilters` and `setHdrLights` do what those of `HexCanvas` do, and need no canvas for it. Nor does the water, which `moveWater` sets going from 12 pixels a cell on.
 - `cellAt` and `centerOf` tell where a cell is in the element, as shares of what `mapSpan` gives. What you put into the element lies over the map.

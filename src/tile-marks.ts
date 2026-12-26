@@ -31,9 +31,9 @@ export interface Mark extends Standing {
   readonly box: Box;
 }
 
-/** The pictures over the towns of `scene` but its great cities, each in the middle of one and as large in pixels from however far away, from north to south; none where they do not show. */
+/** The pictures over the towns of `scene` but its great cities, each in the middle of one and as large in pixels from however far away, from north to south; none where they do not show, nor one that would cover a cell kept clear. */
 export function marksOf(scene: HexScene): readonly Mark[] {
-  const { side, terrain, towns, view, cols } = scene;
+  const { side, terrain, towns, view, cols, marked } = scene;
   if (!view.marks || towns.every(style => style === null)) return [];
   const isTown = (cell: number) => terrain[cell] >= 0 && towns[terrain[cell]] !== null;
   const seen = new Set<number>();
@@ -58,6 +58,11 @@ export function marksOf(scene: HexScene): readonly Mark[] {
     const [width, height] = [pixels.width, pixels.height].map(length => (length - 2 * rim) / side);
     // Its place is rounded to whole pixels.
     const [aside, up] = [light.width, light.height].map(length => (length / 2 + 1) / side);
+    const covers = (cell: number) => {
+      const at = centerOf(scene, cell);
+      return Math.abs(at.x - x) < width / 2 + 1 / side && Math.abs(at.y - y) < height / 2 + 1 / side;
+    };
+    if (marked.size > 0 && cellsIn(scene, { west: x - aside - 1, north: y - up - 1, east: x + aside, south: y + up }).some(cell => marked.has(cell) && covers(cell))) continue;
     marks.push({ key, prop: { sprite, width, height }, x, foot: y + height / 2, box: { left: x - aside, top: y - up, right: x + aside, bottom: y + up } });
   }
   return marks.sort((a, b) => a.foot - b.foot || a.x - b.x);
