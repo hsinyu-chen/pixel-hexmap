@@ -478,11 +478,10 @@ class Painter {
     for (let k = 0; k < 3; k++) data[at * 4 + k] += (color[k] - data[at * 4 + k]) * share;
   }
 
-  private set(at: number, [r, g, b]: Rgb): void {
+  // For each pixel: taking a colour apart as `[r, g, b]` goes through an iterator.
+  private set(at: number, color: Rgb): void {
     const { data } = this.out;
-    data[at * 4] = r;
-    data[at * 4 + 1] = g;
-    data[at * 4 + 2] = b;
+    for (let k = 0; k < 3; k++) data[at * 4 + k] = color[k];
     data[at * 4 + 3] = 255;
   }
 
