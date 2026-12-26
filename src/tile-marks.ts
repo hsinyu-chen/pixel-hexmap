@@ -9,12 +9,14 @@ import { recalled } from './tile-values.js';
 /** How many columns and rows apart two cells of one town are at most, and from how many cells on it is a large one. */
 const TOGETHER = 3;
 const LARGE = 3;
+/** From how many pixels on a town is a city that anybody sees: a picture over it would only hide its houses. */
+const SEEN_BY_ITSELF = 64 ** 2;
 
 /** How many pictures are kept: all there are. */
 const KEPT_PICTURES = 100;
 
 const pictureOf = recalled(KEPT_PICTURES, (key: string) => {
-  const [kind, style] = key.split(' ') as ['village' | 'castle', StyleId];
+  const [kind, style] = key.split(' ') as ['village' | 'town' | 'castle', StyleId];
   return drawPlace(kind, style);
 });
 
@@ -26,7 +28,7 @@ export interface Mark extends Standing {
   readonly box: Box;
 }
 
-/** The pictures over the towns of `scene`, each in the middle of one and as large in pixels from however far away, from north to south; none where they do not show. */
+/** The pictures over the towns of `scene` but its great cities, each in the middle of one and as large in pixels from however far away, from north to south; none where they do not show. */
 export function marksOf(scene: HexScene): readonly Mark[] {
   const { side, terrain, towns, view, cols } = scene;
   if (!view.marks || towns.every(style => style === null)) return [];
@@ -45,8 +47,10 @@ export function marksOf(scene: HexScene): readonly Mark[] {
         cells.push(near);
       }
     }
+    if (cells.length * side ** 2 >= SEEN_BY_ITSELF) continue;
     const { x, y } = middleOf(cells.map(cell => centerOf(scene, cell)));
-    const key = `${cells.length < LARGE ? 'village' : 'castle'} ${towns[terrain[first]]}`;
+    const style = towns[terrain[first]]!;
+    const key = `${cells.length < LARGE ? 'village' : style === 'modern' ? 'town' : 'castle'} ${style}`;
     const sprite = pictureOf(key);
     const { pixels, rim, light = pixels } = sprite;
     const [width, height] = [pixels.width, pixels.height].map(length => (length - 2 * rim) / side);

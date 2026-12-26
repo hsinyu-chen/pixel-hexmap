@@ -124,6 +124,11 @@ describe('the pictures over towns', () => {
     expect(marks[2].y).toBeCloseTo(6.75);
   });
 
+  it('is not over a city as large as anybody sees it by itself, and over none of the ones of today a castle', () => {
+    const city = { ...letterMap(Array.from({ length: 20 }, () => 't'.repeat(20)), LOOKS), style: 'modern' } as const;
+    expect(FAR.map(([side]) => marksOf(city, side).map(({ key }) => key))).toEqual([[], [], [], ['town modern']]);
+  });
+
   it('is found to go where a recipe that looks the same comes in place of the name', () => {
     const [named, own] = (['town', recipeOf('town')] as const).map(look => farLand(letterMap(['ggggg', 'ggtgg', 'ggggg'], { g: 'grass', t: look }), 2));
     expect([named.marks.length, own.marks.length]).toEqual([1, 0]);
