@@ -457,6 +457,17 @@ describe('HexView', () => {
     expectShown(MAP);
   });
 
+  it.each([['on the page', { workers: 0 }], ['in workers', { createWorker: () => new WorkerHere() as unknown as Worker }]])('paints %s a map with a look that is not there, and one right after another that cannot be painted', async (_case, options) => {
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
+    open(options);
+    const bare: HexMap = { ...MAP, looks: [undefined, ...MAP.looks.slice(1)] };
+    const broken = { height: 3, liquid: false, ground: { base: '#808080', layers: [{ pattern: 'nothing' }] }, props: [] } as unknown as HexMap['looks'][number];
+    expect(await Promise.all([view.show({ ...MAP, looks: [broken, ...MAP.looks.slice(1)] }), view.show(bare)])).toEqual([false, true]);
+    expectShown(bare);
+    page.scrollTo(300, 200);
+    await eventually(() => expectShown(bare));
+  });
+
   it('takes everything off the page and does nothing more once it is disposed of', async () => {
     open();
     await view.show(MAP);

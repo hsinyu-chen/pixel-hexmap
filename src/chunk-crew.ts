@@ -91,8 +91,11 @@ export class ChunkCrew {
 
   /** Passes on what `painter` made of the first question that waits. */
   private take(painter: Painter, outcome: Outcome): void {
-    const version = painter.waiting.shift()?.version ?? 0;
-    this.onReply(outcome.kind === 'failed' ? { ...outcome, version } : outcome);
+    const { version = 0, question } = painter.waiting.shift() ?? {};
+    if (outcome.kind !== 'failed') this.onReply(outcome);
+    // It can be the map before that cannot be painted: nothing is known to be the same then.
+    else if (question?.kind === 'compare') this.onReply({ kind: 'changes', version, boxes: new Map() });
+    else this.onReply({ ...outcome, version });
   }
 
   private inWorker(worker: Worker): Painter {

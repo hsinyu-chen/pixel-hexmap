@@ -171,7 +171,7 @@ export class HexView {
 
   private hear(reply: Reply): void {
     if (!this.size) return;
-    if (reply.version < this.since) return this.goOn();
+    if (reply.version < (reply.kind === 'failed' ? this.version : this.since)) return this.goOn();
     if (reply.kind === 'failed') return this.fail(reply.error);
     if (reply.kind === 'chunk') this.keep(reply);
     else {

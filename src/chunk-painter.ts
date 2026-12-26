@@ -33,7 +33,7 @@ export interface PackedMap extends Pick<HexMap, 'cols' | 'rows' | 'scale' | 'kee
 }
 
 export function packed({ cols, rows, scale, keepClear, gridLines, cells, looks, style }: HexMap): PackedMap {
-  return { cols, rows, scale, keepClear, gridLines, cells: Int16Array.from(cells), looks: looks.map(look => JSON.stringify(look)), style: JSON.stringify(style) };
+  return { cols, rows, scale, keepClear, gridLines, cells: Int16Array.from(cells), looks: looks.map(look => JSON.stringify(look ?? null)), style: JSON.stringify(style) };
 }
 
 /** What a {@link ChunkPainter} is told. */
