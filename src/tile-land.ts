@@ -1,7 +1,7 @@
 import { SIDES, cellAt, centerAt, centerOf, hexDistance, mapSpan, neighborsOf, pastSide, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
-import { cellsIn, farthest, type Reach } from './tile-box.js';
+import { cellsIn, farthest, type Box, type Reach } from './tile-box.js';
 import { Bands, RUNS_OUT, outsideOf, spotAmong, type Band } from './tile-bands.js';
 import { City } from './tile-city.js';
 import type { GateLook, LookProp } from './tile-look.js';
@@ -258,6 +258,23 @@ export class Land {
     const row = 2 * Math.floor(py / (2 * side)) + this.table.row[piece];
     if (col >= 0 && row >= 0 && col < cols && row < rows) return row * cols + col;
     return cellAt(this.scene, { x: (px + 0.5) / side, y: (py + 0.5) / side }) ?? -1;
+  }
+
+  /** {@link cellAt} of all the pixels of a part of the picture, row by row. */
+  cellsOf({ left, top, right, bottom }: Box): Int32Array {
+    const { scene: { side, cols, rows }, table } = this;
+    const cells = new Int32Array((right - left) * (bottom - top));
+    for (let py = top, at = 0; py < bottom; py++) {
+      const line = this.pieceAt(0, py);
+      const pair = 2 * Math.floor(py / (2 * side));
+      for (let px = left; px < right; px++, at++) {
+        const piece = line + px % side;
+        const col = Math.floor(px / side) + table.col[piece];
+        const row = pair + table.row[piece];
+        cells[at] = col >= 0 && row >= 0 && col < cols && row < rows ? row * cols + col : this.cellAt(px, py);
+      }
+    }
+    return cells;
   }
 
   /** Whether a pixel is on a line between two cells that shows. */

@@ -214,11 +214,8 @@ class Painter {
     this.height = box.bottom - box.top;
     this.out = emptyPixels(this.width, this.height);
     this.scale = CELL_SIDE / scene.side;
-    this.cells = new Int32Array(this.width * this.height);
+    this.cells = land.cellsOf(box);
     this.standers = new Int16Array(this.width * this.height);
-    this.eachPixel((at, px, py) => {
-      this.cells[at] = land.cellAt(px, py);
-    });
   }
 
   painted(): PaintedMap {

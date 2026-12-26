@@ -160,3 +160,13 @@ describe('terrains whose ground is the same', () => {
     expect([land[1], ground[1]]).toEqual([UNSEEN, UNSEEN]);
   });
 });
+
+describe('cellsOf', () => {
+  it('gives for a part of a picture what cellAt gives for each of its pixels, past the edges of the map too', () => {
+    const land = landOf(apart.slice(0, 5));
+    const [left, top, right, bottom] = [5, 3, land.scene.side * COLS + 40, land.scene.side * 5 + 40];
+    const each = Array.from({ length: (right - left) * (bottom - top) }, (_, at) => land.cellAt(left + at % (right - left), top + Math.floor(at / (right - left))));
+    expect(each).toContain(-1);
+    expect([...land.cellsOf({ left, top, right, bottom })]).toEqual(each);
+  });
+});
