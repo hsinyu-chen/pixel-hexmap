@@ -282,6 +282,14 @@ describe('a strip', () => {
     expect(Math.max(...widths)).toBeLessThan(18);
   });
 
+  it.each(['narrow', 'normal', 'wide'] as const)('runs straight down the map where its edges are straight, as much as across it: %s', width => {
+    const tiles = { g: STRIPS['g'], r: { ...recipeOf({ kind: 'road', edge: 'straight' }), width } };
+    const rows = ['ggggg', ...Array<string>(6).fill('ggrgg'), 'ggggg'];
+    const lines = shown(landOf(rows, null, tiles), tiles).slice(2 * TILE_SIDE, -2 * TILE_SIDE);
+    expect(new Set(lines).size).toBe(1);
+    expect(lines[0]).toMatch(/^g+r+g+$/);
+  });
+
   it('shows at the middle of its cells, whichever way it turns there', () => {
     const rows = ['ggggggggg', 'ggtttgggg', 'gtggtgtgg', 'gtgggtgtg', 'ggtggggtg', 'gtggttttg', 'ggggggggg'];
     const lines = drawn(rows);
@@ -487,7 +495,7 @@ describe.each([['straight edges', TILES, BARE, ['r', 'w', 'r']], ['strips', STRI
   const ids = Object.keys(tiles);
   const seeds = Array.from({ length: 24 }, (_, i) => i + 1);
 
-  it.each(seeds)('shows each cell\'s terrain at its middle, and those of one band joined: map %i', seed => {
+  it.each(seeds)('shows each cell\'s terrain at its middle, or beside that where a straight strip turns, and those of one band joined: map %i', seed => {
     const { rows, sight } = madeUp(seed, tiles, ways);
     const land = landOf(rows, sight, tiles);
     const lines = shown(land, tiles);
@@ -497,7 +505,8 @@ describe.each([['straight edges', TILES, BARE, ['r', 'w', 'r']], ['strips', STRI
       if (!isSeen(r * SIZE + c)) return;
       const centre = drawnCentre(c, r);
       const [x, y] = pixelOf(centre);
-      if (lines[y][x] !== letter) wrong.push(`middle of ${c},${r}`);
+      const off = lookOf(recipeOf(tiles[letter]), TILE_SIDE).band?.wanders === false ? TILE_SIDE / 4 : 0;
+      if (!lines.slice(y - off, y + off + 1).some(line => line.slice(x - off, x + off + 1).includes(letter))) wrong.push(`middle of ${c},${r}`);
       if (!isBand(letter)) return;
       SIDES.forEach(([dx, dy], side) => {
         const [col, line] = pastSide(c, r, side);

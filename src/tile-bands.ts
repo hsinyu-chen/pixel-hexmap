@@ -49,7 +49,7 @@ export interface BandSpot {
   readonly onLine: boolean;
 }
 
-/** How far inside its band the middle of a cell is at least, in cells, so that it shows its own terrain. */
+/** How far inside a band that wanders the middle of a cell is at least, in cells, so that it shows its own terrain. */
 const MIDDLE_ROOM = 0.05;
 /** Half the width of the line along the middle of a band, in cells, and how many dashes of a broken one a cell has. */
 const LINE = { half: 1 / TILE_SIDE, dashes: 2 } as const;
@@ -871,11 +871,11 @@ function cornerOf(at: At, side: number): Point {
   return [x + (a[0] + b[0]) / 3, y + (a[1] + b[1]) / 3];
 }
 
-/** Where a stretch is halfway through a cell: as far off its middle as the turn takes it and the width of the band lets it. */
-function middleOf(at: At, { from, to }: Stretch, { half }: BandLook): Point {
+/** Where a stretch is halfway through a cell: as far off its middle as the turn takes it, which leaves a straight one straight down the map, and for one that wanders as far as its width lets it. */
+function middleOf(at: At, { from, to }: Stretch, { half, wanders }: BandLook): Point {
   const [x, y] = centreOf(at);
   const [dx, dy] = [(SIDES[from][0] + SIDES[to][0]) / 4, (SIDES[from][1] + SIDES[to][1]) / 4];
-  const share = Math.min(1, (half - MIDDLE_ROOM) / Math.max(1e-6, Math.hypot(dx, dy)));
+  const share = wanders ? Math.min(1, (half - MIDDLE_ROOM) / Math.max(1e-6, Math.hypot(dx, dy))) : 1;
   return [x + dx * share, y + dy * share];
 }
 

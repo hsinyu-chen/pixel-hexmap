@@ -10,6 +10,7 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 - `material` says what a wall or a gate is made of: `wood`, `hedge`, `iron` or `wire`, the same in every style. In a recipe of your own the `wall` of a strip can have a `fence` of `posts` and `rails`, one line on the ground with the land going on under it.
 - A gate narrower than its cell shows the way through under it, and a wall that does not run across the map goes on up to a gate with no picture of its own for that way.
 - A city with flat roofs can have `shops`, the colours of the signs of the shops on its ground floors, and `panels`, the colour of solar panels on every roof. The city of `modern` has shops, that of `colony` solar roofs on houses that look more alike.
+- A road with straight edges, a wall and a fence run straight down the map. They went to and fro there unless they were wide.
 - `manor`, a 28th kind of terrain: the house of a rich household, in every style.
 - A setting that a look names always counts. `normal` was taken as not said, which made a difference where a style has another value: in a city of western or wasteland, sparse without it, and in styles of your own.
 - `namedParams` takes the place of `changingParams` and keeps `normal`.

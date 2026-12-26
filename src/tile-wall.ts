@@ -179,14 +179,15 @@ export class Mason {
     return this.look.fence !== null && courses.every(({ reach: [aside, down] }) => aside + down === 0);
   }
 
-  /** Whether a post stands on a pixel of the line of a fence: at its ends, and evenly along a run across the map, or along one down it or aslant. */
+  /** Whether a post stands on a pixel of the line of a fence: at its ends, and evenly along a run across the map, or along one aslant or down it; there only every other one, since each covers the line behind it. */
   private isPost(x: number, y: number, apart: number): boolean {
     const beside = [-1, 0, 1].map(down => [-1, 0, 1].filter(aside => (aside !== 0 || down !== 0) && this.stands(x + aside, y + down)).length);
     if (beside[0] + beside[1] + beside[2] < 2) return true;
     const band = this.bandAt(this.groundAt(x, y).cell);
     if (band && this.isLonePost(band)) return true;
     const isSteep = beside[0] > 0 && beside[2] > 0;
-    return (isSteep ? y : x) % Math.max(2, Math.round(apart / this.scale)) === 0;
+    const isUpright = this.stands(x, y - 1) && this.stands(x, y + 1);
+    return (isSteep ? y : x) % (Math.max(2, Math.round(apart / this.scale)) * (isUpright ? 2 : 1)) === 0;
   }
 
   /** Draws the front under a pixel that the wall ends at to the south, with the outline around it. */
