@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { FILTERS } from 'pixel-hexmap';
+import { FILTERS, type MapFilter } from 'pixel-hexmap';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Day } from './day';
 
@@ -17,24 +17,28 @@ describe('Day', () => {
     vi.restoreAllMocks();
   });
 
-  it('goes through a day in a minute, from an afternoon through the night', () => {
-    const first = day.hour();
-    expect(day.filter()).toBeNull();
-    vi.advanceTimersByTime(20_000);
-    expect(day.filter()).toEqual(FILTERS.night);
-    vi.advanceTimersByTime(40_000);
-    expect(day.hour()).toBeCloseTo(first);
+  it('goes through a day in a minute, from a morning on, with as long for each time of day', () => {
+    const seen = Array.from({ length: 60 }, () => {
+      const filter = day.filter();
+      vi.advanceTimersByTime(1000);
+      return filter;
+    });
+    const lights: readonly (MapFilter | null)[] = [null, FILTERS.dusk, FILTERS.night, FILTERS.dawn];
+    const names = seen.map(filter => 'dkna'[lights.findIndex(light => JSON.stringify(light) === JSON.stringify(filter))] ?? '.').join('');
+    // Each stays for nine seconds, the last of which begins its turn into the next.
+    expect(names).toBe(['dddddddddd.....', 'kkkkkkkkkk.....', 'nnnnnnnnnn.....', 'aaaaaaaaaa.....'].join(''));
+    expect(day.hour()).toBeCloseTo(8);
   });
 
   it('gives the same filter for as long as the light is the same', () => {
-    vi.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(32_000);
     const night = day.filter();
     vi.advanceTimersByTime(1000);
     expect(day.filter()).toBe(night);
   });
 
   it('stands still while it is off or nobody sees the page, and lies over nothing while it is off', () => {
-    vi.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(32_000);
     const hour = day.hour();
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     vi.advanceTimersByTime(5000);
