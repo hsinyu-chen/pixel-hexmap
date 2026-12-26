@@ -18,7 +18,7 @@ export class SightWatcher {
   private readonly over = new AbortController();
   private readonly resizes: ResizeObserver;
   private readonly watched = new Set<Element>();
-  private readonly roots = new Set<Node>();
+  private readonly followed = new Set<Node>();
 
   constructor(private readonly element: HTMLElement, private readonly onChange: () => void) {
     this.resizes = new ResizeObserver(onChange);
@@ -61,16 +61,17 @@ export class SightWatcher {
 
   /** Watching one that is watched already would tell of a change each time. */
   private watch(element: Element): void {
+    const root = element.getRootNode();
+    if ('host' in root) this.follow(root);
     if (this.watched.has(element)) return;
     this.watched.add(element);
     this.resizes.observe(element);
-    this.follow(element.getRootNode());
   }
 
   /** Hears of all that scrolls in `root`: the scrolling of an element passes by only on the way down, and not outside the shadow tree it is in. */
   private follow(root: Node): void {
-    if (this.roots.has(root)) return;
-    this.roots.add(root);
+    if (this.followed.has(root)) return;
+    this.followed.add(root);
     root.addEventListener('scroll', this.onChange, { capture: true, passive: true, signal: this.over.signal });
   }
 }

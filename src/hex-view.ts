@@ -36,7 +36,7 @@ const partsOf = (look: Look) => [mapOf(look), ...look.regions.map(({ name }) => 
  * Shows a map of any size in `box`, an element as large as the map is to look, in whatever scrolls on the page. Give the box another width and height to zoom, and scroll as on any page: only what is in sight is
  * painted, and some of what is around it, in workers. From close by a cell is painted 24 pixels wide, from further off fewer. What is there stays until what comes in its place is painted.
  *
- * Its canvases lie under all else in the box and take no clicks. The box gets `position: relative` where it has none. It is as wide and as high as `mapSpan` says in cells, so `cellAt` and `centerOf` tell where a cell is in it.
+ * Its canvases lie under all else in the box and take no clicks. The box gets `position: relative` where it has none, and `isolation: isolate`, so that a `z-index` in it counts only there. It is as wide and as high as `mapSpan` says in cells, so `cellAt` and `centerOf` tell where a cell is in it.
  */
 export class HexView {
   private readonly frame: HTMLElement;
