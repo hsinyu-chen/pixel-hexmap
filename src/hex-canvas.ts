@@ -69,7 +69,7 @@ export class HexCanvas {
         const size = pictureSize(scene);
         const isEmpty = this.map.fit(size) || isFirst;
         return this.filters.follow(scene, size, box, isEmpty);
-      });
+      }, () => signal.aborted);
     });
   }
 
@@ -219,15 +219,15 @@ export class HexCanvas {
       if (!await this.finishFilters(this.shown, () => stop.aborted)) return false;
       if (this.hasItsColors()) return true;
       // What the filters need goes by none of the colours.
-      await this.paint(this.asked, stop, () => []);
+      await this.paint(this.asked, stop, () => [], isLit => stop.aborted || isLit !== this.filters.areLit);
       if (stop.aborted) return false;
     }
     return false;
   }
 
-  /** Whether the patterns on the canvas have the colours that go with the filters. */
+  /** Whether all patterns on the canvas have the colours that go with the filters. */
   private hasItsColors(): boolean {
-    return this.map.isLit === this.filters.areLit || !this.asked || litScene(this.asked) === this.asked;
+    return !this.unpainted && (this.map.isLit === this.filters.areLit || !this.asked || litScene(this.asked) === this.asked);
   }
 
   /** Paints what is left of what the filters over `land` need, and lays them once that is all; returns whether it is: not when `isOver` before. */
@@ -243,8 +243,8 @@ export class HexCanvas {
     return true;
   }
 
-  /** Paints `scene`, in the colours that go with the filters, where it differs from what is on the canvas. `follow` readies the rest for the box that is painted, and gives what the filters need there and is painted along. */
-  private async paint(scene: HexScene, stop: AbortSignal, follow: (box: PixelBox, isFirst: boolean) => readonly FilterPart[]): Promise<void> {
+  /** Paints `scene`, in the colours that go with the filters, where it differs from what is on the canvas. `follow` readies the rest for the box that is painted, and gives what the filters need there and is painted along. It ends at the next piece once `isOver`, which is told whether it paints the `lit` colours. */
+  private async paint(scene: HexScene, stop: AbortSignal, follow: (box: PixelBox, isFirst: boolean) => readonly FilterPart[], isOver: (isLit: boolean) => boolean): Promise<void> {
     const isLit = this.filters.areLit;
     const land = new Land(isLit ? litScene(scene) : scene);
     const changed = this.shown ? await pacedSteps(changedBox(this.shown, land), stop) : { result: wholeBox(scene) };
@@ -261,7 +261,7 @@ export class HexCanvas {
     const { guides } = this.map;
     const paints = [this.map.painter(land, along.includes(guides)), ...along.filter(part => part !== guides).map(part => part.painter(land))];
     let shown: PixelBox | null = null;
-    await this.paintPieces(box, this.landPace, () => stop.aborted, piece => {
+    await this.paintPieces(box, this.landPace, () => isOver(isLit), piece => {
       const puts = paints.map(paint => paint(piece));
       return () => {
         for (const put of puts) put();

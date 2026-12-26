@@ -351,6 +351,8 @@ describe('setFilters', () => {
     const FILLED = letterMap(COAST_ROWS.map((row, r) => (r === 1 ? 'gggggggssts' : row)), LOOKS_BY_SEA);
     const [day, dark] = [undefined, night].map(filter => paintMap(hexScene(COAST), filter && [filter]));
     const neonOf = (picture: Pixels) => picture.data.filter((value, i) => i % 4 === 0 && value === 255 && picture.data[i + 1] === 0 && picture.data[i + 2] === 192).length;
+    /** How many of its pixels have that colour on the whole map, under a filter that hides nothing. */
+    const paintedNeon = neonOf(paintMap(hexScene(COAST), [{ color: '#000000', opacity: 0, lights: 1 }]));
     const isNeon = () => neonOf(shownOn(canvas)) > 0;
 
     it('has that colour from half the lights on alone', () => {
@@ -388,6 +390,37 @@ describe('setFilters', () => {
       void lay(night);
       expect(new Set(puts.slice(again).map(put => put.canvas))).toEqual(new Set([over]));
       expect(shownOn(over).data[3]).toBeGreaterThan(100);
+    });
+
+    it('keeps the colours of the day on a map that comes while the first night is made ready', async () => {
+      await show(COAST);
+      tickingClock(30);
+      const from = puts.length;
+      const laying = lay(night);
+      await until(() => puts.slice(from).filter(put => put.canvas !== canvas && put.canvas !== over).length > 3);
+      const all = Promise.all([show(FILLED), laying]);
+      while (await Promise.race([all.then(() => false), pageTurn().then(() => true)])) if (isNeon()) expect(shownOn(over).data[3]).toBeGreaterThan(100);
+      expect(await all).toEqual([true, true]);
+      expectLaid(FILLED, night);
+    });
+
+    it('stops taking on a colour that is no longer asked for, and goes on where it was when it is again', async () => {
+      await lay(daylight(12), { ...night, lights: 0 });
+      await show(COAST);
+      tickingClock(30);
+      void lay(night);
+      await until(isNeon);
+      expect(neonOf(shownOn(canvas))).toBeLessThan(paintedNeon / 2);
+      const byDay = lay();
+      let most = 0;
+      while (await Promise.race([byDay.then(() => false), pageTurn().then(() => true)])) most = Math.max(most, neonOf(shownOn(canvas)));
+      expect(most).toBeLessThan(paintedNeon);
+      expectLaid(COAST);
+      void lay(night);
+      await until(isNeon);
+      void lay();
+      expect(await lay(night)).toBe(true);
+      expectLaid(COAST, night);
     });
 
     it('is not painted anew where the lights go on on the same side of a half', async () => {

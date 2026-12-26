@@ -40,10 +40,14 @@ scene.events.on('update', () => {
   water.forEach((wave, i) => wave.setVisible(i + 1 === frame));
 });
 
-async function show(map: HexMap) {
-  await painter.show(hexScene(map));
+function showLand() {
   land?.destroy();
   land = imageOf('land', canvas, 0);
+}
+
+async function show(map: HexMap) {
+  await painter.show(hexScene(map));
+  showLand();
 }
 await show(map);
 // #endregion
@@ -56,6 +60,7 @@ let layer: Phaser.GameObjects.Image | undefined;
 
 async function setHour(hour: number) {
   await painter.setFilters(over, [daylight(hour)]);
+  showLand();   // some seas have another colour at night
   layer?.destroy();
   layer = imageOf('filters', over, 3);   // the water has 1, what walks on the map 2
 }

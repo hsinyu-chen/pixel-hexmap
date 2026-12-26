@@ -57,7 +57,8 @@ layer.zIndex = 3;   // the water has 1, what walks on the map 2
 
 async function setHour(hour: number) {
   await painter.setFilters(over, [daylight(hour)]);
-  layer.texture.source.update();
+  // The map as well: some seas have another colour at night.
+  for (const { texture } of [land, layer]) texture.source.update();
 }
 await setHour(20);
 // #endregion

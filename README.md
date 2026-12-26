@@ -433,7 +433,7 @@ const picture = paintMap(scene, [
 
 <img src="docs/fog.png" width="876" alt="A part of the island in fog: bright near where somebody stands, darker where they were before.">
 
-On a page `setFilters` of `HexCanvas` lays them on a second canvas over that of the map. The map stays as it is, and the hour can change ten times a second:
+On a page `setFilters` of `HexCanvas` lays them on a second canvas over that of the map. The hour can change ten times a second; of the map nothing is painted anew but a pattern that has [another colour at night](#what-shines-at-night):
 
 <!-- examples/filters.ts#filters -->
 ```ts
@@ -729,12 +729,13 @@ layer.zIndex = 3;   // the water has 1, what walks on the map 2
 
 async function setHour(hour: number) {
   await painter.setFilters(over, [daylight(hour)]);
-  layer.texture.source.update();
+  // The map as well: some seas have another colour at night.
+  for (const { texture } of [land, layer]) texture.source.update();
 }
 await setHour(20);
 ```
 
-Tell the engine that it changed each time `setFilters` resolves, and after each `show` as well: the filters change with the map.
+Tell the engine that both changed each time `setFilters` resolves, and after each `show` as well: the filters change with the map, and where a pattern has [another colour at night](#what-shines-at-night) the map does with the filters.
 
 The first night over a map that is there already waits until its lights are painted. To have them painted with every map, lay a filter that hides nothing, `{ color: '#000000', opacity: 0 }`, before the first `show` and keep it in the list by day. It costs the memory of a few more canvases as large as the map, all the time.
 
@@ -758,6 +759,8 @@ async function textureOf(map: HexMap): Promise<Texture> {
   return Cache.get(key);
 }
 ```
+
+It is the picture by day. Where a pattern has another colour at night, one for the night comes from a `HexCanvas` that `setFilters` was called on first, and wants a key of its own.
 
 To let go of one, `Cache.remove(key)` and then `texture.destroy(true)`; in Phaser, `textures.remove(key)`.
 

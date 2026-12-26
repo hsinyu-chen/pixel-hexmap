@@ -45,9 +45,9 @@ export class FilterCanvas {
 
   constructor(private readonly map: MapCanvases) {}
 
-  /** Whether patterns are to have their `lit` colours under what is wanted. */
+  /** Whether patterns have their `lit` colours under what lies there. */
   get areLit(): boolean {
-    return areLitBy(this.wanted.filters);
+    return areLitBy(this.laid.filters);
   }
 
   /** The first part of what is wanted that is not painted to its end; null for none. */

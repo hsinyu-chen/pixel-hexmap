@@ -433,7 +433,7 @@ const picture = paintMap(scene, [
 
 <img src="docs/fog.png" width="876" alt="島的一部分在霧裡:有人站著的附近是亮的,走過的地方比較暗。">
 
-在頁面上,`HexCanvas` 的 `setFilters` 把濾鏡畫在另一張 canvas,疊在地圖上面。地圖維持原樣,時刻一秒換十次也可以:
+在頁面上,`HexCanvas` 的 `setFilters` 把濾鏡畫在另一張 canvas,疊在地圖上面。時刻一秒換十次也可以;地圖不用重畫,只有[夜裡換顏色](#夜裡發亮的東西)的花紋例外:
 
 <!-- examples/filters.ts#filters -->
 ```ts
@@ -729,12 +729,13 @@ layer.zIndex = 3;   // the water has 1, what walks on the map 2
 
 async function setHour(hour: number) {
   await painter.setFilters(over, [daylight(hour)]);
-  layer.texture.source.update();
+  // The map as well: some seas have another colour at night.
+  for (const { texture } of [land, layer]) texture.source.update();
 }
 await setHour(20);
 ```
 
-每次 `setFilters` 完成,都要告訴引擎這張貼圖變了;每次 `show` 之後也要,濾鏡會跟著地圖改變。
+每次 `setFilters` 完成、每次 `show` 之後,都要告訴引擎這兩張貼圖變了:濾鏡會跟著地圖改變,有[夜裡換顏色](#夜裡發亮的東西)的花紋時,地圖也會跟著濾鏡改變。
 
 地圖已經在畫面上時,第一次天黑要先等燈光畫好。想讓燈光每次都跟著地圖一起畫,就在第一次 `show` 之前先蓋一個什麼都不遮的濾鏡 `{ color: '#000000', opacity: 0 }`,白天也留在清單裡。代價是一直多佔幾張和地圖一樣大的 canvas 的記憶體。
 
@@ -758,6 +759,8 @@ async function textureOf(map: HexMap): Promise<Texture> {
   return Cache.get(key);
 }
 ```
+
+這是白天的圖。有夜裡換顏色的花紋時,夜晚的那張要先對 `HexCanvas` 呼叫 `setFilters` 再畫,並用另一個鍵。
 
 要放掉一張時,先 `Cache.remove(key)` 再 `texture.destroy(true)`;在 Phaser 是 `textures.remove(key)`。
 
