@@ -65,6 +65,35 @@ describe('a link', () => {
     expect((await packed(one.shared()))!.length).toBeLessThan(1500);
   });
 
+  describe('to a random map too large to carry each cell of', () => {
+    it('carries what it was made with and what was painted on it, and is short', async () => {
+      const one = state();
+      one.makeRandom({ size: '300 × 300', towns: 30 });
+      expect((await packed(one.shared()))!.length).toBeLessThan(1100);
+      one.copy();
+      one.paint([5, 700, 80_000], true);
+      one.walk(400);
+      const text = (await packed(one.shared()))!;
+      expect(text.length).toBeLessThan(1200);
+      const [shared, random] = [one.shared(), one.random()];
+      expect(await unpacked(text)).toEqual({ ...shared, blocks: shared.blocks });
+      one.makeRandom({ size: '36 × 22' });
+      one.open((await unpacked(text))!);
+      expect([one.shared(), one.random()]).toEqual([shared, random]);
+      one.undo();
+      expect(one.random().size).toBe('36 × 22');
+    });
+
+    it('is not read where that does not hold together', () => {
+      const one = state();
+      one.makeRandom({ size: '100 × 70' });
+      const { cells: _cells, cols: _cols, rows: _rows, ...shared } = one.shared();
+      const good = { v: 4, ...shared, painted: [0, 1] };
+      expect(readShared(good)).toMatchObject({ cols: 100, rows: 70 });
+      for (const wrong of [{ painted: [0] }, { painted: [7000, 1] }, { painted: [0, 99] }, { painted: null }, { random: null }, { v: 3 }]) expect(readShared({ ...good, ...wrong })).toBeNull();
+    });
+  });
+
   it.each(['', '%%%', 'abc', 'eJwDAAAAAAE'])('gives nothing for %j', async text => {
     expect(await unpacked(text)).toBeNull();
   });

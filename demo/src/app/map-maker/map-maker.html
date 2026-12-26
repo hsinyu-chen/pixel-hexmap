@@ -9,11 +9,12 @@
   </div>
   <p class="note">{{ words().randomHelp }}</p>
 
+  <app-choice [label]="words().mapSize" [options]="sizes" [value]="state.random().size" (valueChange)="setSize($event)" />
   <app-choice [label]="words().land" [options]="lands" [names]="words().lands" [value]="state.random().land" (valueChange)="state.makeRandom({ land: $event })" />
   <app-choice [label]="words().climate" [options]="climates" [names]="words().climates" [value]="state.random().climate" (valueChange)="setClimate($event)" />
   @for (slider of sliders; track slider.key) {
     @let said = words().sliders[slider.key];
-    <app-slider [label]="said.name" [low]="said.low" [high]="said.high" [most]="slider.most" [step]="slider.step" [value]="state.random()[slider.key]" (slid)="slide(slider.key, $event)" />
+    <app-slider [label]="said.name" [low]="said.low" [high]="said.high" [most]="slider.key === 'towns' ? mostTowns() : 1" [step]="slider.step" [value]="state.random()[slider.key]" (slid)="slide(slider.key, $event)" />
   }
 
   <header>

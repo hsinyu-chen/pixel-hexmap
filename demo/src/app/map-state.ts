@@ -7,7 +7,7 @@ import { recipeOf } from 'pixel-hexmap/draw';
 import { parchment } from '../../../examples/style';
 import { BUILTIN_BLOCKS, FIRST_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, newBlock, placedOn, readBlockLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
 import { Day } from './day';
-import { FIRST_RANDOM, FRESH_SEED, randomMapOf, type RandomSettings } from './random-map';
+import { FIRST_RANDOM, FRESH_SEED, MAP_SIZES, MOST_CARRIED, madeOf, type RandomSettings } from './random-map';
 import type { SharedMap } from './share';
 import { written } from './written';
 
@@ -80,11 +80,11 @@ export class MapState {
   readonly moment = computed<object>(() => ({ ...this.shared(), chosen: this.chosen(), tool: this.tool(), draft: this.draft(), isNaming: this.isNaming() }));
 
   private readonly freshSeed = inject(FRESH_SEED);
-  /** What the last random map was made with, and the next one is but for its seed; no link carries it. */
+  /** What the last random map was made with, and the next one is but for its seed; a link carries it only with a map of it that is too large to carry each cell. */
   readonly random = signal<RandomSettings>({ ...FIRST_RANDOM, seed: this.freshSeed() });
-  private readonly made = computed(() => placedOn(this.blocks(), randomMapOf(this.random()))!.cells);
+  private readonly made = computed(() => madeOf(this.random()));
   /** The map there is is the one of {@link random}, with nothing painted over. */
-  readonly isRandom = computed(() => this.hasCells(this.made()));
+  readonly isRandom = computed(() => this.shows(this.made()));
 
   readonly style = computed<StyleAndScale>(() => styleOf(this.styleId(), this.scale()));
 
@@ -99,18 +99,17 @@ export class MapState {
 
   readonly map = computed<HexMap>(() => {
     const base = { ...this.size(), ...this.style(), looks: this.blocks().map(({ look }) => look), gridLines: this.gridLines() };
-    const { isKnown } = this.sight();
-    return { ...base, cells: this.fog() ? this.cells().map((place, cell) => (isKnown[cell] ? place : UNSEEN)) : this.cells() };
+    if (!this.fog()) return { ...base, cells: this.cells() };
+    const { near } = this.sight();
+    return { ...base, cells: this.cells().map((place, cell) => (near.has(cell) ? place : UNSEEN)) };
   });
 
-  /** Which cells were ever seen, and what lies over those that are out of sight, twice where they are half forgotten. The same while somebody paints. */
+  /** How far from the walk each cell is that was ever seen, and what lies over those that are out of sight, twice where they are half forgotten. The same while somebody paints. */
   private readonly sight = computed(() => {
     const size = this.size();
-    const centres = Array.from({ length: size.cols * size.rows }, (_, cell) => centerOf(size, cell));
-    const farFrom = (walked: readonly number[]) => centres.map(({ x, y }) => Math.min(...walked.map(at => Math.hypot(centres[at].x - x, centres[at].y - y))));
-    const [near, far] = [farFrom(this.walked()), farFrom([this.here()])];
-    const over = (least: number): MapFilter => ({ ...FILTERS.remembered, cells: [...near.keys()].filter(cell => far[cell] > SIGHT.now && near[cell] > least && near[cell] <= SIGHT.old) });
-    return { isKnown: near.map(by => by <= SIGHT.old), filters: [over(-1), over(SIGHT.faded)] };
+    const [near, now] = [cellsNear(size, this.walked(), SIGHT.old), cellsNear(size, [this.here()], SIGHT.now)];
+    const over = (least: number): MapFilter => ({ ...FILTERS.remembered, cells: [...near.keys()].filter(cell => !now.has(cell) && near.get(cell)! > least).sort((a, b) => a - b) });
+    return { near, filters: [over(-1), over(SIGHT.faded)] };
   });
   private readonly day = inject(Day);
   /** What lies over the map: the light of the hour, and the fog. */
@@ -232,7 +231,7 @@ export class MapState {
     const random = { ...this.random(), ...changed };
     if (this.before().at(-1)?.turn !== turn) this.noteMap({ turn });
     // It names nothing but kinds, whose blocks are always there.
-    this.put({ ...this.placed(randomMapOf(random))!, random });
+    this.put({ ...this.placed(madeOf(random))!, random });
   }
 
   /** Shows a random map with another seed. */
@@ -282,14 +281,17 @@ export class MapState {
 
   /** All that a link carries. */
   shared(): SharedMap {
+    const random = this.random();
+    const { cols, rows } = this.size();
+    const isOfRandom = cols * rows > MOST_CARRIED && MAP_SIZES[random.size].cols === cols && MAP_SIZES[random.size].rows === rows;
     return {
-      ...this.size(), cells: this.cells(), blocks: this.blocks(), style: this.styleId(), scale: this.scale(),
+      cols, rows, ...(isOfRandom && { random }), cells: this.cells(), blocks: this.blocks(), style: this.styleId(), scale: this.scale(),
       gridLines: this.gridLines(), fog: this.fog(), walked: this.walked(),
     };
   }
 
   open(shared: SharedMap): void {
-    this.note(this.shared());
+    this.note({ ...this.shared(), random: this.random() });
     this.put(shared);
   }
 
@@ -313,6 +315,25 @@ export class MapState {
     if (gridLines !== undefined) this.gridLines.set(gridLines);
     if (fog !== undefined) this.fog.set(fog);
   }
+}
+
+/** How far each cell is from the nearest of `middles`, for those not farther from it than `most`, by the cell. */
+function cellsNear(size: GridSize, middles: readonly number[], most: number): ReadonlyMap<number, number> {
+  const near = new Map<number, number>();
+  const reach = Math.ceil(most) + 1;
+  for (const middle of middles) {
+    const { x, y } = centerOf(size, middle);
+    const [col, row] = [middle % size.cols, Math.floor(middle / size.cols)];
+    for (let r = Math.max(0, row - reach); r <= Math.min(size.rows - 1, row + reach); r++) {
+      for (let c = Math.max(0, col - reach); c <= Math.min(size.cols - 1, col + reach); c++) {
+        const cell = r * size.cols + c;
+        const at = centerOf(size, cell);
+        const by = Math.hypot(at.x - x, at.y - y);
+        if (by <= most && by < (near.get(cell) ?? Infinity)) near.set(cell, by);
+      }
+    }
+  }
+  return near;
 }
 
 export function isPageStyleId(value: unknown): value is PageStyleId {

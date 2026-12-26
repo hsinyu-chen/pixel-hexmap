@@ -1,16 +1,16 @@
 import { Component, DOCUMENT, computed, inject, output } from '@angular/core';
-import { CLIMATES, LANDS, type ClimateName } from 'pixel-hexmap/random';
+import { CLIMATES, LANDS } from 'pixel-hexmap/random';
 import { Choice } from '../choice/choice';
 import { Language } from '../language';
 import { MapState } from '../map-state';
-import { codeOf, type RandomSettings } from '../random-map';
+import { CLIMATE_NAMES, LONGEST_SEED, MAP_SIZES, MAP_SIZE_NAMES, codeOf, resized, type MapSize, type RandomSettings } from '../random-map';
 import { Slider, type Slide } from '../slider/slider';
 
 const SLIDERS = [
-  { key: 'temperature', most: 1, step: 0.05 },
-  { key: 'moisture', most: 1, step: 0.05 },
-  { key: 'mountains', most: 1, step: 0.05 },
-  { key: 'towns', most: 10, step: 1 },
+  { key: 'temperature', step: 0.05 },
+  { key: 'moisture', step: 0.05 },
+  { key: 'mountains', step: 0.05 },
+  { key: 'towns', step: 1 },
 ] as const;
 export type SliderKey = typeof SLIDERS[number]['key'];
 
@@ -28,11 +28,17 @@ export class MapMaker {
   /** Something was done that is to be told. */
   readonly told = output<string>();
 
+  protected readonly sizes = MAP_SIZE_NAMES;
   protected readonly lands = LANDS;
-  protected readonly climates: readonly RandomSettings['climate'][] = [...Object.keys(CLIMATES) as ClimateName[], 'own'];
+  protected readonly climates: readonly RandomSettings['climate'][] = [...CLIMATE_NAMES, 'own'];
   protected readonly sliders = SLIDERS;
-  protected readonly longestSeed = 24;
+  protected readonly mostTowns = computed(() => MAP_SIZES[this.state.random().size].mostTowns);
+  protected readonly longestSeed = LONGEST_SEED;
   protected readonly code = computed(() => codeOf(this.state.random()));
+
+  protected setSize(size: MapSize): void {
+    this.state.makeRandom(resized(this.state.random(), size));
+  }
 
   protected setClimate(climate: RandomSettings['climate']): void {
     this.state.makeRandom({ climate, ...(climate === 'own' ? {} : CLIMATES[climate]) });

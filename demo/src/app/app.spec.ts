@@ -168,7 +168,7 @@ describe('App', () => {
 
   it('opens on Map, with a random map of the settings and the seed that show there', async () => {
     expect(selected()).toBe('Map');
-    expect([...host.querySelectorAll<HTMLInputElement>('app-map-maker app-choice input:checked')].map(({ value }) => value)).toEqual(['continent', 'temperate']);
+    expect([...host.querySelectorAll<HTMLInputElement>('app-map-maker app-choice input:checked')].map(({ value }) => value)).toEqual(['36 × 22', 'continent', 'temperate']);
     expect(host.querySelector<HTMLInputElement>('.make input')!.value).toBe('seed1');
     expect(host.querySelector('pre')!.textContent).toContain("seed: 'seed1',");
     expect(host.querySelector('app-map-maker header h2')!.textContent).toBe('This map in code');
@@ -322,17 +322,17 @@ describe('App', () => {
 
     it('sets the sliders to the climate, which is one\'s own once they are moved', async () => {
       await click('[role=tab]', 'Map');
-      expect(checked()).toEqual(['continent', 'temperate']);
+      expect(checked()).toEqual(['36 × 22', 'continent', 'temperate']);
       await click('app-choice input[value=alpine]');
       expect(['Warmth', 'Wetness', 'Mountains'].map(label => slider(label).valueAsNumber)).toEqual([0.35, 0.5, 0.85]);
       expect(code()).toContain('...CLIMATES.alpine,');
       await slide('Towns', 7);
-      expect([checked(), state.random().towns]).toEqual([['continent', 'alpine'], 7]);
+      expect([checked(), state.random().towns]).toEqual([['36 × 22', 'continent', 'alpine'], 7]);
       await slide('Wetness', 0.9);
-      expect(checked()).toEqual(['continent', 'own']);
+      expect(checked()).toEqual(['36 × 22', 'continent', 'own']);
       expect(state.random()).toMatchObject({ temperature: 0.35, moisture: 0.9, mountains: 0.85 });
       await click('.bar button', 'Undo');
-      expect([checked(), slider('Wetness').valueAsNumber]).toEqual([['continent', 'alpine'], 0.5]);
+      expect([checked(), slider('Wetness').valueAsNumber]).toEqual([['36 × 22', 'continent', 'alpine'], 0.5]);
     });
 
     it('takes back what one drag did with the keys while the slider has the focus, and each drag for itself', async () => {

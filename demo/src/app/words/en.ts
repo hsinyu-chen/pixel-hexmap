@@ -180,6 +180,7 @@ export const EN = {
   another: 'Another map',
   seed: 'Seed',
   randomHelp: 'Every change makes a new map, and Undo brings the one before back. The same seed with the same settings always gives the same map.',
+  mapSize: 'Size in cells',
   land: 'Land',
   lands: { island: 'Island', archipelago: 'Archipelago', continent: 'Continent', inland: 'Inland' } satisfies NamesOf<Land>,
   climate: 'Climate',

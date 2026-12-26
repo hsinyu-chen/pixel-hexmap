@@ -1,7 +1,7 @@
 import { hexScene } from 'pixel-hexmap/draw';
 import { CLIMATES, DEFAULT_BIOMES, LANDS, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { describe, expect, it } from 'vitest';
-import { FIRST_RANDOM, codeOf, freshSeed, randomMapOf, type RandomSettings } from './random-map';
+import { FIRST_RANDOM, MAP_SIZES, codeOf, freshSeed, randomMapOf, readRandom, resized, type RandomSettings } from './random-map';
 
 const SOME: RandomSettings = { ...FIRST_RANDOM, seed: 'k7f3' };
 const CLIMATE_NAMES = Object.keys(CLIMATES) as ClimateName[];
@@ -38,6 +38,25 @@ describe('codeOf', () => {
     expect(own).not.toContain('CLIMATES');
     expect(own).toContain('temperature: 0.55,');
   });
+});
+
+it('has as many towns for the room of another size, and the same again on the way back', () => {
+  const large = { ...SOME, ...resized(SOME, '300 × 300') };
+  expect(large).toEqual({ ...SOME, size: '300 × 300', towns: 30 });
+  expect({ ...large, ...resized(large, '36 × 22') }).toEqual(SOME);
+  expect(codeOf(large)).toContain('cols: 300, rows: 300,');
+});
+
+describe('readRandom', () => {
+  it('reads the settings there are, and calls numbers of no climate one of one\'s own', () => {
+    for (const settings of VARIED) expect(readRandom(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
+    expect(readRandom({ ...SOME, moisture: 0.1 })).toEqual({ ...SOME, climate: 'own', moisture: 0.1 });
+  });
+
+  it.each<[string, unknown]>([
+    ['nothing', null], ['a size there is not', { ...SOME, size: '9000 × 9000' }], ['a land there is not', { ...SOME, land: 'toString' }], ['too many towns', { ...SOME, towns: MAP_SIZES[SOME.size].mostTowns + 1 }],
+    ['half a town', { ...SOME, towns: 1.5 }], ['too warm', { ...SOME, temperature: 2 }], ['a word for a number', { ...SOME, mountains: '1' }], ['a very long seed', { ...SOME, seed: 'x'.repeat(99) }],
+  ])('gives null for %s', (_what, raw) => expect(readRandom(raw)).toBeNull());
 });
 
 it('gives seeds that are short and seldom the same', () => {
