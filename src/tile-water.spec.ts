@@ -48,7 +48,8 @@ describe('the waves of a terrain', () => {
 
   it.each([1, 2, 3, 6])('are about as many in every frame at size %i, the closest together included', size => {
     const side = 200;
-    const [still, ...moved] = [0, 1, 2, 3].map(frame => Array.from({ length: side * side }, (_, at) => PATTERN_COVERS.waves(at % side, Math.floor(at / side), size, 0.4, 5, frame)).filter(Boolean).length);
+    const isCrest = PATTERN_COVERS.waves(size, 0.4, 5);
+    const [still, ...moved] = [0, 1, 2, 3].map(frame => Array.from({ length: side * side }, (_, at) => isCrest(at % side, Math.floor(at / side), frame)).filter(Boolean).length);
     for (const count of moved) expect(Math.abs(count / still - 1)).toBeLessThan(0.15);
   });
 

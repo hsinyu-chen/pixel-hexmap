@@ -201,12 +201,10 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
   const crowding = DENSITY_SCALES[density];
   const base = ink(ground.base);
   const picture = (drawn: TilePicture, scale = SIZE_SCALES[size]) => drawSized(drawn, base, side, ink, scale);
-  const layers = ground.layers.map(({ pattern, color, size, amount }, i) => {
-    const covers = PATTERN_COVERS[pattern];
-    const cover = Math.max(MIN_COVER, amount / MAX_LEVEL);
-    const salt = LAYER_SALT * (i + 1);
-    return { color: ink(color), covers: (x: number, y: number, frame: number) => covers(x, y, size, cover, salt, frame) };
-  }).reverse();
+  const layers = ground.layers.map(({ pattern, color, size, amount }, i) => ({
+    color: ink(color),
+    covers: PATTERN_COVERS[pattern](size, Math.max(MIN_COVER, amount / MAX_LEVEL), LAYER_SALT * (i + 1)),
+  })).reverse();
   const spread = props.filter(({ grows }) => !grows).map(prop => ({ ...picture(prop), count: PER_CELL[prop.amount - 1] }));
   const counts = spread.map(({ count }) => count);
   const total = sum(counts);
