@@ -35,8 +35,13 @@ export interface PackedMap extends Pick<HexMap, 'cols' | 'rows' | 'scale' | 'kee
   readonly style: string | undefined;
 }
 
+/** What a look that no cell has goes as: a wall, a mountain or a city takes memory for every cell of the map, whether it is on it or not. */
+const PLAIN = JSON.stringify('grass');
+
 export function packed({ cols, rows, scale, keepClear, gridLines, cells, looks, style }: HexMap): PackedMap {
-  return { cols, rows, scale, keepClear, gridLines, cells: Int16Array.from(cells), looks: looks.map(look => JSON.stringify(look ?? null)), style: JSON.stringify(style) };
+  const places = Int16Array.from(cells);
+  const used = new Set(places);
+  return { cols, rows, scale, keepClear, gridLines, cells: places, looks: looks.map((look, i) => (used.has(i) ? JSON.stringify(look ?? null) : PLAIN)), style: JSON.stringify(style) };
 }
 
 /** What a {@link ChunkPainter} is told. */

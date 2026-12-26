@@ -91,6 +91,16 @@ describe('HexView', () => {
     expect(bench.puts.slice(again).filter(({ canvas }) => canvas === picture)).toEqual([]);
   });
 
+  it('paints a look that no cell had until now', async () => {
+    const [grass, wall] = [{ ...SMALL, cells: Array.from(SMALL.cells, () => 0), looks: ['grass', 'mountain', 'wall'] as const }, 2];
+    bench.open({ workers: 0 }, 24, grass);
+    await bench.view.show(grass);
+    bench.expectShown(grass);
+    const map = { ...grass, cells: grass.cells.map((look, cell) => (cell % SMALL.cols === 4 ? wall : look)) };
+    await bench.view.show(map);
+    bench.expectShown(map);
+  });
+
   it('ends with the last of many maps that come fast, and tells of those before that they are not all there', async () => {
     bench.open();
     await bench.view.show(MAP);
