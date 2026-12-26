@@ -1,8 +1,16 @@
 import type { TileRecipe } from '../tile-recipe.js';
-import type { BuiltinTileId, VillageTileId } from '../tile-sets.js';
+import type { BuiltinTileId, RegionTileId, Style, VillageTileId } from '../tile-sets.js';
 
 /** What a style draws each kind of terrain with where a house has a cell to itself. */
 export type Village = Readonly<Record<VillageTileId, TileRecipe> & Partial<Record<BuiltinTileId, TileRecipe>>>;
+
+/** The kinds whose buildings have a cell each where one house does. */
+const APART = ['town', 'structure', 'manor', 'industry', 'ruins'] as const satisfies readonly RegionTileId[];
+
+/** What `style` builds on any other map, one to a cell. */
+export function eachApart(style: Style & Readonly<Record<typeof APART[number], TileRecipe>>): Readonly<Record<typeof APART[number], TileRecipe>> {
+  return Object.fromEntries(APART.map(kind => [kind, { ...style[kind], layout: 'each' }])) as Readonly<Record<typeof APART[number], TileRecipe>>;
+}
 
 /** Draws a picture of `width` × `height` letters, a dot for none, by the last of `layers` that has one for a pixel. */
 function picture(width: number, height: number, ...layers: readonly ((x: number, y: number) => string | null)[]): string[] {

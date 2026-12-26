@@ -95,6 +95,22 @@ function cities(): void {
   gallery('docs/cities.png', TILE_SET_IDS, 2, { width: width * 2, height: height * 2 }, set => [set], (sheet, set, left, top) => sheet.lay(picture({ ...CITY, set }), left, top, 2));
 }
 
+/** The middle of a village: houses, gardens and stalls around a large building, a field, a wood and a graveyard within its fence. */
+const HAMLET = lettered([
+  'fff.-T..|||.',
+  'ff.T-.T|gg|.',
+  '"".oqqq.|g|f',
+  '""T.qCq--|..',
+  '"..Tqq.oT...',
+  'To.--T....~~',
+  '...-.oT..~~~',
+]);
+
+function hamlets(): void {
+  const { width, height } = picture(HAMLET);
+  gallery('docs/villages.png', TILE_SET_IDS, 2, { width: width * 2, height: height * 2 }, set => [set], (sheet, set, left, top) => sheet.lay(picture({ ...HAMLET, set, scale: 'village' }), left, top, 2));
+}
+
 function pieces(): void {
   const scale = 3;
   gallery('docs/pieces.png', TILE_PIECES, 8, { width: 104, height: 66 }, piece => piece.split('_'), (sheet, piece, left, top) => {
@@ -213,4 +229,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, settings, pieces, places, villages, own, climates, fog]) draw();
+for (const draw of [logo, hero, looks, styles, cities, settings, pieces, places, villages, hamlets, own, climates, fog]) draw();

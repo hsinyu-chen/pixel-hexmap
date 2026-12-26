@@ -1,19 +1,31 @@
 import { COLONY_TILES } from './library/colony-tiles.js';
+import { COLONY_VILLAGE } from './library/colony-village.js';
 import { CYBERPUNK_TILES } from './library/cyberpunk-tiles.js';
+import { CYBERPUNK_VILLAGE } from './library/cyberpunk-village.js';
 import { EASTERN_TILES } from './library/eastern-tiles.js';
+import { EASTERN_VILLAGE } from './library/eastern-village.js';
 import { GOTHIC_TILES } from './library/gothic-tiles.js';
+import { GOTHIC_VILLAGE } from './library/gothic-village.js';
 import { INFERNAL_TILES } from './library/infernal-tiles.js';
+import { INFERNAL_VILLAGE } from './library/infernal-village.js';
 import { IRONFAITH_TILES } from './library/ironfaith-tiles.js';
+import { IRONFAITH_VILLAGE } from './library/ironfaith-village.js';
 import { MEDIEVAL_TILES } from './library/medieval-tiles.js';
 import { MEDIEVAL_VILLAGE } from './library/medieval-village.js';
 import { MODERN_TILES } from './library/modern-tiles.js';
+import { MODERN_VILLAGE } from './library/modern-village.js';
 import { OASIS_TILES } from './library/oasis-tiles.js';
+import { OASIS_VILLAGE } from './library/oasis-village.js';
 import { SPACE_TILES } from './library/space-tiles.js';
+import { SPACE_VILLAGE } from './library/space-village.js';
 import { STEAMPUNK_TILES } from './library/steampunk-tiles.js';
+import { STEAMPUNK_VILLAGE } from './library/steampunk-village.js';
 import { WASTELAND_TILES } from './library/wasteland-tiles.js';
+import { WASTELAND_VILLAGE } from './library/wasteland-village.js';
 import { WESTERN_TILES } from './library/western-tiles.js';
 import { WESTERN_VILLAGE } from './library/western-village.js';
 import { XIANXIA_TILES } from './library/xianxia-tiles.js';
+import { XIANXIA_VILLAGE } from './library/xianxia-village.js';
 import type { Village } from './library/village-parts.js';
 import { withPictures } from './library/piece-pictures.js';
 import { isBuiltinLook, type BuiltinTile, type TerrainTile } from './terrain-tile.js';
@@ -51,8 +63,23 @@ function withSpills<S extends Style | Village>(style: S): S {
   return Object.fromEntries(Object.entries(style).map(([kind, recipe]) => [kind, kind in SPILLS ? { ...SPILLS[kind as BuiltinTileId], ...recipe } : recipe])) as S;
 }
 
-/** Where a map shows single houses, what each style that has looks of its own for that draws a kind of terrain with; one it leaves out is drawn as on any other map. */
-const VILLAGES: Readonly<Partial<Record<TileSetId, Village>>> = { medieval: withSpills(MEDIEVAL_VILLAGE), western: withSpills(WESTERN_VILLAGE) };
+/** What each style draws a kind of terrain with where a map shows single houses; one it leaves out is drawn as on any other map. */
+const VILLAGES = Object.fromEntries(Object.entries({
+  medieval: MEDIEVAL_VILLAGE,
+  eastern: EASTERN_VILLAGE,
+  xianxia: XIANXIA_VILLAGE,
+  oasis: OASIS_VILLAGE,
+  steampunk: STEAMPUNK_VILLAGE,
+  western: WESTERN_VILLAGE,
+  modern: MODERN_VILLAGE,
+  cyberpunk: CYBERPUNK_VILLAGE,
+  space: SPACE_VILLAGE,
+  colony: COLONY_VILLAGE,
+  wasteland: WASTELAND_VILLAGE,
+  gothic: GOTHIC_VILLAGE,
+  infernal: INFERNAL_VILLAGE,
+  ironfaith: IRONFAITH_VILLAGE,
+} satisfies Record<TileSetId, Village>).map(([set, village]): [string, Village] => [set, withSpills(village)])) as Readonly<Record<TileSetId, Village>>;
 
 /** What a map in a style draws a terrain of `kind` with. */
 export function tileIn({ set = DEFAULT_TILE_SET, scale = 'region' }: TileStyle, kind: BuiltinTileId): TileRecipe {
@@ -63,9 +90,8 @@ export function tileIn({ set = DEFAULT_TILE_SET, scale = 'region' }: TileStyle, 
     const own = set[kind] ?? (scale === 'region' ? set[drawn] : undefined);
     return own ? withPictures(own) : tileIn({ scale }, kind);
   }
-  const inVillage = scale === 'village' ? VILLAGES[set]?.[kind] : undefined;
+  const inVillage = scale === 'village' ? VILLAGES[set][kind] : undefined;
   if (inVillage) return inVillage;
-  if (scale === 'village' && isVillageKind(kind)) return MEDIEVAL_VILLAGE[kind];
   return STYLES[set][drawn] ?? STYLES[DEFAULT_TILE_SET][drawn]!;
 }
 

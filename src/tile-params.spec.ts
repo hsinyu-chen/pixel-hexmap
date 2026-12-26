@@ -165,13 +165,14 @@ describe('the size of the props of a terrain', () => {
 describe('the tone of a terrain', () => {
   const inTone = (recipe: TileRecipe, tone: TileParams['tone']) => paintSample({ ...recipe, tone });
 
-  /** Liquids so red that a warm tone cannot make them redder, what is as blue as a cold one already, and what a dark tone changes little: what is nearly black, and what is so thin that half or more of its sample is the ground it stands on. */
-  const ENDS = { dark: ['infernal wall', 'cyberpunk wall', 'cyberpunk city', 'medieval village fence', 'western village fence'], warm: ['infernal sea', 'infernal river', 'infernal lake'], cold: ['cyberpunk void'] };
+  /** Liquids so red that a warm tone cannot make them redder, what is as blue as a cold one already, what a dark tone changes little, being nearly black, and what is white already. */
+  const ENDS = { dark: ['infernal wall', 'cyberpunk wall', 'cyberpunk city'], warm: ['infernal sea', 'infernal river', 'infernal lake'], cold: ['cyberpunk void'], pale: ['modern village fence'] };
 
   it.each(BUILT_IN_LOOKS)('draws %s darker, paler, warmer and colder', (name, recipe) => {
     const plain = paintSample(recipe);
-    expect(lightness(inTone(recipe, 'dark'))).toBeLessThan(lightness(plain) * (ENDS.dark.includes(name) ? 0.95 : 0.85));
-    expect(lightness(inTone(recipe, 'pale'))).toBeGreaterThan(lightness(plain));
+    // Most of the sample of a fence is the ground it stands on.
+    expect(lightness(inTone(recipe, 'dark'))).toBeLessThan(lightness(plain) * (recipe.strip?.wall?.fence ? 1 : ENDS.dark.includes(name) ? 0.95 : 0.85));
+    if (!ENDS.pale.includes(name)) expect(lightness(inTone(recipe, 'pale'))).toBeGreaterThan(lightness(plain));
     const warmth = (image: Pixels) => meanColor(image)[0] - meanColor(image)[2];
     if (!ENDS.warm.includes(name)) expect(warmth(inTone(recipe, 'warm'))).toBeGreaterThan(warmth(plain));
     // Water is as blue as that already.

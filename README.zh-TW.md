@@ -117,7 +117,9 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 ## 畫一座村子
 
-寫 `scale: 'village'` 時,一格是一棟房子,而不是城鎮的一部分。`medieval` 和 `western` 有專為這種比例畫的圖樣;其他風格的房子和一般地圖相同,庭園、廣場、籬笆、墓地則借用中世紀的。
+寫 `scale: 'village'` 時,一格是一棟房子,而不是城鎮的一部分。每種風格都有專為這種比例畫的房子、庭園、廣場、籬笆、墓地與樹;水面、道路這類走近看也一樣的,和一般地圖相同。
+
+<img src="docs/villages.png" width="948" alt="村子的中心,有房子、庭園、廣場、田地與圍起來的墓地,用 14 種風格各畫一次,附名稱。">
 
 <img src="docs/village.png" width="588" alt="海邊的村子:帶庭園的房子圍著廣場與城樓,有田地、小徑與圍起來的墓地。">
 

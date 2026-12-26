@@ -150,7 +150,7 @@ export const MEDIEVAL_VILLAGE = {
     liquid: false,
     ground: { base: '#b98a4f', layers: [{ pattern: 'grains', color: '#8d6233', size: 2, amount: 2 }] },
     props: [],
-    strip: { width: 1, wall: { rises: 5, face: '#b98a4f', edge: '#ecd09c', teeth: 9 } },
+    strip: { width: 3, wall: { rises: 6, face: '#70432a', edge: '#cf9d60', teeth: 0, fence: { posts: 6, rails: 2 } } },
   },
   graveyard: {
     height: 5,

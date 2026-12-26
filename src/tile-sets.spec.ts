@@ -129,7 +129,7 @@ describe('a style of one\'s own', () => {
 describe('variesByStyle', () => {
   it('holds for each built-in look at both scales', () => {
     const same = (scale: TileScale) => BUILTIN_TILE_IDS.filter(kind => !variesByStyle({ kind }, scale));
-    expect([same('region'), same('village')]).toEqual([[], ['garden']]);
+    expect([same('region'), same('village')]).toEqual([[], []]);
   });
 
   it('holds for no plain colour, no look of a terrain\'s own and none', () => {
@@ -146,12 +146,15 @@ describe('a scale', () => {
     expect(only.map(id => regionTile('space', id as BuiltinTileId))).toEqual((['farmland', 'town', 'wall', 'ruins'] as const).map(id => regionTile('space', id)));
   });
 
-  it('keeps a map in its own style where that has no look of a village', () => {
+  it('draws single houses in every style, and what looks the same from nearer as on any other map', () => {
     const villageTile = (set: TileSetId, id: BuiltinTileId) => tileIn({ set, scale: 'village' }, id);
     expect(villageTile('medieval', 'forest')).toBe(MEDIEVAL_VILLAGE.forest);
     expect(villageTile('medieval', 'sea')).toBe(regionTile('medieval', 'sea'));
-    expect(villageTile('space', 'forest')).toBe(regionTile('space', 'forest'));
-    expect(villageTile('space', 'graveyard')).toBe(MEDIEVAL_VILLAGE.graveyard);
+    for (const set of TILE_SET_IDS) {
+      expect(villageTile(set, 'lake')).toBe(regionTile(set, 'lake'));
+      expect((['town', 'structure', 'manor', 'industry', 'ruins'] as const).filter(kind => villageTile(set, kind).layout !== 'each'), set).toEqual([]);
+      if (set !== 'medieval') expect((['square', 'fence', 'graveyard'] as const).filter(kind => villageTile(set, kind) === MEDIEVAL_VILLAGE[kind]), set).toEqual([]);
+    }
   });
 
   it('repaints a map wherever it changes how that is drawn', () => {

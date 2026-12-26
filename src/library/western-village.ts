@@ -257,7 +257,7 @@ export const WESTERN_VILLAGE = {
     liquid: false,
     ground: { base: '#b08e66', layers: [{ pattern: 'grains', color: '#7d5f40', size: 2, amount: 2 }] },
     props: [],
-    strip: { width: 1, wall: { rises: 5, face: '#a37d55', edge: '#e4cba2', teeth: 5 } },
+    strip: { width: 3, wall: { rises: 6, face: '#7d5f40', edge: '#d9bd91', teeth: 0, fence: { posts: 6, rails: 2 } } },
   },
   graveyard: {
     ...WESTERN_TILES.grass,
