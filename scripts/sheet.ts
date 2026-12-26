@@ -60,6 +60,10 @@ export class Sheet {
     for (const [x, y] of labelDots(text)) this.block(left + x * scale, top + y * scale, scale, color);
   }
 
+  get pixels(): Pixels {
+    return { width: this.width, height: this.height, data: new Uint8ClampedArray(this.png.data) };
+  }
+
   save(file: string): void {
     writeFileSync(file, PNG.sync.write(this.png));
     console.log(`${file}: ${this.width} × ${this.height}`);

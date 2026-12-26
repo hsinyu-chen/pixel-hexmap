@@ -73,6 +73,7 @@
     "@types/pngjs": "^6.0.5",
     "ajv": "^8.20.0",
     "eslint": "^10.17.0",
+    "gifenc": "^1.0.3",
     "happy-dom": "^21.0.4",
     "pngjs": "^7.0.0",
     "typescript": "~5.9",

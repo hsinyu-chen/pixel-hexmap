@@ -6,21 +6,10 @@ import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
 import { scene as paperScene } from '../examples/style.ts';
+import { hero } from './hero.ts';
 import { LETTER_HEIGHT, Sheet, labelDots, labelWidth } from './sheet.ts';
 
 const picture = (map: HexMap, ...filters: readonly (MapFilter | null)[]) => paintMap(hexScene(map), filters);
-
-/** The island in slanted slices, each in another style. */
-function hero(): void {
-  const slices: readonly StyleId[] = ['oasis', 'xianxia', 'medieval', 'cyberpunk'];
-  const pictures = slices.map(style => picture({ ...ISLAND, style }));
-  const { width, height } = pictures[0];
-  const sheet = new Sheet(width, height);
-  const slant = 0.3;
-  const sliceOf = (x: number, y: number) => Math.min(slices.length - 1, Math.max(0, Math.floor((x + (y - height / 2) * slant) / width * slices.length)));
-  pictures.forEach((slice, i) => sheet.lay(slice, 0, 0, 1, (x, y) => sliceOf(x, y) === i && sliceOf(x + 2, y) === i));
-  sheet.save('docs/hero.png');
-}
 
 /** `items` in rows of `across`, each drawn by `draw` in the box of its own and named under it. */
 function gallery<T>(file: string, items: readonly T[], across: number, { width, height }: { readonly width: number; readonly height: number }, lines: (item: T) => readonly string[], draw: (sheet: Sheet, item: T, left: number, top: number) => void): void {

@@ -2,7 +2,7 @@
 
 English | [繁體中文](README.zh-TW.md)
 
-<img src="docs/hero.png" width="876" alt="An island with mountains, a river, four cities, one of them walled, and a town by the sea, cut into four slices: oasis, xianxia, medieval and cyberpunk.">
+<img src="docs/hero.gif" width="876" alt="An island with mountains, a river, four cities, one of them walled, and a town by the sea, cut into four slices: oasis, xianxia, medieval and cyberpunk. It goes from dawn through day and dusk to night, when the windows light up, and its water moves.">
 
 **An LLM-first pixel art hex map generator for games, tabletop RPGs and worldbuilding.** Maps, tiles and whole styles are plain data with settings in words, so a language model can write them, a local one too, and so can you.
 
