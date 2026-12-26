@@ -226,7 +226,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | 欄位 | |
 |---|---|
 | `ground.base` | 地面的顏色,`#rrggbb` |
-| `ground.layers` | 疊在上面的花紋,最多 6 層:`pattern`(`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`)、`color`、`size` 1–16、`amount` 1–9 |
+| `ground.layers` | 疊在上面的花紋,最多 6 層:`pattern`(`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`)、`color`、`lit`([夜裡的顏色](#夜裡發亮的東西))、`size` 1–16、`amount` 1–9 |
 | `shines` | 寫在 `ground`、形狀或 `buildings` 裡:[夜裡會亮的東西](#夜裡發亮的東西) |
 | `height` | 0–9;兩種地形相接時,高的蓋在低的上面,但會漫出的蓋在所有不會漫出的上面 |
 | `liquid` | 和陸地相接處有岸與泡沫;它的 `waves` 會動 |
@@ -470,7 +470,7 @@ const clock = setInterval(() => {
 
 ### 夜裡發亮的東西
 
-濾鏡寫了 `lights`(0 到 1),地圖上會發亮的東西就會透出來;它周圍的濾鏡也會變淡,旁邊的牆和地面在燈光下露出原本的顏色:夜晚是 1,黃昏大約一半。城市的窗戶與招牌、岩漿、螢火蟲一開始就會亮。配方裡用 `shines` 寫哪些東西會亮,白天的樣子不變。
+濾鏡寫了 `lights`(0 到 1),地圖上會發亮的東西就會透出來:夜晚是 1,黃昏大約一半。燈光周圍的濾鏡也會變淡,旁邊的牆和地面露出原本的顏色。城市的窗戶與招牌、岩漿、螢火蟲一開始就會亮。配方裡用 `shines` 寫哪些東西會亮,白天的樣子不變。
 
 | 欄位 | |
 |---|---|
@@ -478,6 +478,7 @@ const clock = setInterval(() => {
 | 其他形狀的 `shines` | 夜裡的顏色;`peak` 與 `mound` 不會亮 |
 | `ground.shines` | 寫 `true`,地面就用自己的顏色發亮,像岩漿 |
 | `buildings.shines` | 城市亮著的窗戶的顏色,最多 12 色;沒寫就用 `windows` 的 |
+| `ground.layers` 裡的 `lit` | `lights` 到一半以上時,這層花紋改用的顏色,例如 `cyberpunk` 海浪上的霓虹;它本身不發亮,夜色照樣蓋在上面 |
 
 `filterSprite` 把濾鏡用在單獨一張圖上,例如[地點](#地點)的圖:先畫圖,再套濾鏡,最後用 `outlined` 加邊,邊就會是亮的。光暈會讓圖變大,`rim` 也跟著變大。
 

@@ -110,6 +110,8 @@ export class GuideCanvases extends FilterPart {
 /** The canvas with the picture of a map, and those of what filters need beside it. */
 export class MapCanvases implements MapSnapshot {
   readonly guides: GuideCanvases;
+  /** Whether the patterns in the picture have their `lit` colours. */
+  isLit = false;
 
   constructor(readonly picture: HTMLCanvasElement) {
     this.guides = new GuideCanvases(picture);
@@ -151,6 +153,7 @@ export class MapCanvases implements MapSnapshot {
     [this.picture.width, this.picture.height] = [from.picture.width, from.picture.height];
     this.picture.getContext('2d')?.drawImage(from.picture, 0, 0);
     this.guides.take(from.guides);
+    this.isLit = from.isLit;
   }
 
   snapshot(): MapCanvases {

@@ -1,8 +1,12 @@
 import type { TileBuildings, TileLayer, TileProp, TileRecipe } from '../tile-recipe.js';
 import { mottled } from './tile-parts.js';
 
-type Pattern = Omit<TileLayer, 'color'>;
-type Colors<P extends readonly Pattern[]> = readonly [base: string, dark: string, light: string, ...patterns: { readonly [K in keyof P]: string }];
+type Pattern = Omit<TileLayer, 'color' | 'lit'>;
+/** The colour of a pattern, or that and the one it has at night. */
+type PatternColor = string | Pick<TileLayer, 'color' | 'lit'>;
+type Colors<P extends readonly Pattern[]> = readonly [base: string, dark: string, light: string, ...patterns: { readonly [K in keyof P]: PatternColor }];
+
+const inColor = (color: PatternColor) => (typeof color === 'string' ? { color } : color);
 
 /**
  * A ground that several styles have, each in its own colours: the base, its darker and its lighter patches, and one for each of `patterns`.
@@ -13,7 +17,7 @@ function ground<const P extends readonly Pattern[]>(height: number, patterns: P,
     height,
     liquid: false,
     ...same,
-    ground: { base, layers: [...mottled(dark, light), ...patterns.map((pattern, i) => ({ ...pattern, color: colors[i] }))] },
+    ground: { base, layers: [...mottled(dark, light), ...patterns.map((pattern, i) => ({ ...pattern, ...inColor(colors[i]) }))] },
     props,
   });
 }

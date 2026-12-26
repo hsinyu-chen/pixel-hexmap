@@ -1,5 +1,5 @@
 import { joinedBox, type HexScene, type PixelBox } from './hex-scene.js';
-import type { MapFilter } from './map-filter.js';
+import { areLitBy, type MapFilter } from './map-filter.js';
 import { ALL, FilterPart, emptyLike, putPixels, resized, type MapCanvases, type PictureSize, type PiecePainter } from './map-canvases.js';
 import { regionPainter } from './tile-filter.js';
 import type { Land } from './tile-land.js';
@@ -44,6 +44,11 @@ export class FilterCanvas {
   isLaid = true;
 
   constructor(private readonly map: MapCanvases) {}
+
+  /** Whether patterns are to have their `lit` colours under what is wanted. */
+  get areLit(): boolean {
+    return areLitBy(this.wanted.filters);
+  }
 
   /** The first part of what is wanted that is not painted to its end; null for none. */
   unfinished(): FilterPart | null {

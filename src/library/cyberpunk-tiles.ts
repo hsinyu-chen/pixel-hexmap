@@ -350,8 +350,8 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
-  sea: openSea(['#1f2c4a', '#1b2742', '#253454', '#a65cc4']),
-  lake: stillWater(['#2a3f66', '#26395d', '#304872', '#e06ab8']),
+  sea: openSea(['#1f2c4a', '#1b2742', '#253454', { color: '#54678f', lit: '#a65cc4' }]),
+  lake: stillWater(['#2a3f66', '#26395d', '#304872', { color: '#647dab', lit: '#e06ab8' }]),
   river: runningWater(['#2f6472', '#2a5b68', '#376f7e', '#5ff0d0']),
   beach: {
     height: 2,

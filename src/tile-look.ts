@@ -47,6 +47,8 @@ export interface TileLook {
   readonly deep: Rgb;
   /** What floats over it; null for nothing. */
   readonly above: AboveLook | null;
+  /** The same terrain with its patterns in their `lit` colours; null where none has one. */
+  readonly lit: TileLook | null;
 }
 
 /** How the buildings of a city are; lengths in pixels at {@link TILE_SIDE} a cell. */
@@ -216,6 +218,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
     return base;
   };
   const covered = sum(spread.map(({ count, width, height }) => count * width * height));
+  let lit: TileLook | null = null;
   return {
     height,
     rank: spill ? height + MAX_LEVEL + 1 : height,
@@ -244,7 +247,17 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
     growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size], crowding),
     deep: mixed(base, DEEP, 0.4),
     above: above ? aboveLook(above, ink, side) : null,
+    // Made only once somebody has it get dark.
+    get lit() {
+      return lit ??= ground.layers.some(layer => layer.lit !== undefined) ? lookOf(litRecipe(recipe), side) : null;
+    },
   };
+}
+
+/** `recipe` with the `lit` colours of its patterns for their colours. */
+function litRecipe(recipe: TileRecipe): TileRecipe {
+  const { ground } = recipe;
+  return { ...recipe, ground: { ...ground, layers: ground.layers.map(({ lit, ...layer }) => (lit === undefined ? layer : { ...layer, color: lit })) } };
 }
 
 /** How strongly the light in the lanes of `city` shines; null for one without. */

@@ -44,6 +44,10 @@
               "color": {
                 "$ref": "#/$defs/color"
               },
+              "lit": {
+                "$ref": "#/$defs/color",
+                "description": "The colour it has instead while a filter whose `lights` are 0.5 or more lies over the whole map, as at night."
+              },
               "size": {
                 "type": "integer",
                 "minimum": 1,

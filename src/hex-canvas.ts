@@ -1,6 +1,6 @@
 import { FilterCanvas } from './filter-canvas.js';
-import { insideOf, joinedBox, pictureSize, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
-import { MapCanvases, putPixels, type MapSnapshot } from './map-canvases.js';
+import { insideOf, joinedBox, litScene, pictureSize, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import { MapCanvases, putPixels, type FilterPart, type MapSnapshot } from './map-canvases.js';
 import { shownFilters, type MapFilter } from './map-filter.js';
 import { FIRST_PIECE_PIXELS, pacedPixels, pacedSteps, pageTurn, type Pace } from './page-turn.js';
 import { changedBox, movingBox } from './tile-change.js';
@@ -23,9 +23,11 @@ const CALM_MS = 300;
  *
  * `onWater` is told once for each map, when all of it is there: the part of the picture that water can move in, in pixels, or null for none, also where the cells are
  * too small for waves. It is not told of a map that ends before that, nor of one with the same picture, over which the water goes on. As soon as the picture changes
- * the water of the one before is taken off its canvases.
+ * the water of the one before is taken off its canvases. A map with a pattern that is `lit` changes too as it gets dark or light, and is told of again.
  */
 export class HexCanvas {
+  /** The map that was asked for last. */
+  private asked: HexScene | null = null;
   /** The land on the canvas, but for the part still {@link unpainted}. */
   private shown: Land | null = null;
   private unpainted: PixelBox | null = null;
@@ -59,10 +61,15 @@ export class HexCanvas {
    */
   show(scene: HexScene): Promise<boolean> {
     if (this.isDisposed) return Promise.resolve(false);
-    return this.paintNext(scene, async signal => {
+    this.asked = scene;
+    return this.paintNext(async signal => {
       // Whoever changes the map faster than it is painted sees it change all the same.
       this.showWaiting();
-      await this.paint(scene, signal);
+      await this.paint(scene, signal, (box, isFirst) => {
+        const size = pictureSize(scene);
+        const isEmpty = this.map.fit(size) || isFirst;
+        return this.filters.follow(scene, size, box, isEmpty);
+      });
     });
   }
 
@@ -84,10 +91,11 @@ export class HexCanvas {
     this.shown = null;
     this.map.take(snapshot);
     this.filters.startOver(size);
-    this.shown = new Land(scene);
+    this.asked = scene;
+    this.shown = new Land(this.map.isLit ? litScene(scene) : scene);
     this.unpainted = null;
     this.tellWater(this.shown);
-    return this.goOn(this.shown);
+    return this.goOn();
   }
 
   /**
@@ -107,7 +115,8 @@ export class HexCanvas {
    * The first filters over a map that is there already lie there once what shines on it is painted, piece by piece, which takes about as long as the map did. From then on a
    * change of a filter over the whole map lies there at once and costs next to nothing, ten times a second too. One over some `cells` is painted first, unless there was
    * one with the same array, colour and opacity before; until all of them are painted those before stay in their place. While the list is empty maps are painted as if there
-   * never were filters, but what shines is kept, and the next filters wait only for the part of the map that changed since.
+   * never were filters, but what shines is kept, and the next filters wait only for the part of the map that changed since. Where the ground has a pattern that is `lit`
+   * the map is painted anew there, piece by piece, once the filters that bring its other colour lie over it.
    *
    * The filters stay for every map that is shown after them, and a new part of it is never there without them. Called before the first map they come with it; called
    * while one is painted, what has to be painted for them comes once that is done. Cells that the map does not have count for nothing.
@@ -126,9 +135,9 @@ export class HexCanvas {
     while (!signal.aborted) {
       if (this.showing) await this.showing.catch(() => false);
       else if (!this.shown) return false;
-      else if (this.filters.isLaid) return true;
+      else if (this.filters.isLaid && this.hasItsColors()) return true;
       // Goes on however often other filters come, which would never lie there if each of them began it anew.
-      else await this.goOn(this.shown);
+      else await this.goOn();
     }
     return false;
   }
@@ -177,22 +186,22 @@ export class HexCanvas {
     this.dropWater();
     this.filters.dispose();
     this.map.guides.drop();
-    this.shown = null;
+    this.shown = this.asked = null;
   }
 
-  /** Paints what the filters over `land` still need, which is on the canvas. */
-  private goOn(land: Land): Promise<boolean> {
-    return this.paintNext(land.scene, () => Promise.resolve());
+  /** Paints what the filters over the map on the canvas still need. */
+  private goOn(): Promise<boolean> {
+    return this.paintNext(() => Promise.resolve());
   }
 
-  /** Paints `scene` by `paint` in place of what is painted, then what the filters over it still need. */
-  private paintNext(scene: HexScene, paint: (stop: AbortSignal) => Promise<void>): Promise<boolean> {
+  /** Paints a map by `paint` in place of what is painted, then what the filters over it still need. */
+  private paintNext(paint: (stop: AbortSignal) => Promise<void>): Promise<boolean> {
     this.painting.abort();
     const { signal } = this.painting = new AbortController();
     const painted = async () => {
       try {
         await paint(signal);
-        return !signal.aborted && this.shown !== null && await this.finishFilters(this.shown, () => signal.aborted);
+        return !signal.aborted && await this.finish(signal);
       } catch (e) {
         this.shown = null;
         throw e;
@@ -201,6 +210,24 @@ export class HexCanvas {
       }
     };
     return this.showing = painted();
+  }
+
+  /** Paints what is left of what the filters need, and then the map in the colours it has under them; returns whether all is there: not once `stop` is aborted. */
+  private async finish(stop: AbortSignal): Promise<boolean> {
+    // Other filters can come, and other colours with them, while either is painted.
+    while (this.shown && this.asked) {
+      if (!await this.finishFilters(this.shown, () => stop.aborted)) return false;
+      if (this.hasItsColors()) return true;
+      // What the filters need goes by none of the colours.
+      await this.paint(this.asked, stop, () => []);
+      if (stop.aborted) return false;
+    }
+    return false;
+  }
+
+  /** Whether the patterns on the canvas have the colours that go with the filters. */
+  private hasItsColors(): boolean {
+    return this.map.isLit === this.filters.areLit || !this.asked || litScene(this.asked) === this.asked;
   }
 
   /** Paints what is left of what the filters over `land` need, and lays them once that is all; returns whether it is: not when `isOver` before. */
@@ -216,8 +243,10 @@ export class HexCanvas {
     return true;
   }
 
-  private async paint(scene: HexScene, stop: AbortSignal): Promise<void> {
-    const land = new Land(scene);
+  /** Paints `scene`, in the colours that go with the filters, where it differs from what is on the canvas. `follow` readies the rest for the box that is painted, and gives what the filters need there and is painted along. */
+  private async paint(scene: HexScene, stop: AbortSignal, follow: (box: PixelBox, isFirst: boolean) => readonly FilterPart[]): Promise<void> {
+    const isLit = this.filters.areLit;
+    const land = new Land(isLit ? litScene(scene) : scene);
     const changed = this.shown ? await pacedSteps(changedBox(this.shown, land), stop) : { result: wholeBox(scene) };
     // Stopped before it knew what to paint, it leaves the canvas and what is noted of it as they were.
     if (!changed || stop.aborted) return;
@@ -225,11 +254,10 @@ export class HexCanvas {
     const isFirst = !this.shown;
     this.unpainted = box;
     this.shown = land;
+    this.map.isLit = isLit;
     if (!box) return;
     this.dropWater();
-    const size = pictureSize(scene);
-    const isEmpty = this.map.fit(size) || isFirst;
-    const along = this.filters.follow(scene, size, box, isEmpty);
+    const along = follow(box, isFirst);
     const { guides } = this.map;
     const paints = [this.map.painter(land, along.includes(guides)), ...along.filter(part => part !== guides).map(part => part.painter(land))];
     let shown: PixelBox | null = null;

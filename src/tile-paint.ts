@@ -1,7 +1,7 @@
 import { centreAt, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
-import { wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
-import { shownFilters, type MapFilter } from './map-filter.js';
+import { litScene, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import { areLitBy, shownFilters, type MapFilter } from './map-filter.js';
 import { cellsReaching, farthest, meet, type Box } from './tile-box.js';
 import { applyFilters, faded, regionPainter, waverAt, type FilterGuides } from './tile-filter.js';
 import { CORNER_SHARE, Land, type Standing } from './tile-land.js';
@@ -53,7 +53,7 @@ const SALT = { foam: 8, wash: 77 } as const;
 /** The whole picture of `scene` under `filters`, the first at the bottom; a null among them is passed over. Throws where one of them is wrong. */
 export function paintMap(scene: HexScene, filters: readonly (MapFilter | null)[] = []): Pixels {
   const shown = shownFilters(filters, scene.terrain.length);
-  const land = new Land(scene);
+  const land = new Land(areLitBy(shown) ? litScene(scene) : scene);
   const whole = wholeBox(scene);
   if (shown.length === 0) return landPainter(land)(whole);
   const { picture, ...guides } = mapPainter(land)(whole);

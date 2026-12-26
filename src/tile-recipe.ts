@@ -10,6 +10,8 @@ export * from './tile-terms.js';
 export interface TileLayer {
   readonly pattern: TilePattern;
   readonly color: string;
+  /** The colour it has instead while a filter whose `lights` are 0.5 or more lies over the whole map, as at night. */
+  readonly lit?: string;
   /** From 1, fine, to 16, coarse. */
   readonly size: number;
   /** From 1, sparse, to 9, dense. */
@@ -206,6 +208,7 @@ export interface TileRecipe extends Omit<WrittenRecipe, 'material'> {
 const LAYER = mapping<TileLayer>('A layer', {
   pattern: oneOf(TILE_PATTERNS),
   color: color(),
+  lit: optional(color()),
   size: whole(1, 16, 5),
   amount: whole(1, MAX_LEVEL, 4),
 });

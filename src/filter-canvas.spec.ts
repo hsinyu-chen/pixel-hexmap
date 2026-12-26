@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HexCanvas } from './hex-canvas.js';
+import { HexCanvas, WATER_CANVASES } from './hex-canvas.js';
 import type { HexMap } from './hex-map.js';
 import { hexScene } from './hex-scene.js';
 import type { MapSnapshot } from './map-canvases.js';
@@ -11,6 +11,7 @@ import { mockCanvases, type CanvasPut } from './testing/mock-canvases.js';
 import { joinedPicture } from './testing/picture-compare.js';
 import { paintMap } from './tile-paint.js';
 import type { Pixels } from './tile-pixels.js';
+import type { TileRecipe } from './tile-recipe.js';
 
 const { night, dusk, remembered } = FILTERS;
 const COLS = 12;
@@ -338,6 +339,120 @@ describe('setFilters', () => {
       expect(await laying).toBe(false);
       expect(unseenPuts(from).length).toBeLessThan(5);
       expect(isEmpty(over)).toBe(true);
+    });
+  });
+
+  describe('over a ground with a pattern of another colour at night', () => {
+    const NEON = '#ff00c0';
+    const sea: TileRecipe = { height: 0, liquid: true, ground: { base: '#203050', layers: [{ pattern: 'waves', color: '#506080', lit: NEON, size: 5, amount: 4 }] }, props: [] };
+    const COAST_ROWS = ['gggggggssss', 'gggggggssss', 'ggggggttsss', 'ggggggttsss', 'ggggggggsss', 'ggggggggggs'];
+    const LOOKS_BY_SEA = { ...LOOKS, s: sea };
+    const COAST = letterMap(COAST_ROWS, LOOKS_BY_SEA);
+    const FILLED = letterMap(COAST_ROWS.map((row, r) => (r === 1 ? 'gggggggssts' : row)), LOOKS_BY_SEA);
+    const [day, dark] = [undefined, night].map(filter => paintMap(hexScene(COAST), filter && [filter]));
+    const neonOf = (picture: Pixels) => picture.data.filter((value, i) => i % 4 === 0 && value === 255 && picture.data[i + 1] === 0 && picture.data[i + 2] === 192).length;
+    const isNeon = () => neonOf(shownOn(canvas)) > 0;
+
+    it('has that colour from half the lights on alone', () => {
+      expect(neonOf(day)).toBe(0);
+      const veiled = (lights: number) => paintMap(hexScene(COAST), [{ color: '#000000', opacity: 0, lights }]);
+      expect(neonOf(veiled(0.49))).toBe(0);
+      expect(neonOf(veiled(0.5))).toBeGreaterThan(50);
+      expect(dark.data).not.toEqual(day.data);
+    });
+
+    it.each<[string, readonly (MapFilter | null)[]]>([['by day', []], ['in the evening', [daylight(17.5)]], ['at dusk', [dusk]], ['at night', [null, night, veil([1, 2, 3])]]])('looks as the map painted at once with it, %s, before and after', async (_case, filters) => {
+      void lay(...filters);
+      await show(COAST);
+      expectLaid(COAST, ...filters);
+      expect(await lay(night)).toBe(true);
+      expectLaid(COAST, night);
+      expect(isNeon()).toBe(true);
+      expect(await lay(...filters)).toBe(true);
+      expectLaid(COAST, ...filters);
+    });
+
+    it('takes on that colour only once the night lies over it, and paints nothing else anew', async () => {
+      await show(COAST);
+      const from = puts.length;
+      tickingClock(30);
+      const laying = lay(night);
+      while (await Promise.race([laying.then(() => false), pageTurn().then(() => true)])) if (isNeon()) expect(shownOn(over).data[3]).toBeGreaterThan(100);
+      const repainted = puts.slice(from).filter(put => put.canvas === canvas);
+      expect(repainted.length).toBeGreaterThan(1);
+      expect(Math.min(...repainted.map(({ left }) => left))).toBeGreaterThan(0);
+      // The lights and the dark are as they were: the next night waits for nothing.
+      await lay();
+      expect(isNeon()).toBe(false);
+      const again = puts.length;
+      void lay(night);
+      expect(new Set(puts.slice(again).map(put => put.canvas))).toEqual(new Set([over]));
+      expect(shownOn(over).data[3]).toBeGreaterThan(100);
+    });
+
+    it('is not painted anew where the lights go on on the same side of a half', async () => {
+      await lay(night);
+      await show(COAST);
+      const from = puts.length;
+      for (const hour of [21, 19, 18.5]) expect(await lay(daylight(hour))).toBe(true);
+      expect(puts.slice(from).some(put => put.canvas === canvas)).toBe(false);
+    });
+
+    it('ends as it should however night and day and the map follow on each other', async () => {
+      await show(COAST);
+      tickingClock(30);
+      const all: Promise<boolean>[] = [];
+      for (const [i, filters] of [[night], [], [night], [dusk], [], [night]].entries()) {
+        all.push(lay(...filters));
+        for (let turn = 0; turn < 3 + i; turn++) await pageTurn();
+        if (i === 2) all.push(show(FILLED));
+        if (i === 4) all.push(show(COAST));
+      }
+      expect((await Promise.all(all)).at(-1)).toBe(true);
+      expectLaid(COAST, night);
+      const last = show(FILLED);
+      const laying = lay();
+      expect(await Promise.all([last, laying])).toEqual([true, true]);
+      expectLaid(FILLED);
+    });
+
+    it('goes on from a map changed while its colours are', async () => {
+      await lay(daylight(12), { ...night, lights: 0 });
+      await show(COAST);
+      tickingClock(30);
+      const laying = lay(night);
+      await until(isNeon);
+      expect(await Promise.all([show(FILLED), laying])).toEqual([true, true]);
+      expectLaid(FILLED, night);
+    });
+
+    it.each<[string, readonly MapFilter[], readonly MapFilter[]]>([['a night by day', [night], []], ['a day at night', [], [night]], ['a night at night', [night], [night]]])('comes back from a snapshot in the colours of the hour: %s', async (_case, then, now) => {
+      void lay(...then);
+      await show(COAST);
+      const picture = hex.snapshot();
+      await show(MAP);
+      await lay(...now);
+      expect(await hex.restore(hexScene(COAST), picture)).toBe(true);
+      expectLaid(COAST, ...now);
+      await show(FILLED);
+      expectLaid(FILLED, ...now);
+    });
+
+    it('is told of again as water that moves, and moves in that colour', async () => {
+      const told: unknown[] = [];
+      hex = new HexCanvas(canvas, { onWater: box => told.push(box) });
+      await show(COAST);
+      const waves = Array.from({ length: WATER_CANVASES }, () => document.createElement('canvas'));
+      expect(await hex.paintWater(waves)).toBe(true);
+      expect(waves.some(wave => neonOf(shownOn(wave)) > 0)).toBe(false);
+      await lay(night);
+      expect(told).toHaveLength(2);
+      expect(told[1]).toEqual(told[0]);
+      expect(waves.map(({ width }) => width)).toEqual([0, 0, 0]);
+      expect(await hex.paintWater(waves)).toBe(true);
+      expect(waves.every(wave => neonOf(shownOn(wave)) > 0)).toBe(true);
+      await lay(daylight(19.8));
+      expect(told).toHaveLength(2);
     });
   });
 

@@ -24,7 +24,7 @@ const picture = { width: 12, height: 12, shapes };
 /** Recipes that between them have every field. */
 const RECIPES: readonly Fields[] = [
   {
-    height: 4, liquid: false, ground: { base: '#abc', layers: [{ pattern: 'waves', color: COLOR, size: 4, amount: 4 }], shines: true },
+    height: 4, liquid: false, ground: { base: '#abc', layers: [{ pattern: 'waves', color: COLOR, lit: COLOR, size: 4, amount: 4 }], shines: true },
     props: [{ name: 'rock', part: 'rock', color: COLOR, amount: 4 }, { name: 'peak', amount: 4, width: 24, height: 20, grows: true, shapes: shapes.slice(0, 4) }, { shapes }],
     density: 'dense', size: 'large', layout: 'rows', land: 'around', tone: 'warm', edge: 'straight',
   },

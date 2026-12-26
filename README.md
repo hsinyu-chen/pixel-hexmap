@@ -226,7 +226,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | Field | |
 |---|---|
 | `ground.base` | the colour of the ground, `#rrggbb` |
-| `ground.layers` | up to 6 patterns over it: `pattern` (`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`), `color`, `size` 1–16, `amount` 1–9 |
+| `ground.layers` | up to 6 patterns over it: `pattern` (`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`), `color`, `lit`, [its colour at night](#what-shines-at-night), `size` 1–16, `amount` 1–9 |
 | `shines` | in `ground`, in a shape and in `buildings`: [what is lit at night](#what-shines-at-night) |
 | `height` | 0–9; where two terrains meet, the higher one lies over the lower one, but one that spills lies over all that do not |
 | `liquid` | a bank and foam where land meets it; its `waves` move |
@@ -470,7 +470,7 @@ const clock = setInterval(() => {
 
 ### What shines at night
 
-A filter with `lights`, from 0 to 1, lets what shines on the map show through. Around it the filter gives way, so that the walls and the ground nearby have their own colours again in the light of the lamp: the night has 1, dusk about half. The windows of cities, their signs, lava and fireflies shine from the start. In a recipe `shines` says what does; by day it changes nothing.
+A filter with `lights`, from 0 to 1, lets what shines on the map show through: the night has 1, dusk about half. Around a light the filter gives way, and the walls and the ground nearby have their own colours again. The windows of cities, their signs, lava and fireflies shine from the start. In a recipe `shines` says what does; by day it changes nothing.
 
 | Field | |
 |---|---|
@@ -478,6 +478,7 @@ A filter with `lights`, from 0 to 1, lets what shines on the map show through. A
 | `shines` of another shape | its colour at night; a `peak` and a `mound` do not shine |
 | `ground.shines` | `true` for a ground that shines in its own colours, as lava does |
 | `buildings.shines` | the colours of the lit windows of a city, up to 12; those of `windows` without it |
+| `lit` of one of `ground.layers` | the colour the pattern has instead of its `color` once `lights` are at half or more, as the neon on the waves of `cyberpunk`; it does not shine, and the night lies over it |
 
 `filterSprite` puts filters over a single picture, such as one of [a place](#places): draw it, filter it, then give it its edge with `outlined`, which stays bright. The glow makes the picture larger, and its `rim` with it.
 

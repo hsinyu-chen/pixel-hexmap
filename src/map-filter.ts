@@ -49,6 +49,14 @@ export function daylight(hour: number): MapFilter | null {
   return { color: `#${parts.join('')}`, opacity, lights: between(was.lights, will.lights) };
 }
 
+/** How bright the lights of a filter are from which on patterns have their `lit` colours. */
+const LIT_FROM = 0.5;
+
+/** Whether patterns have their `lit` colours under `filters`. */
+export function areLitBy(filters: readonly MapFilter[]): boolean {
+  return filters.some(({ lights = 0 }) => lights >= LIT_FROM);
+}
+
 /** Those of `filters` that show something. Throws where one of them is wrong, saying how; cells off the map only with `count`, how many cells that has. */
 export function shownFilters(filters: readonly (MapFilter | null)[], count: number | null = null): readonly MapFilter[] {
   filters.forEach((filter, i) => {

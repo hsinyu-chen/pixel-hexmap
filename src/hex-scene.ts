@@ -213,6 +213,14 @@ export function joinedBox(a: PixelBox | null, b: PixelBox | null, scene: HexScen
   return insideOf(around([a, b]), scene);
 }
 
+/** `scene` with the patterns of its terrains in their `lit` colours; `scene` itself where none has one. */
+export function litScene(scene: HexScene): HexScene {
+  const { looks, keys, groundKeys } = scene;
+  if (looks.every(({ lit }) => !lit)) return scene;
+  const litKeys = (of: readonly string[]) => of.map((key, i) => (looks[i].lit ? `lit ${key}` : key));
+  return { ...scene, looks: looks.map(look => look.lit ?? look), keys: litKeys(keys), groundKeys: litKeys(groundKeys) };
+}
+
 /** The part of `box`, in pixels, that is in the picture of `scene`. */
 export function insideOf({ left, top, right, bottom }: PixelBox, scene: HexScene): PixelBox {
   const { width, height } = pictureSize(scene);

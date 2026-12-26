@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { UNSEEN, type HexMap } from './hex-map.js';
-import { hexScene, pictureKey, recipeOf } from './hex-scene.js';
+import { hexScene, litScene, pictureKey, recipeOf } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
 import { firstDifference } from './testing/picture-compare.js';
 import { paintMap } from './tile-paint.js';
@@ -16,6 +16,25 @@ describe('hexScene', () => {
     expect(looksOf(2, own)[0]).toBe(mine);
     expect(looksOf(1000, 'forest')[0]).not.toBe(forest);
     expect(looksOf(1, { ...own })[0]).not.toBe(mine);
+  });
+});
+
+describe('litScene', () => {
+  const [near, far]: TerrainLook[] = [{ kind: 'sea', style: 'cyberpunk' }, { kind: 'sea', style: 'cyberpunk', density: 'dense' }];
+
+  it('is the scene itself where no pattern has another colour', () => {
+    const scene = hexScene({ cols: 2, rows: 1, cells: [0, 1], looks: ['sea', 'grass'] });
+    expect(litScene(scene)).toBe(scene);
+  });
+
+  it('is told from the scene by the terrains with such a pattern alone, and keeps those together that are one land', () => {
+    const scene = hexScene({ cols: 3, rows: 1, cells: [0, 1, 2], looks: ['grass', near, far] });
+    const lit = litScene(scene);
+    for (const keys of ['keys', 'groundKeys'] as const) {
+      expect(lit[keys].map((key, i) => key === scene[keys][i])).toEqual([true, false, false]);
+      expect(lit[keys].map(key => lit[keys].indexOf(key))).toEqual(scene[keys].map(key => scene[keys].indexOf(key)));
+    }
+    expect(litScene(lit)).toBe(lit);
   });
 });
 
@@ -66,9 +85,10 @@ describe('pictureKey', () => {
     expect(haveSameKey(before, after)).toBe(false);
   });
 
-  it('is another where something else shines at night, though the pictures by day are the same', () => {
-    const keys = [plain, { ...plain, ground: { ...plain.ground, shines: true } }].map(look => pictureKey(hexScene({ ...MAP, ...withLook(PLAIN, look) })));
-    expect(new Set(keys).size).toBe(2);
+  it('is another where something else shines or has another colour at night, though the pictures by day are the same', () => {
+    const { ground } = plain;
+    const keys = [ground, { ...ground, shines: true }, { ...ground, layers: ground.layers.map(layer => ({ ...layer, lit: '#ff00c0' })) }].map(same => pictureKey(hexScene({ ...MAP, ...withLook(PLAIN, { ...plain, ground: same }) })));
+    expect(new Set(keys).size).toBe(3);
   });
 
   it.each<[string, HexMap, HexMap]>([
