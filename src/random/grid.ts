@@ -1,4 +1,4 @@
-import { centreAt, neighboursOf, type GridSize, type MapPoint } from '../hex-layout.js';
+import { centerAt, neighborsOf, type GridSize, type MapPoint } from '../hex-layout.js';
 
 /** The cells of a map by their numbers, with where each is and what is beside it. */
 export interface Grid extends GridSize {
@@ -17,8 +17,8 @@ export function gridOf({ cols, rows }: GridSize): Grid {
     rows,
     count,
     span: Math.min(cols, rows),
-    centres: each(cell => centreAt(cell % cols, Math.floor(cell / cols))),
-    neighbours: each(cell => neighboursOf({ cols, rows }, cell)),
+    centres: each(cell => centerAt(cell % cols, Math.floor(cell / cols))),
+    neighbours: each(cell => neighborsOf({ cols, rows }, cell)),
   };
 }
 

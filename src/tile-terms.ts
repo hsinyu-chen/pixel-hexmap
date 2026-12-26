@@ -1,7 +1,7 @@
 import { isAbsent } from './tile-fields.js';
 
 /** The side of a cell a recipe's sizes count on, in pixels. */
-export const TILE_SIDE = 24;
+export const CELL_SIDE = 24;
 
 export const TILE_PATTERNS = ['grains', 'blotches', 'waves', 'cracks', 'bricks', 'plates', 'stripes', 'dots'] as const;
 export type TilePattern = typeof TILE_PATTERNS[number];
@@ -16,7 +16,7 @@ export const BUILDING_FORMS = ['gabled', 'curved', 'flat', 'tower', 'spire'] as 
 export type BuildingForm = typeof BUILDING_FORMS[number];
 
 /** The most of each part a recipe keeps; what is over is left out. */
-export const TILE_LIMITS = { layers: 6, props: 3, shapes: 12, side: TILE_SIDE, gateSide: 32, colors: 12 } as const;
+export const TILE_LIMITS = { layers: 6, props: 3, shapes: 12, side: CELL_SIDE, gateSide: 32, colors: 12 } as const;
 
 export const MAX_LEVEL = 9;
 /** The least width of a strip that lies flat, in tenths of a cell: of a narrower one hardly any ground would show. */

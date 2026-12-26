@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreAt } from './hex-layout.js';
+import { centerAt } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { changedBetween, differencesOutside, differingPieces, wholePicture } from './testing/picture-compare.js';
 import { letterMap, seenAs, seenBut, type At } from './testing/letter-map.js';
@@ -7,7 +7,7 @@ import { ABOVE } from './tile-above.js';
 import { Land } from './tile-land.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
-import { ABOVE_WORDS, TILE_PARAMS, TILE_SIDE, readTileRecipe, type AboveKind, type TileAbove, type WrittenRecipe } from './tile-recipe.js';
+import { ABOVE_WORDS, TILE_PARAMS, CELL_SIDE, readTileRecipe, type AboveKind, type TileAbove, type WrittenRecipe } from './tile-recipe.js';
 import { hexScene, recipeOf, wholeBox } from './hex-scene.js';
 import { STYLE_IDS, TERRAIN_KINDS, type StyleAndScale, type StyleId } from './styles.js';
 import { boxOfFloating, type Floating } from './tile-sky.js';
@@ -32,8 +32,8 @@ const landOf = (map: HexMap) => new Land(hexScene(map));
 const floatingIn = (land: Land): readonly Floating[] => [...land.scene.terrain.keys()].flatMap(cell => land.sky?.over(cell) ?? []);
 const changedPixels = (a: Pixels, b: Pixels): number[] => Array.from({ length: a.width * a.height }, (_, at) => at).filter(at => [0, 1, 2, 3].some(k => a.data[at * 4 + k] !== b.data[at * 4 + k]));
 const isIn = (floating: Floating, at: number, width: number): boolean => {
-  const { left, top, right, bottom } = boxOfFloating(floating, TILE_SIDE);
-  const [x, y] = [(at % width) / TILE_SIDE, Math.floor(at / width) / TILE_SIDE];
+  const { left, top, right, bottom } = boxOfFloating(floating, CELL_SIDE);
+  const [x, y] = [(at % width) / CELL_SIDE, Math.floor(at / width) / CELL_SIDE];
   return x >= left && x < right && y >= top && y < bottom;
 };
 
@@ -45,7 +45,7 @@ describe('what floats over a terrain', () => {
     const floating = floatingIn(land);
     expect(changed.length).toBeGreaterThan(100);
     expect(changed.filter(at => !floating.some(thing => isIn(thing, at, picture.width)))).toEqual([]);
-    const [west, east] = [6, 11].map((col, i) => (col + (i ? 1 : -1) * (ABOVE[kind].spreads + floating[0].prop.width / 2 + 0.5)) * TILE_SIDE);
+    const [west, east] = [6, 11].map((col, i) => (col + (i ? 1 : -1) * (ABOVE[kind].spreads + floating[0].prop.width / 2 + 0.5)) * CELL_SIDE);
     expect(changed.filter(at => at % picture.width < west || at % picture.width > east)).toEqual([]);
   });
 
@@ -96,8 +96,8 @@ describe('what floats over a terrain', () => {
     const rows = Array<string>(9).fill('m'.repeat(9));
     const marked: At = [4, 4];
     const [picture, bare] = [above('ribbons'), undefined].map(over => wholePicture(landOf(mapOf(rows, over, [marked]))));
-    const { x, y } = centreAt(...marked);
-    const near = (at: number) => Math.hypot(at % picture.width + 0.5 - x * TILE_SIDE, Math.floor(at / picture.width) + 0.5 - y * TILE_SIDE);
+    const { x, y } = centerAt(...marked);
+    const near = (at: number) => Math.hypot(at % picture.width + 0.5 - x * CELL_SIDE, Math.floor(at / picture.width) + 0.5 - y * CELL_SIDE);
     const changed = changedPixels(picture, bare);
     expect(changed.filter(at => near(at) < 4)).toEqual([]);
     expect(changed.filter(at => near(at) < 20).length).toBeGreaterThan(0);
@@ -111,8 +111,8 @@ describe('what floats over a terrain', () => {
     };
     expect(pictureOf('m').data).toEqual(pictureOf('g').data);
     const bare = wholePicture(landOf(seenAs(mapOf(ROWS), seenBut(ROWS, ...hidden))));
-    const { x, y } = centreAt(3, 5);
-    const at = (Math.floor(y * TILE_SIDE) * bare.width + Math.floor(x * TILE_SIDE)) * 4;
+    const { x, y } = centerAt(3, 5);
+    const at = (Math.floor(y * CELL_SIDE) * bare.width + Math.floor(x * CELL_SIDE)) * 4;
     expect(pictureOf('m').data.slice(at, at + 4)).toEqual(bare.data.slice(at, at + 4));
   });
 
@@ -140,7 +140,7 @@ describe('what floats over a terrain', () => {
     const [whole, one, none] = [mapOf(rows, above('ribbons')), mapOf(cleared, above('ribbons')), mapOf(rows)].map(landOf);
     const box = changedBetween(whole, one)!;
     expect(differencesOutside(box, wholePicture(whole), wholePicture(one)).outside).toEqual([]);
-    expect(box.right - box.left).toBeLessThan(12 * TILE_SIDE);
+    expect(box.right - box.left).toBeLessThan(12 * CELL_SIDE);
     expect(differencesOutside(changedBetween(whole, none)!, wholePicture(whole), wholePicture(none)).outside).toEqual([]);
   });
 });

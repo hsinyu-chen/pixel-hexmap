@@ -1,4 +1,4 @@
-import { centreAt, type GridSize, type MapPoint } from './hex-layout.js';
+import { centerAt, type GridSize, type MapPoint } from './hex-layout.js';
 import type { MapKind, MapShape } from './map-prompts.js';
 import { Chance } from './random/chance.js';
 import { apart, cellsWhere, gridOf, offEdge, type Grid } from './random/grid.js';
@@ -335,7 +335,7 @@ class BentLand {
 
 /** Where a column and a row are on the drawn map: halfway between where even and odd rows have the column. */
 function placeOf({ x, y }: MapPoint): MapPoint {
-  const [even, odd] = [centreAt(0, 0), centreAt(0, 1)];
+  const [even, odd] = [centerAt(0, 0), centerAt(0, 1)];
   return { x: x + (even.x + odd.x) / 2, y: y + even.y };
 }
 

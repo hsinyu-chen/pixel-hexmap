@@ -543,7 +543,7 @@ A picture is at most 32 pixels wide and 36 high, where a cell is 24. It is not a
 
 <!-- examples/places.ts#places -->
 ```ts
-import { centreOf, isPlaceKind } from 'pixel-hexmap';
+import { centerOf, isPlaceKind } from 'pixel-hexmap';
 import { HexCanvas, drawPlace, hexScene, outlined, putPixels, rgbOf, ruinOf, silhouetteOf } from 'pixel-hexmap/draw';
 
 const map = { cols: 6, rows: 4, cells: Array<number>(24).fill(0), looks: ['grass'], style: 'eastern' } as const;
@@ -568,7 +568,7 @@ for (const { kind, cell, burnt, onlyHeardOf } of places) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [pixels.width, pixels.height];
   putPixels(canvas, pixels, 0, 0);
-  const { x, y } = centreOf(map, cell);   // in cells, of 24 pixels each
+  const { x, y } = centerOf(map, cell);   // in cells, of 24 pixels each
   canvas.style.cssText = `position: absolute; left: ${Math.round(x * 24 - pixels.width / 2)}px; top: ${Math.round((y + 0.4) * 24) - pixels.height + rim}px`;
   frame.append(canvas);
 }
@@ -642,7 +642,7 @@ If you show the picture at another size than its own, set the place and size of 
 
 ## Clicks and changes
 
-`cellAt` says which cell a point is in, and `centreOf` where the middle of a cell is, both in cells. After a change call `show` again with a new scene: it finds what differs and paints only that, piece by piece, so that the page stays responsive. A newer `show` ends the one before. This goes on from the example above.
+`cellAt` says which cell a point is in, and `centerOf` where the middle of a cell is, both in cells. After a change call `show` again with a new scene: it finds what differs and paints only that, piece by piece, so that the page stays responsive. A newer `show` ends the one before. This goes on from the example above.
 
 <!-- examples/moving-water.ts#click -->
 ```ts

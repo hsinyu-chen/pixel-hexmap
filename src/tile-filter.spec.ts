@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreAt } from './hex-layout.js';
+import { centerAt } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { hexScene, wholeBox, type PixelBox } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
@@ -11,7 +11,7 @@ import { Land } from './tile-land.js';
 import { hash } from './tile-noise.js';
 import { mapPainter, paintMap, piecesOf } from './tile-paint.js';
 import { emptyPixels, rgbOf, type Pixels, type Rgb } from './tile-pixels.js';
-import { TILE_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
+import { CELL_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
 import { drawSprite } from './tile-sprite.js';
 
 const { night, remembered } = FILTERS;
@@ -21,8 +21,8 @@ const square = (letter: string, size = 5) => Array.from({ length: size }, () => 
 const colorAt = ({ width, data }: Pixels, x: number, y: number) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)];
 /** The pixel in the middle of a cell. */
 const middleOf = ([col, row]: At) => {
-  const { x, y } = centreAt(col, row);
-  return [Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)] as const;
+  const { x, y } = centerAt(col, row);
+  return [Math.floor(x * CELL_SIDE), Math.floor(y * CELL_SIDE)] as const;
 };
 const over = (under: readonly number[], color: readonly number[], share: number) => under.map((value, k) => value + (color[k] - value) * share);
 /** The largest difference between two colours in one of their parts. */
@@ -298,7 +298,7 @@ describe('the layers of a map', () => {
 
 describe('filterSprite', () => {
   const lantern = { width: 6, height: 6, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['oooooo', 'oyyyyo', 'oyyyyo', 'oyyyyo', 'oyyyyo', 'oooooo'], palette: { o: '#202020', y: '#506070' }, shines: { y: '#ffd060' } }] } as const;
-  const sprite = drawSprite(lantern, [0, 0, 0], TILE_SIDE);
+  const sprite = drawSprite(lantern, [0, 0, 0], CELL_SIDE);
 
   it('darkens the picture, lights its windows with a glow around it, and leaves the rest empty', () => {
     const { pixels, rim } = filterSprite(sprite, [night]);
@@ -323,7 +323,7 @@ describe('filterSprite', () => {
 
   it('is on its own as it is on a map: the same colours', () => {
     const color: Rgb = [80, 96, 112];
-    const plain = drawSprite({ width: 2, height: 2, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['yy', 'yy'], palette: { y: '#506070' } }] }, [0, 0, 0], TILE_SIDE);
+    const plain = drawSprite({ width: 2, height: 2, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['yy', 'yy'], palette: { y: '#506070' } }] }, [0, 0, 0], CELL_SIDE);
     const { pixels, rim } = filterSprite(plain, [FILTERS.dusk, night]);
     const at = (rim * pixels.width + rim) * 4;
     const goal = [FILTERS.dusk, night].reduce<readonly number[]>((under, filter) => over(under, rgbOf(filter.color), filter.opacity), color);
@@ -332,7 +332,7 @@ describe('filterSprite', () => {
 
   it.each<[string, readonly MapFilter[]]>([['the night', [night]], ['dusk', [FILTERS.dusk]], ['two filters', [FILTERS.dusk, { ...night, lights: 0.4 }]]])('is lit as it is on a map: %s', (_name, filters) => {
     const scene = hexScene(letterMap(square('a', 5), { a: flat('#80a060', 5, { props: [{ name: 'lantern', amount: 1, grows: false, ...lantern }] }) }));
-    const alone = drawSprite(lantern, rgbOf('#80a060'), TILE_SIDE);
+    const alone = drawSprite(lantern, rgbOf('#80a060'), CELL_SIDE);
     const [day, dark] = [paintMap(scene), paintMap(scene, filters)];
     const { pixels, rim } = filterSprite(alone, filters);
     const light = alone.light!;

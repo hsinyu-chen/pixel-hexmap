@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreOf } from './hex-layout.js';
+import { centerOf } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { TerrainLook } from './looks.js';
 import type { Look } from './looks.js';
@@ -8,7 +8,7 @@ import { lookOf } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { landPainter, piecesOf } from './tile-paint.js';
 import { paramsOf } from './tile-params.js';
-import { TILE_PARAMS, TILE_SIDE, type TileParams } from './tile-recipe.js';
+import { TILE_PARAMS, CELL_SIDE, type TileParams } from './tile-recipe.js';
 import { hexScene, pictureSize, recipeOf, wholeBox } from './hex-scene.js';
 import { MAP_SCALES, STYLE_IDS } from './styles.js';
 import { letterMap, seenAs, seenBut, type At, type Seen } from './testing/letter-map.js';
@@ -53,8 +53,8 @@ describe.each(WAYS)('land that spills $spill, with $splash splash and a $fringe 
       const least = spotsOf(withSnow(rows, { spill: 'slight' }));
       expect(spots.filter(({ shows }, at) => (shows === 'w') !== (least[at].shows === 'w'))).toEqual([]);
       [...rows.join('')].forEach((letter, cell) => {
-        const { x, y } = centreOf(land.scene, cell);
-        expect(spots[Math.floor(y * TILE_SIDE) * width + Math.floor(x * TILE_SIDE)].shows, `cell ${cell}`).toBe(letter);
+        const { x, y } = centerOf(land.scene, cell);
+        expect(spots[Math.floor(y * CELL_SIDE) * width + Math.floor(x * CELL_SIDE)].shows, `cell ${cell}`).toBe(letter);
       });
       const isFar = (cell: number) => cell >= 0 && !land.around(cell).kinds.includes(0);
       const cuts = spots.filter(({ shows, px, py }, at) => shows === 's' && ((px > 0 && isFar(spots[at - 1].cell)) || (px < width - 1 && isFar(spots[at + 1].cell)) || (py > 0 && isFar(spots[at - width].cell)) || isFar(spots[at + width]?.cell ?? -1)));
@@ -185,12 +185,12 @@ describe('spill', () => {
       const spots = spotsOf(land, 'sr').filter(({ shows }) => shows === 'r');
       return { pixels: spots.length, columns: new Set(spots.map(({ px }) => px)).size };
     };
-    for (const side of [TILE_SIDE, 8, 4]) {
+    for (const side of [CELL_SIDE, 8, 4]) {
       const bare = roadIn({ spill: 'none' }, side);
       for (const way of WAYS) {
         const { pixels, columns } = roadIn(way, side);
         expect(columns, `${side}: ${JSON.stringify(way)}`).toBe(bare.columns);
-        expect(pixels, `${side}: ${JSON.stringify(way)}`).toBeLessThanOrEqual(bare.pixels - (side === TILE_SIDE ? 1 : 0));
+        expect(pixels, `${side}: ${JSON.stringify(way)}`).toBeLessThanOrEqual(bare.pixels - (side === CELL_SIDE ? 1 : 0));
       }
     }
   });

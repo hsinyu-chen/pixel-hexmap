@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreOf, neighboursOf } from './hex-layout.js';
+import { centerOf, neighborsOf } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { TerrainLook } from './looks.js';
 import { letterMap, type At } from './testing/letter-map.js';
@@ -10,7 +10,7 @@ import { hash } from './tile-noise.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { usefulParams } from './tile-params.js';
 import { rgbOf } from './tile-pixels.js';
-import { TILE_PARAMS, TILE_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
+import { TILE_PARAMS, CELL_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
 import { hexScene, wholeBox } from './hex-scene.js';
 
 const paved = (base: string): TileRecipe['ground'] => ({ base, layers: [{ pattern: 'blotches', color: '#777066', size: 5, amount: 3 }] });
@@ -248,7 +248,7 @@ describe('City', () => {
     const [before, next] = [rows, rows.map((line, r) => (r === 12 ? `${line.slice(0, 12)}g${line.slice(13)}` : line))]
       .map(cells => new Land(hexScene(letterMap(cells, { g: 'grass', c: CITY_LOOKS.gabled }))));
     const box = changedBetween(before, next)!;
-    expect(Math.max(box.right - box.left, box.bottom - box.top)).toBeLessThan(10 * TILE_SIDE);
+    expect(Math.max(box.right - box.left, box.bottom - box.top)).toBeLessThan(10 * CELL_SIDE);
   });
 
   it.each(FORMS.flatMap(form => ['rows', 'scattered', 'each'].flatMap(layout => TILE_PARAMS.size.map(size => [form, layout, size] as const))))('has a house in every patch, one of a single cell and under a marker too: %s, %s, %s', (form, layout, size) => {
@@ -257,10 +257,10 @@ describe('City', () => {
       const cells = rows.flatMap((line, r) => [...line].flatMap((letter, c) => (letter === 'c' ? [[c, r] as const] : [])));
       const land = landOf(rows, form, { layout: layout as 'rows', size, density: 'sparse', marked: isMarked ? cells : [] });
       const { scene } = land;
-      const built = new Set(housesOf(land).map(({ plot: { x, width }, foot }) => land.cellAt(x + (width >> 1), foot * TILE_SIDE - 1)));
+      const built = new Set(housesOf(land).map(({ plot: { x, width }, foot }) => land.cellAt(x + (width >> 1), foot * CELL_SIDE - 1)));
       // The foot of one can be on what the ground of the city takes of the cell beside it.
-      const near = (cell: number) => [cell, ...neighboursOf(scene, cell)].some(at => built.has(at));
-      const bare = Array.from(scene.terrain.keys()).filter(cell => scene.looks[scene.terrain[cell]].city && !near(cell) && !neighboursOf(scene, cell).some(at => scene.terrain[at] === scene.terrain[cell]));
+      const near = (cell: number) => [cell, ...neighborsOf(scene, cell)].some(at => built.has(at));
+      const bare = Array.from(scene.terrain.keys()).filter(cell => scene.looks[scene.terrain[cell]].city && !near(cell) && !neighborsOf(scene, cell).some(at => scene.terrain[at] === scene.terrain[cell]));
       expect(bare).toEqual([]);
     }
   });
@@ -291,13 +291,13 @@ describe('City', () => {
       const kept = at.flatMap(col => {
         const cell = north * cols + col;
         if (row[col] === 'k') return land.propsOf(cell).map(({ x, foot, prop: { height } }) => ({ x, y: foot - height / 2 }));
-        return [centreOf(land.scene, cell)];
+        return [centerOf(land.scene, cell)];
       });
       for (const house of housesOf(land)) {
         const { pixels, left, top } = land.city!.pieceOf(house);
         for (let i = 0; i < pixels.width * pixels.height; i++) {
           const [x, y] = [left + i % pixels.width + 0.5, top + Math.floor(i / pixels.width) + 0.5];
-          if (pixels.data[i * 4 + 3] > 200 && kept.some(middle => Math.abs(x - middle.x * TILE_SIDE) < 4 && Math.abs(y - middle.y * TILE_SIDE) < 4)) problems.push(`${first}: ${x},${y}`);
+          if (pixels.data[i * 4 + 3] > 200 && kept.some(middle => Math.abs(x - middle.x * CELL_SIDE) < 4 && Math.abs(y - middle.y * CELL_SIDE) < 4)) problems.push(`${first}: ${x},${y}`);
         }
       }
     }
@@ -314,10 +314,10 @@ describe('City', () => {
       for (let i = 0; i < pixels.width * pixels.height; i++) {
         const [x, y] = [left + i % pixels.width, top + Math.floor(i / pixels.width)];
         // A shadow is no part of it.
-        if (pixels.data[i * 4 + 3] < 200 || y >= foot * TILE_SIDE) continue;
+        if (pixels.data[i * 4 + 3] < 200 || y >= foot * CELL_SIDE) continue;
         const terrain = land.terrainAt(x, y);
         if (terrain === UNSEEN || scene.looks[terrain].band) problems.push(`${x},${y}`);
-        const isOverCastle = Math.abs(x + 0.5 - castle.x * TILE_SIDE) < 4 && Math.abs(y + 0.5 - (castle.foot - castle.prop.height / 2) * TILE_SIDE) < 4;
+        const isOverCastle = Math.abs(x + 0.5 - castle.x * CELL_SIDE) < 4 && Math.abs(y + 0.5 - (castle.foot - castle.prop.height / 2) * CELL_SIDE) < 4;
         if (isOverCastle) problems.push(`castle ${x},${y}`);
       }
     }
@@ -327,7 +327,7 @@ describe('City', () => {
   it('is the same picture smaller where the map is too large for whole cells', () => {
     const rows = Array.from({ length: 160 }, (_, r) => (r < 14 ? `${'c'.repeat(14)}${'g'.repeat(146)}` : 'g'.repeat(160)));
     const land = landOf(rows, 'gabled');
-    expect(land.scene.side).toBeLessThan(TILE_SIDE);
+    expect(land.scene.side).toBeLessThan(CELL_SIDE);
     const box = { left: 0, top: 0, right: 14 * land.scene.side, bottom: 14 * land.scene.side };
     const whole = landPainter(land)(box);
     expect(differingPieces(landPainter(landOf(rows, 'gabled')), [...piecesOf(box, () => 48 * 31)].reverse(), whole)).toEqual([]);

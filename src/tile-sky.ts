@@ -1,4 +1,4 @@
-import { cellAt, centreOf, type MapPoint } from './hex-layout.js';
+import { cellAt, centerOf, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { one, type AboveLook } from './tile-above.js';
 import { distanceTo, pointsAround } from './tile-around.js';
@@ -6,7 +6,7 @@ import { widened, type Box, type Reach } from './tile-box.js';
 import type { Standing } from './tile-land.js';
 import { hash } from './tile-noise.js';
 import { lightReach } from './tile-sprite.js';
-import { TILE_SIDE } from './tile-recipe.js';
+import { CELL_SIDE } from './tile-recipe.js';
 import type { HexScene } from './hex-scene.js';
 import { remembered } from './tile-values.js';
 
@@ -37,11 +37,11 @@ export function skyOf(scene: HexScene): Sky | null {
   const keyOf = (cell: number | null) => (cell === null || terrain[cell] === UNSEEN ? undefined : looks[terrain[cell]].above?.key);
 
   const layerOver = (cell: number, { key, salt, share, pictures, rule: { apart, spreads, behind } }: AboveLook): readonly Floating[] => {
-    const centre = centreOf(scene, cell);
+    const centre = centerOf(scene, cell);
     const isOver = keyOf(cell) === key;
     const outside = (at: MapPoint) => (isOver ? 0 : distanceTo(scene, at, spreads + FADE, other => keyOf(other) === key));
     if (outside(centre) >= spreads + FADE) return [];
-    const [across, down] = [apart[0] / TILE_SIDE, apart[1] / TILE_SIDE];
+    const [across, down] = [apart[0] / CELL_SIDE, apart[1] / CELL_SIDE];
     return pointsAround(centre, [across, down], (i, j) => {
       const chance = (k: number) => hash(i, j, salt + k);
       return { x: (i + chance(1)) * across, y: (j + chance(2)) * down, chance };

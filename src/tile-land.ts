@@ -1,4 +1,4 @@
-import { SIDES, cellAt, centreAt, centreOf, hexDistance, mapSpan, neighboursOf, pastSide, type MapPoint } from './hex-layout.js';
+import { SIDES, cellAt, centerAt, centerOf, hexDistance, mapSpan, neighborsOf, pastSide, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
 import { cellsIn, farthest, type Reach } from './tile-box.js';
@@ -6,7 +6,7 @@ import { Bands, RUNS_OUT, outsideOf, spotAmong, type Band } from './tile-bands.j
 import { City } from './tile-city.js';
 import type { GateLook, LookProp } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
-import { TILE_SIDE } from './tile-recipe.js';
+import { CELL_SIDE } from './tile-recipe.js';
 import { MARKER_ROOM, Relief } from './tile-relief.js';
 import type { HexScene } from './hex-scene.js';
 import { skyOf, type Sky } from './tile-sky.js';
@@ -83,7 +83,7 @@ interface NearHexagon {
 /** The two hexagons nearest to a point of the first column and the first two rows, their cells counted from 0. */
 function nearestHexagons(x: number, y: number): { readonly nearest: NearHexagon; readonly second: NearHexagon } {
   const hexagons = [-1, 0, 1, 2].flatMap(row => [-1, 0, 1].map((col): NearHexagon => {
-    const centre = centreAt(col, row);
+    const centre = centerAt(col, row);
     return { col, row, distance: hexDistance(x - centre.x, y - centre.y) };
   }));
   const [nearest, second] = hexagons.sort((a, b) => a.distance - b.distance);
@@ -165,7 +165,7 @@ const LOWEST_FOOT = 0.3;
 /** How far north of the middle of its cell that of a gate in a wall down the map or aslant is, in cells. */
 const GATE_LIFT = 0.3;
 /** How far north of a cell's centre a prop put above the marker there has its foot, in cells. */
-const OVER_MARKER = MARKER_ROOM + 1 / TILE_SIDE;
+const OVER_MARKER = MARKER_ROOM + 1 / CELL_SIDE;
 
 /** Which of `props` stands at a point of their spread. */
 function propAt(props: readonly LookProp[], i: number, j: number): LookProp {
@@ -190,7 +190,7 @@ function propReaches({ looks, side, marked }: HexScene): { readonly drawn: Reach
   const width = Math.max(0, ...props.map(prop => prop.width));
   const height = Math.max(0, ...props.map(prop => prop.height));
   // Its shadow and outline, its light, and its place and its size rounded to whole pixels.
-  const room = SPRITE_RIM / TILE_SIDE + lightReach([...props, ...towers]) + 1 / side;
+  const room = SPRITE_RIM / CELL_SIDE + lightReach([...props, ...towers]) + 1 / side;
   /** From the centre of a cell up to the top of a prop put there, above the marker where there may be one or room is left for it. */
   const top = height + (marked.size > 0 || looks.some(({ layout, gate }) => layout === 'each' || gate) ? OVER_MARKER : -Math.min(LOWEST_FOOT, height / 2));
   const walls = wallReach(looks);
@@ -287,7 +287,7 @@ export class Land {
     const { solid: bands, wanders } = this.around(cell);
     const x = (px + 0.5) / side;
     const y = (py + 0.5) / side;
-    const sway = wanders ? Math.min(1, this.offCentre(cell, px, py) / STEADY) : 0;
+    const sway = wanders ? Math.min(1, this.offCenter(cell, px, py) / STEADY) : 0;
     const land = this.landAt(cell, px, py, warpX, warpY);
     const { on, far, edge, isBridge, onLine } = spotAmong(bands, land, x, y, warpX * sway, warpY * sway);
     const beside = found.terrain;
@@ -481,7 +481,7 @@ export class Land {
     let [land, near, other, next] = [UNSEEN, Infinity, UNSEEN, Infinity];
     for (const at of cellsIn(scene, { west: x - OFF_GRID_PULL - 1, north: y - OFF_GRID_PULL, east: x + OFF_GRID_PULL, south: y + OFF_GRID_PULL })) {
       if (ground[at] === UNSEEN || looks[ground[at]].band) continue;
-      const centre = centreOf(scene, at);
+      const centre = centerOf(scene, at);
       const far = Math.hypot(centre.x - x, centre.y - y);
       if (far < near) {
         if (ground[at] !== land) [other, next] = [land, near];
@@ -564,7 +564,7 @@ export class Land {
   }
 
   /** How far a pixel of `cell` is from its centre, in cells. */
-  offCentre(cell: number, px: number, py: number): number {
+  offCenter(cell: number, px: number, py: number): number {
     const { x, y } = this.offsetOf(cell, px, py);
     return Math.sqrt(x * x + y * y);
   }
@@ -572,7 +572,7 @@ export class Land {
   /** Where a pixel of `cell` is off its centre, in cells, no more than {@link FARTHEST}. */
   private offsetOf(cell: number, px: number, py: number): MapPoint {
     const { side } = this.scene;
-    const centre = centreOf(this.scene, cell);
+    const centre = centerOf(this.scene, cell);
     const x = (px + 0.5) / side - centre.x;
     const y = (py + 0.5) / side - centre.y;
     const far = x * x + y * y;
@@ -620,21 +620,21 @@ export class Land {
   /** A prop put in the middle of `cell`; where a marker is there, above it, or under it where it does not fit there. */
   private putOn(cell: number): Standing {
     const above = this.putAbove(cell);
-    return this.scene.marked.has(cell) && this.fits(above, cell) ? above : { ...above, foot: middleFoot(above.prop, centreOf(this.scene, cell).y) };
+    return this.scene.marked.has(cell) && this.fits(above, cell) ? above : { ...above, foot: middleFoot(above.prop, centerOf(this.scene, cell).y) };
   }
 
   /** What stands in a cell of a gate: its front before the walls that come there, the other pictures about the middle. */
   private gateIn(cell: number, gate: GateLook, bands: Bands): Standing {
     const { lie, aside, front } = bands.gateIn(cell);
     const prop = gate[lie];
-    const { x, y } = centreOf(this.scene, cell);
+    const { x, y } = centerOf(this.scene, cell);
     return { prop, x: x + aside, foot: y + (prop === gate.across ? front : prop.height / 2 - GATE_LIFT) };
   }
 
   /** A prop put where it is just above the marker in `cell`, there or not. */
   private putAbove(cell: number): Standing {
     const { looks, terrain, cols } = this.scene;
-    const { x, y } = centreOf(this.scene, cell);
+    const { x, y } = centerOf(this.scene, cell);
     return { prop: propAt(looks[terrain[cell]].props, cell % cols, Math.floor(cell / cols)), x, foot: y - OVER_MARKER };
   }
 
@@ -643,7 +643,7 @@ export class Land {
     const { spacing, props, layout } = looks[terrain[cell]];
     const inRows = layout === 'rows';
     if (props.length === 0) return [];
-    const centre = centreOf(this.scene, cell);
+    const centre = centerOf(this.scene, cell);
     const off = (chance: number) => (inRows ? 0 : (chance - 0.5) * JITTER);
     const spread = pointsAround(centre, [spacing, spacing], (i, j) => ({
       x: (i + (inRows ? 0 : (j & 1) / 2 + off(hash(i, j, SALT.jitterX)))) * spacing,
@@ -672,7 +672,7 @@ export class Land {
     const { marked } = this.scene;
     return marked.size > 0 && [cell, ...this.around(cell).beside].some(at => {
       if (!marked.has(at)) return false;
-      const centre = centreOf(this.scene, at);
+      const centre = centerOf(this.scene, at);
       return Math.abs(centre.x - x) < width / 2 + MARKER_ROOM && Math.abs(centre.y - foot + height / 2) < height / 2 + MARKER_ROOM;
     });
   }
@@ -699,7 +699,7 @@ export class Land {
     const isFilled = (at: number) => ground[at] !== UNSEEN && !looks[ground[at]].band;
     if (cell < 0 || ground[cell] === UNSEEN) return UNSEEN;
     if (isFilled(cell)) return ground[cell];
-    return under[cell] === ground[cell] || neighboursOf(this.scene, cell).some(isFilled) ? UNSEEN : under[cell];
+    return under[cell] === ground[cell] || neighborsOf(this.scene, cell).some(isFilled) ? UNSEEN : under[cell];
   }
 
   private surroundingsOf(cell: number): Surroundings {

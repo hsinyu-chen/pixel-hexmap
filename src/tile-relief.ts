@@ -1,4 +1,4 @@
-import { cellAt, centreAt, centreOf, halfHeightAt, hexDistance, mapSpan, neighboursOf, type MapPoint } from './hex-layout.js';
+import { cellAt, centerAt, centerOf, halfHeightAt, hexDistance, mapSpan, neighborsOf, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import { pointsAround } from './tile-around.js';
@@ -7,7 +7,7 @@ import { Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
 import { LIGHT_REACH } from './tile-lights.js';
 import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
-import { TILE_SIDE } from './tile-recipe.js';
+import { CELL_SIDE } from './tile-recipe.js';
 import { RISES } from './tile-rises.js';
 import { RIM } from './tile-sprite.js';
 import { FORM_KINDS, TALLEST, summitsOf, type Form, type RiseRule } from './tile-summits.js';
@@ -35,7 +35,7 @@ const SALT = {
   low: { x: 96, y: 97, order: 87, stands: 98, height: 99, kind: 88, blunt: 89, seed: 85, prop: 84, kept: 777 },
 } as const;
 
-/** A growing prop where it stands: the middle of its foot in cells, its height in pixels at {@link TILE_SIDE} a cell. */
+/** A growing prop where it stands: the middle of its foot in cells, its height in pixels at {@link CELL_SIDE} a cell. */
 export interface Grown {
   readonly prop: GrowingProp;
   readonly x: number;
@@ -49,9 +49,9 @@ export function boxOf({ prop, x, foot, height, form }: Grown, side: number): Box
   const scale = height / prop.height;
   const box = { left: x, right: x, top: foot, bottom: foot };
   const cover = (middle: number, half: number, aside: number, above: number, below: number) => {
-    box.left = Math.min(box.left, x + (middle - half) / TILE_SIDE - aside / side);
-    box.right = Math.max(box.right, x + (middle + half) / TILE_SIDE + aside / side);
-    box.top = Math.min(box.top, foot - height / TILE_SIDE - above / side);
+    box.left = Math.min(box.left, x + (middle - half) / CELL_SIDE - aside / side);
+    box.right = Math.max(box.right, x + (middle + half) / CELL_SIDE + aside / side);
+    box.top = Math.min(box.top, foot - height / CELL_SIDE - above / side);
     box.bottom = Math.max(box.bottom, foot + below / side);
   };
   // Its height and the middle of its foot are rounded to whole pixels, and that of a sprite's canvas up to a whole one more.
@@ -101,8 +101,8 @@ export class Relief {
     const largest = props.flatMap(prop => FORM_KINDS.map(kind => drawnBoxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt: bluntness(1) } }, scene.side)));
     this.reach = farthest(largest.map(({ left, top, right, bottom }) => ({ side: Math.max(-left, right), up: -top, down: bottom })));
     this.depth = new Depth(scene, scene.land);
-    this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / TILE_SIDE + 0.1;
-    this.marks = [...scene.marked].map(cell => centreOf(scene, cell));
+    this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / CELL_SIDE + 0.1;
+    this.marks = [...scene.marked].map(cell => centerOf(scene, cell));
     const span = mapSpan(scene);
     this.high = new Scatter({ step: 7, salts: SALT.high, room: { x: 0.39, y: 0.44 }, highest: () => 1 }, span, props, spot => this.highAt(spot));
     this.low = new Scatter({ step: 6, salts: SALT.low, room: { x: 0.525, y: 0.54 }, highest: ({ low }) => low.least + LOW_HEIGHT.chance + LOW_HEIGHT.inside }, span, props, spot => this.lowAt(spot));
@@ -121,13 +121,13 @@ export class Relief {
   }
 
   private allOn(cell: number): readonly Grown[] {
-    const spread = [...this.largeOn(cell), ...this.low.standingAround(centreOf(this.scene, cell))];
+    const spread = [...this.largeOn(cell), ...this.low.standingAround(centerOf(this.scene, cell))];
     return spread.length === 0 && this.isAlone(cell) ? this.underMarkerOf(cell) : spread;
   }
 
   private underMarkerOf(cell: number): readonly Grown[] {
     const { terrain, looks } = this.scene;
-    const { x, y } = centreOf(this.scene, cell);
+    const { x, y } = centerOf(this.scene, cell);
     return UNDER_MARKER.map((off, i) => {
       const prop = chosen(looks[terrain[cell]].growing, hash(cell, i, SALT.low.prop));
       return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: FORM_KINDS[i], seed: seedOf(cell, i, SALT.low.seed), blunt: 1 } };
@@ -137,11 +137,11 @@ export class Relief {
   /** Whether no cell beside `cell` is of its land. */
   private isAlone(cell: number): boolean {
     const { scene, scene: { land } } = this;
-    return neighboursOf(scene, cell).every(at => land[at] !== land[cell]);
+    return neighborsOf(scene, cell).every(at => land[at] !== land[cell]);
   }
 
   private largeOn(cell: number): readonly Grown[] {
-    return this.large[cell] ??= this.grows(cell) ? this.high.standingAround(centreOf(this.scene, cell)) : [];
+    return this.large[cell] ??= this.grows(cell) ? this.high.standingAround(centerOf(this.scene, cell)) : [];
   }
 
   /** Whether `cell` is seen as a terrain with growing props. */
@@ -198,11 +198,11 @@ export class Relief {
       if (!main) continue;
       const top = main.height - main.foot;
       // A lower prop has this summit nearer to its middle, so all the way there has to be clear.
-      height = Math.min(height, grown.height * this.clearNorthOf(x, x + main.x / TILE_SIDE, foot, top) / top);
+      height = Math.min(height, grown.height * this.clearNorthOf(x, x + main.x / CELL_SIDE, foot, top) / top);
     }
     if (height < prop.tallest * SMALLEST) return null;
     const cut = summits(height / prop.height).flatMap(all => all.slice(0, -1)).some(lesser => {
-      const [top, at] = [lesser.height - lesser.foot, x + lesser.x / TILE_SIDE];
+      const [top, at] = [lesser.height - lesser.foot, x + lesser.x / CELL_SIDE];
       return this.clearNorthOf(at, at, foot, top) < top;
     });
     const fitting: Grown = { ...grown, height, form: cut ? { ...form, kind: 'horn' } : form };
@@ -212,18 +212,18 @@ export class Relief {
     return this.marks.some(covers) ? null : fitting;
   }
 
-  /** How far due north of `y` the map is seen all along from `x` to `toX`, in pixels at {@link TILE_SIDE} a cell and at most `most`, a pixel kept free; below 0 where it is not at `y` itself. */
+  /** How far due north of `y` the map is seen all along from `x` to `toX`, in pixels at {@link CELL_SIDE} a cell and at most `most`, a pixel kept free; below 0 where it is not at `y` itself. */
   private clearNorthOf(x: number, toX: number, y: number, most: number): number {
     const { cols, rows, terrain } = this.scene;
     const west = Math.min(x, toX);
     const east = Math.max(x, toX);
     let clear = most;
-    for (let row = Math.floor(y - most / TILE_SIDE) - 1; row <= y; row++) {
+    for (let row = Math.floor(y - most / CELL_SIDE) - 1; row <= y; row++) {
       for (let col = Math.floor(west) - 1; col <= east; col++) {
         if (row >= 0 && col >= 0 && row < rows && col < cols && terrain[row * cols + col] !== UNSEEN) continue;
-        const centre = centreAt(col, row);
+        const centre = centerAt(col, row);
         const half = halfHeightAt(clamp(centre.x, west, east) - centre.x);
-        if (centre.y - half < y) clear = Math.min(clear, (y - centre.y - half) * TILE_SIDE - 1);
+        if (centre.y - half < y) clear = Math.min(clear, (y - centre.y - half) * CELL_SIDE - 1);
       }
     }
     return clear;
@@ -253,8 +253,8 @@ function seedOf(i: number, j: number, salt: number): number {
 /** Whether a foot at `x`, `y` is in front of or behind the slopes of `peak`, close enough to be lost in them. */
 function isOnSlope({ prop, x: atX, foot, height }: Grown, x: number, y: number): boolean {
   const width = height * prop.width / prop.height;
-  const across = Math.abs(atX - x) * TILE_SIDE;
-  const behind = (foot - y) * TILE_SIDE;
+  const across = Math.abs(atX - x) * CELL_SIDE;
+  const behind = (foot - y) * CELL_SIDE;
   if (Math.abs(behind) < 3 && across < width * SLOPE) return true;
   return behind > -1 && behind < height * 0.95 && across < width * SLOPE * (1 - behind / height) + 1;
 }
@@ -269,7 +269,7 @@ interface Spot {
 }
 
 interface ScatterRule {
-  /** How far apart the spots are, in pixels at {@link TILE_SIDE} a cell. */
+  /** How far apart the spots are, in pixels at {@link CELL_SIDE} a cell. */
   readonly step: number;
   readonly salts: { readonly x: number; readonly y: number; readonly order: number };
   /** The room each takes, as shares of its width and height. */
@@ -302,8 +302,8 @@ class Scatter {
     props: readonly GrowingProp[],
     private readonly candidateAt: (spot: Spot) => Grown | null,
   ) {
-    this.across = Math.ceil(width * TILE_SIDE / rule.step);
-    this.down = Math.ceil(height * TILE_SIDE / rule.step);
+    this.across = Math.ceil(width * CELL_SIDE / rule.step);
+    this.down = Math.ceil(height * CELL_SIDE / rule.step);
     const count = this.across * this.down;
     this.states = new Uint8Array(count);
     this.roomX = new Float32Array(count).fill(NaN);
@@ -314,7 +314,7 @@ class Scatter {
 
   /** What stands in the cell whose middle is at `centre`. */
   standingAround(centre: MapPoint): readonly Grown[] {
-    const step = this.rule.step / TILE_SIDE;
+    const step = this.rule.step / CELL_SIDE;
     return pointsAround(centre, [step, step], (i, j) => this.spotAt(i, j))
       .filter(({ i, j, x, y }) => i >= 0 && j >= 0 && i < this.across && j < this.down && hexDistance(x - centre.x, y - centre.y) < 0)
       .flatMap(spot => (this.stands(spot) ? this.candidateAt(spot) ?? [] : []));
@@ -332,8 +332,8 @@ class Scatter {
     const at = this.indexOf(spot);
     const x = roomX[at];
     const y = roomY[at];
-    const aside = Math.ceil((x + reach.x) / 2 * TILE_SIDE / step);
-    const along = Math.ceil((y + reach.y) / 2 * TILE_SIDE / step);
+    const aside = Math.ceil((x + reach.x) / 2 * CELL_SIDE / step);
+    const along = Math.ceil((y + reach.y) / 2 * CELL_SIDE / step);
     const east = Math.min(across - 1, spot.i + aside);
     const south = Math.min(this.down - 1, spot.j + along);
     const unknown: Spot[] = [];
@@ -368,12 +368,12 @@ class Scatter {
 
   private roomOf({ width, height, gap }: GrowingProp, tall: number): { readonly x: number; readonly y: number } {
     const { room } = this.rule;
-    return { x: room.x * tall * width / height * gap / TILE_SIDE, y: room.y * tall * gap / TILE_SIDE };
+    return { x: room.x * tall * width / height * gap / CELL_SIDE, y: room.y * tall * gap / CELL_SIDE };
   }
 
   private spotAt(i: number, j: number): Spot {
     const { step, salts } = this.rule;
-    return { i, j, x: (i + hash(i, j, salts.x)) * step / TILE_SIDE, y: (j + hash(i, j, salts.y)) * step / TILE_SIDE, order: hash(i, j, salts.order) };
+    return { i, j, x: (i + hash(i, j, salts.x)) * step / CELL_SIDE, y: (j + hash(i, j, salts.y)) * step / CELL_SIDE, order: hash(i, j, salts.order) };
   }
 
   private indexOf({ i, j }: Spot): number {

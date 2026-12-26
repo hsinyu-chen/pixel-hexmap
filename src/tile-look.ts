@@ -4,7 +4,7 @@ import { planOf, type LanePlan, type LaneRule } from './tile-lanes.js';
 import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, spillOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
-import { MAX_LEVEL, TILE_SIDE, type BoxShape, type RiseShape, type TileBuildings, type TileFence, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
+import { MAX_LEVEL, CELL_SIDE, type BoxShape, type RiseShape, type TileBuildings, type TileFence, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
 import type { SpillLook } from './tile-spill.js';
 import { drawScaled, drawSized, withGlow, type PropSprite, type Sprite } from './tile-sprite.js';
@@ -28,7 +28,7 @@ export interface TileLook {
   readonly rim: Rgb;
   /** The colours from the land into it where it is a liquid under a higher terrain. */
   readonly bank: { readonly wall: Rgb; readonly foot: Rgb; readonly foam: Rgb; readonly thinFoam: Rgb };
-  /** The ground's colour at pixel `x`, `y` of the map at {@link TILE_SIDE} pixels a cell, in a frame of moving water. */
+  /** The ground's colour at pixel `x`, `y` of the map at {@link CELL_SIDE} pixels a cell, in a frame of moving water. */
   readonly ground: (x: number, y: number, frame: number) => Rgb;
   /** That colour under all its patterns. */
   readonly base: Rgb;
@@ -53,7 +53,7 @@ export interface TileLook {
   readonly lit: TileLook | null;
 }
 
-/** How the buildings of a city are; lengths in pixels at {@link TILE_SIDE} a cell. */
+/** How the buildings of a city are; lengths in pixels at {@link CELL_SIDE} a cell. */
 export interface CityLook {
   readonly rule: (typeof BUILDING_RULES)[TileBuildings['form']];
   readonly plan: LanePlan;
@@ -106,7 +106,7 @@ export interface BandLook {
 
 /** How a wall is drawn, its top being the ground of the terrain. */
 export interface WallLook {
-  /** How high it stands, in pixels at {@link TILE_SIDE} a cell. */
+  /** How high it stands, in pixels at {@link CELL_SIDE} a cell. */
   readonly rises: number;
   /** Its front, the joints there, the outline around it, and the edges of its top. */
   readonly face: Rgb;
@@ -130,7 +130,7 @@ export interface LookProp extends PropSprite {
   readonly upTo: number;
 }
 
-/** A prop drawn at any size; lengths in pixels at {@link TILE_SIDE} a cell. */
+/** A prop drawn at any size; lengths in pixels at {@link CELL_SIDE} a cell. */
 export interface GrowingProp {
   /** Of all the terrain's growing props, the share that is this one or one before it. */
   readonly upTo: number;
@@ -177,7 +177,7 @@ const LINE: Rgb = [28, 20, 28];
 /** The width of the band of a terrain with straight edges that is no strip, in tenths of a cell. */
 const FULL_WIDTH = 8.4;
 /** The least width of a straight strip with four lanes, in tenths of a cell, how far off its middle the lines beside that are, in cells, and the fewest pixels a cell has for them to be told apart. */
-const LANES = { width: 7, off: 4.5 / TILE_SIDE, side: TILE_SIDE / 2 } as const;
+const LANES = { width: 7, off: 4.5 / CELL_SIDE, side: CELL_SIDE / 2 } as const;
 /** The ground under a gate, which it hides. */
 const GATE_BAND: BandLook = { half: 0.2, isStrip: true, covers: true, wanders: false, line: null, lanes: null, wall: null };
 const LIT: Rgb = [255, 255, 240];
@@ -225,7 +225,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
     height,
     rank: spill ? height + MAX_LEVEL + 1 : height,
     liquid,
-    band: gate ? { ...GATE_BAND, covers: gate.across.width >= TILE_SIDE } : strip || isStraight ? {
+    band: gate ? { ...GATE_BAND, covers: gate.across.width >= CELL_SIDE } : strip || isStraight ? {
       half: strip?.wall?.fence ? THIN / side : (strip?.width ?? FULL_WIDTH) / 20,
       isStrip: strip !== undefined,
       covers: !strip?.wall?.fence,

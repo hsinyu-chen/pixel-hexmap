@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { centreAt } from './hex-layout.js';
+import { centerAt } from './hex-layout.js';
 import { outsideOf } from './tile-bands.js';
 import { Land } from './tile-land.js';
 import { lookOf } from './tile-look.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
-import { TILE_SIDE, readTileRecipe, type TileRecipe, type WrittenRecipe } from './tile-recipe.js';
+import { CELL_SIDE, readTileRecipe, type TileRecipe, type WrittenRecipe } from './tile-recipe.js';
 import { hexScene, wholeBox } from './hex-scene.js';
 import { atNumber, letterMap, numberOf, seenAs, seenBut, type At, type Seen } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, wholePicture } from './testing/picture-compare.js';
@@ -39,8 +39,8 @@ function towersOf(rows: readonly string[], sight: Seen | null = null, places: re
 const isColor = ({ data, width }: Pixels, x: number, y: number, color: string) => rgbOf(color).every((part, k) => data[(y * width + x) * 4 + k] === part);
 const countOf = (pixels: Pixels, color: string) => Array.from({ length: pixels.width * pixels.height }, (_, at) => isColor(pixels, at % pixels.width, Math.floor(at / pixels.width), color)).filter(Boolean).length;
 const pixelOf = (cell: At) => {
-  const { x, y } = centreAt(...cell);
-  return [Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)] as const;
+  const { x, y } = centerAt(...cell);
+  return [Math.floor(x * CELL_SIDE), Math.floor(y * CELL_SIDE)] as const;
 };
 
 describe('the towers of a wall', () => {
@@ -82,7 +82,7 @@ describe('the towers of a wall', () => {
   });
 
   it('are as large whatever the size of the props of a terrain says', () => {
-    const [plain, large] = [TILES.w, TILES.l].map(tile => lookOf({ ...tile, props: [], above: undefined }, TILE_SIDE).band?.wall?.tower);
+    const [plain, large] = [TILES.w, TILES.l].map(tile => lookOf({ ...tile, props: [], above: undefined }, CELL_SIDE).band?.wall?.tower);
     expect(large).toEqual(plain);
   });
 
@@ -157,7 +157,7 @@ describe('a wall', () => {
     const cells = rows.flatMap((row, r) => [...row].flatMap((letter, c) => (letter === 'w' ? [pixelOf([c, r])] : [])));
     const { right, bottom } = wholeBox(land.scene);
     const far = Array.from({ length: Math.floor(right * bottom) }, (_, at) => [at % right, Math.floor(at / right)] as const)
-      .filter(([x, y]) => x > TILE_SIDE && x < right - TILE_SIDE && land.terrainAt(x, y) === wall && cells.every(([cx, cy]) => Math.hypot(x - cx, y - cy) > TILE_SIDE * 0.75));
+      .filter(([x, y]) => x > CELL_SIDE && x < right - CELL_SIDE && land.terrainAt(x, y) === wall && cells.every(([cx, cy]) => Math.hypot(x - cx, y - cy) > CELL_SIDE * 0.75));
     expect(far).toEqual([]);
   });
 
@@ -166,7 +166,7 @@ describe('a wall', () => {
     const { terrain } = land.scene;
     const fork = numberOf(5, [2, 2]);
     const [wall] = land.bands!.near(fork, [terrain[fork]]);
-    const { x, y } = centreAt(2, 2);
+    const { x, y } = centerAt(2, 2);
     expect(outsideOf(wall, x + 0.4, y)).toBeLessThan(0);
     expect(outsideOf(wall, x - 0.6, y)).toBeGreaterThan(0.2);
   });
@@ -177,7 +177,7 @@ describe('a wall', () => {
     const top = (seen: readonly string[]) => {
       const picture = wholePicture(landOf(seen, seenBut(seen, ...hidden)));
       const [, middle] = pixelOf([4, 4]);
-      return Array.from({ length: picture.width * TILE_SIDE }, (_, at) => isColor(picture, at % picture.width, middle - TILE_SIDE / 4 + Math.floor(at / picture.width), COLORS.top)).filter(Boolean).length;
+      return Array.from({ length: picture.width * CELL_SIDE }, (_, at) => isColor(picture, at % picture.width, middle - CELL_SIDE / 4 + Math.floor(at / picture.width), COLORS.top)).filter(Boolean).length;
     };
     expect(top(rows)).toBeGreaterThan(0);
     expect(top(rows)).toBe(top(rows.map(row => row.replaceAll('r', 'g'))));
@@ -188,11 +188,11 @@ describe('a wall', () => {
     const land = landOf(rows);
     const [west, east] = [...land.towersOf(numberOf(7, [3, 2]))].sort((a, b) => a.x - b.x);
     const gap = east.x - west.x - west.prop.width;
-    const road = 6 / TILE_SIDE;
+    const road = 6 / CELL_SIDE;
     expect(gap).toBeGreaterThanOrEqual(road);
     expect(gap).toBeLessThan(road * 3);
     const picture = wholePicture(land);
-    const between = Array.from({ length: Math.floor(gap * TILE_SIDE) - 2 }, (_, i) => Math.ceil((west.x + west.prop.width / 2) * TILE_SIDE) + 1 + i);
+    const between = Array.from({ length: Math.floor(gap * CELL_SIDE) - 2 }, (_, i) => Math.ceil((west.x + west.prop.width / 2) * CELL_SIDE) + 1 + i);
     const [, middle] = pixelOf([3, 2]);
     for (const x of between) for (let y = middle - 12; y < middle + 12; y++) expect([COLORS.top, COLORS.face, COLORS.edge].some(color => isColor(picture, x, y, color)), `${x},${y}`).toBe(false);
   });
@@ -208,7 +208,7 @@ describe('a wall', () => {
     const land = landOf(wooded);
     const picture = wholePicture(land);
     const shown = (cell: At) => land.propsOf(numberOf(7, cell)).map(({ x, foot, prop }) => {
-      const [left, top] = [Math.round(x * TILE_SIDE - prop.width * TILE_SIDE / 2), Math.round((foot - prop.height) * TILE_SIDE)];
+      const [left, top] = [Math.round(x * CELL_SIDE - prop.width * CELL_SIDE / 2), Math.round((foot - prop.height) * CELL_SIDE)];
       return Array.from({ length: 36 }, (_, i) => isColor(picture, left + i % 6, top + Math.floor(i / 6), COLORS.tree)).filter(Boolean).length;
     });
     const row = (r: number) => [1, 2, 3, 4, 5].flatMap(col => shown([col, r]));
@@ -256,8 +256,8 @@ describe('a wall narrower than the gap between three of its cells', () => {
   it('fills them where they meet', () => {
     const thin = { ...TILES, b: wallOf({}, 1) };
     const pixels = wholePicture(new Land(hexScene(letterMap(['ggggg', 'gbbgg', 'ggbgg', 'ggggg'], thin))));
-    const corners = ([[1, 1], [2, 1], [2, 2]] as readonly At[]).map(at => centreAt(...at));
-    const [x, y] = (['x', 'y'] as const).map(axis => Math.floor(corners.reduce((sum, corner) => sum + corner[axis], 0) / 3 * TILE_SIDE));
+    const corners = ([[1, 1], [2, 1], [2, 2]] as readonly At[]).map(at => centerAt(...at));
+    const [x, y] = (['x', 'y'] as const).map(axis => Math.floor(corners.reduce((sum, corner) => sum + corner[axis], 0) / 3 * CELL_SIDE));
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) expect(isColor(pixels, x + dx, y + dy - 8, COLORS.top), `${dx},${dy}`).toBe(true);
   });
 });
@@ -265,7 +265,7 @@ describe('a wall narrower than the gap between three of its cells', () => {
 describe('a sample of a wall', () => {
   it('shows its top, its front and its tower', () => {
     const pixels = paintSample(TILES.w as TileRecipe);
-    expect([pixels.width, pixels.height]).toEqual([TILE_SIDE, TILE_SIDE]);
+    expect([pixels.width, pixels.height]).toEqual([CELL_SIDE, CELL_SIDE]);
     for (const color of [COLORS.top, COLORS.face, COLORS.edge, COLORS.tower]) expect(countOf(pixels, color), color).toBeGreaterThan(8);
     expect(countOf(paintSample(TILES.b as TileRecipe), COLORS.face)).toBeGreaterThan(40);
   });

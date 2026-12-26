@@ -5,7 +5,7 @@ import { lookOf } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { landPainter, waterPainter } from './tile-paint.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
-import { TILE_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
+import { CELL_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
 import { RISES } from './tile-rises.js';
 import { hexScene, wholeBox, type HexScene } from './hex-scene.js';
 import { drawSprite, type Sprite } from './tile-sprite.js';
@@ -71,7 +71,7 @@ describe('mounds', () => {
 
   it('grow as the first shape of a prop that rises, and as mountains without one', () => {
     const [mound, peak, dome] = [MOUND.shapes[0], BLUE_PEAK.shapes[0], { kind: 'dome', w: 24, h: 7, color: '#40b040' }];
-    const ruleOf = (...shapes: object[]) => lookOf(readable({ ground: GREEN, props: [{ ...MOUND, shapes }] }), TILE_SIDE).growing[0].rule;
+    const ruleOf = (...shapes: object[]) => lookOf(readable({ ground: GREEN, props: [{ ...MOUND, shapes }] }), CELL_SIDE).growing[0].rule;
     expect([ruleOf(mound, peak), ruleOf(dome, mound), ruleOf(peak, mound), ruleOf(dome)]).toEqual([RISES.mound, RISES.mound, RISES.peak, RISES.peak]);
   });
 
@@ -90,7 +90,7 @@ describe('mounds', () => {
     const middle = ({ width, height, data }: Pixels) => Array.from({ length: height }, (_, y) => data[(y * width + (width >> 1)) * 4 + 3]).filter(alpha => alpha > 0);
 
     it('fade into the ground at their foot, without a line and without a shadow', () => {
-      const { pixels } = drawSprite(picture, rgbOf(GREEN.base), TILE_SIDE);
+      const { pixels } = drawSprite(picture, rgbOf(GREEN.base), CELL_SIDE);
       const alphas = middle(pixels);
       expect(alphas).toHaveLength(10);
       expect(alphas.slice(1, 5)).toEqual([255, 255, 255, 255]);
@@ -104,7 +104,7 @@ describe('mounds', () => {
     });
 
     it.each([['written so', 2, 'normal'], ['written as 3 and drawn small', 3, 'small']] as const)('cast no shadow when they are 2 pixels high, %s', (_case, h, size) => {
-      const { props } = lookOf(readable({ ground: GREEN, size, props: [{ width: 24, height: 12, shapes: [{ kind: 'mound', y: 12 - h, w: 24, h, color: '#40b040' }] }] }), TILE_SIDE);
+      const { props } = lookOf(readable({ ground: GREEN, size, props: [{ width: 24, height: 12, shapes: [{ kind: 'mound', y: 12 - h, w: 24, h, color: '#40b040' }] }] }), CELL_SIDE);
       const alphas = middle(props[0].sprite.pixels);
       expect(alphas).toHaveLength(2);
       expect(alphas[1]).toBeLessThan(255);
@@ -112,7 +112,7 @@ describe('mounds', () => {
 
     it('leave what they are drawn over whole, and its shadow', () => {
       const box = { kind: 'rect', x: 4, y: 2, w: 16, h: 8, color: '#c02020', glow: false } as const;
-      const [over, alone] = [[box, picture.shapes[0]], [box]].map(shapes => drawSprite({ ...picture, shapes }, rgbOf(GREEN.base), TILE_SIDE));
+      const [over, alone] = [[box, picture.shapes[0]], [box]].map(shapes => drawSprite({ ...picture, shapes }, rgbOf(GREEN.base), CELL_SIDE));
       const holes: string[] = [];
       eachPixel(over.pixels, (at, x, y) => {
         const [i, j] = [x - over.rim - box.x, y - over.rim - box.y];
@@ -124,9 +124,9 @@ describe('mounds', () => {
     });
 
     it('are drawn so in towers and in gates', () => {
-      const { tower } = lookOf(readable({ ground: GREEN, strip: { width: 3, wall: { tower: picture } } }), TILE_SIDE).band!.wall!;
-      const { gate } = lookOf(readable({ ground: GREEN, gate: { across: picture } }), TILE_SIDE);
-      const { pixels } = drawSprite(picture, rgbOf(GREEN.base), TILE_SIDE);
+      const { tower } = lookOf(readable({ ground: GREEN, strip: { width: 3, wall: { tower: picture } } }), CELL_SIDE).band!.wall!;
+      const { gate } = lookOf(readable({ ground: GREEN, gate: { across: picture } }), CELL_SIDE);
+      const { pixels } = drawSprite(picture, rgbOf(GREEN.base), CELL_SIDE);
       for (const drawn of [tower!, gate!.across]) expect(firstDifference(drawn.sprite.pixels, pixels)).toBeNull();
     });
   });

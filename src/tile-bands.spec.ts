@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { SIDES, centreAt, pastSide } from './hex-layout.js';
+import { SIDES, centerAt, pastSide } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { Look } from './looks.js';
 import { Land } from './tile-land.js';
 import { lookOf } from './tile-look.js';
 import { landPainter, piecesOf } from './tile-paint.js';
-import { TILE_SIDE } from './tile-recipe.js';
+import { CELL_SIDE } from './tile-recipe.js';
 import { hexScene, pictureSize, recipeOf, wholeBox } from './hex-scene.js';
 import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
 import { letterMap, seenAs, seenBut, type At, type Seen } from './testing/letter-map.js';
@@ -36,13 +36,13 @@ function shown(land: Land, tiles = TILES): string[] {
 }
 
 /** The pixel at a point in cells. */
-const pixelOf = ({ x, y }: { readonly x: number; readonly y: number }) => [Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)] as const;
+const pixelOf = ({ x, y }: { readonly x: number; readonly y: number }) => [Math.floor(x * CELL_SIDE), Math.floor(y * CELL_SIDE)] as const;
 /** The columns of the picture, each a string. */
 const turnedOver = (lines: readonly string[]) => [...lines[0]].map((_, x) => lines.map(line => line[x]).join(''));
 
 /** What the picture shows `far` cells off the middle of a cell, all around it. */
 function ringAround(lines: readonly string[], cell: At, far: number): string {
-  const { x, y } = centreAt(...cell);
+  const { x, y } = centerAt(...cell);
   return Array.from({ length: 24 }, (_, i) => pixelOf({ x: x + far * Math.cos(i * Math.PI / 12), y: y + far * Math.sin(i * Math.PI / 12) })).map(([px, py]) => lines[py][px]).join('');
 }
 
@@ -95,7 +95,7 @@ describe('a terrain with straight edges', () => {
     const middles: At[] = [[2, 1], [3, 1], [4, 1], [1, 2], [5, 2], [1, 3], [5, 3], [2, 4], [3, 4], [4, 4]];
     expect(middles.filter(cell => /[^r]/.test(ringAround(lines, cell, 0.1)))).toEqual([]);
     // Across the side between two cells it turns at, the strip keeps to the inside of the corner.
-    const [a, b] = [centreAt(4, 1), centreAt(5, 2)];
+    const [a, b] = [centerAt(4, 1), centerAt(5, 2)];
     const across = Array.from({ length: 41 }, (_, i) => (i - 20) / 20).filter(off => isRoad(...pixelOf({ x: (a.x + b.x) / 2 + off * (b.y - a.y), y: (a.y + b.y) / 2 - off * (b.x - a.x) })));
     expect(-across[0] - across[across.length - 1]).toBeGreaterThan(0.1);
   });
@@ -112,11 +112,11 @@ describe('a terrain with straight edges', () => {
 
   it('ends round inside its last cell, but goes on whole up to the dark', () => {
     const rows = ['ggggg', 'rrrgg', 'ggggg'];
-    const middle = pixelOf(centreAt(2, 1))[1];
+    const middle = pixelOf(centerAt(2, 1))[1];
     const lengths = (sight: Seen | null) => [middle - 9, middle].map(y => shown(landOf(rows, sight))[y].lastIndexOf('r'));
     const [side, tip] = lengths(null);
     expect(tip - side).toBeGreaterThan(2);
-    const border = Math.floor((centreAt(2, 1).x + 0.5) * TILE_SIDE);
+    const border = Math.floor((centerAt(2, 1).x + 0.5) * CELL_SIDE);
     expect(tip).toBeLessThan(border);
     expect(Math.min(...lengths(seenBut(rows, [3, 1])))).toBe(border - 1);
   });
@@ -124,11 +124,11 @@ describe('a terrain with straight edges', () => {
   it('goes straight on into the dark, several cells wide too', () => {
     const down = Array.from({ length: 5 }, () => 'ggrgg');
     const lines = shown(landOf(down, seenBut(down, [1, 4], [2, 4], [3, 4])));
-    const last = pixelOf(centreAt(2, 3))[1];
+    const last = pixelOf(centerAt(2, 3))[1];
     expect(new Set(lines.slice(last - 30, last + 8)).size).toBe(1);
 
     const wide = ['ggggg', 'rrrrr', 'rrrrr', 'ggggg'];
-    const [top, bottom] = [1, 2].map(row => pixelOf(centreAt(3, row))[1]);
+    const [top, bottom] = [1, 2].map(row => pixelOf(centerAt(3, row))[1]);
     expect(shown(landOf(wide, seenBut(wide, [4, 1], [4, 2]))).slice(top - 9, bottom + 9).filter(line => !/^r+\.+g*$/.test(line))).toEqual([]);
   });
 
@@ -139,7 +139,7 @@ describe('a terrain with straight edges', () => {
 
   it('has an even bank against another one along it, wherever the land around them is', () => {
     const land = landOf(['rrrrr', 'rrrrr', 'wwwww', 'ggggg']);
-    const [from, to] = [1, 2].map(row => pixelOf(centreAt(2, row))[1]);
+    const [from, to] = [1, 2].map(row => pixelOf(centerAt(2, row))[1]);
     const bankAt = (x: number) => Array.from({ length: to - from }, (_, i) => {
       const cell = land.cellAt(x, from + i);
       const { lip, inside } = land.borderAt(cell, x, from + i);
@@ -169,7 +169,7 @@ describe('a terrain with straight edges', () => {
 
   it('has no bank against other water', () => {
     const land = landOf(['sssss', 'wwwww', 'sssss'], null, { ...TILES, s: { kind: 'sea' } });
-    const [x] = pixelOf(centreAt(2, 1));
+    const [x] = pixelOf(centerAt(2, 1));
     const lips = Array.from({ length: pictureSize(land.scene).height }, (_, y) => land.borderAt(land.cellAt(x, y), x, y).lip);
     expect(Math.min(...lips)).toBe(Infinity);
   });
@@ -187,7 +187,7 @@ describe('a terrain with straight edges', () => {
   it('has its bank only along its border', () => {
     const lipsOf = (rows: readonly string[]) => {
       const land = landOf(rows);
-      const [x, y] = pixelOf(centreAt(2, 1));
+      const [x, y] = pixelOf(centerAt(2, 1));
       return [y - 9, y, y + 5].map(py => land.borderAt(land.cellAt(x, py), x, py).lip);
     };
     const [top, middle] = lipsOf(['ggggg', 'wwwww', 'ggggg']);
@@ -210,12 +210,12 @@ describe('a strip', () => {
       return lines[py][px];
     }).join('');
     for (const along of [2, 3, 4]) {
-      const { x, y } = centreAt(along, along);
-      expect([centreAt(along, 0), centreAt(along, 6)].map(cell => across(x, cell.y, 0, 1))).toEqual(['grg', 'grg']);
+      const { x, y } = centerAt(along, along);
+      expect([centerAt(along, 0), centerAt(along, 6)].map(cell => across(x, cell.y, 0, 1))).toEqual(['grg', 'grg']);
       // The rows stand a half cell to and fro, and the road goes down between.
-      expect([0, 6].map(col => across((centreAt(col, 2).x + centreAt(col, 3).x) / 2, y, 1, 0))).toEqual(['grg', 'grg']);
+      expect([0, 6].map(col => across((centerAt(col, 2).x + centerAt(col, 3).x) / 2, y, 1, 0))).toEqual(['grg', 'grg']);
     }
-    const inner = [lines[0], lines[lines.length - 1]].map(line => line.slice(2 * TILE_SIDE, 5 * TILE_SIDE));
+    const inner = [lines[0], lines[lines.length - 1]].map(line => line.slice(2 * CELL_SIDE, 5 * CELL_SIDE));
     expect(new Set(inner.join(''))).toEqual(new Set('g'));
   });
 
@@ -229,13 +229,13 @@ describe('a strip', () => {
     const rows = ['rrrrrr', 'gggggg', 'gggggg'];
     const seen = drawn(rows, seenBut(rows, [4, 0], [5, 0], [4, 1], [5, 1], [4, 2], [5, 2]));
     expect(seen[0]).toMatch(/^g+\.+$/);
-    const [, middle] = pixelOf(centreAt(3, 0));
+    const [, middle] = pixelOf(centerAt(3, 0));
     expect(seen[middle]).toMatch(/^r+\.+$/);
   });
 
   it('ends at another one beside it that is no further round than the way over the edge of the map', () => {
     const lines = drawn(['gtttgg', 'rggggg', 'rggggg', 'gggggg']);
-    expect(lines[0].slice(0, 2 * TILE_SIDE)).toMatch(/^g+$/);
+    expect(lines[0].slice(0, 2 * CELL_SIDE)).toMatch(/^g+$/);
     expect(withoutEdge(stripsOf(['gtttgg', 'rggggg', 'rggggg', 'gggggg']))).toEqual([]);
   });
 
@@ -254,7 +254,7 @@ describe('a strip', () => {
 
   it('goes on over the edge of the map where it ends there', () => {
     const across = drawn(['ggggg', 'rrrrr', 'ggggg']);
-    const [, middle] = pixelOf(centreAt(2, 1));
+    const [, middle] = pixelOf(centerAt(2, 1));
     expect([across[middle][0], across[middle].at(-1)]).toEqual(['r', 'r']);
     const down = drawn(['ggrgg', 'ggrgg', 'ggrgg', 'ggrgg']);
     expect([down[0], down[down.length - 1]].map(line => /^g+r{10,20}g+$/.test(line))).toEqual([true, true]);
@@ -268,7 +268,7 @@ describe('a strip', () => {
   it.each([2, 4])('goes on over the edge of the map in a block beside the dark, without a gap: from row %i', from => {
     const rows = Array.from({ length: 6 }, () => 'rrggg');
     const cells = rows.flatMap((row, r) => (r < from ? [] : [...row].map((_, c): At => [c, r])));
-    const lines = drawn(rows, seenBut(rows, ...cells)).map(line => line.slice(0, TILE_SIDE));
+    const lines = drawn(rows, seenBut(rows, ...cells)).map(line => line.slice(0, CELL_SIDE));
     expect(new Set(lines.join(''))).toEqual(new Set('r.'));
   });
   const count = (line: string, letter: string) => line.split(letter).length - 1;
@@ -285,7 +285,7 @@ describe('a strip', () => {
   it.each(['narrow', 'normal', 'wide'] as const)('runs straight down the map where its edges are straight, as much as across it: %s', width => {
     const tiles = { g: STRIPS['g'], r: { ...recipeOf({ kind: 'road', edge: 'straight' }), width } };
     const rows = ['ggggg', ...Array<string>(6).fill('ggrgg'), 'ggggg'];
-    const lines = shown(landOf(rows, null, tiles), tiles).slice(2 * TILE_SIDE, -2 * TILE_SIDE);
+    const lines = shown(landOf(rows, null, tiles), tiles).slice(2 * CELL_SIDE, -2 * CELL_SIDE);
     expect(new Set(lines).size).toBe(1);
     expect(lines[0]).toMatch(/^g+r+g+$/);
   });
@@ -300,7 +300,7 @@ describe('a strip', () => {
 
   it('keeps its width up to where it parts', () => {
     const lines = drawn(['ggggggg', 'gggrggg', 'gggrggg', 'rrrrrrr', 'ggggggg']);
-    const [x, y] = pixelOf(centreAt(3, 3));
+    const [x, y] = pixelOf(centerAt(3, 3));
     const under = (off: number) => count(lines.map(line => line[x + off]).slice(y - 6, y + 9).join(''), 'r');
     expect([-60, -40, 40, 60].map(under)).toEqual([13, 13, 13, 13]);
     // Below the parting nothing of it is left past half its width.
@@ -310,7 +310,7 @@ describe('a strip', () => {
   it('leaves the land between two of them side by side, and none between one that ends at another', () => {
     const beside = turnedOver(drawn(['ggggg', 'rrrrr', 'ttttt', 'ggggg']));
     expect(beside.filter(line => !/^g+r+g+t+g+$/.test(line))).toEqual([]);
-    const [, y] = pixelOf(centreAt(0, 2));
+    const [, y] = pixelOf(centerAt(0, 2));
     expect(drawn(['gggrg', 'gggrg', 'tttrg', 'gggrg', 'gggrg'])[y]).toMatch(/^t+r+g+$/);
     expect(drawn(['ggggggg', 'ggggggg', 'tttrrrr', 'ggggggg', 'ggggggg'])[y]).toMatch(/^t+r+$/);
   });
@@ -324,14 +324,14 @@ describe('a strip', () => {
     const outlined = Array.from({ length: width }, (_, x) => columns[x].indexOf('gw', height / 3) + 1).filter((y, x) => Math.min(borderAt(x, y).lip, borderAt(x, y - 1).inside) < 0.1);
     expect(outlined).toHaveLength(width);
     // Past the track nothing was seen.
-    const besideDark = turnedOver(drawn(['ggggg', 'rrrrr', 'ttttt', 'ggggg'], new Set(Array(15).keys()))).slice(TILE_SIDE / 2, -TILE_SIDE / 2);
+    const besideDark = turnedOver(drawn(['ggggg', 'rrrrr', 'ttttt', 'ggggg'], new Set(Array(15).keys()))).slice(CELL_SIDE / 2, -CELL_SIDE / 2);
     expect(besideDark.filter(line => !/^g+r+g+t+g*\.+$/.test(line))).toEqual([]);
   });
 
   it.each([[1, 2, 'gap'], [2, 1, 'gap'], [2, 2, 'none'], [2, 3, 'none'], [3, 3, 'none']] as const)('has the same land from both of two side by side, %i cells wide and %i: %s', (road, track, between) => {
     const land = stripsOf(['ggggg', 'ggggg', ...Array(road).fill('rrrrr'), ...Array(track).fill('ttttt'), 'wwwww', 'wwwww']);
     // At the sides of the map, where no land is near, the gap runs out.
-    const columns = turnedOver(shown(land, STRIPS)).slice(TILE_SIDE / 2, -TILE_SIDE / 2);
+    const columns = turnedOver(shown(land, STRIPS)).slice(CELL_SIDE / 2, -CELL_SIDE / 2);
     expect(columns.filter(line => !(between === 'gap' ? /^g+r+[gw]+t+w+$/ : /^g+r+t+w+$/).test(line))).toEqual([]);
     expect(withoutEdge(land)).toEqual([]);
   });
@@ -350,7 +350,7 @@ describe('a strip', () => {
   it('shows nothing past the one it ends at', () => {
     for (const col of [3, 4, 5]) {
       const lines = drawn(['ggggggggg', ...Array.from({ length: 3 }, () => `${'g'.repeat(col)}t${'g'.repeat(8 - col)}`), 'rrrrrrrrr', 'ggggggggg', 'ggggggggg']);
-      const [, y] = pixelOf(centreAt(0, 4));
+      const [, y] = pixelOf(centerAt(0, 4));
       expect(lines.slice(y).filter(line => line.includes('t'))).toEqual([]);
     }
   });
@@ -359,9 +359,9 @@ describe('a strip', () => {
     /** On each side of a cell of a road, whether any of the water nearest to it is under a bridge; left out where there is none. */
     const waterBeside = (rows: readonly string[], col: number, row: number) => {
       const land = stripsOf(rows);
-      const [middle, y] = pixelOf(centreAt(col, row));
+      const [middle, y] = pixelOf(centerAt(col, row));
       return [-1, 1].flatMap(way => {
-        const nearest = Array.from({ length: TILE_SIDE / 2 }, (_, i) => middle - TILE_SIDE / 4 + i).flatMap(x => {
+        const nearest = Array.from({ length: CELL_SIDE / 2 }, (_, i) => middle - CELL_SIDE / 4 + i).flatMap(x => {
           const at = Array.from({ length: 24 }, (_, i) => y + way * i).find(py => STRIPS[Object.keys(STRIPS)[land.borderAt(land.cellAt(x, py), x, py).terrain]] === STRIPS['w']);
           return at === undefined ? [] : [land.borderAt(land.cellAt(x, at), x, at).isUnderBridge];
         });
@@ -376,7 +376,7 @@ describe('a strip', () => {
     const land = landOf(['ggwgg', 'ggwgg', 'rrwrr', 'ggwgg', 'ggwgg'], null, { ...STRIPS, w: BARE['w'] });
     const { width, height } = pictureSize(land.scene);
     const isUnderBridge = (at: number) => land.borderAt(land.cellAt(at % width, Math.floor(at / width)), at % width, Math.floor(at / width)).isUnderBridge;
-    const { x, y } = centreAt(2, 2);
+    const { x, y } = centerAt(2, 2);
     expect(shown(land, STRIPS)[pixelOf({ x, y })[1]]).toMatch(/^r+w+r+$/);
     expect(Array.from({ length: width * height }, (_, at) => at).filter(at => land.around(land.cellAt(at % width, Math.floor(at / width))).kinds.length > 1 && isUnderBridge(at))).toEqual([]);
   });
@@ -385,7 +385,7 @@ describe('a strip', () => {
     const lined = { ...STRIPS, r: { ...bare('#888888', 4), ...STRAIGHT, strip: { ...STRIP, line: '#ffffff' } } };
     const lineOf = (rows: readonly string[], row: number) => {
       const land = landOf(rows, null, lined);
-      const [, y] = pixelOf(centreAt(0, row));
+      const [, y] = pixelOf(centerAt(0, row));
       const { width } = pictureSize(land.scene);
       return [-3, -1, 0, 3].map(off => Array.from({ length: width }, (_, x) => (land.borderAt(land.cellAt(x, y + off), x, y + off).onLine ? '-' : ' ')).join(''));
     };
@@ -394,7 +394,7 @@ describe('a strip', () => {
     expect(upper).toBe(lower);
     expect(upper.trim()).toMatch(/^(-{5,7} {5,7})+-{5,7}$/);
     const [, parting] = lineOf(['ggggggg', 'gggrggg', 'gggrggg', 'rrrrrrr', 'ggggggg'], 3);
-    const [x] = pixelOf(centreAt(3, 3));
+    const [x] = pixelOf(centerAt(3, 3));
     expect(parting.slice(x - 10, x + 10)).not.toContain('-');
     expect(stripsOf(['ggggg', 'rrrrr', 'ggggg']).scene.looks.every(look => !look.band?.line)).toBe(true);
   });
@@ -423,7 +423,7 @@ describe('a strip', () => {
 
   it.each([24, 12])('draws the middle one of them as one line where it is slanted, as wide in every row, with %i pixels a cell', side => {
     const rows = ['ggggrgg', 'gggrggg', 'gggrggg', 'ggrgggg', 'ggrgggg', 'grggggg', 'grggggg'];
-    const [top, foot] = [centreAt(4, 0), centreAt(1, 6)];
+    const [top, foot] = [centerAt(4, 0), centerAt(1, 6)];
     const middles = linesOn(rows, side).map((parts, y) => {
       const x = top.x + (foot.x - top.x) * ((y + 0.5) / side - top.y) / (foot.y - top.y);
       return parts.filter(([first, last]) => first / side <= x + 1 / 24 && (last + 1) / side >= x - 1 / 24);
@@ -440,7 +440,7 @@ describe('a strip', () => {
 
   it.each([2, 3, 4, 6])('shows none of its outline within three of its cells that meet, %i tenths of a cell wide', width => {
     const land = landOf(['ggggg', 'grrgg', 'ggrgg', 'ggggg'], null, { ...STRIPS, r: { ...bare('#888888', 4), ...STRAIGHT, strip: { width } } });
-    const cells = [centreAt(1, 1), centreAt(2, 1), centreAt(2, 2)];
+    const cells = [centerAt(1, 1), centerAt(2, 1), centerAt(2, 2)];
     const [x, y] = pixelOf({ x: cells.reduce((sum, cell) => sum + cell.x / 3, 0), y: cells.reduce((sum, cell) => sum + cell.y / 3, 0) });
     expect(land.borderAt(land.cellAt(x, y), x, y).inside).toBeGreaterThan(width / 20 - 0.03);
   });
@@ -491,7 +491,7 @@ describe('a cell that changes a band further along', () => {
 });
 
 describe.each([['straight edges', TILES, BARE, ['r', 'w', 'r']], ['strips', STRIPS, STRIPS, ['w', 'r', 't']]] as const)('any map with %s', (_name, tiles, bareTiles, ways) => {
-  const isBand = (letter: string) => lookOf(recipeOf(tiles[letter]), TILE_SIDE).band !== null;
+  const isBand = (letter: string) => lookOf(recipeOf(tiles[letter]), CELL_SIDE).band !== null;
   const ids = Object.keys(tiles);
   const seeds = Array.from({ length: 24 }, (_, i) => i + 1);
 
@@ -503,9 +503,9 @@ describe.each([['straight edges', TILES, BARE, ['r', 'w', 'r']], ['strips', STRI
     rows.forEach((row, r) => [...row].forEach((letter, c) => {
       const isSeen = (at: number) => land.scene.terrain[at] !== UNSEEN;
       if (!isSeen(r * SIZE + c)) return;
-      const centre = centreAt(c, r);
+      const centre = centerAt(c, r);
       const [x, y] = pixelOf(centre);
-      const off = lookOf(recipeOf(tiles[letter]), TILE_SIDE).band?.wanders === false ? TILE_SIDE / 4 : 0;
+      const off = lookOf(recipeOf(tiles[letter]), CELL_SIDE).band?.wanders === false ? CELL_SIDE / 4 : 0;
       if (!lines.slice(y - off, y + off + 1).some(line => line.slice(x - off, x + off + 1).includes(letter))) wrong.push(`middle of ${c},${r}`);
       if (!isBand(letter)) return;
       SIDES.forEach(([dx, dy], side) => {

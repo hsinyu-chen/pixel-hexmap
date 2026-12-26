@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { centreAt } from './hex-layout.js';
+import { centerAt } from './hex-layout.js';
 import type { TerrainLook } from './looks.js';
 import { Land } from './tile-land.js';
 import { recipeIn } from './tile-library.js';
 import { landPainter, paintMap, piecesOf } from './tile-paint.js';
 import { paramsOf } from './tile-params.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
-import { TILE_PARAMS, TILE_SIDE, readTileRecipe, type WrittenRecipe } from './tile-recipe.js';
+import { TILE_PARAMS, CELL_SIDE, readTileRecipe, type WrittenRecipe } from './tile-recipe.js';
 import { hexScene, recipeOf, wholeBox } from './hex-scene.js';
 import { STYLE_IDS } from './styles.js';
 import { letterMap } from './testing/letter-map.js';
@@ -40,8 +40,8 @@ describe('a fence', () => {
   it('leaves the land beside it to be seen up to its line, and has no ground of its own', () => {
     const land = landOf('ggggggg', 'gfffffg', 'ppppppp', 'ppppppp');
     expect(pixelsOf(wholePicture(land), COLORS.own)).toEqual([]);
-    const { x, y } = centreAt(3, 1);
-    const at = (down: number) => land.terrainAt(Math.floor(x * TILE_SIDE), Math.floor((y + down) * TILE_SIDE));
+    const { x, y } = centerAt(3, 1);
+    const at = (down: number) => land.terrainAt(Math.floor(x * CELL_SIDE), Math.floor((y + down) * CELL_SIDE));
     expect([at(-0.2), at(0.2)]).toEqual([0, 1]);
   });
 
@@ -66,10 +66,10 @@ describe('a fence', () => {
     const land = landOf('gggggggg', 'ggffffgg', 'ggfffffg', 'ggffffgg', 'gggggggg');
     const picture = wholePicture(land);
     expect(pixelsOf(picture, COLORS.own)).toEqual([]);
-    const { x, y } = centreAt(4, 2);
+    const { x, y } = centerAt(4, 2);
     const around = [...pixelsOf(picture, COLORS.post), ...pixelsOf(picture, COLORS.rail)];
-    expect(around.filter(([px, py]) => Math.hypot(px / TILE_SIDE - x, py / TILE_SIDE - y) < 0.6)).toEqual([]);
-    expect(land.terrainAt(Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE))).toBe(0);
+    expect(around.filter(([px, py]) => Math.hypot(px / CELL_SIDE - x, py / CELL_SIDE - y) < 0.6)).toEqual([]);
+    expect(land.terrainAt(Math.floor(x * CELL_SIDE), Math.floor(y * CELL_SIDE))).toBe(0);
   });
 
   it('has its own ground where there is no other land', () => {
@@ -79,13 +79,13 @@ describe('a fence', () => {
   it.each<[string, TerrainLook]>([['water', 'lake'], ['land with straight edges', { kind: 'farmland', edge: 'straight' }], ['a road beside it', 'road']])('lies on what is around it far from any other land too: %s', (_, around) => {
     const land = landWith({ g: around }, 'ggggggg', 'ggfffgg', 'gffffgg', 'ggfffgg', 'ggggggg');
     const own = land.scene.terrain[2 * 7 + 3];
-    const shown = Array.from({ length: 7 * 5 }, (_cell, at) => centreAt(at % 7, Math.floor(at / 7))).map(({ x, y }) => land.terrainAt(Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)));
+    const shown = Array.from({ length: 7 * 5 }, (_cell, at) => centerAt(at % 7, Math.floor(at / 7))).map(({ x, y }) => land.terrainAt(Math.floor(x * CELL_SIDE), Math.floor(y * CELL_SIDE)));
     expect(shown.includes(own)).toBe(around === 'road');
   });
 
   it('leaves the road of a single cell in the middle of it within that', () => {
     const land = landOf('ggggggg', 'gfffffg', 'gfffffg', 'gffrffg', 'gfffffg', 'gfffffg', 'ggggggg');
-    expect(pixelsOf(wholePicture(land), COLORS.road).length).toBeLessThan(TILE_SIDE ** 2 * 0.75);
+    expect(pixelsOf(wholePicture(land), COLORS.road).length).toBeLessThan(CELL_SIDE ** 2 * 0.75);
   });
 
   it('is painted anew where only the look of the land under it is another', () => {
@@ -138,15 +138,15 @@ describe('a gate narrower than its cell', () => {
 
   it.each([['across the map', ['ggrgg', 'ggrgg', 'wwnww', 'ggrgg', 'ggrgg']], ['down it', ['ggwgg', 'gwggg', 'rrnrr', 'gwggg', 'ggwgg']]] as const)('has a wall %s leave the way through free', (_, rows) => {
     const land = landWith({ w: recipe({ height: 8, ground: { base: COLORS.own }, strip: { width: 3, wall: { rises: 5, face: COLORS.post } } }), n: gate(20) }, ...rows);
-    const { x, y } = centreAt(2, 2);
-    const isInside = ([px, py]: readonly [number, number]) => Math.abs(px / TILE_SIDE - x) < 0.12 && Math.abs(py / TILE_SIDE - y) < 0.12;
+    const { x, y } = centerAt(2, 2);
+    const isInside = ([px, py]: readonly [number, number]) => Math.abs(px / CELL_SIDE - x) < 0.12 && Math.abs(py / CELL_SIDE - y) < 0.12;
     expect(land.wallsOf(12).flatMap(({ pixels, left, top }) => Array.from({ length: pixels.width * pixels.height }, (_, at) => at)
       .filter(at => pixels.data[at * 4 + 3] > 0).map(at => [left + at % pixels.width, top + Math.floor(at / pixels.width)] as const)).filter(isInside)).toEqual([]);
   });
 
   it('has a wall that runs down the map go on up to it', () => {
-    const [x, y] = [centreAt(2, 2).x, centreAt(2, 2).y];
-    const near = pixelsOf(wholePicture(landOf('gggfg', 'ggfgg', 'rrnrr', 'ggfgg', 'gggfg')), COLORS.rail).filter(([px, py]) => Math.hypot(px / TILE_SIDE - x, py / TILE_SIDE - y) < 0.75);
+    const [x, y] = [centerAt(2, 2).x, centerAt(2, 2).y];
+    const near = pixelsOf(wholePicture(landOf('gggfg', 'ggfgg', 'rrnrr', 'ggfgg', 'gggfg')), COLORS.rail).filter(([px, py]) => Math.hypot(px / CELL_SIDE - x, py / CELL_SIDE - y) < 0.75);
     expect(near.length).toBeGreaterThan(0);
   });
 });

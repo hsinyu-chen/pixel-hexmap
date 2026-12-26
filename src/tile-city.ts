@@ -1,5 +1,5 @@
 import { TALLEST_BUILDING, type Building } from './building-forms.js';
-import { centreOf, mapSpan, type MapPoint } from './hex-layout.js';
+import { centerOf, mapSpan, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { cellsIn, meet, widened, type Box, type Reach } from './tile-box.js';
 import { Depth } from './tile-depth.js';
@@ -9,7 +9,7 @@ import type { CityLook, LookProp } from './tile-look.js';
 import type { LanePlan } from './tile-lanes.js';
 import { hash, noise } from './tile-noise.js';
 import type { Pixels } from './tile-pixels.js';
-import { TILE_SIDE } from './tile-recipe.js';
+import { CELL_SIDE } from './tile-recipe.js';
 import { lightReach, shrunk } from './tile-sprite.js';
 import { chosen, recalled } from './tile-values.js';
 import { PieceCanvas, cornerOf, type WallPiece } from './tile-wall.js';
@@ -88,7 +88,7 @@ export class City {
   private readonly height: number;
   private readonly depth: Depth;
   private readonly canvas = new PieceCanvas(0, WIDEST, TALLEST_BUILDING + 2);
-  /** By a piece of the map, {@link TILE_SIDE} pixels a side: what each of its pixels is to the houses. */
+  /** By a piece of the map, {@link CELL_SIDE} pixels a side: what each of its pixels is to the houses. */
   private readonly grounds: (Int16Array | undefined)[] = [];
   /** Those of an older map with the same terrains there, under what stood on them. */
   private readonly olderGrounds: (Int16Array | undefined)[] = [];
@@ -106,14 +106,14 @@ export class City {
   private constructor(private readonly land: Land, looks: readonly CityLook[]) {
     const { scene } = land;
     const span = mapSpan(scene);
-    [this.width, this.height] = [span.width * TILE_SIDE, span.height * TILE_SIDE];
+    [this.width, this.height] = [span.width * CELL_SIDE, span.height * CELL_SIDE];
     // A city goes on in the dark, off the map and past a strip.
     this.depth = new Depth(scene, scene.ground, at => at === undefined || at === UNSEEN || scene.looks[at].band?.isStrip === true);
     const props = looks.flatMap(city => city.props);
-    const widest = Math.max(...looks.map(city => city.widest), ...props.map(prop => prop.width * TILE_SIDE));
+    const widest = Math.max(...looks.map(city => city.widest), ...props.map(prop => prop.width * CELL_SIDE));
     this.glow = looks.some(({ shines, signs, shops }) => shines.length + signs.length + shops.length > 0) ? LIGHT_REACH : lightReach(props);
-    this.reach = { side: (widest / 2 + 2) / TILE_SIDE + this.glow, up: (TALLEST_BUILDING + 2) / TILE_SIDE + this.glow, down: 3 / TILE_SIDE + this.glow };
-    this.influence = Math.ceil(Math.max(TALLEST_BUILDING, ...looks.map(({ fringe }) => RAGGED.least + fringe)) / TILE_SIDE + GROUND_REACH);
+    this.reach = { side: (widest / 2 + 2) / CELL_SIDE + this.glow, up: (TALLEST_BUILDING + 2) / CELL_SIDE + this.glow, down: 3 / CELL_SIDE + this.glow };
+    this.influence = Math.ceil(Math.max(TALLEST_BUILDING, ...looks.map(({ fringe }) => RAGGED.least + fringe)) / CELL_SIDE + GROUND_REACH);
   }
 
   /** Takes over what `before` has found where it would find the same: it is the one of a map that shows other terrains only in the box `ground`, and other things, but for houses, only in `changed` around that. */
@@ -127,7 +127,7 @@ export class City {
       for (const at of cellsIn({ cols: cols + 1, rows: this.land.scene.rows + 1 }, { west: box.left, north: box.top, east: box.right, south: box.bottom })) isOpen[at] = 1;
     };
     // What a pixel shows is found by whole ones.
-    const [inGround, inChanged] = [ground, changed].map(box => widened(box, evenly(1 / TILE_SIDE)));
+    const [inGround, inChanged] = [ground, changed].map(box => widened(box, evenly(1 / CELL_SIDE)));
     before.grounds.forEach((found, at) => {
       const square = squareOf(at % (cols + 1), Math.floor(at / (cols + 1)));
       if (!meet(square, inChanged)) this.grounds[at] = found;
@@ -159,7 +159,7 @@ export class City {
   /** The part of the map a house can be drawn in, in cells. */
   boxOf({ plot: { x, width }, foot }: House): Box {
     const { glow, reach: { up, down } } = this;
-    return { left: (x - 1) / TILE_SIDE - glow, top: foot - up, right: (x + width + 2) / TILE_SIDE + glow, bottom: foot + down };
+    return { left: (x - 1) / CELL_SIDE - glow, top: foot - up, right: (x + width + 2) / CELL_SIDE + glow, bottom: foot + down };
   }
 
   private drawn({ of, plot, prop, foot }: House): WallPiece {
@@ -169,7 +169,7 @@ export class City {
     this.canvas.start(-TALLEST_BUILDING);
     look.rule.draw(plot, look, (i, up, color, share, light) => this.canvas.put(i, -up, color, share, light));
     const { pixels, lit, left, top } = this.canvas.cut()!;
-    const scale = side / TILE_SIDE;
+    const scale = side / CELL_SIDE;
     const [x, y] = [plot.x + left, plot.foot + top].map(at => Math.round(at * scale));
     const fitted = (picture: Pixels) => (scale === 1 ? picture : shrunk(picture, scale));
     let light: Pixels | null = null;
@@ -224,8 +224,8 @@ export class City {
       const beside = cellsIn(scene, { west: col - 1, north: row - 1, east: col + 1, south: row + 1 });
       if (beside.some(at => this.spreadOn(at).some(house => house.of === of && patch.has(this.cellOf(house))))) return [];
     }
-    const centre = centreOf(scene, cell);
-    const [x, foot] = [Math.round(centre.x * TILE_SIDE), Math.round(centre.y * TILE_SIDE + LEAST.deep / 2)];
+    const centre = centerOf(scene, cell);
+    const [x, foot] = [Math.round(centre.x * CELL_SIDE), Math.round(centre.y * CELL_SIDE + LEAST.deep / 2)];
     const prop = city.isEach ? propAt(city, x, foot) : null;
     const tries: [width: number, picture: LookProp | null][] = [[Math.round(city.width), null], [LEAST.width, null]];
     if (prop) tries.unshift([widthOf(prop), prop]);
@@ -249,7 +249,7 @@ export class City {
 
   /** The cell a house has the middle of its foot in. */
   private cellOf({ plot: { x, width, foot } }: House): number {
-    const scale = this.land.scene.side / TILE_SIDE;
+    const scale = this.land.scene.side / CELL_SIDE;
     return this.land.cellAt(Math.floor((x + (width >> 1) + 0.5) * scale), Math.floor((foot + 0.5) * scale));
   }
 
@@ -262,26 +262,26 @@ export class City {
     if (parts.length === 0) return;
     const west = Math.min(...parts.map(({ col }) => col));
     const north = Math.min(...parts.map(({ row }) => row));
-    const width = (Math.max(...parts.map(({ col }) => col)) - west + 1) * TILE_SIDE;
-    const height = (Math.max(...parts.map(({ row }) => row)) - north + 1) * TILE_SIDE;
+    const width = (Math.max(...parts.map(({ col }) => col)) - west + 1) * CELL_SIDE;
+    const height = (Math.max(...parts.map(({ row }) => row)) - north + 1) * CELL_SIDE;
     const free = new Uint8Array(width * height);
     let lowest = 0;
     for (const { col, row, index } of parts) {
       const { of: quarters, lane } = city.plan.pieceAt(col, row);
       const ground = this.groundIn(col, row);
-      const from = (row - north) * TILE_SIDE * width + (col - west) * TILE_SIDE;
+      const from = (row - north) * CELL_SIDE * width + (col - west) * CELL_SIDE;
       for (let i = 0; i < ground.length; i++) {
         if (quarters[i] !== index || lane[i]) continue;
-        const down = Math.floor(i / TILE_SIDE);
+        const down = Math.floor(i / CELL_SIDE);
         // A row that the edge of the map cuts off has its feet along that.
-        if (row * TILE_SIDE + down < this.height) lowest = Math.max(lowest, (row - north) * TILE_SIDE + down);
-        if (ground[i] === of) free[from + down * width + i % TILE_SIDE] = 1;
+        if (row * CELL_SIDE + down < this.height) lowest = Math.max(lowest, (row - north) * CELL_SIDE + down);
+        if (ground[i] === of) free[from + down * width + i % CELL_SIDE] = 1;
       }
     }
-    const plot = { left: west * TILE_SIDE, top: north * TILE_SIDE, width, height, free };
+    const plot = { left: west * CELL_SIDE, top: north * CELL_SIDE, width, height, free };
     this.settle(key, {
       houses: city.isJoined ? this.joined(of, city, plot, lowest) : this.packed(of, city, plot),
-      box: { left: west, top: north, right: west + width / TILE_SIDE, bottom: north + height / TILE_SIDE },
+      box: { left: west, top: north, right: west + width / CELL_SIDE, bottom: north + height / CELL_SIDE },
     });
   }
 
@@ -291,7 +291,7 @@ export class City {
     const { cols, rows } = this.land.scene;
     for (const house of quarter.houses) {
       const { x, width: wide, foot } = house.plot;
-      const cell = Math.min(rows - 1, Math.floor(foot / TILE_SIDE)) * cols + Math.min(cols - 1, Math.floor((x + (wide >> 1)) / TILE_SIDE));
+      const cell = Math.min(rows - 1, Math.floor(foot / CELL_SIDE)) * cols + Math.min(cols - 1, Math.floor((x + (wide >> 1)) / CELL_SIDE));
       (this.spread[cell] ??= []).push(house);
     }
   }
@@ -353,13 +353,13 @@ export class City {
   /** Whether a city is built on as far out as a pixel is: up to its border in some stretches, thinning out over a way in others. */
   private isFilled(of: number, { fringe }: CityLook, x: number, y: number): boolean {
     const ragged = RAGGED.least + noise(x / RAGGED.stretch, y / RAGGED.stretch, SALT.ragged) ** 2 * fringe;
-    const inside = this.insideAt(of, x, y, ragged / TILE_SIDE) * TILE_SIDE / ragged;
+    const inside = this.insideAt(of, x, y, ragged / CELL_SIDE) * CELL_SIDE / ragged;
     return inside >= 1 || hash(x, y, SALT.edge) < inside / 2;
   }
 
   /** How far a pixel is inside its city, in cells, at most `most`. */
   private insideAt(of: number, x: number, y: number, most: number): number {
-    return Math.min(most, this.depth.at(of, { x: (x + 0.5) / TILE_SIDE, y: (y + 0.5) / TILE_SIDE }, most) + SPILL);
+    return Math.min(most, this.depth.at(of, { x: (x + 0.5) / CELL_SIDE, y: (y + 0.5) / CELL_SIDE }, most) + SPILL);
   }
 
   /** The building of the city `of` on `spot`, or `picture` in place of it; null where there is no room for that. It hides none of `lanes`. */
@@ -367,10 +367,10 @@ export class City {
     const { x, foot, width } = spot;
     const { rule } = this.land.scene.looks[of].city!;
     const room = this.roomOver(spot, lanes);
-    if (room <= rule.lowest || (picture && (widthOf(picture) > width || picture.height * TILE_SIDE + 1 >= room))) return null;
-    const row = (foot + 1) / TILE_SIDE;
+    if (room <= rule.lowest || (picture && (widthOf(picture) > width || picture.height * CELL_SIDE + 1 >= room))) return null;
+    const row = (foot + 1) / CELL_SIDE;
     const inside = rule.rises ? this.insideAt(of, x + (width >> 1), foot, HIGH_FROM) / HIGH_FROM : 0;
-    const prop: Standing | null = picture && { prop: picture, x: (x + width / 2) / TILE_SIDE, foot: row };
+    const prop: Standing | null = picture && { prop: picture, x: (x + width / 2) / CELL_SIDE, foot: row };
     return { of, plot: { ...spot, room, inside }, prop, foot: row };
   }
 
@@ -388,7 +388,7 @@ export class City {
   /** What a pixel is to the houses: the index of a city, {@link OTHER}, or {@link KEPT} and below. */
   private groundAt(x: number, y: number): number {
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) return KEPT;
-    return this.groundIn(Math.floor(x / TILE_SIDE), Math.floor(y / TILE_SIDE))[(y % TILE_SIDE) * TILE_SIDE + x % TILE_SIDE];
+    return this.groundIn(Math.floor(x / CELL_SIDE), Math.floor(y / CELL_SIDE))[(y % CELL_SIDE) * CELL_SIDE + x % CELL_SIDE];
   }
 
   /** {@link groundAt} of the pixels of the square in a column and a row, on the map or at its eastern or southern edge. */
@@ -399,9 +399,9 @@ export class City {
 
   private groundOf(col: number, row: number): Int16Array {
     const { land, land: { scene: { side, looks } }, width, height } = this;
-    const scale = side / TILE_SIDE;
-    return Int16Array.from({ length: TILE_SIDE * TILE_SIDE }, (_, i) => {
-      const [x, y] = [col * TILE_SIDE + i % TILE_SIDE, row * TILE_SIDE + Math.floor(i / TILE_SIDE)];
+    const scale = side / CELL_SIDE;
+    return Int16Array.from({ length: CELL_SIDE * CELL_SIDE }, (_, i) => {
+      const [x, y] = [col * CELL_SIDE + i % CELL_SIDE, row * CELL_SIDE + Math.floor(i / CELL_SIDE)];
       const [px, py] = [Math.floor((x + 0.5) * scale), Math.floor((y + 0.5) * scale)];
       const of = x < width && y < height ? land.terrainAt(px, py) : UNSEEN;
       return of === UNSEEN || looks[of].band?.isStrip || land.isByFence(px, py) ? KEPT : looks[of].city ? of : OTHER;
@@ -412,12 +412,12 @@ export class City {
   private withStanding(col: number, row: number, found: Int16Array): Int16Array {
     const { land } = this;
     const { side, terrain, marked } = land.scene;
-    const [left, top] = [col * TILE_SIDE, row * TILE_SIDE];
-    const scale = side / TILE_SIDE;
+    const [left, top] = [col * CELL_SIDE, row * CELL_SIDE];
+    const scale = side / CELL_SIDE;
     const keep = (from: MapPoint, wide: number, high: number, isSolid: (i: number, j: number) => boolean) => {
-      for (let y = Math.max(top, from.y); y < Math.min(top + TILE_SIDE, from.y + high); y++) {
-        for (let x = Math.max(left, from.x); x < Math.min(left + TILE_SIDE, from.x + wide); x++) {
-          const at = (y - top) * TILE_SIDE + x - left;
+      for (let y = Math.max(top, from.y); y < Math.min(top + CELL_SIDE, from.y + high); y++) {
+        for (let x = Math.max(left, from.x); x < Math.min(left + CELL_SIDE, from.x + wide); x++) {
+          const at = (y - top) * CELL_SIDE + x - left;
           if (isSolid(x - from.x, y - from.y)) found[at] = covered(found[at]);
         }
       }
@@ -426,8 +426,8 @@ export class City {
     for (const cell of cellsIn(land.scene, { west: col - 3, north: row - 2, east: col + 2, south: row + 3 })) {
       if (terrain[cell] === UNSEEN) continue;
       if (marked.has(cell)) {
-        const { x, y } = centreOf(land.scene, cell);
-        keep({ x: Math.round(x * TILE_SIDE) - MARKER, y: Math.round(y * TILE_SIDE) - MARKER }, 2 * MARKER, 2 * MARKER, () => true);
+        const { x, y } = centerOf(land.scene, cell);
+        keep({ x: Math.round(x * CELL_SIDE) - MARKER, y: Math.round(y * CELL_SIDE) - MARKER }, 2 * MARKER, 2 * MARKER, () => true);
       }
       for (const standing of [...land.propsOf(cell), ...land.towersOf(cell)]) {
         const { pixels } = standing.prop.sprite;
@@ -452,5 +452,5 @@ function propAt({ props, propShare }: CityLook, x: number, foot: number): LookPr
 
 /** The columns a prop takes, with its outline. */
 function widthOf({ width }: LookProp): number {
-  return Math.ceil(width * TILE_SIDE) + 2;
+  return Math.ceil(width * CELL_SIDE) + 2;
 }

@@ -8,7 +8,7 @@ import { applyFilters, type FilterGuides } from './tile-filter.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { paramsOf, usefulParams } from './tile-params.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
-import { TILE_PARAMS, TILE_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
+import { TILE_PARAMS, CELL_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
 import { hexScene, recipeOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { MAP_SCALES, STYLE_IDS, TERRAIN_KINDS } from './styles.js';
 import { drawScaled } from './tile-sprite.js';
@@ -23,7 +23,7 @@ const BLOCK = readable({ ground: { base: '#806040' }, props: [{ amount: 7, shape
 /** Darker than any ground of the library. */
 const DARKEST = readable({ height: 1, ground: { base: '#1c1828', layers: [{ pattern: 'blotches', color: '#262038', size: 6, amount: 3 }, { pattern: 'dots', color: '#8d86b8', size: 5, amount: 1 }] } });
 
-function sceneOf(rows: readonly string[], looks: Readonly<Record<string, TerrainLook>>, side = TILE_SIDE, sight: Seen | null = null): HexScene {
+function sceneOf(rows: readonly string[], looks: Readonly<Record<string, TerrainLook>>, side = CELL_SIDE, sight: Seen | null = null): HexScene {
   const made = Object.values(looks).map((look, i) => lookOf(recipeOf(look, {}, i), side));
   return { ...hexScene(seenAs(letterMap(rows, looks), sight)), side, looks: made };
 }
@@ -122,14 +122,14 @@ describe('the density of a terrain', () => {
 });
 
 describe('the size of the props of a terrain', () => {
-  const propsOf = (recipe: TileRecipe) => lookOf(recipe, TILE_SIDE).props.map(({ width, height }) => [width * TILE_SIDE, height * TILE_SIDE].map(Math.round));
+  const propsOf = (recipe: TileRecipe) => lookOf(recipe, CELL_SIDE).props.map(({ width, height }) => [width * CELL_SIDE, height * CELL_SIDE].map(Math.round));
 
   it('draws pixels and shapes three quarters and one and a half times as large', () => {
     expect(propsOf({ ...recipeIn({}, 'town'), size: 'small' })).toEqual([[7, 7]]);
     expect(propsOf({ ...recipeIn({}, 'town'), size: 'large' })).toEqual([[14, 14]]);
     expect(propsOf({ ...BLOCK, size: 'large' })).toEqual([[36, 36]]);
     const red = (size: TileParams['size']) => {
-      const { pixels: { data } } = lookOf({ ...BLOCK, size }, TILE_SIDE).props[0].sprite;
+      const { pixels: { data } } = lookOf({ ...BLOCK, size }, CELL_SIDE).props[0].sprite;
       return data.filter((value, i) => i % 4 === 0 && value > 150).length;
     };
     expect(red('large')).toBe(36 * 36);
@@ -143,7 +143,7 @@ describe('the size of the props of a terrain', () => {
 
   it('keeps the shape of a prop of several shapes: a row shorter than the others, a line drawn backwards', () => {
     const shapes = [{ kind: 'pixels', x: 4, y: 8, rows: ['oooo', 'o', ''], palette: { o: '#ffffff' } }, { kind: 'line', x: 12, y: 12, w: -8, h: 0, color: '#ffffff' }];
-    const { sprite } = lookOf({ ...readable({ ground: { base: '#000000' }, props: [{ shapes }] }), size: 'large' }, TILE_SIDE).props[0];
+    const { sprite } = lookOf({ ...readable({ ground: { base: '#000000' }, props: [{ shapes }] }), size: 'large' }, CELL_SIDE).props[0];
     const row = (y: number) => Array.from({ length: 36 }, (_, x) => x).filter(x => sprite.pixels.data[((y + sprite.rim) * sprite.pixels.width + x + sprite.rim) * 4] === 255);
     expect([row(12), row(14), row(18)]).toEqual([[6, 7, 8, 9, 10, 11], [6], Array.from({ length: 13 }, (_, i) => 6 + i)]);
   });
@@ -159,7 +159,7 @@ describe('the size of the props of a terrain', () => {
 
   it('shows in the sample of the legend, a prop larger than the sample included', () => {
     const red = (size: TileParams['size']) => paintSample({ ...BLOCK, props: [{ ...BLOCK.props[0], amount: 2 }], size }).data.filter((value, i) => i % 4 === 0 && value > 150).length;
-    expect(red('large')).toBeGreaterThan(TILE_SIDE * TILE_SIDE * 0.9);
+    expect(red('large')).toBeGreaterThan(CELL_SIDE * CELL_SIDE * 0.9);
     expect(red('small')).toBe(18 * 18);
   });
 });
@@ -192,7 +192,7 @@ describe('the tone of a terrain', () => {
   });
 
   it('colours the line of a strip', () => {
-    const lineIn = (tone: TileParams['tone']) => lookOf({ ...recipeIn({}, 'road'), strip: { width: 6, line: '#c08040' }, markings: 'drawn', tone }, TILE_SIDE).band!.line;
+    const lineIn = (tone: TileParams['tone']) => lookOf({ ...recipeIn({}, 'road'), strip: { width: 6, line: '#c08040' }, markings: 'drawn', tone }, CELL_SIDE).band!.line;
     expect(lineIn('normal')).toEqual([0xc0, 0x80, 0x40]);
     expect(lineIn('cold')).toEqual([0x9b, 0x86, 0x7a]);
   });
@@ -200,7 +200,7 @@ describe('the tone of a terrain', () => {
   it('is all there is to change of a wall but for its material and what floats over it, and colours its front, its edges, its line and its tower', () => {
     expect(usefulParams(recipeIn({ style: 'colony' }, 'wall'))).toEqual(['tone', 'material', 'above']);
     const wall = { rises: 9, teeth: 3, face: '#c08040', edge: '#c08040', tower: { width: 3, height: 3, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['o'], palette: { o: '#c08040' } }] } } as const;
-    const { band } = lookOf({ ...recipeIn({ style: 'colony' }, 'wall'), strip: { width: 3, line: '#c08040', wall }, tone: 'cold' }, TILE_SIDE);
+    const { band } = lookOf({ ...recipeIn({ style: 'colony' }, 'wall'), strip: { width: 3, line: '#c08040', wall }, tone: 'cold' }, CELL_SIDE);
     expect([band?.line, band?.wall?.face, band?.wall?.edge, band?.wall?.line]).toEqual([null, [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a]]);
     const { pixels, rim } = band!.wall!.tower!.sprite;
     expect([...pixels.data.slice((rim * pixels.width + rim) * 4, (rim * pixels.width + rim) * 4 + 3)]).toEqual([0x9b, 0x86, 0x7a]);
@@ -213,12 +213,12 @@ describe('the tone of a terrain', () => {
     });
     const cold = readable({ ...recipe, ground: { base: '#9b867a', layers: [{ pattern: 'dots', color: '#9b867a' }] }, props: [{ shapes: [{ kind: 'pixels', rows: ['o'], palette: { o: '#9b867a' } }, { kind: 'rect', color: '#9b867a' }, { kind: 'peak', color: '#9b867a', top: '#9b867a' }, { kind: 'mound', color: '#9b867a' }] }] });
     expect(inTone(recipe, 'cold').data).toEqual(paintSample(cold).data);
-    expect(lookOf({ ...recipe, tone: 'cold' }, TILE_SIDE).line).toEqual(lookOf(cold, TILE_SIDE).line);
+    expect(lookOf({ ...recipe, tone: 'cold' }, CELL_SIDE).line).toEqual(lookOf(cold, CELL_SIDE).line);
   });
 
   it.each([...BUILT_IN_LOOKS, ['a darker look', DARKEST] as const])('keeps %s in the dark tone apart in sight, remembered, remembered from long ago, and never seen', (_name, recipe) => {
     const box = { left: 48, top: 48, right: 96, bottom: 96 };
-    const [seen, unseen] = [null, new Set<number>()].map(sight => painted(sceneOf(square(6), { a: { ...recipe, tone: 'dark' } }, TILE_SIDE, sight), box));
+    const [seen, unseen] = [null, new Set<number>()].map(sight => painted(sceneOf(square(6), { a: { ...recipe, tone: 'dark' } }, CELL_SIDE, sight), box));
     const [once, twice] = [1, 2].map(times => {
       const picture = { ...seen, data: seen.data.slice() };
       applyFilters(picture, NO_GUIDES, Array<MapFilter>(times).fill(FILTERS.remembered), () => null);
@@ -231,7 +231,7 @@ describe('the tone of a terrain', () => {
 });
 
 describe('the width of a strip', () => {
-  const widthOf = (recipe: TileRecipe, width?: TileParams['width']) => Math.round(lookOf({ ...recipe, ...(width && { width }) }, TILE_SIDE).band!.half * 20);
+  const widthOf = (recipe: TileRecipe, width?: TileParams['width']) => Math.round(lookOf({ ...recipe, ...(width && { width }) }, CELL_SIDE).band!.half * 20);
   const road = (width: number): TileRecipe => ({ ...recipeIn({}, 'road'), strip: { width } });
 
   it.each([[2, [2, 2, 3, 5]], [3, [2, 3, 5, 7]], [4, [3, 4, 6, 9]], [6, [4, 6, 9, 9]], [9, [6, 9, 9, 9]]] as const)('is two thirds, all, one and a half or seven thirds of the %i its recipe has, in the range of a strip', (width, widths) => {
@@ -241,7 +241,7 @@ describe('the width of a strip', () => {
 
   it('leaves a wall and what is no strip as they are', () => {
     expect(TILE_PARAMS.width.map(word => widthOf(recipeIn({}, 'wall'), word))).toEqual([3, 3, 3, 3]);
-    expect(lookOf({ ...recipeIn({}, 'sea'), width: 'wide' }, TILE_SIDE).band).toBeNull();
+    expect(lookOf({ ...recipeIn({}, 'sea'), width: 'wide' }, CELL_SIDE).band).toBeNull();
   });
 
   it.each(STYLE_IDS)('is the same for the road and the track of every style, and more for the street of a village that has its own: %s', style => {
@@ -262,7 +262,7 @@ describe('the width of a strip', () => {
 
 describe('the markings of a road', () => {
   const asphalt = recipeIn({ style: 'modern' }, 'road');
-  const lineOf = (params: Omit<TileParams, 'above'>, side = TILE_SIDE, recipe: TileRecipe = asphalt) => lookOf({ ...recipe, ...params }, side).band!;
+  const lineOf = (params: Omit<TileParams, 'above'>, side = CELL_SIDE, recipe: TileRecipe = asphalt) => lookOf({ ...recipe, ...params }, side).band!;
 
   it('show where its edges are straight, and where it says so whatever they are', () => {
     const isLined = (params: Omit<TileParams, 'above'>) => lineOf(params).line !== null;
@@ -274,8 +274,8 @@ describe('the markings of a road', () => {
   it('are of no use to one without a colour for them, nor to a wall, whose line stays', () => {
     expect(usefulParams(asphalt)).toEqual(['tone', 'edge', 'width', 'markings', 'above']);
     expect(usefulParams(recipeIn({}, 'road'))).not.toContain('markings');
-    expect(lineOf({ markings: 'drawn' }, TILE_SIDE, recipeIn({}, 'road')).line).toBeNull();
-    expect(lineOf({ markings: 'none' }, TILE_SIDE, recipeIn({ style: 'colony' }, 'wall')).wall!.line).not.toBeNull();
+    expect(lineOf({ markings: 'drawn' }, CELL_SIDE, recipeIn({}, 'road')).line).toBeNull();
+    expect(lineOf({ markings: 'none' }, CELL_SIDE, recipeIn({ style: 'colony' }, 'wall')).wall!.line).not.toBeNull();
   });
 
   it('part four lanes on a straight one at least seven tenths of a cell wide, where a cell has room for them', () => {
@@ -295,10 +295,10 @@ describe('a recipe whose prop names its picture', () => {
     const [sparse, normal, dense] = TILE_PARAMS.density.map(density => standing(readTileRecipe({ ...written, density }).recipe));
     expect(dense).toBeGreaterThan(normal * 1.3);
     expect(sparse).toBeLessThan(normal * 0.75);
-    const wide = (size: TileParams['size']) => Math.round(lookOf({ ...recipe, size }, TILE_SIDE).props[0].width * TILE_SIDE);
+    const wide = (size: TileParams['size']) => Math.round(lookOf({ ...recipe, size }, CELL_SIDE).props[0].width * CELL_SIDE);
     expect(TILE_PARAMS.size.map(wide)).toEqual([14, 18, 27]);
-    const dark = lookOf({ ...recipe, tone: 'dark' }, TILE_SIDE).props[0].sprite.pixels;
-    expect(lightness(dark)).toBeLessThan(lightness(lookOf(recipe, TILE_SIDE).props[0].sprite.pixels) * 0.85);
+    const dark = lookOf({ ...recipe, tone: 'dark' }, CELL_SIDE).props[0].sprite.pixels;
+    expect(lightness(dark)).toBeLessThan(lightness(lookOf(recipe, CELL_SIDE).props[0].sprite.pixels) * 0.85);
   });
 });
 
@@ -307,7 +307,7 @@ describe('the layout of a terrain', () => {
     const land = new Land(sceneOf(square(14), { a: { kind: 'town', layout } }));
     return Array.from({ length: 14 * 14 }, (_, cell) => land.propsOf(cell)).flat();
   };
-  const ways = (values: readonly number[]) => new Set(values.map(value => Math.round(value * TILE_SIDE))).size;
+  const ways = (values: readonly number[]) => new Set(values.map(value => Math.round(value * CELL_SIDE))).size;
 
   it('stands as many props in rows as scattered, each straight below another', () => {
     const [rows, scattered] = [propsOf('rows'), propsOf('scattered')];
@@ -400,7 +400,7 @@ describe('usefulParams', () => {
 });
 
 describe.each([24, 8, 4, 2])('a map of changed looks with cells of %i pixels', side => {
-  const SIZE = side === TILE_SIDE ? 16 : 24;
+  const SIZE = side === CELL_SIDE ? 16 : 24;
   const looks: Readonly<Record<string, Look>> = {
     'large thick mountains': { kind: 'mountain', density: 'dense', size: 'large' },
     'small sparse mountains': { kind: 'mountain', density: 'sparse', size: 'small' },

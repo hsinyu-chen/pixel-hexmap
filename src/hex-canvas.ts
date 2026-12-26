@@ -7,7 +7,7 @@ import { FIRST_PIECE_PIXELS, pacedPixels, pacedSteps, pageTurn, type Pace } from
 import { changedBox, movingBox } from './tile-change.js';
 import { Land } from './tile-land.js';
 import { frontPainter, piecesOf, waterPainter } from './tile-paint.js';
-import { TILE_SIDE } from './tile-recipe.js';
+import { CELL_SIDE } from './tile-recipe.js';
 import { WATER_FRAMES } from './tile-water.js';
 
 /** How many canvases {@link HexCanvas.paintWater} takes, one for each frame of the water after the one in the picture. */
@@ -340,7 +340,7 @@ export class HexCanvas {
 
   /** Notes and tells the water of `land`, whose picture is done. */
   private tellWater(land: Land): void {
-    const box = land.scene.side === TILE_SIDE ? movingBox(land) : null;
+    const box = land.scene.side === CELL_SIDE ? movingBox(land) : null;
     this.water = box && { land, box };
     this.onWater(box);
   }

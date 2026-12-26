@@ -6,7 +6,7 @@ import { mixed, type Rgb } from './tile-pixels.js';
 import type { BuildingForm } from './tile-recipe.js';
 import { clamp } from './tile-values.js';
 
-/** A building where it stands, in pixels at `TILE_SIDE` a cell: its first column, how wide it is, and the row of its foot. */
+/** A building where it stands, in pixels at `CELL_SIDE` a cell: its first column, how wide it is, and the row of its foot. */
 export interface Building {
   readonly x: number;
   readonly width: number;

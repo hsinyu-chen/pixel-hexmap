@@ -15,7 +15,7 @@ Many names are others, so that one word means one thing: a kind is a sort of ter
 - `restore` of `HexCanvas`, `showKept` until now, takes what the new `snapshot` gives, a `MapSnapshot`, in place of a canvas, and returns a promise as `show` does. `pictureKey` tells maps apart that differ only in what shines.
 - `onWater` is told once for each map, when all of it is painted, and null means that none of its water can move. A map with a pattern that is `lit` is told of again when it gets dark or light. It is no longer told null when a map begins to change: the canvases of the water are emptied then, and a page can leave them where they are. It is a field of the second argument now, `new HexCanvas(canvas, { onWater })`.
 - `dispose` of `HexCanvas`, `stop` until now, gives back the memory that is held beside the picture as well. The canvases of the map and of its filters stay as they are. After it `show`, `restore`, `setFilters` and `paintWater` resolve to false, and `snapshot` throws.
-- `centreOf` takes the map and the number of a cell, as `neighboursOf` does and `cellAt` gives it, in place of a column and a row. It throws for a cell that the map does not have.
+- `centerOf` takes the map and the number of a cell, as `neighborsOf` does and `cellAt` gives it, in place of a column and a row. It throws for a cell that the map does not have.
 - `isOwnLook` and `isBuiltinLook` take all that `looks` of a map can have, a mere name too.
 - `mockCanvases` fills and clears rectangles, draws a part of a canvas, clips to a rectangle, goes by `globalAlpha` and by four more ways of composing, and lays what is half transparent over what is there; its list has what each call left on the canvas.
 - A look can spill over the land and the edges of the roads beside it: `spill` says how far, `splash` how much of that breaks off into pieces, and `fringe` whether the edge is natural, round or angular.
@@ -46,9 +46,10 @@ Many names are others, so that one word means one thing: a kind is a sort of ter
 | `readTerrainTile`, which gives `tile` | `readLook`, which gives `look` |
 | `look` of a `PlannedLook` | `description` |
 | `TileScene` | `HexScene` |
-| `besides` | `neighboursOf` |
+| `besides` | `neighborsOf` |
 | `changingParams` | `namedParams` |
-| `drawnCellAt`, `drawnCentre`, `sheetSpan`, `SheetPoint` | `cellAt`, `centreOf`, `mapSpan`, `MapPoint` |
+| `TILE_SIDE` | `CELL_SIDE` |
+| `drawnCellAt`, `drawnCentre`, `sheetSpan`, `SheetPoint` | `cellAt`, `centerOf`, `mapSpan`, `MapPoint` |
 | `moveWater`, `stopWater` of `HexCanvas` | `paintWater`, `clearWater` |
 | `showKept`, `stop` of `HexCanvas` | `restore`, `dispose` |
 | `fakeCanvas` in `pixel-hexmap/testing` | `mockCanvases` |

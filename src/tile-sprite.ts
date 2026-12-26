@@ -1,6 +1,6 @@
 import { LIGHT_REACH, hideLight, lightOf } from './tile-lights.js';
 import { BLACK, emptyPixels, layOver, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
-import { TILE_SIDE, type BoxShape, type BoxShapeKind, type PixelShape, type RiseShape, type TilePicture } from './tile-recipe.js';
+import { CELL_SIDE, type BoxShape, type BoxShapeKind, type PixelShape, type RiseShape, type TilePicture } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
 import { LIGHT, SHADOW, summitsOf, type Form, type Pen, type Summit } from './tile-summits.js';
 
@@ -75,12 +75,12 @@ export function drawSized(prop: TilePicture, ground: Rgb, side: number, ink: Ink
   return atSide(drawScaled(prop, ground, ink, Math.min(prop.width, prop.height) <= LEAST_SHRUNK_SIDE ? Math.max(1, size) : size), side);
 }
 
-/** What was drawn at {@link TILE_SIDE} pixels a cell, at `side` of them. */
+/** What was drawn at {@link CELL_SIDE} pixels a cell, at `side` of them. */
 export function atSide({ pixels, rim, lit }: Drawn, side: number): PropSprite {
-  const fit = side / TILE_SIDE;
+  const fit = side / CELL_SIDE;
   const fitted = (picture: Pixels) => (fit === 1 ? picture : shrunk(picture, fit));
   const sprite = withGlow({ pixels: fitted(pixels), rim: rim * fit, lit: lit && fitted(lit) }, side);
-  return { sprite, width: (pixels.width - 2 * rim) / TILE_SIDE, height: (pixels.height - 2 * rim) / TILE_SIDE };
+  return { sprite, width: (pixels.width - 2 * rim) / CELL_SIDE, height: (pixels.height - 2 * rim) / CELL_SIDE };
 }
 
 /** `drawn`, which has its size, with the glow of its light where a cell has `side` pixels. */
@@ -88,7 +88,7 @@ export function withGlow({ pixels, rim, lit }: Drawn, side: number): Sprite {
   return { pixels, rim, ...(lit && { light: lightOf(lit, side) }) };
 }
 
-/** `prop` `scale` times as large at {@link TILE_SIDE} pixels a cell, its outlines and light as wide as ever. */
+/** `prop` `scale` times as large at {@link CELL_SIDE} pixels a cell, its outlines and light as wide as ever. */
 export function drawScaled(prop: TilePicture, ground: Rgb, ink: Ink, scale: number): Drawn {
   const [width, height] = [prop.width, prop.height].map(length => Math.max(1, Math.round(length * scale)));
   const canvas = new PropCanvas(width, height, ink);

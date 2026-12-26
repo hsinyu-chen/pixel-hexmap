@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MEDIEVAL_VILLAGE } from './library/medieval-village.js';
-import { centreAt } from './hex-layout.js';
+import { centerAt } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { Land } from './tile-land.js';
 import { recipeIn, variesByStyle } from './tile-library.js';
@@ -28,7 +28,7 @@ describe('the styles', () => {
 
   it.each(STYLE_IDS)('have a gate with nothing of the wall before its door, nor beside it where that runs down the map: %s', style => {
     const cell = numberOf(7, [3, 2]);
-    const middle = centreAt(3, 2).y * 24;
+    const middle = centerAt(3, 2).y * 24;
     const lies = { rising: ['ggggwgg', 'gggwggg', 'rrrjrrr', 'ggwgggg', 'ggwgggg'], falling: ['ggwgggg', 'ggwgggg', 'rrrjrrr', 'gggwggg', 'ggggwgg'], east: ['gggwggg', 'gggwggg', 'rrrjrrr', 'gggwggg', 'gggwggg'], west: ['gggwggg', 'ggwgggg', 'rrrjrrr', 'ggwgggg', 'gggwggg'] };
     for (const [lie, rows] of Object.entries(lies)) {
       const land = landOf(letterMap(rows, { g: { kind: 'grass' }, r: { kind: 'road' }, w: { kind: 'wall' }, j: { kind: 'gate' } }), style);

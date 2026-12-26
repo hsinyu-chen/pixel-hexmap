@@ -1,4 +1,4 @@
-import { CELL_REACH, HALF_HEIGHT, SIDES, centreAt, centreOf } from './hex-layout.js';
+import { CELL_REACH, HALF_HEIGHT, SIDES, centerAt, centerOf } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { farthest, type Reach } from './tile-box.js';
 import { TOWER_FOOT, alongEdge, outsideOf, type Band } from './tile-bands.js';
@@ -6,14 +6,14 @@ import type { Land, Standing } from './tile-land.js';
 import { hideLight, type Light } from './tile-lights.js';
 import type { TileLook, WallLook } from './tile-look.js';
 import { BLACK, emptyPixels, layOver, type Pixels, type Rgb } from './tile-pixels.js';
-import { TILE_SIDE, type TileFence } from './tile-recipe.js';
+import { CELL_SIDE, type TileFence } from './tile-recipe.js';
 import { pictureSize } from './hex-scene.js';
 import type { Picture } from './tile-sprite.js';
 import { remembered } from './tile-values.js';
 
 /** How many rows of the ground a piece of a wall stands on: everything on those rows is in front of all the pieces north of it, and behind those south of it. */
 const PIECE_ROWS = 4;
-/** How wide the edge along the top of a wall is, in pixels at {@link TILE_SIDE} a cell, and the share of a battlement and the gap after it that is the battlement. */
+/** How wide the edge along the top of a wall is, in pixels at {@link CELL_SIDE} a cell, and the share of a battlement and the gap after it that is the battlement. */
 const EDGE = 1.7;
 const TOOTH = 0.58;
 /** The joints of the front: how high a course of stones is, how wide a stone, and at which height the line along the front is. */
@@ -31,7 +31,7 @@ export interface WallPiece extends Picture {
 /** The farthest off the middle of its cell a tower stands, across the map and down it, in cells. */
 const FARTHEST_TOWER = 1.45;
 /** How far {@link CELL_REACH} goes on at least from the middle of a cell, across and down, in cells. */
-const LEAST_REACH = { aside: 0.5, down: CELL_REACH.south - centreAt(0, 0).y } as const;
+const LEAST_REACH = { aside: 0.5, down: CELL_REACH.south - centerAt(0, 0).y } as const;
 
 /** How far the walls of `looks` are drawn past {@link CELL_REACH} of the cell they are in, in cells. */
 export function wallReach(looks: readonly TileLook[]): Reach {
@@ -39,7 +39,7 @@ export function wallReach(looks: readonly TileLook[]): Reach {
     if (!band?.wall) return [];
     const { rises, tower } = band.wall;
     // An outline on either side, and one more pixel for what is rounded.
-    const wall = { side: 2 / TILE_SIDE, up: (rises + 2) / TILE_SIDE, down: 2 / TILE_SIDE };
+    const wall = { side: 2 / CELL_SIDE, up: (rises + 2) / CELL_SIDE, down: 2 / CELL_SIDE };
     if (!tower) return [wall];
     const below = FARTHEST_TOWER - LEAST_REACH.down + band.half + TOWER_FOOT;
     return [wall, { side: FARTHEST_TOWER - LEAST_REACH.aside + tower.width / 2, up: tower.height + FARTHEST_TOWER - LEAST_REACH.down - band.half - TOWER_FOOT, down: below }];
@@ -88,7 +88,7 @@ export class Mason {
 
   private constructor(private readonly land: Land, private readonly terrain: number, private readonly look: WallLook) {
     const { width, height } = pictureSize(land.scene);
-    this.scale = TILE_SIDE / land.scene.side;
+    this.scale = CELL_SIDE / land.scene.side;
     this.rises = Math.max(1, Math.round(look.rises / this.scale));
     this.width = width;
     this.height = height;
@@ -144,7 +144,7 @@ export class Mason {
   private boundsOf(cell: number): { readonly west: number; readonly east: number; readonly north: number; readonly south: number } {
     const { land, rises, land: { scene: { side, cols, rows, terrain } } } = this;
     const [col, row] = [cell % cols, Math.floor(cell / cols)];
-    const { x, y } = centreOf(land.scene, cell);
+    const { x, y } = centerOf(land.scene, cell);
     // The gaps between the hexagons and the edge of the map count to the cells there.
     const isAtEdge = col === 0 || row === 0 || col === cols - 1 || row === rows - 1;
     const [west, east] = isAtEdge ? [col + CELL_REACH.west, col + CELL_REACH.east] : [x - 0.5, x + 0.5];
@@ -259,7 +259,7 @@ export class Mason {
         if (this.isWayAt(x, y - up)) return FOOTING.none;
       }
     }
-    return -outside * TILE_SIDE < Math.max(EDGE, this.scale) ? FOOTING.outer : FOOTING.inner;
+    return -outside * CELL_SIDE < Math.max(EDGE, this.scale) ? FOOTING.outer : FOOTING.inner;
   }
 
   /** The cell a pixel goes by and the row it lies on there: past the map its own row, but in the dark the last one seen north of it, so that the wall goes on there as it comes. */

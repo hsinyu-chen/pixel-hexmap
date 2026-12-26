@@ -1,7 +1,7 @@
-import { CELL_REACH, centreAt, hexDistance, type GridSize, type MapPoint } from './hex-layout.js';
+import { CELL_REACH, centerAt, hexDistance, type GridSize, type MapPoint } from './hex-layout.js';
 
 /** How far a cell reaches off its centre, across and down, in cells, with the gaps at the edge of the map that count to it. */
-export const REACH = { aside: 1, up: centreAt(0, 0).y - CELL_REACH.north };
+export const REACH = { aside: 1, up: centerAt(0, 0).y - CELL_REACH.north };
 
 /**
  * The points of a grid, its lines `across` and `down` cells apart, that can lie in the cell whose middle is `centre`, row by row. `pointAt` gives the
@@ -25,7 +25,7 @@ export function distanceTo({ cols, rows }: GridSize, { x, y }: MapPoint, most: n
   for (let row = Math.floor(y - 0.75 - across); row <= y - 0.75 + across; row++) {
     for (let col = Math.floor(x - 1 - along); col <= x - 0.5 + along; col++) {
       if (!isIt(row >= 0 && col >= 0 && row < rows && col < cols ? row * cols + col : null)) continue;
-      const centre = centreAt(col, row);
+      const centre = centerAt(col, row);
       nearest = Math.min(nearest, hexDistance(x - centre.x, y - centre.y));
     }
   }

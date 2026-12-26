@@ -543,7 +543,7 @@ await light();
 
 <!-- examples/places.ts#places -->
 ```ts
-import { centreOf, isPlaceKind } from 'pixel-hexmap';
+import { centerOf, isPlaceKind } from 'pixel-hexmap';
 import { HexCanvas, drawPlace, hexScene, outlined, putPixels, rgbOf, ruinOf, silhouetteOf } from 'pixel-hexmap/draw';
 
 const map = { cols: 6, rows: 4, cells: Array<number>(24).fill(0), looks: ['grass'], style: 'eastern' } as const;
@@ -568,7 +568,7 @@ for (const { kind, cell, burnt, onlyHeardOf } of places) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [pixels.width, pixels.height];
   putPixels(canvas, pixels, 0, 0);
-  const { x, y } = centreOf(map, cell);   // in cells, of 24 pixels each
+  const { x, y } = centerOf(map, cell);   // in cells, of 24 pixels each
   canvas.style.cssText = `position: absolute; left: ${Math.round(x * 24 - pixels.width / 2)}px; top: ${Math.round((y + 0.4) * 24) - pixels.height + rim}px`;
   frame.append(canvas);
 }
@@ -642,7 +642,7 @@ await painter.show(hexScene(map));
 
 ## 點選與修改
 
-`cellAt` 告訴你一個點在哪一格,`centreOf` 告訴你一格的中心在哪裡,單位都是格。改了地圖之後,用新的場景再呼叫一次 `show`:它會找出不同的地方,只重畫那裡,而且分段畫,頁面不會卡住。新的 `show` 會停下前一次。這段接在上面的例子後面。
+`cellAt` 告訴你一個點在哪一格,`centerOf` 告訴你一格的中心在哪裡,單位都是格。改了地圖之後,用新的場景再呼叫一次 `show`:它會找出不同的地方,只重畫那裡,而且分段畫,頁面不會卡住。新的 `show` 會停下前一次。這段接在上面的例子後面。
 
 <!-- examples/moving-water.ts#click -->
 ```ts

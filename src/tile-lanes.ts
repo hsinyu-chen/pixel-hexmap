@@ -1,9 +1,9 @@
 import type { MapPoint } from './hex-layout.js';
 import { hash, noise } from './tile-noise.js';
-import { TILE_SIDE } from './tile-recipe.js';
+import { CELL_SIDE } from './tile-recipe.js';
 import { recalled } from './tile-values.js';
 
-/** How a city is cut into quarters by its lanes, in pixels at {@link TILE_SIDE} a cell. */
+/** How a city is cut into quarters by its lanes, in pixels at {@link CELL_SIDE} a cell. */
 export type LaneRule = NetRule | StreetRule;
 
 /** Winding lanes between uneven quarters. */
@@ -29,7 +29,7 @@ export interface StreetRule {
   readonly foot: number;
 }
 
-/** {@link TILE_SIDE} × {@link TILE_SIDE} pixels of a plan. */
+/** {@link CELL_SIDE} × {@link CELL_SIDE} pixels of a plan. */
 export interface LanePiece {
   /** The quarters in it, and by pixel the index in them of its own. */
   readonly quarters: readonly number[];
@@ -88,18 +88,18 @@ export class LanePlan {
 
   private readonly piece = recalled(KEPT_PIECES, (key: number) => {
     const [col, row] = placeOf(key);
-    return this.layout.draw(col * TILE_SIDE, row * TILE_SIDE);
+    return this.layout.draw(col * CELL_SIDE, row * CELL_SIDE);
   });
 
   isLane(x: number, y: number): boolean {
-    const [col, row] = [Math.floor(x / TILE_SIDE), Math.floor(y / TILE_SIDE)];
-    return this.pieceAt(col, row).lane[(y - row * TILE_SIDE) * TILE_SIDE + x - col * TILE_SIDE] === 1;
+    const [col, row] = [Math.floor(x / CELL_SIDE), Math.floor(y / CELL_SIDE)];
+    return this.pieceAt(col, row).lane[(y - row * CELL_SIDE) * CELL_SIDE + x - col * CELL_SIDE] === 1;
   }
 
   /** The columns and rows of the pieces that have a pixel of `quarter`. */
   piecesOf(quarter: number): readonly { readonly col: number; readonly row: number; readonly index: number }[] {
     const { x, y } = this.layout.middleOf(quarter);
-    const open = [[Math.floor(x / TILE_SIDE), Math.floor(y / TILE_SIDE)]];
+    const open = [[Math.floor(x / CELL_SIDE), Math.floor(y / CELL_SIDE)]];
     const [first] = open;
     const seen = new Set(open.map(([col, row]) => keyOf(col, row)));
     const found: { col: number; row: number; index: number }[] = [];
@@ -138,10 +138,10 @@ interface Layout {
 /** Draws a piece by asking for the quarter of each pixel, and whether that is on a lane. */
 function drawn(left: number, top: number, at: (x: number, y: number) => { readonly quarter: number; readonly isLane: boolean }): LanePiece {
   const quarters: number[] = [];
-  const of = new Uint8Array(TILE_SIDE * TILE_SIDE);
-  const lane = new Uint8Array(TILE_SIDE * TILE_SIDE);
+  const of = new Uint8Array(CELL_SIDE * CELL_SIDE);
+  const lane = new Uint8Array(CELL_SIDE * CELL_SIDE);
   for (let i = 0; i < of.length; i++) {
-    const { quarter, isLane } = at(left + i % TILE_SIDE, top + Math.floor(i / TILE_SIDE));
+    const { quarter, isLane } = at(left + i % CELL_SIDE, top + Math.floor(i / CELL_SIDE));
     let index = quarters.indexOf(quarter);
     if (index < 0) index = quarters.push(quarter) - 1;
     of[i] = index;
@@ -205,13 +205,13 @@ class Net implements Layout {
     const { place } = this;
     const range = (from: number, size: number) => {
       const first = Math.floor((from - WARP / 2) / size) - 2;
-      return Array.from({ length: Math.floor((from + TILE_SIDE + WARP / 2) / size) + 3 - first }, (_, i) => first + i);
+      return Array.from({ length: Math.floor((from + CELL_SIDE + WARP / 2) / size) + 3 - first }, (_, i) => first + i);
     };
     const near = range(top, place.y).flatMap(row => range(left, place.x).map(col => {
       const site = this.siteIn(col, row);
-      return { site, far: Math.hypot(site.x - left - TILE_SIDE / 2, site.y - top - TILE_SIDE / 2) };
+      return { site, far: Math.hypot(site.x - left - CELL_SIDE / 2, site.y - top - CELL_SIDE / 2) };
     })).sort((a, b) => a.far - b.far);
-    const most = near[2].far + (TILE_SIDE + WARP) * Math.SQRT2;
+    const most = near[2].far + (CELL_SIDE + WARP) * Math.SQRT2;
     return near.filter(({ far }) => far <= most).map(({ site }) => site);
   }
 

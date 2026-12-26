@@ -1,4 +1,4 @@
-import { centreOf, type GridSize, type MapPoint } from './hex-layout.js';
+import { centerOf, type GridSize, type MapPoint } from './hex-layout.js';
 import { distanceTo } from './tile-around.js';
 import { cellsIn } from './tile-box.js';
 
@@ -21,7 +21,7 @@ export class Depth {
   /** How far the middle of `cell` is from any other land, in cells, at most a little more than {@link MOST_DEEP}. */
   ofCell(cell: number): number {
     if (Number.isNaN(this.distances[cell])) {
-      this.distances[cell] = this.at(this.lands[cell], centreOf(this.size, cell), MOST_DEEP + HALF_CELL);
+      this.distances[cell] = this.at(this.lands[cell], centerOf(this.size, cell), MOST_DEEP + HALF_CELL);
     }
     return this.distances[cell];
   }

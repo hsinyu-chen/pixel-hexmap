@@ -8,7 +8,7 @@ import { lookOf } from './tile-look.js';
 import { landPainter, piecesOf, waterPainter } from './tile-paint.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import type { Pixels } from './tile-pixels.js';
-import { TILE_SIDE, type TileRecipe } from './tile-recipe.js';
+import { CELL_SIDE, type TileRecipe } from './tile-recipe.js';
 import { hexScene, wholeBox, type PixelBox } from './hex-scene.js';
 import { WATER_FRAMES } from './tile-water.js';
 import { atNumber, letterMap, seenAs, type At, type Seen } from './testing/letter-map.js';
@@ -29,13 +29,13 @@ function drawnAt(frames: readonly Pixels[]): number[] {
   }
   return [...drawn];
 }
-const cellOf = ({ width, height }: Pixels, at: number) => cellAt({ cols: width / TILE_SIDE - 0.5, rows: height / TILE_SIDE - 0.5 }, { x: (at % width + 0.5) / TILE_SIDE, y: (Math.floor(at / width) + 0.5) / TILE_SIDE })!;
+const cellOf = ({ width, height }: Pixels, at: number) => cellAt({ cols: width / CELL_SIDE - 0.5, rows: height / CELL_SIDE - 0.5 }, { x: (at % width + 0.5) / CELL_SIDE, y: (Math.floor(at / width) + 0.5) / CELL_SIDE })!;
 const colorAt = ({ data }: Pixels, at: number) => data.subarray(at * 4, at * 4 + 3).join();
 
 /** The ground of `recipe` over 8 × 8 cells in `frame`. */
 function groundOf(recipe: TileRecipe, frame: number): string {
-  const look = lookOf(recipe, TILE_SIDE);
-  const side = 8 * TILE_SIDE;
+  const look = lookOf(recipe, CELL_SIDE);
+  const side = 8 * CELL_SIDE;
   return Array.from({ length: side * side }, (_, at) => look.ground(at % side, Math.floor(at / side), frame).join()).join(' ');
 }
 

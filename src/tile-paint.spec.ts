@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { cellAt, centreAt, hexDistance } from './hex-layout.js';
+import { cellAt, centerAt, hexDistance } from './hex-layout.js';
 import { UNSEEN, type HexMap } from './hex-map.js';
 import type { KindLook } from './looks.js';
 import { Land } from './tile-land.js';
@@ -8,7 +8,7 @@ import { lookOf } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { lightness, rgbOf, type Pixels } from './tile-pixels.js';
-import { TILE_PATTERNS, TILE_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
+import { TILE_PATTERNS, CELL_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
 import { TERRAIN_PALETTE, hexScene, pictureSize, pixelsPerCell, recipeOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { MAP_SCALES, STYLE_IDS, kindsAt } from './styles.js';
 import { atNumber, letterMap, numberOf, seenAs, type At, type Seen } from './testing/letter-map.js';
@@ -93,7 +93,7 @@ describe('scenePainter', () => {
 
   it.each([['', 24], [' on a map too large for whole cells', 120]])('paints tall mountains the same in pieces as at once%s', (_case, size) => {
     const scene = lined(letterMap(Array.from({ length: size }, () => 'm'.repeat(size)), { m: 'mountain' }));
-    expect(scene.side < TILE_SIDE).toBe(size > 24);
+    expect(scene.side < CELL_SIDE).toBe(size > 24);
     const { width } = pictureSize(scene);
     const area = { left: Math.floor(width / 3), top: 0, right: Math.floor(width / 3) + 170, bottom: 230 };
     expect(differingPieces(scenePainter(scene), [...piecesOf(area, () => 1_500)].reverse(), scenePainter(scene)(area), area)).toEqual([]);
@@ -174,7 +174,7 @@ describe('scenePainter', () => {
     const [plain, withLines] = [hexScene(seenAs(map, sight)), lined(map, sight)].map(pictured);
     const differing = Array.from({ length: plain.width * plain.height }, (_, i) => i)
       .filter(i => plain.data[i * 4] !== withLines.data[i * 4])
-      .map(i => cellOfPixel(plain, TILE_SIDE, i % plain.width, Math.floor(i / plain.width))[0]);
+      .map(i => cellOfPixel(plain, CELL_SIDE, i % plain.width, Math.floor(i / plain.width))[0]);
     expect(new Set(differing)).toEqual(new Set([0, 1, 2, 3]));
     expect(differing.length).toBeLessThan(plain.width * plain.height / 10);
   });
@@ -186,7 +186,7 @@ describe('scenePainter', () => {
     it.each([2, 3])('fills the gaps between the hexagons, each corner with the terrain of its cell, on %i rows', count => {
       const rows = ['accb', ...Array.from({ length: count - 2 }, () => 'cccc'), 'dcca'];
       const image = pictured(hexScene(letterMap(rows, tiles)));
-      expect([image.width, image.height]).toEqual([4.5 * TILE_SIDE, (count + 0.5) * TILE_SIDE]);
+      expect([image.width, image.height]).toEqual([4.5 * CELL_SIDE, (count + 0.5) * CELL_SIDE]);
       expect(Array.from({ length: image.width * image.height }, (_, i) => image.data[i * 4 + 3]).filter(alpha => alpha !== 255)).toEqual([]);
       const [right, bottom] = [image.width - 1, image.height - 1];
       const wrong: string[] = [];
@@ -204,7 +204,7 @@ describe('scenePainter', () => {
       const sight = new Set([5, 14]);
       const image = pictured(hexScene(seenAs(map, sight)));
       const brightness = (x: number, y: number) => colorAt(image, x, y)[0];
-      const [west, east] = [centreAt(0, 1), centreAt(4, 2)].map(({ x, y }) => [Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)]);
+      const [west, east] = [centerAt(0, 1), centerAt(4, 2)].map(({ x, y }) => [Math.floor(x * CELL_SIDE), Math.floor(y * CELL_SIDE)]);
       for (const past of [15, 18, 21]) {
         expect(brightness(west[0] - past, west[1])).toBeLessThanOrEqual(brightness(west[0] - 9, west[1]));
         expect(brightness(east[0] + past, east[1])).toBeLessThanOrEqual(brightness(east[0] + 9, east[1]));
@@ -229,9 +229,9 @@ describe('scenePainter', () => {
       const image = painted(map);
       const [high, low]: [string, string] = first > second ? ['#112233', '#445566'] : ['#445566', '#112233'];
       const [highCell, lowCell]: [At, At] = first > second ? [[1, 0], [2, 0]] : [[2, 0], [1, 0]];
-      const across = countIn(image, TILE_SIDE, lowCell, high);
-      const back = countIn(image, TILE_SIDE, highCell, low);
-      expect(across + countIn(image, TILE_SIDE, highCell, high)).toBeGreaterThan(back + countIn(image, TILE_SIDE, lowCell, low));
+      const across = countIn(image, CELL_SIDE, lowCell, high);
+      const back = countIn(image, CELL_SIDE, highCell, low);
+      expect(across + countIn(image, CELL_SIDE, highCell, high)).toBeGreaterThan(back + countIn(image, CELL_SIDE, lowCell, low));
     }
   });
 
@@ -239,7 +239,7 @@ describe('scenePainter', () => {
     const land = flat('#445566', 5);
     const water = flat('#2f6f9f', 0, { liquid: true });
     const soil = '#7a4a34';
-    const count = (map: HexMap) => countIn(painted(map), TILE_SIDE, [0, 0], soil);
+    const count = (map: HexMap) => countIn(painted(map), CELL_SIDE, [0, 0], soil);
     expect(count(letterMap(['ab'], { a: water, b: land }))).toBeGreaterThan(5);
     expect(count(letterMap(['ab'], { a: water, b: flat('#4a97c0', 1, { liquid: true }) }))).toBe(0);
     expect(count(letterMap(['ab'], { a: flat('#112233', 0), b: land }))).toBe(0);
@@ -247,19 +247,19 @@ describe('scenePainter', () => {
 
   it('lines a liquid with straight edges with stone, and foams in the colour of each liquid', () => {
     const land = flat('#445566', 5);
-    const count = (base: string, edge: 'normal' | 'straight', color: string) => countIn(painted(letterMap(['bab'], { a: flat(base, 0, { liquid: true, edge }), b: land })), TILE_SIDE, [1, 0], color);
+    const count = (base: string, edge: 'normal' | 'straight', color: string) => countIn(painted(letterMap(['bab'], { a: flat(base, 0, { liquid: true, edge }), b: land })), CELL_SIDE, [1, 0], color);
     const [soil, stone] = ['#7a4a34', '#7f7a73'];
     expect(count('#2f6f9f', 'normal', soil)).toBeGreaterThan(5);
     expect(count('#2f6f9f', 'normal', stone)).toBe(0);
     expect(count('#2f6f9f', 'straight', stone)).toBeGreaterThan(5);
     expect(count('#2f6f9f', 'straight', soil)).toBe(0);
-    const foamOf = (base: string) => hexOf(lookOf(flat(base, 0, { liquid: true }), TILE_SIDE).bank.foam.map(Math.round));
+    const foamOf = (base: string) => hexOf(lookOf(flat(base, 0, { liquid: true }), CELL_SIDE).bank.foam.map(Math.round));
     expect(foamOf('#2f6f9f')).not.toBe(foamOf('#c8401e'));
     for (const base of ['#2f6f9f', '#c8401e']) expect(count(base, 'normal', foamOf(base)), base).toBeGreaterThan(5);
   });
 
   it.each([['#2f6f9f', '#ffffff', 'lighter'], ['#cfe8f0', '#ffffff', 'darker'], ['#b0b4b8', '#506070', 'darker']])('foams on %s with waves of %s in a colour that shows, %s', (base, color, side) => {
-    const { bank } = lookOf(flat(base, 0, { liquid: true, ground: { base, layers: [{ pattern: 'waves', color, size: 6, amount: 2 }] } }), TILE_SIDE);
+    const { bank } = lookOf(flat(base, 0, { liquid: true, ground: { base, layers: [{ pattern: 'waves', color, size: 6, amount: 2 }] } }), CELL_SIDE);
     const over = lightness([...bank.foam]) - lightness(rgbOf(base));
     expect(side === 'lighter' ? over : -over).toBeGreaterThan(30);
   });
@@ -268,12 +268,12 @@ describe('scenePainter', () => {
     const tiles = { a: flat('#224422', 5, { props: [FLOWER] }), b: flat('#112233', 5) };
     const rows = ['bbbbb', 'baaab', 'bbbbb'];
     const image = painted(letterMap(rows, tiles));
-    const pink = (picture: Pixels, cell: At) => countIn(picture, TILE_SIDE, cell, '#ff00ff');
+    const pink = (picture: Pixels, cell: At) => countIn(picture, CELL_SIDE, cell, '#ff00ff');
     expect(pink(image, [2, 1])).toBeGreaterThan(50);
 
     const marked = painted(letterMap(rows, tiles, [[2, 1]]));
     expect(pink(marked, [2, 1])).toBeLessThan(pink(image, [2, 1]));
-    const [x, y] = [3 * TILE_SIDE, 1.75 * TILE_SIDE];
+    const [x, y] = [3 * CELL_SIDE, 1.75 * CELL_SIDE];
     for (let j = -4; j <= 4; j++) {
       for (let i = -4; i <= 4; i++) expect(hexOf(colorAt(marked, x + i, y + j)), `${i},${j}`).not.toBe('#ff00ff');
     }
@@ -284,10 +284,10 @@ describe('scenePainter', () => {
     const [border, middle] = [{ pink: 0, all: 0 }, { pink: 0, all: 0 }];
     for (let y = 0; y < image.height; y++) {
       for (let x = 0; x < image.width; x++) {
-        const cell = cellOfPixel(image, TILE_SIDE, x, y);
+        const cell = cellOfPixel(image, CELL_SIDE, x, y);
         if (Math.min(...cell) < 1 || Math.max(...cell) > 10) continue;
-        const centre = centreAt(...cell);
-        const share = hexDistance((x + 0.5) / TILE_SIDE - centre.x, (y + 0.5) / TILE_SIDE - centre.y) > -0.17 ? border : middle;
+        const centre = centerAt(...cell);
+        const share = hexDistance((x + 0.5) / CELL_SIDE - centre.x, (y + 0.5) / CELL_SIDE - centre.y) > -0.17 ? border : middle;
         share.all++;
         if (hexOf(colorAt(image, x, y)) === '#ff00ff') share.pink++;
       }
@@ -304,7 +304,7 @@ describe('scenePainter', () => {
     const alone = size.flatMap(r => size.map((c): At => [c, r])).filter(([col, row]) => col % 3 === 1 && row % 3 === 1);
     const rows = size.map(r => size.map(c => (r % 3 === 1 && c % 3 === 1 ? 'a' : 'b')).join(''));
     const image = painted(letterMap(rows, { a: flat('#224422', 5, { props: [FLOWER] }), b: flat('#112233', height) }));
-    const inside = alone.reduce((count, cell) => count + countIn(image, TILE_SIDE, cell, '#ff00ff'), 0);
+    const inside = alone.reduce((count, cell) => count + countIn(image, CELL_SIDE, cell, '#ff00ff'), 0);
     const pink = Array.from({ length: image.data.length / 4 }, (_, i) => hexOf([...image.data.subarray(i * 4, i * 4 + 3)])).filter(color => color === '#ff00ff').length;
     expect(inside).toBeGreaterThan(20 * alone.length);
     expect((pink - inside) / pink).toBeLessThanOrEqual(most);
@@ -322,9 +322,9 @@ describe('scenePainter', () => {
       return r - b > 25;
     };
     const widths: number[] = [];
-    for (let y = 2 * TILE_SIDE; y < 9 * TILE_SIDE; y++) widths.push(Array.from({ length: image.width }, (_, x) => x).filter(x => isRoad(x, y)).length);
-    expect(Math.min(...widths)).toBeGreaterThanOrEqual(TILE_SIDE / 2);
-    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(TILE_SIDE * 0.7);
+    for (let y = 2 * CELL_SIDE; y < 9 * CELL_SIDE; y++) widths.push(Array.from({ length: image.width }, (_, x) => x).filter(x => isRoad(x, y)).length);
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(CELL_SIDE / 2);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(CELL_SIDE * 0.7);
   });
 
   it('draws every pattern and shape without a value out of range', () => {
@@ -332,13 +332,13 @@ describe('scenePainter', () => {
       const { recipe } = readTileRecipe({ ground: { base: '#000000', layers: [{ pattern, color: '#ffffff', size: 4, amount: 5 }] } });
       const light = [...paintSample(recipe as TileRecipe).data].filter((value, i) => i % 4 === 0 && value > 128).length;
       expect(light, pattern).toBeGreaterThan(3);
-      expect(light, pattern).toBeLessThan(TILE_SIDE * TILE_SIDE);
+      expect(light, pattern).toBeLessThan(CELL_SIDE * CELL_SIDE);
     }
     for (const kind of ['rect', 'ellipse', 'dome', 'triangle', 'triangle_down', 'diamond', 'line', 'peak', 'mound']) {
       for (const glow of [false, true]) {
         const { recipe } = readTileRecipe({ ground: { base: '#000000' }, props: [{ amount: 9, width: 10, height: 10, shapes: [{ kind, x: 1, y: 1, w: 8, h: 8, color: '#ff0000', glow }] }] });
         const image = paintSample(recipe as TileRecipe);
-        const red = Array.from({ length: TILE_SIDE * TILE_SIDE }, (_, i) => image.data[i * 4]).filter(value => value > 128).length;
+        const red = Array.from({ length: CELL_SIDE * CELL_SIDE }, (_, i) => image.data[i * 4]).filter(value => value > 128).length;
         expect(red, `${kind} ${glow}`).toBeGreaterThan(8);
       }
     }
@@ -385,7 +385,7 @@ describe('scenePainter', () => {
       for (let y = 0; y < image.height; y++) {
         for (let x = 0; x < image.width; x++) {
           const [r, g, b] = colorAt(image, x, y);
-          if (inside(cellOfPixel(image, TILE_SIDE, x, y))) pink += r > 150 && g < 50 ? 1 : 0;
+          if (inside(cellOfPixel(image, CELL_SIDE, x, y))) pink += r > 150 && g < 50 ? 1 : 0;
           else expect(Math.max(r, g, b), `${x},${y}`).toBeLessThan(50);
         }
       }
@@ -397,8 +397,8 @@ describe('scenePainter', () => {
       const inner = within(2);
       const [clear, foggy] = [painted(map), painted(map, within(11))];
       const isInner = (cell: At) => inner.has(numberOf(COLS, cell));
-      const innerPixels = Array.from({ length: clear.width * clear.height }, (_, at) => at).filter(at => isInner(cellOfPixel(clear, TILE_SIDE, at % clear.width, Math.floor(at / clear.width))));
-      expect(innerPixels.length).toBeGreaterThan(inner.size * TILE_SIDE * TILE_SIDE * 0.9);
+      const innerPixels = Array.from({ length: clear.width * clear.height }, (_, at) => at).filter(at => isInner(cellOfPixel(clear, CELL_SIDE, at % clear.width, Math.floor(at / clear.width))));
+      expect(innerPixels.length).toBeGreaterThan(inner.size * CELL_SIDE * CELL_SIDE * 0.9);
       const [all, some] = [clear, foggy].map(pixelWords);
       expect(innerPixels.filter(at => some[at] !== all[at]).map(at => `${at % clear.width},${Math.floor(at / clear.width)}`)).toEqual([]);
     });
@@ -406,17 +406,17 @@ describe('scenePainter', () => {
     it('fades the land into the dark over half a cell and more, whole at the first cell never seen', () => {
       const map = letterMap(Array.from({ length: 5 }, () => 'aaaaaa'), { a: flat('#80a060', 5) });
       const image = painted(map, new Set([...Array(30).keys()].filter(i => i % 6 < 3)));
-      const border = 3 * TILE_SIDE;
-      const lines = [0.75, 2.75, 4.75].map(y => Array.from({ length: 30 }, (_, i) => colorAt(image, border - 1 - i, y * TILE_SIDE)[1]));
+      const border = 3 * CELL_SIDE;
+      const lines = [0.75, 2.75, 4.75].map(y => Array.from({ length: 30 }, (_, i) => colorAt(image, border - 1 - i, y * CELL_SIDE)[1]));
       expect(Math.max(...lines.map(green => green[0]))).toBeLessThan(0xa0 * 0.15);
-      expect(lines.flat().filter(value => value > 0xa0 * 0.15 && value < 0xa0 * 0.98).length / lines.length).toBeGreaterThan(TILE_SIDE * 0.35);
+      expect(lines.flat().filter(value => value > 0xa0 * 0.15 && value < 0xa0 * 0.98).length / lines.length).toBeGreaterThan(CELL_SIDE * 0.35);
       expect(lines.map(green => green.at(-1))).toEqual([0xa0, 0xa0, 0xa0]);
     });
 
     it('keeps the middle of a cell with a marker clear, with the dark all around', () => {
       const map = letterMap(['aaa', 'aaa', 'aaa'], { a: flat('#80a060', 5) }, [[1, 1]]);
       const image = painted(map, new Set([numberOf(3, [1, 1])]));
-      const green = (away: number) => colorAt(image, 2 * TILE_SIDE + away, 1.75 * TILE_SIDE)[1];
+      const green = (away: number) => colorAt(image, 2 * CELL_SIDE + away, 1.75 * CELL_SIDE)[1];
       expect([-4, 0, 3].map(green)).toEqual([0xa0, 0xa0, 0xa0]);
       expect(green(11)).toBeLessThan(0xa0 * 0.35);
     });
@@ -434,7 +434,7 @@ describe('changedBox', () => {
   const wideSight = new Set(Array(WIDE * WIDE).keys());
   const all = new Set(Array(SIDE * SIDE).keys());
   /** Wide mountains, at half the pixels a cell to paint all of their many cells in a quarter of the time. */
-  const mountains = (map: HexMap, seen: Seen | null = null) => atSide(lined(map, seen), Object.values(tiles).map(id => recipeIn({}, id)), TILE_SIDE / 2);
+  const mountains = (map: HexMap, seen: Seen | null = null) => atSide(lined(map, seen), Object.values(tiles).map(id => recipeIn({}, id)), CELL_SIDE / 2);
 
   it.each([
     ['a terrain', () => [lined(letterMap(rows, tiles)), lined(letterMap(changedRows([8, 8], rows[8][8] === 'g' ? 'm' : 'g'), tiles))] as const],
@@ -463,7 +463,7 @@ describe('changedBox', () => {
       return new Land(lined(letterMap(Array.from({ length: size }, () => 'm'.repeat(size)), tiles, places), new Set(seen)));
     };
     const [before, next] = [land(false), land(true)];
-    expect(before.scene.side).toBe(TILE_SIDE);
+    expect(before.scene.side).toBe(CELL_SIDE);
     const { count, outside } = differencesOutside(changedBetween(before, next)!, wholePicture(before), wholePicture(next));
     expect(outside).toEqual([]);
     expect(count).toBeGreaterThan(0);
@@ -472,7 +472,7 @@ describe('changedBox', () => {
   it.each([83, 95, 110])('is of whole pixels that can be painted once one cell of a map %i cells a side changes', size => {
     const wide = Array.from({ length: size }, () => 'g'.repeat(size));
     const before = lined(letterMap(wide, tiles));
-    expect(before.side).toBeLessThan(TILE_SIDE);
+    expect(before.side).toBeLessThan(CELL_SIDE);
     for (const cell of [[0, 0], [39, 40], [size - 1, size - 1]] as const) {
       const next = lined(letterMap(wide.map((row, r) => (r === cell[1] ? row.slice(0, cell[0]) + 'm' + row.slice(cell[0] + 1) : row)), tiles));
       const box = boxBetween(before, next)!;
@@ -485,7 +485,7 @@ describe('changedBox', () => {
     const wood = (density: 'normal' | 'dense') => lined(letterMap(Array.from({ length: 6 }, () => 'ff' + 'o'.repeat(18)), { f: { kind: 'forest', density }, o: { kind: 'forest', density: 'sparse' } }));
     const box = boxBetween(wood('normal'), wood('dense'))!;
     expect(box.left).toBe(0);
-    expect(box.right).toBeLessThan(6 * TILE_SIDE);
+    expect(box.right).toBeLessThan(6 * CELL_SIDE);
   });
 
   it('holds all of a town that stands on land which looks another way', () => {
@@ -525,8 +525,8 @@ describe('changedBox', () => {
   it('stays around a cell that changes away from the roads of a map, and holds all of a road that turns', () => {
     const land = (row: string) => new Land(lined(letterMap(['gggggggggggggggg', 'gggggggggggggggg', '================', 'gggggggggggggggg', 'gggggggggggggggg', 'gggggggggggggggg', row, 'gggggggggggggggg'], { g: 'grass', '=': 'road', d: 'desert' })));
     const box = changedBetween(land('gggggggggggggggg'), land('gggggggdgggggggg'))!;
-    expect((box.right - box.left) / TILE_SIDE).toBeLessThan(7);
-    expect(box.top / TILE_SIDE).toBeGreaterThan(2);
+    expect((box.right - box.left) / CELL_SIDE).toBeLessThan(7);
+    expect(box.top / CELL_SIDE).toBeGreaterThan(2);
   });
 
   it('is nothing for a map that shows the same, a change in a cell never seen included', () => {
@@ -559,7 +559,7 @@ describe('changedBox', () => {
 
 describe('pixelsPerCell', () => {
   it('gives a cell 24 pixels, and fewer on a map with too many of them', () => {
-    expect(pixelsPerCell({ cols: 12, rows: 29 })).toBe(TILE_SIDE);
+    expect(pixelsPerCell({ cols: 12, rows: 29 })).toBe(CELL_SIDE);
     for (const [cols, rows] of [[200, 200], [5000, 1], [1, 5000], [1000, 900]]) {
       const side = pixelsPerCell({ cols, rows });
       expect(side % 2).toBe(0);
@@ -613,7 +613,7 @@ describe('paintSample', () => {
     const kinds = kindsAt(scale);
     const samples = kinds.map(id => paintSample(recipeIn({ style, scale }, id)));
     for (const { width, height, data } of samples) {
-      expect([width, height]).toEqual([TILE_SIDE, TILE_SIDE]);
+      expect([width, height]).toEqual([CELL_SIDE, CELL_SIDE]);
       expect(data.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
     }
     expect(new Set(samples.map(({ data }) => data.join())).size).toBe(kinds.length);

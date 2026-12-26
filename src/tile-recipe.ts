@@ -1,6 +1,6 @@
 import { COLOR_SCHEMA, SHOWN_MISTAKES, color, flag, isAbsent, list, mapping, named, oneByKind, oneOf, optional, own, someOf, text, whole, without, type Field, type FieldsOf, type Raw, type TileProblem } from './tile-fields.js';
 import { TILE_PIECES, type TilePiece } from './tile-pieces.js';
-import { ABOVE_WORDS, BUILDING_FORMS, FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, TILE_SIDE, type AboveKind, type AboveWord, type BoxShapeKind, type BuildingForm, type TileParams, type TilePattern } from './tile-terms.js';
+import { ABOVE_WORDS, BUILDING_FORMS, FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, CELL_SIDE, type AboveKind, type AboveWord, type BoxShapeKind, type BuildingForm, type TileParams, type TilePattern } from './tile-terms.js';
 import { isRecord } from './tile-values.js';
 
 export type { TileProblem } from './tile-fields.js';
@@ -305,8 +305,8 @@ const [SHAPE, GATE_SHAPE] = [TILE_LIMITS.side, TILE_LIMITS.gateSide].map(side =>
 /** The canvas of `what`, up to `side` pixels wide and high, and what is drawn on it. */
 const canvas = (what: string, side: number, shape: Field<TileShape>) => ({
   shapes: someOf(shape, TILE_LIMITS.shapes, `The ${what} has no shape to draw, so it is left out.`),
-  width: whole(3, side, TILE_SIDE),
-  height: whole(3, side, TILE_SIDE),
+  width: whole(3, side, CELL_SIDE),
+  height: whole(3, side, CELL_SIDE),
 });
 const TOWER = mapping<TilePicture>('A tower', canvas('tower', TILE_LIMITS.side, named('shape', SHAPE)));
 const GATE_PICTURE = mapping<TilePicture>('A picture', canvas('picture', TILE_LIMITS.gateSide, GATE_SHAPE));

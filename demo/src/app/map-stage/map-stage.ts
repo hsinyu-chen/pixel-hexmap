@@ -1,5 +1,5 @@
 import { Component, ElementRef, afterRenderEffect, computed, inject, signal, untracked, viewChild } from '@angular/core';
-import { cellAt, centreOf, halfHeightAt, mapSpan } from 'pixel-hexmap';
+import { cellAt, centerOf, halfHeightAt, mapSpan } from 'pixel-hexmap';
 import { pixelsPerCell } from 'pixel-hexmap/draw';
 import { Hdr } from '../hdr';
 import { HexMapView } from '../hex-map-view/hex-map-view';
@@ -45,9 +45,9 @@ export class MapStage {
   private readonly marked = signal<number | null>(null);
   protected readonly mark = computed(() => {
     const cell = this.marked();
-    return cell !== null && cell < this.state.cells().length ? this.centreOf(cell) : null;
+    return cell !== null && cell < this.state.cells().length ? this.centerOf(cell) : null;
   });
-  protected readonly walker = computed(() => (this.state.fog() ? this.centreOf(this.state.here()) : null));
+  protected readonly walker = computed(() => (this.state.fog() ? this.centerOf(this.state.here()) : null));
   protected readonly told = computed(() => {
     const cell = this.marked();
     if (cell === null || cell >= this.state.cells().length) return '';
@@ -180,8 +180,8 @@ export class MapStage {
     if (cells.length > 0) this.use(cells);
   }
 
-  private centreOf(cell: number): Point {
-    return centreOf(this.state.size(), cell);
+  private centerOf(cell: number): Point {
+    return centerOf(this.state.size(), cell);
   }
 
   private cellAt(point: Point): number | null {

@@ -1,8 +1,8 @@
 import { emptyPixels, type Pixels, type Rgb } from './tile-pixels.js';
-import { TILE_SIDE } from './tile-terms.js';
+import { CELL_SIDE } from './tile-terms.js';
 import { remembered } from './tile-values.js';
 
-/** How far the glow around what shines reaches, in pixels at {@link TILE_SIDE} a cell, and how strong it is right at the light. */
+/** How far the glow around what shines reaches, in pixels at {@link CELL_SIDE} a cell, and how strong it is right at the light. */
 const GLOW = { reach: 8, strongest: 0.3 } as const;
 
 /** How many times over a light takes its share off the filter laid over it, before it is laid on what is left: around a lamp that brings back more of the walls than it hides of them. */
@@ -15,7 +15,7 @@ export interface Light {
 }
 
 /** How far off a picture that shines its light reaches, in cells. */
-export const LIGHT_REACH = GLOW.reach / TILE_SIDE;
+export const LIGHT_REACH = GLOW.reach / CELL_SIDE;
 
 /** How strong the glow is `far` pixels off what shines, from 0 to 1. */
 export function glowAt(far: number): number {
@@ -24,7 +24,7 @@ export function glowAt(far: number): number {
 
 /** The pixels around one that its glow reaches with `side` pixels a cell, with how strong it is there, and how far along a row that is at most. */
 const glowsWith = remembered(side => {
-  const scale = TILE_SIDE / side;
+  const scale = CELL_SIDE / side;
   const room = Math.floor(GLOW.reach / scale);
   const across = 2 * room + 1;
   const around = Array.from({ length: across * across }, (_, i) => ({ x: i % across - room, y: Math.floor(i / across) - room }))

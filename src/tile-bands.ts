@@ -1,8 +1,8 @@
-import { HALF_HEIGHT, SIDES, centreAt, pastSide } from './hex-layout.js';
+import { HALF_HEIGHT, SIDES, centerAt, pastSide } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import type { BandLook, GateLie } from './tile-look.js';
-import { MIN_STRIP, TILE_SIDE } from './tile-recipe.js';
+import { MIN_STRIP, CELL_SIDE } from './tile-recipe.js';
 import { clamp } from './tile-values.js';
 
 export type Point = readonly [x: number, y: number];
@@ -52,7 +52,7 @@ export interface BandSpot {
 /** How far inside a band that wanders the middle of a cell is at least, in cells, so that it shows its own terrain. */
 const MIDDLE_ROOM = 0.05;
 /** Half the width of the line along the middle of a band, in cells, and how many dashes of a broken one a cell has. */
-const LINE = { half: 1 / TILE_SIDE, dashes: 2 } as const;
+const LINE = { half: 1 / CELL_SIDE, dashes: 2 } as const;
 /** What counts as nothing beside half a pixel, in cells. */
 const HAIR = 1e-6;
 /**
@@ -155,8 +155,8 @@ export class Bands {
     const look = this.lookOf(wall);
     const stretch = this.stretchOf(at, wall, look);
     const sides = this.sidesOf(at, wall);
-    if (sides.length < 2) return this.isByDark(at) || sides.some(side => this.gateEndBeside(at, side, wall)?.next) ? [] : [this.endIn(at, wall)?.at ?? centreOf(at)];
-    const middle = stretch ? this.middleIn(at, wall, stretch, look) : centreOf(at);
+    if (sides.length < 2) return this.isByDark(at) || sides.some(side => this.gateEndBeside(at, side, wall)?.next) ? [] : [this.endIn(at, wall)?.at ?? centerOf(at)];
+    const middle = stretch ? this.middleIn(at, wall, stretch, look) : centerOf(at);
     if (this.partsIn(at, wall)) return [middle];
     if (!this.turnsIn(at, wall) || ALL_SIDES.some(side => this.goesUnder(beside(at, side), wall) || this.isGatehouse(beside(at, side)))) return [];
     // Beside where three walls meet that has the tower, and of corners one after another the first.
@@ -224,7 +224,7 @@ export class Bands {
   private lineInto(at: At, side: number, wall: number, look: BandLook): Point[] {
     if (!this.carries(at, wall)) return [];
     const stretch = this.stretchOf(at, wall, look);
-    return finely(stretch ? [...this.bend(at, side, stretch, wall, look).reverse(), this.middleIn(at, wall, stretch, look)] : [sideOf(at, side), centreOf(at)]);
+    return finely(stretch ? [...this.bend(at, side, stretch, wall, look).reverse(), this.middleIn(at, wall, stretch, look)] : [sideOf(at, side), centerOf(at)]);
   }
 
   private partsIn(at: At, terrain: number): boolean {
@@ -235,11 +235,11 @@ export class Bands {
   private turnsIn(at: At, terrain: number): boolean {
     const stretch = this.stretchOf(at, terrain, this.lookOf(terrain));
     if (!stretch || stretch.end !== undefined) return false;
-    const [x, y] = centreOf(at);
+    const [x, y] = centerOf(at);
     const [a, b] = [stretch.from, stretch.to].map(side => {
       const next = beside(at, side);
       const on = this.sidesOf(next, terrain).filter(way => way !== turned(side, 3));
-      const [farX, farY] = centreOf(on.length === 1 ? beside(next, on[0]) : next);
+      const [farX, farY] = centerOf(on.length === 1 ? beside(next, on[0]) : next);
       const length = Math.hypot(farX - x, farY - y);
       return [(farX - x) / length, (farY - y) / length];
     });
@@ -322,7 +322,7 @@ export class Bands {
 
   /** Where all that comes to a gate meets under it. */
   private middleOfGate(at: At): Point {
-    const [x, y] = centreOf(at);
+    const [x, y] = centerOf(at);
     return [x + this.gateIn(this.cellOf(at)).aside, y];
   }
 
@@ -337,7 +337,7 @@ export class Bands {
     const down = Math.sign(SIDES[side][1]);
     const other = ALL_SIDES.find(at => at !== side && Math.sign(SIDES[at][1]) === down);
     if (down === 0 || other === undefined || this.isWall(terrain) || this.gateIn(this.cellOf(gate)).lie !== 'across' || this.isStrip(this.terrainAt(beside(gate, other)))) return sideOf(gate, side);
-    const [x, y] = centreOf(gate);
+    const [x, y] = centerOf(gate);
     return [x, y + down * HALF_HEIGHT];
   }
 
@@ -494,7 +494,7 @@ export class Bands {
       const points = [...way(stretch.from).reverse(), this.middleIn(at, terrain, stretch, look), ...on];
       return [courseThrough(points, true, here)];
     }
-    const middle = this.isGatehouse(at) ? this.middleOfGate(at) : centreOf(at);
+    const middle = this.isGatehouse(at) ? this.middleOfGate(at) : centerOf(at);
     const sides = this.sidesOf(at, terrain);
     if (sides.length === 0) return [courseThrough([middle], true, here)];
     // Across from a side it comes in by, it goes on into the dark.
@@ -543,7 +543,7 @@ export class Bands {
     const own = this.terrainAt(at);
     const over = this.scene.looks[own].band ?? look;
     const through = this.stretchOf(at, own, over);
-    const [x, y] = through ? this.middleIn(at, own, through, over) : centreOf(at);
+    const [x, y] = through ? this.middleIn(at, own, through, over) : centerOf(at);
     const [sideX, sideY] = sideOf(at, stretch.from);
     // Short of the far side by more than two strips fill between them, so that none of it shows there.
     const short = clamp(look.half - over.half + MIDDLE_ROOM + ROOM.strips, 0, MOST_SHORT) / Math.hypot(sideX - x, sideY - y);
@@ -830,8 +830,8 @@ function beside({ col, row }: At, side: number): At {
   return { col: nextCol, row: nextRow };
 }
 
-function centreOf({ col, row }: At): Point {
-  const { x, y } = centreAt(col, row);
+function centerOf({ col, row }: At): Point {
+  const { x, y } = centerAt(col, row);
   return [x, y];
 }
 
@@ -839,7 +839,7 @@ function centreOf({ col, row }: At): Point {
 function postOf({ half, wall }: BandLook): { readonly width: number; readonly height: number; readonly below: number } {
   if (!wall) return { width: 0, height: 0, below: 0 };
   const { rises, tower } = wall;
-  return tower ? { width: tower.width, height: tower.height, below: half + TOWER_FOOT } : { width: half * 2, height: half * 2 + rises / TILE_SIDE, below: half };
+  return tower ? { width: tower.width, height: tower.height, below: half + TOWER_FOOT } : { width: half * 2, height: half * 2 + rises / CELL_SIDE, below: half };
 }
 
 /** How far along a length in cells to look for a way, from its start to its end, so near to each other that none fits between. */
@@ -853,27 +853,27 @@ function finely(points: readonly Point[]): Point[] {
   return points.flatMap(([x, y], i): Point[] => {
     if (i === points.length - 1) return [[x, y]];
     const [toX, toY] = points[i + 1];
-    const steps = Math.max(1, Math.round(Math.hypot(toX - x, toY - y) * TILE_SIDE));
+    const steps = Math.max(1, Math.round(Math.hypot(toX - x, toY - y) * CELL_SIDE));
     return Array.from({ length: steps }, (_, step) => [x + (toX - x) * step / steps, y + (toY - y) * step / steps]);
   });
 }
 
 /** The middle of one side of a cell. */
 function sideOf(at: At, side: number): Point {
-  const [x, y] = centreOf(at);
+  const [x, y] = centerOf(at);
   return [x + SIDES[side][0] / 2, y + SIDES[side][1] / 2];
 }
 
 /** The corner of a cell between a side and the next one clockwise, where it meets the cells past both. */
 function cornerOf(at: At, side: number): Point {
-  const [x, y] = centreOf(at);
+  const [x, y] = centerOf(at);
   const [a, b] = [SIDES[side], SIDES[turned(side, 1)]];
   return [x + (a[0] + b[0]) / 3, y + (a[1] + b[1]) / 3];
 }
 
 /** Where a stretch is halfway through a cell: as far off its middle as the turn takes it, which leaves a straight one straight down the map, and for one that wanders as far as its width lets it. */
 function middleOf(at: At, { from, to }: Stretch, { half, wanders }: BandLook): Point {
-  const [x, y] = centreOf(at);
+  const [x, y] = centerOf(at);
   const [dx, dy] = [(SIDES[from][0] + SIDES[to][0]) / 4, (SIDES[from][1] + SIDES[to][1]) / 4];
   const share = wanders ? Math.min(1, (half - MIDDLE_ROOM) / Math.max(1e-6, Math.hypot(dx, dy))) : 1;
   return [x + dx * share, y + dy * share];

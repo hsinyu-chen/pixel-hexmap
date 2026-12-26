@@ -1,6 +1,6 @@
 import { DOCUMENT, Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import {
-  FILTERS, TERRAIN_KINDS, UNSEEN, centreOf, isStyleId, readTileRecipe,
+  FILTERS, TERRAIN_KINDS, UNSEEN, centerOf, isStyleId, readTileRecipe,
   type GridSize, type HexMap, type MapFilter, type MapScale, type StyleAndScale, type StyleId, type TileParam, type TileProblem, type WrittenRecipe,
 } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
@@ -106,7 +106,7 @@ export class MapState {
   /** Which cells were ever seen, and what lies over those that are out of sight, twice where they are half forgotten. The same while somebody paints. */
   private readonly sight = computed(() => {
     const size = this.size();
-    const centres = Array.from({ length: size.cols * size.rows }, (_, cell) => centreOf(size, cell));
+    const centres = Array.from({ length: size.cols * size.rows }, (_, cell) => centerOf(size, cell));
     const farFrom = (walked: readonly number[]) => centres.map(({ x, y }) => Math.min(...walked.map(at => Math.hypot(centres[at].x - x, centres[at].y - y))));
     const [near, far] = [farFrom(this.walked()), farFrom([this.here()])];
     const over = (least: number): MapFilter => ({ ...FILTERS.remembered, cells: [...near.keys()].filter(cell => far[cell] > SIGHT.now && near[cell] > least && near[cell] <= SIGHT.old) });

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
-import { UNSEEN, centreOf, daylight } from 'pixel-hexmap';
+import { UNSEEN, centerOf, daylight } from 'pixel-hexmap';
 import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/draw';
 import { LOOK_PROMPTS, mapPrompt } from 'pixel-hexmap/prompt';
 import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
@@ -172,7 +172,7 @@ describe('the examples', () => {
     expect(firstDifference(shownOn(canvas), paintMap(hexScene(ISLAND)))).toBeNull();
 
     const cell = 2 * ISLAND.cols + 3;
-    const { x, y } = centreOf(ISLAND, cell);
+    const { x, y } = centerOf(ISLAND, cell);
     vi.spyOn(canvas, 'clientWidth', 'get').mockReturnValue(canvas.width / 2);
     vi.spyOn(canvas, 'clientHeight', 'get').mockReturnValue(canvas.height / 2);
     const click = new MouseEvent('click');

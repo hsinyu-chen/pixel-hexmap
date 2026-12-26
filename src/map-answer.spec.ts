@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { neighboursOf, type GridSize } from './hex-layout.js';
+import { neighborsOf, type GridSize } from './hex-layout.js';
 import { hexScene } from './hex-scene.js';
 import { mapFromAnswer, type PlannedMap } from './map-answer.js';
 import { TERRAIN_KINDS } from './styles.js';
@@ -19,10 +19,10 @@ const cellsOf = ({ cells, looks }: PlannedMap['map'], ...kinds: readonly string[
 /** Whether a way over cells of `kinds` leads from one beside or among `from` to one beside or among `to`. */
 function joins(map: PlannedMap['map'], kinds: readonly string[], from: readonly number[], to: readonly number[]): boolean {
   const open = new Set(cellsOf(map, ...kinds));
-  const near = (cell: number, goals: readonly number[]) => goals.includes(cell) || neighboursOf(map, cell).some(beside => goals.includes(beside));
+  const near = (cell: number, goals: readonly number[]) => goals.includes(cell) || neighborsOf(map, cell).some(beside => goals.includes(beside));
   const reached = [...open].filter(cell => near(cell, from));
   for (const cell of reached) open.delete(cell);
-  for (const cell of reached) for (const beside of neighboursOf(map, cell)) if (open.delete(beside)) reached.push(beside);
+  for (const cell of reached) for (const beside of neighborsOf(map, cell)) if (open.delete(beside)) reached.push(beside);
   return reached.some(cell => near(cell, to));
 }
 
@@ -35,7 +35,7 @@ describe('mapFromAnswer', () => {
     expect(joins(map, ['river'], cellsOf(map, 'mountain'), cellsOf(map, 'sea'))).toBe(true);
     expect(joins(map, ['river'], cellsOf(map, 'forest'), cellsOf(map, 'town'))).toBe(true);
     expect(cellsOf(map, 'gate')).toHaveLength(1);
-    expect(cellsOf(map, 'gate').flatMap(gate => neighboursOf(map, gate)).filter(cell => cellsOf(map, 'wall').includes(cell)).length).toBeGreaterThan(0);
+    expect(cellsOf(map, 'gate').flatMap(gate => neighborsOf(map, gate)).filter(cell => cellsOf(map, 'wall').includes(cell)).length).toBeGreaterThan(0);
   });
 
   it('joins one castle and a town by a road', () => {

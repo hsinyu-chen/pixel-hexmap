@@ -1,6 +1,6 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import axe from 'axe-core';
-import { TERRAIN_KINDS, centreOf, mapSpan, type TerrainKind } from 'pixel-hexmap';
+import { TERRAIN_KINDS, centerOf, mapSpan, type TerrainKind } from 'pixel-hexmap';
 import { HexCanvas } from 'pixel-hexmap/draw';
 import { mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -116,7 +116,7 @@ describe('App', () => {
     vi.spyOn(surface(), 'getBoundingClientRect').mockReturnValue({ left: 10, top: 20, width: span.width * 10, height: span.height * 10 } as DOMRect);
     surface().setPointerCapture = () => undefined;
     const at = (type: string, col: number, row: number, { pointerType = 'mouse', buttons = 1 } = {}) => {
-      const { x, y } = centreOf(state.size(), row * state.size().cols + col);
+      const { x, y } = centerOf(state.size(), row * state.size().cols + col);
       surface().dispatchEvent(new PointerEvent(type, { clientX: 10 + x * 10, clientY: 20 + y * 10, button: 0, buttons, pointerType }));
     };
     const before = state.cells();

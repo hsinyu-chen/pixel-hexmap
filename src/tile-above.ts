@@ -8,7 +8,7 @@ import { SHADOW } from './tile-summits.js';
 /** Lays `color` over the pixel `x`, `y` off the middle of a picture, hiding `share` of what is there; whether it shines under a filter with lights. */
 type Put = (x: number, y: number, color: Rgb, share: number, shines?: boolean) => void;
 
-/** How one kind of thing that floats over a terrain is strewn, and drawn; lengths in pixels at `TILE_SIDE` a cell. */
+/** How one kind of thing that floats over a terrain is strewn, and drawn; lengths in pixels at `CELL_SIDE` a cell. */
 interface AboveRule {
   /** How far apart they are, across and down. */
   readonly apart: readonly [across: number, down: number];

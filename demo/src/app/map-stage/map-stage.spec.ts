@@ -1,5 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { centreOf, mapSpan, type GridSize } from 'pixel-hexmap';
+import { centerOf, mapSpan, type GridSize } from 'pixel-hexmap';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapState } from '../map-state';
 import { MapStage } from './map-stage';
@@ -36,7 +36,7 @@ describe('MapStage in a narrow window', () => {
   };
   /** Where `cell` of a map of `size` lies in what shows, from its top left corner. */
   const placeOf = (cell: number, size: GridSize = SIZE) => {
-    const { x, y } = centreOf(size, cell);
+    const { x, y } = centerOf(size, cell);
     return [x * SIDE - box.scrollLeft, y * SIDE - box.scrollTop].map(Math.round);
   };
   const MIDDLE = [VIEW / 2, VIEW / 2];

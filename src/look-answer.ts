@@ -1,6 +1,6 @@
 import { AMOUNT_WORDS, HEIGHT_WORDS, MOST_SHAPES, NO_PATTERN, type LookWay } from './look-prompts.js';
 import { BLACK, colorOf, lightness, mixed, rgbOf, type Rgb } from './tile-pixels.js';
-import { BOX_SHAPES, TILE_SIDE, readTileRecipe, type TileLayer, type TileProp, type WrittenRecipe } from './tile-recipe.js';
+import { BOX_SHAPES, CELL_SIDE, readTileRecipe, type TileLayer, type TileProp, type WrittenRecipe } from './tile-recipe.js';
 import { drawSprite } from './tile-sprite.js';
 import { SHADOW } from './tile-summits.js';
 import { isRecord } from './tile-values.js';
@@ -82,7 +82,7 @@ function valueOf(words: Readonly<Record<string, number>>, word: unknown): number
 
 /** Whether `prop` can be made out on ground of the colour `ground`. */
 function standsOut(prop: TileProp, ground: Rgb): boolean {
-  const { data } = drawSprite(prop, ground, TILE_SIDE).pixels;
+  const { data } = drawSprite(prop, ground, CELL_SIDE).pixels;
   let shown = 0;
   let solid = 0;
   let lost = 0;

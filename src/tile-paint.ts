@@ -1,4 +1,4 @@
-import { centreAt, type MapPoint } from './hex-layout.js';
+import { centerAt, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { litScene, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { areLitBy, shownFilters, type MapFilter } from './map-filter.js';
@@ -9,7 +9,7 @@ import { glowAt, hideLight } from './tile-lights.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { BLACK, emptyPixels, layOver, layUpTo, mixed, type Pixels, type Rgb } from './tile-pixels.js';
-import { TILE_SIDE, type TileRecipe } from './tile-recipe.js';
+import { CELL_SIDE, type TileRecipe } from './tile-recipe.js';
 import { drawnBoxOf, type Grown } from './tile-relief.js';
 import { RISES } from './tile-rises.js';
 import type { Picture } from './tile-sprite.js';
@@ -20,7 +20,7 @@ import { WATER_FRAMES, swayed } from './tile-water.js';
 const FOG: Rgb = [14, 15, 20];
 const FOG_LINE: Rgb = mixed(FOG, [70, 78, 96], 0.28);
 
-/** Widths along a border, in pixels at {@link TILE_SIDE} a cell: the outline and the rim of the upper terrain, its shadow on the lower one, and the banks around a liquid. */
+/** Widths along a border, in pixels at {@link CELL_SIDE} a cell: the outline and the rim of the upper terrain, its shadow on the lower one, and the banks around a liquid. */
 const OUTLINE = 1.1;
 const RIM = 2.4;
 const SHADOW = { near: 1.4, far: 2.6 };
@@ -105,20 +105,20 @@ const MOST_OF_HOUSE = 0.6;
 /** What a sample of a wall stands on. */
 const UNDER_WALL: TileRecipe = { height: 0, liquid: false, ground: { base: '#8d9a78', layers: [] }, props: [] };
 
-/** A square piece, {@link TILE_SIDE} pixels a side, of land that looks like `recipe`: where the props and buildings that show whole cover the most, or around the largest of those that grow; of a wall, its end. What floats over it is left out, which would blur the rest at this size. */
+/** A square piece, {@link CELL_SIDE} pixels a side, of land that looks like `recipe`: where the props and buildings that show whole cover the most, or around the largest of those that grow; of a wall, its end. What floats over it is left out, which would blur the rest at this size. */
 export function paintSample(look: TileRecipe): Pixels {
   // Of a city the houses are to be seen, not a tree among them.
   const recipe = look.buildings ? { ...look, props: [] } : look;
   if (recipe.strip?.wall) return paintWallEnd(recipe);
   const wide = recipe.props.some(({ grows }) => grows);
   const across = wide ? WIDE_SAMPLE_CELLS : 1;
-  const side = TILE_SIDE / across;
+  const side = CELL_SIDE / across;
   const count = SAMPLE_CELLS * SAMPLE_CELLS;
   const land = sampleLand([recipe], side, { cols: SAMPLE_CELLS, terrain: new Int16Array(count) });
   const standing = Array.from({ length: count }, (_, cell) => [
     ...land.propsOf(cell).map(({ prop: { width, height }, x, foot }) => ({ width, height, x, y: foot - height / 2 })),
     ...(land.relief?.standingOn(cell) ?? []).map(({ prop, x, foot, height: tall }) => {
-      const height = tall / TILE_SIDE;
+      const height = tall / CELL_SIDE;
       return { width: height * prop.width / prop.height, height, x, y: foot - height / 2 };
     }),
     ...(land.city?.housesOf(cell) ?? []).map(house => {
@@ -142,7 +142,7 @@ export function paintSample(look: TileRecipe): Pixels {
   }
   const left = Math.round((shown.x - across / 2) * side);
   const top = Math.round((shown.y - across / 2) * side);
-  return landPainter(land)({ left, top, right: left + TILE_SIDE, bottom: top + TILE_SIDE });
+  return landPainter(land)({ left, top, right: left + CELL_SIDE, bottom: top + CELL_SIDE });
 }
 
 /** A map seen all over of the terrains that look like `recipes`, by their indexes in the cells of `terrain`, row by row. */
@@ -155,12 +155,12 @@ function sampleLand(recipes: readonly TileRecipe[], side: number, { cols, terrai
 function paintWallEnd(recipe: TileRecipe): Pixels {
   const cols = 3;
   const end = cols + 1;
-  const land = sampleLand([UNDER_WALL, recipe], TILE_SIDE, { cols, terrain: Int16Array.of(0, 0, 0, 1, 1, 0, 0, 0, 0) });
+  const land = sampleLand([UNDER_WALL, recipe], CELL_SIDE, { cols, terrain: Int16Array.of(0, 0, 0, 1, 1, 0, 0, 0, 0) });
   const [tower] = land.towersOf(end);
-  const { x, y } = centreAt(end % cols, 1);
-  const right = Math.round((tower ? tower.x + tower.prop.width / 2 : x + 0.5) * TILE_SIDE) + 2;
-  const bottom = Math.round((tower ? tower.foot : y + 0.3) * TILE_SIDE) + 2;
-  return landPainter(land)({ left: right - TILE_SIDE, top: bottom - TILE_SIDE, right, bottom });
+  const { x, y } = centerAt(end % cols, 1);
+  const right = Math.round((tower ? tower.x + tower.prop.width / 2 : x + 0.5) * CELL_SIDE) + 2;
+  const bottom = Math.round((tower ? tower.foot : y + 0.3) * CELL_SIDE) + 2;
+  return landPainter(land)({ left: right - CELL_SIDE, top: bottom - CELL_SIDE, right, bottom });
 }
 
 /** The rows of pixels of a piece: the props standing around a piece are drawn for it too, so a flat one costs far more. */
@@ -198,7 +198,7 @@ class Painter {
   private readonly cells: Int32Array;
   /** By pixel: the land of the cell of the last thing drawn there, one of {@link HexScene.land}, or {@link NOBODY}, or {@link WALL}. */
   private readonly standers: Int16Array;
-  /** Pixels at {@link TILE_SIDE} a cell to one pixel of the picture. */
+  /** Pixels at {@link CELL_SIDE} a cell to one pixel of the picture. */
   private readonly scale: number;
   /** {@link FilterGuides}, each null until something is in it. */
   private lights: Pixels | null = null;
@@ -213,7 +213,7 @@ class Painter {
     this.width = box.right - box.left;
     this.height = box.bottom - box.top;
     this.out = emptyPixels(this.width, this.height);
-    this.scale = TILE_SIDE / scene.side;
+    this.scale = CELL_SIDE / scene.side;
     this.cells = new Int32Array(this.width * this.height);
     this.standers = new Int16Array(this.width * this.height);
     this.eachPixel((at, px, py) => {
@@ -277,7 +277,7 @@ class Painter {
       const border = isPlain ? null : land.borderAt(cell, px, py);
       const { shining, liquid, base } = looks[border ? border.terrain : ground[cell]];
       if (!shining) return;
-      const lip = (border?.lip ?? Infinity) * TILE_SIDE;
+      const lip = (border?.lip ?? Infinity) * CELL_SIDE;
       // Of the bank of a liquid only the foam is its own; the earth is lit by it.
       const strength = liquid && lip < BANK.foot ? glowAt(BANK.foot - lip) : shining(Math.floor((px + 0.5) * scale), Math.floor((py + 0.5) * scale));
       if (strength > 0) (this.shining ??= emptyPixels(this.width, this.height)).data.set([...base, strength * 255], at * 4);
@@ -326,8 +326,8 @@ class Painter {
   private border(cell: number, px: number, py: number, x: number, y: number, frame: number): Rgb {
     const border = this.land.borderAt(cell, px, py);
     const look = this.scene.looks[border.terrain];
-    const lip = border.lip * TILE_SIDE;
-    const inside = border.inside * TILE_SIDE;
+    const lip = border.lip * CELL_SIDE;
+    const inside = border.inside * CELL_SIDE;
     const color = this.groundAt(cell, border.terrain, px, py, x, y, frame);
     if (border.onLine && look.band?.line) return look.band.line;
     if (look.liquid && border.isUnderBridge) return lip < BRIDGE_SHADOW.far ? mixed(color, BLACK, lip < BRIDGE_SHADOW.near ? 0.6 : 0.32) : color;
@@ -470,7 +470,7 @@ class Painter {
   /** How much of what covers a pixel is left there: less towards the middle of a cell with a marker. */
   private clearing(at: number, px: number, py: number): number {
     const cell = this.cells[at];
-    return this.scene.marked.has(cell) ? faded(this.land.offCentre(cell, px, py), CLEARING) : 1;
+    return this.scene.marked.has(cell) ? faded(this.land.offCenter(cell, px, py), CLEARING) : 1;
   }
 
   private blend(at: number, color: Rgb, share: number): void {

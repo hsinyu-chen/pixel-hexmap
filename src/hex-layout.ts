@@ -21,14 +21,14 @@ export function standsEast(row: number): boolean {
 }
 
 /** Where the centre of the cell in a column and a row, both counted from 0, is drawn, on the map or off it; cells are square data shown as hexagons, each row half a cell off the ones beside it. */
-export function centreAt(col: number, row: number): MapPoint {
+export function centerAt(col: number, row: number): MapPoint {
   return { x: col + 0.5 + PAD + (standsEast(row) ? ROW_SHIFT : -ROW_SHIFT), y: row + 0.5 + PAD };
 }
 
 /** Where the centre of a cell of a map is drawn, by the number of the cell, `row * cols + col`, both counted from 0. Throws for one that the map does not have. */
-export function centreOf({ cols, rows }: GridSize, cell: number): MapPoint {
+export function centerOf({ cols, rows }: GridSize, cell: number): MapPoint {
   if (!Number.isInteger(cell) || cell < 0 || cell >= cols * rows) throw new Error(`The cell is ${cell}; the cells of the map go from 0 to ${cols * rows - 1}.`);
-  return centreAt(cell % cols, Math.floor(cell / cols));
+  return centerAt(cell % cols, Math.floor(cell / cols));
 }
 
 /** How many columns and rows a map has. */
@@ -47,7 +47,7 @@ export function pastSide(col: number, row: number, side: number): readonly [col:
 }
 
 /** The cells beside another on the map, by their numbers, `row * cols + col`, clockwise from the east: six, or fewer at its edge. */
-export function neighboursOf({ cols, rows }: GridSize, cell: number): number[] {
+export function neighborsOf({ cols, rows }: GridSize, cell: number): number[] {
   return SIDES.map((_, side) => pastSide(cell % cols, Math.floor(cell / cols), side))
     .filter(([col, row]) => col >= 0 && row >= 0 && col < cols && row < rows)
     .map(([col, row]) => row * cols + col);
@@ -88,7 +88,7 @@ export function cellAt(size: GridSize, { x, y }: MapPoint): number | null {
   let least = Infinity;
   for (let row = Math.max(0, Math.floor(y) - 1); row < Math.min(size.rows, Math.floor(y) + 2); row++) {
     for (let col = Math.max(0, Math.floor(x) - 1); col < Math.min(size.cols, Math.floor(x) + 1); col++) {
-      const centre = centreAt(col, row);
+      const centre = centerAt(col, row);
       const distance = hexDistance(x - centre.x, y - centre.y);
       if (distance < least) [best, least] = [row * size.cols + col, distance];
     }

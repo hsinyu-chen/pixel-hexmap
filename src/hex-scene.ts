@@ -10,7 +10,7 @@ import { recipeIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hasStraightEdges, inkOf, paramsOf, spillOf, standsAround, stripOf } from './tile-params.js';
 import { colorOf, rgbOf } from './tile-pixels.js';
-import { TILE_SIDE, namedParams, type TileParam, type TileParamValues, type TileRecipe } from './tile-recipe.js';
+import { CELL_SIDE, namedParams, type TileParam, type TileParamValues, type TileRecipe } from './tile-recipe.js';
 import { isRecord, remembered } from './tile-values.js';
 import { builtOf } from './wall-materials.js';
 
@@ -104,10 +104,10 @@ function tinted(color: string, by: number): string {
   return colorOf([r + by, g + by, b + by]);
 }
 
-/** The pixels a cell of a map of `cols` × `rows` takes along its side: {@link TILE_SIDE}, or fewer for a map too large for that. */
+/** The pixels a cell of a map of `cols` × `rows` takes along its side: {@link CELL_SIDE}, or fewer for a map too large for that. */
 export function pixelsPerCell({ cols, rows }: GridSize): number {
   const { width, height } = mapSpan({ cols, rows });
-  const most = Math.min(TILE_SIDE, Math.sqrt(MOST_PIXELS / (width * height)), MOST_ALONG / width, MOST_ALONG / height);
+  const most = Math.min(CELL_SIDE, Math.sqrt(MOST_PIXELS / (width * height)), MOST_ALONG / width, MOST_ALONG / height);
   return Math.max(MIN_SIDE, Math.floor(most / 2) * 2);
 }
 

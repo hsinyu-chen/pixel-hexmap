@@ -17,7 +17,7 @@ import { PLACE_KINDS, isPlaceKind, type PlaceKind } from './place-kinds.js';
 import { UNKNOWN_STYLE, isStyleId, type StyleId } from './styles.js';
 import { hash, noise } from './tile-noise.js';
 import { BLACK, emptyPixels, lightness, mixed, padded, type Pixels, type Rgb } from './tile-pixels.js';
-import { TILE_SIDE } from './tile-recipe.js';
+import { CELL_SIDE } from './tile-recipe.js';
 import { SHADOW_ALPHA, drawSprite, type Sprite } from './tile-sprite.js';
 import { SHADOW } from './tile-summits.js';
 
@@ -43,7 +43,7 @@ const PLACES: Readonly<Record<StyleId, Places>> = {
 export function drawPlace(kind: PlaceKind, style: StyleId): Sprite {
   if (!isPlaceKind(kind)) throw new Error(`"${String(kind)}": No kind of place has this name; there are ${PLACE_KINDS.join(', ')}.`);
   if (!isStyleId(style)) throw new Error(`"${String(style)}": ${UNKNOWN_STYLE}`);
-  return drawSprite(PLACES[style][kind] ?? SHARED_PLACES[kind], BLACK, TILE_SIDE);
+  return drawSprite(PLACES[style][kind] ?? SHARED_PLACES[kind], BLACK, CELL_SIDE);
 }
 
 /** The least alpha of what is drawn: a shadow and the light around a glow have less. */
@@ -71,7 +71,7 @@ function solidOf({ pixels: { width, height, data } }: Sprite) {
 }
 
 /** The pixels beside one along the rows and columns. */
-const neighboursOf = ({ x, y }: Point): Point[] => [{ x: x - 1, y }, { x: x + 1, y }, { x, y: y - 1 }, { x, y: y + 1 }];
+const neighborsOf = ({ x, y }: Point): Point[] => [{ x: x - 1, y }, { x: x + 1, y }, { x, y: y - 1 }, { x, y: y + 1 }];
 
 /** One with all that touch it, at a corner too. */
 const around = ({ x, y }: Point): Point[] => [-1, 0, 1].flatMap(down => [-1, 0, 1].map(across => ({ x: x + across, y: y + down })));
@@ -105,10 +105,10 @@ function canvasLike({ pixels: { width, height } }: Sprite, room = 0) {
 export function ringsAround(sprite: Sprite, count: number): Point[][] {
   const { pixels: { width, height } } = sprite;
   const { isSolid } = solidOf(sprite);
-  const gaps = connected(gridOf(width, height, count).filter(at => !isSolid(at)), neighboursOf).map(gap => {
+  const gaps = connected(gridOf(width, height, count).filter(at => !isSolid(at)), neighborsOf).map(gap => {
     let [rest, isBefore] = [gap, isSolid];
     const rings = Array.from({ length: count }, () => {
-      const ring = rest.filter(at => neighboursOf(at).some(isBefore));
+      const ring = rest.filter(at => neighborsOf(at).some(isBefore));
       const taken = new Set(ring.map(keyOf));
       rest = rest.filter(at => !taken.has(keyOf(at)));
       isBefore = at => taken.has(keyOf(at));

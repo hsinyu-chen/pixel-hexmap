@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreAt } from './hex-layout.js';
+import { centerAt } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { Look, TerrainLook } from './looks.js';
 import { Land } from './tile-land.js';
@@ -33,15 +33,15 @@ describe('what stands on a piece of land', () => {
     for (const cell of cells) {
       const [{ x, foot }, ...others] = standingAt(land, cell);
       expect(others).toEqual([]);
-      expect(x).toBe(centreAt(...cell).x);
-      expect(foot).toBeLessThan(centreAt(...cell).y - 0.1);
-      expect(foot).toBeGreaterThan(centreAt(...cell).y - 0.25);
+      expect(x).toBe(centerAt(...cell).x);
+      expect(foot).toBeLessThan(centerAt(...cell).y - 0.1);
+      expect(foot).toBeGreaterThan(centerAt(...cell).y - 0.25);
     }
   });
 
   it('is under the marker where it has no land to stand on above it', () => {
     const land = landOf(['wwwww', 'ggpgg', 'ggggg'], [[2, 1]]);
-    expect(standingAt(land, [2, 1]).map(({ x, foot }) => [x, foot > centreAt(2, 1).y])).toEqual([[centreAt(2, 1).x, true]]);
+    expect(standingAt(land, [2, 1]).map(({ x, foot }) => [x, foot > centerAt(2, 1).y])).toEqual([[centerAt(2, 1).x, true]]);
   });
 
   it('is one thing in the first cell where a piece would be bare all over, and tells nothing of the cells never seen', () => {
@@ -93,7 +93,7 @@ describe('terrains whose ground is the same', () => {
     const others = { ...TILES, t: { kind: 'town' } } as const;
     const [range, one] = [mapOf(rows, { ...others, m: mountain(sparse), n: mountain(dense) }), mapOf(asOne(rows, 'mn'), { ...others, m: mountain(normal) })];
     const depths = (land: Land) => rows.flatMap((row, r) => [...row].map((_, c) => {
-      const [cell, { x, y }, { side, ground }] = [numberOf(row.length, [c, r]), centreAt(c, r), land.scene];
+      const [cell, { x, y }, { side, ground }] = [numberOf(row.length, [c, r]), centerAt(c, r), land.scene];
       return [land.relief!.depthOf(cell), land.depthAt(cell, ground[cell], Math.floor(x * side), Math.floor(y * side))];
     }));
     expect(depths(range)).toEqual(depths(one));
@@ -130,7 +130,7 @@ describe('terrains whose ground is the same', () => {
     const road = (markings: TileParamValues['markings']) => ({ ...recipeOf('road'), strip: { width: 3, line: '#ff00ff' }, edge: 'straight', markings }) as const;
     const { width, height, data } = wholePicture(mapOf(['gggggggg', 'xxxxyyyy', 'gggggggg'], { ...TILES, x: road(west), y: road(east) }));
     const lined = Array.from({ length: width * height }, (_, at) => at).filter(at => data[at * 4] === 255 && data[at * 4 + 1] === 0 && data[at * 4 + 2] === 255).map(at => at % width);
-    const middle = centreAt(4, 1).x * 24 - 12;
+    const middle = centerAt(4, 1).x * 24 - 12;
     expect([lined.some(x => x < middle), lined.some(x => x > middle)]).toEqual([west === 'drawn', east === 'drawn']);
   });
 

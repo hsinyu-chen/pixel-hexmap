@@ -6,7 +6,7 @@ import { differingPieces, wholePicture } from './testing/picture-compare.js';
 import { Land } from './tile-land.js';
 import { frontPainter, piecesOf } from './tile-paint.js';
 import { emptyPixels } from './tile-pixels.js';
-import { TILE_SIDE, readTileRecipe, type WrittenRecipe } from './tile-recipe.js';
+import { CELL_SIDE, readTileRecipe, type WrittenRecipe } from './tile-recipe.js';
 
 const recipe = (raw: object): WrittenRecipe => readTileRecipe({ ground: { base: '#ffffff' }, ...raw }).recipe!;
 const block = (width: number, height: number) => ({ width, height, shapes: [{ kind: 'pixels', rows: Array<string>(height).fill('o'.repeat(width)), palette: { o: '#804020' } }] });
@@ -40,7 +40,7 @@ describe('what is in front', () => {
 
   it('is not what has its foot in the same row of pixels', () => {
     const land = landOf(recipe(THINGS['one to a cell']));
-    const feet = [...land.scene.terrain.keys()].flatMap(cell => land.propsOf(cell)).map(({ foot }) => Math.round(foot * TILE_SIDE));
+    const feet = [...land.scene.terrain.keys()].flatMap(cell => land.propsOf(cell)).map(({ foot }) => Math.round(foot * CELL_SIDE));
     const last = Math.max(...feet);
     expect(feet.length).toBeGreaterThan(5);
     expect(hiddenIn(land, last)).toEqual([]);

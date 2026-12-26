@@ -1,6 +1,6 @@
 // Draws the pictures of the READMEs and the logo and icon of the demo page, with the built package: `npm run pictures`.
 import { writeFileSync } from 'node:fs';
-import { DEFAULT_STYLE, FILTERS, PLACE_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centreOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type StyleId, type TerrainKind } from 'pixel-hexmap';
+import { DEFAULT_STYLE, FILTERS, PLACE_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centerOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type StyleId, type TerrainKind } from 'pixel-hexmap';
 import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
 import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
@@ -182,10 +182,10 @@ function climates(): void {
 
 /** What somebody has seen of the island who looked around the city before going west. */
 function fog(): void {
-  const way = [[27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]].map(([col, row]) => centreOf(ISLAND, row * ISLAND.cols + col));
+  const way = [[27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]].map(([col, row]) => centerOf(ISLAND, row * ISLAND.cols + col));
   const here = way[way.length - 1];
   const cells = ISLAND.cells.map((look, cell) => {
-    const { x, y } = centreOf(ISLAND, cell);
+    const { x, y } = centerOf(ISLAND, cell);
     const far = (at: { readonly x: number; readonly y: number }) => Math.hypot(at.x - x, at.y - y);
     const near = Math.min(...way.map(far));
     return { look: near < 5 ? look : UNSEEN, ago: far(here) < 4 ? 0 : near < 3.4 ? 1 : 2 };
@@ -233,7 +233,7 @@ function logo(): void {
   console.log(path);
 
   const map = lettered(['f^^~~', 'ff^~~', '.ff~~', '..fb~', '...b~']);
-  const middle = centreOf(map, 2 * map.cols + 2);
+  const middle = centerOf(map, 2 * map.cols + 2);
   const [side, scale] = [24, 2.6];
   const pixels = picture(map);
   const [width, height] = [Math.ceil(side * scale), Math.ceil(halfHeightAt(0) * 2 * side * scale)];
