@@ -879,7 +879,7 @@ async function textureOf(map: HexMap): Promise<Texture> {
 - 一份配方只準備一次。要改自己的配方,就做一個新的物件。
 - `paintWater` 要剛好 `WATER_CANVASES` 張 canvas。
 - `hexScene` 回傳的東西只給其他函式用,裡面的欄位可能會變。
-- 1.0 以前,次版本更新可能會改格式,[更新紀錄](CHANGELOG.md)會寫明。
+- 格式和函式只在主版本更新時改變。次版本更新可能會改變畫出來的樣子,[更新紀錄](CHANGELOG.md)會寫明。
 
 ## 開發
 

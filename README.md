@@ -879,7 +879,7 @@ A cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2
 - A recipe is made ready once. To change one of your own, make a new object of it.
 - `paintWater` takes exactly `WATER_CANVASES` canvases.
 - What `hexScene` returns is only for the other functions; its fields may change.
-- Until 1.0 a minor version may change the format; the [changelog](CHANGELOG.md) says so.
+- The format and the functions change only with a new major version. How something is drawn can change with a minor one; the [changelog](CHANGELOG.md) says so.
 
 ## Work on it
 
