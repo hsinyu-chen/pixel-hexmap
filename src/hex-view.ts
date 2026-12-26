@@ -255,13 +255,12 @@ export class HexView {
     const { size } = this;
     if (!size) return;
     if (getComputedStyle(this.box).position === 'static') this.box.style.position = 'relative';
-    const isWhole = this.hasAll(this.look);
     const { part, size: frame, width } = this.sight.look();
     if (part) {
       const side = width / mapSpan(size).width;
       const level = levelFor(side);
       this.course = this.courseTo(part);
-      this.stage.show(size, level, { part, frame, side, isWhole });
+      this.stage.show(size, level, { part, frame, side });
       this.seen = chunksIn(boxAround(part, level, size, 0), level);
       this.wanted = chunksWanted(this.course, level, size, this.flows);
     } else {

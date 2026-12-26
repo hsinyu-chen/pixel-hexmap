@@ -82,6 +82,36 @@ describe('HexView', () => {
     });
   });
 
+  it('has another level fade in over those before once all of it in sight is there, and takes them away at the end', async () => {
+    const fades: { readonly of: Element; onfinish?: () => void }[] = [];
+    HTMLElement.prototype.animate = function (this: HTMLElement) {
+      const fade = { of: this };
+      fades.push(fade);
+      return fade as unknown as Animation;
+    };
+    try {
+      bench.open();
+      await bench.view.show(MAP);
+      await bench.untilStill();
+      const sheets = () => [...bench.page.box.firstElementChild!.children] as HTMLElement[];
+      const [coarse, close] = sheets();
+      bench.page.zoom(MAP, 12);
+      const [, , further] = sheets();
+      expect([sheets().length, further.style.opacity, fades]).toEqual([3, '0', []]);
+      await eventually(() => expect(fades.map(fade => fade.of)).toEqual([further]));
+      expect([further.style.opacity, close.isConnected]).toEqual(['', true]);
+      bench.page.zoom(MAP, 6);
+      await eventually(() => expect(fades).toHaveLength(2));
+      expect(sheets()).toEqual([coarse, close, further, fades[1].of]);
+      fades[1].onfinish!();
+      expect(sheets()).toEqual([coarse, fades[1].of]);
+      fades[0].onfinish!();
+      expect(sheets()).toEqual([coarse, fades[1].of]);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    }
+  });
+
   it('paints only what differs of the next map, in two places far apart too', async () => {
     bench.open({ workers: 0, mostPixels: 0 });
     bench.page.scrollTo(400, 60);

@@ -14,6 +14,8 @@ const STEPS: Readonly<Record<string, readonly [cols: number, rows: number]>> = {
 
 /** How many pixels of the page a cell can be wide: each a whole number of pixels for every one of the picture. */
 const SIDES = [1, 2, 4, 6, 12, 24, 48, 72, 96];
+/** How long the map takes from one size to the next, in ms. */
+const GLIDE_MS = 200;
 /** The one a cell has at first, the same in every window, whatever of the map shows in it. */
 const FIRST_SIDE = 48;
 /** The largest that is of use only for a map which does not fit into the window. */
@@ -63,6 +65,8 @@ export class MapStage {
   private stroke: { hasPainted: boolean } | null = null;
   /** What two fingers have hold of, and how wide a cell was then. */
   private pinch: { readonly spot: ScreenPoint; readonly side: number } | null = null;
+  /** To what size of a cell the map glides. */
+  private gliding: { readonly side: number; readonly frame: number } | null = null;
   /** The mouse holds the map to drag it. */
   protected readonly isHeld = signal(false);
   /** What of the map is to be where in the window, as shares of its width and height; without `at` it `opens`, with that in the middle. */
@@ -96,11 +100,11 @@ export class MapStage {
     });
   }
 
-  /** Shows the map so many sizes larger, or smaller below 0, with what is at `at` of the window staying there. */
+  /** Has the map glide to so many sizes larger, or smaller below 0, with what is at `at` of the window staying there. */
   zoomBy(steps: number, at = this.middle()): void {
     const sides = this.sides();
-    const next = Math.min(Math.max(sides.indexOf(nearestOf(sides, this.side())) + steps, 0), sides.length - 1);
-    this.zoomTo(sides[next], this.spotAt(at), at);
+    const next = Math.min(Math.max(sides.indexOf(nearestOf(sides, this.gliding?.side ?? this.side())) + steps, 0), sides.length - 1);
+    this.glideTo(sides[next], this.spotAt(at), at);
   }
 
   png(): Promise<Blob | null> {
@@ -125,7 +129,7 @@ export class MapStage {
         this.zoomTo(Math.min(Math.max(side * times, sides[0]), sides[sides.length - 1]), spot, to);
       },
       onPinchEnd: at => {
-        if (this.pinch) this.zoomTo(nearestOf(this.sides(), this.side()), this.pinch.spot, at);
+        if (this.pinch) this.glideTo(nearestOf(this.sides(), this.side()), this.pinch.spot, at);
         this.pinch = null;
       },
       onStroke: points => this.draw(points),
@@ -135,7 +139,10 @@ export class MapStage {
     });
     gestures.press = 'stroke';
     this.gestures = gestures;
-    this.destroyed.onDestroy(() => gestures.dispose());
+    this.destroyed.onDestroy(() => {
+      gestures.dispose();
+      this.stopGliding();
+    });
   }
 
   private draw(points: readonly ScreenPoint[]): void {
@@ -211,8 +218,30 @@ export class MapStage {
   }
 
   private zoomTo(side: number, spot: ScreenPoint, at: ScreenPoint): void {
+    this.stopGliding();
     this.side.set(side);
     this.place.set({ spot, at });
+  }
+
+  /** As {@link zoomTo}, but bit by bit, unless the system asks for less motion. */
+  private glideTo(side: number, spot: ScreenPoint, at: ScreenPoint): void {
+    const window = this.document.defaultView;
+    if (!window?.requestAnimationFrame || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return this.zoomTo(side, spot, at);
+    this.stopGliding();
+    const [from, start] = [this.side(), performance.now()];
+    const step = (now: number) => {
+      const done = Math.min(Math.max((now - start) / GLIDE_MS, 0), 1);
+      if (done === 1) return this.zoomTo(side, spot, at);
+      this.side.set(from * (side / from) ** (1 - (1 - done) ** 3));
+      this.place.set({ spot, at });
+      this.gliding = { side, frame: window.requestAnimationFrame(step) };
+    };
+    this.gliding = { side, frame: window.requestAnimationFrame(step) };
+  }
+
+  private stopGliding(): void {
+    if (this.gliding) this.document.defaultView?.cancelAnimationFrame(this.gliding.frame);
+    this.gliding = null;
   }
 
   private centerOf(cell: number): ScreenPoint {

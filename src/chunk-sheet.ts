@@ -16,8 +16,10 @@ export interface ShownChunk {
   readonly water: ChunkPart | null;
 }
 
-/** A part of the picture of a level, with its water and its filters: {@link canvases} for the page. What was put on them stays until something else is put there. */
+/** A part of the picture of a level, with its water and its filters: {@link root} for the page. What was put on it stays until something else is put there. */
 export class ChunkSheet implements LitPicture {
+  /** Holds the canvases, so that all of them can fade as one. */
+  readonly root: HTMLElement;
   private readonly map: MapCanvases;
   private readonly over: HTMLCanvasElement;
   /** The later frames of the water, each made once there is something for it; between the picture and the filters. */
@@ -33,9 +35,12 @@ export class ChunkSheet implements LitPicture {
     const [picture, over] = [canvasOn(document), canvasOn(document)];
     this.map = new MapCanvases(picture);
     this.over = over;
+    this.root = document.createElement('div');
+    this.root.style.cssText = 'position: absolute; left: 0; top: 0';
+    this.root.append(picture, over);
   }
 
-  get canvases(): readonly HTMLCanvasElement[] {
+  private get canvases(): readonly HTMLCanvasElement[] {
     return [this.map.picture, ...this.waves.filter(wave => wave !== undefined), this.over];
   }
 
@@ -141,6 +146,7 @@ export class ChunkSheet implements LitPicture {
     this.take([]);
     this.dropWaves();
     for (const canvas of this.canvases) drop(canvas);
+    this.root.remove();
   }
 
   private layers(): readonly FilterLayer[] {
