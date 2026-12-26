@@ -335,10 +335,16 @@ describe('filterSprite', () => {
     const alone = drawSprite(lantern, rgbOf('#80a060'), TILE_SIDE);
     const [day, dark] = [paintMap(scene), paintMap(scene, filters)];
     const { pixels, rim } = filterSprite(alone, filters);
+    const light = alone.light!;
     // Where its first window is on the map.
     const at = Array.from({ length: day.width * day.height }, (_, i) => i).find(i => apart(colorAt(day, i % day.width, Math.floor(i / day.width)), rgbOf('#506070')) === 0)!;
     const [left, top] = [at % day.width - 1, Math.floor(at / day.width) - 1];
     for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) expect(apart(colorAt(dark, left + x, top + y), colorAt(pixels, x + rim, y + rim)), `${x},${y}`).toBeLessThanOrEqual(1);
+    // Beside it nothing but the light is left of the filters: how much, each before the last cleared away by those after it.
+    const glow = light.data[((2 + rim) * light.width + rim + 9) * 4 + 3] / 255;
+    const alpha = filters.reduce((sum, { lights = 0 }) => sum * (1 - glow * lights) ** 4 + glow * lights, 0);
+    expect(alpha).toBeGreaterThan(0.02);
+    expect(Math.abs(pixels.data[((2 + rim) * pixels.width + rim + 9) * 4 + 3] - alpha * 255)).toBeLessThanOrEqual(1);
   });
 
   it('takes no filter over some cells', () => {

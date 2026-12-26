@@ -102,11 +102,15 @@ const wholeOf = ({ color, opacity, lights = 0 }: MapFilter): WholeFilter => ({ r
 function layWhole(layer: Layer, { rgb, opacity, lights: strength }: WholeFilter, at: number, { lights, shining }: Pick<FilterGuides, 'lights' | 'shining'>): void {
   lay(layer, rgb, 0, opacity);
   if (shining) clear(layer, strength * shining.data[at + 3] / 255);
-  if (!lights) return;
-  const light = strength * lights.data[at + 3] / 255;
+  if (lights) layLight(layer, lights, at, strength);
+}
+
+/** Lays the light at a pixel over what is left of `layer` there once it is cleared. */
+function layLight(layer: Layer, { data }: Pixels, at: number, strength: number): void {
+  const light = strength * data[at + 3] / 255;
   if (light === 0) return;
   for (let i = 0; i < LIGHT_CLEARS; i++) clear(layer, light);
-  lay(layer, lights.data, at, light);
+  lay(layer, data, at, light);
 }
 
 /** Lays `filters` over `picture`, in its own pixels, the first at the bottom; `regionOf` gives the picture of one over some cells. The dark of the cells never seen lies over all of them. */
@@ -151,7 +155,7 @@ export function filterSprite(sprite: Sprite, filters: readonly (MapFilter | null
       if (own > 0) layWhole(layer, filter, at, { lights: lit, shining: null });
       if (!lit || own === 1) continue;
       for (let k = 0; k < 3; k++) glow[k] += (filter.rgb[k] * glow[3] - glow[k]) * filter.opacity;
-      lay(glow, lit.data, at, filter.lights * lit.data[at + 3] / 255);
+      layLight(glow, lit, at, filter.lights);
     }
     // Where the picture is empty, or only a shadow, nothing but the glow is laid on what the page has under it.
     const alpha = own + glow[3] * (1 - own);
