@@ -1,11 +1,12 @@
 import { aboveLook, type AboveLook } from './tile-above.js';
 import { BUILDING_RULES } from './building-forms.js';
 import { planOf, type LanePlan, type LaneRule } from './tile-lanes.js';
-import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, stripOf } from './tile-params.js';
+import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, spillOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
 import { MAX_LEVEL, TILE_SIDE, type BoxShape, type RiseShape, type TileBuildings, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
+import type { SpillLook } from './tile-spill.js';
 import { drawScaled, drawSized, type PropSprite, type Sprite } from './tile-sprite.js';
 import { TALLEST, type RiseRule } from './tile-summits.js';
 import { remembered, shared } from './tile-values.js';
@@ -13,11 +14,15 @@ import { remembered, shared } from './tile-values.js';
 /** A recipe made ready to draw at one number of pixels a cell. */
 export interface TileLook {
   readonly height: number;
+  /** Which of two that meet lies over the other: the higher one, but one that spills lies over all that do not. A wall goes by its height alone. */
+  readonly rank: number;
   readonly liquid: boolean;
   /** The band it lies in; null for a terrain that fills its cells. */
   readonly band: BandLook | null;
   /** It is a liquid with waves, which move. */
   readonly flows: boolean;
+  /** How it spills over the land beside it; null for one that does not. */
+  readonly spill: SpillLook | null;
   /** The colour of the outline where the terrain lies over a lower one, and of the lit rim inside it. */
   readonly line: Rgb;
   readonly rim: Rgb;
@@ -173,6 +178,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
   const { density, size, layout } = paramsOf(recipe);
   const isStraight = hasStraightEdges(recipe);
   const strip = stripOf(recipe);
+  const spill = spillOf(recipe);
   const ink = inkOf(recipe);
   const crowding = DENSITY_SCALES[density];
   const base = ink(ground.base);
@@ -198,6 +204,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
   const covered = sum(spread.map(({ count, width, height }) => count * width * height));
   return {
     height,
+    rank: spill ? height + MAX_LEVEL + 1 : height,
     liquid,
     band: gate ? GATE_BAND : strip || isStraight ? {
       half: (strip?.width ?? FULL_WIDTH) / 20,
@@ -208,6 +215,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
       wall: strip ? wallOf(strip, base, ink, picture) : null,
     } : null,
     flows: liquid && ground.layers.some(({ pattern }) => pattern === 'waves'),
+    spill,
     line: mixed(base, BLACK, 0.5),
     rim: mixed(base, [255, 255, 215], 0.3),
     bank: { ...(isStraight ? STONE : EARTH), ...foamOver(base, ground.layers, ink) },

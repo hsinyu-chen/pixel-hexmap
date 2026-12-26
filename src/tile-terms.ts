@@ -38,6 +38,12 @@ export const TILE_PARAMS = {
   width: ['narrow', 'normal', 'wide', 'highway'],
   /** Whether the lines along a road show; without it they do where its edges are straight. */
   markings: ['none', 'drawn'],
+  /** How far it spills over the land beside it: along a straight border it covers about a sixth, three tenths or two fifths of each cell there, and less where it splashes. */
+  spill: ['none', 'slight', 'wide', 'far'],
+  /** How much of what it spills breaks off into pieces of its own. */
+  splash: ['none', 'some', 'much'],
+  /** What the edge of what it spills is like: as it comes, or made of round pieces or of angular ones. */
+  fringe: ['natural', 'round', 'angular'],
   /** What floats over it, drawn as the style has it. */
   above: ['none', 'clouds', 'rain', 'snow', 'smoke', 'birds', 'lights'],
 } as const;

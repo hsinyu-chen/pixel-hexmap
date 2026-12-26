@@ -8,7 +8,7 @@ Give it a hexagon map, one kind of terrain for each cell, and it draws the map a
 
 **[Try it in the browser](https://hsinyu-chen.github.io/pixel-hexmap/)**: paint a map, change its style, make tiles of your own.
 
-- 27 kinds of terrain in 14 styles, each with up to eight settings, for maps of a region and maps of a village.
+- 27 kinds of terrain in 14 styles, each with up to ten settings, for maps of a region and maps of a village.
 - Small pictures for 42 kinds of place, from a lighthouse to a spaceport; a town, an inn or ruins look like the buildings of the map's style.
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
 - Random maps from a seed, with climates and biomes of your own.
@@ -150,9 +150,14 @@ const scene = hexScene({
 | `edge` | `normal` `straight` | whether the border wanders or runs straight |
 | `width` | `narrow` `normal` `wide` `highway` | how wide a road or a track is |
 | `markings` | `none` `drawn` | whether the lines along a road show; if you leave it out they do where its edges are straight |
+| `spill` | `none` `slight` `wide` `far` | how far it spills over the land beside it: along a straight border it covers about a sixth, three tenths or two fifths of each cell there |
+| `splash` | `none` `some` `much` | how much of what it spills breaks off, so that it covers less |
+| `fringe` | `natural` `round` `angular` | whether the edge of what it spills is as it comes, or made of round pieces or of angular ones |
 | `above` | `none` `clouds` `rain` `snow` `smoke` `birds` `lights` | what floats over it, drawn as the style has it |
 
 A `highway` with straight edges has four lanes. Not every setting makes a difference to every look: a cobbled road has no lines to draw, for one; `usefulParams(recipeOf('town'))` lists those that do.
+
+What a look spills lies over whatever land is there, also over a forest or a mountain, but never over water or a wall, and it leaves the middle of each cell alone, so that a village shut in by snow is still there. It drifts over the edges of a road, and the middle of the road stays clear. Of two looks that both spill the higher one lies over the other. Snow, beaches, deserts, barren land and swamps spill from the start, in every style; `spill: 'none'` gives them the plain border the others have. Water, roads, walls, gates, looks with straight edges and those that stand on the land around them do not spill.
 
 What floats over a look goes a little past it, over whatever is beside it, and stays clear of the cells in `keepClear`. A few looks have something from the start, such as the mountains of xianxia with their clouds; `above: 'none'` takes it away.
 
@@ -217,7 +222,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 |---|---|
 | `ground.base` | the colour of the ground, `#rrggbb` |
 | `ground.layers` | up to 6 patterns over it: `pattern` (`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`), `color`, `size` 1–16, `amount` 1–9 |
-| `height` | 0–9; where two terrains meet, the higher one lies over the lower one |
+| `height` | 0–9; where two terrains meet, the higher one lies over the lower one, but one that spills lies over all that do not |
 | `liquid` | a bank and foam where land meets it; its `waves` move |
 | `props` | up to 3 things: `part` with a `color`, or `width`, `height` and `shapes`; `amount` 1–9; with `grows` those with `shapes` stand taller further inside, as mountains do, but not with `pixels`; of the shapes a `peak` rises into mountains, with a `top` of another colour if you like, and a `mound` into round, low hills that stay on their own land |
 | `strip` | it runs through its cells as a road does: `width` in tenths of a cell, from 2 to 9, or from 1 for a wall, `line`, the colour of its `markings` or of the line along the front of a wall, and `wall` to stand up as one |

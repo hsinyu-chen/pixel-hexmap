@@ -1,12 +1,13 @@
 import { colorOf, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
 import { ABOVE_WORDS, MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, changingParams, type TileParam, type TileParamValues, type TileRecipe, type TileStrip, type WrittenRecipe } from './tile-recipe.js';
+import type { SpillLook } from './tile-spill.js';
 import { clamp } from './tile-values.js';
 
 /** The parameters of a recipe or of a look that is changed. */
 type Params = Pick<WrittenRecipe, TileParam>;
 
 /** The parameters of a recipe that names none, but for its markings, which follow its edges. */
-const TILE_DEFAULTS: Omit<TileParamValues, 'markings'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal', above: 'none' };
+const TILE_DEFAULTS: Omit<TileParamValues, 'markings'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal', spill: 'none', splash: 'none', fringe: 'natural', above: 'none' };
 
 /** What `recipe` is drawn with, each parameter it leaves out as well. */
 export function paramsOf({ above = TILE_DEFAULTS.above, ...params }: Params): TileParamValues {
@@ -19,6 +20,14 @@ export const DENSITY_SCALES: Readonly<Record<TileParamValues['density'], number>
 export const SIZE_SCALES: Readonly<Record<TileParamValues['size'], number>> = { small: 0.75, normal: 1, large: 1.5 };
 /** How many times as wide a strip is that is no wall. */
 const WIDTH_SCALES: Readonly<Record<TileParamValues['width'], number>> = { narrow: 2 / 3, normal: 1, wide: 1.5, highway: 7 / 3 };
+/** How far a terrain spills where nothing stops it, in cells. */
+const SPILL_REACHES: Readonly<Record<TileParamValues['spill'], number>> = { none: 0, slight: 0.25, wide: 0.5, far: 0.75 };
+/** How much of that it covers whole, and how fine what it covers past that is. */
+const SPLASHES: Readonly<Record<TileParamValues['splash'], Pick<SpillLook, 'whole' | 'often' | 'contrast'>>> = {
+  none: { whole: 0.6, often: 4.2, contrast: 2.5 },
+  some: { whole: 0.3, often: 5.2, contrast: 5 },
+  much: { whole: 0.1, often: 5.6, contrast: 7 },
+};
 
 /** What each tone makes of a colour. */
 const TONES: Readonly<Record<TileParamValues['tone'], (color: Rgb) => Rgb>> = {
@@ -54,6 +63,17 @@ export function hasStraightEdges(recipe: TileRecipe): boolean {
   return (paramsOf(recipe).edge === 'straight' && !standsAround(recipe)) || recipe.strip?.wall !== undefined;
 }
 
+/** Whether `recipe` is land that fills its cells, so that it can spill out of them. */
+function canSpill(recipe: TileRecipe): boolean {
+  return !recipe.liquid && !recipe.strip && !recipe.gate && !hasStraightEdges(recipe) && !standsAround(recipe);
+}
+
+/** How `recipe` spills over the land beside it; null for one that does not. */
+export function spillOf(recipe: TileRecipe): SpillLook | null {
+  const { spill, splash, fringe } = paramsOf(recipe);
+  return spill === 'none' || !canSpill(recipe) ? null : { reach: SPILL_REACHES[spill], ...SPLASHES[splash], fringe };
+}
+
 /** The parameters that make a difference to `recipe`. */
 export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
   const grows = recipe.props.some(prop => prop.grows);
@@ -68,6 +88,9 @@ export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
     edge: !standsAround(recipe) && !recipe.strip?.wall && !recipe.gate,
     width: isWay,
     markings: isWay && recipe.strip.line !== undefined,
+    spill: canSpill(recipe),
+    splash: spillOf(recipe) !== null,
+    fringe: spillOf(recipe) !== null,
     above: true,
   };
   return TILE_PARAM_KEYS.filter(key => matters[key]);

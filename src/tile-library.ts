@@ -17,11 +17,20 @@ import { XIANXIA_TILES } from './library/xianxia-tiles.js';
 import type { Village } from './library/village-parts.js';
 import { withPictures } from './library/piece-pictures.js';
 import { isBuiltinLook, type BuiltinTile, type TerrainTile } from './terrain-tile.js';
-import type { TileRecipe } from './tile-recipe.js';
+import type { TileParams, TileRecipe } from './tile-recipe.js';
 import { DEFAULT_TILE_SET, REGION_STAND_INS, TILE_SET_IDS, VILLAGE_STAND_INS, isVillageKind, type BuiltinTileId, type Style, type TileScale, type TileSetId, type TileStyle } from './tile-sets.js';
 
+/** How what lies loose or runs out spills over the land beside it, in every style that does not say otherwise. */
+const SPILLS: Readonly<Partial<Record<BuiltinTileId, TileParams>>> = {
+  snow: { spill: 'far', splash: 'much' },
+  beach: { spill: 'wide', splash: 'some' },
+  desert: { spill: 'wide', splash: 'some' },
+  barren: { spill: 'wide', splash: 'some' },
+  swamp: { spill: 'wide', splash: 'some', fringe: 'round' },
+};
+
 /** What each style draws the kinds of terrain with. */
-const STYLES: Readonly<Record<TileSetId, Style>> = {
+const STYLES = Object.fromEntries(Object.entries({
   medieval: MEDIEVAL_TILES,
   eastern: EASTERN_TILES,
   xianxia: XIANXIA_TILES,
@@ -36,10 +45,14 @@ const STYLES: Readonly<Record<TileSetId, Style>> = {
   gothic: GOTHIC_TILES,
   infernal: INFERNAL_TILES,
   ironfaith: IRONFAITH_TILES,
-};
+} satisfies Record<TileSetId, Style>).map(([set, style]): [string, Style] => [set, withSpills(style)])) as Readonly<Record<TileSetId, Style>>;
+
+function withSpills<S extends Style | Village>(style: S): S {
+  return Object.fromEntries(Object.entries(style).map(([kind, recipe]) => [kind, kind in SPILLS ? { ...SPILLS[kind as BuiltinTileId], ...recipe } : recipe])) as S;
+}
 
 /** Where a map shows single houses, what each style that has looks of its own for that draws a kind of terrain with; one it leaves out is drawn as on any other map. */
-const VILLAGES: Readonly<Partial<Record<TileSetId, Village>>> = { medieval: MEDIEVAL_VILLAGE, western: WESTERN_VILLAGE };
+const VILLAGES: Readonly<Partial<Record<TileSetId, Village>>> = { medieval: withSpills(MEDIEVAL_VILLAGE), western: withSpills(WESTERN_VILLAGE) };
 
 /** What a map in a style draws a terrain of `kind` with. */
 export function tileIn({ set = DEFAULT_TILE_SET, scale = 'region' }: TileStyle, kind: BuiltinTileId): TileRecipe {
@@ -53,7 +66,7 @@ export function tileIn({ set = DEFAULT_TILE_SET, scale = 'region' }: TileStyle, 
   const inVillage = scale === 'village' ? VILLAGES[set]?.[kind] : undefined;
   if (inVillage) return inVillage;
   if (scale === 'village' && isVillageKind(kind)) return MEDIEVAL_VILLAGE[kind];
-  return STYLES[set][drawn] ?? MEDIEVAL_TILES[drawn];
+  return STYLES[set][drawn] ?? STYLES[DEFAULT_TILE_SET][drawn]!;
 }
 
 /** Whether `tile` is a look that another style draws with another picture on a map of `scale`. */

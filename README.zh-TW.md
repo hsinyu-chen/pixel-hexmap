@@ -8,7 +8,7 @@
 
 **[在瀏覽器試玩](https://hsinyu-chen.github.io/pixel-hexmap/)**:畫地圖、換風格、做自己的圖塊。
 
-- 27 種地形、14 種風格,每種地形最多八項設定;可以畫一個地區,也可以畫一座村子。
+- 27 種地形、14 種風格,每種地形最多十項設定;可以畫一個地區,也可以畫一座村子。
 - 42 種地點的小圖,從燈塔到太空港都有;城鎮、客棧、遺跡這類建築的長相跟著地圖的風格。
 - 自己的圖樣和整套風格都是一份資料,有 47 個現成的小圖可以拿來組。
 - 用種子做出隨機地圖,氣候與生態系可以自己訂。
@@ -150,9 +150,14 @@ const scene = hexScene({
 | `edge` | `normal` `straight` | 邊界自然彎曲或筆直 |
 | `width` | `narrow` `normal` `wide` `highway` | 路與小徑有多寬 |
 | `markings` | `none` `drawn` | 路上的標線畫不畫;沒寫時,邊界筆直的路才畫 |
+| `spill` | `none` `slight` `wide` `far` | 漫到旁邊的土地上多遠:沿著直的邊界,旁邊的格子各被蓋掉約六分之一、三成、四成 |
+| `splash` | `none` `some` `much` | 漫出去的有多少散成一塊一塊;散得越多,蓋到的越少 |
+| `fringe` | `natural` `round` `angular` | 漫出去的邊是自然的,或由圓的、多邊形的小塊組成 |
 | `above` | `none` `clouds` `rain` `snow` `smoke` `birds` `lights` | 飄在上面的東西,樣子跟著風格 |
 
 邊界筆直的 `highway` 是四線道。不是每項設定對每種圖樣都有差別,例如石子路沒有標線;`usefulParams(recipeOf('town'))` 會列出有差別的。
+
+漫出去的部分蓋在旁邊任何土地上,森林和山也是,但不蓋水和牆;每一格的中間都留著,被雪包圍的村子還看得到。路會從兩側被蓋住一些,中間留著。兩種圖樣都會漫出時,較高的那種蓋在上面。雪、沙灘、沙漠、荒地與沼澤在每種風格裡本來就會漫出;寫 `spill: 'none'` 就和其他圖樣一樣是普通的邊界。水、路、牆、城門、邊界筆直的圖樣與站在周圍土地上的圖樣不會漫出。
 
 飄在上面的東西會稍微超出那片地,蓋到旁邊的圖塊,但會讓開 `keepClear` 的格子。有幾種圖樣本來就有,例如仙俠的山有雲;寫 `above: 'none'` 就拿掉。
 
@@ -217,7 +222,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 |---|---|
 | `ground.base` | 地面的顏色,`#rrggbb` |
 | `ground.layers` | 疊在上面的花紋,最多 6 層:`pattern`(`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`)、`color`、`size` 1–16、`amount` 1–9 |
-| `height` | 0–9;兩種地形相接時,高的蓋在低的上面 |
+| `height` | 0–9;兩種地形相接時,高的蓋在低的上面,但會漫出的蓋在所有不會漫出的上面 |
 | `liquid` | 和陸地相接處有岸與泡沫;它的 `waves` 會動 |
 | `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels`;形狀裡的 `peak` 長成山,`top` 可以給山頂另一種顏色,`mound` 長成又圓又低的丘陵,只畫在自己那片地上 |
 | `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成,2–9,牆可以到 1、`line` 是標線(`markings`)的顏色,在牆上是正面那條線的顏色,要立起來成為牆就寫 `wall` |

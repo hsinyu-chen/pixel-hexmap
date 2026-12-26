@@ -233,7 +233,7 @@ describe('City', () => {
   it.each(FORMS)('stands up in front of land with straight edges as of any other: %s', form => {
     const rows = [...Array<string>(4).fill('g'.repeat(16)), ...Array<string>(4).fill('c'.repeat(16))];
     const roomAlong = (edge: 'normal' | 'straight') => {
-      const looks = [{ kind: 'desert', edge }, CITY_LOOKS[form]] as const;
+      const looks = [{ kind: 'desert', edge, spill: 'none' }, CITY_LOOKS[form]] as const;
       const land = new Land(hexScene({ cols: 16, rows: 8, looks, cells: [...rows.join('')].map(letter => (letter === 'c' ? 1 : 0)) }));
       return Math.max(...housesOf(land).filter(({ foot }) => foot < 5.5).map(({ plot }) => plot.room));
     };
@@ -295,8 +295,8 @@ describe('City', () => {
   });
 
   it.each(FORMS)('goes by its settings but for the land around it, and shows houses in a sample: %s', form => {
-    expect(usefulParams(CITY_LOOKS[form])).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'above']);
-    expect(usefulParams({ ...CITY_LOOKS[form], layout: 'each' })).toEqual(['size', 'layout', 'tone', 'edge', 'above']);
+    expect(usefulParams(CITY_LOOKS[form])).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'spill', 'above']);
+    expect(usefulParams({ ...CITY_LOOKS[form], layout: 'each' })).toEqual(['size', 'layout', 'tone', 'edge', 'spill', 'above']);
     const { ground, height, liquid } = CITY_LOOKS[form];
     expect(firstDifference(paintSample(CITY_LOOKS[form]), paintSample({ ground, height, liquid, props: [] }))).not.toBeNull();
   });

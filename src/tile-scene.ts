@@ -7,7 +7,7 @@ import { around, type Box } from './tile-box.js';
 import { shownGround, type Footing } from './tile-ground.js';
 import { tileIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
-import { hasStraightEdges, inkOf, paramsOf, standsAround, stripOf } from './tile-params.js';
+import { hasStraightEdges, inkOf, paramsOf, spillOf, standsAround, stripOf } from './tile-params.js';
 import { colorOf, rgbOf } from './tile-pixels.js';
 import { TILE_SIDE, changingParams, type TileRecipe } from './tile-recipe.js';
 import { assertTileStyle, isLandKind, type TileStyle } from './tile-sets.js';
@@ -164,7 +164,7 @@ function groundKey(recipe: TileRecipe): string {
   const { ground, props, buildings } = recipe;
   const { density, size, layout } = paramsOf(recipe);
   const ink = inkOf(recipe);
-  const parts = { ground, strip: stripOf(recipe), height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), grows: props.some(({ grows }) => grows), ...(buildings && { city: { buildings, props, density, size, layout } }) };
+  const parts = { ground, strip: stripOf(recipe), height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), spill: spillOf(recipe), grows: props.some(({ grows }) => grows), ...(buildings && { city: { buildings, props, density, size, layout } }) };
   return JSON.stringify(parts, (key, value: unknown) => {
     // A row of pixels can read like a colour; of what is left, only a colour begins with `#`.
     if (key === 'rows') return JSON.stringify(value);

@@ -2,6 +2,11 @@
 
 Until 1.0 the format of looks and the functions may change in any minor version; each such change is written here.
 
+## Unreleased
+
+- A look can spill over the land and the edges of the roads beside it: `spill` says how far, `splash` how much of that breaks off into pieces, and `fringe` whether the edge is natural, round or angular.
+- Snow, beaches, deserts, barren land and swamps spill from the start, so maps with them look different; `spill: 'none'` draws them as before.
+
 ## 0.4.0
 
 - `HexCanvas` keeps up with a map that changes while somebody paints on it: near a city or a road it repaints far less, it shows what it has painted when the next change comes, and `moveWater` waits until the map has stayed as it is for a moment.

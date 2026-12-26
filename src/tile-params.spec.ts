@@ -240,7 +240,7 @@ describe('a recipe whose prop names its picture', () => {
   const recipe = readable(written);
 
   it('takes each parameter as any other does', () => {
-    expect(usefulParams(recipe)).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'above']);
+    expect(usefulParams(recipe)).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'spill', 'above']);
     const [sparse, normal, dense] = TILE_PARAMS.density.map(density => standing(readTileRecipe({ ...written, density }).recipe));
     expect(dense).toBeGreaterThan(normal * 1.3);
     expect(sparse).toBeLessThan(normal * 0.75);
@@ -322,7 +322,7 @@ describe('what stands on the land around it', () => {
 describe('usefulParams', () => {
   it('leaves out how what is not there stands, and what does not change what is', () => {
     expect(usefulParams(tileIn({}, 'sea'))).toEqual(['tone', 'edge', 'above']);
-    expect(usefulParams(tileIn({}, 'mountain'))).toEqual(['density', 'size', 'tone', 'edge', 'above']);
+    expect(usefulParams(tileIn({}, 'mountain'))).toEqual(['density', 'size', 'tone', 'edge', 'spill', 'above']);
     expect(usefulParams({ ...tileIn({}, 'ruins'), liquid: true })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'above']);
     expect(usefulParams({ ...tileIn({}, 'ruins'), strip: { width: 5 } })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'width', 'above']);
     expect(usefulParams(tileIn({}, 'road'))).toEqual(['tone', 'edge', 'width', 'above']);
@@ -333,9 +333,18 @@ describe('usefulParams', () => {
   });
 
   it('has edges for what stands on its own ground alone', () => {
-    expect(usefulParams({ ...tileIn({}, 'town'), land: 'own' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'above']);
+    expect(usefulParams({ ...tileIn({}, 'town'), land: 'own' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'spill', 'above']);
     expect(usefulParams({ ...tileIn({}, 'town'), land: 'around' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'above']);
     expect(usefulParams({ ...tileIn({}, 'mountain'), land: 'around' })).toContain('edge');
+  });
+
+  it('has how it spills for land that fills its cells, and the rest of that only where it does', () => {
+    const snow = tileIn({}, 'snow');
+    expect(usefulParams({ ...snow, spill: 'none' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'spill', 'above']);
+    expect(usefulParams({ ...snow, spill: 'slight' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'spill', 'splash', 'fringe', 'above']);
+    for (const other of [{ edge: 'straight' }, { land: 'around' }, { liquid: true }, { strip: { width: 5 } }] as const) {
+      expect(usefulParams({ ...snow, ...other }).filter(key => ['spill', 'splash', 'fringe'].includes(key)), JSON.stringify(other)).toEqual([]);
+    }
   });
 });
 
@@ -348,6 +357,9 @@ describe.each([24, 8, 4, 2])('a map of changed looks with cells of %i pixels', s
     'blocks larger than a cell': { ...BLOCK, size: 'large' },
     'a village in rows on the land around': { kind: 'town', layout: 'rows', land: 'around' },
     'a thick city on its own ground': { kind: 'town', density: 'dense', land: 'own' },
+    'snow as it comes': { kind: 'snow' },
+    'snow in round pieces': { kind: 'snow', fringe: 'round' },
+    'snow in angular pieces': { kind: 'snow', fringe: 'angular' },
     'large pieces': { ...BLOCK, props: [{ name: '', amount: 7, part: 'bamboo', color: '#ff7f50' }], size: 'large' },
   };
   const rows = (hole: At | null) => Array.from({ length: SIZE }, (_, r) => Array.from({ length: SIZE }, (_, c) => ((hole?.[0] === c && hole[1] === r) || (c * 7 + r * 5) % 43 === 0 ? 'g' : 'a')).join(''));

@@ -421,6 +421,31 @@
       ],
       "description": "Whether the lines along a road show; without it they do where its edges are straight."
     },
+    "spill": {
+      "enum": [
+        "none",
+        "slight",
+        "wide",
+        "far"
+      ],
+      "description": "How far it spills over the land beside it: along a straight border it covers about a sixth, three tenths or two fifths of each cell there, and less where it splashes."
+    },
+    "splash": {
+      "enum": [
+        "none",
+        "some",
+        "much"
+      ],
+      "description": "How much of what it spills breaks off into pieces of its own."
+    },
+    "fringe": {
+      "enum": [
+        "natural",
+        "round",
+        "angular"
+      ],
+      "description": "What the edge of what it spills is like: as it comes, or made of round pieces or of angular ones."
+    },
     "above": {
       "oneOf": [
         {

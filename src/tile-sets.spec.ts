@@ -55,7 +55,7 @@ describe('the styles', () => {
     sea: 'cea0ad6f', lake: 'cff1f530', river: '9fa756d3', beach: '94b18e20', desert: 'ed08d499', snow: '4c26d92b', swamp: '3b75d823',
   } satisfies Partial<Record<BuiltinTileId, string>>))('draw %s of a map without a style as they always have', (id, hash) => {
     const rows = Array.from({ length: 7 }, (_, r) => Array.from({ length: 7 }, (_, c) => (r % 6 === 0 || c % 6 === 0 ? 'b' : 'a')).join(''));
-    expect(hashOf(wholePicture(new Land(hexScene(letterMap(rows, { a: id as BuiltinTileId, b: 'plain' })))).data)).toBe(hash);
+    expect(hashOf(wholePicture(new Land(hexScene(letterMap(rows, { a: { kind: id as BuiltinTileId, spill: 'none' }, b: 'plain' })))).data)).toBe(hash);
   });
 });
 
