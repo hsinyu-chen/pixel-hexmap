@@ -226,7 +226,7 @@ export const STEAMPUNK_TILES = {
       '.orrqodkkdqwwqo',
       '.ooooookkoooooo',
     ]),
-    estate('brick mansion with a fountain', [BRICK_MANSION, 0, 0], [fountain({ o: '#2c3a1c', l: '#8ba04a', m: '#5f7434', s: BRASS.m, w: '#d8f4f0', d: '#6fb0b8' }), 0, 16]),
+    estate('brick mansion with a fountain', [BRICK_MANSION, 3, 0], [fountain({ o: '#2c3a1c', l: '#8ba04a', m: '#5f7434', s: BRASS.m, w: '#d8f4f0', d: '#6fb0b8' }), 0, 16]),
   ]),
   wall: standingWall({ top: '#7d5a45', grain: '#6b372b', width: 3 }, { rises: 9, face: '#8a4b3a', edge: '#c08a4a', teeth: 0 }, { o: '#231a1c', b: '#c8954f', d: '#7f5a30', g: '#b9b2ad', f: '#93503e', s: '#5f3127', j: '#7a4133', y: '#ffd37a' }, [
     '...oo..gg.....',

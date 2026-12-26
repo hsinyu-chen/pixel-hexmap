@@ -1,13 +1,31 @@
 import { MEDIEVAL_VILLAGE } from './medieval-village.js';
+import { estate } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
-import { BOULDER_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, mottled } from './tile-parts.js';
+import { BOULDER_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, mottled, pixelPicture } from './tile-parts.js';
 import { gabledHouse, roundTree, type Village } from './village-parts.js';
-import { ADOBE, BUTTE, TIMBER, WEATHERBOARD, WESTERN_TILES } from './western-tiles.js';
+import { ADOBE, BUTTE, PADDOCK, TIMBER, WEATHERBOARD, WESTERN_TILES } from './western-tiles.js';
 
 const RED_ROCK = { o: '#4a1f16', l: '#f0b07a', m: '#c46c46', d: '#8f452d' };
 const COTTONWOOD = { o: '#343a14', h: '#e6e688', l: '#c6cc5c', m: '#9aa640', d: '#6e7c2c', t: '#dccba8', u: '#a08a6a' };
 const JUNIPER = { o: '#1f2f20', h: '#9ab478', l: '#7a9a60', m: '#587a4a', d: '#3c5838', t: '#6b4a30', u: '#4a3220' };
 const GRAVE_BOARD = { o: '#33261c', l: '#d8c4a2', m: '#ab9272', d: '#776149', g: '#8b7634' };
+
+const HACIENDA_ROWS = [
+  '........ooooo.........',
+  '.......owwwwvo........',
+  '.......owoyovo........',
+  '.......owoyovo........',
+  '.ooooooowwwwvoooooooo.',
+  'ohhrhrhowwwwvorhrhrhdo',
+  'ordrrdrowwwwvordrrdrdo',
+  'orrrdrrowwwwvorrdrrdro',
+  'oooooooowwkwvooooooooo',
+  'owwwwwwowkkkvowwwwwvvo',
+  'owkwkkwowkkkvowkkwkkvo',
+  'owkwkkwowkkkvowkkwkkvo',
+  'owkwkkwowkkkvowkkwkkvo',
+  'oooooooooooooooooooooo',
+];
 
 /** The one street of a town out west, the homesteads around it and the open range beyond. */
 export const WESTERN_VILLAGE = {
@@ -212,22 +230,7 @@ export const WESTERN_VILLAGE = {
     ...WESTERN_TILES.manor,
     layout: 'each',
     props: [
-      drawn('hacienda', 1, ADOBE, [
-        '........ooooo.........',
-        '.......owwwwvo........',
-        '.......owoyovo........',
-        '.......owoyovo........',
-        '.ooooooowwwwvoooooooo.',
-        'ohhrhrhowwwwvorhrhrhdo',
-        'ordrrdrowwwwvordrrdrdo',
-        'orrrdrrowwwwvorrdrrdro',
-        'oooooooowwkwvooooooooo',
-        'owwwwwwowkkkvowwwwwvvo',
-        'owkwkkwowkkkvowkkwkkvo',
-        'owkwkkwowkkkvowkkwkkvo',
-        'owkwkkwowkkkvowkkwkkvo',
-        'oooooooooooooooooooooo',
-      ]),
+      drawn('hacienda', 1, ADOBE, HACIENDA_ROWS),
       drawn('ranch house', 1, WEATHERBOARD, [
         '..............oooo....',
         '...oooooooooooosto....',
@@ -246,6 +249,7 @@ export const WESTERN_VILLAGE = {
         '.pwwwwpwwwokowwwpwwvp.',
         'oooooooooooooooooooooo',
       ]),
+      estate('hacienda with a paddock', [pixelPicture(ADOBE, HACIENDA_ROWS), 1, 0], [PADDOCK, 0, 14]),
     ],
   },
   fence: {

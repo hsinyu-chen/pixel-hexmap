@@ -91,7 +91,7 @@ const HACIENDA = pixelPicture(ADOBE, [
   'owkkwkkwwowkkvowwkkvkkvo',
   'oooooooooooooooooooooooo',
 ]);
-const PADDOCK = pixelPicture({ o: TIMBER.o, l: TIMBER.l, m: TIMBER.m, b: '#96502e', d: '#693520' }, [
+export const PADDOCK = pixelPicture({ o: TIMBER.o, l: TIMBER.l, b: '#96502e', d: '#693520' }, [
   'o......oo.......o......o',
   'l.....obbo......l......l',
   'llllllobbbooooolllllllll',

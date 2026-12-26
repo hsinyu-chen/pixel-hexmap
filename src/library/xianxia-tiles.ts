@@ -225,7 +225,7 @@ export const XIANXIA_TILES = {
       '.eeccce.ecccce..eccccee.',
     ]),
     estate('jade hall', [JADE_HALL, 0, 0]),
-    estate('jade hall by a lotus pond', [JADE_HALL, 0, 0], [LOTUS_POND, 2, 11]),
+    estate('jade hall by a lotus pond', [JADE_HALL, 0, 0], [LOTUS_POND, 1, 11]),
   ]),
   wall: standingWall({ top: '#e8e6da', grain: '#cfd2c8', width: 3 }, { rises: 8, face: '#f1efe6', edge: '#4c9c92', teeth: 0 }, { o: '#1f3b3a', r: '#5fb3a6', d: '#2f7d76', w: '#f4f1e4', k: '#c8503c', y: '#f2c94c', f: '#f4f1e8', s: '#c3c7bd', j: '#dcdcd0' }, [
     '......yy......',
