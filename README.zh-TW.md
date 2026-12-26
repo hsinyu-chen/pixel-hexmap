@@ -151,7 +151,7 @@ const scene = hexScene({
 | `tone` | `normal` `dark` `pale` `warm` `cold` | 全部的顏色 |
 | `edge` | `normal` `straight` | 邊界自然彎曲或筆直 |
 | `width` | `narrow` `normal` `wide` `highway` | 路與小徑有多寬 |
-| `material` | `normal` `wood` `hedge` `iron` `wire` | 牆或牆上的門用什麼做:照風格、木籬笆、樹籬、鐵欄杆、鐵絲網。除了樹籬,底下都看得到原本的地面。牆和門各自設定,兩種材質的牆不會接在一起 |
+| `material` | `normal` `wood` `hedge` `iron` `wire` | 牆或牆上的門用什麼做:照風格、木籬笆、樹籬、鐵欄杆、鐵絲網。木籬笆、鐵欄杆與鐵絲網底下看得到原本的地面。牆和門各自設定,兩種材質的牆不會接在一起 |
 | `markings` | `none` `drawn` | 路上的標線畫不畫;沒寫時,邊界筆直的路才畫 |
 | `spill` | `none` `slight` `wide` `far` | 漫到旁邊的土地上多遠:沿著直的邊界,旁邊的格子各被蓋掉約六分之一、三成、四成 |
 | `splash` | `none` `some` `much` | 漫出去的有多少散成一塊一塊;散得越多,蓋到的越少 |

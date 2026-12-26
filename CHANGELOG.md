@@ -6,7 +6,7 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 
 - A look can spill over the land and the edges of the roads beside it: `spill` says how far, `splash` how much of that breaks off into pieces, and `fringe` whether the edge is natural, round or angular.
 - Snow, beaches, deserts, barren land and swamps spill from the start, so maps with them look different; `spill: 'none'` draws them as before.
-- The dark line between two terrains and the shadow under it are half as strong, so every map looks a little softer.
+- The dark line between two terrains and the shadow under it are lighter, so every map looks a little softer.
 - `material` says what a wall or a gate is made of: `wood`, `hedge`, `iron` or `wire`, the same in every style. In a recipe of your own the `wall` of a strip can have a `fence` of `posts` and `rails`, one line on the ground with the land going on under it.
 - A gate narrower than its cell shows the way through under it, and a wall that does not run across the map goes on up to a gate with no picture of its own for that way.
 - A city with flat roofs can have `shops`, the colours of the signs of the shops on its ground floors, and `panels`, the colour of solar panels on every roof. The city of `modern` has shops, that of `colony` solar roofs on houses that look more alike.

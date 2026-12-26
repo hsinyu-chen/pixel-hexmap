@@ -1,4 +1,4 @@
-import { SIDES, centreOfCell, drawnCellAt, drawnCentre, hexDistance, pastSide, sheetSpan, type SheetPoint } from './hex-layout.js';
+import { SIDES, besides, centreOfCell, drawnCellAt, drawnCentre, hexDistance, pastSide, sheetSpan, type SheetPoint } from './hex-layout.js';
 import { SHADES, UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
 import { cellsIn, farthest, type Reach } from './tile-box.js';
@@ -97,11 +97,11 @@ function nearestHexagons(x: number, y: number): { readonly nearest: NearHexagon;
 export interface Surroundings {
   /** The row-major index of the cell; -1 off the grid. */
   readonly beside: readonly number[];
-  /** The terrains of the cell and of those around it, the highest first, and of two as high the one with the higher index. */
+  /** The terrains of the cell and of those around it, and what goes on under them, the highest first, and of two as high the one with the higher index. */
   readonly kinds: readonly number[];
-  /** The index in `kinds` of the cell's own terrain; -1 when that lies in a band. */
+  /** The index in `kinds` of the terrain that fills the cell; -1 when that lies in a band. */
   readonly own: number;
-  /** The index of its terrain in `kinds`; -1 when that lies in a band, and for a cell never seen or off the grid. */
+  /** The index in `kinds` of the terrain that fills it; -1 when that lies in a band, and for a cell never seen or off the grid. */
   readonly kindOf: readonly number[];
   /** Its shade; {@link DARK} for a cell never seen, and -1 off the grid. */
   readonly shades: readonly number[];
@@ -113,7 +113,7 @@ export interface Surroundings {
   /** Those of them that cover the ground they lie on. */
   readonly solid: readonly Band[];
   readonly wanders: boolean;
-  /** The others of `kinds`, which fill their cells, in the same order, and the index in `kinds` of the last of them. */
+  /** Those of `kinds` that fill cells, in the same order, and the index in `kinds` of the last of them. */
   readonly filling: readonly number[];
   readonly lowest: number;
   /** The indexes in `kinds` of those that spill over the land beside them, in the same order. */
@@ -318,6 +318,7 @@ export class Land {
   /** Counts `other` as `far` off the pixel of the border found so far. */
   private meet(other: number, far: number, isBridge = false): void {
     const { found, scene: { looks } } = this;
+    if (other === found.terrain) return;
     const [here, there] = [looks[found.terrain], looks[other]];
     const higher = here.band?.wall || there.band?.wall ? there.height - here.height : there.rank - here.rank;
     const isLower = (higher || other - found.terrain) < 0;
@@ -685,14 +686,23 @@ export class Land {
 
   /** The cells up to two away from the one in a column and a row that are filled with their terrain, and those just off the grid that no strip goes on in, of none: how far off its middle theirs is. */
   private filledAround(col: number, row: number): { readonly x: number; readonly y: number; readonly terrain: number | null }[] {
-    const { cols, rows, ground, looks } = this.scene;
+    const { cols, rows } = this.scene;
     return TWO_AWAY.flatMap((steps): { x: number; y: number; terrain: number | null }[] => {
       const [c, r] = steps.reduce(([atCol, atRow], side) => pastSide(atCol, atRow, side), [col, row] as readonly [number, number]);
       const [x, y] = [0, 1].map(axis => steps.reduce((sum, side) => sum + SIDES[side][axis], 0));
       if (c < 0 || r < 0 || c >= cols || r >= rows) return this.bands?.isBareOffGrid(c, r) ? [{ x, y, terrain: null }] : [];
-      const terrain = ground[r * cols + c];
-      return terrain === UNSEEN || looks[terrain].band ? [] : [{ x, y, terrain }];
+      const terrain = this.fillingOf(r * cols + c);
+      return terrain === UNSEEN ? [] : [{ x, y, terrain }];
     });
+  }
+
+  /** The terrain that fills a cell: its own, or what goes on under one of a fence with no land beside it, which would go on up to its line; {@link UNSEEN} where that lies in a band, for a cell never seen and off the grid. */
+  private fillingOf(cell: number): number {
+    const { ground, under, looks } = this.scene;
+    const isFilled = (at: number) => ground[at] !== UNSEEN && !looks[ground[at]].band;
+    if (cell < 0 || ground[cell] === UNSEEN) return UNSEEN;
+    if (isFilled(cell)) return ground[cell];
+    return under[cell] === ground[cell] || besides(this.scene, cell).some(isFilled) ? UNSEEN : under[cell];
   }
 
   private surroundingsOf(cell: number): Surroundings {
@@ -705,21 +715,23 @@ export class Land {
     });
     const terrains = beside.map(at => (at < 0 ? UNSEEN : terrain[at]));
     const highestFirst = (some: readonly number[]) => [...new Set(some)].sort((a, b) => looks[b].rank - looks[a].rank || b - a);
-    const near = highestFirst([terrain[cell], ...terrains.filter(other => other !== UNSEEN)]);
+    const fillings = [cell, ...beside].map(at => this.fillingOf(at));
+    const shown = highestFirst([terrain[cell], ...terrains.filter(other => other !== UNSEEN)]);
+    const near = highestFirst([...shown, ...fillings.filter(other => other !== UNSEEN)]);
     const shades = beside.map((at, i) => (at < 0 ? -1 : terrains[i] === UNSEEN ? DARK : shade[at]));
-    const bands = this.bands?.near(cell, near) ?? [];
+    const bands = this.bands?.near(cell, shown) ?? [];
     const isSolid = terrains.every(other => other === terrain[cell]);
     const isByStrip = !isSolid && looks[terrain[cell]]?.band && bands.some(({ look }) => look.isStrip);
     const faint = isByStrip ? this.filledAround(col, row) : null;
     const kinds = faint ? highestFirst([...near, ...faint.flatMap(({ terrain: other }) => other ?? [])]) : near;
-    const filling = kinds.filter(kind => !looks[kind].band);
-    const indexOf = (other: number) => (filling.includes(other) ? kinds.indexOf(other) : -1);
+    const filling = kinds.filter(kind => !looks[kind].band || fillings.includes(kind) || faint?.some(({ terrain: other }) => other === kind));
+    const [own, ...kindOf] = fillings.map(other => (other === UNSEEN ? -1 : kinds.indexOf(other)));
     const isBanked = (at: number) => kinds.slice(0, at).some(higher => !looks[higher].liquid);
     return {
       beside,
       kinds,
-      own: indexOf(terrain[cell]),
-      kindOf: terrains.map(indexOf),
+      own,
+      kindOf,
       shades,
       darkest: Math.max(...shades),
       evenDepth: beside.every((at, i) => terrains[i] !== terrain[cell] || this.depthOf(at) === this.depthOf(cell)) ? this.depthOf(cell) : null,
@@ -730,7 +742,7 @@ export class Land {
       lowest: kinds.indexOf(filling[filling.length - 1]),
       spilling: filling.filter(kind => looks[kind].spill).map(kind => kinds.indexOf(kind)),
       faint: faint && faint.map(({ x, y, terrain: other }) => ({ x, y, kind: other === null ? -1 : kinds.indexOf(other) })),
-      isPlain: kinds.length === 1 && !faint?.length && looks[terrain[cell]]?.band?.covers !== false,
+      isPlain: kinds.length === 1 && !faint?.length,
       flows: shade[cell] === SHADES.now && kinds.some((kind, at) => looks[kind].flows || (looks[kind].liquid && isBanked(at))),
     };
   }

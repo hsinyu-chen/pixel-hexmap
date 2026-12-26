@@ -4,7 +4,7 @@ import { aboveIn } from './library/above-looks.js';
 import { withPictures } from './library/piece-pictures.js';
 import { UNKNOWN_TILE_KIND, isBuiltinLook, isOwnLook, isTileKind, styleOf, type TerrainTile } from './terrain-tile.js';
 import { around, type Box } from './tile-box.js';
-import { shownGround, type Footing } from './tile-ground.js';
+import { shownGround, type FootedTerrain, type Footing } from './tile-ground.js';
 import { tileIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hasStraightEdges, inkOf, paramsOf, spillOf, standsAround, stripOf } from './tile-params.js';
@@ -126,7 +126,7 @@ export function hexScene(map: HexMap): TileScene {
   const footed = recipes.map((recipe, i) => ({ footing: footingOf(tiles[i], recipe), height: recipe.height }));
   const ground = shownGround(terrain, map, footed, land);
   const looks = recipes.map(recipe => lookAt(recipe, side));
-  const isOver = looks.map(({ band }) => band?.covers === false);
+  const under = looks.some(({ band }) => band?.covers === false) ? groundUnder(ground, looks, map, terrain, footed, land) : ground;
   return {
     cols,
     rows,
@@ -137,11 +137,21 @@ export function hexScene(map: HexMap): TileScene {
     terrain,
     land,
     ground,
-    under: isOver.includes(true) ? shownGround(terrain, map, footed.map((own, i) => (isOver[i] ? { ...own, footing: 'around' } : own)), land) : ground,
+    under,
     shade: Uint8Array.from(terrain, (of, cell) => (shades && of !== UNSEEN ? shades[cell] : SHADES.now)),
     marked: new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN)),
     gridLines,
   };
+}
+
+/** `ground`, but in the cells of a fence or a narrow gate the land around them, which goes on there; where they have none around, what else is but another strip. */
+function groundUnder(ground: Int16Array, looks: readonly TileLook[], size: GridSize, terrain: Int16Array, footed: readonly FootedTerrain[], land: Int16Array): Int16Array {
+  const isOver = (of: number) => of !== UNSEEN && looks[of].band?.covers === false;
+  const [fromLand, fromAny] = [false, true].map(isAny => shownGround(terrain, size, footed.map(({ footing, height }, i) => {
+    const { band, gate } = looks[i];
+    return { height, footing: isOver(i) ? 'around' : isAny && footing === 'built' && !band?.isStrip && !gate ? 'land' : footing };
+  }), land));
+  return ground.map((own, cell) => (!isOver(own) ? own : isOver(fromLand[cell]) ? fromAny[cell] : fromLand[cell]));
 }
 
 /**

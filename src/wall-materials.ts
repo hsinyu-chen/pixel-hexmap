@@ -75,7 +75,7 @@ const WALL_MATERIALS: Readonly<Record<Material, Built>> = {
 };
 
 /** `recipe` with its wall or its gate made of the material it names. */
-export function builtOf<R extends TileRecipe>({ material, ...recipe }: R & Pick<WrittenRecipe, 'material'>): TileRecipe {
+export function builtOf({ material, ...recipe }: TileRecipe & Pick<WrittenRecipe, 'material'>): TileRecipe {
   if (material === undefined || material === 'normal') return recipe;
   const { wall, gate } = WALL_MATERIALS[material];
   if (recipe.gate) return { ...recipe, gate };

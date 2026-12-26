@@ -59,8 +59,8 @@ function* changed(value: Json): Generator<Json> {
   }
 }
 
-/** What the schema leaves to `readTileRecipe`: a prop with `pixels` that grows, and characters without a colour. */
-const BEYOND_SCHEMA = /cannot be drawn larger|Characters without a colour/;
+/** What the schema leaves to `readTileRecipe`: a prop with `pixels` that grows, characters without a colour, and what a fence has no place for. */
+const BEYOND_SCHEMA = /cannot be drawn larger|Characters without a colour|A `fence` has neither/;
 
 /** What the schema and `readTileRecipe` do not agree on; empty where they do. */
 function difference(recipe: Json): string[] {

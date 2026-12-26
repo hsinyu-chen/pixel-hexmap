@@ -151,7 +151,7 @@ const scene = hexScene({
 | `tone` | `normal` `dark` `pale` `warm` `cold` | all of the colours |
 | `edge` | `normal` `straight` | whether the border wanders or runs straight |
 | `width` | `narrow` `normal` `wide` `highway` | how wide a road or a track is |
-| `material` | `normal` `wood` `hedge` `iron` `wire` | what a wall is made of, or the gate in one: as the style builds it, a wooden fence, a hedge, iron railings or barbed wire. The land goes on under all of them but the hedge. A wall and its gate are set each on its own, and walls of two materials do not join |
+| `material` | `normal` `wood` `hedge` `iron` `wire` | what a wall is made of, or the gate in one: as the style builds it, a wooden fence, a hedge, iron railings or barbed wire. The land goes on under a fence, railings and wire. A wall and its gate are set each on its own, and walls of two materials do not join |
 | `markings` | `none` `drawn` | whether the lines along a road show; if you leave it out they do where its edges are straight |
 | `spill` | `none` `slight` `wide` `far` | how far it spills over the land beside it: along a straight border it covers about a sixth, three tenths or two fifths of each cell there |
 | `splash` | `none` `some` `much` | how much of what it spills breaks off, so that it covers less |

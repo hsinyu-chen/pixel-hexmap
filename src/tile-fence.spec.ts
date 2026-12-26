@@ -29,7 +29,8 @@ const TILES: Record<string, TerrainLook> = {
   b: gate(24),
   c: 'city',
 };
-const landOf = (...rows: readonly string[]) => new Land(hexScene(letterMap(rows, TILES)));
+const landWith = (tiles: Record<string, TerrainLook>, ...rows: readonly string[]) => new Land(hexScene(letterMap(rows, { ...TILES, ...tiles })));
+const landOf = (...rows: readonly string[]) => landWith({}, ...rows);
 const pixelsOf = ({ data, width, height }: Pixels, color: string) => {
   const [r, g, b] = rgbOf(color);
   return Array.from({ length: width * height }, (_, at) => at).filter(at => data[at * 4] === r && data[at * 4 + 1] === g && data[at * 4 + 2] === b).map(at => [at % width, Math.floor(at / width)] as const);
@@ -75,6 +76,24 @@ describe('a fence', () => {
     expect(pixelsOf(wholePicture(landOf('fff', 'fff', 'fff')), COLORS.own).length).toBeGreaterThan(0);
   });
 
+  it.each<[string, TerrainLook]>([['water', 'lake'], ['land with straight edges', { kind: 'farmland', edge: 'straight' }], ['a road beside it', 'road']])('lies on what is around it far from any other land too: %s', (_, around) => {
+    const land = landWith({ g: around }, 'ggggggg', 'ggfffgg', 'gffffgg', 'ggfffgg', 'ggggggg');
+    const own = land.scene.terrain[2 * 7 + 3];
+    const shown = Array.from({ length: 7 * 5 }, (_cell, at) => drawnCentre(at % 7, Math.floor(at / 7))).map(({ x, y }) => land.terrainAt(Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)));
+    expect(shown.includes(own)).toBe(around === 'road');
+  });
+
+  it('leaves the road of a single cell in the middle of it within that', () => {
+    const land = landOf('ggggggg', 'gfffffg', 'gfffffg', 'gffrffg', 'gfffffg', 'gfffffg', 'ggggggg');
+    expect(pixelsOf(wholePicture(land), COLORS.road).length).toBeLessThan(TILE_SIDE ** 2 * 0.75);
+  });
+
+  it('is painted anew where only the look of the land under it is another', () => {
+    const rows = ['gffff', 'gffff', 'gffff', 'gffff'];
+    const [before, after] = [{}, { g: recipe({ ground: { base: '#101010' } }) }].map(tiles => landWith(tiles, ...rows));
+    expect(differencesOutside(changedBetween(before, after)!, wholePicture(before), wholePicture(after)).outside).toEqual([]);
+  });
+
   it('has the houses of a city keep off it', () => {
     const drawn = (land: string) => {
       const picture = wholePicture(landOf(...['.......', '.fffff.', '.......', '.......'].map(row => row.replaceAll('.', land))));
@@ -108,9 +127,17 @@ describe('a gate narrower than its cell', () => {
     expect(ownIn('b')).toBeGreaterThan(0);
   });
 
+  it.each([['across the map', ['ggrgg', 'ggrgg', 'wwnww', 'ggrgg', 'ggrgg']], ['down it', ['ggwgg', 'gwggg', 'rrnrr', 'gwggg', 'ggwgg']]] as const)('has a wall %s leave the way through free', (_, rows) => {
+    const land = landWith({ w: recipe({ height: 8, ground: { base: COLORS.own }, strip: { width: 3, wall: { rises: 5, face: COLORS.post } } }), n: gate(20) }, ...rows);
+    const { x, y } = drawnCentre(2, 2);
+    const isInside = ([px, py]: readonly [number, number]) => Math.abs(px / TILE_SIDE - x) < 0.12 && Math.abs(py / TILE_SIDE - y) < 0.12;
+    expect(land.wallsOf(12).flatMap(({ pixels, left, top }) => Array.from({ length: pixels.width * pixels.height }, (_, at) => at)
+      .filter(at => pixels.data[at * 4 + 3] > 0).map(at => [left + at % pixels.width, top + Math.floor(at / pixels.width)] as const)).filter(isInside)).toEqual([]);
+  });
+
   it('has a wall that runs down the map go on up to it', () => {
     const [x, y] = [drawnCentre(2, 2).x, drawnCentre(2, 2).y];
-    const near = pixelsOf(wholePicture(landOf('gggfg', 'ggfgg', 'rrnrr', 'ggfgg', 'gggfg')), COLORS.rail).filter(([px, py]) => Math.hypot(px / TILE_SIDE - x, py / TILE_SIDE - y) < 0.6);
+    const near = pixelsOf(wholePicture(landOf('gggfg', 'ggfgg', 'rrnrr', 'ggfgg', 'gggfg')), COLORS.rail).filter(([px, py]) => Math.hypot(px / TILE_SIDE - x, py / TILE_SIDE - y) < 0.75);
     expect(near.length).toBeGreaterThan(0);
   });
 });

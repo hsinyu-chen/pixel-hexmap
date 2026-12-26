@@ -253,7 +253,7 @@ export class Mason {
     const room = band && this.isLonePost(band) ? 0.5 / side : 0;
     const outside = band ? outsideOf(band, (x + off) / side, (row + off) / side) - room : Infinity;
     if (outside > 0) return FOOTING.none;
-    if (this.isByGate(cell)) {
+    if (this.isByWayThrough(cell)) {
       for (let up = 0; up <= this.rises + 1; up++) {
         if (this.isWayAt(x, y - up)) return FOOTING.none;
       }
@@ -279,7 +279,14 @@ export class Mason {
     return terrain !== UNSEEN && this.land.bands?.isWay(terrain) === true;
   }
 
-  private readonly isByGate = remembered(cell => [cell, ...this.land.around(cell).beside].some(at => at >= 0 && this.land.bands?.isGate(at, this.terrain)));
+  /** Whether a way goes through the wall in a cell or in one beside it: at a gate without a building, or under a narrow one. */
+  private readonly isByWayThrough = remembered(cell => [cell, ...this.land.around(cell).beside].some(at => this.isInSight(at) && (this.land.bands?.isGate(at, this.terrain) || this.isNarrowGate(at))));
+
+  private isNarrowGate(cell: number): boolean {
+    const { terrain, looks } = this.land.scene;
+    const { gate, band } = looks[terrain[cell]];
+    return gate !== null && band?.covers === false;
+  }
 
   /** The band of the wall near a cell; null for none, and in the dark. */
   private bandAt(cell: number): Band | null {
