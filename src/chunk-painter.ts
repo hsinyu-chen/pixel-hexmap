@@ -1,5 +1,6 @@
 import type { HexMap } from './hex-map.js';
 import { litScene, scenesOf, type HexScene, type PixelBox } from './hex-scene.js';
+import { isOtherAllOver } from './map-change.js';
 import type { MapFilter } from './map-filter.js';
 import { pacedPixels, type Pace } from './page-turn.js';
 import { changedBoxes } from './tile-change.js';
@@ -67,7 +68,7 @@ class Lands {
   private kept: { readonly level: number; readonly isLit: boolean; readonly land: Land; chunks: number } | null = null;
   private sceneAt: ((side: number) => HexScene) | null = null;
 
-  constructor(readonly version: number, private readonly map: HexMap) {}
+  constructor(readonly version: number, readonly map: HexMap) {}
 
   at(level: number, isLit: boolean): Land {
     const { kept } = this;
@@ -120,9 +121,10 @@ export class ChunkPainter {
     const { version } = lands;
     if (question.kind === 'compare') {
       const boxes = new Map<number, readonly PixelBox[]>();
+      const compared = before && !isOtherAllOver(before.map, lands.map) ? before : null;
       for (const level of question.levels) {
         const land = lands.at(level, question.isLit);
-        boxes.set(level, before ? yield* changedBoxes(before.at(level, question.isLit), land) : [{ left: 0, top: 0, right: Infinity, bottom: Infinity }]);
+        boxes.set(level, compared ? yield* changedBoxes(compared.at(level, question.isLit), land) : [{ left: 0, top: 0, right: Infinity, bottom: Infinity }]);
       }
       return { kind: 'changes', version, boxes };
     }
