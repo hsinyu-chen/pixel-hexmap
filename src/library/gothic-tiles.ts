@@ -1,8 +1,9 @@
 import type { Style } from '../tile-sets.js';
 import { GREY_MIST } from './above-looks.js';
-import { builtOver, crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, tilledSoil, troddenEarth } from './grounds.js';
+import { builtOver, crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, tendedGrounds, tilledSoil, troddenEarth } from './grounds.js';
+import { estate } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
-import { BARE_TREE_ROWS, REED_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
+import { BARE_TREE_ROWS, drawn, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, ROCK_ROWS, rollingHill, RUBBLE_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
 
 const SLATE = { o: '#17151f', r: '#7d7899', q: '#524d6b' };
 const STONE = { w: '#aba4a8', v: '#837c85', d: '#5f5864', k: '#241f2b' };
@@ -45,6 +46,33 @@ const CHAPEL = drawn('chapel', 2, { ...SLATE, ...STONE, ...CANDLE, g: '#d9b45a' 
   'ofvowokkkodofdo',
   'owvowokkkodovdo',
   'ooooooooooooooo',
+]);
+const HAUNTED = { ...SLATE, ...STONE, ...CANDLE };
+const HAUNTED_MANOR = pixelPicture(HAUNTED, [
+  '...........oo...........',
+  '...........oo...........',
+  '..........orqo..........',
+  '...o......orqo......o...',
+  '..oro....orrqqo....oro..',
+  '..oro....orfqqo....oro..',
+  '.orrqo..oooooooo..orrqo.',
+  '.orrqo..owvffvdo..orrqo.',
+  'orrrqqooowvffvdooorrrqqo',
+  'orrfqqorrrrrqqqqqorrfqqo',
+  'ooooooorrrrrrqqqqooooooo',
+  'owfvfdoooooooooooowfvfdo',
+  'owfvfdowfvwkkwvfdowfvfdo',
+  'owvvvdowfvwkkwvfdowvvvdo',
+  'owfvfdowvvwkkwvvdowfvfdo',
+  'oooooooooookkooooooooooo',
+]);
+const IRON_RAILING = pixelPicture({ o: SLATE.o, w: STONE.w, d: STONE.d }, [
+  '.........oo..oo.........',
+  '.o.o.o.o.wd..wd.o.o.o.o.',
+  'ooooooooowd..wdooooooooo',
+  '.o.o.o.o.wd..wd.o.o.o.o.',
+  '.o.o.o.o.wd..wd.o.o.o.o.',
+  'ooooooooooo..ooooooooooo',
 ]);
 
 /** Haunted villages with their chapels and graves, and land where the sun seldom shines. */
@@ -186,6 +214,28 @@ export const GOTHIC_TILES = {
       'oWwwsWwwwkkkkwwssWwwso',
       '.oooooooooooooooooooo.',
     ]),
+  ]),
+  manor: tendedGrounds({ base: '#55624f', layers: [...mottled('#4b5746', '#606e59'), { pattern: 'blotches', color: '#6f6b55', size: 8, amount: 2 }, { pattern: 'dots', color: '#8a4a5a', size: 5, amount: 1 }] }, [
+    estate('haunted manor', [HAUNTED_MANOR, 0, 0]),
+    drawn('crooked house', 1, HAUNTED, [
+      '..........o....',
+      '.........oro...',
+      '.........orqo..',
+      '........orrqo..',
+      '...oo...orrqqo.',
+      '..orqo.orrrqqqo',
+      '..orqo.oooooooo',
+      '.orrqqo.owffdo.',
+      '.orrqqo.owffdo.',
+      'orrfrqqqowvvdo.',
+      'orrrrqqqowffdo.',
+      'ooooooooowffdo.',
+      '.owfvfvdowvvdo.',
+      '.owfvfvdowkkdo.',
+      '.owvvvvdowkkdo.',
+      '.oooooooookkoo.',
+    ]),
+    estate('haunted manor behind railings', [HAUNTED_MANOR, 0, 0], [IRON_RAILING, 0, 16]),
   ]),
   wall: standingWall({ top: '#7a7688', grain: '#4a465a', width: 3 }, { rises: 9, face: '#5a566a', edge: '#a29eb2', teeth: 5 }, { o: '#1a1722', r: '#4a4560', d: '#322e44', f: '#7a7688', s: '#4e4a5e', j: '#64607a', y: '#ffcf70' }, [
     '.....oo.....',

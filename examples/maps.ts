@@ -3,7 +3,7 @@ import { BUILTIN_TILE_IDS, type BuiltinTileId, type HexMap, type WrittenRecipe }
 /** The kind of terrain each letter of a map drawn with letters stands for. */
 export const LETTERS: Readonly<Record<string, BuiltinTileId>> = {
   '~': 'sea', l: 'lake', r: 'river', b: 'beach', '.': 'grass', '"': 'farmland', o: 'garden', f: 'forest', h: 'hills', '^': 'mountain', '*': 'snow', s: 'swamp',
-  d: 'desert', x: 'barren', '=': 'road', '-': 'track', q: 'square', T: 'town', c: 'city', C: 'structure', '#': 'wall', G: 'gate', '|': 'fence', g: 'graveyard', I: 'industry', R: 'ruins',
+  d: 'desert', x: 'barren', '=': 'road', '-': 'track', q: 'square', T: 'town', c: 'city', C: 'structure', M: 'manor', '#': 'wall', G: 'gate', '|': 'fence', g: 'graveyard', I: 'industry', R: 'ruins',
   ' ': 'void',
 };
 

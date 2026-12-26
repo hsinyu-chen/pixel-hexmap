@@ -1,7 +1,8 @@
 import type { Style } from '../tile-sets.js';
-import { builtOver, driftedSnow, dunes, hillside, mountainside, openSea, runningWater, stillWater, strewnRubble, troddenEarth } from './grounds.js';
+import { builtOver, driftedSnow, dunes, hillside, mountainside, openSea, runningWater, stillWater, strewnRubble, tendedGrounds, troddenEarth } from './grounds.js';
+import { estate } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
-import { BARE_TREE_ROWS, DRY_GRASS_ROWS, REED_ROWS, ROCK_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
+import { BARE_TREE_ROWS, drawn, DRY_GRASS_ROWS, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, ROCK_ROWS, rollingHill, standingWall } from './tile-parts.js';
 
 const DRY_GRASS_COLORS = { d: '#7d6a35', l: '#d8c47a' };
 
@@ -35,6 +36,25 @@ const SCRAP_FENCE = drawn('scrap fence', 2, { o: '#2a1f1a', r: '#a8542f', R: '#d
   'oRrrGggBbkkkRrBbbRro',
   'oRrrGggBbkkkRrBbbRro',
   '.oooooooooooooooooo.',
+]);
+const DERELICT = { o: '#2b1f18', w: '#d2c6a4', v: '#a39776', h: '#8a7863', d: '#655545', k: '#2a211b', B: '#b88f5e', b: '#85603c', R: RUST.l, r: RUST.m, x: RUST.d };
+const BOARDED_MANSION = pixelPicture(DERELICT, [
+  '...ooo..........ooo.....',
+  '...ovo..........o.o.....',
+  '...ovo.........ovvo.....',
+  '.oohhhhhhhhdooodhhhhdoo.',
+  'ohhdhhhRRrhdokkkodhhhddo',
+  'ohhhhdhRrrhhdokkodhhrrdo',
+  'oooooooooooooooooooooooo',
+  'owwwwwvvwwwwwwwvvwwwvvvo',
+  'owBbBwwkkwwBbbBwwkkwRrvo',
+  'owbBbwwkkwwbBBbwwkkwrrvo',
+  'owwwwwwwwwwwwwwwwvwwvvvo',
+  'oooooooooooooooooooooooo',
+  'owkkkwkkkwBbbBwkkkwkkkwo',
+  'owkkkwkkkwbBBbwkkkwkkkvo',
+  'owkkkwkkkwBbbBwkkkwkkkvo',
+  'oooooooooooooooooooooooo',
 ]);
 
 /** What is left of a world that ended, and what its survivors made of it. */
@@ -199,6 +219,26 @@ export const WASTELAND_TILES = {
       ]),
     ],
   },
+  manor: tendedGrounds({ base: '#8f8a50', layers: [...mottled('#837e47', '#9b965b'), { pattern: 'blotches', color: '#a88a5c', size: 9, amount: 3 }, { pattern: 'cracks', color: '#6f6238', size: 9, amount: 1 }] }, [
+    estate('boarded mansion', [BOARDED_MANSION, 0, 0]),
+    drawn('house with a lookout', 1, DERELICT, [
+      '.......oooooo..',
+      '.......oRrrxo..',
+      '.......okkkko..',
+      '.oooo..oBbBbo..',
+      'ohhhdo.obkkbo..',
+      'ohhhhdooooooooo',
+      'ohhdhhhdhhhdhdo',
+      'ooooooooooooooo',
+      'owwBbwwkkwRRrvo',
+      'owwbBwwkkwRrrvo',
+      'owwwwwwwwwvvvvo',
+      'owkkwBbbBwkkvvo',
+      'owkkwbBBbwkkvvo',
+      'ooooooooooooooo',
+    ]),
+    estate('boarded mansion behind scrap', [BOARDED_MANSION, 0, 0], [SCRAP_FENCE, 2, 14]),
+  ]),
   wall: standingWall({ top: '#8a5a3a', grain: '#6e6a63', width: 3 }, { rises: 8, face: '#a8693f', edge: '#c08a5c', teeth: 4 }, { o: '#2c1c12', r: '#a8a49a', d: '#77736b', m: '#a8693f', l: '#d09a68', b: '#6b4a2c' }, [
     '.oooooooooo.',
     'orrrrrrrrddo',

@@ -9,7 +9,7 @@ import { tileIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hasStraightEdges, inkOf, paramsOf, spillOf, standsAround, stripOf } from './tile-params.js';
 import { colorOf, rgbOf } from './tile-pixels.js';
-import { TILE_SIDE, changingParams, type TileRecipe } from './tile-recipe.js';
+import { TILE_SIDE, namedParams, type TileParam, type TileParamValues, type TileRecipe } from './tile-recipe.js';
 import { assertTileStyle, isLandKind, type TileStyle } from './tile-sets.js';
 import { isRecord, remembered } from './tile-values.js';
 
@@ -77,9 +77,10 @@ export function recipeOf(look: TerrainLook, style: TileStyle = {}, index = 0): T
   const drawnIn = tile ? styleOf(tile, style) : style;
   assertTileStyle(drawnIn);
   const recipe = isBuiltinLook(tile) ? tileIn(drawnIn, tile.kind) : plain();
-  const { above, ...params } = changingParams(tile ?? {});
-  const changes = { ...params, ...(above !== undefined && above !== paramsOf(recipe).above && { above: aboveIn(above, drawnIn.set) }) };
-  return Object.keys(changes).length > 0 ? { ...recipe, ...changes } : recipe;
+  const now = paramsOf(recipe);
+  // Markings go by the edges until somebody names them, so naming those it has says something too.
+  const changes = Object.entries(namedParams(tile ?? {})).filter(([key, value]) => key === 'markings' || value !== now[key as TileParam]);
+  return changes.length > 0 ? { ...recipe, ...Object.fromEntries(changes.map(([key, value]) => [key, key === 'above' ? aboveIn(value as TileParamValues['above'], drawnIn.set) : value])) } : recipe;
 }
 
 function tileOf(look: TerrainLook): TerrainTile | undefined {

@@ -8,7 +8,7 @@
 
 **[在瀏覽器試玩](https://hsinyu-chen.github.io/pixel-hexmap/)**:畫地圖、換風格、做自己的圖塊。
 
-- 27 種地形、14 種風格,每種地形最多十項設定;可以畫一個地區,也可以畫一座村子。
+- 28 種地形、14 種風格,每種地形最多十項設定;可以畫一個地區,也可以畫一座村子。
 - 42 種地點的小圖,從燈塔到太空港都有;城鎮、客棧、遺跡這類建築的長相跟著地圖的風格。
 - 自己的圖樣和整套風格都是一份資料,有 47 個現成的小圖可以拿來組。
 - 用種子做出隨機地圖,氣候與生態系可以自己訂。
@@ -99,9 +99,9 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 ## 地形
 
-<img src="docs/looks.png" width="876" alt="27 種地形各一張樣本,附名稱。">
+<img src="docs/looks.png" width="876" alt="28 種地形各一張樣本,附名稱。">
 
-`road`、`track`、`river`、`wall`、`fence` 會一格接一格連起來;路經過水面就成了橋。`gate` 放在兩格城牆之間。`town` 與 `structure` 站在周圍的土地上。`city` 用房屋和巷道蓋滿自己的每一格,會讓開站在裡面的東西、路和城牆;村子的地圖上畫成 `town`。`garden`、`square`、`fence`、`graveyard` 是給[村子](#畫一座村子)用的,圖上畫的就是村子裡的樣子;在其他地圖會分別畫成 `farmland`、`town`、`wall`、`ruins`。`plain` 或 `null` 是單一顏色,依它在 `looks` 的順序從十二色裡配一色。
+`road`、`track`、`river`、`wall`、`fence` 會一格接一格連起來;路經過水面就成了橋。`gate` 放在兩格城牆之間。`town`、`structure` 與 `manor`(富貴人家的大宅)站在周圍的土地上;`land: 'own'` 會讓莊園有自己的庭園。`city` 用房屋和巷道蓋滿自己的每一格,會讓開站在裡面的東西、路和城牆;村子的地圖上畫成 `town`。`garden`、`square`、`fence`、`graveyard` 是給[村子](#畫一座村子)用的,圖上畫的就是村子裡的樣子;在其他地圖會分別畫成 `farmland`、`town`、`wall`、`ruins`。`plain` 或 `null` 是單一顏色,依它在 `looks` 的順序從十二色裡配一色。
 
 <img src="docs/cities.png" width="948" alt="一座有城牆、城門、道路與大型建築的城,用 14 種風格各畫一次,附名稱。">
 

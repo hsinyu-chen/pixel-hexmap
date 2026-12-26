@@ -1,5 +1,5 @@
-import { BUILTIN_TILE_IDS, isBuiltinLook, isOwnLook, readTerrainTile, type BuiltinTile, type HexMap, type WrittenRecipe } from 'pixel-hexmap';
-import { recipeOf } from 'pixel-hexmap/draw';
+import { BUILTIN_TILE_IDS, TILE_SET_IDS, isBuiltinLook, isOwnLook, readTerrainTile, type BuiltinTile, type HexMap, type TileParamValues, type WrittenRecipe } from 'pixel-hexmap';
+import { paramsOf, recipeOf } from 'pixel-hexmap/draw';
 import { vineyard } from '../../../examples/looks';
 
 /** What a block can come from, in the order of the list: a kind of terrain, the vineyard of the examples, or a recipe that somebody wrote. */
@@ -33,7 +33,12 @@ const MOST_NUMBER = 9999;
 export function readLook(raw: unknown): BlockLook | null {
   const { tile } = readTerrainTile(raw);
   if (!tile || !(isOwnLook(tile) || isBuiltinLook(tile))) return null;
-  return Object.fromEntries(Object.entries(tile).filter(([, value]) => value !== 'normal')) as unknown as BlockLook;
+  return Object.fromEntries(Object.entries(tile).filter(([key, value]) => value !== 'normal' || !isNormalAnyway(tile, key as keyof TileParamValues))) as unknown as BlockLook;
+}
+
+/** Whether `look` has the setting `key` at normal in every style where it does not name it. */
+function isNormalAnyway(look: BlockLook, key: keyof TileParamValues): boolean {
+  return isOwnLook(look) || TILE_SET_IDS.every(set => paramsOf(recipeOf(look.kind, { set }))[key] === 'normal');
 }
 
 /** Whether both, as {@link readLook} gives them, are drawn the same. */

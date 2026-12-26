@@ -1,6 +1,7 @@
 import type { Style } from '../tile-sets.js';
-import { builtOver, dirtRoad, flaggedCourt, forestFloor, hillside, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, strewnRubble, troddenEarth } from './grounds.js';
-import { CROP_ROWS, ROCK_ROWS, RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
+import { builtOver, dirtRoad, flaggedCourt, forestFloor, hillside, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, strewnRubble, tendedGrounds, troddenEarth } from './grounds.js';
+import { estate, pool } from './manor-parts.js';
+import { CROP_ROWS, drawn, gatehouse, mottled, mountains, pixelPicture, ROCK_ROWS, rollingHill, RUBBLE_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const CLAY = { o: '#4a2f1c', l: '#fbe8c0', m: '#e2c08a', d: '#b48a58', k: '#5a3a26' };
@@ -29,6 +30,25 @@ const MARKET_TENT = drawn('market tent', 2, { o: '#4a2f1c', r: '#d8573c', w: '#f
   '..otkkkkkto..',
   '..ooooooooo..',
 ]);
+const VILLA = { ...CLAY, ...DOME };
+const ARCADED_VILLA = pixelPicture(VILLA, [
+  '...........yy...........',
+  '..........oooo..........',
+  '.........ocbbeo.........',
+  '........ocbbbbeo........',
+  '.......oooooooooo.......',
+  '.......olllllmmdo.......',
+  '.......olkllkmkdo.......',
+  'oooooooolkllkmkdoooooooo',
+  'olllllloooooooooommmmmdo',
+  'olllllllllllmmmmmmmmmmdo',
+  'ollklllklllkkmmmkmmmkmdo',
+  'olkkklkkklkkkkmkkkmkkkdo',
+  'olkkklkkklkkkkmkkkmkkkdo',
+  'olkkklkkklkkkkmkkkmkkkdo',
+  'oooooooooooooooooooooooo',
+]);
+const TILED_POOL = pool({ s: '#f4e3bd', l: '#c4f4f0', w: '#54bcc8', d: '#2f93a8' });
 
 /** Caravan cities between dunes and oases, and the kings buried under the sand. */
 export const OASIS_TILES = {
@@ -129,6 +149,26 @@ export const OASIS_TILES = {
       'oWwsoWwwwwkkkkwwwssoWwso',
       '.ooo.oooooooooooooo.ooo.',
     ]),
+  ]),
+  manor: tendedGrounds({ base: '#8db556', layers: [...mottled('#83aa4e', '#98c062'), { pattern: 'dots', color: '#e8745a', size: 5, amount: 1 }, { pattern: 'plates', color: '#e2c88e', size: 16, amount: 5 }] }, [
+    estate('villa with arcades', [ARCADED_VILLA, 0, 0]),
+    drawn('house with a wind tower', 1, VILLA, [
+      '.ooooo.........',
+      '.olmdo.........',
+      '.okkko.........',
+      '.olmdo.........',
+      '.olmdoooooooo..',
+      'oolmdolllllmdo.',
+      'ollmdolklklkdo.',
+      'ollmdolllllmdo.',
+      'ooooooooooooooo',
+      'ollllllllllmmdo',
+      'olkllkklkkmkkdo',
+      'olkllkklkkmkkdo',
+      'ollllkklkkmkkdo',
+      'ooooooooooooooo',
+    ]),
+    estate('villa with a pool', [ARCADED_VILLA, 0, 0], [TILED_POOL, 6, 15]),
   ]),
   wall: standingWall({ top: '#d9b377', grain: '#b5884c', width: 4 }, { rises: 9, face: '#c79a5c', edge: '#f0d8a4', teeth: 5 }, { o: '#4a3018', l: '#f0d8a4', f: '#d9b377', s: '#a87a42', j: '#c79a5c' }, [
     'ol.ol..ol.olo.',

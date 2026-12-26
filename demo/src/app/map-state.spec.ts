@@ -63,7 +63,7 @@ describe('MapState', () => {
     const before = one.shared();
     const looks: TerrainLook[] = [{ kind: 'forest', density: 'sparse' }];
     expect(one.show({ cols: 2, rows: 1, cells: [0, 0], looks, scale: 'village', walked: [1] })).toBe(true);
-    expect(one.shared()).toMatchObject({ cols: 2, rows: 1, cells: [28, 28], scale: 'village', walked: [1] });
+    expect(one.shared()).toMatchObject({ cols: 2, rows: 1, cells: [29, 29], scale: 'village', walked: [1] });
     one.undo();
     expect(one.shared()).toEqual(before);
   });
@@ -169,6 +169,13 @@ describe('MapState', () => {
       one.set('size', 'large');
       one.set('size', 'normal');
       expect(one.block().look).toEqual({ kind: 'forest' });
+    });
+
+    it('keeps a setting at normal where the look has another without it', () => {
+      const one = state();
+      one.take(BUILTIN_TILE_IDS.indexOf('city'));
+      one.set('density', 'normal');
+      expect(one.block().look).toEqual({ kind: 'city', density: 'normal' });
     });
 
     it('gives each a name of its own', () => {
@@ -343,7 +350,7 @@ describe('MapState', () => {
 
       it('keeps the text through a link that has the same block, and brings it back after one with another', () => {
         const one = halfWritten();
-        const link = JSON.stringify({ v: 2, ...one.shared() });
+        const link = JSON.stringify({ v: 3, ...one.shared() });
         one.open(readShared(JSON.parse(link))!);
         expect(one.recipeText()).toBe(HALF);
         one.open(readShared(JSON.parse(link.replace('#ffffff', '#abcdef')))!);

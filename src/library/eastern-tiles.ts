@@ -1,7 +1,8 @@
 import type { Style } from '../tile-sets.js';
-import { builtOver, dunes, meadow, mountainside, pavedRoad, stainedYard, troddenEarth } from './grounds.js';
+import { builtOver, dunes, meadow, mountainside, pavedRoad, stainedYard, tendedGrounds, troddenEarth } from './grounds.js';
+import { estate, pond } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
-import { REED_ROWS, ROCK_ROWS, TUFT, drawn, gatehouse, mottled, mountains, standingWall } from './tile-parts.js';
+import { drawn, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, ROCK_ROWS, standingWall, TUFT } from './tile-parts.js';
 
 const BAMBOO = { o: '#17331a', l: '#8dbd52', m: '#5b943d', d: '#3b7034', s: '#25502a', c: '#b7c96e', n: '#64823a' };
 
@@ -37,6 +38,24 @@ const PAGODA = drawn('pagoda', 2, { ...ROOF, ...WALL, g: '#e2b64c' }, [
   '..opwbbbvpo..',
   '..ooooooooo..',
 ]);
+const COURTYARD = { ...ROOF, w: WALL.w, v: WALL.v, p: WALL.p, k: '#3a211c', s: '#a9a08a' };
+const GARDEN_HALL = pixelPicture(COURTYARD, [
+  '....oooooooo....',
+  '..oorrrrlllloo..',
+  '..olltltltltdo..',
+  '...oooooooooo...',
+  '...opwwppwvpo...',
+  'o.oooooooooooo.o',
+  'oorrrrrrlllllloo',
+  'olltltltltltltdo',
+  '.oooooooooooooo.',
+  '..opwwpkkpwvpo..',
+  '..opwwpkkpwvpo..',
+  '.osssssssssssso.',
+  '.oooooooooooooo.',
+]);
+const LOTUS_POND = pond({ s: '#a9a08a', o: '#33605f', l: '#9fd3c4', w: '#5a9fa0', d: '#427f86' });
+const RED_BRIDGE = pixelPicture({ r: '#b8402f', d: '#7a2a24' }, ['.rrrr.', 'rrddrr', 'r....d']);
 
 /** The old East: its land, and what people built and planted on it. */
 export const EASTERN_TILES = {
@@ -160,6 +179,38 @@ export const EASTERN_TILES = {
       ]),
     ],
   },
+  manor: tendedGrounds({
+    base: '#d3caa6',
+    layers: [
+      ...mottled('#c9bf9b', '#dcd4b3'),
+      { pattern: 'waves', color: '#b9ae88', size: 3, amount: 7 },
+      { pattern: 'blotches', color: '#93b266', size: 9, amount: 2 },
+    ],
+  }, [
+    drawn('courtyard residence', 1, { o: '#1e232b', r: '#a9b8c2', l: '#7d8e9c', t: '#566673', d: '#414e5a', p: '#9c3b2c', w: '#f1e8d6', k: '#3a211c', v: '#cfc2a8', s: '#a9a08a', m: '#4a8449', g: '#5a9fa0' }, [
+      '.....oooooooooooooo.....',
+      '....orrrrrrrllllllto....',
+      '..ooltltltltltltltltoo..',
+      '.olltltltltltltltltttdo.',
+      'oooooooooooooooooooooooo',
+      'orloopwwpwpkkpwvpvpoolto',
+      'orloopwwpwpkkpwvpvpoolto',
+      'orloooooooossoooooooolto',
+      'orlovvooovvssvvvvvvvolto',
+      'orlovommmovssvvdddvvolto',
+      'orlovommmovssvdrggdvolto',
+      'oooovvokovvssvvdddvvoooo',
+      'owvovvvoooooooooovvvowvo',
+      'owvovvoorrrrlllloovvowvo',
+      'oooooooolltltltltdoooooo',
+      'orrrrrooooooooooooorrrlo',
+      'owwwwwwoowppkkppvoovvvvo',
+      'owwwwwwoowppkkppvoovvvvo',
+      'ooooooooooossooooooooooo',
+    ]),
+    estate('garden hall', [GARDEN_HALL, 0, 0]),
+    estate('garden hall by a pond', [GARDEN_HALL, 0, 0], [LOTUS_POND, 2, 13], [RED_BRIDGE, 5, 13]),
+  ]),
   wall: standingWall({ top: '#b9ab8c', grain: '#a8997a', width: 4 }, { rises: 8, face: '#cbbd9d', edge: '#5d6d7e', teeth: 0 }, { o: '#2b2421', r: '#6b7f92', d: '#46566a', w: '#a84436', k: '#f0dca0', f: '#cbbd9d', s: '#94866a', j: '#a8997a' }, [
     '......oo......',
     'o....orro....o',

@@ -5,7 +5,7 @@ export { PLACE_KINDS, isPlaceKind, type PlaceKind } from './place-kinds.js';
 export { TILE_KINDS, isBuiltinLook, isOwnLook, isTileKind, readTerrainTile, type BuiltinTile, type KindTile, type TerrainTile, type TileKind } from './terrain-tile.js';
 export { TILE_PIECES, type TilePiece } from './tile-pieces.js';
 export {
-  BOX_SHAPES, BUILDING_FORMS, TILE_LIMITS, TILE_PARAMS, TILE_PATTERNS, TILE_SIDE, changingParams, readTileRecipe,
+  BOX_SHAPES, BUILDING_FORMS, TILE_LIMITS, TILE_PARAMS, TILE_PATTERNS, TILE_SIDE, namedParams, readTileRecipe,
   type AboveKind, type AboveWord, type BoxShape, type BoxShapeKind, type BuildingForm, type MoundShape, type PeakShape, type PieceProp, type PixelShape, type TileAbove, type TileBuildings, type TileGate,
   type TileLayer, type TileParam, type TileParamValues, type TileParams, type TilePattern, type TilePicture, type TileProblem, type TileProp, type TileRecipe, type TileShape, type TileStrip, type TileWall, type WrittenRecipe,
 } from './tile-recipe.js';

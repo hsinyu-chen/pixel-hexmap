@@ -1,7 +1,8 @@
 import type { Style } from '../tile-sets.js';
 import { EMBERS } from './above-looks.js';
-import { builtOver, dirtRoad, dunes, fineSand, forestFloor, hillside, meadow, pavedRoad, stillWater, strewnRubble, tilledSoil } from './grounds.js';
-import { BARE_TREE_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
+import { builtOver, dirtRoad, dunes, fineSand, forestFloor, hillside, meadow, pavedRoad, stillWater, strewnRubble, tendedGrounds, tilledSoil } from './grounds.js';
+import { estate, pond } from './manor-parts.js';
+import { BARE_TREE_ROWS, drawn, gatehouse, mottled, mountains, pixelPicture, ROCK_ROWS, rollingHill, standingWall, TUFT_ROWS } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const BASALT = { o: '#120a12', l: '#8a7484', m: '#574454', d: '#372838', k: '#1c121e' };
@@ -23,6 +24,26 @@ const DEMON_KEEP = drawn('demon keep', 4, { ...BASALT, ...FIRE }, [
   'ollllkgfgkmmddo',
   'ooooooooooooooo',
 ]);
+const HORNED = { ...BASALT, ...FIRE, r: '#a83c38', q: '#6e2430', b: '#f0e0c4' };
+const DEMON_MANSION = pixelPicture(HORNED, [
+  '.......b........b.......',
+  '.......bb......bb.......',
+  '........bboooobb........',
+  '.........orrqqo.........',
+  '..b.b...orrrqqqo...b.b..',
+  '..bob...orrfgqqo...bob..',
+  '..oro..oooooooooo..oro..',
+  '.orrqo.olmfggfmdo.orrqo.',
+  'orrrqqoolmfggfmdoorrrqqo',
+  'ooooooorrrrrqqqqqooooooo',
+  'olmmddorrrrrrqqqqolmmddo',
+  'olfgmdoooooooooooolfgmdo',
+  'olfgmdomfmkggkmfmolfgmdo',
+  'olmmddomgmkffkmgmolmmddo',
+  'olmmddommmkffkmmmolmmddo',
+  'ooooooooooogfooooooooooo',
+]);
+const LAVA_POOL = pond({ s: '#7a6474', o: '#7a1f1a', l: '#ffe08a', w: '#ff8a2c', d: '#e0521f' });
 
 /** The realm of demons: basalt, bone and rivers of fire. */
 export const INFERNAL_TILES = {
@@ -169,6 +190,28 @@ export const INFERNAL_TILES = {
       ]),
     ],
   },
+  manor: tendedGrounds({ base: '#4a2f3e', layers: [...mottled('#412836', '#553848'), { pattern: 'cracks', color: '#a83a24', size: 11, amount: 1 }, { pattern: 'dots', color: '#ff8a2c', size: 5, amount: 1 }] }, [
+    estate('mansion of a demon lord', [DEMON_MANSION, 0, 0]),
+    drawn('horned house', 1, HORNED, [
+      'b......b.....',
+      'bb....bb.....',
+      '.bborqbb.....',
+      '..orrqqo.....',
+      '.orrrqqqo....',
+      'orrrrqqqqo...',
+      'oooooooooo...',
+      '.olfggmdo....',
+      '.olfggmdooooo',
+      '.olmmmmdorqqo',
+      '.olmmmmdorrqo',
+      '.olfmmgdooooo',
+      '.olfmmgdofgdo',
+      '.olmkkmdofgdo',
+      '.olkffkdommdo',
+      '.ookffkoooooo',
+    ]),
+    estate('mansion by a lava pool', [DEMON_MANSION, 0, 0], [LAVA_POOL, 6, 16]),
+  ]),
   wall: standingWall({ top: '#3f2c30', grain: '#1f1419', width: 3, line: '#ff6a2a' }, { rises: 9, face: '#2a1c22', edge: '#6b4a48', teeth: 4 }, { o: '#0f080b', l: '#8a5c56', f: '#4a3236', s: '#2a1c22', y: '#ff8a3a' }, [
     'o..........o',
     'oo........oo',

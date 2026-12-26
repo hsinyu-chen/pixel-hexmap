@@ -1,8 +1,9 @@
 import type { Style } from '../tile-sets.js';
-import { builtOver, driftedSnow, dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stillWater, strewnRubble, tilledSoil } from './grounds.js';
+import { builtOver, driftedSnow, dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stillWater, strewnRubble, tendedGrounds, tilledSoil } from './grounds.js';
+import { estate, pond } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
 import { PIECE_PICTURES } from './pieces.js';
-import { HULL, REED_ROWS, SMALL_CRATER_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
+import { drawn, gatehouse, HULL, mottled, mountains, pixelPicture, REED_ROWS, rollingHill, SMALL_CRATER_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
 
 const PINK_CRYSTAL = { o: '#5a2a4c', l: '#ffd9ee', m: '#ec8fc0', d: '#b0588f' };
 const RED_CRATER = { o: '#6d4436', l: '#d3a38f', m: '#b98672', d: '#7d5040', k: '#5a372c' };
@@ -29,6 +30,23 @@ const LIVING_TOWER = drawn('living tower', 3, { ...HULL, ...SHINE, ...GLOOM, c: 
   '.olkkmdo.',
   'ooooooooo',
 ]);
+const RESIDENCE = { ...HULL, ...SHINE, ...GLOOM, c: '#6ff2ff', a: '#d8f6fb', e: '#84bfd2', g: '#8df5ae', h: '#2f9f7a' };
+const GARDEN_VILLA = pixelPicture(RESIDENCE, [
+  '.........oooooo.........',
+  '.......ooaaaeeeoo.......',
+  '......oaaaaeaeeeeo......',
+  '.....oaaagaeaheeeeo.....',
+  '.....oaaggheaggheeo.....',
+  '....oaagggheaggghheo....',
+  '..ooooagghhheggghhoooo..',
+  '.oqlloqqllllllllmmoqlmo.',
+  'oqllmolccllkkllccmoqlmdo',
+  'olccmolllllkklllmmolccdo',
+  'occcccccccccccccccccccco',
+  'ollllllmmmkkmmmmmmdddddo',
+  '.oooooooooooooooooooooo.',
+]);
+const GLOWING_POND = pond({ s: '#c3cfdc', o: '#2f7f94', l: '#e6ffff', w: '#6ff2ff', d: '#3fc6d6' });
 
 /** A far planet and the dark around it: its land, and what a crew built on it. */
 export const SPACE_TILES = {
@@ -142,6 +160,26 @@ export const SPACE_TILES = {
       ]),
     ],
   },
+  manor: tendedGrounds({ base: '#5fa39a', layers: [...mottled('#56978f', '#6bafa5'), { pattern: 'dots', color: '#ffb0e4', size: 5, amount: 1 }, { pattern: 'waves', color: '#8fd4c2', size: 7, amount: 3 }] }, [
+    estate('villa around a glass garden', [GARDEN_VILLA, 0, 0]),
+    drawn('saucer house', 1, RESIDENCE, [
+      '.......c.......',
+      '.......o.......',
+      '.....ooooo.....',
+      '...ooaaeeeoo...',
+      '..oaaaaeeeeeo..',
+      '.ooooooooooooo.',
+      'oqqlllllmmmmddo',
+      'olcclcclccmccdo',
+      '.olllllmmmmddo.',
+      '..ooooooooooo..',
+      '.....olmdo.....',
+      '.....okkdo.....',
+      '....olkkmdo....',
+      '....ooooooo....',
+    ]),
+    estate('villa by a glowing pond', [GARDEN_VILLA, 0, 0], [GLOWING_POND, 6, 14]),
+  ]),
   wall: standingWall({ top: '#a3b1c6', grain: '#4c5a75', width: 3, line: '#6ff2ff' }, { rises: 9, face: '#5f6e8a', edge: '#e3eaf3', teeth: 3 }, { o: '#1c2536', O: '#1c2536', l: '#e3eaf3', m: '#b9c5d6', d: '#8391a9', c: '#6ff2ff' }, [
     '.....oo.....',
     '....occo....',

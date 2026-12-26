@@ -1,8 +1,9 @@
 import type { Style } from '../tile-sets.js';
-import { builtOver, dirtRoad, dunes, runningWater, stainedYard, strewnRubble, troddenEarth } from './grounds.js';
+import { builtOver, dirtRoad, dunes, mownLawn, runningWater, stainedYard, strewnRubble, troddenEarth } from './grounds.js';
+import { estate } from './manor-parts.js';
 import { MEDIEVAL_TILES } from './medieval-tiles.js';
 import { pieceProp } from './piece-pictures.js';
-import { ROCK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { drawn, gatehouse, mottled, pixelPicture, ROCK_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
 
 export const TIMBER = { o: '#2e1d13', l: '#d2a066', m: '#a37243', d: '#724a29' };
 export const BUTTE = { o: '#4a1f16', l: '#f6c890', m: '#c9875a', a: '#dc8450', c: '#b9613a', b: '#a24f30', s: '#7c3a26', t: '#c46f45', u: '#8f452d' };
@@ -73,6 +74,31 @@ const WATER_TOWER = drawn('water tower', 1, { ...TIMBER, w: '#c98f57', v: '#8c5a
   '.oloo.oomo.',
   '.olo...omo.',
   '.ooo...ooo.',
+]);
+export const ADOBE = { o: '#3a2018', w: '#f8ecd2', v: '#d3bd94', h: '#e08a5a', r: '#bf5a3a', d: '#8a3c28', k: '#5a3524', y: '#f2c65a' };
+export const WEATHERBOARD = { o: TIMBER.o, w: '#fbf4e4', v: '#d8cab0', g: '#8cc0cc', p: '#e8dcc4', h: '#a98a6a', r: '#86684c', d: '#664c36', s: '#b5a796', t: '#857868', k: '#4a2c1c' };
+const HACIENDA = pixelPicture(ADOBE, [
+  '..........oooo..........',
+  '.........owwwvo.........',
+  '.........owyyvo.........',
+  '.oooooooooowwvooooooooo.',
+  'ohrhrhrhrowwwvorhrhrhrdo',
+  'orrdrrdrrowkkvorrdrrdrdo',
+  'oooooooooowwwvoooooooooo',
+  'owwwwwwwwowkkvowwwwwwvvo',
+  'owkkwkkwwowkkvowwkkvkkvo',
+  'owkkwkkwwowkkvowwkkvkkvo',
+  'owkkwkkwwowkkvowwkkvkkvo',
+  'oooooooooooooooooooooooo',
+]);
+const PADDOCK = pixelPicture({ o: TIMBER.o, l: TIMBER.l, m: TIMBER.m, b: '#96502e', d: '#693520' }, [
+  'o......oo.......o......o',
+  'l.....obbo......l......l',
+  'llllllobbbooooolllllllll',
+  'o.....oobbbbbbdo.......o',
+  'lllllllobbbbbdooolllllll',
+  'o......obdoobdo........o',
+  'o......od.o.od.........o',
 ]);
 
 /** Ranches, mining camps and dusty main streets of the American West. */
@@ -307,6 +333,26 @@ export const WESTERN_TILES = {
       'olmlmlmlmokkkkolmlmlmlmo',
       'oooooooookkkkkkooooooooo',
     ]),
+  ]),
+  manor: mownLawn(['#a8b45c', '#9ca952', '#b0bb64', '#7a8a3a', '#fbf4e4'], [
+    estate('hacienda', [HACIENDA, 0, 0]),
+    drawn('ranch house', 1, WEATHERBOARD, [
+      '...........oooo.',
+      '..oooooooooosto.',
+      '.ohhhhhhhrrosto.',
+      'ohrrdrrrdrrrdrdo',
+      'orrrrdrrrdrrrddo',
+      'oooooooooooooooo',
+      '.owwggwggwggwvo.',
+      '.owwggwggwggwvo.',
+      'oooooooooooooooo',
+      'opwpwpwpwpwpwpwo',
+      'oooooooooooooooo',
+      '.pwggwpkkpwggvp.',
+      '.pwggwpkkpwggvp.',
+      'oooooooooooooooo',
+    ]),
+    estate('hacienda with a paddock', [HACIENDA, 0, 0], [PADDOCK, 0, 14]),
   ]),
   wall: standingWall({ top: '#a9794a', grain: '#6f4727', width: 3 }, { rises: 9, face: '#a06f42', edge: '#e2bb86', teeth: 9 }, { o: '#2a1a12', R: '#a5a49c', r: '#74736e', W: '#d2a066', w: '#b07c4a', s: '#744b2a', k: '#1c110b' }, [
     '.....oooo.....',

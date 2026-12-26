@@ -6,6 +6,10 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 
 - A look can spill over the land and the edges of the roads beside it: `spill` says how far, `splash` how much of that breaks off into pieces, and `fringe` whether the edge is natural, round or angular.
 - Snow, beaches, deserts, barren land and swamps spill from the start, so maps with them look different; `spill: 'none'` draws them as before.
+- `manor`, a 28th kind of terrain: the house of a rich household, in every style.
+- A setting that a look names always counts. `normal` was taken as not said, which made a difference where a style has another value: in a city of western or wasteland, sparse without it, and in styles of your own.
+- `namedParams` takes the place of `changingParams` and keeps `normal`.
+- A picture of `pixels` that does not begin at the edge of its canvas no longer loses its last row or column where `size` is not `normal`.
 
 ## 0.4.0
 

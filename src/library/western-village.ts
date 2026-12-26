@@ -2,7 +2,7 @@ import { MEDIEVAL_VILLAGE } from './medieval-village.js';
 import { pieceProp } from './piece-pictures.js';
 import { BOULDER_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, mottled } from './tile-parts.js';
 import { gabledHouse, roundTree, type Village } from './village-parts.js';
-import { BUTTE, TIMBER, WESTERN_TILES } from './western-tiles.js';
+import { ADOBE, BUTTE, TIMBER, WEATHERBOARD, WESTERN_TILES } from './western-tiles.js';
 
 const RED_ROCK = { o: '#4a1f16', l: '#f0b07a', m: '#c46c46', d: '#8f452d' };
 const COTTONWOOD = { o: '#343a14', h: '#e6e688', l: '#c6cc5c', m: '#9aa640', d: '#6e7c2c', t: '#dccba8', u: '#a08a6a' };
@@ -205,6 +205,46 @@ export const WESTERN_VILLAGE = {
         'opoWwwwwwwdkkkdwwwwssopo',
         'oppppppppppppppppppppppo',
         'oooooooooooooooooooooooo',
+      ]),
+    ],
+  },
+  manor: {
+    ...WESTERN_TILES.manor,
+    layout: 'each',
+    props: [
+      drawn('hacienda', 1, ADOBE, [
+        '........ooooo.........',
+        '.......owwwwvo........',
+        '.......owoyovo........',
+        '.......owoyovo........',
+        '.ooooooowwwwvoooooooo.',
+        'ohhrhrhowwwwvorhrhrhdo',
+        'ordrrdrowwwwvordrrdrdo',
+        'orrrdrrowwwwvorrdrrdro',
+        'oooooooowwkwvooooooooo',
+        'owwwwwwowkkkvowwwwwvvo',
+        'owkwkkwowkkkvowkkwkkvo',
+        'owkwkkwowkkkvowkkwkkvo',
+        'owkwkkwowkkkvowkkwkkvo',
+        'oooooooooooooooooooooo',
+      ]),
+      drawn('ranch house', 1, WEATHERBOARD, [
+        '..............oooo....',
+        '...oooooooooooosto....',
+        '..ohhhhhhhhrrrostoo...',
+        '.ohrrrdrrrrrrrooooddo.',
+        'ohrrdrrrdrrrdrrrdrrddo',
+        'oooooooooooooooooooooo',
+        '.owwwwwwwwwwwwwwwwvvo.',
+        '.owogowoggooggowoggoo.',
+        '.owogowoggooggowoggoo.',
+        'oooooooooooooooooooooo',
+        'opwpwwpwpwppwpwpwpwpwo',
+        'oooooooooooooooooooooo',
+        '.pwggwpggwokowggpwggp.',
+        '.pwggwpggwokowggpwggp.',
+        '.pwwwwpwwwokowwwpwwvp.',
+        'oooooooooooooooooooooo',
       ]),
     ],
   },

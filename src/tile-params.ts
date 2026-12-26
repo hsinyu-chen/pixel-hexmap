@@ -1,5 +1,5 @@
 import { colorOf, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
-import { ABOVE_WORDS, MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, changingParams, type TileParam, type TileParamValues, type TileRecipe, type TileStrip, type WrittenRecipe } from './tile-recipe.js';
+import { ABOVE_WORDS, MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, namedParams, type TileParam, type TileParamValues, type TileRecipe, type TileStrip, type WrittenRecipe } from './tile-recipe.js';
 import type { SpillLook } from './tile-spill.js';
 import { clamp } from './tile-values.js';
 
@@ -11,7 +11,7 @@ const TILE_DEFAULTS: Omit<TileParamValues, 'markings'> = { density: 'normal', si
 
 /** What `recipe` is drawn with, each parameter it leaves out as well. */
 export function paramsOf({ above = TILE_DEFAULTS.above, ...params }: Params): TileParamValues {
-  return { ...TILE_DEFAULTS, markings: params.edge === 'straight' ? 'drawn' : 'none', ...changingParams(params), above: typeof above === 'string' ? above : ABOVE_WORDS[above.kind] };
+  return { ...TILE_DEFAULTS, markings: params.edge === 'straight' ? 'drawn' : 'none', ...namedParams(params), above: typeof above === 'string' ? above : ABOVE_WORDS[above.kind] };
 }
 
 /** How many times as many props stand on the terrain. */

@@ -55,7 +55,7 @@ describe('mapFromAnswer', () => {
 
   it('is the same for the same answer, today as when this was written', () => {
     const maps = [RIVER_ANSWER, CASTLE_ANSWER, WALL_ANSWER].flatMap(given => [SIZE, { cols: 60, rows: 40 }].map(size => mapOf(given, size)));
-    const kinds = BUILTIN_TILE_IDS.filter(kind => kind !== 'city');
+    const kinds = BUILTIN_TILE_IDS.filter(kind => kind !== 'city' && kind !== 'manor');
     const letters = maps.flatMap(({ cells, looks }) => cells.map(look => kinds.findIndex(kind => kind === looks[look])));
     expect(letters.reduce((sum, letter) => hash(letter, 1, sum) * 4294967296, 0).toString(16)).toBe('8fcc3c15');
   });

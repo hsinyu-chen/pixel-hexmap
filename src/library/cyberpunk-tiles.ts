@@ -1,11 +1,27 @@
 import type { Style } from '../tile-sets.js';
 import { DRONES } from './above-looks.js';
-import { builtOver, dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater } from './grounds.js';
-import { LEAF_TREE_ROWS, SOLAR_FIELD_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
+import { builtOver, dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, tendedGrounds } from './grounds.js';
+import { estate, fountain } from './manor-parts.js';
+import { drawn, gatehouse, LEAF_TREE_ROWS, mottled, mountains, pixelPicture, rollingHill, SOLAR_FIELD_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const TOWER = { o: '#0b0d1c', l: '#6d76a8', m: '#3d4470', d: '#272c4e', k: '#121428' };
 const LIT = { w: '#ffe08a', c: '#4ff0f0', p: '#ff4fa8' };
+const NEON = { ...TOWER, ...LIT, b: '#1f3d63', B: '#5aa6d0' };
+const GLASS_VILLA = pixelPicture(NEON, [
+  '.....oooooooooooooo.....',
+  '.....occcccccccccco.....',
+  '.....olmmmmmmmmmmdo.....',
+  '.....oBbbbbbbbbbbdo.....',
+  '.....oBwwwbbbbwwbdo.....',
+  'oooooooooooooooooooooooo',
+  'oppppppppppppppppppppppo',
+  'olmmmmmmmmmmmmmmmmmmmmdo',
+  'oBbbboBwwwokkowwwbobbbdo',
+  'oBwwboBwwwokkowwwbobwwdo',
+  'oBbbboBbbbokkobbbbobbbdo',
+  'oooooooooooccooooooooooo',
+]);
 
 /** A megacity at night in the rain, and the land it has used up. */
 export const CYBERPUNK_TILES = {
@@ -187,6 +203,26 @@ export const CYBERPUNK_TILES = {
       ]),
     ],
   },
+  manor: tendedGrounds({ base: '#2f4766', layers: [...mottled('#29405e', '#365070'), { pattern: 'dots', color: '#ff6fc0', size: 5, amount: 1 }, { pattern: 'plates', color: '#2fa3b0', size: 16, amount: 5 }] }, [
+    estate('villa of dark glass', [GLASS_VILLA, 0, 0]),
+    drawn('glass terraces', 1, NEON, [
+      '......c........',
+      '......o........',
+      '....ooooooo....',
+      '...occccccco...',
+      '...oBbbbbbdo...',
+      '..oBwwwwwwbdo..',
+      '..olmmmmmmmdo..',
+      '.oBbbbbbbbbbdo.',
+      '.oBbwwwwwwbbdo.',
+      '.olmmmmmmmmmdo.',
+      'opppppppppppppo',
+      'oBbbwwokkowwbdo',
+      'oBbbbbokkobbbdo',
+      'oooooooccoooooo',
+    ]),
+    estate('villa with a lit fountain', [GLASS_VILLA, 0, 0], [fountain({ o: '#0c1a24', l: '#8ff5d8', m: '#2fa394', s: '#6b669a', w: '#e8ffff', d: LIT.c }), 1, 13]),
+  ]),
   wall: standingWall({ top: '#454b72', grain: '#262a48', width: 3, line: '#4ff0f0' }, { rises: 9, face: '#2c3152', edge: '#7680b4', teeth: 0 }, { o: '#0e1022', p: '#ff4fa8', c: '#4ff0f0', f: '#4a5078', s: '#2c3152' }, [
     '.....oo.....',
     '.....oo.....',

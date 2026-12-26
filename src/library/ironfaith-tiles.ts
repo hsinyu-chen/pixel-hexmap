@@ -1,8 +1,9 @@
 import type { Style } from '../tile-sets.js';
 import { FURNACE_SMOKE, GREY_MIST } from './above-looks.js';
-import { builtOver, crackedEarth, dirtRoad, driftedSnow, dunes, fineSand, flaggedCourt, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, strewnRubble, tilledSoil, troddenEarth } from './grounds.js';
+import { builtOver, crackedEarth, dirtRoad, driftedSnow, dunes, fineSand, flaggedCourt, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, strewnRubble, tendedGrounds, tilledSoil, troddenEarth } from './grounds.js';
 import { BONE, BRASS, CLOTH, DARK, FIRE, IRON, LAMP, SHADE, SMOKE } from './ironfaith-paint.js';
-import { REED_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
+import { estate, fountain } from './manor-parts.js';
+import { drawn, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, rollingHill, standingWall, TUFT_ROWS } from './tile-parts.js';
 
 const DEAD_WOOD = { o: IRON.o, l: '#d8cfb6', d: '#6d665a', m: '#a59b85' };
 const DEAD_TREE = drawn('dead tree', 8, DEAD_WOOD, [
@@ -71,6 +72,24 @@ const steepleIn = (a: string, b: string) => drawn('buried steeple', 2, { o: IRON
   '.aaaaaaaabb',
   'aabbbbbbbb.',
 ]);
+const NOBLE_HOUSE = pixelPicture({ ...IRON, ...CLOTH, ...LAMP, b: BONE.b, k: DARK, g: BRASS.g }, [
+  '...y................y...',
+  '...o.......bb.......o...',
+  '...o......obbo......o...',
+  '..omo....obllbo....omo..',
+  '..omo...obllmmbo...omo..',
+  '..oho..obllrrmmbo..oho..',
+  '.ohldoobllrRyrmmboohldo.',
+  'ooooooohllrRRrmmdooooooo',
+  'ogggggohlllrrmmmdogggggo',
+  'ohrrldohlllllmmmdohrrldo',
+  'ohrRldoggggggggggohrRldo',
+  'ohrrldohyllkkmmydohrrldo',
+  'ohlyldohnlkyykmndohlyldo',
+  'ohlnldohllkyykmmdohlnldo',
+  'ooooooooooonnooooooooooo',
+]);
+const ASHEN_GARDEN = fountain({ o: IRON.o, l: '#5f6656', m: '#434a40', s: BONE.b, w: '#c3d2cb', d: '#7fa09e' });
 
 /** A far future of faith and war: soot and bone, cathedrals of iron, fires under the chimneys, ash over all that is left. */
 export const IRONFAITH_TILES = {
@@ -297,6 +316,26 @@ export const IRONFAITH_TILES = {
       'ohohlohhlokyykommmoddodo',
       'ooooooooookyykoooooooooo',
     ]),
+  ]),
+  manor: tendedGrounds({ base: '#7f7e66', layers: [...mottled('#74735c', '#8b8a71'), { pattern: 'dots', color: '#b0323a', size: 5, amount: 1 }, { pattern: 'plates', color: '#bdb296', size: 16, amount: 5 }] }, [
+    estate('seat of a noble house', [NOBLE_HOUSE, 0, 0]),
+    drawn('domed house', 1, { ...IRON, ...BRASS, ...LAMP, b: BONE.b, k: DARK, r: CLOTH.r }, [
+      '...g............',
+      '..ogo......oo...',
+      '.oggGo.....obo..',
+      'oggggGo....olo..',
+      'oggggGo....olo..',
+      'ooooooooooooloo.',
+      'ohlmmdobbbbbbbbo',
+      'ohylydohlllmmmdo',
+      'ohylydohyyllyydo',
+      'ohlmmdohnnllnndo',
+      'ogggggoggggggggo',
+      'ohrlrdohlllkkmdo',
+      'ohrlrdohlrlkymdo',
+      'oooooooooookkooo',
+    ]),
+    estate('seat of a noble house with a fountain', [NOBLE_HOUSE, 0, 0], [ASHEN_GARDEN, 1, 14]),
   ]),
   wall: standingWall({ top: IRON.m, grain: IRON.l, width: 3, line: BRASS.g }, { rises: 12, face: IRON.d, edge: IRON.l, teeth: 4 }, { ...IRON, ...LAMP, g: BRASS.g }, [
     '......y......',

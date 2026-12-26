@@ -1,9 +1,10 @@
 import type { Style } from '../tile-sets.js';
 import { FEW_RIBBONS, RIBBONS } from './above-looks.js';
 import { EASTERN_TILES } from './eastern-tiles.js';
-import { builtOver, crackedEarth, forestFloor, meadow, openSea, pavedRoad, runningWater, stillWater, tilledSoil } from './grounds.js';
+import { builtOver, crackedEarth, forestFloor, meadow, openSea, pavedRoad, runningWater, stillWater, tendedGrounds, tilledSoil } from './grounds.js';
+import { estate } from './manor-parts.js';
 import { SPACE_TILES } from './space-tiles.js';
-import { RUBBLE_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
+import { drawn, gatehouse, mottled, mountains, pixelPicture, rollingHill, RUBBLE_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
 
 const PALACE = { o: '#20343c', y: '#ffd76a', r: '#5fc4b8', q: '#2f8a88', w: '#ffffff', v: '#cfdfe4', d: '#9fb6c0' };
 const CLOUD = { c: '#ffffff', s: '#c4d9ea' };
@@ -52,6 +53,30 @@ const PALACE_HALL = drawn('palace', 2, { ...PALACE, ...CLOUD, k: '#3a4a58' }, [
   '.ooooooooooooooooo.',
   'cscccsscccsccsscccs',
   '.ccc..cccc..ccc.cc.',
+]);
+const RESIDENCE = { ...PALACE, k: '#7a4a3c', s: '#e3efec', c: '#ffffff', e: '#bcd6e4' };
+const JADE_HALL = pixelPicture(RESIDENCE, [
+  '.......yy.......',
+  '.....oooooo.....',
+  '....orrrqqqo....',
+  '...orrrrqqqqo...',
+  'o.orrrrrqqqqqo.o',
+  'oorrrrrrqqqqqqoo',
+  '.oooooooooooooo.',
+  '..owywykkywyvo..',
+  '..owywykkywyvo..',
+  '.oooooooooooooo.',
+  '.ossssswwssssdo.',
+  '.oooooooooooooo.',
+]);
+const LOTUS_POND = pixelPicture({ o: '#2f7a86', s: '#e3efec', w: '#6cc4d0', l: '#c8f2f2', g: '#3f9a72', p: '#ff9cc4', c: '#fff0f6' }, [
+  '..ssssssssss..',
+  '.sooooooooows.',
+  'sowwlwwwwpwwos',
+  'sowgwwwwpcpwos',
+  'sowpgwwwggwwos',
+  '.sowwwllwwwos.',
+  '..ssssssssss..',
 ]);
 
 /** Peaks among the clouds where the immortals live, and what their old wars left. */
@@ -177,6 +202,31 @@ export const XIANXIA_TILES = {
       ]),
     ],
   },
+  manor: tendedGrounds({ base: '#b9dfc0', layers: [...mottled('#aed5b6', '#c5e8cb'), { pattern: 'dots', color: '#ffb8d4', size: 5, amount: 1 }, { pattern: 'waves', color: '#f2fbf6', size: 7, amount: 3 }] }, [
+    drawn('residence of an immortal', 1, RESIDENCE, [
+      '...........yy...........',
+      '..........orqo..........',
+      '........oorrqqoo........',
+      '.......orrrrqqqqo.......',
+      '......oooooooooooo......',
+      '...y....owykkyvo....y...',
+      '..orqo..owykkyvo..orqo..',
+      '.orrqqo.oooooooo.orrqqo.',
+      'orrrqqqorrrrqqqqorrrqqqo',
+      'ooooooorrrrrqqqqqooooooo',
+      '.owyvoooooooooooooowyvo.',
+      '.owyvowywywkkwywyvowyvo.',
+      '.owyvowywywkkwywyvowyvo.',
+      'oooooooooooooooooooooooo',
+      'osssssssssswwsssssssssso',
+      'oddddddddddwwddddddddddo',
+      '.cceccc.oooooooo.cccecc.',
+      'cccccceccccccceccccccccc',
+      '.eeccce.ecccce..eccccee.',
+    ]),
+    estate('jade hall', [JADE_HALL, 0, 0]),
+    estate('jade hall by a lotus pond', [JADE_HALL, 0, 0], [LOTUS_POND, 2, 11]),
+  ]),
   wall: standingWall({ top: '#e8e6da', grain: '#cfd2c8', width: 3 }, { rises: 8, face: '#f1efe6', edge: '#4c9c92', teeth: 0 }, { o: '#1f3b3a', r: '#5fb3a6', d: '#2f7d76', w: '#f4f1e4', k: '#c8503c', y: '#f2c94c', f: '#f4f1e8', s: '#c3c7bd', j: '#dcdcd0' }, [
     '......yy......',
     'o.....oo.....o',

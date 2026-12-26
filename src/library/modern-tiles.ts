@@ -1,7 +1,8 @@
 import type { Style } from '../tile-sets.js';
-import { builtOver, flaggedCourt, meadow, stainedYard } from './grounds.js';
+import { builtOver, flaggedCourt, meadow, mownLawn, stainedYard } from './grounds.js';
+import { estate, pool } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
-import { DRY_GRASS_ROWS, TUFT, drawn, gatehouse, mottled, standingWall } from './tile-parts.js';
+import { drawn, DRY_GRASS_ROWS, gatehouse, mottled, pixelPicture, standingWall, TUFT } from './tile-parts.js';
 
 const RUST = '#b5603a';
 const CROP_ROWS = [
@@ -14,6 +15,22 @@ const CROP_ROWS = [
   'ggggggggggggg',
   'hhhhhhhhhhhhh',
 ];
+const CONCRETE_AND_GLASS = { o: '#2b3036', q: '#ffffff', l: '#e6e9e8', m: '#b9c0c4', b: '#6fb8d6', c: '#d2f0f9', t: '#c08a56', u: '#8f6038', k: '#3a2c22' };
+const GLASS_VILLA = pixelPicture(CONCRETE_AND_GLASS, [
+  '.......oooooooooooooo...',
+  '.......oqqqqqqqqqqqmo...',
+  '.......olbbcblttttlmo...',
+  '.......olbcbblttttlmo...',
+  '.......olbbbblttttlmo...',
+  '.oooooooooooooooooooooo.',
+  '.oqqqqqqqqqqqqqqqqqqqmo.',
+  '.olbcbbolbbcbbblcbbbtuo.',
+  '.olbbcbolbbbcbblbcbbtuo.',
+  '.olbbbbolbbbbbblbbbbkuo.',
+  '.oooooooooooooooooooooo.',
+]);
+const SWIMMING_POOL = pool({ s: '#eef0ec', l: '#d6fbff', w: '#4fc4e4', d: '#2f9fc8' });
+const SUNSHADE = pixelPicture({ o: '#24425c', r: '#3f8fd0', w: '#ffffff' }, ['..ooo..', '.orwro.', 'orwrwro', '...o...', '...o...']);
 
 /** A city of today, with its parks, fields and works. */
 export const MODERN_TILES = {
@@ -158,6 +175,24 @@ export const MODERN_TILES = {
       'osssssssssssssssssssssso',
       '.oooooooooooooooooooooo.',
     ]),
+  ]),
+  manor: mownLawn(['#84c25a', '#7ab650', '#90cd66', '#4f9a40', '#ffffff'], [
+    estate('glass villa', [GLASS_VILLA, 0, 0]),
+    drawn('villa with a hipped roof', 1, { ...CONCRETE_AND_GLASS, r: '#6b7784', d: '#4c5661' }, [
+      '....oooooooo.....',
+      '..oorrrrrrddoo...',
+      '.orrrrrrrrrdddo..',
+      'orrrrrrrrrrddddo.',
+      'oooooooooooooooo.',
+      '.oqbcbqbcbqbcmo..',
+      '.oqbbbqbbbqbbmo..',
+      '.oqqqqqqqqqqqmooo',
+      '.oqbcbqttqbcbmqqo',
+      '.oqbbbqttqbbbmddo',
+      '.oqbbbqttqbbbmddo',
+      '.oooooooooooooooo',
+    ]),
+    estate('villa with a pool', [GLASS_VILLA, 0, 0], [SWIMMING_POOL, 5, 13], [SUNSHADE, 17, 11]),
   ]),
   wall: standingWall({ top: '#aeb3b5', grain: '#6f767a', width: 3 }, { rises: 9, face: '#8b9194', edge: '#dfe2e2', teeth: 8 }, { o: '#2d3338', r: '#5a6a78', d: '#3f4c58', g: '#a8dcec', f: '#c9cccd', s: '#8c9194' }, [
     '.oooooooooo.',

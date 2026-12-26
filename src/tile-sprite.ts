@@ -133,7 +133,10 @@ class PropCanvas {
   pixels({ x, y, rows, palette }: PixelShape, scale: number): void {
     const colors = new Map(Object.entries(palette).map(([char, color]) => [char, this.ink(color)]));
     const [across, down] = [Math.max(...rows.map(row => row.length)), rows.length];
-    const [left, top, width, height] = [x, y, across, down].map(length => Math.round(length * scale));
+    const [right, bottom] = [x + across, y + down].map(length => Math.round(length * scale));
+    // At least one across and down, also where both edges round to the same.
+    const [left, top] = [Math.min(Math.round(x * scale), right - 1), Math.min(Math.round(y * scale), bottom - 1)];
+    const [width, height] = [right - left, bottom - top];
     for (let j = 0; j < height; j++) {
       const row = rows[Math.floor((j + 0.5) / height * down)];
       for (let i = 0; i < width; i++) {

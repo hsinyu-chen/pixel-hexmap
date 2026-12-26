@@ -1,6 +1,7 @@
 import { meadow } from './grounds.js';
-import { MEDIEVAL_TILES } from './medieval-tiles.js';
-import { BOULDER_ROWS, ROCK_ROWS, drawn, mottled } from './tile-parts.js';
+import { estate } from './manor-parts.js';
+import { GARDEN_FOUNTAIN, MEDIEVAL_TILES } from './medieval-tiles.js';
+import { BOULDER_ROWS, ROCK_ROWS, drawn, mottled, pixelPicture } from './tile-parts.js';
 import { gabledHouse, roundTree, tieredFir, type Village } from './village-parts.js';
 
 const WALLS = { o: '#33201c', w: '#ead9b8', v: '#cdb892', b: '#6b4a30', k: '#7a5230', g: '#8fc4dc', s: '#a39b90', t: '#857d73' };
@@ -12,6 +13,24 @@ const LEAVES = { o: '#1e3a22', h: '#86c25a', l: '#6bad4c', m: '#4c8c3e', d: '#35
 const SNOWY = { o: '#2a4350', h: '#ffffff', l: '#9fc0c6', m: '#6b959f', d: '#456e7c', t: '#5a4636' };
 const WOOD = { o: '#33221a', l: '#c08f58', m: '#9c6d3e', d: '#734d2b' };
 const STONE = { o: '#2f2d2c', l: '#cbc7be', m: '#a19c93', d: '#77726b' };
+const MANOR_ROWS = [
+  '........oooo..........',
+  '...o....osto......o...',
+  '..omo..oooooooo..omo..',
+  '..omo.ohhhhhhhho.omo..',
+  '.ohwmoldllmdmmmdohwmo.',
+  'olwwwmollllmmmdolwwwmo',
+  'olwbwmoldllmdmmolwbwmo',
+  'obbbbboooooooooobbbbbo',
+  'owogovobbbbbbbbowogovo',
+  'owogovowboggobvowogovo',
+  'owwwvvowboggobvowwwvvo',
+  'obbbbbowbwwwwbvobbbbbo',
+  'owogovobbbbbbbbowogovo',
+  'owogovowwokkovvowogovo',
+  'osssstowwokkovvossssto',
+  'oooooooooossoooooooooo',
+];
 
 export const MEDIEVAL_VILLAGE = {
   grass: meadow(['#6fa04a', '#649345', '#7aac54'], [
@@ -117,6 +136,15 @@ export const MEDIEVAL_VILLAGE = {
     ],
   },
   structure: { ...MEDIEVAL_TILES.structure, layout: 'each' },
+  manor: {
+    ...MEDIEVAL_TILES.manor,
+    layout: 'each',
+    props: [
+      drawn('tiled manor house', 1, TILED, MANOR_ROWS),
+      drawn('slated manor house', 1, SLATED, MANOR_ROWS),
+      estate('tiled manor house with a fountain', [pixelPicture(TILED, MANOR_ROWS), 0, 0], [GARDEN_FOUNTAIN, 0, 15]),
+    ],
+  },
   fence: {
     height: 6,
     liquid: false,

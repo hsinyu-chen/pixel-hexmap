@@ -1,9 +1,28 @@
 import type { Style } from '../tile-sets.js';
-import { builtOver, crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, forestFloor, hillside, meadow, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, tilledSoil, troddenEarth } from './grounds.js';
+import { builtOver, crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, forestFloor, hillside, meadow, mountainside, mownLawn, openSea, pavedRoad, runningWater, stainedYard, stillWater, tilledSoil, troddenEarth } from './grounds.js';
+import { estate, fountain } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
-import { LEAF_TREE_ROWS, PINE_ROWS, ROCK_ROWS, TUFT, drawn, gatehouse, mottled, mountains, rollingHill, standingWall } from './tile-parts.js';
+import { drawn, gatehouse, LEAF_TREE_ROWS, mottled, mountains, PINE_ROWS, pixelPicture, ROCK_ROWS, rollingHill, standingWall, TUFT } from './tile-parts.js';
 
 const LEAF_TREE_COLORS = { o: '#1b3d20', d: '#2b6233', m: '#40854a', l: '#74b267', t: '#4a2f1d' };
+const HALF_TIMBERED = { o: '#2b1c18', h: '#d08a5e', r: '#a9563c', d: '#7c3a2a', w: '#efe0bf', v: '#cdb68e', b: '#6b4529', g: '#9fd0dc', k: '#4a2c1c', s: '#a8a196', t: '#7d766c' };
+const MANOR_HOUSE = pixelPicture(HALF_TIMBERED, [
+  '........ooo..ooo........',
+  '...oo...oso..oso...oo...',
+  '..ohro.oooooooooo.ohro..',
+  '.ohrrrohhhhhhhhrrohrrro.',
+  'ohrwvrdorrdrrrdrohrwvrdo',
+  'orwbbvdorrrrdrrrorwbbvdo',
+  'obbbbbborrdrrrdrobbbbbbo',
+  'owgwgwvoddddddddowgwgwvo',
+  'owgwgwvowbwggwbvowgwgwvo',
+  'obbbbbbowbwggwbvobbbbbbo',
+  'ossggstobbbbbbbbossggsto',
+  'ossggstossokkostossggsto',
+  'ossssttossokkostosssstto',
+  'oooooooooookkooooooooooo',
+]);
+export const GARDEN_FOUNTAIN = fountain({ o: '#1f4a26', l: '#6fb04f', m: '#3f7f3a', s: '#d3cdbf', w: '#c4ecf6', d: '#5aa8c8' });
 
 /** A world of knights and castles: its land and water, and what people built there. What another style leaves out is drawn with these. */
 export const MEDIEVAL_TILES = {
@@ -61,6 +80,27 @@ export const MEDIEVAL_TILES = {
       'oWwwwwswwwkkkkwwwWwwwwso',
       '.oooooooooooooooooooooo.',
     ]),
+  ]),
+  manor: mownLawn(['#7db352', '#74a94c', '#84ba58', '#4c8a3c', '#f0c8d8'], [
+    estate('manor house', [MANOR_HOUSE, 0, 0]),
+    drawn('tower house', 1, HALF_TIMBERED, [
+      '...o............',
+      '..oho.....oo....',
+      '..oro.....oso...',
+      '.ohrdo....oso...',
+      '.ohrdooooooooo..',
+      'ohrrrdohhhhhrro.',
+      'ooooooohrrdrrrdo',
+      '.osstorrdrrrdrdo',
+      '.osgtorrrrdrrrdo',
+      '.osstooooooooooo',
+      '.osstowbgwgbgvo.',
+      '.osgtowbgwgbgvo.',
+      '.osstobbbbbbbbo.',
+      '.osstossokkosto.',
+      '.oooooooookkooo.',
+    ]),
+    estate('manor house with a fountain', [MANOR_HOUSE, 0, 0], [GARDEN_FOUNTAIN, 1, 13]),
   ]),
   wall: standingWall({ top: '#a8a298', grain: '#746d64', width: 3 }, { rises: 8, face: '#8a837a', edge: '#d8d2c6', teeth: 6 }, { o: '#2f2a27', r: '#b5533c', d: '#8f3c2b', l: '#d8d2c6', f: '#a59e93', s: '#6d665e', j: '#8a837a' }, [
     '......oo......',

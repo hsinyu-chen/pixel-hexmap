@@ -49,3 +49,19 @@ export const strewnRubble = ground(5, [{ pattern: 'blotches', size: 7, amount: 2
 
 export const pavedRoad = ground(3, [{ pattern: 'bricks', size: 3, amount: 5 }], { strip: { width: 3 } });
 export const dirtRoad = ground(3, [{ pattern: 'grains', size: 4, amount: 1 }], { strip: { width: 3 } });
+
+/** The house of a rich household: it stands on the land around it, and `ground` is the garden of one with land of its own or with none around it. */
+export function tendedGrounds(ground: TileRecipe['ground'], houses: readonly TileProp[]): TileRecipe {
+  return { height: 6, liquid: false, land: 'around', ground, props: houses };
+}
+
+/** {@link tendedGrounds} with a lawn mown in stripes, and bushes and flowers on it. */
+export function mownLawn([base, dark, stripe, bush, flower]: readonly [base: string, dark: string, stripe: string, bush: string, flower: string], houses: readonly TileProp[]): TileRecipe {
+  const layers: TileLayer[] = [
+    { pattern: 'grains', color: dark, size: 1, amount: 2 },
+    { pattern: 'stripes', color: stripe, size: 10, amount: 4 },
+    { pattern: 'dots', color: bush, size: 9, amount: 1 },
+    { pattern: 'dots', color: flower, size: 5, amount: 1 },
+  ];
+  return tendedGrounds({ base, layers }, houses);
+}

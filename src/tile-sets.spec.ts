@@ -22,8 +22,8 @@ describe('the styles', () => {
     for (const scale of TILE_SCALES) for (const id of BUILTIN_TILE_IDS) expect(tileIn({ set, scale }, id), `${scale} ${id}`).toBeDefined();
   });
 
-  it('have each a look of its own for a settlement, a city, a road, cropland, a large building, a wall, works and ruins', () => {
-    for (const id of ['town', 'city', 'road', 'farmland', 'structure', 'wall', 'gate', 'industry', 'ruins'] as const) expect(new Set(TILE_SET_IDS.map(set => regionTile(set, id))).size, id).toBe(TILE_SET_IDS.length);
+  it('have each a look of its own for a settlement, a city, a road, cropland, a large building, a manor, a wall, works and ruins', () => {
+    for (const id of ['town', 'city', 'road', 'farmland', 'structure', 'manor', 'wall', 'gate', 'industry', 'ruins'] as const) expect(new Set(TILE_SET_IDS.map(set => regionTile(set, id))).size, id).toBe(TILE_SET_IDS.length);
   });
 
   it.each(TILE_SET_IDS)('have a gate with nothing of the wall before its door, nor beside it where that runs down the map: %s', set => {

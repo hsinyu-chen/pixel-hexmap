@@ -1,3 +1,5 @@
+import { isAbsent } from './tile-fields.js';
+
 /** The side of a cell a recipe's sizes count on, in pixels. */
 export const TILE_SIDE = 24;
 
@@ -60,7 +62,7 @@ export const ABOVE_WORDS = {
 } as const satisfies Readonly<Record<string, AboveWord>>;
 export type AboveKind = keyof typeof ABOVE_WORDS;
 
-/** The parameters of `params` that say something: `normal` is what a look has without one. */
-export function changingParams(params: TileParams): TileParams {
-  return Object.fromEntries(TILE_PARAM_KEYS.filter(key => (params[key] ?? 'normal') !== 'normal').map(key => [key, params[key]]));
+/** The parameters that `params` names. */
+export function namedParams(params: TileParams): TileParams {
+  return Object.fromEntries(TILE_PARAM_KEYS.filter(key => !isAbsent(params[key])).map(key => [key, params[key]]));
 }

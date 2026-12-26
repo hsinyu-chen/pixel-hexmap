@@ -1,7 +1,8 @@
 import type { Style } from '../tile-sets.js';
-import { builtOver, dunes, forestFloor, hillside, openSea, runningWater, stainedYard, stillWater, strewnRubble, tilledSoil, troddenEarth } from './grounds.js';
+import { builtOver, dunes, forestFloor, hillside, openSea, runningWater, stainedYard, stillWater, strewnRubble, tendedGrounds, tilledSoil, troddenEarth } from './grounds.js';
+import { estate } from './manor-parts.js';
 import { SPACE_TILES } from './space-tiles.js';
-import { CRATER_ROWS, ROCK_ROWS, SCRAP_ROWS, SMALL_CRATER_ROWS, SOLAR_FIELD_ROWS, TANK_ROWS, TUFT_ROWS, drawn, gatehouse, mottled, rollingHill, standingWall } from './tile-parts.js';
+import { CRATER_ROWS, drawn, gatehouse, mottled, pixelPicture, ROCK_ROWS, rollingHill, SCRAP_ROWS, SMALL_CRATER_ROWS, SOLAR_FIELD_ROWS, standingWall, TANK_ROWS, TUFT_ROWS } from './tile-parts.js';
 
 const PANEL = { o: '#22262e', l: '#f2f0ea', m: '#cfccc4', d: '#97948e' };
 const MARK = { y: '#f08a2c' };
@@ -21,6 +22,26 @@ const LIVING_MODULES = drawn('living modules', 5, { ...PANEL, ...GLASS, ...MARK,
   '..o.o.......o..o...',
 ]);
 const SOLAR_FIELD = drawn('solar field', 1, { o: '#1c2234', l: '#6f9cec', b: '#3a5aa8', d: '#283c70' }, SOLAR_FIELD_ROWS);
+const HOMESTEAD = pixelPicture({ ...PANEL, ...GLASS, ...MARK, g: '#7fd07a', h: '#4a9a56', w: '#f4fff4' }, [
+  '...oooooooo.............',
+  '..ollllllmmo............',
+  '.olllllllmmmo..ooooooo..',
+  'ollccllccllmmoowgwwgwdo.',
+  'ollccllccllmmowggwggwgdo',
+  'oyyyyyyyyyyyyowghwghwhdo',
+  'olllllkkllmmdohhwhhwhhdo',
+  'olllllkklmmmdooooooooooo',
+  'ommmmmkkmmdddo..........',
+  'oooooooooooooo..........',
+]);
+const VEGETABLE_BED = pixelPicture({ s: '#e4e0d6', e: '#6b4f3a', g: '#8fd06a', h: '#4a9a56' }, [
+  'sssssssssss',
+  'sgegegegegs',
+  'shehehehehs',
+  'sgegegegegs',
+  'shehehehehs',
+  'sssssssssss',
+]);
 
 /** Settlements on worlds without air: dust, rock, and what people brought with them. */
 export const COLONY_TILES = {
@@ -147,6 +168,26 @@ export const COLONY_TILES = {
       ]),
     ],
   },
+  manor: tendedGrounds({ base: '#96b060', layers: [...mottled('#8ba557', '#a2bc6c'), { pattern: 'dots', color: '#f0a050', size: 5, amount: 1 }, { pattern: 'plates', color: '#d9d3c5', size: 16, amount: 5 }] }, [
+    drawn('garden dome between two halls', 1, { o: '#22262e', l: '#eaf8f6', c: '#b4dcd8', n: '#86b6b6', G: '#86cf6a', g: '#4f9a52', m: '#cfccc4', d: '#97948e', t: '#7a5a3e', y: '#f08a2c', a: '#f2f0ea', b: '#8fe0f0' }, [
+      '.........ooooo..........',
+      '.......oollcccoo........',
+      '......olllccccnno.......',
+      '.....ollllcGccnnno......',
+      '....ollllcGGgcnnnno.....',
+      '....olllcGGGggcnGno.....',
+      '..oooooooGGgggcooooooo..',
+      '.oaaaaamdogtgcoaaaaamdo.',
+      'oaaaaammmdotcoaaaaammmdo',
+      'oabbaabbmdoyyoabbaabbmdo',
+      'oyyyyyyyyyooooyyyyyyyyyo',
+      'oaaaaoommdooooaaaaoommdo',
+      'oaaaaoommdo..oaaaaoommdo',
+      'ooooooooooo..ooooooooooo',
+    ]),
+    estate('homestead with a greenhouse', [HOMESTEAD, 0, 0]),
+    estate('homestead with vegetable beds', [HOMESTEAD, 0, 0], [VEGETABLE_BED, 1, 12], [VEGETABLE_BED, 13, 12]),
+  ]),
   wall: standingWall({ top: '#d5d0c8', grain: '#8b857d', width: 3, line: '#f08a3c' }, { rises: 9, face: '#a39d94', edge: '#ffffff', teeth: 3 }, { o: '#2a2f3a', w: '#f3f1ec', d: '#b5b1aa', g: '#8fd4ea', h: '#4f9ab8', r: '#f08a3c', y: '#ff5a4a' }, [
     '.....yy.....',
     '.....oo.....',

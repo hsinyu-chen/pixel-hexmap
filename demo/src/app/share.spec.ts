@@ -75,7 +75,7 @@ describe('a link', () => {
       return { ...shared, blocks: [...blocks, { from: 'grass', number: 2, name: ' '.repeat(length), look: { kind: 'grass' } }] };
     };
     const linkOf = async (length: number) => {
-      const bytes = await new Response(new Blob([JSON.stringify({ v: 2, ...withText(length) })]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+      const bytes = await new Response(new Blob([JSON.stringify({ v: 3, ...withText(length) })]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
       return btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+', '-').replaceAll('/', '_');
     };
     expect(await unpacked(await linkOf(1000))).not.toBeNull();
@@ -85,16 +85,16 @@ describe('a link', () => {
 
   describe('that somebody wrote', () => {
     const sparse = { from: 'forest', number: 2, look: { kind: 'forest', density: 'sparse' } };
-    const good = { v: 2, cols: 2, rows: 2, cells: [0, 0, 27, 27], blocks: [...BUILTIN_BLOCKS, sparse], style: 'gothic', scale: 'village', gridLines: false, fog: false, walked: [3] };
+    const good = { v: 3, cols: 2, rows: 2, cells: [0, 0, 28, 28], blocks: [...BUILTIN_BLOCKS, sparse], style: 'gothic', scale: 'village', gridLines: false, fog: false, walked: [3] };
 
     it.each<[string, object | null]>([
       ['nothing', null],
-      ['another version', { ...good, v: 1 }],
+      ['another version', { ...good, v: 2 }],
       ['no columns', { ...good, cols: 0 }],
       ['too many cells', { ...good, cols: 1000, rows: 1000 }],
       ['too few cells', { ...good, cells: [0, 0, 0] }],
       ['cells as a text', { ...good, cells: '0000' }],
-      ['a block that does not exist', { ...good, cells: [0, 0, 0, 28] }],
+      ['a block that does not exist', { ...good, cells: [0, 0, 0, 29] }],
       ['a cell that is no block', { ...good, cells: [0, 0, 0, -1] }],
       ['no blocks', { ...good, blocks: undefined }],
       ['too few blocks', { ...good, cells: [0, 0, 0, 0], blocks: BUILTIN_BLOCKS.slice(1) }],
@@ -116,8 +116,8 @@ describe('a link', () => {
       ];
       blocks[1] = { look: { kind: 'castle' } };
       blocks[2] = { look: { kind: 'forest' }, name: 'Park' };
-      const read = readShared({ ...good, scale: 'town', walked: [9, -1, 'x', 1], cells: [0, 1, 28, 32], blocks })!;
-      expect(read).toMatchObject({ cells: [0, 1, 28, 32], scale: 'region', walked: [1] });
+      const read = readShared({ ...good, scale: 'town', walked: [9, -1, 'x', 1], cells: [0, 1, 29, 33], blocks })!;
+      expect(read).toMatchObject({ cells: [0, 1, 29, 33], scale: 'region', walked: [1] });
       expect(read.blocks.slice(1, 3)).toEqual([BUILTIN_BLOCKS[1], { ...BUILTIN_BLOCKS[2], name: 'Park' }]);
       expect(read.blocks.slice(BUILTIN_BLOCKS.length)).toMatchObject([
         sparse,
