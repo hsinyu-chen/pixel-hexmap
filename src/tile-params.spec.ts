@@ -166,7 +166,7 @@ describe('the tone of a terrain', () => {
   const inTone = (recipe: TileRecipe, tone: TileParams['tone']) => paintSample({ ...recipe, tone });
 
   /** Liquids so red that a warm tone cannot make them redder, what is as blue as a cold one already, and what a dark tone changes little: what is nearly black, and what is so thin that half or more of its sample is the ground it stands on. */
-  const ENDS = { dark: ['infernal wall', 'cyberpunk city', 'medieval village fence', 'western village fence'], warm: ['infernal sea', 'infernal river', 'infernal lake'], cold: ['cyberpunk void'] };
+  const ENDS = { dark: ['infernal wall', 'cyberpunk wall', 'cyberpunk city', 'medieval village fence', 'western village fence'], warm: ['infernal sea', 'infernal river', 'infernal lake'], cold: ['cyberpunk void'] };
 
   it.each(BUILT_IN_LOOKS)('draws %s darker, paler, warmer and colder', (name, recipe) => {
     const plain = paintSample(recipe);

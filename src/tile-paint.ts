@@ -21,6 +21,8 @@ const FOG_LINE: Rgb = mixed(FOG, [70, 78, 96], 0.28);
 const OUTLINE = 1.1;
 const RIM = 2.4;
 const SHADOW = { near: 1.4, far: 2.6 };
+/** How much of the ground under them the outline and the two parts of the shadow hide. */
+const BORDER_SHARES = { outline: 0.5, near: 0.2, far: 0.09 };
 const BANK = { wall: 1.6, foot: 2.6, foam: 3.8, thinFoam: 5.6 };
 /** What a bridge casts on the water: the dark along it, and its shadow. */
 const BRIDGE_SHADOW = { near: 1.2, far: 4 };
@@ -252,9 +254,9 @@ class Painter {
     if (border.onLine && look.band?.line) return look.band.line;
     if (look.liquid && border.isUnderBridge) return lip < BRIDGE_SHADOW.far ? mixed(color, BLACK, lip < BRIDGE_SHADOW.near ? 0.6 : 0.32) : color;
     if (look.liquid) return bank(look.bank, lip, px, py, frame) ?? color;
-    if (lip < SHADOW.near) return mixed(color, BLACK, 0.3);
-    if (lip < SHADOW.far) return mixed(color, BLACK, 0.14);
-    if (inside < Math.max(OUTLINE, this.scale)) return look.line;
+    if (lip < SHADOW.near) return mixed(color, BLACK, BORDER_SHARES.near);
+    if (lip < SHADOW.far) return mixed(color, BLACK, BORDER_SHARES.far);
+    if (inside < Math.max(OUTLINE, this.scale)) return mixed(color, look.line, BORDER_SHARES.outline);
     return inside < RIM ? look.rim : color;
   }
 

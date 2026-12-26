@@ -51,8 +51,8 @@ describe('the styles', () => {
   });
 
   it.each(Object.entries({
-    grass: '990a2e9d', farmland: '13f6b1a2', forest: 'e441620b', hills: '04f1228a', mountain: 'a3d54792', track: '65e15057', town: '255b7ee8',
-    sea: 'cea0ad6f', lake: 'cff1f530', river: '9fa756d3', beach: '94b18e20', desert: 'ed08d499', snow: '4c26d92b', swamp: '3b75d823',
+    grass: '88431d21', farmland: '2cbee040', forest: '8772784c', hills: '2f5cbfad', mountain: '55f5aee9', track: '521e5526', town: '255b7ee8',
+    sea: 'c7ea9893', lake: '295bc318', river: '52ef4b87', beach: 'c7112017', desert: '50fbbceb', snow: 'bcc22ea0', swamp: '2669350e',
   } satisfies Partial<Record<BuiltinTileId, string>>))('draw %s of a map without a style as they always have', (id, hash) => {
     const rows = Array.from({ length: 7 }, (_, r) => Array.from({ length: 7 }, (_, c) => (r % 6 === 0 || c % 6 === 0 ? 'b' : 'a')).join(''));
     expect(hashOf(wholePicture(new Land(hexScene(letterMap(rows, { a: { kind: id as BuiltinTileId, spill: 'none' }, b: 'plain' })))).data)).toBe(hash);
