@@ -446,7 +446,9 @@ class Painter {
 
   /** Draws the lines between the cells, then the dark of those never seen as it fades out into the ones beside them. */
   private fog(): void {
-    const { scene: { side, terrain }, cells, land } = this;
+    const { scene, scene: { side, terrain }, cells, land } = this;
+    const inSight = cellsReaching(scene, partOf(this.box, side), farthest([])).filter(cell => terrain[cell] !== UNSEEN);
+    if (!scene.gridLines && !inSight.some(cell => land.around(cell).isByDark)) return;
     this.eachPixel((at, px, py) => {
       const cell = cells[at];
       if (cell < 0 || terrain[cell] === UNSEEN) return;
