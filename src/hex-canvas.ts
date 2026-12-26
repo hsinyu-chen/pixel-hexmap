@@ -1,4 +1,5 @@
 import { FilterCanvas } from './filter-canvas.js';
+import { HdrLights } from './hdr-lights.js';
 import { insideOf, joinedBox, litScene, pictureSize, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { MapCanvases, putPixels, type FilterPart, type MapSnapshot } from './map-canvases.js';
 import { shownFilters, type MapFilter } from './map-filter.js';
@@ -37,6 +38,7 @@ export class HexCanvas {
   private showing: Promise<boolean> | null = null;
   private readonly map: MapCanvases;
   private readonly filters: FilterCanvas;
+  private readonly hdr: HdrLights;
   private laying = new AbortController();
   /** Shows the painted pieces of the land that wait. */
   private showWaiting: () => void = () => undefined;
@@ -51,6 +53,7 @@ export class HexCanvas {
   constructor(canvas: HTMLCanvasElement, { onWater = () => undefined }: { readonly onWater?: (box: PixelBox | null) => void } = {}) {
     this.map = new MapCanvases(canvas);
     this.filters = new FilterCanvas(this.map);
+    this.hdr = new HdrLights(this.map, this.filters);
     this.onWater = onWater;
   }
 
@@ -127,7 +130,7 @@ export class HexCanvas {
   async setFilters(canvas: HTMLCanvasElement, filters: readonly (MapFilter | null)[]): Promise<boolean> {
     if (this.isDisposed) return false;
     const shown = shownFilters(filters);
-    if (canvas === this.map.picture) throw new Error('The filters take another canvas than the map.');
+    if (canvas === this.map.picture || canvas === this.hdr.canvas) throw new Error('The filters take another canvas than the map and the HDR lights.');
     this.laying.abort();
     const { signal } = this.laying = new AbortController();
     this.filters.take(canvas, shown, !this.shown);
@@ -140,6 +143,25 @@ export class HexCanvas {
       else await this.goOn();
     }
     return false;
+  }
+
+  /**
+   * Makes what shines on the map brighter than white, as far as the screen can: lit windows, neon, lava. `canvas` is one of its own on the page that nothing was drawn on, shown right above
+   * that of the filters with `pointer-events: none`; it gets the size of the picture, and holds only what is added to the light there. `brightness`, from 1, is how many times as much light
+   * a lamp gives as without. null takes the lights off their canvas. They stay for all maps and filters after that, and are there where a filter has `lights`.
+   *
+   * Resolves to whether the lights are HDR now, by day too, when there are none: not in a browser without WebGPU or its extended tone mapping, on a screen that has HDR turned off, with a map
+   * too large for the graphics card, for null, once this is called again, nor after {@link dispose}. The canvas is empty then, and the map looks as it does without. It goes by the screen from then on:
+   * `matchMedia('(dynamic-range: high)')` tells a page when that changes, and whether to offer the lights at all. Rejects, with nothing changed, where the canvas or `brightness` is wrong.
+   *
+   * These are many small bright points on a dark map. A screen whose pixels each shine by themselves, an OLED, shows them best, and a Mini LED one with many zones does well. On an LCD with few zones or
+   * none, a QLED among them, the dark around them turns grey or gets a halo. No browser tells which kind it is, so give people a way to turn the lights off.
+   */
+  async setHdrLights(canvas: HTMLCanvasElement | null, { brightness = 3 }: { readonly brightness?: number } = {}): Promise<boolean> {
+    if (this.isDisposed) return false;
+    if (!Number.isFinite(brightness) || brightness < 1) throw new Error(`\`brightness\` is ${String(brightness)}; it takes a number from 1.`);
+    if (canvas && (canvas === this.map.picture || canvas === this.filters.canvas)) throw new Error('The HDR lights take another canvas than the map and its filters.');
+    return this.hdr.take(canvas, brightness);
   }
 
   /**
@@ -177,13 +199,14 @@ export class HexCanvas {
 
   /**
    * Stops all painting for good, and gives the memory back that it holds beside the picture, and with it the frames of the water. What is on the canvases of the map and of
-   * its filters stays there. The promises of {@link show}, {@link restore}, {@link setFilters} and {@link paintWater} that are still open resolve to false, as does every later one.
+   * its filters stays there, but the HDR lights go. The promises of {@link show}, {@link restore}, {@link setFilters}, {@link setHdrLights} and {@link paintWater} that are still open resolve to false, as does every later one.
    */
   dispose(): void {
     this.isDisposed = true;
     this.painting.abort();
     this.laying.abort();
     this.dropWater();
+    this.hdr.dispose();
     this.filters.dispose();
     this.map.guides.drop();
     this.shown = this.asked = null;

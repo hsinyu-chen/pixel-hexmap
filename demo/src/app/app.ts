@@ -7,6 +7,7 @@ import { Choice } from './choice/choice';
 import { Day } from './day';
 import { DescribedMap } from './described-map/described-map';
 import { MapMaking } from './described-map/map-making';
+import { Hdr } from './hdr';
 import { LANGUAGES, Language, type LanguageId } from './language';
 import { MapMaker } from './map-maker/map-maker';
 import { MapStage } from './map-stage/map-stage';
@@ -34,6 +35,7 @@ const TOLD_MS = 6000;
 export class App {
   protected readonly state = inject(MapState);
   protected readonly day = inject(Day);
+  protected readonly hdr = inject(Hdr);
   protected readonly language = inject(Language);
   protected readonly words = this.language.words;
   private readonly makings = [inject(BlockMaking), inject(MapMaking)];

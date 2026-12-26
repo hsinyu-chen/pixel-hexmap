@@ -1,6 +1,7 @@
 import { Component, ElementRef, afterRenderEffect, computed, inject, signal, untracked, viewChild } from '@angular/core';
 import { cellAt, centreOf, halfHeightAt, mapSpan } from 'pixel-hexmap';
 import { pixelsPerCell } from 'pixel-hexmap/draw';
+import { Hdr } from '../hdr';
 import { HexMapView } from '../hex-map-view/hex-map-view';
 import { Language } from '../language';
 import { MapState } from '../map-state';
@@ -26,6 +27,7 @@ interface Point {
 })
 export class MapStage {
   protected readonly state = inject(MapState);
+  protected readonly hdr = inject(Hdr);
   private readonly language = inject(Language);
   protected readonly words = this.language.words;
   private readonly view = viewChild.required(HexMapView);

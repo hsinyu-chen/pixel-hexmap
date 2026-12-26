@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { Component, DOCUMENT, ElementRef, afterRenderEffect, computed, inject, input, output, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import type { HexMap, MapFilter } from 'pixel-hexmap';
 import { HexCanvas, WATER_CANVASES, hexScene, pictureKey, type PixelBox } from 'pixel-hexmap/draw';
 import { KeptPictures } from '../kept-pictures';
@@ -20,6 +20,10 @@ export class HexMapView {
   readonly map = input.required<HexMap>();
   readonly filters = input<readonly (MapFilter | null)[]>([]);
   readonly waterMoves = input(false);
+  /** Its lights are to be brighter than white. */
+  readonly hdrLights = input(false);
+  /** Tells whether they are, each time they are to be. */
+  readonly hdrWorks = output<boolean>();
   /** How many pixels of the page one of the picture takes across. */
   readonly zoom = input(1);
 
@@ -27,6 +31,7 @@ export class HexMapView {
   protected readonly words = inject(Language).words;
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly filterCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('filter');
+  private readonly glow = viewChild<ElementRef<HTMLCanvasElement>>('glow');
   private readonly waves = viewChildren<ElementRef<HTMLCanvasElement>>('wave');
   protected readonly frames = Array.from({ length: WATER_CANVASES }, (_, i) => i + 1);
 
@@ -54,6 +59,21 @@ export class HexMapView {
       write: () => {
         const [painter, key] = [this.painter(), this.key()];
         untracked(() => this.paint(painter, key));
+      },
+    });
+    afterRenderEffect({
+      write: onCleanup => {
+        const glow = this.glow();
+        if (!glow) return;
+        const painter = this.painter();
+        let isOver = false;
+        onCleanup(() => {
+          isOver = true;
+          void painter.setHdrLights(null);
+        });
+        painter.setHdrLights(glow.nativeElement).then(works => {
+          if (!isOver) this.hdrWorks.emit(works);
+        }, (e: unknown) => console.error('The HDR lights could not be shown.', e));
       },
     });
     afterRenderEffect({

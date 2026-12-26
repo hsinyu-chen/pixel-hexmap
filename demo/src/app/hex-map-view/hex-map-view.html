@@ -6,6 +6,9 @@
     }
   }
   <canvas #filter class="filter"></canvas>
+  @if (hdrLights()) {
+    <canvas #glow class="glow"></canvas>
+  }
 </div>
 @if (failure()) {
   <p>{{ words().notPainted }}</p>

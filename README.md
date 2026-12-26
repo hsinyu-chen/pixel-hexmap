@@ -463,6 +463,7 @@ const clock = setInterval(() => {
 - While the list is empty, by day for example, new maps are painted as if there were no filters, and the next filters wait only for the part that changed.
 - A filter over some cells is painted once and kept for as long as you pass the same `cells` array; make a new array to change it. Until a new one is painted the one before stays in its place.
 - Lights clear away all that comes before them in the list: put fog and regions after the night, as above.
+- The canvas for [HDR lights](#lights-brighter-than-white) goes over that of the filters.
 - The canvases of [moving water](#moving-water) go between the two, so that the water lies under the filters.
 - `setFilters` resolves to true once all of them lie there, and to false when other filters or `dispose` came first, or when there is no map yet.
 
@@ -481,6 +482,48 @@ A filter with `lights`, from 0 to 1, lets what shines on the map show through: t
 | `lit` of one of `ground.layers` | the colour the pattern has instead of its `color` once `lights` are at half or more, as the neon on the waves of `cyberpunk`; it does not shine, and the night lies over it |
 
 `filterSprite` puts filters over a single picture, such as one of [a place](#places): draw it, filter it, then give it its edge with `outlined`, which stays bright. The glow makes the picture larger, and its `rim` with it.
+
+### Lights brighter than white
+
+On a screen with HDR turned on, `setHdrLights` of `HexCanvas` makes lit windows, neon and lava brighter than the white of the page. It takes one more canvas, right above that of the filters. This goes on from the example with the clock:
+
+<!-- examples/hdr.ts#hdr -->
+```ts
+const glow = document.createElement('canvas');
+glow.style.cssText = 'position: absolute; left: 0; top: 0; pointer-events: none';
+frame.append(glow);   // over the filters, under your markers
+
+const option = document.createElement('label');
+const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+option.append(box, ' HDR lights, best on an OLED screen. Turn them off if the dark turns grey or lights have a halo.');
+document.body.append(option);
+
+const hdrScreen = matchMedia('(dynamic-range: high)');
+const offer = () => { option.hidden = !hdrScreen.matches; };
+hdrScreen.addEventListener('change', offer);   // the window went to another screen, or HDR was turned on or off
+offer();
+
+const light = () => painter.setHdrLights(box.checked ? glow : null);   // { brightness: 5 } for five times as bright, not three
+box.addEventListener('change', () => void light());
+await light();
+```
+
+**It is for OLED screens.** The picture is many small bright points on a dark map, the hardest there is for a screen with a backlight:
+
+| Screen | |
+|---|---|
+| OLED, QD-OLED | best: each pixel shines by itself |
+| Mini LED | good, with many zones |
+| LCD with few zones or none, many a QLED too, which is an LCD | lights get a halo, or all of the dark turns grey |
+
+A page can only ask whether HDR is on, not which kind of screen it is. So give people a way to turn it off, and say what for, as above.
+
+- It takes Chrome or Edge from 131 on, with WebGPU. In Safari and Firefox, and on a screen without HDR, `setHdrLights` resolves to false, its canvas stays empty and the map has the lights it has without.
+- `brightness` is how many times as much light a lamp gives, 3 without it. The screen cuts off what is too bright for it.
+- The lights go with every map and every filter, and with the screen when that changes. By day nothing is kept for them. What draws them is loaded the first time they are called for on an HDR screen.
+- The canvas must be new: one that gave a 2D context cannot be used. It does nothing for clicks, so give it `pointer-events: none`.
+- `paintMap`, `filterSprite` and a picture that is saved have no HDR. Neither has the WebGL canvas of a [game engine](#in-another-engine): lay the canvas of the lights over that of the engine on the page, and move and scale it with the camera.
+- The light is added to the page by colours stronger than their alpha. Chrome does add them, but the specification leaves open what a browser does there, so a later one could show the lights otherwise.
 
 ### From 0.4
 

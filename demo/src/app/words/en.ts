@@ -23,6 +23,8 @@ export const EN = {
   view: 'View',
   fog: 'Fog of war',
   dayAndNight: 'Day and night',
+  hdrLights: 'HDR lights',
+  hdrWarning: 'For OLED screens, or Mini LED with many zones. Turn this off if lights get a halo or the dark turns grey.',
   movingWater: 'Moving water',
   lessMotion: ' (off: your system asks for less motion)',
   gridLines: 'Grid lines',

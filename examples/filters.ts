@@ -21,4 +21,4 @@ const clock = setInterval(() => {
 }, 100);
 // #endregion
 
-export { clock, hour, land, over };
+export { clock, frame, hour, land, over, painter };

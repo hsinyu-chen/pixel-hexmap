@@ -463,6 +463,7 @@ const clock = setInterval(() => {
 - 清單是空的時候(例如白天),新的地圖和沒有濾鏡時一樣畫;下一批濾鏡只需要等這段時間變過的部分。
 - 只蓋某些格子的濾鏡畫一次就留著,只要你傳的是同一個 `cells` 陣列;要改就給新的陣列。新的畫好之前,原來那個會留在原位。
 - 燈光會把清單裡排在它前面的濾鏡一起照開,所以迷霧和區域要放在夜晚後面,像上面那樣。
+- [HDR 燈光](#比白色更亮的燈光)的 canvas 疊在濾鏡上面。
 - [會動的水](#會動的水)那幾張 canvas 要放在兩者之間,水才會在濾鏡底下。
 - 濾鏡全部蓋好時,`setFilters` 的結果是 true;先來了別的濾鏡或 `dispose`,或是還沒有地圖,就是 false。
 
@@ -481,6 +482,48 @@ const clock = setInterval(() => {
 | `ground.layers` 裡的 `lit` | `lights` 到一半以上時,這層花紋改用的顏色,例如 `cyberpunk` 海浪上的霓虹;它本身不發亮,夜色照樣蓋在上面 |
 
 `filterSprite` 把濾鏡用在單獨一張圖上,例如[地點](#地點)的圖:先畫圖,再套濾鏡,最後用 `outlined` 加邊,邊就會是亮的。光暈會讓圖變大,`rim` 也跟著變大。
+
+### 比白色更亮的燈光
+
+螢幕開著 HDR 時,`HexCanvas` 的 `setHdrLights` 讓亮著的窗戶、霓虹與岩漿比網頁的白色更亮。它要多一張 canvas,疊在濾鏡那張的正上方。這段接在上面有時鐘的例子後面:
+
+<!-- examples/hdr.ts#hdr -->
+```ts
+const glow = document.createElement('canvas');
+glow.style.cssText = 'position: absolute; left: 0; top: 0; pointer-events: none';
+frame.append(glow);   // over the filters, under your markers
+
+const option = document.createElement('label');
+const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+option.append(box, ' HDR lights, best on an OLED screen. Turn them off if the dark turns grey or lights have a halo.');
+document.body.append(option);
+
+const hdrScreen = matchMedia('(dynamic-range: high)');
+const offer = () => { option.hidden = !hdrScreen.matches; };
+hdrScreen.addEventListener('change', offer);   // the window went to another screen, or HDR was turned on or off
+offer();
+
+const light = () => painter.setHdrLights(box.checked ? glow : null);   // { brightness: 5 } for five times as bright, not three
+box.addEventListener('change', () => void light());
+await light();
+```
+
+**這是給 OLED 螢幕用的。** 畫面是很暗的地圖上有很多很小的亮點,對靠背光的螢幕是最難的情況:
+
+| 螢幕 | |
+|---|---|
+| OLED、QD-OLED | 最適合:每個像素自己發光 |
+| Mini LED | 分區夠多就可以 |
+| 分區少或沒有分區的 LCD;QLED 也是 LCD,不少屬於這一類 | 燈的旁邊有一圈光暈,或整片暗處變灰 |
+
+網頁只問得到 HDR 有沒有開,問不到是哪一種螢幕。所以要像上面那樣給使用的人一個開關,並說明什麼時候該關。
+
+- 需要 Chrome 或 Edge 131 以上,並且有 WebGPU。Safari、Firefox,以及沒開 HDR 的螢幕上,`setHdrLights` 的結果是 false,那張 canvas 是空的,地圖就是一般的燈光。
+- `brightness` 是燈光變成幾倍亮,不寫是 3。超過螢幕能力的部分由螢幕截掉。
+- 之後每次換地圖、換濾鏡都會跟著變;螢幕的 HDR 開關或視窗換了螢幕也會。白天不會為它多留東西。畫它的程式在 HDR 螢幕上第一次用到時才載入。
+- canvas 要是新的,拿過 2D 的不能用。它不處理點選,所以要設 `pointer-events: none`。
+- `paintMap`、`filterSprite` 和存下來的圖沒有 HDR。[遊戲引擎](#放進別的引擎)的 WebGL 畫面也沒有:在頁面上把燈光的 canvas 疊在引擎的 canvas 上,跟著鏡頭一起移動與縮放。
+- 光是靠「顏色大於 alpha」加到畫面上的。Chrome 會照加,但規格沒有定義這種顏色該怎麼顯示,以後的瀏覽器有可能顯示得不一樣。
 
 ### 從 0.4 升級
 

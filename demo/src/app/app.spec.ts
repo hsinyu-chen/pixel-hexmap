@@ -1,10 +1,12 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import axe from 'axe-core';
 import { TERRAIN_KINDS, centreOf, mapSpan, type TerrainKind } from 'pixel-hexmap';
+import { HexCanvas } from 'pixel-hexmap/draw';
 import { mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { MOST_ADDED } from './blocks';
+import { Hdr } from './hdr';
 import { MapState } from './map-state';
 import { FRESH_SEED } from './random-map';
 import { packed, unpacked } from './share';
@@ -71,6 +73,37 @@ describe('App', () => {
     // Without a layout nothing can be said of colours.
     const { violations } = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
     expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0].html}`)).toEqual([]);
+  });
+
+  it('offers HDR lights where they work, with a warning beside them for as long as they are on', async () => {
+    const box = () => host.querySelector<HTMLInputElement>('[aria-describedby=hdr-warning]');
+    expect(box()).toBeNull();
+    const hdrScreen = Object.assign(new EventTarget(), { matches: true });
+    const { matchMedia } = window;
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => (query.includes('dynamic-range') ? hdrScreen as unknown as MediaQueryList : matchMedia.call(window, query)));
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    await visit();
+    // There is no WebGPU here.
+    await vi.waitFor(() => expect(TestBed.inject(Hdr).works()).toBe(false));
+    await fixture.whenStable();
+    expect([box(), host.querySelector('.glow')]).toEqual([null, null]);
+
+    TestBed.inject(Hdr).works.set(true);
+    // What the map finds out again is that it does not work.
+    vi.spyOn(HexCanvas.prototype, 'setHdrLights').mockResolvedValue(true);
+    await fixture.whenStable();
+    const warning = () => host.querySelector<HTMLElement>('#hdr-warning')!;
+    expect([box()!.checked, warning().hidden, warning().textContent.includes('OLED')]).toEqual([true, false, true]);
+    const { violations } = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
+    expect(violations.map(({ id }) => id)).toEqual([]);
+    box()!.click();
+    await fixture.whenStable();
+    expect([box()!.checked, warning().hidden, host.querySelector('.glow')]).toEqual([false, true, null]);
+    hdrScreen.matches = false;
+    hdrScreen.dispatchEvent(Object.assign(new Event('change'), { matches: false }));
+    await fixture.whenStable();
+    expect(box()).toBeNull();
   });
 
   it('paints the map', async () => {

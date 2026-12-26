@@ -11,6 +11,8 @@ export const ZH_TW: Words = {
   view: '顯示',
   fog: '戰爭迷霧',
   dayAndNight: '日夜變化',
+  hdrLights: 'HDR 燈光',
+  hdrWarning: '適合 OLED 或分區多的 Mini LED 螢幕。燈旁有光暈、暗處變灰，就關掉。',
   movingWater: '水會流動',
   lessMotion: '（系統設定要減少動畫，所以關著）',
   gridLines: '格線',

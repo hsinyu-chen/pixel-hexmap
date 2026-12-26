@@ -101,6 +101,31 @@ main {
   accent-color: #e9b65c;
 }
 
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0.3em 0.7em;
+  border-radius: 2px;
+  background: #ffd24a;
+  color: #1a120a;
+  font-weight: 600;
+}
+
+.warning[hidden] {
+  display: none;
+}
+
+.warning svg {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
 .bar app-choice {
   --choice-label: auto;
   --faint-ink: #b9c4cd;

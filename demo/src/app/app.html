@@ -16,6 +16,13 @@
   <div class="bar" role="group" [attr.aria-label]="words().view">
     <label class="toggle"><input type="checkbox" [checked]="state.fog()" (change)="state.fog.set(!state.fog())"> {{ words().fog }}</label>
     <label class="toggle"><input type="checkbox" [checked]="day.passes()" (change)="day.passes.set(!day.passes())"> {{ words().dayAndNight }}</label>
+    @if (hdr.isOffered()) {
+      <label class="toggle"><input type="checkbox" aria-describedby="hdr-warning" [checked]="hdr.isOn()" (change)="hdr.turn(!hdr.isOn())"> {{ words().hdrLights }}</label>
+      <p id="hdr-warning" class="warning" [hidden]="!hdr.isOn()">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1ZM8 6.5v3.5M8 11.4v1.2" /></svg>
+        {{ words().hdrWarning }}
+      </p>
+    }
     <label class="toggle">
       <input type="checkbox" [disabled]="state.lessMotion" [checked]="state.waterMoves() && !state.lessMotion" (change)="state.waterMoves.set(!state.waterMoves())">
       {{ words().movingWater }}{{ state.lessMotion ? words().lessMotion : '' }}

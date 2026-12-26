@@ -35,7 +35,7 @@ export function waverAt(px: number, py: number, side: number): number {
 export interface FilterGuides {
   /** What shines, with the glow around it, in its own colours. */
   readonly lights: Pixels | null;
-  /** By its alpha, how strongly the ground shines as it is. */
+  /** By its alpha, how strongly the ground shines as it is; its colour is that of the ground under all patterns. */
   readonly shining: Pixels | null;
   /** The dark of the cells never seen, fading out into those beside them. */
   readonly unseen: Pixels | null;

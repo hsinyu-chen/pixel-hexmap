@@ -107,6 +107,21 @@ describe('the examples', () => {
     clearInterval(clock);
   });
 
+  it('hdr: offers the lights on a screen with HDR alone, over the filters', async () => {
+    const hdrScreen = Object.assign(new EventTarget(), { matches: true });
+    vi.spyOn(window, 'matchMedia').mockReturnValue(hdrScreen as unknown as MediaQueryList);
+    const { box, glow, light, option } = await import('../examples/hdr.ts');
+    const { clock, frame, over } = await import('../examples/filters.ts');
+    clearInterval(clock);
+    expect([...frame.children].slice(-2)).toEqual([over, glow]);
+    expect([option.hidden, box.checked]).toEqual([false, true]);
+    // There is no WebGPU here.
+    expect(await light()).toBe(false);
+    hdrScreen.matches = false;
+    hdrScreen.dispatchEvent(new Event('change'));
+    expect(option.hidden).toBe(true);
+  });
+
   it('places: stands a picture on the cell of each place, inside the map', async () => {
     const { frame, map, places } = await import('../examples/places.ts');
     const [land, ...pictures] = [...frame.querySelectorAll('canvas')];

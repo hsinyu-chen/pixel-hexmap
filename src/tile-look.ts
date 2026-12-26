@@ -30,6 +30,8 @@ export interface TileLook {
   readonly bank: { readonly wall: Rgb; readonly foot: Rgb; readonly foam: Rgb; readonly thinFoam: Rgb };
   /** The ground's colour at pixel `x`, `y` of the map at {@link TILE_SIDE} pixels a cell, in a frame of moving water. */
   readonly ground: (x: number, y: number, frame: number) => Rgb;
+  /** That colour under all its patterns. */
+  readonly base: Rgb;
   /** How strongly it shines as it is at such a pixel, from 0 to 1; null for a ground that does nowhere. */
   readonly shining: ((x: number, y: number) => number) | null;
   /** The props spread evenly, and how far apart they stand, in cells. */
@@ -238,6 +240,7 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
     rim: mixed(base, [255, 255, 215], 0.3),
     bank: { ...(isStraight ? STONE : EARTH), ...foamOver(base, ground.layers, ink) },
     ground: city && !city.isEach ? (x, y) => city.rule.pave(soil(x, y, 0), x, y, city.plan.isLane(x, y), city) : soil,
+    base,
     shining: ground.shines ? () => 1 : shiningLanes(city),
     props: city ? [] : placed,
     spacing: 1 / Math.sqrt(total * Math.min(1, MOST_COVERED / covered) * crowding),
