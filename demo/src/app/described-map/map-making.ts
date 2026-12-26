@@ -34,7 +34,7 @@ export class MapMaking extends Making<PlannedMap> {
   protected async make(sentence: string): Promise<Answered<PlannedMap> | null> {
     const cells = this.state.cells();
     const answered = await this.asking.ask(this.what, async () => (await import('./map-question')).mapQuestion(sentence));
-    if (answered && 'answer' in answered && this.state.cells() === cells) this.state.show(answered.answer.map);
+    if (answered && 'answer' in answered && this.state.cells() === cells && !this.state.isMaking()) this.state.show(answered.answer.map);
     return answered;
   }
 }

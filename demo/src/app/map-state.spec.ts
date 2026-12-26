@@ -51,7 +51,15 @@ describe('MapState', () => {
     expect([one.isMaking(), one.size(), one.cells(), one.random().seed]).toEqual([false, { cols: 2, rows: 1 }, [placeOf('sea'), placeOf('grass')], 'large']);
     one.makeRandom({ seed: 'other' });
     one.undo();
-    expect([one.isMaking(), workers[2].isEnded, one.cells()]).toEqual([false, true, before]);
+    expect([one.isMaking(), workers[2].isEnded, one.random().seed]).toEqual([false, true, 'large']);
+    one.undo();
+    expect(one.cells()).toEqual(before);
+    one.makeRandom({ size: '1000 × 1000' });
+    one.copy();
+    one.remove();
+    expect([one.isMaking(), workers[3].isEnded]).toEqual([true, false]);
+    one.show(START_MAPS.island());
+    expect([one.isMaking(), workers[3].isEnded]).toEqual([false, true]);
     vi.unstubAllGlobals();
   });
 

@@ -102,6 +102,13 @@ export function makeAside(settings: RandomSettings, onMade: () => void): (() => 
   return () => worker.terminate();
 }
 
+/** Waits until {@link madeOf} has the map of `settings` at once, or as good as. */
+export function whenMade(settings: RandomSettings): Promise<void> {
+  return new Promise(resolve => {
+    if (!makeAside(settings, resolve)) resolve();
+  });
+}
+
 /** The code that makes the map of {@link randomMapOf}. */
 export function codeOf({ size, land, climate, temperature, moisture, mountains, towns, seed }: RandomSettings): string {
   const { cols, rows } = MAP_SIZES[size];

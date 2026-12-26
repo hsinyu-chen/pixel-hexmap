@@ -1,7 +1,7 @@
 import { MAP_SCALES, type GridSize, type MapScale } from 'pixel-hexmap';
 import { BUILTIN_BLOCKS, placedOn, readBlocks, type Placed } from './blocks';
 import { isPageStyleId, type PageStyleId } from './map-state';
-import { madeOf, readRandom, type RandomSettings } from './random-map';
+import { madeOf, readRandom, whenMade, type RandomSettings } from './random-map';
 
 /** A map with all that decides how it looks, as a link carries it. */
 export interface SharedMap extends GridSize, Placed {
@@ -34,7 +34,10 @@ export async function packed(map: SharedMap): Promise<string | null> {
 export async function unpacked(text: string): Promise<SharedMap | null> {
   try {
     const bytes = Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0));
-    return readShared(JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw')))));
+    const raw: unknown = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw'))));
+    const random = randomOf(raw);
+    if (random) await whenMade(random);
+    return readShared(raw, random);
   } catch {
     return null;
   }
@@ -69,13 +72,18 @@ function cellsOf(random: RandomSettings): readonly number[] {
   return placedOn(BUILTIN_BLOCKS, madeOf(random))!.cells;
 }
 
+/** The settings of the random map that `raw` was painted over; null where it is none. */
+function randomOf(raw: unknown): RandomSettings | null {
+  return typeof raw === 'object' && raw !== null && 'random' in raw ? readRandom(raw.random) : null;
+}
+
 /** The map `raw` is, which anybody can have written; null where it does not hold together. */
-export function readShared(raw: unknown): SharedMap | null {
+export function readShared(raw: unknown, random = randomOf(raw)): SharedMap | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { v, blocks: list, style, scale, gridLines, fog, walked, ...rest } = raw as Readonly<Record<string, unknown>>;
   const blocks = readBlocks(list);
   if (!blocks || !isPageStyleId(style)) return null;
-  const grid = v === VERSION ? readCells(rest, blocks.length) : v === RANDOM_VERSION ? readPainted(rest, blocks.length) : null;
+  const grid = v === VERSION ? readCells(rest, blocks.length) : v === RANDOM_VERSION ? readPainted(rest, random, blocks.length) : null;
   if (!grid) return null;
   const steps = Array.isArray(walked) ? walked.filter(isBelow(grid.cells.length)).slice(-200) : [];
   return {
@@ -94,8 +102,7 @@ function readCells({ cols, rows, cells }: Readonly<Record<string, unknown>>, blo
   return Array.isArray(cells) && cells.length === cols * rows && cells.every(isBelow(blockCount)) ? { cols, rows, cells } : null;
 }
 
-function readPainted({ random: written, painted }: Readonly<Record<string, unknown>>, blockCount: number): Grid | null {
-  const random = readRandom(written);
+function readPainted({ painted }: Readonly<Record<string, unknown>>, random: RandomSettings | null, blockCount: number): Grid | null {
   if (!random || !Array.isArray(painted) || painted.length % 2 !== 0) return null;
   const { cols, rows } = madeOf(random);
   const cells = [...cellsOf(random)];

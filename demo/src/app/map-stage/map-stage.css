@@ -87,6 +87,8 @@
   background: #0c131acc;
   color: #f4ecdb;
   font-size: 1.125rem;
+  /* A map that is there in no time is not worth a flash of this. */
+  animation: appear 0.2s 0.15s both;
 }
 
 .making p {
@@ -107,6 +109,10 @@
   stroke-width: 0.08;
   stroke-dasharray: 2 1;
   animation: around 1.2s linear infinite;
+}
+
+@keyframes appear {
+  from { opacity: 0; }
 }
 
 @keyframes around {

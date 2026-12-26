@@ -127,7 +127,9 @@ export class App {
   protected async openLink(): Promise<void> {
     const hash = this.document.location.hash.slice(1);
     if (!hash.startsWith(LINK_KEY)) return;
+    this.state.isOpening.set(true);
     const shared = await unpacked(hash.slice(LINK_KEY.length));
+    this.state.isOpening.set(false);
     if (!shared) return this.tell(this.words().linkBroken);
     for (const making of this.makings) making.drop();
     this.state.open(shared);

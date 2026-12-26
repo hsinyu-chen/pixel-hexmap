@@ -89,6 +89,19 @@ describe('a map from far away', () => {
     }
   });
 
+  it('has mountains that are larger too, but far less so than trees', () => {
+    const map = letterMap(Array.from({ length: 6 }, () => 'mmmfff'), LOOKS);
+    const sizesOf = ({ looks }: ReturnType<typeof hexScene>) => [looks.find(({ growing }) => growing.length > 0)!.growing[0].tallest, looks.find(({ props }) => props.length > 0)!.props[0].width] as const;
+    const [peak, tree] = sizesOf(scenesOf(map)(24));
+    let before = 1;
+    for (const [side, view] of FAR) {
+      const [farPeak, farTree] = sizesOf(scenesOf(map)(side, view));
+      expect(farPeak / peak).toBeGreaterThan(before);
+      expect(farPeak / peak).toBeLessThan(farTree / tree);
+      before = farPeak / peak;
+    }
+  });
+
   it.each<[string, (land: Land, cell: number) => readonly unknown[]]>([
     ['e', (land, cell) => land.propsOf(cell)],
     ['i', (land, cell) => land.city!.housesOf(cell)],

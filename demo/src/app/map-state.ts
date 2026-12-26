@@ -33,6 +33,9 @@ type Before = Partial<SharedMap> & { readonly random?: RandomSettings; readonly 
 /** How far somebody sees, and how far they remember well and at all, in cells. */
 const SIGHT = { now: 3, faded: 3.5, old: 4.5 };
 const MOST_UNDO = 100;
+/** The most cells that are kept for that, but for the last few steps. */
+const MOST_UNDO_CELLS = 20_000_000;
+const LEAST_UNDO = 5;
 const FIRST_CHOSEN = TERRAIN_KINDS.indexOf('forest');
 
 /** What is on the page, and what can be done to it. */
@@ -74,7 +77,7 @@ export class MapState {
   readonly opened = this.opening.asReadonly();
 
   private readonly before = signal<readonly Before[]>([]);
-  readonly canUndo = computed(() => this.before().length > 0);
+  readonly canUndo = computed(() => this.making() !== null || this.before().length > 0);
   /** Somebody is at the name of the chosen block: what they type is in its field alone until they are done. */
   readonly isNaming = signal(false);
   /** All that somebody can be at here: another object once they did anything since. */
@@ -86,7 +89,9 @@ export class MapState {
   private readonly made = computed(() => madeOf(this.random()));
   /** The random map that is being made, which shows once it is there. */
   private readonly making = signal<{ readonly random: RandomSettings; readonly stop: () => void } | null>(null);
-  readonly isMaking = computed(() => this.making() !== null);
+  /** A map that a link brings is on its way. */
+  readonly isOpening = signal(false);
+  readonly isMaking = computed(() => this.making() !== null || this.isOpening());
   /** {@link random}, or what the one that is being made will have been made with. */
   readonly asked = computed(() => this.making()?.random ?? this.random());
   /** The map there is is the one of {@link random}, with nothing painted over. */
@@ -278,7 +283,9 @@ export class MapState {
     return true;
   }
 
+  /** Takes the last step back, or gives up the map that is being made. */
   undo(): void {
+    if (this.making()) return this.stopMaking();
     const before = this.before();
     if (before.length === 0) return;
     this.put(before[before.length - 1]);
@@ -316,11 +323,11 @@ export class MapState {
   }
 
   private note(before: Before): void {
-    this.before.update(all => [...all.slice(1 - MOST_UNDO), before]);
+    const most = Math.min(MOST_UNDO, Math.max(LEAST_UNDO, Math.floor(MOST_UNDO_CELLS / this.cells().length)));
+    this.before.update(all => [...all.slice(1 - most), before]);
   }
 
   private put({ cols, rows, cells, blocks, draft, scale, walked, random, style, gridLines, fog }: Before): void {
-    this.stopMaking();
     if (cols !== undefined && rows !== undefined) this.size.set({ cols, rows });
     if (cells !== undefined) this.cells.set(cells);
     if (blocks !== undefined) this.blocks.set(blocks);
@@ -328,6 +335,7 @@ export class MapState {
     if (scale !== undefined) this.scale.set(scale);
     // Only a whole map comes with a walk.
     if (walked !== undefined) {
+      this.stopMaking();
       this.walked.set(walked);
       this.opening.set({});
     }

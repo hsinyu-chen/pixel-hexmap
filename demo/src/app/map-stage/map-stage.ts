@@ -88,6 +88,7 @@ export class MapStage {
     afterRenderEffect({
       read: () => {
         this.span();
+        untracked(() => this.endGliding());
         this.place.set({ spot: { x: 0.5, y: 0.5 } });
       },
     });
@@ -237,6 +238,13 @@ export class MapStage {
       this.gliding = { side, frame: window.requestAnimationFrame(step) };
     };
     this.gliding = { side, frame: window.requestAnimationFrame(step) };
+  }
+
+  /** Goes at once where the map glides to. */
+  private endGliding(): void {
+    const goal = this.gliding;
+    this.stopGliding();
+    if (goal) this.side.set(goal.side);
   }
 
   private stopGliding(): void {
