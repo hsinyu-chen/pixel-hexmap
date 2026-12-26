@@ -99,6 +99,16 @@ export interface TileWall {
   readonly rises: number;
   /** How many battlements a cell has along each edge; 0 for even edges. */
   readonly teeth: number;
+  /** Makes it a fence, one line on the ground that the land beside it goes on under, with no top, whatever its width. */
+  readonly fence?: TileFence;
+}
+
+/** What a fence is made of. */
+export interface TileFence {
+  /** Every how many pixels a post stands, in the colour of the `face`. */
+  readonly posts: number;
+  /** How many rails or wires run from post to post, in the colour of the `edge`. */
+  readonly rails: number;
 }
 
 /** How a terrain runs through its cells as a strip. */
@@ -112,7 +122,7 @@ export interface TileStrip {
 
 /** What stands in the middle of each cell of a gate, by how the wall there runs. One left out is as `across`. */
 export interface TileGate {
-  /** Where the wall runs across the map. */
+  /** Where the wall runs across the map. Under one narrower than a cell the way through and the land show, and a wall that runs another way goes on up to it. */
   readonly across: TilePicture;
   /** Where it runs down the map. */
   readonly down?: TilePicture;
@@ -150,7 +160,7 @@ export interface TileAbove {
   readonly colors: readonly string[];
 }
 
-/** A recipe as it is written, where a prop can name its picture, and a word what floats over it. */
+/** A recipe as it is written, where a prop can name its picture, and a word what floats over it or what its wall is made of. */
 export interface WrittenRecipe extends Omit<TileParams, 'above'> {
   readonly ground: {
     readonly base: string;
@@ -174,7 +184,7 @@ export interface WrittenRecipe extends Omit<TileParams, 'above'> {
 }
 
 /** How a terrain looks. Colours are `#rrggbb`, every number is in its range and no list is over its limit. */
-export interface TileRecipe extends WrittenRecipe {
+export interface TileRecipe extends Omit<WrittenRecipe, 'material'> {
   /** What stands on it. Nothing does on a wall and in a gate. */
   readonly props: readonly TileProp[];
   /** What floats over it. */
@@ -291,13 +301,18 @@ const PROP: Field<TileProp | PieceProp> = {
   },
 };
 
-const WALL = mapping<TileWall>('`wall`', { face: optional(color()), edge: optional(color()), tower: optional(TOWER), rises: whole(3, 12, 8), teeth: whole(0, MAX_LEVEL, 0) });
+const FENCE = mapping<TileFence>('`fence`', { posts: whole(2, MAX_LEVEL, 6), rails: whole(0, 4, 2) });
+const WALL = mapping<TileWall>('`wall`', { face: optional(color()), edge: optional(color()), tower: optional(TOWER), rises: whole(3, 12, 8), teeth: whole(0, MAX_LEVEL, 0), fence: optional(FENCE) });
 
 const FLAT_STRIP = mapping<TileStrip>('`strip`', { line: optional(color()), wall: optional(named('wall', WALL)), width: whole(MIN_STRIP, MAX_LEVEL, 6) });
 const WALLED_STRIP = mapping<TileStrip & { readonly wall: TileWall }>('`strip`', { ...FLAT_STRIP.fields, wall: named('wall', WALL), width: whole(1, MAX_LEVEL, 6) });
 const STRIP: Field<TileStrip> = {
   schema: { anyOf: [FLAT_STRIP.schema, WALLED_STRIP.schema] },
-  read: (raw, path, report) => (isRecord(raw) && isRecord(own(raw, 'wall')) ? WALLED_STRIP : FLAT_STRIP).read(raw, path, report),
+  read: (raw, path, report) => {
+    const strip = (isRecord(raw) && isRecord(own(raw, 'wall')) ? WALLED_STRIP : FLAT_STRIP).read(raw, path, report);
+    if (strip?.wall?.fence && (strip.line !== undefined || strip.wall.teeth > 0)) report(path, 'A `fence` has neither a `line` nor `teeth`, so they do nothing.');
+    return strip;
+  },
 };
 
 const ACROSS: Field<TilePicture> = {

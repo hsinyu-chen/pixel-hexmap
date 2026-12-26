@@ -12,6 +12,7 @@ import { colorOf, rgbOf } from './tile-pixels.js';
 import { TILE_SIDE, namedParams, type TileParam, type TileParamValues, type TileRecipe } from './tile-recipe.js';
 import { assertTileStyle, isLandKind, type TileStyle } from './tile-sets.js';
 import { isRecord, remembered } from './tile-values.js';
+import { builtOf } from './wall-materials.js';
 
 /** The grounds of the terrains without a look of their own, in order, starting over after the last: dark enough for the white marks on them, neighbours told apart. */
 export const TERRAIN_PALETTE = [
@@ -54,6 +55,8 @@ export interface TileScene {
   readonly land: Int16Array;
   /** By a cell's row-major index: the index in {@link land} of what shows there, another than its own where that stands on the land around it; or {@link UNSEEN}. */
   readonly ground: Int16Array;
+  /** By a cell's row-major index: {@link ground}, but for a terrain that does not cover its own the land around it: what shows there where no land beside it reaches. */
+  readonly under: Int16Array;
   /** By a cell's row-major index: one of `SHADES`. */
   readonly shade: Uint8Array;
   /** The cells seen that have a marker, which the props keep off as far as there is room beside it. */
@@ -80,7 +83,7 @@ export function recipeOf(look: TerrainLook, style: TileStyle = {}, index = 0): T
   const now = paramsOf(recipe);
   // Markings go by the edges until somebody names them, so naming those it has says something too.
   const changes = Object.entries(namedParams(tile ?? {})).filter(([key, value]) => key === 'markings' || value !== now[key as TileParam]);
-  return changes.length > 0 ? { ...recipe, ...Object.fromEntries(changes.map(([key, value]) => [key, key === 'above' ? aboveIn(value as TileParamValues['above'], drawnIn.set) : value])) } : recipe;
+  return changes.length > 0 ? builtOf({ ...recipe, ...Object.fromEntries(changes.map(([key, value]) => [key, key === 'above' ? aboveIn(value as TileParamValues['above'], drawnIn.set) : value])) }) : recipe;
 }
 
 function tileOf(look: TerrainLook): TerrainTile | undefined {
@@ -120,16 +123,21 @@ export function hexScene(map: HexMap): TileScene {
   const groundKeys = recipes.map((recipe, i) => (recipe.gate || hasPaletteColor(tiles[i]) ? `${i} ${groundKey(recipe)}` : groundKey(recipe)));
   const terrain = Int16Array.from(map.cells);
   const land = terrain.map(of => (of === UNSEEN ? UNSEEN : groundKeys.indexOf(groundKeys[of])));
+  const footed = recipes.map((recipe, i) => ({ footing: footingOf(tiles[i], recipe), height: recipe.height }));
+  const ground = shownGround(terrain, map, footed, land);
+  const looks = recipes.map(recipe => lookAt(recipe, side));
+  const isOver = looks.map(({ band }) => band?.covers === false);
   return {
     cols,
     rows,
     side,
-    looks: recipes.map(recipe => lookAt(recipe, side)),
+    looks,
     keys: recipes.map((recipe, i) => `${i} ${JSON.stringify(recipe)}`),
     groundKeys,
     terrain,
     land,
-    ground: shownGround(terrain, map, recipes.map((recipe, i) => ({ footing: footingOf(tiles[i], recipe), height: recipe.height })), land),
+    ground,
+    under: isOver.includes(true) ? shownGround(terrain, map, footed.map((own, i) => (isOver[i] ? { ...own, footing: 'around' } : own)), land) : ground,
     shade: Uint8Array.from(terrain, (of, cell) => (shades && of !== UNSEEN ? shades[cell] : SHADES.now)),
     marked: new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN)),
     gridLines,
@@ -140,9 +148,9 @@ export function hexScene(map: HexMap): TileScene {
  * What tells the picture of `scene` from others, to keep pictures by. Scenes with the same key have the same picture, the moving water of it too, and scenes of equal
  * maps the same key; a difference that happens not to show, such as the name of a prop, can still make another key. It holds within one version of the package.
  */
-export function pictureKey({ cols, rows, side, keys, terrain, land, ground, shade, marked, gridLines }: TileScene): string {
+export function pictureKey({ cols, rows, side, keys, terrain, land, ground, under, shade, marked, gridLines }: TileScene): string {
   const shown = new Set([...terrain, ...land, ...ground]);
-  const cells = [terrain, land, ground, shade].map(list => list.join());
+  const cells = [terrain, land, ground, ...(under === ground ? [] : [under]), shade].map(list => list.join());
   return JSON.stringify([cols, rows, side, gridLines, keys.filter((_, i) => shown.has(i)), ...cells, [...marked].sort((a, b) => a - b).join()]);
 }
 

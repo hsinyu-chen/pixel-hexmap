@@ -4,7 +4,7 @@ import { planOf, type LanePlan, type LaneRule } from './tile-lanes.js';
 import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, spillOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
-import { MAX_LEVEL, TILE_SIDE, type BoxShape, type RiseShape, type TileBuildings, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
+import { MAX_LEVEL, TILE_SIDE, type BoxShape, type RiseShape, type TileBuildings, type TileFence, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
 import type { SpillLook } from './tile-spill.js';
 import { drawScaled, drawSized, type PropSprite, type Sprite } from './tile-sprite.js';
@@ -82,6 +82,8 @@ export interface BandLook {
   readonly half: number;
   /** It keeps its width where it parts, and is a bridge over water; else it fills all between the sides it leaves a cell by. */
   readonly isStrip: boolean;
+  /** Its ground shows; else what is around it goes on under it. */
+  readonly covers: boolean;
   /** Its edges wander; else they are straight, or curves where it turns. */
   readonly wanders: boolean;
   /** The colour of the lines along it, a broken one in its middle where it has no {@link lanes}; null for none, and for a wall. */
@@ -105,6 +107,7 @@ export interface WallLook {
   readonly line: Rgb | null;
   /** How many battlements a cell has along each edge of its top; 0 for even edges. */
   readonly teeth: number;
+  readonly fence: TileFence | null;
   readonly tower: PropSprite | null;
 }
 
@@ -164,7 +167,7 @@ const FULL_WIDTH = 8.4;
 /** The least width of a straight strip with four lanes, in tenths of a cell, how far off its middle the lines beside that are, in cells, and the fewest pixels a cell has for them to be told apart. */
 const LANES = { width: 7, off: 4.5 / TILE_SIDE, side: TILE_SIDE / 2 } as const;
 /** The ground under a gate, which it hides. */
-const GATE_BAND: BandLook = { half: 0.2, isStrip: true, wanders: false, line: null, lanes: null, wall: null };
+const GATE_BAND: BandLook = { half: 0.2, isStrip: true, covers: true, wanders: false, line: null, lanes: null, wall: null };
 const LIT: Rgb = [255, 255, 240];
 const FROTH: Rgb = [240, 250, 250];
 /** How much lighter than its liquid foam must be to show on it. */
@@ -172,6 +175,9 @@ const FOAM_CONTRAST = 35;
 /** The banks of a liquid: earth, and stone where people lined it. */
 const EARTH = { wall: rgbOf('#7a4a34'), foot: rgbOf('#56301f') };
 const STONE = { wall: rgbOf('#7f7a73'), foot: rgbOf('#4f4b48') };
+
+/** Half of how wide a fence is on the ground, in pixels: a line of one. */
+const THIN = 0.5;
 
 export function lookOf(recipe: TileRecipe, side: number): TileLook {
   const { height, liquid, ground, props, gate, buildings, above } = recipe;
@@ -206,9 +212,10 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
     height,
     rank: spill ? height + MAX_LEVEL + 1 : height,
     liquid,
-    band: gate ? GATE_BAND : strip || isStraight ? {
-      half: (strip?.width ?? FULL_WIDTH) / 20,
+    band: gate ? { ...GATE_BAND, covers: gate.across.width >= TILE_SIDE } : strip || isStraight ? {
+      half: strip?.wall?.fence ? THIN / side : (strip?.width ?? FULL_WIDTH) / 20,
       isStrip: strip !== undefined,
+      covers: !strip?.wall?.fence,
       wanders: !isStraight,
       line: strip?.line === undefined || strip.wall ? null : ink(strip.line),
       lanes: strip && isStraight && strip.width >= LANES.width && side >= LANES.side ? { off: LANES.off, half: 0.5 / side } : null,
@@ -302,6 +309,7 @@ function wallOf({ wall, line }: TileStrip, top: Rgb, ink: Ink, picture: (drawn: 
     edge: wall.edge === undefined ? mixed(top, LIT, 0.45) : ink(wall.edge),
     line: line === undefined ? null : ink(line),
     teeth: wall.teeth,
+    fence: wall.fence ?? null,
     tower: wall.tower ? picture(wall.tower, 1) : null,
   };
 }

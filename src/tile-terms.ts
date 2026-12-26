@@ -38,6 +38,8 @@ export const TILE_PARAMS = {
   edge: ['normal', 'straight'],
   /** How wide a strip is that is no wall. */
   width: ['narrow', 'normal', 'wide', 'highway'],
+  /** What a wall or the gate in one is made of, in place of its own ground and strip or pictures: `normal` leaves it as it is. */
+  material: ['normal', 'wood', 'hedge', 'iron', 'wire'],
   /** Whether the lines along a road show; without it they do where its edges are straight. */
   markings: ['none', 'drawn'],
   /** How far it spills over the land beside it: along a straight border it covers about a sixth, three tenths or two fifths of each cell there, and less where it splashes. */

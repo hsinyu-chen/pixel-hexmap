@@ -153,7 +153,7 @@ export const EN = {
   removed: (block: string, instead: string) => `“${block}” is removed. Its cells are “${instead}” now.`,
   everyOne: (block: string) => `Every “${block}” on the map`,
   reset: 'Reset',
-  settings: { set: 'Style', density: 'Density', size: 'Size', layout: 'Layout', land: 'Ground', tone: 'Colours', edge: 'Edges', width: 'Width', markings: 'Markings', spill: 'Spill', splash: 'Splash', fringe: 'Spilled edge', above: 'Above' } satisfies NamesOf<TileParam | 'set'>,
+  settings: { set: 'Style', density: 'Density', size: 'Size', layout: 'Layout', land: 'Ground', tone: 'Colours', edge: 'Edges', width: 'Width', material: 'Material', markings: 'Markings', spill: 'Spill', splash: 'Splash', fringe: 'Spilled edge', above: 'Above' } satisfies NamesOf<TileParam | 'set'>,
   values: {
     density: { sparse: 'Sparse', normal: 'Normal', dense: 'Dense' },
     size: { small: 'Small', normal: 'Normal', large: 'Large' },
@@ -162,6 +162,7 @@ export const EN = {
     tone: { normal: 'Normal', dark: 'Dark', pale: 'Pale', warm: 'Warm', cold: 'Cold' },
     edge: { normal: 'Natural', straight: 'Straight' },
     width: { narrow: 'Narrow', normal: 'Normal', wide: 'Wide', highway: 'Highway' },
+    material: { normal: 'As the style', wood: 'Wooden fence', hedge: 'Hedge', iron: 'Iron railings', wire: 'Barbed wire' },
     markings: { none: 'None', drawn: 'Drawn' },
     spill: { none: 'None', slight: 'Slight', wide: 'Wide', far: 'Far' },
     splash: { none: 'None', some: 'Some', much: 'Much' },

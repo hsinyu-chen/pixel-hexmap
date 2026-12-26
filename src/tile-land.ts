@@ -2,7 +2,7 @@ import { SIDES, centreOfCell, drawnCellAt, drawnCentre, hexDistance, pastSide, s
 import { SHADES, UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
 import { cellsIn, farthest, type Reach } from './tile-box.js';
-import { Bands, RUNS_OUT, spotAmong, type Band } from './tile-bands.js';
+import { Bands, RUNS_OUT, outsideOf, spotAmong, type Band } from './tile-bands.js';
 import { City } from './tile-city.js';
 import type { GateLook, LookProp } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
@@ -46,6 +46,8 @@ const OFF_GRID_PULL = 3;
 const FAINT = { share: 0.0005, below: 0.05 } as const;
 /** Within how far off its middle, in cells, a cell keeps its own terrain from what those around it spill, and by how much more with each cell nearer to it. */
 const KEPT = { within: 0.42, by: 3 } as const;
+/** How near a fence no house of a city stands, in cells. */
+const FENCE_ROOM = 0.1;
 
 /** The shade of a cell never seen, past all of {@link SHADES}. */
 export const DARK = SHADES.old + 1;
@@ -108,6 +110,8 @@ export interface Surroundings {
   readonly evenDepth: number | null;
   /** The bands of those of `kinds` that lie in one, in the same order, and whether the edges of any of them wander. */
   readonly bands: readonly Band[];
+  /** Those of them that cover the ground they lie on. */
+  readonly solid: readonly Band[];
   readonly wanders: boolean;
   /** The others of `kinds`, which fill their cells, in the same order, and the index in `kinds` of the last of them. */
   readonly filling: readonly number[];
@@ -263,10 +267,10 @@ export class Land {
 
   /** How the terrains meet at a pixel of `cell`, which is not {@link Surroundings.isPlain}. The result is good until the next call. */
   borderAt(cell: number, px: number, py: number): Border {
-    const { bands, wanders, filling } = this.around(cell);
+    const { solid, wanders, filling } = this.around(cell);
     const { x: warpX, y: warpY } = wanders || filling.length > 1 ? this.warpAt(px, py) : NO_WARP;
-    if (bands.length > 0) this.meetBands(cell, px, py, warpX, warpY);
-    else this.landAt(cell, px, py, warpX, warpY);
+    if (solid.length > 0) this.meetBands(cell, px, py, warpX, warpY);
+    else if (this.landAt(cell, px, py, warpX, warpY) === 0) this.findOnly(this.scene.under[cell]);
     return this.found;
   }
 
@@ -282,7 +286,7 @@ export class Land {
   /** Finds the border at a pixel, `warpX` and `warpY` cells of which it wanders off, with a terrain that lies in a band near. */
   private meetBands(cell: number, px: number, py: number, warpX: number, warpY: number): void {
     const { scene: { side, looks }, found } = this;
-    const { bands, wanders } = this.around(cell);
+    const { solid: bands, wanders } = this.around(cell);
     const x = (px + 0.5) / side;
     const y = (py + 0.5) / side;
     const sway = wanders ? Math.min(1, this.offCentre(cell, px, py) / STEADY) : 0;
@@ -591,6 +595,14 @@ export class Land {
     return cell < 0 || this.scene.terrain[cell] === UNSEEN ? UNSEEN : this.shownIn(cell, px, py);
   }
 
+  /** Whether a fence runs over a pixel or right beside it. */
+  isByFence(px: number, py: number): boolean {
+    const cell = this.cellAt(px, py);
+    if (cell < 0 || this.scene.terrain[cell] === UNSEEN) return false;
+    const { bands, solid } = this.around(cell);
+    return bands.length > solid.length && bands.some(band => band.look.wall?.fence && outsideOf(band, (px + 0.5) / this.scene.side, (py + 0.5) / this.scene.side) < FENCE_ROOM);
+  }
+
   /** The terrain whose ground a pixel of `cell`, one ever seen, shows. */
   shownIn(cell: number, px: number, py: number): number {
     return this.around(cell).isPlain ? this.scene.ground[cell] : this.borderAt(cell, px, py).terrain;
@@ -712,12 +724,13 @@ export class Land {
       darkest: Math.max(...shades),
       evenDepth: beside.every((at, i) => terrains[i] !== terrain[cell] || this.depthOf(at) === this.depthOf(cell)) ? this.depthOf(cell) : null,
       bands,
+      solid: bands.filter(({ look }) => look.covers),
       wanders: bands.some(({ look }) => look.wanders),
       filling,
       lowest: kinds.indexOf(filling[filling.length - 1]),
       spilling: filling.filter(kind => looks[kind].spill).map(kind => kinds.indexOf(kind)),
       faint: faint && faint.map(({ x, y, terrain: other }) => ({ x, y, kind: other === null ? -1 : kinds.indexOf(other) })),
-      isPlain: kinds.length === 1 && !faint?.length,
+      isPlain: kinds.length === 1 && !faint?.length && looks[terrain[cell]]?.band?.covers !== false,
       flows: shade[cell] === SHADES.now && kinds.some((kind, at) => looks[kind].flows || (looks[kind].liquid && isBanked(at))),
     };
   }

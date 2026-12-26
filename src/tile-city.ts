@@ -386,8 +386,9 @@ export class City {
     const scale = side / TILE_SIDE;
     return Int16Array.from({ length: TILE_SIDE * TILE_SIDE }, (_, i) => {
       const [x, y] = [col * TILE_SIDE + i % TILE_SIDE, row * TILE_SIDE + Math.floor(i / TILE_SIDE)];
-      const of = x < width && y < height ? land.terrainAt(Math.floor((x + 0.5) * scale), Math.floor((y + 0.5) * scale)) : UNSEEN;
-      return of === UNSEEN || looks[of].band?.isStrip ? KEPT : looks[of].city ? of : OTHER;
+      const [px, py] = [Math.floor((x + 0.5) * scale), Math.floor((y + 0.5) * scale)];
+      const of = x < width && y < height ? land.terrainAt(px, py) : UNSEEN;
+      return of === UNSEEN || looks[of].band?.isStrip || land.isByFence(px, py) ? KEPT : looks[of].city ? of : OTHER;
     });
   }
 

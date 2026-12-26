@@ -4,8 +4,8 @@ import { farthest, type Reach } from './tile-box.js';
 import { TOWER_FOOT, alongEdge, outsideOf, type Band } from './tile-bands.js';
 import type { Land, Standing } from './tile-land.js';
 import type { TileLook, WallLook } from './tile-look.js';
-import { emptyPixels, type Pixels, type Rgb } from './tile-pixels.js';
-import { TILE_SIDE } from './tile-recipe.js';
+import { BLACK, emptyPixels, type Pixels, type Rgb } from './tile-pixels.js';
+import { TILE_SIDE, type TileFence } from './tile-recipe.js';
 import { pictureSize } from './tile-scene.js';
 import { remembered } from './tile-values.js';
 
@@ -112,6 +112,10 @@ export class Mason {
           if (own !== cell && (this.isInSight(own) || this.groundAt(x, y).cell !== cell)) continue;
           const footing = this.footingAt(x, y);
           if (footing === FOOTING.none) continue;
+          if (this.look.fence) {
+            this.fenceAt(canvas, x, y, this.look.fence);
+            continue;
+          }
           const isEdge = footing === FOOTING.outer && PAST_EDGE.some(([dx, dy]) => !this.stands(x + dx, y + dy));
           canvas.put(x, y - rises, isEdge ? this.edgeAt(x, y) : ground(Math.floor((x + 0.5) * scale), Math.floor((y - rises + 0.5) * scale), 0));
           if (!this.stands(x, y + 1)) this.front(canvas, x, y);
@@ -146,6 +150,43 @@ export class Mason {
     const [north, south] = isAtEdge ? [row + CELL_REACH.north, row + CELL_REACH.south] : [y - HALF_HEIGHT, y + HALF_HEIGHT];
     const goesOn = land.around(cell).beside.some(at => at < 0 || terrain[at] === UNSEEN);
     return { west: Math.floor(west * side), east: Math.ceil(east * side), north: Math.max(0, Math.floor(north * side)), south: Math.ceil(south * side) + (goesOn ? rises : 0) };
+  }
+
+  /** Draws what stands on a pixel of a fence: a post, or the rails between two and the shadow under them. */
+  private fenceAt(canvas: PieceCanvas, x: number, y: number, { posts, rails }: TileFence): void {
+    const { look, rises } = this;
+    if (!this.isOnLine(x, y)) return;
+    if (this.isPost(x, y, posts)) {
+      for (let up = 0; up < rises; up++) canvas.put(x, y - up, look.face);
+      return;
+    }
+    if (!this.stands(x, y + 1)) canvas.put(x, y, BLACK, 0.2);
+    for (let rail = 1; rail <= rails; rail++) {
+      const up = Math.round(rail * (rises - 1) / rails);
+      // Down the map the rails of one stretch run over the posts north of it, which are to be seen all the same.
+      const isBehind = Array.from({ length: up }, (_, i) => y - i - 1).some(north => this.isOnLine(x, north) && this.isPost(x, north, posts));
+      if (!isBehind) canvas.put(x, y - up, look.edge);
+    }
+  }
+
+  /** Whether a pixel is on the line of a fence, which runs around what several cells of it enclose. */
+  private isOnLine(x: number, y: number): boolean {
+    return this.stands(x, y) && !(this.stands(x, y - 1) && this.stands(x, y + 1) && this.stands(x - 1, y) && this.stands(x + 1, y));
+  }
+
+  /** Whether a fence is no more than one post, in the middle of its cell: as wide as two pixels, since four of them meet there. */
+  private isLonePost({ courses }: Band): boolean {
+    return this.look.fence !== null && courses.every(({ reach: [aside, down] }) => aside + down === 0);
+  }
+
+  /** Whether a post stands on a pixel of the line of a fence: at its ends, and evenly along a run across the map, or along one down it or aslant. */
+  private isPost(x: number, y: number, apart: number): boolean {
+    const beside = [-1, 0, 1].map(down => [-1, 0, 1].filter(aside => (aside !== 0 || down !== 0) && this.stands(x + aside, y + down)).length);
+    if (beside[0] + beside[1] + beside[2] < 2) return true;
+    const band = this.bandAt(this.groundAt(x, y).cell);
+    if (band && this.isLonePost(band)) return true;
+    const isSteep = beside[0] > 0 && beside[2] > 0;
+    return (isSteep ? y : x) % Math.max(2, Math.round(apart / this.scale)) === 0;
   }
 
   /** Draws the front under a pixel that the wall ends at to the south, with the outline around it. */
@@ -206,7 +247,10 @@ export class Mason {
     const { cell, row } = this.groundAt(x, y);
     const band = this.bandAt(cell);
     if (band && this.land.around(cell).isPlain) return FOOTING.inner;
-    const outside = band ? outsideOf(band, (x + 0.5) / side, (row + 0.5) / side) : Infinity;
+    // Of two pixels as far from the line of a thin one only one counts.
+    const off = this.look.fence ? 0.5 + 1e-6 : 0.5;
+    const room = band && this.isLonePost(band) ? 0.5 / side : 0;
+    const outside = band ? outsideOf(band, (x + off) / side, (row + off) / side) - room : Infinity;
     if (outside > 0) return FOOTING.none;
     if (this.isByGate(cell)) {
       for (let up = 0; up <= this.rises + 1; up++) {

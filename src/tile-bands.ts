@@ -313,6 +313,13 @@ export class Bands {
     return { lie, aside: uprights.length === 1 ? SIDES[uprights[0]][0] / 2 : 0, front };
   }
 
+  /** Whether what stands in the gate in a cell takes the place of the wall there. */
+  private isLongGate(at: At): boolean {
+    const { lie } = this.gateIn(this.cellOf(at));
+    const gate = this.scene.looks[this.terrainAt(at)].gate;
+    return gate !== null && gate[lie] !== gate.across;
+  }
+
   /** Where all that comes to a gate meets under it. */
   private middleOfGate(at: At): Point {
     const [x, y] = centreOf(at);
@@ -464,8 +471,8 @@ export class Bands {
   private newCourses(at: At, terrain: number, look: BandLook): Course[] {
     const own = this.isStripOffGrid(at, terrain) ? terrain : this.terrainAt(at);
     const here = { isBridge: (own === terrain || this.isGatehouse(at)) && look.isStrip && this.isBetweenWater(at), ...(own !== terrain && { under: own }) };
-    // The front of a gate shows only in a wall across the map; in any other the wall would show beside what stands there, before the way through.
-    if (look.wall && this.isGatehouse(at) && this.gateIn(this.cellOf(at)).lie !== 'across') {
+    // What stands in a gate for a wall that does not run across the map is as long as the cell; the wall would show beside it, before the way through.
+    if (look.wall && this.isGatehouse(at) && this.isLongGate(at)) {
       return this.sidesOf(at, terrain).map(side => courseThrough(side % WEST === 0 ? [sideOf(at, side), this.middleOfGate(at)] : [sideOf(at, side)], true, here));
     }
     const stretch = this.stretchOf(at, terrain, look);

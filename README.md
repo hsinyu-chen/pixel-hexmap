@@ -103,7 +103,7 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 <img src="docs/looks.png" width="876" alt="A sample of each of the 28 kinds of terrain, with its name.">
 
-`road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road over water is a bridge. A `gate` goes between two cells of a wall. A `town`, a `structure` and a `manor` (the house of a rich household) stand on the land around them; `land: 'own'` puts a manor in a garden of its own. A `city` fills all of its cells with houses and the lanes between them, and leaves room for what stands in it, for a road and for a wall; a map of a village draws a `town` for it. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
+`road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road over water is a bridge. A `gate` goes between two cells of a wall. A `town`, a `structure` and a `manor` (the house of a rich household) stand on the land around them; `land: 'own'` puts a manor in a garden of its own. A `city` fills all of its cells with houses and the lanes between them, and leaves room for what stands in it, for a road, a wall and a fence; a map of a village draws a `town` for it. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
 
 <img src="docs/cities.png" width="948" alt="A walled city with its gate, a road and a large building, in each of the 14 styles, with their names.">
 
@@ -151,6 +151,7 @@ const scene = hexScene({
 | `tone` | `normal` `dark` `pale` `warm` `cold` | all of the colours |
 | `edge` | `normal` `straight` | whether the border wanders or runs straight |
 | `width` | `narrow` `normal` `wide` `highway` | how wide a road or a track is |
+| `material` | `normal` `wood` `hedge` `iron` `wire` | what a wall is made of, or the gate in one: as the style builds it, a wooden fence, a hedge, iron railings or barbed wire. The land goes on under all of them but the hedge. A wall and its gate are set each on its own, and walls of two materials do not join |
 | `markings` | `none` `drawn` | whether the lines along a road show; if you leave it out they do where its edges are straight |
 | `spill` | `none` `slight` `wide` `far` | how far it spills over the land beside it: along a straight border it covers about a sixth, three tenths or two fifths of each cell there |
 | `splash` | `none` `some` `much` | how much of what it spills breaks off, so that it covers less |
@@ -227,8 +228,8 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `height` | 0–9; where two terrains meet, the higher one lies over the lower one, but one that spills lies over all that do not |
 | `liquid` | a bank and foam where land meets it; its `waves` move |
 | `props` | up to 3 things: `part` with a `color`, or `width`, `height` and `shapes`; `amount` 1–9; with `grows` those with `shapes` stand taller further inside, as mountains do, but not with `pixels`; of the shapes a `peak` rises into mountains, with a `top` of another colour if you like, and a `mound` into round, low hills that stay on their own land |
-| `strip` | it runs through its cells as a road does: `width` in tenths of a cell, from 2 to 9, or from 1 for a wall, `line`, the colour of its `markings` or of the line along the front of a wall, and `wall` to stand up as one |
-| `gate` | what stands in the middle of a gate: a picture `across`, and for other directions `down` and `slanted` |
+| `strip` | it runs through its cells as a road does: `width` in tenths of a cell, from 2 to 9, or from 1 for a wall, `line`, the colour of its `markings` or of the line along the front of a wall, and `wall` to stand up as one: how high it `rises`, 3–12, the colours of its `face` and its `edge`, `teeth` along the top, a `tower`, or a `fence` of `posts` every 2–9 pixels with 0–4 `rails`, which is one line on the ground |
+| `gate` | what stands in the middle of a gate: a picture `across`, and for other directions `down` and `slanted`; the way through shows under one narrower than 24 pixels |
 | `buildings` | they cover all of it but the lanes, as in a city: `form` (`gabled` `curved` `flat` `tower` `spire`), up to 12 colours each for the `walls`, the `roofs`, lit `windows` and `signs`, one for the `beams`, `storeys` 1–12, and `width` in pixels, 4–16; a prop takes the place of a house now and then |
 | `above` | what floats over it: one of the words above, or `kind` (`ribbons` `puffs` `streaks` `rain` `snow` `smoke` `birds` `drones` `lights`), `amount` 1–9 and 1 to 4 `colors` |
 

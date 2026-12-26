@@ -126,7 +126,7 @@ function places(): void {
 /** Each setting in all its values, on the kind that shows it best. */
 function settings(): void {
   const shown: Record<keyof typeof TILE_PARAMS, KindTile> = {
-    density: { kind: 'forest' }, size: { kind: 'town' }, layout: { kind: 'town' }, land: { kind: 'town' }, tone: { kind: 'forest' }, edge: { kind: 'sea' }, width: { kind: 'road' },
+    density: { kind: 'forest' }, size: { kind: 'town' }, layout: { kind: 'town' }, land: { kind: 'town' }, tone: { kind: 'forest' }, edge: { kind: 'sea' }, width: { kind: 'road' }, material: { kind: 'wall' },
     markings: { kind: 'road', set: 'modern' }, spill: { kind: 'snow' }, splash: { kind: 'snow' }, fringe: { kind: 'snow' }, above: { kind: 'mountain' },
   };
   const items = Object.entries(shown).flatMap(([param, look]) => TILE_PARAMS[param as keyof typeof TILE_PARAMS].map(value => ({ param, look, value })));

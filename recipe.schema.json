@@ -144,7 +144,7 @@
         },
         "across": {
           "$ref": "#/$defs/gatePicture",
-          "description": "Where the wall runs across the map."
+          "description": "Where the wall runs across the map. Under one narrower than a cell the way through and the land show, and a wall that runs another way goes on up to it."
         }
       },
       "description": "What stands in the middle of each cell of a gate, where the strips beside it go on to; the land there fills the rest. Not for a liquid or a strip."
@@ -413,6 +413,16 @@
         "highway"
       ],
       "description": "How wide a strip is that is no wall."
+    },
+    "material": {
+      "enum": [
+        "normal",
+        "wood",
+        "hedge",
+        "iron",
+        "wire"
+      ],
+      "description": "What a wall or the gate in one is made of, in place of its own ground and strip or pictures: `normal` leaves it as it is."
     },
     "markings": {
       "enum": [
@@ -914,6 +924,27 @@
           "maximum": 9,
           "default": 0,
           "description": "How many battlements a cell has along each edge; 0 for even edges."
+        },
+        "fence": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "posts": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 9,
+              "default": 6,
+              "description": "Every how many pixels a post stands, in the colour of the `face`."
+            },
+            "rails": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4,
+              "default": 2,
+              "description": "How many rails or wires run from post to post, in the colour of the `edge`."
+            }
+          },
+          "description": "Makes it a fence, one line on the ground that the land beside it goes on under, with no top, whatever its width."
         }
       },
       "description": "How a strip stands up as a wall, with its ground on top."

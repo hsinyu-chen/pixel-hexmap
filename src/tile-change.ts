@@ -20,7 +20,7 @@ export function* changedBox(before: Land, next: Land): Generator<void, PixelBox 
   const same = now.keys.map((key, i) => key === was.keys[i]);
   const sameGround = now.groundKeys.map((key, i) => key === was.groundKeys[i]);
   /** Whether a cell is the land it was, which is what the props around it go by, and whether it shows as it did. */
-  const isKept = (at: number) => was.terrain[at] === now.terrain[at] && was.ground[at] === now.ground[at]
+  const isKept = (at: number) => was.terrain[at] === now.terrain[at] && was.ground[at] === now.ground[at] && was.under[at] === now.under[at]
     && (now.terrain[at] === UNSEEN || (same[now.terrain[at]] && sameGround[now.ground[at]] && was.marked.has(at) === now.marked.has(at)));
   const looksKept = (at: number) => isKept(at) && (now.terrain[at] === UNSEEN || was.shade[at] === now.shade[at]);
 

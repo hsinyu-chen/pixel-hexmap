@@ -2,16 +2,17 @@ import { colorOf, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pix
 import { ABOVE_WORDS, MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, namedParams, type TileParam, type TileParamValues, type TileRecipe, type TileStrip, type WrittenRecipe } from './tile-recipe.js';
 import type { SpillLook } from './tile-spill.js';
 import { clamp } from './tile-values.js';
+import { materialOf } from './wall-materials.js';
 
 /** The parameters of a recipe or of a look that is changed. */
 type Params = Pick<WrittenRecipe, TileParam>;
 
-/** The parameters of a recipe that names none, but for its markings, which follow its edges. */
-const TILE_DEFAULTS: Omit<TileParamValues, 'markings'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal', spill: 'none', splash: 'none', fringe: 'natural', above: 'none' };
+/** The parameters of a recipe that names none, but for its markings, which follow its edges, and the material of its wall. */
+const TILE_DEFAULTS: Omit<TileParamValues, 'markings' | 'material'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal', spill: 'none', splash: 'none', fringe: 'natural', above: 'none' };
 
 /** What `recipe` is drawn with, each parameter it leaves out as well. */
-export function paramsOf({ above = TILE_DEFAULTS.above, ...params }: Params): TileParamValues {
-  return { ...TILE_DEFAULTS, markings: params.edge === 'straight' ? 'drawn' : 'none', ...namedParams(params), above: typeof above === 'string' ? above : ABOVE_WORDS[above.kind] };
+export function paramsOf({ above = TILE_DEFAULTS.above, strip, gate, ...params }: Params & Pick<WrittenRecipe, 'strip' | 'gate'>): TileParamValues {
+  return { ...TILE_DEFAULTS, material: materialOf(strip, gate), markings: params.edge === 'straight' ? 'drawn' : 'none', ...namedParams(params), above: typeof above === 'string' ? above : ABOVE_WORDS[above.kind] };
 }
 
 /** How many times as many props stand on the terrain. */
@@ -87,6 +88,7 @@ export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
     tone: true,
     edge: !standsAround(recipe) && !recipe.strip?.wall && !recipe.gate,
     width: isWay,
+    material: recipe.strip?.wall !== undefined || recipe.gate !== undefined,
     markings: isWay && recipe.strip.line !== undefined,
     spill: canSpill(recipe),
     splash: spillOf(recipe) !== null,

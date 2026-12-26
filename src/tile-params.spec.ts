@@ -194,8 +194,8 @@ describe('the tone of a terrain', () => {
     expect(lineIn('cold')).toEqual([0x9b, 0x86, 0x7a]);
   });
 
-  it('is all there is to change of a wall but for what floats over it, and colours its front, its edges, its line and its tower', () => {
-    expect(usefulParams(tileIn({ set: 'colony' }, 'wall'))).toEqual(['tone', 'above']);
+  it('is all there is to change of a wall but for its material and what floats over it, and colours its front, its edges, its line and its tower', () => {
+    expect(usefulParams(tileIn({ set: 'colony' }, 'wall'))).toEqual(['tone', 'material', 'above']);
     const wall = { rises: 9, teeth: 3, face: '#c08040', edge: '#c08040', tower: { width: 3, height: 3, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['o'], palette: { o: '#c08040' } }] } } as const;
     const { band } = lookOf({ ...tileIn({ set: 'colony' }, 'wall'), strip: { width: 3, line: '#c08040', wall }, tone: 'cold' }, TILE_SIDE);
     expect([band?.line, band?.wall?.face, band?.wall?.edge, band?.wall?.line]).toEqual([null, [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a]]);
