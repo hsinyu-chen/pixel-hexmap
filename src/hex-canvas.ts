@@ -84,10 +84,12 @@ export class HexCanvas {
     this.shown = null;
     this.map.take(snapshot);
     this.filters.startOver(size);
-    this.shown = new Land(scene);
+    const land = this.shown = new Land(scene);
     this.unpainted = null;
-    this.tellWater(this.shown);
-    return this.goOn(this.shown);
+    // Whoever is told of the water may show another map at once, or dispose of this.
+    const goingOn = this.goOn(land);
+    this.tellWater(land);
+    return goingOn;
   }
 
   /**
@@ -178,6 +180,9 @@ export class HexCanvas {
     this.filters.dispose();
     this.map.guides.drop();
     this.shown = null;
+    // These two hold on to the last map.
+    this.showWaiting = () => undefined;
+    this.flowing = new AbortController();
   }
 
   /** Paints what the filters over `land` still need, which is on the canvas. */

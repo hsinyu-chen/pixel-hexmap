@@ -32,7 +32,7 @@ Many names are others, so that one word means one thing: a kind is a sort of ter
 
 | 0.4.0 | 1.0 |
 |---|---|
-| the field `set` of a map and of a look | `style` |
+| the field `set` of a map and of a look | `style`; in maps that you keep as JSON change it too, or they are drawn in the default style |
 | `TILE_SET_IDS`, `TileSetId`, `isTileSetId`, `DEFAULT_TILE_SET` | `STYLE_IDS`, `StyleId`, `isStyleId`, `DEFAULT_STYLE` |
 | `OwnTileSet` | `OwnStyle` |
 | `TileStyle` | `StyleAndScale` |
@@ -44,6 +44,7 @@ Many names are others, so that one word means one thing: a kind is a sort of ter
 | `look` of a `PlannedLook` | `description` |
 | `TileScene` | `HexScene` |
 | `besides` | `neighboursOf` |
+| `changingParams` | `namedParams` |
 | `drawnCellAt`, `drawnCentre`, `sheetSpan`, `SheetPoint` | `cellAt`, `centreOf`, `mapSpan`, `MapPoint` |
 | `moveWater`, `stopWater` of `HexCanvas` | `paintWater`, `clearWater` |
 | `showKept`, `stop` of `HexCanvas` | `restore`, `dispose` |

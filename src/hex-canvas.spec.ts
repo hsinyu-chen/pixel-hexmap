@@ -348,6 +348,23 @@ describe('HexCanvas', () => {
       expect(told).toEqual([movingBox(new Land(hexScene(lakeIn())))]);
     });
 
+    it.each<[string, () => void, HexMap | null]>([
+      ['disposes of the canvas', () => hex.dispose(), null],
+      ['shows another map', () => void show(lakeIn('snow')), lakeIn('snow')],
+    ])('leaves the word to whoever %s when told of the water', async (_case, react, next) => {
+      const picture = await snapshotOf(lakeIn());
+      hex = new HexCanvas(canvas, {
+        onWater: box => {
+          told.push(box);
+          if (told.length === 1) react();
+        },
+      });
+      told = [];
+      expect(await hex.restore(hexScene(lakeIn()), picture)).toBe(false);
+      await vi.waitFor(() => expect(told).toHaveLength(next ? 2 : 1));
+      if (next) expect(firstDifference(shown(onCanvas()), expected(next))).toBeNull();
+    });
+
     it('drops what is painted of the map before and does not show yet', async () => {
       const picture = await snapshotOf(lakeIn());
       // Too slow a clock for a tenth of a second to go by.

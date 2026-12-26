@@ -37,7 +37,7 @@ const MOST_PIXELS = 4_000_000;
 const MOST_ALONG = 16_384;
 const MIN_SIDE = 2;
 
-/** What the picture of a map is painted from. Of a cell never seen it holds nothing but that. */
+/** What the picture of a map is painted from. Of a cell never seen it holds nothing but that. Give it on as it is: its fields may change in any version. */
 export interface HexScene {
   readonly cols: number;
   readonly rows: number;

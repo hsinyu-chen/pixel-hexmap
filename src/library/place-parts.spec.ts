@@ -4,7 +4,7 @@ import { grouped, standing } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
 
 describe('standing', () => {
-  it('gives what stands on a tile by its name, and says what there is where nothing has it', () => {
+  it('gives what stands in a recipe by its name, and says what there is where nothing has it', () => {
     expect(standing(MEDIEVAL_TILES.industry, 'headframe')).toBe(MEDIEVAL_TILES.industry.props[2]);
     expect(() => standing(MEDIEVAL_TILES.industry, 'mill')).toThrow('"mill": Nothing of this name stands there; there are smelter, mine mouth, headframe.');
   });
