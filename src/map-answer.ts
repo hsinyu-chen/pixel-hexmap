@@ -59,7 +59,10 @@ export function mapFromAnswer(answer: unknown, { cols, rows }: GridSize): Planne
 /** `cells` with the nearest to the middle of them all first. */
 function outwards({ centres }: Grid, cells: readonly number[]): number[] {
   const [x, y] = (['x', 'y'] as const).map(along => cells.reduce((sum, cell) => sum + centres[cell][along], 0) / cells.length);
-  const off = (cell: number) => (centres[cell].x - x) ** 2 + (centres[cell].y - y) ** 2;
+  const off = (cell: number) => {
+    const [dx, dy] = [centres[cell].x - x, centres[cell].y - y];
+    return dx * dx + dy * dy;
+  };
   return [...cells].sort((a, b) => off(a) - off(b) || a - b);
 }
 
