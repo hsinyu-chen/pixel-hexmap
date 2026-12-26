@@ -105,7 +105,7 @@ export interface TileWall {
 
 /** What a fence is made of. */
 export interface TileFence {
-  /** Every how many pixels a post stands, in the colour of the `face`. */
+  /** Every how many pixels a post stands, in the colour of the `face`; twice as far apart straight down the map, where they would run together. */
   readonly posts: number;
   /** How many rails or wires run from post to post, in the colour of the `edge`. */
   readonly rails: number;

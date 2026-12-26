@@ -94,6 +94,15 @@ describe('a fence', () => {
     expect(differencesOutside(changedBetween(before, after)!, wholePicture(before), wholePicture(after)).outside).toEqual([]);
   });
 
+  const WOODEN: Record<string, TerrainLook> = { w: { kind: 'wall', material: 'wood' }, n: { kind: 'gate', material: 'wood' } };
+
+  it('has the same houses far from the city whose ground goes on under it, whichever part is painted first', () => {
+    const rows = ['nww', 'www', 'www', 'www', 'wwc'];
+    const land = landWith(WOODEN, ...rows);
+    const pieces = [...piecesOf(wholeBox(land.scene), () => 300)].reverse();
+    expect(differingPieces(landPainter(land), pieces, wholePicture(landWith(WOODEN, ...rows)))).toEqual([]);
+  });
+
   it('has the houses of a city keep off it', () => {
     const drawn = (land: string) => {
       const picture = wholePicture(landOf(...['.......', '.fffff.', '.......', '.......'].map(row => row.replaceAll('.', land))));

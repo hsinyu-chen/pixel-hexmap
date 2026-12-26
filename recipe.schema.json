@@ -947,7 +947,7 @@
               "minimum": 2,
               "maximum": 9,
               "default": 6,
-              "description": "Every how many pixels a post stands, in the colour of the `face`."
+              "description": "Every how many pixels a post stands, in the colour of the `face`; twice as far apart straight down the map, where they would run together."
             },
             "rails": {
               "type": "integer",

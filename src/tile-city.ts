@@ -187,11 +187,11 @@ export class City {
     return this.spread[cell] ?? [];
   }
 
-  /** Whether a city is near enough to a square for its ground to reach in: that goes up to two cells far, past a strip. */
+  /** Whether a city is near enough to a square for its ground to reach in: that goes up to two cells far, past a strip, from where it shows and from where it goes on under a fence. */
   private isNearCity(col: number, row: number): boolean {
-    const { scene: { looks, terrain, ground }, scene } = this.land;
+    const { scene: { looks, terrain, ground, under }, scene } = this.land;
     const isCity = (of: number) => of !== UNSEEN && looks[of].city !== null;
-    return cellsIn(scene, { west: col - 3, north: row - 3, east: col + 3, south: row + 3 }).some(at => isCity(terrain[at]) || isCity(ground[at]));
+    return cellsIn(scene, { west: col - 3, north: row - 3, east: col + 3, south: row + 3 }).some(at => isCity(terrain[at]) || isCity(ground[at]) || isCity(under[at]));
   }
 
   /** The house `cell` has though none was built there: in a city with one to a cell, or in the first cell of a city that has none around that. */
