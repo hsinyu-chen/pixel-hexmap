@@ -10,16 +10,18 @@ export interface FarView {
   readonly floats: boolean;
   /** Liquids have a bank and foam along their shores; else one pale line. */
   readonly banks: boolean;
+  /** Each town has a picture over it that says so. */
+  readonly marks: boolean;
 }
 
 /** From where all has its own size. */
-export const CLOSE: FarView = { grows: 1, widens: 1, floats: true, banks: true };
+export const CLOSE: FarView = { grows: 1, widens: 1, floats: true, banks: true, marks: false };
 
 /** The sides of a cell in pixels, even, that a map is drawn at one after the other when somebody goes away from it, and how it is drawn then. */
 export const FAR_VIEWS: readonly { readonly side: number; readonly view: FarView }[] = [
   { side: CELL_SIDE, view: CLOSE },
-  { side: 12, view: { grows: 1.4, widens: 1.2, floats: true, banks: true } },
-  { side: 6, view: { grows: 2.2, widens: 1.5, floats: false, banks: true } },
-  { side: 4, view: { grows: 3, widens: 1.8, floats: false, banks: true } },
-  { side: 2, view: { grows: 5, widens: 2.2, floats: false, banks: false } },
+  { side: 12, view: { grows: 1.4, widens: 1.2, floats: true, banks: true, marks: false } },
+  { side: 6, view: { grows: 2.2, widens: 1.5, floats: false, banks: true, marks: true } },
+  { side: 4, view: { grows: 3, widens: 1.8, floats: false, banks: true, marks: true } },
+  { side: 2, view: { grows: 5, widens: 2.2, floats: false, banks: false, marks: true } },
 ];

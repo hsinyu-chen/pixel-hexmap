@@ -151,7 +151,7 @@ export function paintSample(look: TileRecipe): Pixels {
 /** A map seen all over of the terrains that look like `recipes`, by their indexes in the cells of `terrain`, row by row. */
 function sampleLand(recipes: readonly TileRecipe[], side: number, { cols, terrain }: { readonly cols: number; readonly terrain: Int16Array }): Land {
   const looks = recipes.map(recipe => lookOf({ ...recipe, above: undefined }, side));
-  return new Land({ cols, rows: terrain.length / cols, side, view: CLOSE, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), terrain, land: terrain, ground: terrain, under: terrain, marked: new Set(), gridLines: false });
+  return new Land({ cols, rows: terrain.length / cols, side, view: CLOSE, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), towns: looks.map(() => null), terrain, land: terrain, ground: terrain, under: terrain, marked: new Set(), gridLines: false });
 }
 
 /** The end of a wall that looks like `recipe` and comes from the west, with its tower. */
@@ -292,10 +292,11 @@ class Painter {
     data[at * 4 + 3] = share * 255;
   }
 
-  /** Hides `share` of what shines at a pixel, and notes it as hidden for {@link front}. */
+  /** Hides `share` of what shines at a pixel, and of the dark there, and notes it as hidden for {@link front}. */
   private hideLights(at: number, share: number): void {
     if (this.lights) hideLight(this.lights, at, share);
     if (this.shining) hideLight(this.shining, at, share);
+    if (this.unseen) hideLight(this.unseen, at, share);
     if (this.hidden) layOver(this.hidden, at, BLACK, share);
   }
 
@@ -303,6 +304,15 @@ class Painter {
   private cover(): void {
     this.props();
     this.fog();
+    this.marks();
+  }
+
+  /** Draws the pictures over the towns, whole also where a cell never seen is under one. */
+  private marks(): void {
+    const { land, box, scene: { side } } = this;
+    for (const mark of land.marks) {
+      if (meet(mark.box, partOf(box, side))) this.stamp(mark.prop.sprite, cornerOf(mark, side), NOBODY, undefined, true);
+    }
   }
 
   /** The colour of the ground at a pixel of a cell ever seen, in a frame of moving water. */
@@ -417,11 +427,11 @@ class Painter {
     return this.cells[at] < 0 || this.scene.terrain[this.cells[at]] === UNSEEN;
   }
 
-  /** Draws a thing of the land `of` with the upper left pixel of its picture at `corner`, on the pixels of the cells ever seen; with a `share` of itself only as strong as that, and clear of the markers. */
-  private stamp(picture: Picture, corner: Corner, of: number, share?: number): void {
+  /** Draws a thing of the land `of` with the upper left pixel of its picture at `corner`, on the pixels of the cells ever seen, or on all; with a `share` of itself only as strong as that, and clear of the markers. */
+  private stamp(picture: Picture, corner: Corner, of: number, share?: number, onAll = false): void {
     const { data } = this.out;
     const { pixels } = picture;
-    this.eachSeen(pixels, corner, share, (at, from, alpha) => {
+    this.eachOf(pixels, corner, share, onAll, (at, from, alpha) => {
       this.standers[at] = of;
       this.hideLights(at, alpha);
       for (let k = 0; k < 3; k++) data[at * 4 + k] += (pixels.data[from + k] - data[at * 4 + k]) * alpha;
@@ -429,20 +439,20 @@ class Painter {
     const light = this.isGuided ? picture.light : null;
     if (!light) return;
     const room = (light.width - pixels.width) / 2;
-    this.eachSeen(light, { left: corner.left - room, top: corner.top - room }, share, (at, from, alpha) => {
+    this.eachOf(light, { left: corner.left - room, top: corner.top - room }, share, onAll, (at, from, alpha) => {
       layUpTo(this.lights ??= emptyPixels(this.width, this.height), at, light.data, alpha, from);
     });
   }
 
-  /** Calls `visit` for every pixel of `pixels`, laid with the upper left one at `corner`, that is not empty and falls on a cell ever seen: with its index there, where its colour is in the data of `pixels`, and how much it hides. */
-  private eachSeen(pixels: Pixels, corner: Corner, share: number | undefined, visit: (at: number, from: number, alpha: number) => void): void {
+  /** Calls `visit` for every pixel of `pixels`, laid with the upper left one at `corner`, that is not empty and falls on a cell ever seen, or on any with `onAll`: with its index there, where its colour is in the data of `pixels`, and how much it hides. */
+  private eachOf(pixels: Pixels, corner: Corner, share: number | undefined, onAll: boolean, visit: (at: number, from: number, alpha: number) => void): void {
     const left = corner.left - this.box.left;
     const top = corner.top - this.box.top;
     for (let j = Math.max(0, -top); j < Math.min(pixels.height, this.height - top); j++) {
       for (let i = Math.max(0, -left); i < Math.min(pixels.width, this.width - left); i++) {
         const from = (j * pixels.width + i) * 4;
         const at = (top + j) * this.width + left + i;
-        if (pixels.data[from + 3] === 0 || this.isDark(at)) continue;
+        if (pixels.data[from + 3] === 0 || (!onAll && this.isDark(at))) continue;
         visit(at, from, pixels.data[from + 3] / 255 * (share === undefined ? 1 : share * this.clearing(at, corner.left + i, corner.top + j)));
       }
     }

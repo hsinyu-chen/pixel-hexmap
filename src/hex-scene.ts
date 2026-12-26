@@ -4,7 +4,7 @@ import { UNSEEN, assertHexMap, type HexMap } from './hex-map.js';
 import { aboveIn } from './library/above-looks.js';
 import { withPictures } from './library/piece-pictures.js';
 import { UNKNOWN_LOOK, isBuiltinLook, isLookKind, isOwnLook, styleOf, type LookKind, type TerrainLook } from './looks.js';
-import { assertStyle, isLandKind, type StyleAndScale } from './styles.js';
+import { DEFAULT_STYLE, assertStyle, isLandKind, isStyleId, type StyleAndScale, type StyleId } from './styles.js';
 import { around, type Box } from './tile-box.js';
 import { shownGround, type FootedTerrain, type Footing } from './tile-ground.js';
 import { recipeIn } from './tile-library.js';
@@ -52,6 +52,8 @@ export interface HexScene {
   readonly keys: readonly string[];
   /** What tells the ground of a terrain from another's, by its index: the same for terrains that are one piece of land where they touch, which a gate and one with its colour of the palette never are with another. */
   readonly groundKeys: readonly string[];
+  /** By the index of a terrain: the style of the picture over a town of it; null for one that is no town, as on a map of single houses. */
+  readonly towns: readonly (StyleId | null)[];
   /** By a cell's row-major index: the index of its terrain, or {@link UNSEEN}. */
   readonly terrain: Int16Array;
   /** By a cell's row-major index: the index of the first terrain with the ground of its own, which stands for all of them; or {@link UNSEEN}. */
@@ -132,12 +134,13 @@ export function scenesOf(map: HexMap): (side: number, view?: FarView) => HexScen
   const footed = recipes.map((recipe, i) => ({ footing: footingOf(written[i], recipe), height: recipe.height }));
   const ground = shownGround(terrain, map, footed, land);
   const keys = recipes.map((recipe, i) => `${i} ${JSON.stringify(recipe)}`);
+  const towns = map.looks.map(look => townIn(look, map));
   const marked = new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN));
   let under: Int16Array | null = null;
   return (side, view = CLOSE) => {
     const looks = recipes.map(recipe => lookAt(recipe, side, view));
     under ??= looks.some(({ band }) => band?.covers === false) ? groundUnder(ground, looks, map, terrain, footed, land) : ground;
-    return { cols, rows, side, view, looks, keys, groundKeys, terrain, land, ground, under, marked, gridLines };
+    return { cols, rows, side, view, looks, keys, groundKeys, towns, terrain, land, ground, under, marked, gridLines };
   };
 }
 
@@ -171,6 +174,14 @@ function lookAt(recipe: TileRecipe, side: number, view: FarView): TileLook {
   const look = known.get(key) ?? lookOf(recipe, side, view);
   known.set(key, look);
   return look;
+}
+
+/** What {@link HexScene.towns} has for `look`. */
+function townIn(look: TerrainLook, map: StyleAndScale): StyleId | null {
+  const read = writtenOut(look);
+  if (map.scale === 'village' || !isBuiltinLook(read) || (read.kind !== 'town' && read.kind !== 'city')) return null;
+  const { style } = styleOf(read, map);
+  return isStyleId(style) ? style : DEFAULT_STYLE;
 }
 
 /** Whether `look` is drawn in the colour of the palette at its place in the looks, there to tell it from the terrains beside it. */

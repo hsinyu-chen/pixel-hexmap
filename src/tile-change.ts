@@ -1,6 +1,6 @@
 import type { GridSize } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
-import { insideOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import { insideOf, joinedBox, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { around, boxOfCells, cellsIn, widened, type Box, type CellRect } from './tile-box.js';
 import type { House } from './tile-city.js';
 import type { Land } from './tile-land.js';
@@ -21,8 +21,8 @@ export function* changedBox(before: Land, next: Land): Generator<void, PixelBox 
   const { scene } = next;
   if (!isAsLarge(before.scene, scene)) return wholeBox(scene);
   const moved = rectOf(gridOf(scene), scene.cols, isOther(before.scene, scene));
-  if (!moved) return null;
-  return (yield* boxesAround(before, next, [moved]))[0];
+  const boxes = yield* boxesAround(before, next, moved ? [moved] : []);
+  return boxes.reduce<PixelBox | null>((all, box) => joinedBox(all, box, scene), null);
 }
 
 /** {@link changedBox} in parts, one for each place where cells changed, which can lie over each other: far less than the box around them all where two are far apart. */
@@ -45,9 +45,10 @@ function isOther(was: HexScene, now: HexScene): (at: number) => boolean {
     || (now.terrain[at] !== UNSEEN && (!same[now.terrain[at]] || !sameGround[now.ground[at]] || !sameGround[now.under[at]] || was.marked.has(at) !== now.marked.has(at)));
 }
 
-/** What differs between the pictures of `before` and `next` around each of `places`, which hold every cell that is another. */
+/** What differs between the pictures of `before` and `next` around each of `places`, which hold every cell that is another, and where a town got or lost its mark. */
 function* boxesAround(before: Land, next: Land, places: readonly CellRect[]): Generator<void, PixelBox[]> {
-  if (places.length === 0) return [];
+  const marks = changedMarks(before, next).map(box => pixelBoxOf(box, next.scene));
+  if (places.length === 0) return marks;
   const withProps = (box: Box) => around([before, next].map(({ propReach }) => widened(box, propReach.changed)));
   const parts: { readonly moved: CellRect; readonly banded: CellRect; readonly ground: Box; box: Box }[] = [];
   for (const moved of places) {
@@ -66,7 +67,7 @@ function* boxesAround(before: Land, next: Land, places: readonly CellRect[]): Ge
       }
     }
   }
-  return parts.map(({ box }) => pixelBoxOf(box, next.scene));
+  return [...parts.map(({ box }) => pixelBoxOf(box, next.scene)), ...marks];
 }
 
 /** The rectangle around the cells of `moved` and those near it in which a band runs, or a gate stands, another way. */
@@ -167,6 +168,11 @@ function* changedSky(before: Land, next: Land, moved: CellRect): Generator<reado
   for (const cell of cellsIn(next.scene, beyond(moved, by))) {
     yield unlike([before, next], ({ sky }) => sky?.over(cell), keyOfFloating).map(thing => boxOfFloating(thing, next.scene.side));
   }
+}
+
+/** Where the pictures over the towns differ: one is in the middle of all the cells of its town, however far that is from one that changed, and there is none over a recipe that looks the same. */
+function changedMarks(before: Land, next: Land): Box[] {
+  return unlike([before, next], ({ marks }) => marks, ({ key, box }) => [key, box]).map(({ box }) => box);
 }
 
 /** What `differencesOf` finds in the cells around `rect`, ring by ring, until `influence` rings have none: over so many a difference can reach. */

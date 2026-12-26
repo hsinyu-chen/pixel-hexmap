@@ -1,0 +1,63 @@
+import { centerOf, type MapPoint } from './hex-layout.js';
+import type { HexScene } from './hex-scene.js';
+import { drawPlace } from './place-sprites.js';
+import type { StyleId } from './styles.js';
+import { cellsIn, type Box } from './tile-box.js';
+import type { Standing } from './tile-land.js';
+import { recalled } from './tile-values.js';
+
+/** How many columns and rows apart two cells of one town are at most, and from how many cells on it is a large one. */
+const TOGETHER = 3;
+const LARGE = 3;
+
+/** How many pictures are kept: all there are. */
+const KEPT_PICTURES = 100;
+
+const pictureOf = recalled(KEPT_PICTURES, (key: string) => {
+  const [kind, style] = key.split(' ') as ['village' | 'castle', StyleId];
+  return drawPlace(kind, style);
+});
+
+/** The picture over a town. */
+export interface Mark extends Standing {
+  /** Which picture it is. */
+  readonly key: string;
+  /** What it is drawn in with its light, in cells. */
+  readonly box: Box;
+}
+
+/** The pictures over the towns of `scene`, each in the middle of one and as large in pixels from however far away, from north to south; none where they do not show. */
+export function marksOf(scene: HexScene): readonly Mark[] {
+  const { side, terrain, towns, view, cols } = scene;
+  if (!view.marks || towns.every(style => style === null)) return [];
+  const isTown = (cell: number) => terrain[cell] >= 0 && towns[terrain[cell]] !== null;
+  const seen = new Set<number>();
+  const marks: Mark[] = [];
+  for (let first = 0; first < terrain.length; first++) {
+    if (!isTown(first) || seen.has(first)) continue;
+    const cells = [first];
+    seen.add(first);
+    for (const cell of cells) {
+      const [col, row] = [cell % cols, Math.floor(cell / cols)];
+      for (const near of cellsIn(scene, { west: col - TOGETHER, north: row - TOGETHER, east: col + TOGETHER, south: row + TOGETHER })) {
+        if (!isTown(near) || seen.has(near)) continue;
+        seen.add(near);
+        cells.push(near);
+      }
+    }
+    const { x, y } = middleOf(cells.map(cell => centerOf(scene, cell)));
+    const key = `${cells.length < LARGE ? 'village' : 'castle'} ${towns[terrain[first]]}`;
+    const sprite = pictureOf(key);
+    const { pixels, rim, light = pixels } = sprite;
+    const [width, height] = [pixels.width, pixels.height].map(length => (length - 2 * rim) / side);
+    // Its place is rounded to whole pixels.
+    const [aside, up] = [light.width, light.height].map(length => (length / 2 + 1) / side);
+    marks.push({ key, prop: { sprite, width, height }, x, foot: y + height / 2, box: { left: x - aside, top: y - up, right: x + aside, bottom: y + up } });
+  }
+  return marks.sort((a, b) => a.foot - b.foot || a.x - b.x);
+}
+
+function middleOf(points: readonly MapPoint[]): MapPoint {
+  const mean = (of: 'x' | 'y') => points.reduce((sum, point) => sum + point[of], 0) / points.length;
+  return { x: mean('x'), y: mean('y') };
+}

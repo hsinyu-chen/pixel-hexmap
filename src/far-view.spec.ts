@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CLOSE, FAR_VIEWS } from './far-view.js';
-import type { HexMap } from './hex-map.js';
-import { litScene, recipeOf, scenesOf, wholeBox } from './hex-scene.js';
+import { UNSEEN, type HexMap } from './hex-map.js';
+import { hexScene, litScene, recipeOf, scenesOf, wholeBox } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
 import { letterMap, numberOf, seenBut, seenAs, type At } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, firstDifference, wholePicture } from './testing/picture-compare.js';
@@ -110,5 +110,57 @@ describe('a map from far away', () => {
 
   it('has nothing in the sky from where that would only be in the way', () => {
     expect(FAR.map(([side]) => farLand(all, side).sky !== null)).toEqual([true, false, false, false]);
+  });
+});
+
+describe('the pictures over towns', () => {
+  const marksOf = (map: HexMap, side = 2) => farLand(map, side).marks.map(({ key, x, foot, prop }) => ({ key, x, y: foot - prop.height / 2 }));
+  const TOWNS = ['gggggggggggg', 'gttgggggggty', 'gggtgggggggg', 'gggggggggggg', 'gggggggggggg', 'gggggggggggg', 'gggggggtgggg'];
+
+  it('is one for the towns up to three cells apart, in their middle, larger from three cells on and in the style of the first', () => {
+    const marks = marksOf(letterMap(TOWNS, LOOKS));
+    expect(marks.map(({ key }) => key)).toEqual(['village medieval', 'castle medieval', 'village medieval']);
+    expect(marksOf({ ...letterMap(['gy'], LOOKS), style: 'gothic' }).map(({ key }) => key)).toEqual(['village cyberpunk']);
+    expect(marks[2].y).toBeCloseTo(6.75);
+  });
+
+  it('is found to go where a recipe that looks the same comes in place of the name', () => {
+    const [named, own] = (['town', recipeOf('town')] as const).map(look => farLand(letterMap(['ggggg', 'ggtgg', 'ggggg'], { g: 'grass', t: look }), 2));
+    expect([named.marks.length, own.marks.length]).toEqual([1, 0]);
+    expect(differencesOutside(changedBetween(named, own)!, wholePicture(named), wholePicture(own)).outside).toEqual([]);
+    expect(changedBetween(named, named)).toBeNull();
+  });
+
+  it('is there from far away alone, over the built-in towns of a map of settlements that were ever seen', () => {
+    const map = letterMap(TOWNS, LOOKS);
+    expect(FAR.map(([side]) => marksOf(map, side).length)).toEqual([0, 3, 3, 3]);
+    expect(new Land(hexScene(map)).marks).toEqual([]);
+    expect(marksOf({ ...map, scale: 'village' })).toEqual([]);
+    expect(marksOf({ ...map, cells: Array.from(map.cells, () => UNSEEN) })).toEqual([]);
+    expect(marksOf(letterMap(['o'], { o: { ground: { base: '#808080', layers: [] }, props: [], height: 1, liquid: false } }))).toEqual([]);
+  });
+
+  it('is whole over cells never seen, which are as dark as ever around it', () => {
+    const rows = Array.from({ length: 24 }, () => 'g'.repeat(24));
+    rows[12] = `${'g'.repeat(12)}t${'g'.repeat(11)}`;
+    const shown = (map: HexMap) => {
+      const land = farLand(map, 2);
+      return { land, ...mapPainter(land)(wholeBox(land.scene)) };
+    };
+    const map = letterMap(rows, LOOKS);
+    const alone = shown(seenAs(map, new Set([12 * 24 + 12])));
+    const open = shown(map);
+    const [{ prop: { sprite: { pixels } }, x, foot, prop }] = alone.land.marks;
+    const [left, top] = [Math.round(x * 2 - pixels.width / 2), Math.round((foot - prop.height) * 2 - 2)];
+    let solid = 0;
+    for (let i = 0; i < pixels.width * pixels.height; i++) {
+      if (pixels.data[i * 4 + 3] < 255) continue;
+      const at = ((top + Math.floor(i / pixels.width)) * open.picture.width + left + i % pixels.width) * 4;
+      expect([...alone.picture.data.subarray(at, at + 3)]).toEqual([...open.picture.data.subarray(at, at + 3)]);
+      expect(alone.unseen!.data[at + 3]).toBe(0);
+      solid++;
+    }
+    expect(solid).toBeGreaterThan(200);
+    expect(alone.unseen!.data[3]).toBe(255);
   });
 });

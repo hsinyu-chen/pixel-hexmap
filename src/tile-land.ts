@@ -10,6 +10,7 @@ import { CELL_SIDE } from './tile-recipe.js';
 import { MARKER_ROOM, Relief } from './tile-relief.js';
 import type { HexScene } from './hex-scene.js';
 import { skyOf, type Sky } from './tile-sky.js';
+import { marksOf, type Mark } from './tile-marks.js';
 import { Spill } from './tile-spill.js';
 import { RIM as SPRITE_RIM, lightReach, type PropSprite } from './tile-sprite.js';
 import { chosen, clamp, remembered } from './tile-values.js';
@@ -227,6 +228,8 @@ export class Land {
   readonly sky: Sky | null;
   /** The houses of the cities; null without any. */
   readonly city: City | null;
+  /** The pictures over the towns. */
+  readonly marks: readonly Mark[];
   private readonly table: HexTable;
   private readonly surroundings: Surroundings[] = [];
   private readonly props: (readonly Standing[])[] = [];
@@ -252,6 +255,7 @@ export class Land {
     this.spills = scene.looks.map(({ spill }, terrain) => spill && new Spill(spill, scene, (x, y) => this.farFrom(terrain, x, y)));
     this.table = hexTable(scene.side);
     this.city = City.of(this);
+    this.marks = marksOf(scene);
   }
 
   /** The row-major index of the cell whose centre is nearest to a pixel, or -1 off the map. */
