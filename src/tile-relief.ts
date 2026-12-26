@@ -7,6 +7,7 @@ import { Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
 import { LIGHT_REACH } from './tile-lights.js';
 import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
+import { PAGE_PLACES, Pages, indexInPage } from './tile-pages.js';
 import { CELL_SIDE } from './tile-recipe.js';
 import { RISES } from './tile-rises.js';
 import { RIM } from './tile-sprite.js';
@@ -282,6 +283,16 @@ const UNKNOWN = 0;
 const STANDS = 1;
 const LEFT_OUT = 2;
 
+/** What is known of the spots of a page: whether something stands there, and the room it takes in cells, NaN until it is asked for and 0 for nothing. */
+interface SpotPage {
+  readonly states: Uint8Array;
+  readonly roomX: Float32Array;
+  readonly roomY: Float32Array;
+}
+
+/** How many pages are kept: those of a few rows of pieces of a map with a thousand columns. */
+const MOST_PAGES = 128;
+
 /**
  * Things strewn over the map without crowding: a fixed order that comes from the places alone decides who stands, each
  * keeping off all those before it. Every answer is found from the spots around it, whichever is asked for first.
@@ -291,10 +302,7 @@ class Scatter {
   readonly reach: { readonly x: number; readonly y: number };
   private readonly across: number;
   private readonly down: number;
-  /** By spot: whether something stands there, and the room it takes in cells, NaN until it is asked for and 0 for nothing. */
-  private readonly states: Uint8Array;
-  private readonly roomX: Float32Array;
-  private readonly roomY: Float32Array;
+  private readonly pages: Pages<SpotPage>;
 
   constructor(
     private readonly rule: ScatterRule,
@@ -304,10 +312,7 @@ class Scatter {
   ) {
     this.across = Math.ceil(width * CELL_SIDE / rule.step);
     this.down = Math.ceil(height * CELL_SIDE / rule.step);
-    const count = this.across * this.down;
-    this.states = new Uint8Array(count);
-    this.roomX = new Float32Array(count).fill(NaN);
-    this.roomY = new Float32Array(count);
+    this.pages = new Pages(this.across, MOST_PAGES, () => ({ states: new Uint8Array(PAGE_PLACES), roomX: new Float32Array(PAGE_PLACES).fill(NaN), roomY: new Float32Array(PAGE_PLACES) }));
     const rooms = props.map(prop => this.roomOf(prop, prop.tallest * rule.highest(prop.rule)));
     this.reach = { x: Math.max(...rooms.map(({ x }) => x)), y: Math.max(...rooms.map(({ y }) => y)) };
   }
@@ -321,17 +326,19 @@ class Scatter {
   }
 
   private stands(spot: Spot): boolean {
-    const at = this.indexOf(spot);
-    if (this.states[at] === UNKNOWN) this.states[at] = this.hasRoom(spot) && !this.isCrowded(spot) ? STANDS : LEFT_OUT;
-    return this.states[at] === STANDS;
+    const { i, j } = spot;
+    const at = indexInPage(i, j);
+    const known = this.pages.at(i, j).states[at];
+    if (known !== UNKNOWN) return known === STANDS;
+    const isStanding = this.roomAt(spot).x > 0 && !this.isCrowded(spot);
+    this.pages.at(i, j).states[at] = isStanding ? STANDS : LEFT_OUT;
+    return isStanding;
   }
 
   /** Whether something that stands and comes before `spot` is too near to it. */
   private isCrowded(spot: Spot): boolean {
-    const { states, roomX, roomY, reach, across, rule: { step, salts } } = this;
-    const at = this.indexOf(spot);
-    const x = roomX[at];
-    const y = roomY[at];
+    const { pages, reach, across, rule: { step, salts } } = this;
+    const { x, y } = this.roomAt(spot);
     const aside = Math.ceil((x + reach.x) / 2 * CELL_SIDE / step);
     const along = Math.ceil((y + reach.y) / 2 * CELL_SIDE / step);
     const east = Math.min(across - 1, spot.i + aside);
@@ -339,13 +346,15 @@ class Scatter {
     const unknown: Spot[] = [];
     for (let j = Math.max(0, spot.j - along); j <= south; j++) {
       for (let i = Math.max(0, spot.i - aside); i <= east; i++) {
-        const near = j * across + i;
-        if (near === at || states[near] === LEFT_OUT || roomX[near] === 0 || hash(i, j, salts.order) <= spot.order) continue;
+        const near = indexInPage(i, j);
+        const { states, roomX } = pages.at(i, j);
+        if ((i === spot.i && j === spot.j) || states[near] === LEFT_OUT || roomX[near] === 0 || hash(i, j, salts.order) <= spot.order) continue;
         const other = this.spotAt(i, j);
         const apartX = Math.abs(other.x - spot.x);
         const apartY = Math.abs(other.y - spot.y);
-        if (apartX >= (x + reach.x) / 2 || apartY >= (y + reach.y) / 2 || !this.hasRoom(other)) continue;
-        if (apartX >= (x + roomX[near]) / 2 || apartY >= (y + roomY[near]) / 2) continue;
+        if (apartX >= (x + reach.x) / 2 || apartY >= (y + reach.y) / 2) continue;
+        const room = this.roomAt(other);
+        if (room.x === 0 || apartX >= (x + room.x) / 2 || apartY >= (y + room.y) / 2) continue;
         if (states[near] === STANDS) return true;
         unknown.push(other);
       }
@@ -354,16 +363,17 @@ class Scatter {
     return unknown.sort((a, b) => b.order - a.order).some(other => this.stands(other));
   }
 
-  /** Whether something could stand at `spot`, with the room it takes noted. */
-  private hasRoom(spot: Spot): boolean {
-    const at = this.indexOf(spot);
-    if (Number.isNaN(this.roomX[at])) {
+  /** The room that what could stand at `spot` takes, in cells; 0 for nothing. */
+  private roomAt(spot: Spot): { readonly x: number; readonly y: number } {
+    const { roomX, roomY } = this.pages.at(spot.i, spot.j);
+    const at = indexInPage(spot.i, spot.j);
+    if (Number.isNaN(roomX[at])) {
       const grown = this.candidateAt(spot);
       const room = grown ? this.roomOf(grown.prop, grown.height) : { x: 0, y: 0 };
-      this.roomX[at] = room.x;
-      this.roomY[at] = room.y;
+      roomX[at] = room.x;
+      roomY[at] = room.y;
     }
-    return this.roomX[at] > 0;
+    return { x: roomX[at], y: roomY[at] };
   }
 
   private roomOf({ width, height, gap }: GrowingProp, tall: number): { readonly x: number; readonly y: number } {
@@ -374,9 +384,5 @@ class Scatter {
   private spotAt(i: number, j: number): Spot {
     const { step, salts } = this.rule;
     return { i, j, x: (i + hash(i, j, salts.x)) * step / CELL_SIDE, y: (j + hash(i, j, salts.y)) * step / CELL_SIDE, order: hash(i, j, salts.order) };
-  }
-
-  private indexOf({ i, j }: Spot): number {
-    return j * this.across + i;
   }
 }

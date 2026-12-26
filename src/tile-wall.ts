@@ -8,6 +8,7 @@ import type { TileLook, WallLook } from './tile-look.js';
 import { BLACK, emptyPixels, layOver, type Pixels, type Rgb } from './tile-pixels.js';
 import { CELL_SIDE, type TileFence } from './tile-recipe.js';
 import { pictureSize } from './hex-scene.js';
+import { PAGE_PLACES, Pages, indexInPage } from './tile-pages.js';
 import type { Picture } from './tile-sprite.js';
 import { remembered } from './tile-values.js';
 
@@ -65,6 +66,8 @@ export function towersIn(land: Land, cell: number, terrain: number): readonly St
 
 /** What a pixel of the ground is to a wall: not looked at yet, not of it, as far from its middle line as the edge of its top, or further in. */
 const FOOTING = { unknown: 0, none: 1, outer: 2, inner: 3 } as const;
+/** How many pages of them are kept of a wall: more than a map has that is painted as a whole. */
+const MOST_PAGES = 512;
 /** The pixels one of which is not of the wall where its top has its edge: a little further off than {@link EDGE}, all around. */
 const PAST_EDGE = [[2, 0], [2, 1], [1, 2], [0, 2], [-1, 2], [-2, 1], [-2, 0], [-2, -1], [-1, -2], [0, -2], [1, -2], [2, -1]] as const;
 
@@ -77,8 +80,8 @@ export class Mason {
   private readonly rises: number;
   private readonly width: number;
   private readonly height: number;
-  /** The {@link FOOTING} of each pixel of the map, and of the rows south of it that a wall can stand on and still show. */
-  private readonly footings: Uint8Array;
+  /** The {@link FOOTING} of the pixels of the map, and of the rows south of it that a wall can stand on and still show. */
+  private readonly footings: Pages<Uint8Array>;
 
   /** The one for `terrain` of `land`; null for one that is no wall. */
   static of(land: Land, terrain: number): Mason | null {
@@ -92,7 +95,7 @@ export class Mason {
     this.rises = Math.max(1, Math.round(look.rises / this.scale));
     this.width = width;
     this.height = height;
-    this.footings = new Uint8Array(width * (height + this.rises));
+    this.footings = new Pages(width, MOST_PAGES, () => new Uint8Array(PAGE_PLACES));
   }
 
   /** The wall in `cell`, in pieces from north to south. Those south of one of `towers` leave its shape free, so that it shows down to its foot. */
@@ -238,9 +241,10 @@ export class Mason {
 
   private footingAt(x: number, y: number): number {
     if (x < 0 || y < 0 || x >= this.width || y >= this.height + this.rises) return FOOTING.none;
-    const at = y * this.width + x;
-    if (this.footings[at] === FOOTING.unknown) this.footings[at] = this.newFootingAt(x, y);
-    return this.footings[at];
+    const page = this.footings.at(x, y);
+    const at = indexInPage(x, y);
+    if (page[at] === FOOTING.unknown) page[at] = this.newFootingAt(x, y);
+    return page[at];
   }
 
   /** The way through a gate stays free, with all that would be drawn over it. */
