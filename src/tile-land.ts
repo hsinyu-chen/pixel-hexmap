@@ -92,6 +92,8 @@ function nearestHexagons(x: number, y: number): { readonly nearest: NearHexagon;
 
 /** What is around one cell. The lists go by {@link SIDES}. */
 export interface Surroundings {
+  /** The middle of the cell. */
+  readonly centre: MapPoint;
   /** The row-major index of the cell; -1 off the grid. */
   readonly beside: readonly number[];
   /** The terrains of the cell and of those around it, and what goes on under them, the highest first, and of two as high the one with the higher index. */
@@ -265,10 +267,11 @@ export class Land {
 
   /** How the terrains meet at a pixel of `cell`, which is not {@link Surroundings.isPlain}. The result is good until the next call. */
   borderAt(cell: number, px: number, py: number): Border {
-    const { solid, wanders, filling } = this.around(cell);
+    const near = this.around(cell);
+    const { solid, wanders, filling } = near;
     const { x: warpX, y: warpY } = wanders || filling.length > 1 ? this.warpAt(px, py) : NO_WARP;
-    if (solid.length > 0) this.meetBands(cell, px, py, warpX, warpY);
-    else if (this.landAt(cell, px, py, warpX, warpY) === 0) this.findOnly(this.scene.under[cell]);
+    if (solid.length > 0) this.meetBands(near, px, py, warpX, warpY);
+    else if (this.landAt(near, px, py, warpX, warpY) === 0) this.findOnly(this.scene.under[cell]);
     return this.found;
   }
 
@@ -282,13 +285,13 @@ export class Land {
   }
 
   /** Finds the border at a pixel, `warpX` and `warpY` cells of which it wanders off, with a terrain that lies in a band near. */
-  private meetBands(cell: number, px: number, py: number, warpX: number, warpY: number): void {
+  private meetBands(near: Surroundings, px: number, py: number, warpX: number, warpY: number): void {
     const { scene: { side, looks }, found } = this;
-    const { solid: bands, wanders } = this.around(cell);
+    const { solid: bands, wanders } = near;
     const x = (px + 0.5) / side;
     const y = (py + 0.5) / side;
-    const sway = wanders ? Math.min(1, this.offCenter(cell, px, py) / STEADY) : 0;
-    const land = this.landAt(cell, px, py, warpX, warpY);
+    const sway = wanders ? Math.min(1, lengthOf(this.offsetOf(near, px, py)) / STEADY) : 0;
+    const land = this.landAt(near, px, py, warpX, warpY);
     const { on, far, edge, isBridge, onLine } = spotAmong(bands, land, x, y, warpX * sway, warpY * sway);
     const beside = found.terrain;
     /** What is spilled over the edges of a band: what lies beside it, over a road. */
@@ -328,25 +331,25 @@ export class Land {
   }
 
   /** Finds the border at a pixel between the terrains that fill their cells, with what they spill over each other, and gives how much they count there. */
-  private landAt(cell: number, px: number, py: number, warpX: number, warpY: number): number {
-    const land = this.blend(cell, px, py, warpX, warpY);
-    const { filling, spilling } = this.around(cell);
-    if (land > 0 && spilling.length > 0 && filling.length > 1 && !this.scene.looks[this.found.terrain].liquid) this.spillOver(cell, px, py, warpX, warpY);
+  private landAt(near: Surroundings, px: number, py: number, warpX: number, warpY: number): number {
+    const land = this.blend(near, px, py, warpX, warpY);
+    const { filling, spilling } = near;
+    if (land > 0 && spilling.length > 0 && filling.length > 1 && !this.scene.looks[this.found.terrain].liquid) this.spillOver(near, px, py, warpX, warpY);
     return land;
   }
 
-  /** Lays what the terrains around `cell` spill on the border {@link blend} found at a pixel: the highest of them over the others, and none over a liquid. */
-  private spillOver(cell: number, px: number, py: number, warpX: number, warpY: number): void {
+  /** Lays what the terrains around a cell spill on the border {@link blend} found at a pixel: the highest of them over the others, and none over a liquid. */
+  private spillOver(near: Surroundings, px: number, py: number, warpX: number, warpY: number): void {
     const { scene: { side }, pulls, found } = this;
-    const { kinds, spilling } = this.around(cell);
+    const { kinds, spilling } = near;
     const under = found.terrain;
-    const { x, y } = this.offsetOf(cell, px, py);
+    const { x, y } = this.offsetOf(near, px, py);
     const off = Math.sqrt((x + warpX) ** 2 + (y + warpY) ** 2);
-    const outOf = (kind: number) => this.spills[kinds[kind]]!.outAt((px + 0.5) / side, (py + 0.5) / side, this.farIn(cell, kind, pulls, off));
+    const outOf = (kind: number) => this.spills[kinds[kind]]!.outAt((px + 0.5) / side, (py + 0.5) / side, this.farIn(near, kind, pulls, off));
     for (const kind of spilling) {
       if (kinds[kind] !== under) continue;
       // Its border is where what it spills ends, or the shore.
-      found.inside = Math.min(Math.max(found.inside, -outOf(kind)), this.shoreFrom(cell, px, py));
+      found.inside = Math.min(Math.max(found.inside, -outOf(kind)), this.shoreFrom(near, px, py));
     }
     let nearest = Infinity;
     for (const kind of spilling) {
@@ -355,7 +358,7 @@ export class Land {
       if (out < 0) {
         this.findOnly(kinds[kind]);
         found.lip = nearest;
-        this.meet(under, Math.min(-out, this.shoreFrom(cell, px, py)));
+        this.meet(under, Math.min(-out, this.shoreFrom(near, px, py)));
         return;
       }
       nearest = Math.min(nearest, out);
@@ -363,10 +366,9 @@ export class Land {
     }
   }
 
-  /** How far a pixel of `cell` on land is from the liquids around it by its {@link pulls}, in cells; infinite without any. */
-  private shoreFrom(cell: number, px: number, py: number): number {
+  /** How far a pixel of a cell on land is from the liquids around it by its {@link pulls}, in cells; infinite without any. */
+  private shoreFrom({ kinds }: Surroundings, px: number, py: number): number {
     const { scene: { looks }, pulls } = this;
-    const { kinds } = this.around(cell);
     let [all, wet] = [0, 0];
     for (let i = 0; i < kinds.length; i++) {
       all += pulls[i];
@@ -375,10 +377,9 @@ export class Land {
     return wet === 0 ? Infinity : (1 - 2 * wet / all) * PULL_DISTANCE + teethAt(px, py);
   }
 
-  /** How far a pixel of `cell`, `off` its middle and pulled by `pulls`, is from the terrain at `kind` of those around it, in cells; less than 0 in it. */
-  private farIn(cell: number, kind: number, pulls: Float64Array, off: number): number {
+  /** How far a pixel of a cell, `off` its middle and pulled by `pulls`, is from the terrain at `kind` of those around it, in cells; less than 0 in it. */
+  private farIn({ kinds, own }: Surroundings, kind: number, pulls: Float64Array, off: number): number {
     if (pulls[kind] === 0) return Infinity;
-    const { kinds, own } = this.around(cell);
     let others = 0;
     for (let i = 0; i < kinds.length; i++) if (i !== kind) others += pulls[i];
     // Exact on the way from the middle of one cell to that of the next, where the simpler distance of `blend` hardly grows past half of it.
@@ -394,17 +395,18 @@ export class Land {
     const { width, height } = mapSpan({ cols, rows });
     const [px, py] = [clamp(Math.floor(x * side), 0, width * side - 1), clamp(Math.floor(y * side), 0, height * side - 1)];
     const cell = this.cellAt(px, py);
-    const kind = ground[cell] === UNSEEN ? -1 : this.around(cell).kinds.indexOf(terrain);
+    if (ground[cell] === UNSEEN) return Infinity;
+    const near = this.around(cell);
+    const kind = near.kinds.indexOf(terrain);
     if (kind < 0) return Infinity;
-    const [off, warp] = [this.offsetOf(cell, px, py), this.warpAt(px, py)];
+    const [off, warp] = [this.offsetOf(near, px, py), this.warpAt(px, py)];
     const [dx, dy] = [off.x + warp.x, off.y + warp.y];
-    this.pullOn(cell, dx, dy, this.pullsOnLobe);
-    return this.farIn(cell, kind, this.pullsOnLobe, Math.sqrt(dx * dx + dy * dy));
+    this.pullOn(near, dx, dy, this.pullsOnLobe);
+    return this.farIn(near, kind, this.pullsOnLobe, Math.sqrt(dx * dx + dy * dy));
   }
 
-  /** Puts how much the cells of each of the terrains around `cell` pull a point `dx`, `dy` off its middle in `pulls`, and gives how much they all do. */
-  private pullOn(cell: number, dx: number, dy: number, pulls: Float64Array): number {
-    const { kinds, kindOf, own } = this.around(cell);
+  /** Puts how much the cells of each of the terrains around a cell pull a point `dx`, `dy` off its middle in `pulls`, and gives how much they all do. */
+  private pullOn({ kinds, kindOf, own }: Surroundings, dx: number, dy: number, pulls: Float64Array): number {
     let all = 0;
     for (let kind = 0; kind < kinds.length; kind++) pulls[kind] = 0;
     if (own >= 0) {
@@ -425,9 +427,9 @@ export class Land {
    * reach of them all. Each cell pulls the pixel to its terrain by how near it is, so the notches between cells of one terrain fill up; a
    * higher terrain takes a little more. Out of reach of them all in a cell away from strips it is the lowest.
    */
-  private blend(cell: number, px: number, py: number, warpX: number, warpY: number): number {
+  private blend(near: Surroundings, px: number, py: number, warpX: number, warpY: number): number {
     const { scene: { looks }, pulls, gaps, found } = this;
-    const { kinds, filling, lowest: last, faint } = this.around(cell);
+    const { kinds, filling, lowest: last, faint } = near;
     found.isUnderBridge = false;
     found.onLine = false;
     if (filling.length === 0 && !faint) return 0;
@@ -435,10 +437,10 @@ export class Land {
       this.findOnly(filling[0]);
       return 1;
     }
-    const off = this.offsetOf(cell, px, py);
+    const off = this.offsetOf(near, px, py);
     const dx = off.x + warpX;
     const dy = off.y + warpY;
-    let rest = this.pullOn(cell, dx, dy, pulls);
+    let rest = this.pullOn(near, dx, dy, pulls);
     let reach = 1;
     if (faint && rest < FAINT.below) {
       let nearest = Infinity;
@@ -499,7 +501,7 @@ export class Land {
    * from all of them, and at least {@link CORNER_SHARE} where the nearest of them begins. The others have a 0; one with less does not pull.
    */
   shareOf(cell: number, px: number, py: number, counts: readonly number[]): number {
-    const { x: dx, y: dy } = this.offsetOf(cell, px, py);
+    const { x: dx, y: dy } = this.offsetOf(this.around(cell), px, py);
     let others = pull(dx, dy);
     let counted = 0;
     for (let i = 0; i < SIDES.length; i++) {
@@ -513,10 +515,11 @@ export class Land {
 
   /** How deep inside `terrain` a pixel of `cell` is, in cells: between the depths of the cells of that terrain around it, each counted by its pull. */
   depthAt(cell: number, terrain: number, px: number, py: number): number {
-    const { beside, evenDepth } = this.around(cell);
+    const near = this.around(cell);
+    const { beside, evenDepth } = near;
     const { land } = this.scene;
     if (evenDepth !== null && land[cell] === terrain) return evenDepth;
-    const { x: dx, y: dy } = this.offsetOf(cell, px, py);
+    const { x: dx, y: dy } = this.offsetOf(near, px, py);
     let [pulled, deep] = [0, 0];
     if (land[cell] === terrain) {
       pulled = pull(dx, dy);
@@ -565,14 +568,12 @@ export class Land {
 
   /** How far a pixel of `cell` is from its centre, in cells. */
   offCenter(cell: number, px: number, py: number): number {
-    const { x, y } = this.offsetOf(cell, px, py);
-    return Math.sqrt(x * x + y * y);
+    return lengthOf(this.offsetOf(this.around(cell), px, py));
   }
 
-  /** Where a pixel of `cell` is off its centre, in cells, no more than {@link FARTHEST}. */
-  private offsetOf(cell: number, px: number, py: number): MapPoint {
+  /** Where a pixel of a cell is off its centre, in cells, no more than {@link FARTHEST}. */
+  private offsetOf({ centre }: Surroundings, px: number, py: number): MapPoint {
     const { side } = this.scene;
-    const centre = centerOf(this.scene, cell);
     const x = (px + 0.5) / side - centre.x;
     const y = (py + 0.5) / side - centre.y;
     const far = x * x + y * y;
@@ -725,6 +726,7 @@ export class Land {
     const [own, ...kindOf] = fillings.map(other => (other === UNSEEN ? -1 : kinds.indexOf(other)));
     const isBanked = (at: number) => kinds.slice(0, at).some(higher => !looks[higher].liquid);
     return {
+      centre: centerOf(this.scene, cell),
       beside,
       kinds,
       own,
@@ -747,6 +749,10 @@ export class Land {
 
 /** The steps from a cell to those one and two away. */
 const TWO_AWAY = SIDES.flatMap((_, side) => [[side], [side, side], [side, (side + 1) % SIDES.length]]);
+
+function lengthOf({ x, y }: MapPoint): number {
+  return Math.sqrt(x * x + y * y);
+}
 
 /** How far the higher of two terrains reaches over the other at a pixel, in cells. */
 function teethAt(px: number, py: number): number {
