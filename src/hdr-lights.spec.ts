@@ -6,6 +6,7 @@ import type { HexMap } from './hex-map.js';
 import { hexScene, pictureSize, wholeBox } from './hex-scene.js';
 import { FILTERS, daylight, type MapFilter } from './map-filter.js';
 import { pageTurn } from './page-turn.js';
+import { FakeGpu } from './testing/fake-gpu.js';
 import { letterMap } from './testing/letter-map.js';
 import { mockCanvases, type CanvasPut } from './testing/mock-canvases.js';
 import { joinedPicture } from './testing/picture-compare.js';
@@ -36,96 +37,17 @@ describe('hdrOf', () => {
   });
 });
 
-/** As much of WebGPU as is used here: what it is given, in order, and what shows. */
-class FakeGpu {
-  /** The most pixels along a side; the mode a canvas is configured in shows in what it says of that only where it `knowsModes`. */
-  most = 8192;
-  knowsModes = true;
-  /** What throws. */
-  broken: 'configure' | 'copy' | null = null;
-  asked = 0;
-  drawn = 0;
-  brightness = 0;
-  /** Of the last copy to a texture: from where, and its size. */
-  copied: { readonly source: HTMLCanvasElement; readonly origin: readonly number[]; readonly size: readonly number[] } | null = null;
-  textures = 0;
-  readonly configured = new Set<HTMLCanvasElement>();
-  private readonly contexts = new Map<HTMLCanvasElement, unknown>();
-  private loses: () => void = () => undefined;
-  adapter: () => Promise<unknown> = () => Promise.resolve({ limits: { maxTextureDimension2D: this.most }, requestDevice: () => Promise.resolve(this.device()) });
-
-  requestAdapter(): Promise<unknown> {
-    this.asked++;
-    return this.adapter();
-  }
-
-  lose(): void {
-    this.loses();
-  }
-
-  contextOf(canvas: HTMLCanvasElement): unknown {
-    let mode: string | undefined;
-    const context = this.contexts.get(canvas) ?? {
-      configure: ({ toneMapping }: { toneMapping: { mode: string } }) => {
-        if (this.broken === 'configure') throw new TypeError('format');
-        mode = this.knowsModes ? toneMapping.mode : undefined;
-        this.configured.add(canvas);
-      },
-      unconfigure: () => this.configured.delete(canvas),
-      getConfiguration: () => ({ toneMapping: mode && { mode } }),
-      getCurrentTexture: () => {
-        if (!this.configured.has(canvas)) throw new Error('The canvas is not configured.');
-        return { createView: () => ({}) };
-      },
-    };
-    this.contexts.set(canvas, context);
-    return context;
-  }
-
-  private device(): unknown {
-    return {
-      lost: new Promise<void>(resolve => { this.loses = resolve; }),
-      createShaderModule: () => ({}),
-      createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
-      createBuffer: () => ({}),
-      createBindGroup: () => ({}),
-      createTexture: ({ size: [width, height] }: { size: number[] }) => {
-        this.textures++;
-        return { width, height, createView: () => ({}), destroy: () => this.textures-- };
-      },
-      createCommandEncoder: () => ({ beginRenderPass: () => ({ setPipeline: () => undefined, setBindGroup: () => undefined, draw: () => this.drawn++, end: () => undefined }), finish: () => ({}) }),
-      queue: {
-        copyExternalImageToTexture: ({ source, origin }: { source: HTMLCanvasElement; origin: number[] }, _to: unknown, size: number[]) => {
-          if (this.broken === 'copy') throw new Error('memory');
-          this.copied = { source, origin, size };
-        },
-        writeBuffer: (_buffer: unknown, _at: number, [brightness]: Float32Array) => { this.brightness = brightness; },
-        submit: () => undefined,
-      },
-    };
-  }
-}
-
 describe('setHdrLights', () => {
   let puts: CanvasPut[];
   let gpu: FakeGpu;
-  let screen: EventTarget & { matches: boolean };
+  let screen: FakeGpu['screen'];
   let [canvas, over, glow]: HTMLCanvasElement[] = [];
   let hex: HexCanvas;
 
   beforeEach(() => {
     puts = mockCanvases();
-    const flat = vi.mocked(HTMLCanvasElement.prototype.getContext).getMockImplementation() as unknown as (this: HTMLCanvasElement) => unknown;
-    const kinds = new WeakMap<HTMLCanvasElement, string>();
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement, kind: string) {
-      if ((kinds.get(this) ?? kind) !== kind) return null;
-      kinds.set(this, kind);
-      return (kind === 'webgpu' ? gpu.contextOf(this) : flat.call(this)) as never;
-    } as never);
     gpu = new FakeGpu();
-    vi.stubGlobal('navigator', { gpu });
-    screen = Object.assign(new EventTarget(), { matches: true });
-    vi.spyOn(window, 'matchMedia').mockImplementation(() => screen as unknown as MediaQueryList);
+    screen = gpu.screen;
     [canvas, over, glow] = Array.from({ length: 3 }, () => document.createElement('canvas'));
     hex = new HexCanvas(canvas);
   });
