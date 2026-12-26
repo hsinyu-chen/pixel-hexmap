@@ -9,7 +9,7 @@ import { Land } from './tile-land.js';
 import { mapPainter, piecesOf, waterPainter } from './tile-paint.js';
 import { emptyPixels, type Pixels } from './tile-pixels.js';
 import { recalled } from './tile-values.js';
-import { COARSEST, LEVELS, boxOfChunk, type ChunkSpot } from './view-levels.js';
+import { FARTHEST, LEVELS, boxOfChunk, type ChunkSpot } from './view-levels.js';
 
 /** The parts of a chunk that show the map, with its patterns in their usual and in their `lit` colours, and those with how its water then moves. Any other part is that of a {@link Region}, by its name. */
 export const DAY = 'day';
@@ -71,20 +71,21 @@ interface KeptLand {
   count: number;
 }
 
-/** The lands of a map. Only that of the level somebody looks at is kept from one question to the next, which takes a lot of memory; the coarsest has as many cells in a chunk as all chunks of that together, and is painted once. */
+/** The lands of a map. Only that of the level somebody looks at is kept from one question to the next, which takes a lot of memory, and not one from the farthest: a chunk of that has as many cells as all chunks of the others together, and is painted once. */
 class Lands {
   private kept: KeptLand | null = null;
-  private coarsest: KeptLand | null = null;
-  private sceneAt: ((side: number) => HexScene) | null = null;
+  private far: KeptLand | null = null;
+  private sceneAt: ReturnType<typeof scenesOf> | null = null;
 
   constructor(readonly version: number, readonly map: HexMap) {}
 
   at(level: number, isLit: boolean): Land {
     const kept = this.keptAt(level);
     if (kept?.isLit === isLit && kept.count++ < CHUNKS_OF_LAND) return kept.land;
-    const scene = (this.sceneAt ??= scenesOf(this.map))(LEVELS[level].side);
+    const { side, view } = LEVELS[level];
+    const scene = (this.sceneAt ??= scenesOf(this.map))(side, view);
     const land = new Land(isLit ? litScene(scene) : scene);
-    this[level === COARSEST ? 'coarsest' : 'kept'] = { level, isLit, land, count: 1 };
+    this[level >= FARTHEST ? 'far' : 'kept'] = { level, isLit, land, count: 1 };
     return land;
   }
 
@@ -93,13 +94,13 @@ class Lands {
     return this.at(level, this.keptAt(level)?.isLit ?? false);
   }
 
-  /** Forgets that of the coarsest level. */
-  dropCoarsest(): void {
-    this.coarsest = null;
+  /** Forgets that from the farthest. */
+  dropFar(): void {
+    this.far = null;
   }
 
   private keptAt(level: number): KeptLand | null {
-    const kept = level === COARSEST ? this.coarsest : this.kept;
+    const kept = level >= FARTHEST ? this.far : this.kept;
     return kept?.level === level ? kept : null;
   }
 
@@ -140,7 +141,7 @@ export class ChunkPainter {
     try {
       return yield* this.answerOf(question, lands, before);
     } finally {
-      lands.dropCoarsest();
+      lands.dropFar();
     }
   }
 

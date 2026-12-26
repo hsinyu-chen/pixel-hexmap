@@ -1,6 +1,7 @@
 import { expect, vi } from 'vitest';
+import { FAR_VIEWS } from '../far-view.js';
 import type { HexMap } from '../hex-map.js';
-import { insideOf, litScene, scenesOf } from '../hex-scene.js';
+import { insideOf, litScene, scenesOf, type HexScene } from '../hex-scene.js';
 import { HexView, type HexViewOptions } from '../hex-view.js';
 import { FILTERS, areLitBy, type MapFilter } from '../map-filter.js';
 import { applyFilters, regionPainter } from '../tile-filter.js';
@@ -31,6 +32,9 @@ export const cellAt = (col: number, row: number) => row * COLS + col;
 export const changedAt = (map: HexMap, ...cells: readonly number[]): HexMap => ({ ...map, cells: Array.from(map.cells, (look, at) => (cells.includes(at) ? (look + 1) % 8 : look)) });
 /** A filter over some columns of a map. */
 export const veil = (from: number, to: number, { cols, rows } = SMALL): MapFilter => ({ ...FILTERS.remembered, cells: Array.from({ length: cols * rows }, (_, cell) => cell).filter(cell => cell % cols >= from && cell % cols < to) });
+
+/** A map as it is drawn where a cell is `side` pixels wide. */
+export const seenAt = (map: HexMap, side: number): HexScene => scenesOf(map)(side, FAR_VIEWS.find(from => from.side === side)!.view);
 
 const NONE: readonly MapFilter[] = [];
 
@@ -77,7 +81,7 @@ export class ViewBench {
   }
 
   expected(map: HexMap, side: number, filters: readonly MapFilter[] = NONE): Goal {
-    const scene = scenesOf(map)(side);
+    const scene = seenAt(map, side);
     const land = new Land(areLitBy(filters) ? litScene(scene) : scene);
     const box = insideOf(this.page.sight, scene);
     const { picture, ...guides } = mapPainter(land)(box);

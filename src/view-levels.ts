@@ -1,3 +1,4 @@
+import { FAR_VIEWS, type FarView } from './far-view.js';
 import { mapSpan, type GridSize } from './hex-layout.js';
 import type { PixelBox } from './hex-scene.js';
 import type { PictureSize } from './map-canvases.js';
@@ -7,11 +8,14 @@ import { CELL_SIDE } from './tile-recipe.js';
 export interface ViewLevel {
   /** The side of a cell in pixels, even. */
   readonly side: number;
+  readonly view: FarView;
 }
 
-/** From close by to the farthest. */
-export const LEVELS: readonly ViewLevel[] = [{ side: CELL_SIDE }, { side: 12 }, { side: 6 }, { side: 4 }, { side: 2 }];
-export const COARSEST = LEVELS.length - 1;
+/** The last of those that somebody looks at, from close by to the farthest. */
+export const FARTHEST = FAR_VIEWS.length - 1;
+/** The one under all others, for where nothing of them is there yet: as from the farthest but without the pictures over towns, which would be as large as a village from close by. */
+export const COARSEST = FARTHEST + 1;
+export const LEVELS: readonly ViewLevel[] = [...FAR_VIEWS, { ...FAR_VIEWS[FARTHEST], view: { ...FAR_VIEWS[FARTHEST].view, marks: false } }];
 /** The least side of a cell at which somebody can see water move. */
 const MOVING_SIDE = CELL_SIDE / 2;
 
@@ -40,10 +44,10 @@ export function hasWaves(level: number): boolean {
   return LEVELS[level].side >= MOVING_SIDE;
 }
 
-/** The level for a map whose cells are `side` pixels of the screen wide: the closest that {@link isSharpAt} it, or the coarsest. */
+/** The level for a map whose cells are `side` pixels of the screen wide: the closest that {@link isSharpAt} it, or the farthest. */
 export function levelFor(side: number): number {
   const level = LEVELS.findIndex((_, at) => isSharpAt(at, side));
-  return level < 0 ? COARSEST : level;
+  return level < 0 ? FARTHEST : level;
 }
 
 export function levelSize(size: GridSize, level: number): PictureSize {

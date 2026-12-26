@@ -21,7 +21,6 @@ const NO_PICTURE: LitPicture = { size: { width: 0, height: 0 }, shines: false, l
 export class ViewStage {
   private coarse: ChunkSheet | null = null;
   private older: ChunkSheet | null = null;
-  /** null while the coarsest level is looked at. */
   private fine: ChunkSheet | null = null;
   private filters: readonly MapFilter[] = [];
   private wave = 0;
@@ -51,17 +50,16 @@ export class ViewStage {
   show(size: GridSize, level: number, { part, frame, side, isWhole }: { readonly part: Box; readonly frame: PictureSize; readonly side: number; readonly isWhole: boolean }): void {
     this.isSeen = true;
     const { ownerDocument: document } = this.frame;
-    const isCoarse = level === COARSEST;
     this.coarse ??= this.added(new ChunkSheet(document, COARSEST, size));
-    if (level !== (this.fine?.level ?? COARSEST)) {
+    if (level !== this.fine?.level) {
       if (isWhole) this.settle();
       if (this.older) this.fine?.dispose();
       else this.older = this.fine;
-      this.fine = isCoarse ? null : this.added(new ChunkSheet(document, level, size));
+      this.fine = this.added(new ChunkSheet(document, level, size));
     }
     this.move(this.coarse, boxAround(part, COARSEST, size, 0), () => coarseAround(part, size));
-    if (this.fine) this.move(this.fine, boxAround(part, level, size, LEAST_ROOM), () => boxAround(part, level, size, NEAR));
-    for (const sheet of this.sheets()) sheet.fit(frame, (isCoarse || sheet !== this.coarse) && isSharpAt(sheet.level, side));
+    this.move(this.fine, boxAround(part, level, size, LEAST_ROOM), () => boxAround(part, level, size, NEAR));
+    for (const sheet of this.sheets()) sheet.fit(frame, sheet !== this.coarse && isSharpAt(sheet.level, side));
     this.follow();
   }
 

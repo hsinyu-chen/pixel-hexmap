@@ -2,12 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { layLights, layersOf } from './filter-layers.js';
 import type { HexMap } from './hex-map.js';
-import { litScene, scenesOf, wholeBox } from './hex-scene.js';
+import { litScene, wholeBox } from './hex-scene.js';
 import { FILTERS, areLitBy } from './map-filter.js';
 import { emptyLike } from './map-canvases.js';
 import { FakeGpu } from './testing/fake-gpu.js';
 import { joinedPicture } from './testing/picture-compare.js';
-import { SEA, SMALL, ViewBench, changedAt, eventually, veil } from './testing/view-bench.js';
+import { SEA, SMALL, ViewBench, changedAt, eventually, seenAt, veil } from './testing/view-bench.js';
 import { Land } from './tile-land.js';
 import { mapPainter, waterPainter } from './tile-paint.js';
 import type { Pixels } from './tile-pixels.js';
@@ -41,7 +41,7 @@ describe('HexView', () => {
     function goalOf(map: HexMap, side: number, isLit: boolean): readonly Pixels[] {
       const known = goals.get(map) ?? new Map<string, readonly Pixels[]>();
       goals.set(map, known);
-      const scene = scenesOf(map)(side);
+      const scene = seenAt(map, side);
       const goal = known.get(`${side} ${isLit}`) ?? waterPainter(new Land(isLit ? litScene(scene) : scene))(wholeBox(scene))!;
       known.set(`${side} ${isLit}`, goal);
       return goal;
@@ -182,7 +182,7 @@ describe('HexView', () => {
 
     /** Expects the lights to be those of `map` painted at once, in the place of the picture. */
     function expectLights(map: HexMap, filters = [night], side = 24): void {
-      const scene = scenesOf(map)(side);
+      const scene = seenAt(map, side);
       const whole = wholeBox(scene);
       const { picture, ...guides } = mapPainter(new Land(areLitBy(filters) ? litScene(scene) : scene))(whole);
       const canvases = Object.fromEntries(Object.entries(guides).map(([name, pixels]) => [name, pixels && canvasOf(pixels)]));

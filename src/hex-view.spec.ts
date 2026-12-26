@@ -1,10 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HexMap } from './hex-map.js';
+import { scenesOf, wholeBox } from './hex-scene.js';
 import { HexView } from './hex-view.js';
 import { FILTERS } from './map-filter.js';
+import { firstDifference } from './testing/picture-compare.js';
 import { WorkerHere } from './testing/scrolled-page.js';
-import { BROKEN, MAP, SMALL, ViewBench, cellAt, changedAt, eventually, mapOf } from './testing/view-bench.js';
+import { BROKEN, MAP, SMALL, ViewBench, cellAt, changedAt, eventually, mapOf, seenAt } from './testing/view-bench.js';
+import { Land } from './tile-land.js';
+import { landPainter } from './tile-paint.js';
 
 describe('HexView', () => {
   let bench: ViewBench;
@@ -35,17 +39,19 @@ describe('HexView', () => {
     bench.expectShown(MAP);
   });
 
-  it('has the coarsest level under all of it, where nothing of the others is there yet', async () => {
+  it('has the coarsest level under all of it, without the pictures over towns, where nothing of the others is there yet', async () => {
     bench.open();
     await bench.view.show(MAP);
+    const scene = scenesOf(MAP)(2, { ...seenAt(MAP, 2).view, marks: false });
+    const goal = landPainter(new Land(scene))(wholeBox(scene));
+    expect(seenAt(MAP, 2).view.marks).toBe(true);
     await eventually(() => {
       const [coarse] = bench.page.canvases;
       expect([coarse.width, coarse.height]).toEqual([(MAP.cols + 0.5) * 2, (MAP.rows + 0.5) * 2]);
       const copy = document.createElement('canvas');
       [copy.width, copy.height] = [coarse.width, coarse.height];
       copy.getContext('2d')!.drawImage(coarse, 0, 0);
-      const { data } = bench.puts[bench.puts.length - 1];
-      expect(data.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
+      expect(firstDifference(bench.puts[bench.puts.length - 1], goal)).toBeNull();
     });
   });
 
@@ -59,7 +65,7 @@ describe('HexView', () => {
       bench.expectShown(MAP, level);
       expect(bench.page.canvases).not.toContain(picture);
     });
-    expect(bench.page.canvases).toHaveLength(level === 2 ? 2 : 4);
+    expect(bench.page.canvases).toHaveLength(4);
   });
 
   it('shows the same after it was zoomed out and in again and again', async () => {
@@ -89,6 +95,17 @@ describe('HexView', () => {
     const again = bench.puts.length;
     expect(await bench.view.show({ ...map, cells: [...map.cells as number[]] })).toBe(true);
     expect(bench.puts.slice(again).filter(({ canvas }) => canvas === picture)).toEqual([]);
+  });
+
+  it('has the picture over a town come and go with it from far away', async () => {
+    const grass = { ...SMALL, cells: Array.from(SMALL.cells, () => 0) };
+    const town = { ...grass, cells: grass.cells.map((_, cell) => (cell === 5 * SMALL.cols + 7 ? 4 : 0)) };
+    bench.open({ workers: 0 }, 4, grass);
+    for (const map of [grass, town, grass]) {
+      await bench.view.show(map);
+      bench.expectShown(map, 4);
+    }
+    expect(new Land(seenAt(town, 4)).marks).toHaveLength(1);
   });
 
   it('paints a look that no cell had until now', async () => {
