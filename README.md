@@ -35,7 +35,7 @@ The package is ESM with types, for any current browser and Node 22 or later.
 | `pixel-hexmap/prompt` | What to ask a language model for a look or a whole map with, and the reading of its answer; what each kind of place is, in a few words. |
 | `pixel-hexmap/gestures` | Tells of [dragging and zooming](#dragging-and-zooming) with the wheel, a mouse, a pen and fingers. Tiny, and draws nothing. |
 | `pixel-hexmap/worker` | What a worker of [`HexView`](#large-maps) runs. Most bundlers find it by themselves. |
-| `pixel-hexmap/random` | Makes [random maps](#random-maps) from a seed. Small as well. |
+| `pixel-hexmap/random` | Makes [random maps](#random-maps) from a seed, and the map of [a world that is known already](#a-world-that-is-known-already). Small as well. |
 | `pixel-hexmap/testing` | Helps to test a page that draws maps. Needs `vitest`. |
 
 ## A map in the browser
@@ -406,6 +406,47 @@ const foodAt = (cell: number) => {
 ```
 
 In the `looks` of the map the biomes come first, in their order: a cell with a number below `biomes.length` is that biome, which finds it in the tables of your game as well. After them come `sea`, `lake`, `river`, `road`, `town`, `structure` and `farmland`, in this order. The cell that `towns` names is the `structure`; the houses and fields of the town lie around it.
+
+### A world that is known already
+
+Where a story says which towns there are and what lies between them, `worldMap` puts those where they belong and makes up the rest: the line of the coast, hills and woods, small rivers, villages and the course of the roads.
+
+<!-- examples/random.ts#world -->
+```ts
+import { worldMap, type World } from 'pixel-hexmap/random';
+
+const world: World = {
+  sea: ['west'],
+  ways: 'paved_near_cities',
+  places: [
+    { name: 'Harrowgate', at: { x: 0, y: 0 }, kind: 'city', walled: true },
+    { name: 'Saltmouth', at: { x: -110, y: 20 }, kind: 'town', bySea: true },
+    { name: 'High Pass', at: { x: 90, y: -20 }, kind: 'pass' },
+  ],
+  grounds: [
+    { at: { x: 0, y: 70 }, radius: 50, height: 0.3, fields: 0.9 },
+    { at: { x: 100, y: -20 }, radius: 40, height: 0.95 },
+  ],
+  rivers: [{ name: 'The Harrow', through: [{ x: 100, y: -20 }, { x: 0, y: 0 }], into: 'sea' }],
+};
+const realm = worldMap({ world, cellSize: 5 });
+for (const problem of realm.problems) console.warn(problem);
+```
+
+<img src="docs/world.png" width="798" alt="The map of this world: Harrowgate behind its walls on a river, Saltmouth by the sea in the west, High Pass in the mountains in the east, fields in the south.">
+
+Points and lengths are in any one unit, kilometres here, with `x` eastward and `y` southward from wherever suits. `cellSize` is how far it is across a cell, and the map is as large as the world needs: with half of that it has four times the cells, and all that is named stays where it is.
+
+| In a world | |
+|---|---|
+| `places` | Each with a `name`, where it is and its `kind`: `city`, `town`, `village`, `castle`, `pass` for a way through mountains, or `spot`, where nothing is built. `walled` puts a wall around a city, with a gate wherever a road goes through it, `bySea` brings the sea up to it. |
+| `grounds` | Parts of the land with a nature of their own, each as far as its `radius` goes: `height`, `moisture`, `temperature` and how much of it is `fields`, all from 0 to 1. They fade into what is around them. |
+| `rivers`, `lakes` | A river rises near the first of its points and goes by the others, `into` the `sea`, over the `edge` of the map, or without it into what is nearest. |
+| `sea` | The sides the sea is on. |
+| `ways` | What joins the places, but not across the sea or a lake: `tracks`, `paved_near_cities`, `paved` or `none`. |
+| `climate` | What the land is like where no ground says so, one of `CLIMATES` for example. |
+
+What comes back is a map and where things are on it: `places` has the cell of each place, in their order, `rivers` those of the world first. `problems` says in sentences what is not as the world has it, such as a town that had to move out of a lake. `seed`, `biomes` and the order of the `looks` are as for a random map, with `track`, `city`, `wall` and `gate` among the looks besides.
 
 ## Day, night and fog
 

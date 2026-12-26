@@ -27,4 +27,25 @@ const foodAt = (cell: number) => {
 };
 // #endregion
 
-export { biomes, foodAt, island, map, rivers, roads, scene, towns };
+// #region world
+import { worldMap, type World } from 'pixel-hexmap/random';
+
+const world: World = {
+  sea: ['west'],
+  ways: 'paved_near_cities',
+  places: [
+    { name: 'Harrowgate', at: { x: 0, y: 0 }, kind: 'city', walled: true },
+    { name: 'Saltmouth', at: { x: -110, y: 20 }, kind: 'town', bySea: true },
+    { name: 'High Pass', at: { x: 90, y: -20 }, kind: 'pass' },
+  ],
+  grounds: [
+    { at: { x: 0, y: 70 }, radius: 50, height: 0.3, fields: 0.9 },
+    { at: { x: 100, y: -20 }, radius: 40, height: 0.95 },
+  ],
+  rivers: [{ name: 'The Harrow', through: [{ x: 100, y: -20 }, { x: 0, y: 0 }], into: 'sea' }],
+};
+const realm = worldMap({ world, cellSize: 5 });
+for (const problem of realm.problems) console.warn(problem);
+// #endregion
+
+export { biomes, foodAt, island, map, realm, rivers, roads, scene, towns, world };

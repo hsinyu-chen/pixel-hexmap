@@ -4,6 +4,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 
 ## 1.2.0
 
+- `worldMap` of `pixel-hexmap/random` makes the map of a world that is written down: its towns, lands, rivers and lakes are where they are said to be, and the rest is made up around them. [More](README.md#a-world-that-is-known-already).
 - A `track` one cell wide goes over water on planks, in every style, and so does the `road` of `western`; it was a strip of earth there. One that ends in the water is a pier. `planks` in the `strip` of a recipe gives a look of your own the same.
 
 ## 1.1.1

@@ -1,0 +1,248 @@
+import { describe, expect, it } from 'vitest';
+import { centerOf, neighborsOf } from '../hex-layout.js';
+import { hash } from '../tile-noise.js';
+import { DEFAULT_BIOMES, worldMap, type World, type WorldMap, type WorldMapSettings } from './index.js';
+
+const SEEDS = Array.from({ length: 6 }, (_, seed) => seed);
+const at = (x: number, y: number) => ({ x, y });
+
+/** A coast in the east, mountains in the north with a pass into them, fields in the south, and dry land in the west. In kilometres. */
+const COUNTRY: World = {
+  sea: ['east'],
+  places: [
+    { name: 'Harrowgate', at: at(0, 0), kind: 'city', walled: true },
+    { name: 'Saltmouth', at: at(120, 10), kind: 'town', bySea: true },
+    { name: 'Millbrook', at: at(-20, 90), kind: 'village' },
+    { name: 'High Keep', at: at(10, -120), kind: 'castle' },
+    { name: 'The Gap', at: at(5, -70), kind: 'pass' },
+    { name: 'The Standing Stone', at: at(-90, 40), kind: 'spot' },
+  ],
+  grounds: [
+    { at: at(10, -110), radius: 60, height: 0.97 },
+    { at: at(-20, 100), radius: 50, height: 0.2, fields: 0.9 },
+    { at: at(-120, 0), radius: 60, moisture: 0.05, temperature: 0.9, height: 0.3 },
+  ],
+  lakes: [{ name: 'Mirror Lake', at: at(60, 70), radius: 15 }],
+  rivers: [{ name: 'Harrow', through: [at(-20, -20), at(0, 6), at(60, 0)], into: 'sea' }, { name: 'Mill', through: [at(-60, 80), at(-20, 86)] }],
+};
+/** Islands with nothing said of the land. In miles. */
+const ISLES: World = {
+  sea: ['north', 'east', 'south', 'west'],
+  climate: { temperature: 0.8, moisture: 0.7, mountains: 0.5 },
+  ways: 'none',
+  places: [{ name: 'Port Maren', at: at(18, 22), kind: 'city', bySea: true }, { name: 'The Watch', at: at(40, -14), kind: 'castle' }, { name: 'Reed Landing', at: at(-38, 20), kind: 'village' }],
+};
+const apart = (a: { readonly x: number; readonly y: number }, b: { readonly x: number; readonly y: number }) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+const of = (world: World, more: Omit<WorldMapSettings, 'world'>) => worldMap({ world, ...more });
+const countries = SEEDS.map(seed => of(COUNTRY, { cellSize: 5, seed }));
+
+const lookAt = ({ map }: WorldMap, cell: number) => map.looks[map.cells[cell]] as string;
+const around = ({ map }: WorldMap, cell: number, far: number): number[] => {
+  const steps = new Map([[cell, 0]]);
+  for (const [here, step] of steps) if (step < far) for (const next of neighborsOf(map, here)) if (!steps.has(next)) steps.set(next, step + 1);
+  return [...steps.keys()];
+};
+const looksAround = (made: WorldMap, cell: number, far: number) => around(made, cell, far).map(here => lookAt(made, here));
+const share = (looks: readonly string[], ...wanted: readonly string[]) => looks.filter(look => wanted.includes(look)).length / looks.length;
+/** How far the cells of two places are apart on the map, in the unit of the world. */
+const between = ({ map, places }: WorldMap, one: number, other: number, cellSize: number) => {
+  const [a, b] = [centerOf(map, places[one]), centerOf(map, places[other])];
+  return at((b.x - a.x) * cellSize, (b.y - a.y) * cellSize);
+};
+
+describe('worldMap', () => {
+  it('is the same for the same settings, today as when this was written, and another for another seed', () => {
+    expect(of(COUNTRY, { cellSize: 5, seed: 2 })).toEqual(countries[2]);
+    const numbers = [...countries, of(ISLES, { cellSize: 1 })].flatMap(({ map, places, rivers, roads }) => [...map.cells, ...places, ...rivers.flat(), ...roads.flat()]);
+    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('e7c875da');
+    expect(new Set(countries.map(({ map }) => map.cells.join())).size).toBe(SEEDS.length);
+  });
+
+  it('puts the places as far from each other as they are, whatever the size of a cell', () => {
+    for (const [cellSize, made] of [...countries.map(country => [5, country] as const), [10, of(COUNTRY, { cellSize: 10 })] as const, [3, of(COUNTRY, { cellSize: 3 })] as const]) {
+      expect(made.problems).toEqual([]);
+      COUNTRY.places.forEach((place, i) => {
+        expect(apart(between(made, 0, i, cellSize), place.at)).toBeLessThan(cellSize * 5);
+      });
+    }
+  });
+
+  it('builds what each place is', () => {
+    for (const made of countries) {
+      const [city, town, village, castle, pass, spot] = made.places;
+      expect([city, town, village, castle].map(cell => lookAt(made, cell))).toEqual(['structure', 'town', 'town', 'structure']);
+      const wall = around(made, city, 3).filter(cell => !around(made, city, 2).includes(cell)).map(cell => lookAt(made, cell));
+      expect(share(wall, 'wall', 'gate', 'river')).toBe(1);
+      expect(wall).toContain('gate');
+      expect(looksAround(made, pass, 2)).toContain('mountain');
+      expect(share(looksAround(made, spot, 1), 'track', 'road', 'town', 'structure', 'city')).toBe(0);
+    }
+  });
+
+  it('has the sea on its sides alone, and up to the places by it', () => {
+    for (const made of countries) {
+      const { cols, rows } = made.map;
+      const edge = (col: number) => Array.from({ length: rows }, (_, row) => lookAt(made, row * cols + col));
+      expect(share(edge(cols - 1), 'sea')).toBe(1);
+      expect(share(edge(0), 'sea')).toBe(0);
+      expect(looksAround(made, made.places[1], 4)).toContain('sea');
+    }
+    const { map } = of({ ...COUNTRY, sea: [] }, { cellSize: 5 });
+    expect(map.cells.filter(look => map.looks[look] === 'sea' || map.looks[look] === 'beach')).toEqual([]);
+  });
+
+  it('makes the grounds what they are said to be', () => {
+    for (const made of countries) {
+      const [, , village, castle] = made.places;
+      expect(share(looksAround(made, castle, 6), 'mountain', 'hills', 'structure', 'track', 'river')).toBeGreaterThan(0.6);
+      expect(share(looksAround(made, village, 5), 'farmland')).toBeGreaterThan(0.35);
+      expect(share(made.map.cells.map((_, cell) => lookAt(made, cell)), 'desert', 'barren')).toBeGreaterThan(0.03);
+    }
+  });
+
+  it('leads its rivers by all of their points to where they end, without a gap', () => {
+    for (const made of countries) {
+      const { map, rivers } = made;
+      const [city] = made.places;
+      const middle = centerOf(map, city);
+      COUNTRY.rivers!.forEach(({ through }, i) => {
+        const course = rivers[i];
+        expect(course.every((cell, k) => k === 0 || neighborsOf(map, course[k - 1]).includes(cell))).toBe(true);
+        for (const point of through) {
+          const offs = course.map(cell => centerOf(map, cell)).map(({ x, y }) => apart(at((x - middle.x) * 5, (y - middle.y) * 5), point));
+          expect(Math.min(...offs)).toBeLessThan(5 * 4);
+        }
+      });
+      expect(neighborsOf(map, rivers[0][rivers[0].length - 1]).map(cell => lookAt(made, cell))).toContain('sea');
+    }
+  });
+
+  it('has the lakes of the world in one piece each, and no others', () => {
+    for (const seed of SEEDS) {
+      const made = of({ ...COUNTRY, sea: [], rivers: [] }, { cellSize: 5, seed });
+      const lakes = made.map.cells.flatMap((_, cell) => (lookAt(made, cell) === 'lake' ? [cell] : []));
+      expect(lakes.length).toBeGreaterThan(20);
+      const piece = new Set(lakes.slice(0, 1));
+      for (const cell of piece) for (const beside of neighborsOf(made.map, cell)) if (lookAt(made, beside) === 'lake') piece.add(beside);
+      expect(piece.size).toBe(lakes.length);
+    }
+  });
+
+  it('joins the places by roads, paved near a city where they are said to be, on over a pass, or has none', () => {
+    for (const made of countries) {
+      const reached = new Set([made.places[0]]);
+      for (let more = true; more;) {
+        const way = made.roads.find(road => reached.has(road[0]) !== reached.has(road[road.length - 1]));
+        more = way !== undefined;
+        if (way) for (const end of [way[0], way[way.length - 1]]) reached.add(end);
+      }
+      expect(made.places.map(place => reached.has(place))).toEqual([true, true, true, true, true, false]);
+      expect(made.roads.filter(road => road[0] === made.places[4] || road[road.length - 1] === made.places[4]).length).toBeGreaterThan(1);
+      expect(made.map.cells.some((_, cell) => lookAt(made, cell) === 'road')).toBe(false);
+    }
+    const paved = of({ ...COUNTRY, ways: 'paved_near_cities' }, { cellSize: 5 });
+    expect(looksAround(paved, paved.places[0], 5)).toContain('road');
+    expect(looksAround(paved, paved.places[0], 5)).not.toContain('track');
+    expect(paved.map.cells.some((_, cell) => lookAt(paved, cell) === 'track')).toBe(true);
+    expect(of(ISLES, { cellSize: 1 }).roads).toEqual([]);
+  });
+
+  it('is as large as the world, and as is asked for at least', () => {
+    const { cols, rows } = of(COUNTRY, { cellSize: 5 }).map;
+    expect(of(COUNTRY, { cellSize: 10 }).map).toMatchObject({ cols: Math.ceil(cols / 2), rows: Math.ceil(rows / 2) });
+    expect(of({ ...COUNTRY, width: 1000 }, { cellSize: 5 }).map.cols).toBeGreaterThan(200);
+    expect(of({ places: [COUNTRY.places[0]] }, { cellSize: 5 }).map.cols).toBeGreaterThanOrEqual(12);
+  });
+
+  it('builds a city around what stands beside it, in whatever order they come, and leaves a spot as it is', () => {
+    const [capital, palace, stone]: World['places'] = [{ name: 'Capital', at: at(0, 0), kind: 'city', walled: true }, { name: 'The Palace', at: at(6, 0), kind: 'castle' }, { name: 'The Stone', at: at(-6, 0), kind: 'spot' }];
+    for (const places of [[capital, palace, stone], [stone, palace, capital]]) {
+      for (const seed of SEEDS) {
+        const made = of({ places }, { cellSize: 5, seed });
+        const looks = Object.fromEntries(places.map(({ name }, i) => [name, lookAt(made, made.places[i])]));
+        expect(looks).toMatchObject({ Capital: 'structure', 'The Palace': 'structure' });
+        expect(made.map.cells[made.places[places.indexOf(stone)]]).toBeLessThan(DEFAULT_BIOMES.length);
+      }
+    }
+  });
+
+  it('has its own villages outside the walls and no road over a spot, on a small map too', () => {
+    const places: World['places'] = [COUNTRY.places[0], { name: 'The Stone', at: at(60, 0), kind: 'spot' }, { name: 'Millbrook', at: at(120, 0), kind: 'town' }];
+    for (const seed of Array.from({ length: 30 }, (_, i) => i)) {
+      const made = of({ places, width: 200, height: 120 }, { cellSize: 10, seed, villages: 6 });
+      const walls = new Set(around(made, made.places[0], 3));
+      expect(made.villages.filter(village => walls.has(village))).toEqual([]);
+      expect(made.roads.flat()).not.toContain(made.places[1]);
+    }
+  });
+
+  it('has no gap in a wall where a town stands beside it, in whatever order they come', () => {
+    const [capital, town]: World['places'] = [{ name: 'Capital', at: at(0, 0), kind: 'city', walled: true }, { name: 'Saddlers', at: at(20, 0), kind: 'town' }];
+    for (const seed of Array.from({ length: 20 }, (_, i) => i)) {
+      const [one, other] = [[capital, town], [town, capital]].map(places => of({ places, ways: 'none' }, { cellSize: 5, seed }));
+      const [inside, all] = [2, 3].map(far => around(one, one.places[0], far));
+      expect(other.places[1]).toBe(one.places[0]);
+      for (const made of [one, other]) {
+        const ring = all.filter(cell => !inside.includes(cell) && !['river', 'lake'].includes(lookAt(made, cell)));
+        expect(ring.filter(cell => lookAt(made, cell) !== 'wall')).toEqual([]);
+      }
+    }
+  });
+
+  it('has a river that rises in a lake go on to other water, and a cell at least of the smallest lake', () => {
+    for (const seed of SEEDS) {
+      const made = of({ places: [{ name: 'Inn', at: at(0, 60), kind: 'village' }], lakes: [{ name: 'Mere', at: at(0, 0), radius: 25 }, { name: 'Pool', at: at(60, 0), radius: 1 }], rivers: [{ name: 'Mill', through: [at(0, 0)] }] }, { cellSize: 5, seed });
+      expect(made.problems).toEqual([]);
+      expect(made.rivers[0].filter(cell => lookAt(made, cell) !== 'lake').length).toBeGreaterThan(0);
+      const pool = made.map.cells.flatMap((_, cell) => (lookAt(made, cell) === 'lake' && !around(made, cell, 8).includes(made.rivers[0][0]) ? [cell] : []));
+      expect(pool.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('has land around a lake by the sea, and a river through a lake it goes by', () => {
+    for (const seed of SEEDS) {
+      const made = of({ sea: ['west'], places: [{ name: 'Inn', at: at(0, 0), kind: 'village' }], lakes: [{ name: 'Mere', at: at(-90, 0), radius: 15 }], rivers: [{ name: 'Mill', through: [at(-90, 0), at(-20, 20)], into: 'edge' }] }, { cellSize: 5, seed });
+      expect(made.problems).toEqual([]);
+      expect(made.map.cells.filter((_, cell) => lookAt(made, cell) === 'lake').length).toBeGreaterThan(8);
+      const { cols, rows } = made.map;
+      const mouth = made.rivers[0][made.rivers[0].length - 1];
+      expect([mouth % cols, Math.floor(mouth / cols)].some((place, i) => place === 0 || place === [cols, rows][i] - 1)).toBe(true);
+      expect(neighborsOf(made.map, mouth).filter(cell => lookAt(made, cell) === 'sea').length).toBeLessThan(4);
+      expect(made.rivers[0].some(cell => lookAt(made, cell) === 'lake')).toBe(true);
+    }
+  });
+
+  it('says what it could not do', () => {
+    const inLake: World = { places: [{ name: 'Drowned', at: at(0, 0), kind: 'village' }, { name: 'Far', at: at(60, 0), kind: 'village' }], lakes: [{ name: 'Deep', at: at(0, 0), radius: 12 }] };
+    expect(of(inLake, { cellSize: 1 }).problems).toEqual([expect.stringMatching(/^Drowned is \d+ from where it was to be/)]);
+    const inland: World = { places: COUNTRY.places.slice(0, 2), rivers: [{ name: 'Lost', through: [at(0, 0)], into: 'sea' }] };
+    expect(of(inland, { cellSize: 5 }).problems).toEqual(['Lost does not come to the sea.', 'Saltmouth is not by the sea.']);
+  });
+
+  it('makes no sea of a bay that other land lies across', () => {
+    const { map, problems } = of({ sea: ['south'], places: [{ name: 'Landlocked', at: at(0, 0), kind: 'town', bySea: true }], grounds: [{ at: at(0, 150), radius: 110 }] }, { cellSize: 5 });
+    expect(problems).toEqual(['Landlocked is not by the sea.']);
+    const seaCells = map.cells.flatMap((look, cell) => (map.looks[look] === 'sea' ? [cell] : []));
+    const reached = new Set(seaCells.filter(cell => cell >= map.cells.length - map.cols));
+    for (const cell of reached) for (const next of neighborsOf(map, cell)) if (map.looks[map.cells[next]] === 'sea') reached.add(next);
+    expect(reached.size).toBe(seaCells.length);
+  });
+
+  it('throws for what makes no sense, and says where it is', () => {
+    const [city] = COUNTRY.places;
+    const wrong = (world: Partial<World>, cellSize = 5) => () => of({ places: [city], ...world }, { cellSize });
+    expect(wrong({ places: [] })).toThrow('`places` is []; it takes at least one.');
+    expect(wrong({ places: [city, { ...city, at: at(NaN, 0) }] })).toThrow('`places[1].at`');
+    expect(wrong({ places: [{ ...city, kind: 'metropolis' as 'city' }] })).toThrow('`places[0].kind` is "metropolis"; it takes one of city, town');
+    expect(wrong({ grounds: [{ at: at(0, 0), radius: 5, height: 2 }] })).toThrow('`grounds[0].height` is 2; it takes a number from 0 to 1.');
+    expect(wrong({ lakes: [{ name: 'a', at: at(0, 0), radius: 0 }] })).toThrow('`lakes[0].radius`');
+    expect(wrong({ rivers: [{ name: 'a', through: [] }] })).toThrow('`rivers[0].through`');
+    expect(wrong({ sea: ['up' as 'north'] })).toThrow('`sea[0]`');
+    expect(wrong({ lakes: [{ name: 'a', at: at(0, 0), radius: Infinity }] })).toThrow('`lakes[0].radius` is Infinity');
+    expect(wrong({ climate: { temperature: 2, moisture: 0, mountains: 0 } })).toThrow('`climate.temperature` is 2; it takes a number from 0 to 1.');
+    expect(wrong({}, 0)).toThrow('`cellSize` is 0');
+    expect(wrong({}, Infinity)).toThrow('`cellSize` is Infinity');
+    for (const [more, message] of [[{ villages: -1 }, '`villages` is -1'], [{ streams: 2.5 }, '`streams` is 2.5'], [{ seed: NaN }, '`seed` is NaN']] as const) expect(() => of(COUNTRY, { cellSize: 5, ...more })).toThrow(message);
+    expect(wrong({ width: 1e6 }, 1)).toThrow('Take a larger one.');
+  });
+});

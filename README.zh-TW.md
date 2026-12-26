@@ -35,7 +35,7 @@ npm install pixel-hexmap
 | `pixel-hexmap/prompt` | 請語言模型寫圖樣或排整張地圖用的提示,以及讀取它的回答;還有每種地點的一句說明。 |
 | `pixel-hexmap/gestures` | 回報滾輪、滑鼠、觸控筆與手指的[拖曳與縮放](#拖曳與縮放)。非常小,不畫圖。 |
 | `pixel-hexmap/worker` | [`HexView`](#大地圖) 的 Worker 執行的程式,多數打包工具會自己找到。 |
-| `pixel-hexmap/random` | 用種子做出[隨機地圖](#隨機地圖),也很小。 |
+| `pixel-hexmap/random` | 用種子做出[隨機地圖](#隨機地圖),或畫出[已經有設定的世界](#已經有設定的世界)。也很小。 |
 | `pixel-hexmap/testing` | 幫忙測試會畫地圖的頁面,需要 `vitest`。 |
 
 ## 在瀏覽器畫一張地圖
@@ -406,6 +406,47 @@ const foodAt = (cell: number) => {
 ```
 
 地圖的 `looks` 依表的順序先放生態系:格子的數字小於 `biomes.length` 時就是第幾個生態系,拿它也能查你遊戲裡的資料。後面依序是 `sea`、`lake`、`river`、`road`、`town`、`structure`、`farmland`。`towns` 指的那一格是 `structure`,城鎮的房子與田在它周圍。
+
+### 已經有設定的世界
+
+故事已經寫了有哪些城鎮、中間隔著什麼的時候,`worldMap` 把它們放在該在的地方,其他的自己補:海岸線、丘陵與樹林、小河、村莊,還有路怎麼走。
+
+<!-- examples/random.ts#world -->
+```ts
+import { worldMap, type World } from 'pixel-hexmap/random';
+
+const world: World = {
+  sea: ['west'],
+  ways: 'paved_near_cities',
+  places: [
+    { name: 'Harrowgate', at: { x: 0, y: 0 }, kind: 'city', walled: true },
+    { name: 'Saltmouth', at: { x: -110, y: 20 }, kind: 'town', bySea: true },
+    { name: 'High Pass', at: { x: 90, y: -20 }, kind: 'pass' },
+  ],
+  grounds: [
+    { at: { x: 0, y: 70 }, radius: 50, height: 0.3, fields: 0.9 },
+    { at: { x: 100, y: -20 }, radius: 40, height: 0.95 },
+  ],
+  rivers: [{ name: 'The Harrow', through: [{ x: 100, y: -20 }, { x: 0, y: 0 }], into: 'sea' }],
+};
+const realm = worldMap({ world, cellSize: 5 });
+for (const problem of realm.problems) console.warn(problem);
+```
+
+<img src="docs/world.png" width="798" alt="這個世界的地圖:河邊有城牆的 Harrowgate、西邊靠海的 Saltmouth、東邊山裡的 High Pass,南邊是田。">
+
+位置與長度用同一種單位就好,這裡是公里;`x` 往東、`y` 往南,從哪裡算起都可以。`cellSize` 是一格有多寬,地圖的大小跟著世界走:縮成一半時格子變成四倍,有名字的東西都留在原地。
+
+| 世界裡的 | |
+|---|---|
+| `places` | 每個地點的 `name`、位置與 `kind`:`city`、`town`、`village`、`castle`、`pass`(穿過山的路)、`spot`(沒有建築的地方)。`walled` 讓城市圍上城牆,有路穿過的地方開城門;`bySea` 讓海靠到它旁邊。 |
+| `grounds` | 有自己樣子的一塊地,範圍到 `radius` 為止:`height`、`moisture`、`temperature`,以及有多少是田(`fields`),都是 0 到 1。邊緣會漸漸變成周圍的樣子。 |
+| `rivers`、`lakes` | 河從第一個點附近發源,依序經過其他的點;`into` 寫 `sea` 流進海,寫 `edge` 流出地圖,不寫就流到最近的水或地圖邊緣。 |
+| `sea` | 哪幾邊是海。 |
+| `ways` | 地點之間的路(不會越過海或湖):`tracks`、`paved_near_cities`、`paved` 或 `none`。 |
+| `climate` | 沒有特別寫的陸地是什麼樣子,例如 `CLIMATES` 裡的一組。 |
+
+回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`rivers` 先列世界裡寫的那幾條。`problems` 用句子說明哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`。
 
 ## 日夜與迷霧
 

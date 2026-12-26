@@ -1,0 +1,186 @@
+import type { HexMap } from '../hex-map.js';
+import type { MapPoint } from '../hex-layout.js';
+import type { TerrainKind } from '../styles.js';
+import type { Box } from '../tile-box.js';
+import { assertWhole } from '../tile-values.js';
+import { CLIMATES, DEFAULT_BIOMES, type Biome } from './biomes.js';
+import { Chance } from './chance.js';
+import { countrysideOf } from './countryside.js';
+import { cellsWhere, farFrom, gridOf, nearestTo, offEdge, stepsFrom, type Grid } from './grid.js';
+import { roadsOf, type RoadLand } from './roads.js';
+import { assertBiomes, assertSeed } from './settings.js';
+import { townsOf } from './towns.js';
+import { NEAR, aroundIn, dryLand, frameOf, naturesOf } from './world-land.js';
+import { worldWaters } from './world-rivers.js';
+import { assertWorld, type World, type WorldPlace, type WorldPlaceKind } from './world.js';
+
+export interface WorldMapSettings {
+  readonly world: World;
+  /** How far it is across a cell, in the unit of the world. */
+  readonly cellSize: number;
+  /** Any text or number, as for a random map: what the world leaves open is another for each. 0 without it. */
+  readonly seed?: string | number;
+  /** As for a random map. */
+  readonly biomes?: readonly Biome[];
+  /** The most villages and rivers there are besides those of the world; more on a larger map without it. */
+  readonly villages?: number;
+  readonly streams?: number;
+}
+
+/** The map of a world, and where things are on it by the numbers of their cells. */
+export interface WorldMap {
+  /**
+   * The first of its `looks` are the biomes in their order: a cell with a number below how many there are is that biome. After them come
+   * `sea`, `lake`, `river`, `road`, `track`, `town`, `city`, `structure`, `wall`, `gate` and `farmland`.
+   */
+  readonly map: HexMap & { readonly cells: readonly number[] };
+  /** The cell of each place of the world, in their order. */
+  readonly places: readonly number[];
+  /** The villages that the world does not name. */
+  readonly villages: readonly number[];
+  /** Each from its spring to its mouth: those of the world in their order, then the others. */
+  readonly rivers: readonly (readonly number[])[];
+  /** Each from one place or village to another, both in it. Places with the sea or a lake all across between them have none. */
+  readonly roads: readonly (readonly number[])[];
+  /** What is not as the world has it, each in a sentence with the name of it. */
+  readonly problems: readonly string[];
+}
+
+const BUILT = ['sea', 'lake', 'river', 'road', 'track', 'town', 'city', 'structure', 'wall', 'gate', 'farmland'] as const satisfies readonly TerrainKind[];
+type Put = (kind: typeof BUILT[number], where: Iterable<number>) => void;
+
+const MOST_CELLS = 1_000_000;
+/** How far a village that the world does not name is from its places at least, in cells: out of their walls and fields. */
+const OUTSKIRTS = 4.5;
+/** How far from the shore a place by the sea can be, in steps. */
+const BY_SEA = 5;
+/** How far from a large town the roads are paved, in steps. */
+const PAVED = 5;
+/** The shorter side of a map is this many cells for each village and for each stream it has besides those of the world. */
+const CELLS_PER = { village: 9, stream: 12 } as const;
+
+/** Makes the map of a `world`. Throws where the settings make no sense; what does not fit on the map is in its `problems`. */
+export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, villages: mostVillages, streams }: WorldMapSettings): WorldMap {
+  assertWorld(world);
+  assertBiomes(biomes);
+  assertSeed(seed);
+  if (!(cellSize > 0 && cellSize < Infinity)) throw new Error(`\`cellSize\` is ${String(cellSize)}; it takes a number over 0.`);
+  assertWhole({ ...(mostVillages !== undefined && { villages: mostVillages }), ...(streams !== undefined && { streams }) }, 0);
+  const box = frameOf(world, cellSize);
+  const [cols, rows] = [Math.ceil((box.right - box.left) / cellSize), Math.ceil((box.bottom - box.top) / cellSize)];
+  if (cols * rows > MOST_CELLS) throw new Error(`The world is ${cols} × ${rows} cells of \`cellSize\` ${cellSize}; a map has at most ${MOST_CELLS}. Take a larger one.`);
+
+  const grid = gridOf({ cols, rows });
+  const chance = new Chance(seed);
+  const around = aroundIn(grid, chance);
+  const problems: string[] = [];
+  const scaled = inCells(world, box, cellSize);
+  const { places, grounds = [], lakes = [], rivers: named = [], ways = 'tracks', climate = CLIMATES.temperate } = scaled;
+
+  const isLand = dryLand(grid, scaled, around, chance);
+  const rough = chance.field(grid, 4, 0.5);
+  const natures = naturesOf(grid, isLand, rough, grounds, climate, around, chance);
+  const { height } = natures;
+  const waters = worldWaters(grid, isLand, height, rough, lakes, named, streams ?? Math.round(grid.span / CELLS_PER.stream), around, chance, problem => problems.push(problem));
+  const { groundOf, isShore, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, BUILT);
+
+  const sites = sitesOf(grid, places, isWater, cellSize, problem => problems.push(problem));
+  const sitesFor = (...kinds: readonly WorldPlaceKind[]) => sites.filter((_, i) => kinds.includes(places[i].kind));
+  places.forEach(({ name, bySea }, i) => {
+    if (bySea && ![...stepsFrom(grid, sites[i], BY_SEA).keys()].some(isShore)) problems.push(`${name} is not by the sea.`);
+  });
+  const isAway = (cell: number) => sites.every(site => farFrom(grid.centres[cell], grid.centres[site]) > Math.max(OUTSKIRTS, grid.span / CELLS_PER.stream));
+  const villageSites = cellsWhere(grid, cell => !isWater(cell) && height[cell] < 0.7 && offEdge(grid, cell) > 1 && isAway(cell));
+  const villages = townsOf(grid, villageSites, groundOf, isWater, mostVillages ?? Math.round(grid.span / CELLS_PER.village), chance);
+  const spots = new Set(sitesFor('spot'));
+  const roads = ways === 'none' ? [] : joined(grid, sites.filter(site => !spots.has(site)), villages, sitesFor('pass'), { ...roadLand, isOpen: cell => roadLand.isOpen(cell) && !spots.has(cell) });
+
+  const patches = chance.field(grid, grid.span / 14, 0.5);
+  const isGood = (cell: number) => isWild(cell) && height[cell] < 0.85 && !isShore(cell);
+  const tilled = grounds.flatMap(({ at, radius, fields = 0 }) => (fields > 0 ? [{ holds: around(at, radius, 0.45), fields }] : []));
+  put('farmland', cellsWhere(grid, cell => isGood(cell) && tilled.some(({ holds, fields }) => holds(cell) * fields + patches[cell] * 0.35 > 0.42)));
+  put('farmland', [...villages, ...sitesFor('village')].flatMap(site => grid.neighbours[site]).filter(cell => isGood(cell) && patches[cell] > -0.2));
+  const mountain = biomes.findIndex(({ look }) => look === 'mountain');
+  if (mountain >= 0) for (const site of sitesFor('pass')) for (const cell of stepsFrom(grid, site, 2).keys()) if (isWild(cell)) map.cells[cell] = mountain;
+
+  const isRoad = new Set(roads.flat().filter(cell => !waters.isLake[cell]));
+  const isPaved = new Set(ways === 'paved' ? isRoad : ways === 'paved_near_cities' ? sitesFor('city').flatMap(site => [...stepsFrom(grid, site, PAVED).keys()]) : []);
+  put('track', isRoad);
+  put('road', [...isRoad].filter(cell => isPaved.has(cell)));
+  const isTaken = new Set(sites);
+  surround(grid, sites, places, put, isRoad, cell => !isWater(cell) && !isTaken.has(cell), cell => patches[cell] > -0.35);
+  // After all that is around them: a palace beside a city stands among its houses.
+  places.forEach(({ kind }, i) => {
+    const { middle } = PLANS[kind];
+    if (middle) put(middle, [sites[i]]);
+  });
+  put('town', villages);
+  return { map, places: sites, villages, rivers: waters.rivers, roads, problems };
+}
+
+/** `world` with its points and lengths in cells, from the corner of `box` on. */
+function inCells(world: World, { left, top }: Box, cellSize: number): World {
+  const at = ({ x, y }: MapPoint): MapPoint => ({ x: (x - left) / cellSize, y: (y - top) / cellSize });
+  const round = <T extends { readonly at: MapPoint; readonly radius: number }>(thing: T): T => ({ ...thing, at: at(thing.at), radius: thing.radius / cellSize });
+  return {
+    ...world,
+    places: world.places.map(place => ({ ...place, at: at(place.at) })),
+    grounds: world.grounds?.map(round),
+    lakes: world.lakes?.map(round),
+    rivers: world.rivers?.map(river => ({ ...river, through: river.through.map(at) })),
+  };
+}
+
+/** The cell of each of `places`: the nearest to it that is dry and not taken. */
+function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: number) => boolean, cellSize: number, report: (problem: string) => void): number[] {
+  const taken = new Set<number>();
+  return places.map(({ name, at }) => {
+    const site = nearestTo(grid, at, cell => !isWater(cell) && !taken.has(cell));
+    taken.add(site);
+    const off = farFrom(grid.centres[site], at);
+    if (off > NEAR) report(`${name} is ${Math.round(off * cellSize)} from where it was to be: there is water, or another place, all around there.`);
+    return site;
+  });
+}
+
+/** The roads between all of `sites` and `villages`. One that comes to a pass goes on over it. */
+function joined(grid: Grid, sites: readonly number[], villages: readonly number[], passes: readonly number[], land: RoadLand): number[][] {
+  const { centres } = grid;
+  const ends = [...sites, ...villages];
+  const roads = roadsOf(grid, ends, land);
+  for (const pass of passes) {
+    const [road, ...more] = roads.filter(way => way[0] === pass || way[way.length - 1] === pass);
+    if (!road || more.length > 0) continue;
+    const from = centres[pass];
+    const came = centres[(road[0] === pass ? road : [...road].reverse())[Math.min(4, road.length - 1)]];
+    const beyond = ends.filter(end => (centres[end].x - from.x) * (came.x - from.x) + (centres[end].y - from.y) * (came.y - from.y) < 0);
+    if (beyond.length === 0) continue;
+    roads.push(...roadsOf(grid, [pass, beyond.reduce((best, end) => (farFrom(centres[end], from) < farFrom(centres[best], from) ? end : best))], land));
+  }
+  return roads;
+}
+
+/** What stands in the middle of a place, and how far its houses go around that; those of a walled city are within its wall. */
+const PLANS: Readonly<Record<WorldPlaceKind, { readonly middle?: 'structure' | 'town'; readonly houses?: 'city' | 'town'; readonly far?: number }>> = {
+  city: { middle: 'structure', houses: 'city', far: 1 },
+  town: { middle: 'town', houses: 'town', far: 1 },
+  village: { middle: 'town' },
+  castle: { middle: 'structure' },
+  pass: {},
+  spot: {},
+};
+
+/** Puts what stands around `sites` on the map, in the cells that `isFree` holds for: the houses of all, then the walls, which so have no gaps. */
+function surround(grid: Grid, sites: readonly number[], places: readonly WorldPlace[], put: Put, isRoad: ReadonlySet<number>, isFree: (cell: number) => boolean, isChosen: (cell: number) => boolean): void {
+  const walls: number[] = [];
+  for (const [i, { kind, walled }] of places.entries()) {
+    const { houses, far = 0 } = PLANS[kind];
+    if (!houses) continue;
+    const isWalled = walled === true && houses === 'city';
+    const around = [...stepsFrom(grid, sites[i], isWalled ? far + 2 : far)].filter(([cell]) => isFree(cell));
+    if (isWalled) walls.push(...around.filter(([, steps]) => steps === far + 2).map(([cell]) => cell));
+    put(houses, around.filter(([cell, steps]) => (isWalled ? steps < far + 2 : !isRoad.has(cell) && (houses === 'city' || isChosen(cell)))).map(([cell]) => cell));
+  }
+  put('gate', walls.filter(cell => isRoad.has(cell)));
+  put('wall', walls.filter(cell => !isRoad.has(cell)));
+}

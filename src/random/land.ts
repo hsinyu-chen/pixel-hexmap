@@ -15,6 +15,8 @@ const LEAST_ISLAND = 6;
 /** How many islands there are: about one for so many cells of land, but not fewer or more than these. */
 const ISLANDS = { least: 2, most: 9, cells: 45 } as const;
 const MOST_TRIES = 30;
+/** How much colder the north is than the south, against the hills of the field, which go from -1 to 1. */
+const NORTH = 1.7;
 
 /** By cell, whether it is land. */
 export function landOf(grid: Grid, land: Land, chance: Chance): Uint8Array {
@@ -25,6 +27,23 @@ export function landOf(grid: Grid, land: Land, chance: Chance): Uint8Array {
   return marked(grid, cellsWhere(grid, () => true).sort((a, b) => lie[b] - lie[a] || a - b).slice(0, count));
 }
 
+/** How high the land is, by cell: in ridges, `rough`, and rising from the sea. */
+export function heightsOf(grid: Grid, isLand: Uint8Array, rough: Float64Array, chance: Chance): Float64Array {
+  const ridges = chance.field(grid, Math.max(5, grid.span / 1.6), 0.4);
+  const fromSea = reach(grid, cellsWhere(grid, cell => !isLand[cell]), far => far + 1).far;
+  const inland = Math.max(2, grid.span / 6);
+  return rough.map((value, cell) => (1 - Math.abs(ridges[cell]) * 1.8) * 0.6 + value * 0.1 + 0.45 * Math.min(1, fromSea[cell] / inland));
+}
+
+/** How warm and how wet it is by cell, each against the other cells of the map. */
+export function warmthOf(grid: Grid, chance: Chance): Float64Array {
+  return chance.field(grid, Math.max(5, grid.span / 1.3), 0.42).map((value, cell) => value + NORTH * Math.floor(cell / grid.cols) / grid.rows);
+}
+
+export function wetnessOf(grid: Grid, chance: Chance): Float64Array {
+  return chance.field(grid, Math.max(5, grid.span / 1.6), 0.42);
+}
+
 function marked({ count }: Grid, cells: readonly number[]): Uint8Array {
   const is = new Uint8Array(count);
   for (const cell of cells) is[cell] = 1;
@@ -32,7 +51,7 @@ function marked({ count }: Grid, cells: readonly number[]): Uint8Array {
 }
 
 /** Where a cell is on the map, from -1 at one edge to 1 at the other, eastward and southward. */
-function placeOf({ cols, rows, centres }: Grid, cell: number): readonly [x: number, y: number] {
+export function placeOf({ cols, rows, centres }: Grid, cell: number): readonly [x: number, y: number] {
   return [2 * centres[cell].x / (cols + 0.5) - 1, 2 * centres[cell].y / (rows + 0.5) - 1];
 }
 

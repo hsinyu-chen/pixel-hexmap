@@ -35,8 +35,32 @@ export function offEdge({ cols, rows }: Grid, cell: number): number {
   return Math.min(col, row, cols - 1 - col, rows - 1 - row);
 }
 
+/** How far two points are apart. */
+export function farFrom(one: MapPoint, other: MapPoint): number {
+  const [dx, dy] = [one.x - other.x, one.y - other.y];
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
 /** The square of how far the middles of two cells are apart, in cells. */
 export function apart({ centres }: Grid, one: number, other: number): number {
   const [dx, dy] = [centres[one].x - centres[other].x, centres[one].y - centres[other].y];
   return dx * dx + dy * dy;
+}
+
+/** The cell nearest to a point, in cells, that `is` holds for; 0 where it holds for none. */
+export function nearestTo({ count, centres }: Grid, { x, y }: MapPoint, is: (cell: number) => boolean): number {
+  let [best, least] = [0, Infinity];
+  for (let cell = 0; cell < count; cell++) {
+    const [dx, dy] = [centres[cell].x - x, centres[cell].y - y];
+    const far = dx * dx + dy * dy;
+    if (far < least && is(cell)) [best, least] = [cell, far];
+  }
+  return best;
+}
+
+/** The cells at most `far` steps from `cell`, by how many steps, itself first. */
+export function stepsFrom({ neighbours }: Grid, cell: number, far: number): ReadonlyMap<number, number> {
+  const found = new Map([[cell, 0]]);
+  for (const [at, steps] of found) if (steps < far) for (const next of neighbours[at]) if (!found.has(next)) found.set(next, steps + 1);
+  return found;
 }

@@ -1,10 +1,11 @@
 // Draws the pictures of the READMEs and the logo and icon of the demo page, with the built package: `npm run pictures`.
 import { writeFileSync } from 'node:fs';
-import { DEFAULT_STYLE, FILTERS, PLACE_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centerOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type StyleId, type TerrainKind } from 'pixel-hexmap';
+import { CELL_SIDE, DEFAULT_STYLE, FILTERS, PLACE_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centerOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type StyleId, type TerrainKind } from 'pixel-hexmap';
 import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
 import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
+import { realm, world } from '../examples/random.ts';
 import { scene as paperScene } from '../examples/style.ts';
 import { hero } from './hero.ts';
 import { LETTER_HEIGHT, Sheet, labelDots, labelWidth } from './sheet.ts';
@@ -180,6 +181,20 @@ function climates(): void {
   gallery('docs/climates.png', Object.keys(CLIMATES) as ClimateName[], 2, { width, height }, climate => [climate], (sheet, climate, left, top) => sheet.lay(drawn(climate), left, top));
 }
 
+/** The world of the example, with its names. */
+function known(): void {
+  const drawn = halved(picture(realm.map));
+  const sheet = new Sheet(drawn.width, drawn.height);
+  sheet.lay(drawn, 0, 0);
+  world.places.forEach(({ name }, i) => {
+    const { x, y } = centerOf(realm.map, realm.places[i]);
+    const [middle, top] = [x * CELL_SIDE / 2, y * CELL_SIDE / 2 + 16];
+    for (const [right, down] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]]) sheet.label(name.toLowerCase(), middle + right, top + down, 2, [26, 18, 10]);
+    sheet.label(name.toLowerCase(), middle, top, 2, [255, 246, 216]);
+  });
+  sheet.save('docs/world.png');
+}
+
 /** What somebody has seen of the island who looked around the city before going west. */
 function fog(): void {
   const way = [[27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]].map(([col, row]) => centerOf(ISLAND, row * ISLAND.cols + col));
@@ -246,4 +261,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, settings, pieces, places, villages, hamlets, own, climates, fog, filters]) draw();
+for (const draw of [logo, hero, looks, styles, cities, settings, pieces, places, villages, hamlets, own, climates, known, fog, filters]) draw();

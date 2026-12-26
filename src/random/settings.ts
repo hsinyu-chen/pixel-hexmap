@@ -1,5 +1,5 @@
 import { assertWhole } from '../tile-values.js';
-import { BIOME_RANGES, DEFAULT_BIOMES, type Biome } from './biomes.js';
+import { BIOME_RANGES, DEFAULT_BIOMES, type Biome, type Climate } from './biomes.js';
 import { LANDS, type Land } from './land.js';
 
 /** What to make a map from; all of it can be left out. The same settings give the same map every time, in every browser, with the same version of the package. */
@@ -39,16 +39,25 @@ export function completed({ cols = 40, rows = 25, seed = 0, land = 'island', tem
     rivers: rivers ?? Math.max(1, Math.round(span / CELLS_PER.river)),
   };
   assertWhole({ towns: settings.towns, rivers: settings.rivers }, 0);
-  if (typeof seed !== 'string' && !Number.isFinite(seed)) throw new Error(`\`seed\` is ${String(seed)}; it takes text or a number.`);
+  assertSeed(seed);
   if (!LANDS.includes(land)) throw new Error(`\`land\` is "${String(land)}"; it takes one of ${LANDS.join(', ')}.`);
-  for (const [name, value] of Object.entries({ temperature, moisture, mountains })) {
-    if (!isShare(value)) throw new Error(`\`${name}\` is ${String(value)}; it takes a number from 0 to 1.`);
-  }
+  assertClimate({ temperature, moisture, mountains });
   assertBiomes(biomes);
   return settings;
 }
 
-function assertBiomes(biomes: readonly Biome[]): void {
+export function assertSeed(seed: string | number): void {
+  if (typeof seed !== 'string' && !Number.isFinite(seed)) throw new Error(`\`seed\` is ${String(seed)}; it takes text or a number.`);
+}
+
+/** Throws where one of `climate` is no share; `path` stands before its name in the message. */
+export function assertClimate({ temperature, moisture, mountains }: Climate, path = ''): void {
+  for (const [name, value] of Object.entries({ temperature, moisture, mountains })) {
+    if (!isShare(value)) throw new Error(`\`${path}${name}\` is ${String(value)}; it takes a number from 0 to 1.`);
+  }
+}
+
+export function assertBiomes(biomes: readonly Biome[]): void {
   if (biomes.length === 0) throw new Error('`biomes` is empty; it takes at least one, for all land.');
   biomes.forEach((biome, i) => {
     for (const key of BIOME_RANGES) {
