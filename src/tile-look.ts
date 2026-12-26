@@ -1,5 +1,6 @@
 import { aboveLook, type AboveLook } from './tile-above.js';
 import { BUILDING_RULES } from './building-forms.js';
+import { CLOSE, type FarView } from './far-view.js';
 import { planOf, type LanePlan, type LaneRule } from './tile-lanes.js';
 import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, spillOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
@@ -11,7 +12,7 @@ import { drawScaled, drawSized, withGlow, type PropSprite, type Sprite } from '.
 import { TALLEST, type RiseRule } from './tile-summits.js';
 import { remembered, shared } from './tile-values.js';
 
-/** A recipe made ready to draw at one number of pixels a cell. */
+/** A recipe made ready to draw at one number of pixels a cell, for somebody that far away. */
 export interface TileLook {
   readonly height: number;
   /** Which of two that meet lies over the other: the higher one, but one that spills lies over all that do not. A wall goes by its height alone. */
@@ -53,7 +54,7 @@ export interface TileLook {
   readonly lit: () => TileLook | null;
 }
 
-/** How the buildings of a city are; lengths in pixels at {@link CELL_SIDE} a cell. */
+/** How the buildings of a city are; lengths in pixels as close by, {@link CELL_SIDE} a cell. */
 export interface CityLook {
   readonly rule: (typeof BUILDING_RULES)[TileBuildings['form']];
   readonly plan: LanePlan;
@@ -178,6 +179,8 @@ const LINE: Rgb = [28, 20, 28];
 const FULL_WIDTH = 8.4;
 /** The least width of a straight strip with four lanes, in tenths of a cell, how far off its middle the lines beside that are, in cells, and the fewest pixels a cell has for them to be told apart. */
 const LANES = { width: 7, off: 4.5 / CELL_SIDE, side: CELL_SIDE / 2 } as const;
+/** The fewest pixels a battlement and the gap after it take on a wall seen from far away: finer ones would be dark spots on it. */
+const TOOTH = 3;
 /** The ground under a gate, which it hides. */
 const GATE_BAND: BandLook = { half: 0.2, isStrip: true, covers: true, wanders: false, line: null, lanes: null, wall: null };
 const LIT: Rgb = [255, 255, 240];
@@ -191,25 +194,26 @@ const STONE = { wall: rgbOf('#7f7a73'), foot: rgbOf('#4f4b48') };
 /** Half of how wide a fence is on the ground, in pixels: a line of one. */
 const THIN = 0.5;
 
-export function lookOf(recipe: TileRecipe, side: number): TileLook {
+export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE): TileLook {
   const { height, liquid, ground, props, gate, buildings, above } = recipe;
   const { density, size, layout } = paramsOf(recipe);
   const isStraight = hasStraightEdges(recipe);
   const strip = stripOf(recipe);
   const spill = spillOf(recipe);
   const ink = inkOf(recipe);
+  const { grows, widens } = view;
   const crowding = DENSITY_SCALES[density];
   const base = ink(ground.base);
-  const picture = (drawn: TilePicture, scale = SIZE_SCALES[size]) => drawSized(drawn, base, side, ink, scale);
+  const picture = (drawn: TilePicture, scale: number) => drawSized(drawn, base, side, ink, scale);
   const layers = ground.layers.map(({ pattern, color, size, amount }, i) => ({
     color: ink(color),
     covers: PATTERN_COVERS[pattern](size, Math.max(MIN_COVER, amount / MAX_LEVEL), LAYER_SALT * (i + 1)),
   })).reverse();
-  const spread = props.filter(({ grows }) => !grows).map(prop => ({ ...picture(prop), count: PER_CELL[prop.amount - 1] }));
+  const spread = props.filter(({ grows }) => !grows).map(prop => ({ ...picture(prop, SIZE_SCALES[size] * grows), count: PER_CELL[prop.amount - 1] }));
   const counts = spread.map(({ count }) => count);
   const total = sum(counts);
   const placed = shared(spread, counts);
-  const city = buildings ? cityOf(buildings, base, ink, { density: crowding, size: SIZE_SCALES[size], layout }, placed, total) : null;
+  const city = buildings ? cityOf(buildings, base, ink, { density: crowding, size: SIZE_SCALES[size], layout, grows }, placed, total) : null;
   const soil: TileLook['ground'] = (x, y, frame) => {
     const moved = liquid ? frame : 0;
     for (const { covers, color } of layers) {
@@ -224,32 +228,35 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
     rank: spill ? height + MAX_LEVEL + 1 : height,
     liquid,
     band: gate ? { ...GATE_BAND, covers: gate.across.width >= CELL_SIDE } : strip || isStraight ? {
-      half: strip?.wall?.fence ? THIN / side : (strip?.width ?? FULL_WIDTH) / 20,
+      half: strip?.wall?.fence ? THIN / side : Math.min(0.5, (strip?.width ?? FULL_WIDTH) / 20 * widens),
       isStrip: strip !== undefined,
       covers: !strip?.wall?.fence,
       wanders: !isStraight,
       line: strip?.line === undefined || strip.wall ? null : ink(strip.line),
-      lanes: strip && isStraight && strip.width >= LANES.width && side >= LANES.side ? { off: LANES.off, half: 0.5 / side } : null,
-      wall: strip ? wallOf(strip, base, ink, picture) : null,
+      lanes: strip && isStraight && strip.width >= LANES.width && side >= LANES.side ? { off: LANES.off * widens, half: 0.5 / side } : null,
+      wall: strip ? wallOf(strip, base, ink, picture, side, widens) : null,
     } : null,
     flows: liquid && ground.layers.some(({ pattern }) => pattern === 'waves'),
     spill,
     line: mixed(base, BLACK, 0.5),
     rim: mixed(base, [255, 255, 215], 0.3),
     bank: { ...(isStraight ? STONE : EARTH), ...foamOver(base, ground.layers, ink) },
-    ground: city && !city.isEach ? (x, y) => city.rule.pave(soil(x, y, 0), x, y, city.plan.isLane(x, y), city) : soil,
+    ground: city && !city.isEach ? (x, y) => {
+      const [atX, atY] = [Math.floor(x / grows), Math.floor(y / grows)];
+      return city.rule.pave(soil(x, y, 0), atX, atY, city.plan.isLane(atX, atY), city);
+    } : soil,
     base,
-    shining: ground.shines ? () => 1 : shiningLanes(city),
+    shining: ground.shines ? () => 1 : shiningLanes(city, grows),
     props: city ? [] : placed,
-    spacing: 1 / Math.sqrt(total * Math.min(1, MOST_COVERED / covered) * crowding),
+    spacing: grows / Math.sqrt(total * Math.min(1, MOST_COVERED * grows * grows / covered) * crowding),
     layout,
-    gate: gate ? gateOf(gate, picture) : null,
+    gate: gate ? gateOf(gate, drawn => picture(drawn, SIZE_SCALES[size] * widens)) : null,
     city,
-    growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size], crowding),
+    growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size] * grows, crowding),
     deep: mixed(base, DEEP, 0.4),
-    above: above ? aboveLook(above, ink, side) : null,
+    above: above && view.floats ? aboveLook(above, ink, side) : null,
     // Made only once somebody has it get dark. V8 looks every field of an object with a getter up by its name, and the looks are read for each pixel.
-    lit: () => lit ??= ground.layers.some(layer => layer.lit !== undefined) ? lookOf(litRecipe(recipe), side) : null,
+    lit: () => lit ??= ground.layers.some(layer => layer.lit !== undefined) ? lookOf(litRecipe(recipe), side, view) : null,
   };
 }
 
@@ -260,10 +267,13 @@ function litRecipe(recipe: TileRecipe): TileRecipe {
 }
 
 /** How strongly the light in the lanes of `city` shines; null for one without. */
-function shiningLanes(city: CityLook | null): TileLook['shining'] {
+function shiningLanes(city: CityLook | null, grows: number): TileLook['shining'] {
   if (!city || city.isEach) return null;
   const { plan, signs, rule: { shining } } = city;
-  return shining && signs.length > 0 ? ((x, y) => shining(x, y, plan.isLane(x, y), city)) : null;
+  return shining && signs.length > 0 ? ((x, y) => {
+    const [atX, atY] = [Math.floor(x / grows), Math.floor(y / grows)];
+    return shining(atX, atY, plan.isLane(atX, atY), city);
+  }) : null;
 }
 
 /** The city of `buildings` on ground of the colour `ground`, with `props` among them, `perCell` of which would stand on a cell. */
@@ -271,7 +281,7 @@ function cityOf(
   { form, walls, roofs, beams, panels, windows, shines = windows, signs, shops, storeys, width }: TileBuildings,
   ground: Rgb,
   ink: Ink,
-  { density, size, layout }: { readonly density: number; readonly size: number; readonly layout: TileParamValues['layout'] },
+  { density, size, layout, grows }: { readonly density: number; readonly size: number; readonly layout: TileParamValues['layout']; readonly grows: number },
   props: readonly LookProp[],
   perCell: number,
 ): CityLook {
@@ -287,7 +297,7 @@ function cityOf(
     width: width * size,
     narrowest: Math.max(3, Math.round(width * size * 0.55)),
     widest: Math.round(width * size * 1.55),
-    fringe: FRINGE / density,
+    fringe: FRINGE / density / grows,
     walls: inWalls,
     roofs: roofs ? roofs.map(ink) : inWalls.map(wall => mixed(wall, LIT, 0.25)),
     beams: beams === undefined ? null : ink(beams),
@@ -334,19 +344,19 @@ function turned({ width, height, data }: Pixels): Pixels {
   return pixels;
 }
 
-function wallOf({ wall, line }: TileStrip, top: Rgb, ink: Ink, picture: (drawn: TilePicture, scale: number) => PropSprite): WallLook | null {
+function wallOf({ wall, line }: TileStrip, top: Rgb, ink: Ink, picture: (drawn: TilePicture, scale: number) => PropSprite, side: number, widens: number): WallLook | null {
   if (!wall) return null;
   const face = wall.face === undefined ? mixed(top, BLACK, 0.2) : ink(wall.face);
   return {
-    rises: wall.rises,
+    rises: wall.rises * widens,
     face,
     joint: mixed(face, BLACK, 0.16),
     outline: mixed(face, BLACK, 0.62),
     edge: wall.edge === undefined ? mixed(top, LIT, 0.45) : ink(wall.edge),
     line: line === undefined ? null : ink(line),
-    teeth: wall.teeth,
+    teeth: widens > 1 && wall.teeth * TOOTH > side ? 0 : wall.teeth,
     fence: wall.fence ?? null,
-    tower: wall.tower ? picture(wall.tower, 1) : null,
+    tower: wall.tower ? picture(wall.tower, widens) : null,
   };
 }
 

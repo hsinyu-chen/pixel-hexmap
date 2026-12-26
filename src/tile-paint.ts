@@ -1,5 +1,6 @@
 import { centerAt, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
+import { CLOSE } from './far-view.js';
 import { litScene, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { areLitBy, shownFilters, type MapFilter } from './map-filter.js';
 import { cellsReaching, farthest, meet, type Box } from './tile-box.js';
@@ -35,6 +36,8 @@ const WASH = { width: 0.9, gaps: 0.15 };
 const CLEARING = { from: 0.18, to: 0.48 };
 /** Before and behind every foot on a map: where what floats there has its own. */
 const OFF_GROUND = 1e6;
+/** How wide the line along the shore of a liquid without banks is, in pixels of the picture. */
+const SHORE = 0.6;
 /** How dark the line between two cells is. */
 const LINE_SHARE = 0.13;
 
@@ -148,7 +151,7 @@ export function paintSample(look: TileRecipe): Pixels {
 /** A map seen all over of the terrains that look like `recipes`, by their indexes in the cells of `terrain`, row by row. */
 function sampleLand(recipes: readonly TileRecipe[], side: number, { cols, terrain }: { readonly cols: number; readonly terrain: Int16Array }): Land {
   const looks = recipes.map(recipe => lookOf({ ...recipe, above: undefined }, side));
-  return new Land({ cols, rows: terrain.length / cols, side, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), terrain, land: terrain, ground: terrain, under: terrain, marked: new Set(), gridLines: false });
+  return new Land({ cols, rows: terrain.length / cols, side, view: CLOSE, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), terrain, land: terrain, ground: terrain, under: terrain, marked: new Set(), gridLines: false });
 }
 
 /** The end of a wall that looks like `recipe` and comes from the west, with its tower. */
@@ -328,6 +331,7 @@ class Painter {
     const color = this.groundAt(cell, border.terrain, px, py, x, y, frame);
     if (border.onLine && look.band?.line) return look.band.line;
     if (look.liquid && border.isUnderBridge) return lip < BRIDGE_SHADOW.far ? mixed(color, BLACK, lip < BRIDGE_SHADOW.near ? 0.6 : 0.32) : color;
+    if (look.liquid && !this.scene.view.banks) return lip < this.scale * SHORE ? look.bank.thinFoam : color;
     if (look.liquid) return bank(look.bank, lip, px, py, frame) ?? color;
     if (lip < SHADOW.near) return mixed(color, BLACK, BORDER_SHARES.near);
     if (lip < SHADOW.far) return mixed(color, BLACK, BORDER_SHARES.far);

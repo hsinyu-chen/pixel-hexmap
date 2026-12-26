@@ -169,6 +169,9 @@ const GATE_LIFT = 0.3;
 /** How far north of a cell's centre a prop put above the marker there has its foot, in cells. */
 const OVER_MARKER = MARKER_ROOM + 1 / CELL_SIDE;
 
+/** How many times as large what a cell has to itself has to be before not every cell has it. */
+const LEAST_APART = 2;
+
 /** Which of `props` stands at a point of their spread. */
 function propAt(props: readonly LookProp[], i: number, j: number): LookProp {
   const at = i * TURN.x + j * TURN.y;
@@ -186,7 +189,7 @@ export interface Tower extends Standing {
 }
 
 /** How far the evenly spread props and the walls of `scene` are drawn past {@link CELL_REACH} of the cell they stand in, and how far off a changed piece of ground they are drawn that change with it. */
-function propReaches({ looks, side, marked }: HexScene): { readonly drawn: Reach; readonly changed: Reach } {
+function propReaches({ looks, side, view, marked }: HexScene): { readonly drawn: Reach; readonly changed: Reach } {
   const props = looks.flatMap(look => [...look.props, ...(look.gate ? Object.values(look.gate) : [])]);
   const towers = looks.flatMap(({ band }) => band?.wall?.tower ?? []);
   const width = Math.max(0, ...props.map(prop => prop.width));
@@ -196,6 +199,8 @@ function propReaches({ looks, side, marked }: HexScene): { readonly drawn: Reach
   /** From the centre of a cell up to the top of a prop put there, above the marker where there may be one or room is left for it. */
   const top = height + (marked.size > 0 || looks.some(({ layout, gate }) => layout === 'each' || gate) ? OVER_MARKER : -Math.min(LOWEST_FOOT, height / 2));
   const walls = wallReach(looks);
+  /** How far off a cell can be that has what another would have to itself: see {@link Land.hasOwn}. */
+  const apart = view.grows < LEAST_APART ? 0 : view.grows;
   const withWalls = (reach: Reach): Reach => {
     const { side, up, down } = farthest([reach, walls]);
     return { side: side + room, up: up + room, down: down + room };
@@ -203,7 +208,7 @@ function propReaches({ looks, side, marked }: HexScene): { readonly drawn: Reach
   return {
     drawn: withWalls({ side: width / 2, up: Math.max(height / 2, top - REACH.up), down: height / 2 }),
     // The ground under its foot and its middle decides whether a prop stands, and with it whether its cell has one put there.
-    changed: withWalls({ side: width / 2 * FOOTING + REACH.aside + width / 2, up: height / 2 + REACH.up + top, down: Math.max(height / 2, REACH.up + LOWEST_FOOT) }),
+    changed: withWalls({ side: width / 2 * FOOTING + REACH.aside + width / 2 + apart, up: height / 2 + REACH.up + top + apart, down: Math.max(height / 2, REACH.up + LOWEST_FOOT) + apart }),
   };
 }
 
@@ -624,11 +629,26 @@ export class Land {
     return this.around(cell).isPlain ? this.scene.ground[cell] : this.borderAt(cell, px, py).terrain;
   }
 
+  /** Whether what a cell has all to itself stands there. Far away it takes the room of several cells: of those of one look in a square as large the one nearest to its middle has it. */
+  hasOwn(cell: number): boolean {
+    const { scene, scene: { terrain, view: { grows } } } = this;
+    if (grows < LEAST_APART) return true;
+    const squareOf = ({ x, y }: MapPoint) => [Math.floor(x / grows), Math.floor(y / grows)];
+    const [col, row] = squareOf(centerOf(scene, cell));
+    const offMiddle = (at: number) => {
+      const centre = centerOf(scene, at);
+      const [atCol, atRow] = squareOf(centre);
+      return atCol === col && atRow === row ? Math.hypot(centre.x - (col + 0.5) * grows, centre.y - (row + 0.5) * grows) : Infinity;
+    };
+    const others = cellsIn(scene, { west: col * grows - 2, north: row * grows - 2, east: (col + 1) * grows, south: (row + 1) * grows }).filter(at => at !== cell && terrain[at] === terrain[cell]);
+    return others.every(at => offMiddle(at) > offMiddle(cell) || (offMiddle(at) === offMiddle(cell) && at > cell));
+  }
+
   private standingOn(cell: number): readonly Standing[] {
     const { looks, terrain } = this.scene;
     const { props, layout, gate } = looks[terrain[cell]];
     if (gate && this.bands) return [this.gateIn(cell, gate, this.bands)];
-    if (layout === 'each' && props.length > 0) return [this.putAbove(cell)];
+    if (layout === 'each' && props.length > 0) return this.hasOwn(cell) ? [this.putAbove(cell)] : [];
     const spread = this.spreadOn(cell);
     if (spread.length > 0 || props.length === 0) return spread;
     // Of the cells of one look that touch, one has none of them before it on any side.

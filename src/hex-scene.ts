@@ -1,3 +1,4 @@
+import { CLOSE, type FarView } from './far-view.js';
 import { mapSpan, type GridSize } from './hex-layout.js';
 import { UNSEEN, assertHexMap, type HexMap } from './hex-map.js';
 import { aboveIn } from './library/above-looks.js';
@@ -11,7 +12,7 @@ import { lookOf, type TileLook } from './tile-look.js';
 import { hasStraightEdges, inkOf, paramsOf, spillOf, standsAround, stripOf } from './tile-params.js';
 import { colorOf, rgbOf } from './tile-pixels.js';
 import { CELL_SIDE, namedParams, type TileParam, type TileParamValues, type TileRecipe } from './tile-recipe.js';
-import { isRecord, remembered } from './tile-values.js';
+import { isRecord } from './tile-values.js';
 import { builtOf } from './wall-materials.js';
 
 /** The grounds of the terrains without a look of their own, in order, starting over after the last: dark enough for the white marks on them, neighbours told apart. */
@@ -43,6 +44,8 @@ export interface HexScene {
   readonly rows: number;
   /** The side of a cell in pixels, even, so that the picture's edges lie on whole pixels. */
   readonly side: number;
+  /** From how far away it is seen. */
+  readonly view: FarView;
   /** The looks of the terrains, by their index. */
   readonly looks: readonly TileLook[];
   /** What tells the look of a terrain from another's, by its index. */
@@ -116,8 +119,8 @@ export function hexScene(map: HexMap): HexScene {
   return scenesOf(map)(pixelsPerCell(map));
 }
 
-/** Gives {@link hexScene} of `map` for each number of pixels a cell, even, that it is asked for: what does not go by that is found once. */
-export function scenesOf(map: HexMap): (side: number) => HexScene {
+/** Gives {@link hexScene} of `map` for each number of pixels a cell, even, and each view that it is asked for: what does not go by those is found once. */
+export function scenesOf(map: HexMap): (side: number, view?: FarView) => HexScene {
   assertHexMap(map);
   assertStyle(map);
   const { cols, rows, keepClear = [], gridLines = false } = map;
@@ -131,10 +134,10 @@ export function scenesOf(map: HexMap): (side: number) => HexScene {
   const keys = recipes.map((recipe, i) => `${i} ${JSON.stringify(recipe)}`);
   const marked = new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN));
   let under: Int16Array | null = null;
-  return side => {
-    const looks = recipes.map(recipe => lookAt(recipe, side));
+  return (side, view = CLOSE) => {
+    const looks = recipes.map(recipe => lookAt(recipe, side, view));
     under ??= looks.some(({ band }) => band?.covers === false) ? groundUnder(ground, looks, map, terrain, footed, land) : ground;
-    return { cols, rows, side, looks, keys, groundKeys, terrain, land, ground, under, marked, gridLines };
+    return { cols, rows, side, view, looks, keys, groundKeys, terrain, land, ground, under, marked, gridLines };
   };
 }
 
@@ -158,13 +161,16 @@ export function pictureKey({ cols, rows, side, keys, terrain, land, ground, unde
   return JSON.stringify([cols, rows, side, gridLines, keys.filter((_, i) => shown.has(i)), ...cells, [...marked].sort((a, b) => a - b).join()]);
 }
 
-/** By a recipe and the pixels a cell has: what it is made ready to, once, since drawing its props takes longer than all the rest of a scene. */
-const LOOKS = new WeakMap<TileRecipe, (side: number) => TileLook>();
+/** By a recipe, a view and the pixels a cell has: what it is made ready to, once, since drawing its props takes longer than all the rest of a scene. */
+const LOOKS = new WeakMap<TileRecipe, Map<string, TileLook>>();
 
-function lookAt(recipe: TileRecipe, side: number): TileLook {
-  const known = LOOKS.get(recipe) ?? remembered(at => lookOf(recipe, at));
+function lookAt(recipe: TileRecipe, side: number, view: FarView): TileLook {
+  const known = LOOKS.get(recipe) ?? new Map<string, TileLook>();
   LOOKS.set(recipe, known);
-  return known(side);
+  const key = JSON.stringify([side, view]);
+  const look = known.get(key) ?? lookOf(recipe, side, view);
+  known.set(key, look);
+  return look;
 }
 
 /** Whether `look` is drawn in the colour of the palette at its place in the looks, there to tell it from the terrains beside it. */

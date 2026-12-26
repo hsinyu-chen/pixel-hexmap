@@ -1,7 +1,7 @@
 import { TALLEST_BUILDING, type Building } from './building-forms.js';
-import { centerOf, mapSpan, type MapPoint } from './hex-layout.js';
+import { centerOf, mapSpan, type GridSize, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
-import { cellsIn, meet, widened, type Box, type Reach } from './tile-box.js';
+import { cellsIn, meet, widened, type Box, type CellRect, type Reach } from './tile-box.js';
 import { Depth } from './tile-depth.js';
 import type { Land, Standing } from './tile-land.js';
 import { LIGHT_REACH, lightOf } from './tile-lights.js';
@@ -35,7 +35,8 @@ const uncovered = (ground: number) => (ground < KEPT ? KEPT - 2 - ground : groun
 /** The least ground a building takes, in pixels. */
 const LEAST = { width: 4, deep: 4 } as const;
 /** How far off the middle of its cell the one building of a cell can be, in pixels, the nearest first. */
-const OFFSETS = Array.from({ length: 23 * 23 }, (_, i) => ({ x: i % 23 - 11, y: Math.floor(i / 23) - 11 })).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+const FARTHEST_OFF = 11;
+const OFFSETS = Array.from({ length: (2 * FARTHEST_OFF + 1) ** 2 }, (_, i) => ({ x: i % (2 * FARTHEST_OFF + 1) - FARTHEST_OFF, y: Math.floor(i / (2 * FARTHEST_OFF + 1)) - FARTHEST_OFF })).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
 /** The most columns of a building. */
 const WIDEST = 64;
 /** How many pictures are kept: those for a few rows of pieces of the largest city. */
@@ -84,11 +85,16 @@ export class City {
   readonly influence: number;
   /** How far the light of a house reaches past that, in cells. */
   private readonly glow: number;
+  /** How many pixels a cell has for the buildings, and how many cells a square of the plan of their city, {@link CELL_SIDE} pixels a side: far away the same building takes more cells. */
+  private readonly unit: number;
+  private readonly span: number;
+  /** How many squares the map is across and down. */
+  private readonly squares: GridSize;
   private readonly width: number;
   private readonly height: number;
   private readonly depth: Depth;
   private readonly canvas = new PieceCanvas(0, WIDEST, TALLEST_BUILDING + 2);
-  /** By a piece of the map, {@link CELL_SIDE} pixels a side: what each of its pixels is to the houses. */
+  /** By square: what each of its pixels is to the houses. */
   private readonly grounds: (Int16Array | undefined)[] = [];
   /** Those of an older map with the same terrains there, under what stood on them. */
   private readonly olderGrounds: (Int16Array | undefined)[] = [];
@@ -105,31 +111,36 @@ export class City {
 
   private constructor(private readonly land: Land, looks: readonly CityLook[]) {
     const { scene } = land;
-    const span = mapSpan(scene);
-    [this.width, this.height] = [span.width * CELL_SIDE, span.height * CELL_SIDE];
+    const { width, height } = mapSpan(scene);
+    this.span = scene.view.grows;
+    this.unit = CELL_SIDE / this.span;
+    [this.width, this.height] = [width * this.unit, height * this.unit];
+    this.squares = { cols: Math.ceil(this.width / CELL_SIDE), rows: Math.ceil(this.height / CELL_SIDE) };
     // A city goes on in the dark, off the map and past a strip.
     this.depth = new Depth(scene, scene.ground, at => at === undefined || at === UNSEEN || scene.looks[at].band?.isStrip === true);
     const props = looks.flatMap(city => city.props);
-    const widest = Math.max(...looks.map(city => city.widest), ...props.map(prop => prop.width * CELL_SIDE));
+    const widest = Math.max(...looks.map(city => city.widest), ...props.map(prop => prop.width * this.unit));
     this.glow = looks.some(({ shines, signs, shops }) => shines.length + signs.length + shops.length > 0) ? LIGHT_REACH : lightReach(props);
-    this.reach = { side: (widest / 2 + 2) / CELL_SIDE + this.glow, up: (TALLEST_BUILDING + 2) / CELL_SIDE + this.glow, down: 3 / CELL_SIDE + this.glow };
-    this.influence = Math.ceil(Math.max(TALLEST_BUILDING, ...looks.map(({ fringe }) => RAGGED.least + fringe)) / CELL_SIDE + GROUND_REACH);
+    // Close by, the house a cell has by itself stays in it.
+    const strays = FARTHEST_OFF * (this.span - 1) / CELL_SIDE;
+    this.reach = { side: (widest / 2 + 2) / this.unit + strays + this.glow, up: (TALLEST_BUILDING + 2) / this.unit + strays + this.glow, down: 3 / this.unit + strays + this.glow };
+    this.influence = Math.ceil(Math.max(TALLEST_BUILDING, ...looks.map(({ fringe }) => RAGGED.least + fringe)) / this.unit + GROUND_REACH);
   }
 
   /** Takes over what `before` has found where it would find the same: it is the one of a map that shows other terrains only in the box `ground`, and other things, but for houses, only in `changed` around that. */
   takeOver(before: City, ground: Box, changed: Box): void {
-    const { cols } = this.land.scene;
+    const { land: { scene: { cols } }, span, squares } = this;
     /** By square, as {@link grounds} are: 1 where the houses may be others. */
-    const isOpen = new Uint8Array((cols + 1) * (this.land.scene.rows + 1));
-    const squareOf = (col: number, row: number): Box => ({ left: col, top: row, right: col + 1, bottom: row + 1 });
+    const isOpen = new Uint8Array(squares.cols * squares.rows);
     const evenly = (by: number): Reach => ({ side: by, up: by, down: by });
     const open = (box: Box) => {
-      for (const at of cellsIn({ cols: cols + 1, rows: this.land.scene.rows + 1 }, { west: box.left, north: box.top, east: box.right, south: box.bottom })) isOpen[at] = 1;
+      for (const at of this.squaresIn({ west: box.left, north: box.top, east: box.right, south: box.bottom })) isOpen[at] = 1;
     };
     // What a pixel shows is found by whole ones.
-    const [inGround, inChanged] = [ground, changed].map(box => widened(box, evenly(1 / CELL_SIDE)));
+    const [inGround, inChanged] = [ground, changed].map(box => widened(box, evenly(1 / this.unit)));
     before.grounds.forEach((found, at) => {
-      const square = squareOf(at % (cols + 1), Math.floor(at / (cols + 1)));
+      const [left, top] = [at % squares.cols * span, Math.floor(at / squares.cols) * span];
+      const square: Box = { left, top, right: left + span, bottom: top + span };
       if (!meet(square, inChanged)) this.grounds[at] = found;
       else if (!meet(square, inGround)) this.olderGrounds[at] = found;
     });
@@ -142,9 +153,15 @@ export class City {
     before.standing.forEach((houses, cell) => {
       const [col, row] = [cell % cols, Math.floor(cell / cols)];
       // The house a cell has by itself goes by those of the cells around it.
-      const around = cellsIn({ cols: cols + 1, rows: this.land.scene.rows + 1 }, { west: col - 1, north: row - 1, east: col + 2, south: row + 2 });
+      const around = this.squaresIn({ west: col - 1, north: row - 1, east: col + 2, south: row + 2 });
       if (around.every(at => isOpen[at] === 0)) this.standing[cell] = houses;
     });
+  }
+
+  /** The numbers of the squares that a part of the map, in cells, has something of. */
+  private squaresIn({ west, north, east, south }: CellRect): number[] {
+    const { span } = this;
+    return cellsIn(this.squares, { west: west / span, north: north / span, east: east / span, south: south / span });
   }
 
   /** The houses that are drawn for `cell`, from north to south: those in the square of its column and row, and the one it has when its city has no other. */
@@ -158,8 +175,8 @@ export class City {
 
   /** The part of the map a house can be drawn in, in cells. */
   boxOf({ plot: { x, width }, foot }: House): Box {
-    const { glow, reach: { up, down } } = this;
-    return { left: (x - 1) / CELL_SIDE - glow, top: foot - up, right: (x + width + 2) / CELL_SIDE + glow, bottom: foot + down };
+    const { glow, unit, reach: { up, down } } = this;
+    return { left: (x - 1) / unit - glow, top: foot - up, right: (x + width + 2) / unit + glow, bottom: foot + down };
   }
 
   private drawn({ of, plot, prop, foot }: House): WallPiece {
@@ -169,7 +186,7 @@ export class City {
     this.canvas.start(-TALLEST_BUILDING);
     look.rule.draw(plot, look, (i, up, color, share, light) => this.canvas.put(i, -up, color, share, light));
     const { pixels, lit, left, top } = this.canvas.cut()!;
-    const scale = side / CELL_SIDE;
+    const scale = side / this.unit;
     const [x, y] = [plot.x + left, plot.foot + top].map(at => Math.round(at * scale));
     const fitted = (picture: Pixels) => (scale === 1 ? picture : shrunk(picture, scale));
     let light: Pixels | null = null;
@@ -189,15 +206,15 @@ export class City {
     const { scene } = this.land;
     const { cols, rows } = scene;
     const [col, row] = [cell % cols, Math.floor(cell / cols)];
-    // The picture is half a cell wider and higher than its columns and rows.
-    for (const down of row === rows - 1 ? [row, row + 1] : [row]) {
-      for (const along of col === cols - 1 ? [col, col + 1] : [col]) {
-        if (!this.isNearCity(along, down)) continue;
-        for (const of of new Set(this.groundIn(along, down))) {
-          const city = of >= 0 ? scene.looks[of].city : null;
-          if (!city || city.isEach) continue;
-          for (const quarter of city.plan.pieceAt(along, down).quarters) this.build(of, city, quarter);
-        }
+    // The picture is half a cell wider and higher than its columns and rows. A square that only begins where the cell ends has none of its pixels.
+    const [east, south] = [col === cols - 1 ? col + 1.5 : col + 1, row === rows - 1 ? row + 1.5 : row + 1].map(end => end - 0.5 / this.unit);
+    for (const at of this.squaresIn({ west: col, north: row, east, south })) {
+      const [along, down] = [at % this.squares.cols, Math.floor(at / this.squares.cols)];
+      if (!this.isNearCity(along, down)) continue;
+      for (const of of new Set(this.groundIn(along, down))) {
+        const city = of >= 0 ? scene.looks[of].city : null;
+        if (!city || city.isEach) continue;
+        for (const quarter of city.plan.pieceAt(along, down).quarters) this.build(of, city, quarter);
       }
     }
     return this.spread[cell] ?? [];
@@ -205,9 +222,9 @@ export class City {
 
   /** Whether a city is near enough to a square for its ground to reach in: that goes up to two cells far, past a strip, from where it shows and from where it goes on under a fence. */
   private isNearCity(col: number, row: number): boolean {
-    const { scene: { looks, terrain, ground, under }, scene } = this.land;
+    const { land: { scene: { looks, terrain, ground, under }, scene }, span } = this;
     const isCity = (of: number) => of !== UNSEEN && looks[of].city !== null;
-    return cellsIn(scene, { west: col - 3, north: row - 3, east: col + 3, south: row + 3 }).some(at => isCity(terrain[at]) || isCity(ground[at]) || isCity(under[at]));
+    return cellsIn(scene, { west: col * span - 3, north: row * span - 3, east: (col + 1) * span + 2, south: (row + 1) * span + 2 }).some(at => isCity(terrain[at]) || isCity(ground[at]) || isCity(under[at]));
   }
 
   /** The house `cell` has though none was built there: in a city with one to a cell, or in the first cell of a city that has none around that. */
@@ -215,7 +232,7 @@ export class City {
     const { scene: { ground, terrain, looks }, scene } = this.land;
     const of = ground[cell];
     const city = of === UNSEEN || terrain[cell] === UNSEEN ? null : looks[terrain[cell]].city;
-    if (!city) return [];
+    if (!city || (city.isEach && !this.land.hasOwn(cell))) return [];
     if (!city.isEach) {
       const own = this.land.around(cell).beside.filter(at => at >= 0 && ground[at] === of);
       if (own.some(at => at < cell && looks[terrain[at]].city)) return [];
@@ -225,10 +242,10 @@ export class City {
       if (beside.some(at => this.spreadOn(at).some(house => house.of === of && patch.has(this.cellOf(house))))) return [];
     }
     const centre = centerOf(scene, cell);
-    const [x, foot] = [Math.round(centre.x * CELL_SIDE), Math.round(centre.y * CELL_SIDE + LEAST.deep / 2)];
+    const [x, foot] = [Math.round(centre.x * this.unit), Math.round(centre.y * this.unit + LEAST.deep / 2)];
     const prop = city.isEach ? propAt(city, x, foot) : null;
     const tries: [width: number, picture: LookProp | null][] = [[Math.round(city.width), null], [LEAST.width, null]];
-    if (prop) tries.unshift([widthOf(prop), prop]);
+    if (prop) tries.unshift([this.widthOf(prop), prop]);
     for (const [width, picture] of tries) {
       for (const off of OFFSETS) {
         const plot = { x: x + off.x - (width >> 1), foot: foot + off.y, width, isOpen: true };
@@ -249,7 +266,7 @@ export class City {
 
   /** The cell a house has the middle of its foot in. */
   private cellOf({ plot: { x, width, foot } }: House): number {
-    const scale = this.land.scene.side / CELL_SIDE;
+    const scale = this.land.scene.side / this.unit;
     return this.land.cellAt(Math.floor((x + (width >> 1) + 0.5) * scale), Math.floor((foot + 0.5) * scale));
   }
 
@@ -257,8 +274,8 @@ export class City {
   private build(of: number, city: CityLook, quarter: number): void {
     const key = `${of} ${quarter}`;
     if (this.built.has(key)) return;
-    const { cols, rows } = this.land.scene;
-    const parts = city.plan.piecesOf(quarter).filter(({ col, row }) => col >= 0 && row >= 0 && col <= cols && row <= rows);
+    const { squares, span } = this;
+    const parts = city.plan.piecesOf(quarter).filter(({ col, row }) => col >= 0 && row >= 0 && col < squares.cols && row < squares.rows);
     if (parts.length === 0) return;
     const west = Math.min(...parts.map(({ col }) => col));
     const north = Math.min(...parts.map(({ row }) => row));
@@ -274,14 +291,14 @@ export class City {
         if (quarters[i] !== index || lane[i]) continue;
         const down = Math.floor(i / CELL_SIDE);
         // A row that the edge of the map cuts off has its feet along that.
-        if (row * CELL_SIDE + down < this.height) lowest = Math.max(lowest, (row - north) * CELL_SIDE + down);
+        if (row * CELL_SIDE + down + 0.5 < this.height) lowest = Math.max(lowest, (row - north) * CELL_SIDE + down);
         if (ground[i] === of) free[from + down * width + i % CELL_SIDE] = 1;
       }
     }
     const plot = { left: west * CELL_SIDE, top: north * CELL_SIDE, width, height, free };
     this.settle(key, {
       houses: city.isJoined ? this.joined(of, city, plot, lowest) : this.packed(of, city, plot),
-      box: { left: west, top: north, right: west + width / CELL_SIDE, bottom: north + height / CELL_SIDE },
+      box: { left: west * span, top: north * span, right: (west + width / CELL_SIDE) * span, bottom: (north + height / CELL_SIDE) * span },
     });
   }
 
@@ -291,7 +308,8 @@ export class City {
     const { cols, rows } = this.land.scene;
     for (const house of quarter.houses) {
       const { x, width: wide, foot } = house.plot;
-      const cell = Math.min(rows - 1, Math.floor(foot / CELL_SIDE)) * cols + Math.min(cols - 1, Math.floor((x + (wide >> 1)) / CELL_SIDE));
+      const [atX, atY] = [x + (wide >> 1), foot].map(at => Math.floor((at + 0.5) / this.unit));
+      const cell = Math.min(rows - 1, atY) * cols + Math.min(cols - 1, atX);
       (this.spread[cell] ??= []).push(house);
     }
   }
@@ -312,12 +330,12 @@ export class City {
         if (hash(x, foot, SALT.chance) > CHANCE) continue;
         const prop = propAt(city, x, foot);
         const wanted = narrowest + Math.floor(hash(x, foot, SALT.width) ** 1.5 * (widest - narrowest + 1));
-        const most = Math.max(wanted, prop ? widthOf(prop) : 0);
+        const most = Math.max(wanted, prop ? this.widthOf(prop) : 0);
         let open = 1;
         while (open < most && i + open < width && above[i + open] === deep) open++;
         const standing = (wide: number, picture: LookProp | null) =>
           (wide <= open && this.isFilled(of, city, x + (wide >> 1), foot - 2) ? this.stood(of, { x, foot, width: wide, isOpen: true }, picture, city.plan) : null);
-        const house = (prop && standing(widthOf(prop), prop)) ?? standing(Math.max(narrowest, Math.min(open, wanted)), null);
+        const house = (prop && standing(this.widthOf(prop), prop)) ?? standing(Math.max(narrowest, Math.min(open, wanted)), null);
         if (!house) continue;
         houses.push(house);
         above.fill(0, i, i + house.plot.width);
@@ -338,10 +356,10 @@ export class City {
       for (let done = 0; run >= LEAST_RUN && done < run;) {
         const [x, rest] = [left + from + done, run - done];
         const prop = propAt(city, x, top + foot);
-        const isRoomy = prop !== null && (widthOf(prop) === rest || widthOf(prop) + LEAST_RUN <= rest);
+        const isRoomy = prop !== null && (this.widthOf(prop) === rest || this.widthOf(prop) + LEAST_RUN <= rest);
         const usual = Math.round(rest / Math.max(1, Math.round(rest / city.width)));
         const standing = (wide: number, picture: LookProp | null) => this.stood(of, { x, foot: top + foot, width: wide, isOpen: done === 0 }, picture);
-        const house = (prop && standing(isRoomy ? widthOf(prop) : usual, prop)) ?? standing(usual, null);
+        const house = (prop && standing(isRoomy ? this.widthOf(prop) : usual, prop)) ?? standing(usual, null);
         if (house) houses.push(house);
         done += house?.plot.width ?? usual;
       }
@@ -353,13 +371,13 @@ export class City {
   /** Whether a city is built on as far out as a pixel is: up to its border in some stretches, thinning out over a way in others. */
   private isFilled(of: number, { fringe }: CityLook, x: number, y: number): boolean {
     const ragged = RAGGED.least + noise(x / RAGGED.stretch, y / RAGGED.stretch, SALT.ragged) ** 2 * fringe;
-    const inside = this.insideAt(of, x, y, ragged / CELL_SIDE) * CELL_SIDE / ragged;
+    const inside = this.insideAt(of, x, y, ragged / this.unit) * this.unit / ragged;
     return inside >= 1 || hash(x, y, SALT.edge) < inside / 2;
   }
 
   /** How far a pixel is inside its city, in cells, at most `most`. */
   private insideAt(of: number, x: number, y: number, most: number): number {
-    return Math.min(most, this.depth.at(of, { x: (x + 0.5) / CELL_SIDE, y: (y + 0.5) / CELL_SIDE }, most) + SPILL);
+    return Math.min(most, this.depth.at(of, { x: (x + 0.5) / this.unit, y: (y + 0.5) / this.unit }, most) + SPILL);
   }
 
   /** The building of the city `of` on `spot`, or `picture` in place of it; null where there is no room for that. It hides none of `lanes`. */
@@ -367,10 +385,10 @@ export class City {
     const { x, foot, width } = spot;
     const { rule } = this.land.scene.looks[of].city!;
     const room = this.roomOver(spot, lanes);
-    if (room <= rule.lowest || (picture && (widthOf(picture) > width || picture.height * CELL_SIDE + 1 >= room))) return null;
-    const row = (foot + 1) / CELL_SIDE;
+    if (room <= rule.lowest || (picture && (this.widthOf(picture) > width || picture.height * this.unit + 1 >= room))) return null;
+    const row = (foot + 1) / this.unit;
     const inside = rule.rises ? this.insideAt(of, x + (width >> 1), foot, HIGH_FROM) / HIGH_FROM : 0;
-    const prop: Standing | null = picture && { prop: picture, x: (x + width / 2) / CELL_SIDE, foot: row };
+    const prop: Standing | null = picture && { prop: picture, x: (x + width / 2) / this.unit, foot: row };
     return { of, plot: { ...spot, room, inside }, prop, foot: row };
   }
 
@@ -393,13 +411,13 @@ export class City {
 
   /** {@link groundAt} of the pixels of the square in a column and a row, on the map or at its eastern or southern edge. */
   private groundIn(col: number, row: number): Int16Array {
-    const at = row * (this.land.scene.cols + 1) + col;
+    const at = row * this.squares.cols + col;
     return this.grounds[at] ??= this.withStanding(col, row, this.olderGrounds[at]?.map(uncovered) ?? this.groundOf(col, row));
   }
 
   private groundOf(col: number, row: number): Int16Array {
-    const { land, land: { scene: { side, looks } }, width, height } = this;
-    const scale = side / CELL_SIDE;
+    const { land, land: { scene: { side, looks } }, width, height, unit } = this;
+    const scale = side / unit;
     return Int16Array.from({ length: CELL_SIDE * CELL_SIDE }, (_, i) => {
       const [x, y] = [col * CELL_SIDE + i % CELL_SIDE, row * CELL_SIDE + Math.floor(i / CELL_SIDE)];
       const [px, py] = [Math.floor((x + 0.5) * scale), Math.floor((y + 0.5) * scale)];
@@ -410,10 +428,10 @@ export class City {
 
   /** Covers in `found`, the ground of a square, what the markers and the things that stand on the map take. */
   private withStanding(col: number, row: number, found: Int16Array): Int16Array {
-    const { land } = this;
+    const { land, unit, span } = this;
     const { side, terrain, marked } = land.scene;
     const [left, top] = [col * CELL_SIDE, row * CELL_SIDE];
-    const scale = side / CELL_SIDE;
+    const scale = side / unit;
     const keep = (from: MapPoint, wide: number, high: number, isSolid: (i: number, j: number) => boolean) => {
       for (let y = Math.max(top, from.y); y < Math.min(top + CELL_SIDE, from.y + high); y++) {
         for (let x = Math.max(left, from.x); x < Math.min(left + CELL_SIDE, from.x + wide); x++) {
@@ -422,12 +440,12 @@ export class City {
         }
       }
     };
-    // Up to three cells high and as wide, and from the square of its row to the one after next.
-    for (const cell of cellsIn(land.scene, { west: col - 3, north: row - 2, east: col + 2, south: row + 3 })) {
+    // Close by, up to three cells high and as wide, and from the square of its row to the one after next.
+    for (const cell of cellsIn(land.scene, { west: (col - 1.5) * span - 1.5, north: (row - 1.5) * span - 0.5, east: (col + 2.5) * span, south: (row + 3.5) * span })) {
       if (terrain[cell] === UNSEEN) continue;
       if (marked.has(cell)) {
         const { x, y } = centerOf(land.scene, cell);
-        keep({ x: Math.round(x * CELL_SIDE) - MARKER, y: Math.round(y * CELL_SIDE) - MARKER }, 2 * MARKER, 2 * MARKER, () => true);
+        keep({ x: Math.round(x * unit) - MARKER, y: Math.round(y * unit) - MARKER }, 2 * MARKER, 2 * MARKER, () => true);
       }
       for (const standing of [...land.propsOf(cell), ...land.towersOf(cell)]) {
         const { pixels } = standing.prop.sprite;
@@ -443,14 +461,14 @@ export class City {
     }
     return found;
   }
+
+  /** The columns a prop takes, with its outline. */
+  private widthOf({ width }: LookProp): number {
+    return Math.ceil(width * this.unit) + 2;
+  }
 }
 
 /** The prop that stands in place of a building with its foot at a pixel; null for none. */
 function propAt({ props, propShare }: CityLook, x: number, foot: number): LookProp | null {
   return hash(x, foot, SALT.prop) < propShare ? chosen(props, hash(x, foot, SALT.which)) : null;
-}
-
-/** The columns a prop takes, with its outline. */
-function widthOf({ width }: LookProp): number {
-  return Math.ceil(width * CELL_SIDE) + 2;
 }

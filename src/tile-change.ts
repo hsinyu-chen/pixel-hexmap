@@ -32,9 +32,9 @@ export function* changedBoxes(before: Land, next: Land): Generator<void, readonl
   return yield* boxesAround(before, next, placesOf(scene, isOther(before.scene, scene)));
 }
 
-/** Whether two maps have the same cells and lines, so that parts of their pictures can be the same. */
+/** Whether two maps have the same cells and lines and are seen from as far away, so that parts of their pictures can be the same. */
 function isAsLarge(was: HexScene, now: HexScene): boolean {
-  return was.cols === now.cols && was.rows === now.rows && was.side === now.side && was.gridLines === now.gridLines;
+  return was.cols === now.cols && was.rows === now.rows && was.side === now.side && was.gridLines === now.gridLines && JSON.stringify(was.view) === JSON.stringify(now.view);
 }
 
 /** Tells whether a cell is another land than it was, which is what the props around it go by, or shows otherwise. */
