@@ -3,11 +3,11 @@ import { BUILDING_RULES } from './building-forms.js';
 import { planOf, type LanePlan, type LaneRule } from './tile-lanes.js';
 import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, spillOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
-import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
+import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
 import { MAX_LEVEL, TILE_SIDE, type BoxShape, type RiseShape, type TileBuildings, type TileFence, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
 import type { SpillLook } from './tile-spill.js';
-import { drawScaled, drawSized, type PropSprite, type Sprite } from './tile-sprite.js';
+import { drawScaled, drawSized, withGlow, type PropSprite, type Sprite } from './tile-sprite.js';
 import { TALLEST, type RiseRule } from './tile-summits.js';
 import { remembered, shared } from './tile-values.js';
 
@@ -30,6 +30,8 @@ export interface TileLook {
   readonly bank: { readonly wall: Rgb; readonly foot: Rgb; readonly foam: Rgb; readonly thinFoam: Rgb };
   /** The ground's colour at pixel `x`, `y` of the map at {@link TILE_SIDE} pixels a cell, in a frame of moving water. */
   readonly ground: (x: number, y: number, frame: number) => Rgb;
+  /** How strongly it shines as it is at such a pixel, from 0 to 1; null for a ground that does nowhere. */
+  readonly shining: ((x: number, y: number) => number) | null;
   /** The props spread evenly, and how far apart they stand, in cells. */
   readonly props: readonly LookProp[];
   readonly spacing: number;
@@ -68,6 +70,8 @@ export interface CityLook {
   readonly beams: Rgb | null;
   readonly panels: Rgb | null;
   readonly windows: readonly Rgb[];
+  /** What the lit windows shine in under a filter with lights. */
+  readonly shines: readonly Rgb[];
   readonly signs: readonly Rgb[];
   readonly shops: readonly Rgb[];
   /** The light in the lanes, and the outlines. */
@@ -137,6 +141,8 @@ export interface GrowingProp {
   readonly gap: number;
   /** What it is drawn of, one over the other. */
   readonly parts: readonly GrowingPart[];
+  /** Whether any of that shines. */
+  readonly shines: boolean;
 }
 
 export type GrowingPart =
@@ -229,20 +235,28 @@ export function lookOf(recipe: TileRecipe, side: number): TileLook {
     rim: mixed(base, [255, 255, 215], 0.3),
     bank: { ...(isStraight ? STONE : EARTH), ...foamOver(base, ground.layers, ink) },
     ground: city && !city.isEach ? (x, y) => city.rule.pave(soil(x, y, 0), x, y, city.plan.isLane(x, y), city) : soil,
+    shining: ground.shines ? () => 1 : shiningLanes(city),
     props: city ? [] : placed,
     spacing: 1 / Math.sqrt(total * Math.min(1, MOST_COVERED / covered) * crowding),
     layout,
     gate: gate ? gateOf(gate, picture) : null,
     city,
-    growing: growingProps(props.filter(({ grows }) => grows), base, ink, SIZE_SCALES[size], crowding),
+    growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size], crowding),
     deep: mixed(base, DEEP, 0.4),
     above: above ? aboveLook(above, ink, side) : null,
   };
 }
 
+/** How strongly the light in the lanes of `city` shines; null for one without. */
+function shiningLanes(city: CityLook | null): TileLook['shining'] {
+  if (!city || city.isEach) return null;
+  const { plan, signs, rule: { shining } } = city;
+  return shining && signs.length > 0 ? ((x, y) => shining(x, y, plan.isLane(x, y), city)) : null;
+}
+
 /** The city of `buildings` on ground of the colour `ground`, with `props` among them, `perCell` of which would stand on a cell. */
 function cityOf(
-  { form, walls, roofs, beams, panels, windows, signs, shops, storeys, width }: TileBuildings,
+  { form, walls, roofs, beams, panels, windows, shines = windows, signs, shops, storeys, width }: TileBuildings,
   ground: Rgb,
   ink: Ink,
   { density, size, layout }: { readonly density: number; readonly size: number; readonly layout: TileParamValues['layout'] },
@@ -267,6 +281,7 @@ function cityOf(
     beams: beams === undefined ? null : ink(beams),
     panels: panels === undefined ? null : ink(panels),
     windows: (windows ?? []).map(ink),
+    shines: (shines ?? []).map(ink),
     signs: inSigns,
     shops: (shops ?? []).map(ink),
     haze: inSigns.length > 0 ? inSigns.slice(0, 3).map(sign => mixed(sign, ground, 0.55)) : [ground],
@@ -293,13 +308,18 @@ function gateOf({ across, down, slanted }: TileGate, picture: (drawn: TilePictur
 }
 
 function mirrored(prop: PropSprite): PropSprite {
-  const { pixels: { width, height, data }, rim } = prop.sprite;
+  const { pixels, rim, light } = prop.sprite;
+  return { ...prop, sprite: { pixels: turned(pixels), rim, ...(light && { light: turned(light) }) } };
+}
+
+/** `pixels` with left and right the other way round. */
+function turned({ width, height, data }: Pixels): Pixels {
   const pixels = emptyPixels(width, height);
   for (let at = 0; at < width * height; at++) {
     const from = at + width - 1 - 2 * (at % width);
     pixels.data.set(data.subarray(from * 4, from * 4 + 4), at * 4);
   }
-  return { ...prop, sprite: { pixels, rim } };
+  return pixels;
 }
 
 function wallOf({ wall, line }: TileStrip, top: Rgb, ink: Ink, picture: (drawn: TilePicture, scale: number) => PropSprite): WallLook | null {
@@ -327,8 +347,8 @@ function foamOver(base: Rgb, layers: TileRecipe['ground']['layers'], ink: Ink): 
   return { foam, thinFoam: mixed(base, foam, 0.6) };
 }
 
-/** `props` on ground of the colour `ground`, `scale` times as large and `crowding` times as many. */
-function growingProps(props: readonly TileProp[], ground: Rgb, ink: Ink, scale: number, crowding: number): GrowingProp[] {
+/** `props` on ground of the colour `ground`, on a map of `side` pixels a cell, `scale` times as large and `crowding` times as many. */
+function growingProps(props: readonly TileProp[], ground: Rgb, ink: Ink, side: number, scale: number, crowding: number): GrowingProp[] {
   return shared(props, props.map(({ amount }) => PER_CELL[amount - 1])).map(({ width, height, amount, shapes, upTo }) => {
     const rule = RISES[shapes.find(isRise)?.kind ?? 'peak'];
     return {
@@ -338,17 +358,18 @@ function growingProps(props: readonly TileProp[], ground: Rgb, ink: Ink, scale: 
       tallest: Math.min(TALLEST, rule.widest * height / width) * scale,
       rule,
       gap: 2 ** ((EVEN_AMOUNT - amount) / STEPS_TO_DOUBLE) / Math.sqrt(crowding),
-      parts: partsOf(shapes, { width, height }, ground, ink),
+      parts: partsOf(shapes, { width, height }, ground, ink, side),
+      shines: shapes.some(shape => 'shines' in shape && shape.shines !== undefined),
     };
   });
 }
 
 /** `shapes` in their order, those between two that rise drawn together. */
-function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; readonly height: number }, ground: Rgb, ink: Ink): GrowingPart[] {
+function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; readonly height: number }, ground: Rgb, ink: Ink, side: number): GrowingPart[] {
   const parts: GrowingPart[] = [];
   let boxes: BoxShape[] = [];
   const close = () => {
-    if (boxes.length > 0) parts.push({ drawnAt: drawnOnce(boxes, canvas, ground, ink) });
+    if (boxes.length > 0) parts.push({ drawnAt: drawnOnce(boxes, canvas, ground, ink, side) });
     boxes = [];
   };
   for (const shape of shapes) {
@@ -361,9 +382,9 @@ function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; r
   return parts;
 }
 
-/** Draws `shapes` once for each size, to a whole pixel of the canvas's height. */
-function drawnOnce(shapes: readonly BoxShape[], canvas: { readonly width: number; readonly height: number }, ground: Rgb, ink: Ink): (scale: number) => Sprite {
-  const drawn = remembered(height => drawScaled({ ...canvas, shapes }, ground, ink, height / canvas.height));
+/** Draws `shapes` once for each size, to a whole pixel of the canvas's height, on a map of `side` pixels a cell. */
+function drawnOnce(shapes: readonly BoxShape[], canvas: { readonly width: number; readonly height: number }, ground: Rgb, ink: Ink, side: number): (scale: number) => Sprite {
+  const drawn = remembered(height => withGlow(drawScaled({ ...canvas, shapes }, ground, ink, height / canvas.height), side));
   return scale => drawn(Math.max(1, Math.round(canvas.height * scale)));
 }
 

@@ -324,7 +324,7 @@ describe('a strip', () => {
     const outlined = Array.from({ length: width }, (_, x) => columns[x].indexOf('gw', height / 3) + 1).filter((y, x) => Math.min(borderAt(x, y).lip, borderAt(x, y - 1).inside) < 0.1);
     expect(outlined).toHaveLength(width);
     // Past the track nothing was seen.
-    const besideDark = turnedOver(drawn(['ggggg', 'rrrrr', 'ttttt', 'ggggg'], new Map(Array.from({ length: 15 }, (_, at): [number, number] => [at, 0])))).slice(TILE_SIDE / 2, -TILE_SIDE / 2);
+    const besideDark = turnedOver(drawn(['ggggg', 'rrrrr', 'ttttt', 'ggggg'], new Set(Array(15).keys()))).slice(TILE_SIDE / 2, -TILE_SIDE / 2);
     expect(besideDark.filter(line => !/^g+r+g+t+g*\.+$/.test(line))).toEqual([]);
   });
 
@@ -472,7 +472,7 @@ function madeUp(seed: number, tiles: typeof TILES, ways: readonly string[]): { r
       if (c >= 0 && r >= 0 && c < SIZE && r < SIZE) [col, row] = [c, r];
     }
   }
-  const sight = seed % 2 === 0 ? new Map(Array.from({ length: SIZE * SIZE }, (_, at): [number, number] => [at, 0]).filter(() => next() < 0.75)) : null;
+  const sight = seed % 2 === 0 ? new Set([...Array(SIZE * SIZE).keys()].filter(() => next() < 0.75)) : null;
   return { rows: cells.map(row => row.join('')), sight, next };
 }
 
@@ -531,7 +531,7 @@ describe.each([['straight edges', TILES, BARE, ['r', 'w', 'r']], ['strips', STRI
 
     for (let change = 0; change < 4; change++) {
       const at = Math.floor(next() * SIZE * SIZE);
-      const after = sight && !sight.has(at) ? landOf(rows, new Map([...sight, [at, 0]]), bareTiles) : landOf(withCell(rows, at, ids[Math.floor(next() * ids.length)]), sight, bareTiles);
+      const after = sight && !sight.has(at) ? landOf(rows, new Set([...sight, at]), bareTiles) : landOf(withCell(rows, at, ids[Math.floor(next() * ids.length)]), sight, bareTiles);
       const box = changedBetween(land, after) ?? { left: 0, top: 0, right: 0, bottom: 0 };
       expect(differencesOutside(box, picture, wholePicture(after)).outside).toEqual([]);
     }

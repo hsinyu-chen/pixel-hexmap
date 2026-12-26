@@ -36,5 +36,5 @@ function ashenColor(color: string): string {
 /** A picture of pixels in the colours of the style. */
 export function ashen(picture: TilePicture): TilePicture {
   const paint = (palette: Readonly<Record<string, string>>) => Object.fromEntries(Object.entries(palette).map(([letter, color]) => [letter, ashenColor(color)]));
-  return { ...picture, shapes: picture.shapes.map(shape => (shape.kind === 'pixels' ? { ...shape, palette: paint(shape.palette) } : shape)) };
+  return { ...picture, shapes: picture.shapes.map(shape => (shape.kind === 'pixels' ? { ...shape, palette: paint(shape.palette), ...(shape.shines && { shines: paint(shape.shines) }) } : shape)) };
 }

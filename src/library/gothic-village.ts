@@ -1,10 +1,11 @@
-import { GOTHIC_TILES } from './gothic-tiles.js';
+import { CANDLELIGHT, GOTHIC_TILES } from './gothic-tiles.js';
 import { BARE_TREE_ROWS, drawn, mottled } from './tile-parts.js';
 import { eachApart, tieredFir, type Village } from './village-parts.js';
 
 const INK = '#15121e';
 const SLATE = { o: INK, h: '#9d95c0', l: '#746c9a', m: '#575078', d: '#3c3656' };
 const LIT = { y: '#ffe08a', n: '#f0a83c' };
+const LIT_AT_NIGHT = { y: CANDLELIGHT.bright, n: CANDLELIGHT.dim };
 const WALL = { w: '#b4b0c0', v: '#8b87a0', u: '#625e78', b: '#5a443e', ...LIT };
 const STONE = { o: '#1f1d27', l: '#cdc8d2', m: '#9d97a4', d: '#6b6573' };
 
@@ -35,7 +36,7 @@ export const GOTHIC_VILLAGE = {
         '..onnvobbbonnuo..',
         '..owwvobbbovvuo..',
         '.ooooooooooooooo.',
-      ]),
+      ], LIT_AT_NIGHT),
       drawn('cottage with dormers', 4, { ...SLATE, ...WALL }, [
         '...............oooo..',
         '...............ovuo..',
@@ -54,8 +55,8 @@ export const GOTHIC_VILLAGE = {
         '..ownnwobbbovnnvuuo..',
         '..owwwwobbbovvvvuuo..',
         '.ooooooooooooooooooo.',
-      ]),
-      drawn('crooked house', 2, { o: INK, h: '#b4808e', l: '#8a5262', m: '#6a3c4e', d: '#4a2a3a', w: '#cfc6c8', v: '#a39aa4', b: '#4e3a40', ...LIT }, [
+      ], LIT_AT_NIGHT),
+      drawn('crooked house', 2, { o: INK, h: '#b4808e', l: '#8a5262', m: '#6a3c4e', d: '#4a2a3a', w: '#cfc6c8', v: '#a39aa4', b: '#4e3a40', ...LIT, Y: LIT.y, N: LIT.n }, [
         '........o.......',
         '.......oho......',
         '.......oho......',
@@ -68,8 +69,8 @@ export const GOTHIC_VILLAGE = {
         '.ohhlllllmmmmdo.',
         'oooooooooooooooo',
         '.owbwwbwwbvvbvo.',
-        '.owboyobboyobvo.',
-        '.owbonobbonobvo.',
+        '.owboyobboYobvo.',
+        '.owbonobboNobvo.',
         '.obbbbbbbbbbbbo.',
         '.oooooooooooooo.',
         '..owwobbbovyyo..',
@@ -77,7 +78,7 @@ export const GOTHIC_VILLAGE = {
         '..owwobbbovvvo..',
         '..owwobbbovvvo..',
         '.oooooooooooooo.',
-      ]),
+      ], LIT_AT_NIGHT),
     ],
     manor: GOTHIC_TILES.manor.props.filter(prop => prop.name !== 'crooked house'),
   }),
@@ -106,7 +107,7 @@ export const GOTHIC_VILLAGE = {
         '..owvo...owo.',
         '..owvo...owo.',
         '...oo.....o..',
-      ]),
+      ], { h: '#a8dcff' }),
     ],
   },
   square: {
@@ -131,7 +132,7 @@ export const GOTHIC_VILLAGE = {
         '..omo..',
         '.oommo.',
         '.ooooo.',
-      ]),
+      ], { ...LIT_AT_NIGHT, w: CANDLELIGHT.bright }),
       drawn('well under a pointed roof', 1, { ...SLATE, b: '#8a685a', s: STONE.l, t: STONE.m, q: '#23304e' }, [
         '......o......',
         '......o......',
@@ -207,7 +208,7 @@ export const GOTHIC_VILLAGE = {
         '...olllmdow.',
         'gg.oolmmdowg',
         '.gggooooooog',
-      ]),
+      ], LIT_AT_NIGHT),
     ],
   },
   forest: {

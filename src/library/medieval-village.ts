@@ -1,13 +1,15 @@
 import { meadow } from './grounds.js';
 import { estate } from './manor-parts.js';
 import { GARDEN_FOUNTAIN, MEDIEVAL_TILES } from './medieval-tiles.js';
-import { BOULDER_ROWS, ROCK_ROWS, drawn, mottled, pixelPicture } from './tile-parts.js';
+import { BOULDER_ROWS, FIRELIGHT, LAMPLIGHT, ROCK_ROWS, drawn, mottled, pixelPicture } from './tile-parts.js';
 import { gabledHouse, roundTree, tieredFir, type Village } from './village-parts.js';
 
 const WALLS = { o: '#33201c', w: '#ead9b8', v: '#cdb892', b: '#6b4a30', k: '#7a5230', g: '#8fc4dc', s: '#a39b90', t: '#857d73' };
 const TILED = { ...WALLS, h: '#d9805c', l: '#c25f45', m: '#a94c37', d: '#873827' };
 const THATCHED = { ...WALLS, h: '#ecd58e', l: '#d3b464', m: '#bb9a4e', d: '#94773a' };
 const SLATED = { ...WALLS, h: '#93a3b4', l: '#71828f', m: '#5d6d7c', d: '#45525f' };
+
+const LIT = { g: LAMPLIGHT };
 
 const LEAVES = { o: '#1e3a22', h: '#86c25a', l: '#6bad4c', m: '#4c8c3e', d: '#357035', t: '#8a5c38', u: '#5f3d25' };
 const SNOWY = { o: '#2a4350', h: '#ffffff', l: '#9fc0c6', m: '#6b959f', d: '#456e7c', t: '#5a4636' };
@@ -130,9 +132,9 @@ export const MEDIEVAL_VILLAGE = {
     ...MEDIEVAL_TILES.town,
     layout: 'each',
     props: [
-      drawn('tiled house', 4, TILED, gabledHouse({ width: 20, roof: 9, wall: 6, chimney: true })),
-      drawn('thatched house', 3, THATCHED, gabledHouse({ width: 19, roof: 10, wall: 6 })),
-      drawn('slated house', 2, SLATED, gabledHouse({ width: 20, roof: 9, wall: 6, chimney: true })),
+      drawn('tiled house', 4, TILED, gabledHouse({ width: 20, roof: 9, wall: 6, chimney: true }), LIT),
+      drawn('thatched house', 3, THATCHED, gabledHouse({ width: 19, roof: 10, wall: 6 }), LIT),
+      drawn('slated house', 2, SLATED, gabledHouse({ width: 20, roof: 9, wall: 6, chimney: true }), LIT),
     ],
   },
   structure: { ...MEDIEVAL_TILES.structure, layout: 'each' },
@@ -140,9 +142,9 @@ export const MEDIEVAL_VILLAGE = {
     ...MEDIEVAL_TILES.manor,
     layout: 'each',
     props: [
-      drawn('tiled manor house', 1, TILED, MANOR_ROWS),
-      drawn('slated manor house', 1, SLATED, MANOR_ROWS),
-      estate('tiled manor house with a fountain', [pixelPicture(TILED, MANOR_ROWS), 0, 0], [GARDEN_FOUNTAIN, 0, 15]),
+      drawn('tiled manor house', 1, TILED, MANOR_ROWS, LIT),
+      drawn('slated manor house', 1, SLATED, MANOR_ROWS, LIT),
+      estate('tiled manor house with a fountain', [pixelPicture(TILED, MANOR_ROWS, LIT), 0, 0], [GARDEN_FOUNTAIN, 0, 15]),
     ],
   },
   fence: {
@@ -167,7 +169,7 @@ export const MEDIEVAL_VILLAGE = {
     ...MEDIEVAL_TILES.industry,
     layout: 'each',
     props: [
-      drawn('smithy', 4, { ...WALLS, h: '#8d8a86', l: '#716e6b', m: '#5b5856', d: '#454341', w: '#b59a78', v: '#94795b', k: '#ff9a3c' }, gabledHouse({ width: 20, roof: 8, wall: 7, chimney: true })),
+      drawn('smithy', 4, { ...WALLS, h: '#8d8a86', l: '#716e6b', m: '#5b5856', d: '#454341', w: '#b59a78', v: '#94795b', k: '#ff9a3c' }, gabledHouse({ width: 20, roof: 8, wall: 7, chimney: true }), { ...LIT, k: FIRELIGHT.flame }),
       drawn('timber shed', 3, { ...WALLS, h: '#b98a4f', l: '#9c6d3e', m: '#865a31', d: '#5f3f22', w: '#a98255', v: '#8a6640', g: '#3a2c20' }, gabledHouse({ width: 20, roof: 7, wall: 8 })),
       drawn('log pile', 2, { ...WOOD, c: '#e0b987' }, [
         '......ooooooo.....',

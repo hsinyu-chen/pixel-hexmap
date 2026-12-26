@@ -15,7 +15,7 @@ import { WESTERN_PLACES } from './library/western-places.js';
 import { XIANXIA_PLACES } from './library/xianxia-places.js';
 import { PLACE_KINDS, isPlaceKind, type PlaceKind } from './place-kinds.js';
 import { hash, noise } from './tile-noise.js';
-import { BLACK, emptyPixels, lightness, mixed, type Rgb } from './tile-pixels.js';
+import { BLACK, emptyPixels, lightness, mixed, padded, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE } from './tile-recipe.js';
 import { UNKNOWN_TILE_SET, isTileSetId, type TileSetId } from './tile-sets.js';
 import { SHADOW_ALPHA, drawSprite, type Sprite } from './tile-sprite.js';
@@ -121,21 +121,31 @@ export function ringsAround(sprite: Sprite, count: number): Point[][] {
   return Array.from({ length: count }, (_, ring) => ringed.flatMap(({ rings }) => rings[ring]));
 }
 
-/** `sprite` with an edge around it, a ring of pixels in each of `colors` from the inside out, and its picture as much larger on every side. The rings cover the shadow at the foot and the soft light around what glows. */
+/** `sprite` with an edge around it, a ring of pixels in each of `colors` from the inside out, and its picture as much larger on every side. The rings cover the shadow at the foot, the soft light around what glows and the light of what shines. */
 export function outlined(sprite: Sprite, ...colors: readonly Rgb[]): Sprite {
-  const { pixels: { width, height, data }, rim } = sprite;
   const room = colors.length;
-  const { pixels, put } = canvasLike(sprite, room);
-  for (let y = 0; y < height; y++) pixels.data.set(data.subarray(y * width * 4, (y + 1) * width * 4), ((y + room) * pixels.width + room) * 4);
-  for (const [i, ring] of ringsAround(sprite, room).entries()) for (const at of ring) put(at, colors[i]);
-  return { pixels, rim: rim + room };
+  const pixels = padded(sprite.pixels, room);
+  const light = sprite.light && padded(sprite.light, room);
+  /** Paints a pixel of `picture`, counted from the corner of `sprite`. */
+  const put = (picture: Pixels | undefined, { x, y }: Point, [r, g, b]: Rgb, alpha: number) => {
+    if (!picture) return;
+    const off = (picture.width - sprite.pixels.width) / 2;
+    picture.data.set([r, g, b, alpha], ((y + off) * picture.width + x + off) * 4);
+  };
+  for (const [i, ring] of ringsAround(sprite, room).entries()) {
+    for (const at of ring) {
+      put(pixels, at, colors[i], 255);
+      put(light, at, BLACK, 0);
+    }
+  }
+  return { pixels, rim: sprite.rim + room, ...(light && { light }) };
 }
 
 const UNKNOWN = { light: [74, 81, 112], dark: [30, 33, 52], rim: [205, 214, 236] } as const satisfies Record<string, Rgb>;
 /** The pixels of the smallest square that is room enough for a rim on both sides and an opening between. */
 const ROOM = gridOf(3, 3);
 
-/** `sprite` as somebody knows it who only heard of it: two dark tones, the lighter one where the picture is light, inside a pale rim. */
+/** `sprite` as somebody knows it who only heard of it, without its lights: two dark tones, the lighter one where the picture is light, inside a pale rim. */
 export function silhouetteOf(sprite: Sprite): Sprite {
   const { solid, isInside, isSolid, colorAt } = solidOf(sprite);
   const { pixels, put } = canvasLike(sprite);
@@ -145,7 +155,7 @@ export function silhouetteOf(sprite: Sprite): Sprite {
   const isRoomy = ({ x, y }: Point) => ROOM.some(from => ROOM.every(to => !isSolid({ x: x + to.x - from.x, y: y + to.y - from.y })));
   const [rim] = ringsAround(sprite, 1);
   for (const at of rim) if (isInside(at) && isRoomy(at)) put(at, UNKNOWN.rim);
-  return { ...sprite, pixels };
+  return { pixels, rim: sprite.rim };
 }
 
 const WHITE: Rgb = [255, 255, 255];
@@ -164,7 +174,7 @@ const STONE = ['.oo..', 'olmo.', 'omddo', '.ooo.'] as const;
 /** At less than this height only single stones lie beside it: a heap would hide it. */
 const LOW = 20;
 
-/** `sprite` in ruins: broken along the top, scorched, with rubble at its foot where it has the room; one with nothing solid in it as it is. */
+/** `sprite` in ruins, its lights out: broken along the top, scorched, with rubble at its foot where it has the room; one with nothing solid in it as it is. */
 export function ruinOf(sprite: Sprite): Sprite {
   const { solid, colorAt } = solidOf(sprite);
   if (solid.length === 0) return sprite;
@@ -215,5 +225,5 @@ export function ruinOf(sprite: Sprite): Sprite {
     lay(last, to + 1 - last[0].length);
   }
   if (foot + 1 < pixels.height) for (let x = left; x <= right; x++) if (!isEmpty({ x, y: foot })) put({ x, y: foot + 1 }, SHADOW, SHADOW_ALPHA);
-  return { ...sprite, pixels };
+  return { pixels, rim: sprite.rim };
 }

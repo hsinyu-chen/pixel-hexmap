@@ -1,12 +1,15 @@
 import type { Style } from '../tile-sets.js';
 import { EMBERS } from './above-looks.js';
-import { builtOver, dirtRoad, dunes, fineSand, forestFloor, hillside, meadow, pavedRoad, stillWater, strewnRubble, tendedGrounds, tilledSoil } from './grounds.js';
+import { builtOver, dirtRoad, dunes, fiery, fineSand, forestFloor, hillside, meadow, pavedRoad, stillWater, strewnRubble, tendedGrounds, tilledSoil } from './grounds.js';
 import { estate, pond } from './manor-parts.js';
 import { BARE_TREE_ROWS, drawn, gatehouse, mottled, mountains, pixelPicture, ROCK_ROWS, rollingHill, standingWall, TUFT_ROWS } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const BASALT = { o: '#120a12', l: '#8a7484', m: '#574454', d: '#372838', k: '#1c121e' };
 const FIRE = { f: '#ffe08a', g: '#ff8a2c', h: '#d8402c' };
+/** What shines at night, from the hottest: the heart of a fire, its flames, its edge, and embers. */
+export const LIGHT = { white: '#fff0b8', hot: '#ffcf70', flame: '#ff8a38', edge: '#e8502c' };
+const FIRELIGHT = { f: LIGHT.hot, g: LIGHT.flame };
 const DEMON_KEEP = drawn('demon keep', 4, { ...BASALT, ...FIRE }, [
   '..o.........o..',
   '..oo.......oo..',
@@ -23,7 +26,7 @@ const DEMON_KEEP = drawn('demon keep', 4, { ...BASALT, ...FIRE }, [
   'olllllkgkmmdddo',
   'ollllkgfgkmmddo',
   'ooooooooooooooo',
-]);
+], FIRELIGHT);
 const HORNED = { ...BASALT, ...FIRE, r: '#a83c38', q: '#6e2430', b: '#f0e0c4' };
 const DEMON_MANSION = pixelPicture(HORNED, [
   '.......b........b.......',
@@ -42,8 +45,8 @@ const DEMON_MANSION = pixelPicture(HORNED, [
   'olmmddomgmkffkmgmolmmddo',
   'olmmddommmkffkmmmolmmddo',
   'ooooooooooogfooooooooooo',
-]);
-const LAVA_POOL = pond({ s: '#7a6474', o: '#7a1f1a', l: '#ffe08a', w: '#ff8a2c', d: '#e0521f' });
+], FIRELIGHT);
+const LAVA_POOL = pond({ s: '#7a6474', o: '#7a1f1a', l: '#ffe08a', w: '#ff8a2c', d: '#e0521f' }, { l: LIGHT.hot, w: LIGHT.flame, d: LIGHT.edge });
 
 /** The realm of demons: basalt, bone and rivers of fire. */
 export const INFERNAL_TILES = {
@@ -60,7 +63,7 @@ export const INFERNAL_TILES = {
       '..f...f..',
       'd.g.d.g.d',
       'hd.dhd.dh',
-    ]),
+    ], { f: LIGHT.edge }),
   ]),
   forest: forestFloor(['#3c2430', '#351f2a', '#452b38'], [
     drawn('ember tree', 7, { o: '#120a12', l: '#ff9a4a', m: '#c03c34', d: '#7c2030', t: '#4a3040' }, [
@@ -77,7 +80,7 @@ export const INFERNAL_TILES = {
       '....oto......',
       '....otto.....',
       '...oooooo....',
-    ]),
+    ], { l: LIGHT.flame }),
     drawn('horned trunk', 5, { o: '#120a12', l: '#7c6478', m: '#4a3646' }, [
       'o.......o',
       'oo.....oo',
@@ -104,7 +107,7 @@ export const INFERNAL_TILES = {
       '.gg.',
       'gffg',
       '.gg.',
-    ]),
+    ], FIRELIGHT),
   ]),
   track: dirtRoad(['#806468', '#75595e', '#8c6f73', '#5a4248']),
   town: {
@@ -126,7 +129,7 @@ export const INFERNAL_TILES = {
         '.ofmkgkmfo.',
         '.olmkfkmdo.',
         '.ooooooooo.',
-      ]),
+      ], FIRELIGHT),
     ],
   },
   city: builtOver(['#2a1c26', '#21151e', '#38262f'], {
@@ -154,7 +157,7 @@ export const INFERNAL_TILES = {
       '.ofgdo.',
       '.olmdo.',
       '.ooooo.',
-    ]),
+    ], FIRELIGHT),
     { ...DEMON_KEEP, amount: 6 },
   ]),
   structure: {
@@ -187,7 +190,7 @@ export const INFERNAL_TILES = {
         'oWwwwswwwkfyyfkwwsWwwwso',
         'oWwwwswwwkfyyfkwwsWwwwso',
         '.oooooooooooooooooooooo.',
-      ]),
+      ], { f: LIGHT.flame, y: LIGHT.hot }),
     ],
   },
   manor: tendedGrounds({ base: '#4a2f3e', layers: [...mottled('#412836', '#553848'), { pattern: 'cracks', color: '#a83a24', size: 11, amount: 1 }, { pattern: 'dots', color: '#ff8a2c', size: 5, amount: 1 }] }, [
@@ -209,7 +212,7 @@ export const INFERNAL_TILES = {
       '.olmkkmdofgdo',
       '.olkffkdommdo',
       '.ookffkoooooo',
-    ]),
+    ], FIRELIGHT),
     estate('mansion by a lava pool', [DEMON_MANSION, 0, 0], [LAVA_POOL, 6, 16]),
   ]),
   wall: standingWall({ top: '#3f2c30', grain: '#1f1419', width: 3, line: '#ff6a2a' }, { rises: 9, face: '#2a1c22', edge: '#6b4a48', teeth: 4 }, { o: '#0f080b', l: '#8a5c56', f: '#4a3236', s: '#2a1c22', y: '#ff8a3a' }, [
@@ -229,7 +232,7 @@ export const INFERNAL_TILES = {
     '..offffyso..',
     '..offffsso..',
     '..oooooooo..',
-  ]),
+  ], { y: LIGHT.flame }),
   gate: gatehouse('#3f2c30', { o: '#0f080b', l: '#8a5c56', f: '#4a3236', s: '#2a1c22', y: '#ff8a3a', x: '#ff6a2a', k: '#ffb24a', w: '#e8d8c0', m: '#a8321e' }, ['l', 'f'], [
     'o......o',
     'oo....oo',
@@ -264,7 +267,7 @@ export const INFERNAL_TILES = {
     '..offffofoxkkxofofffso..',
     '..offffofoxkkxofofffso..',
     '..oooooooxxkkxxooooooo..',
-  ]),
+  ], { y: LIGHT.flame, x: LIGHT.edge, k: LIGHT.hot }),
   industry: {
     height: 4,
     liquid: false,
@@ -284,7 +287,7 @@ export const INFERNAL_TILES = {
         'ollogfffffgomdo',
         'ollhgfffffghddo',
         'ooooooooooooooo',
-      ]),
+      ], { ...FIRELIGHT, h: LIGHT.edge }),
       drawn('chained obelisk', 4, { ...BASALT, r: '#ff5a4a', c: '#a8a0a8' }, [
         '....o....',
         '...olo...',
@@ -300,7 +303,7 @@ export const INFERNAL_TILES = {
         '..ollmdo.',
         '.ollmmddo',
         '.oooooooo',
-      ]),
+      ], { r: LIGHT.edge }),
     ],
   },
   ruins: strewnRubble(['#594b52', '#4f4249', '#64555c', '#40333b', '#7f6e76'], [
@@ -332,19 +335,19 @@ export const INFERNAL_TILES = {
     ]),
     drawn('rock', 3, { o: '#1c121e', l: '#9c8894', m: '#5e4c5a' }, ROCK_ROWS),
   ]),
-  sea: {
+  sea: fiery({
     height: 0,
     liquid: true,
     ground: { base: '#c8401e', layers: [{ pattern: 'waves', color: '#ffe08a', size: 6, amount: 2 }, { pattern: 'blotches', color: '#e8682a', size: 6, amount: 3 }, { pattern: 'blotches', color: '#8a2418', size: 7, amount: 3 }] },
     props: [],
-  },
-  lake: stillWater(['#8a1f30', '#801b2b', '#962637', '#e0607a']),
-  river: {
+  }),
+  lake: fiery(stillWater(['#8a1f30', '#801b2b', '#962637', '#e0607a'])),
+  river: fiery({
     height: 1,
     liquid: true,
     ground: { base: '#e0601e', layers: [{ pattern: 'waves', color: '#fff0a8', size: 5, amount: 3 }, { pattern: 'blotches', color: '#ff8f34', size: 5, amount: 3 }, { pattern: 'blotches', color: '#b83a18', size: 6, amount: 2 }] },
     props: [],
-  },
+  }),
   beach: fineSand(['#7a6a70', '#6f6065', '#86757c', '#a39198']),
   desert: dunes(['#a85a40', '#9c5038', '#b4664b', '#80402e'], [
     drawn('bone spikes', 2, { o: '#3c1c18', l: '#fbf0d8', m: '#d0b494' }, [
@@ -375,7 +378,7 @@ export const INFERNAL_TILES = {
         '..opddo..',
         '..opddo..',
         '.oopddoo.',
-      ]),
+      ], { r: LIGHT.edge }),
     ],
   },
   barren: {
@@ -409,7 +412,7 @@ export const INFERNAL_TILES = {
         '..ogmgmo..',
         '...ooggo..',
         '.....oo...',
-      ]),
+      ], { g: LIGHT.flame }),
     ],
   },
 } satisfies Style;

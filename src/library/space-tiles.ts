@@ -5,6 +5,8 @@ import { pieceProp } from './piece-pictures.js';
 import { PIECE_PICTURES } from './pieces.js';
 import { drawn, gatehouse, HULL, mottled, mountains, pixelPicture, REED_ROWS, rollingHill, SMALL_CRATER_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
 
+/** What shines at night: windows, strips of light, wider bands of it, warning lights, embers, and what grows under a lamp or glows by itself. */
+export const LIGHT = { window: '#ffe396', strip: '#7cf6ff', band: '#38b8cc', beacon: '#ff6a58', ember: '#ff9a44', leaf: '#9dffbe', petal: '#ffa8dc' };
 const PINK_CRYSTAL = { o: '#5a2a4c', l: '#ffd9ee', m: '#ec8fc0', d: '#b0588f' };
 const RED_CRATER = { o: '#6d4436', l: '#d3a38f', m: '#b98672', d: '#7d5040', k: '#5a372c' };
 
@@ -13,23 +15,23 @@ const GLOOM = { k: '#27324a' };
 const WRECK = { o: '#1c1f2b', l: '#b9c4d2', m: '#8693a8', d: '#56627a' };
 /** A hull torn open and sunk into the ground, with what still burns inside. */
 const TORN_HULL = { ...WRECK, l: '#c9d3df', k: '#232838', f: '#ffb04a', e: '#8f7a72', h: '#6b5a56' };
-const LIVING_TOWER = drawn('living tower', 3, { ...HULL, ...SHINE, ...GLOOM, c: '#ffd76a', t: '#3fc6d6' }, [
+const LIVING_TOWER = drawn('living tower', 3, { ...HULL, ...SHINE, ...GLOOM, c: '#ffd76a', C: '#ffd76a', t: '#3fc6d6' }, [
   '....o....',
   '...ooo...',
   '..oqlmo..',
   '.oqllmmo.',
   '.ooooooo.',
-  '.olccmco.',
+  '.olccmCo.',
   '.olllmdo.',
   '.ottttto.',
-  '.olccmco.',
+  '.olCCmco.',
   '.olllmdo.',
   '.ottttto.',
-  '.olccmco.',
+  '.olccmCo.',
   '.olllmdo.',
   '.olkkmdo.',
   'ooooooooo',
-]);
+], { c: LIGHT.window });
 const RESIDENCE = { ...HULL, ...SHINE, ...GLOOM, c: '#6ff2ff', a: '#d8f6fb', e: '#84bfd2', g: '#8df5ae', h: '#2f9f7a' };
 const GARDEN_VILLA = pixelPicture(RESIDENCE, [
   '.........oooooo.........',
@@ -45,8 +47,8 @@ const GARDEN_VILLA = pixelPicture(RESIDENCE, [
   'occcccccccccccccccccccco',
   'ollllllmmmkkmmmmmmdddddo',
   '.oooooooooooooooooooooo.',
-]);
-const GLOWING_POND = pond({ s: '#c3cfdc', o: '#2f7f94', l: '#e6ffff', w: '#6ff2ff', d: '#3fc6d6' });
+], { c: LIGHT.strip, g: LIGHT.leaf });
+const GLOWING_POND = pond({ s: '#c3cfdc', o: '#2f7f94', l: '#e6ffff', w: '#6ff2ff', d: '#3fc6d6' }, { l: '#c8ffff', w: LIGHT.strip, d: LIGHT.band });
 
 /** A far planet and the dark around it: its land, and what a crew built on it. */
 export const SPACE_TILES = {
@@ -66,7 +68,7 @@ export const SPACE_TILES = {
         'owpqwpqwpqwpqwqqo',
         'ossssssssssssdddo',
         'ooooooooooooooooo',
-      ]),
+      ], { g: LIGHT.leaf }),
       drawn('seedlings', 5, { g: '#a5e6ae', h: '#467a64' }, [
         'g.g.g.g.g',
         'h.h.h.h.h',
@@ -119,7 +121,7 @@ export const SPACE_TILES = {
         '....olmdo..',
         '...olmmddo.',
         '...ooooooo.',
-      ]),
+      ], { r: LIGHT.beacon }),
     ],
   },
   city: builtOver(['#3a4358', '#333b4f', '#465068'], {
@@ -127,6 +129,7 @@ export const SPACE_TILES = {
     walls: ['#c3cfdc', '#b9c5d6', '#d6dee7', '#a3b1c6', '#8391a9'],
     roofs: ['#e3eaf3', '#ffffff', '#cfe6f0'],
     windows: ['#2f8fb8', '#3fc6d6', '#27507a'],
+    shines: [LIGHT.strip, '#4fb8e8', LIGHT.window],
     signs: ['#6ff2ff', '#4aa0ff', '#3fd0e0'],
     storeys: 7,
     width: 8,
@@ -157,7 +160,7 @@ export const SPACE_TILES = {
         'oWwwwwwwwwkcckwwwwwsssso',
         '.oosssoooooooooooosssoo.',
         '...ooo............ooo...',
-      ]),
+      ], { c: LIGHT.strip }),
     ],
   },
   manor: tendedGrounds({ base: '#5fa39a', layers: [...mottled('#56978f', '#6bafa5'), { pattern: 'dots', color: '#ffb0e4', size: 5, amount: 1 }, { pattern: 'waves', color: '#8fd4c2', size: 7, amount: 3 }] }, [
@@ -177,7 +180,7 @@ export const SPACE_TILES = {
       '.....okkdo.....',
       '....olkkmdo....',
       '....ooooooo....',
-    ]),
+    ], { c: LIGHT.strip }),
     estate('villa by a glowing pond', [GARDEN_VILLA, 0, 0], [GLOWING_POND, 6, 14]),
   ]),
   wall: standingWall({ top: '#a3b1c6', grain: '#4c5a75', width: 3, line: '#6ff2ff' }, { rises: 9, face: '#5f6e8a', edge: '#e3eaf3', teeth: 3 }, { o: '#1c2536', O: '#1c2536', l: '#e3eaf3', m: '#b9c5d6', d: '#8391a9', c: '#6ff2ff' }, [
@@ -195,7 +198,7 @@ export const SPACE_TILES = {
     '..olmmmddo..',
     '.olmmmmmddo.',
     '.oooooooooo.',
-  ]),
+  ], { c: LIGHT.strip }),
   gate: gatehouse('#a3b1c6', { o: '#1c2536', l: '#e3eaf3', f: '#b9c5d6', s: '#8391a9', c: '#6ff2ff', x: '#0d1420', m: '#4c5a75' }, ['l', 'f'], [
     '...oo...',
     '..occo..',
@@ -229,7 +232,7 @@ export const SPACE_TILES = {
     'offfffocoxmxxmxocoffssso',
     'olffffocoxmxxmxocoffsslo',
     'oooooooooxxxxxxooooooooo',
-  ]),
+  ], { c: LIGHT.strip }),
   industry: {
     height: 4,
     liquid: false,
@@ -255,7 +258,7 @@ export const SPACE_TILES = {
       '.oodddddddddddddoo.....',
       'eehhoooooooooooohhee...',
       '.eeeeeehhhhheeeeee.....',
-    ]),
+    ], { f: LIGHT.ember }),
     drawn('torn off stern', 3, { ...TORN_HULL, r: '#c8643c' }, [
       '...........oooo....',
       '..........orrrdo...',
@@ -269,7 +272,7 @@ export const SPACE_TILES = {
       '.omkkkkdmmdddddo...',
       'eeooooooooooooohe..',
       '.eehhheeeehhheee...',
-    ]),
+    ], { f: LIGHT.ember }),
     pieceProp({ name: 'scrap', amount: 4, part: 'scrap' }),
   ]),
   sea: openSea(['#1b6b7c', '#186273', '#207687', '#5fe0d2']),
@@ -282,8 +285,8 @@ export const SPACE_TILES = {
     props: [],
   },
   desert: dunes(['#d59a7c', '#ca8f71', '#dfa78a', '#b97d60'], [
-    drawn('tall crystals', 2, PINK_CRYSTAL, PIECE_PICTURES.crystals.rows),
-    drawn('leaning crystals', 2, PINK_CRYSTAL, PIECE_PICTURES.leaning_crystals.rows),
+    drawn('tall crystals', 2, PINK_CRYSTAL, PIECE_PICTURES.crystals.rows, { l: LIGHT.petal }),
+    drawn('leaning crystals', 2, PINK_CRYSTAL, PIECE_PICTURES.leaning_crystals.rows, { l: LIGHT.petal }),
   ]),
   snow: driftedSnow(['#dfe8ee', '#d2dde6', '#edf3f7', '#bccbd8'], [
     pieceProp({ name: 'tall crystals', amount: 3, part: 'crystals' }),
@@ -333,7 +336,7 @@ export const SPACE_TILES = {
         width: 5,
         height: 5,
         grows: false,
-        shapes: [{ kind: 'rect', x: 2, y: 2, w: 1, h: 1, color: '#f4f8ff', glow: true }],
+        shapes: [{ kind: 'rect', x: 2, y: 2, w: 1, h: 1, color: '#f4f8ff', glow: true, shines: '#dce8ff' }],
       },
       drawn('asteroid', 3, { o: '#070a18', l: '#a59db4', m: '#77708a', d: '#4b4660' }, [
         '..oooo..',

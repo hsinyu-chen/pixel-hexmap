@@ -186,7 +186,7 @@ describe('one thing to a cell', () => {
   it('tells nothing of the cells never seen', () => {
     const rows = ['ggggg', 'gtttg', 'gtttg', 'ggggg'];
     const dark = new Set([12, 13]);
-    const seen = new Map([...Array(20).keys()].filter(cell => !dark.has(cell)).map(cell => [cell, 0]));
+    const seen = new Set([...Array(20).keys()].filter(cell => !dark.has(cell)));
     const picture = (some: readonly string[]) => wholePicture(new Land(hexScene({ ...seenAs(letterMap(some, { g: 'grass', t: 'town' }), seen), scale: 'village' })));
     expect(hashOf(picture(rows).data)).toBe(hashOf(picture(['ggggg', 'gtttg', 'gtggg', 'ggggg']).data));
   });

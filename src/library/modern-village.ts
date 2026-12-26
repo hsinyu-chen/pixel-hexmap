@@ -1,5 +1,5 @@
 import { MEDIEVAL_TILES } from './medieval-tiles.js';
-import { MODERN_TILES } from './modern-tiles.js';
+import { LAMPLIGHT, MODERN_TILES } from './modern-tiles.js';
 import { drawn, mottled } from './tile-parts.js';
 import { eachApart, roundTree, tieredFir, type Village } from './village-parts.js';
 
@@ -28,8 +28,8 @@ export const MODERN_VILLAGE = {
         '.owoooowokkovoqqqqouo.',
         '.owwwwwwokkovouuuuouo.',
         '.oooooooooooooooooooo.',
-      ]),
-      drawn('family house with a porch', 3, { ...GLASS, o: '#2b2420', h: '#c98a6a', l: '#a9674c', d: '#7c4838', y: '#f2d684', Y: '#cfae62', w: '#fffaf0', k: '#3f7f6c' }, [
+      ], { g: LAMPLIGHT }),
+      drawn('family house with a porch', 3, { ...GLASS, o: '#2b2420', h: '#c98a6a', l: '#a9674c', d: '#7c4838', y: '#f2d684', Y: '#cfae62', w: '#fffaf0', k: '#3f7f6c', G: GLASS.g }, [
         '....oooooooooo....',
         '...ohhhhhhhhhdo...',
         '..olllldlllldddo..',
@@ -38,8 +38,8 @@ export const MODERN_VILLAGE = {
         '.owwwwwwwwwwwwwwo.',
         '.oyyyyyyyyyyyYYYo.',
         '.oywwwwyyyywwwwYo.',
-        '.oywggwyyyywggwYo.',
-        '.oywggwyyyywggwYo.',
+        '.oywggwyyyywGGwYo.',
+        '.oywggwyyyywGGwYo.',
         '.oywwwwyyyywwwwYo.',
         'oooooooooooooooooo',
         'ohhhhhhhhhhhhllddo',
@@ -50,8 +50,8 @@ export const MODERN_VILLAGE = {
         '.owyokkoywwwwwYwo.',
         '.owyokkoyyyyyyYwo.',
         '.oooooooooooooooo.',
-      ]),
-      drawn('corner shop', 2, { o: '#2b2a2c', l: '#c07c62', d: '#8c5444', t: '#3f9a8c', T: '#2c7468', c: '#f3ead6', u: '#b8b0a0', b: '#8fd0ec', k: '#3a4650', y: '#ffc83e', r: '#d8483c' }, [
+      ], { g: LAMPLIGHT }),
+      drawn('corner shop', 2, { o: '#2b2a2c', l: '#c07c62', d: '#8c5444', t: '#3f9a8c', T: '#2c7468', c: '#f3ead6', u: '#b8b0a0', b: '#8fd0ec', k: '#3a4650', y: '#ffc83e', r: '#d8483c', C: '#f3ead6' }, [
         '..............oooo..',
         '..............ouuo..',
         'oooooooooooooooooooo',
@@ -66,14 +66,14 @@ export const MODERN_VILLAGE = {
         'oTTuuTTuuTTuuTTuuTTo',
         'oooooooooooooooooooo',
         '.olobbbbbbolokkoddo.',
-        '.olobbcbbbolokkoddo.',
+        '.olobbCbbbolokkoddo.',
         '.olobyrbyrolokkoddo.',
         '.oloooooooolokkoddo.',
         '.oooooooooooooooooo.',
-      ]),
+      ], { b: LAMPLIGHT, C: LAMPLIGHT }),
     ],
     structure: [
-      drawn('town hall', 1, { ...GLASS, o: '#2b2f38', W: '#fbf5e8', w: '#e0d5be', s: '#aa9d86', r: '#c06a54', q: '#984c3e', l: '#8aa2b0', d: '#5c7280', k: '#3a3436', y: '#ffe9a0' }, [
+      drawn('town hall', 1, { ...GLASS, o: '#2b2f38', W: '#fbf5e8', w: '#e0d5be', s: '#aa9d86', r: '#c06a54', q: '#984c3e', l: '#8aa2b0', d: '#5c7280', k: '#3a3436', y: '#ffe9a0', G: GLASS.g }, [
         '...........oo...........',
         '..........oldo..........',
         '.........ollddo.........',
@@ -93,10 +93,10 @@ export const MODERN_VILLAGE = {
         '.oroooroWkWkkWksoroooqo.',
         '.orrrrroWkWkkWksorrrqqo.',
         '.oroooroWkWkkWksoroooqo.',
-        '.orogoroWkWkkWksorogoqo.',
+        '.oroGoroWkWkkWksorogoqo.',
         '.oroooroWkWkkWksoroooqo.',
         'oooooooossssssssoooooooo',
-      ]),
+      ], { g: LAMPLIGHT, y: LAMPLIGHT }),
     ],
     manor: [MODERN_TILES.manor.props[0], MODERN_TILES.manor.props[2]],
   }),
@@ -159,7 +159,7 @@ export const MODERN_VILLAGE = {
         '.occccsooooooooo',
         '.oooooooo.....oo',
       ]),
-      drawn('kiosk', 2, { o: '#24303a', t: '#e8604a', T: '#b0402f', w: '#f6f3ea', b: '#a6dcf0', k: '#4a5a68', r: '#d8483c', y: '#ffc83e', u: '#b4b6b8' }, [
+      drawn('kiosk', 2, { o: '#24303a', t: '#e8604a', T: '#b0402f', w: '#f6f3ea', b: '#a6dcf0', k: '#4a5a68', r: '#d8483c', y: '#ffc83e', u: '#b4b6b8', B: '#a6dcf0' }, [
         'ooooooooooooooo',
         'otttttttttTTTTo',
         'otttttttttTTTTo',
@@ -169,11 +169,11 @@ export const MODERN_VILLAGE = {
         '.owbbbkkkkbbwo.',
         '.owwwwwwwwwwwo.',
         '.ooooooooooooo.',
-        '.orwybrrwybrwo.',
-        '.orwybrrwybrwo.',
+        '.orwyBrrwyBrwo.',
+        '.orwyBrrwyBrwo.',
         '.ouuuuuuuuuuuo.',
         '.ooooooooooooo.',
-      ]),
+      ], { b: LAMPLIGHT }),
       drawn('street lamp', 2, { o: '#24303a', g: '#8a96a4', l: '#c4ced8', y: '#fff0a0' }, [
         '..ooooo.',
         '.ollggoo',
@@ -191,7 +191,7 @@ export const MODERN_VILLAGE = {
         '.olo....',
         'ollgo...',
         'ooooo...',
-      ]),
+      ], { y: LAMPLIGHT }),
     ],
   },
   fence: {

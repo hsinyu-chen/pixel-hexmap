@@ -1,7 +1,10 @@
 import { grouped, piece, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
-import { WASTELAND_TILES } from './wasteland-tiles.js';
+import { LAMPLIGHT, WASTELAND_TILES } from './wasteland-tiles.js';
 
+/** Windows, lighter at the top than at the bottom, and what burns, from the outside of a flame to its middle. */
+const PANES = { y: LAMPLIGHT, n: '#f0902e' };
+const FLAME = { outer: '#ff8a2c', inner: '#ffd24a', middle: '#fff0b0' };
 const PAINTED_TANK = pixelPicture({ o: '#2b1a14', l: '#cf7c4c', m: '#a85a38', d: '#74402a', h: '#f0a878', w: '#b4bebc', v: '#8a9698', s: '#e8dcc0', k: '#8a6a48' }, [
   '.......ooooooo.......',
   '....ooolllllllooo....',
@@ -45,7 +48,7 @@ const TIN_SHACK = standing(WASTELAND_TILES.town, 'tin shack');
 export const WASTELAND_PLACES = {
   town: grouped([PAINTED_TANK, 6, 0], [TIN_SHACK, 0, 20], [TIN_SHACK, 17, 20], [standing(WASTELAND_TILES.town, 'scrap fence'), 6, 25]),
   village: grouped([piece('burning_drum'), 23, 1], [TIN_SHACK, 7, 0], [TIN_SHACK, 0, 10], [TIN_SHACK, 16, 12]),
-  house: pixelPicture({ o: '#2b1a14', p: '#d0d2ca', w: '#b4bebc', v: '#8a9698', u: '#646f72', b: '#8a6a48', c: '#6a4c32', d: '#74402a', m: '#a85a38', l: '#cf7c4c', h: '#f0a878', y: '#ffcb6a', n: '#f0902e', t: '#4c4844', s: '#6f6a64' }, [
+  house: pixelPicture({ o: '#2b1a14', p: '#d0d2ca', w: '#b4bebc', v: '#8a9698', u: '#646f72', b: '#8a6a48', c: '#6a4c32', d: '#74402a', m: '#a85a38', l: '#cf7c4c', h: '#f0a878', y: '#ffcb6a', n: '#f0902e', t: '#4c4844', s: '#6f6a64', Y: '#ffcb6a' }, [
     '....oooo...................',
     '...opwvuo..................',
     '....oooo...................',
@@ -62,14 +65,14 @@ export const WASTELAND_PLACES = {
     '..obcboooooouwbwvuvvvvo....',
     '..obcbobccbouwoboooovvo....',
     '..ouuuobccboddoybnyoddo....',
-    '..owvwobccyodlonybnomooooo.',
+    '..owvwobccYodlonybnomooooo.',
     '..owvwobccbodlooooboohllmdo',
     '..owvwobccbodlmlmdmbooooooo',
     '..owvwobccbodlmlmdmmohllmdo',
     '..odddobccboddddduuuohllmdo',
     '..olmlobccbodlmlmuccooooooo',
     '..oooooooooooooooooooooooo.',
-  ]),
+  ], PANES),
   inn: pixelPicture({ o: '#2b1a14', l: '#cf7c4c', m: '#a85a38', u: '#646f72', c: '#6a4c32', b: '#8a6a48', d: '#74402a', w: '#b4bebc', v: '#8a9698', q: '#5a7f96', p: '#d0d2ca', h: '#f0a878', y: '#ffcb6a', n: '#f0902e', k: '#2a2422', s: '#33221a', g: '#8fae6a', r: '#fffaf0', t: '#ffcf4a', x: '#d99a2c' }, [
     '.............oooooooooo........',
     '...ooooooooooplhlhlhpho........',
@@ -100,14 +103,14 @@ export const WASTELAND_PLACES = {
     '..owvwvuvwvwuwokkckkovuo.......',
     '..owvwvuvwvwuwokkckkovuo.......',
     '..oooooooooooooooooooooo.......',
-  ]),
-  shop: pixelPicture({ o: '#2b1a14', w: '#b4bebc', v: '#8a9698', u: '#646f72', b: '#8a6a48', c: '#6a4c32', d: '#74402a', m: '#a85a38', l: '#cf7c4c', q: '#5a7f96', h: '#f0a878', p: '#d0d2ca', y: '#ffcb6a', g: '#8fae6a', k: '#2a2422', t: '#4c4844', s: '#6f6a64' }, [
+  ], PANES),
+  shop: pixelPicture({ o: '#2b1a14', w: '#b4bebc', v: '#8a9698', u: '#646f72', b: '#8a6a48', c: '#6a4c32', d: '#74402a', m: '#a85a38', l: '#cf7c4c', q: '#5a7f96', h: '#f0a878', p: '#d0d2ca', y: '#ffcb6a', g: '#8fae6a', k: '#2a2422', t: '#4c4844', s: '#6f6a64', Y: '#ffcb6a' }, [
     '.....ooooooooooooooooo........',
     '.....occccccccccccccco........',
-    '.....occyycccyyyccccco........',
-    '.....obyyyybyybyybyybo........',
-    '.....ocyyyycyycyycyyco........',
-    '.....occyycccyyyccccco........',
+    '.....occYYcccYYYccccco........',
+    '.....obYYYYbYYbYYbYYbo........',
+    '.....ocYYYYcYYcYYcYYco........',
+    '.....occYYcccYYYccccco........',
     'oooooocccccccccccccccoooooo...',
     'olhphooooooooooooooooohlplo...',
     'olmpmlmlmlplmlmlmpmlmlmlplo...',
@@ -128,7 +131,7 @@ export const WASTELAND_PLACES = {
     'osotoqudmlmlubcbcdoktktoosoto.',
     'otttooooooooooooooooooooottto.',
     '.ooo.....................ooo..',
-  ]),
+  ], { y: LAMPLIGHT }),
   castle: standing(WASTELAND_TILES.structure, 'bunker'),
   palace: pixelPicture({ o: '#2b1a14', r: '#c8402f', q: '#8a2a22', d: '#74664e', l: '#c4b494', m: '#9c8c70', w: '#b4bebc', v: '#8a9698', k: '#2a2422', y: '#ffcb6a', n: '#f0902e', h: '#e4d8bc', b: '#8a6a48', c: '#6a4c32', u: '#646f72', p: '#d0d2ca', C: '#bba888', f: '#ff8a2c', Y: '#fff0b0', s: '#ffd24a', g: '#cf7c4c', t: '#a85a38', x: '#f0a878', a: '#efe2c4', e: '#74402a' }, [
     '................orrrr...........',
@@ -165,7 +168,7 @@ export const WASTELAND_PLACES = {
     'ogttohhhdhhlokkkkkkolmmmmmmogtto',
     'ogttodhhhhhlokkkkkkolmmmmmmogtto',
     'oooooooooooooooooooooooooooooooo',
-  ]),
+  ], { ...PANES, f: FLAME.outer, s: FLAME.inner, Y: FLAME.middle }),
   tower: pixelPicture({ o: '#2b1a14', w: '#b4bebc', v: '#8a9698', u: '#646f72', c: '#6a4c32', b: '#8a6a48', q: '#5a7f96', d: '#74402a', s: '#c8d0cc', y: '#fff2b0', l: '#cf7c4c', h: '#f0a878', p: '#d0d2ca', r: '#c8402f', m: '#8f2a22', k: '#2a2422', g: '#a85a38' }, [
     '....orrr.............',
     'o...orrmm............',
@@ -202,7 +205,7 @@ export const WASTELAND_PLACES = {
     '.olo...bb....bb..olo.',
     '.olo.bb........bbolo.',
     '.olob............blo.',
-  ]),
+  ], { y: '#fff2b0' }),
   temple: pixelPicture({ o: '#2b1a14', r: '#d8503c', R: '#a03428', c: '#efe2c4', G: '#8f9a6a', E: '#6c764c', H: '#c0cc98', D: '#4c5434', y: '#ffcb6a', l: '#cf7c4c', m: '#a85a38', h: '#f0a878', d: '#74402a', f: '#ff9a3c', w: '#8a5a3c', v: '#ffd24a', s: '#fff0b0' }, [
     '..............oo..............',
     '.............oGEo.............',
@@ -238,7 +241,7 @@ export const WASTELAND_PLACES = {
     'olllldlllllldlllmmmdmmmmmmdmmo',
     'olllldlllllldlllmmmdmmmmmmdmmo',
     'oooooooooooooooooooooooooooooo',
-  ]),
+  ], { f: FLAME.outer, s: FLAME.middle }),
   factory: grouped([standing(WASTELAND_TILES.industry, 'oil pump'), 0, 0], [standing(WASTELAND_TILES.industry, 'rusted tank'), 19, 5]),
   ruins: grouped([standing(WASTELAND_TILES.ruins, 'bare frame'), -1, 0], [standing(WASTELAND_TILES.ruins, 'wrecked bus'), 13, 10]),
 } satisfies Places;

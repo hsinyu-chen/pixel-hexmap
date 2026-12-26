@@ -1,11 +1,13 @@
 import type { TilePiece } from '../tile-pieces.js';
-import { BARE_TREE_ROWS, CRATER_ROWS, CROP_ROWS, DRY_GRASS_ROWS, HULL, LEAF_TREE_ROWS, PINE_ROWS, REED_ROWS, RUBBLE_ROWS, SCRAP_ROWS, TANK_ROWS } from './tile-parts.js';
+import { BARE_TREE_ROWS, CRATER_ROWS, CROP_ROWS, DRY_GRASS_ROWS, FIRELIGHT, HULL, LAMPLIGHT, LEAF_TREE_ROWS, PINE_ROWS, REED_ROWS, RUBBLE_ROWS, SCRAP_ROWS, TANK_ROWS } from './tile-parts.js';
 
 /** What a ready-made piece looks like. */
 export interface PiecePicture {
   /** The characters of its palette that take the colour asked for; the others, a trunk or a light, keep theirs. */
   readonly body: string;
   readonly palette: Readonly<Record<string, string>>;
+  /** The colour at night of each character that is lit then. */
+  readonly shines?: Readonly<Record<string, string>>;
   readonly rows: readonly string[];
 }
 
@@ -15,6 +17,8 @@ const SHADES = 'lmd';
 const RUST = { o: '#2b1a14', l: '#d08a58', m: '#a85c38', d: '#743c26' };
 /** The light in what is built in space. */
 const LIGHT = { g: '#e6ffff', c: '#6ff2ff', h: '#2f9fc4' };
+const LIGHT_AT_NIGHT = { g: '#7cf6ff', c: '#7cf6ff', h: '#38b8cc' };
+const ICE_AT_NIGHT = { l: '#a8ecff' };
 const ICE = { o: '#2d5a78', l: '#ffffff', m: '#a5dcf0', d: '#5fa9cc' };
 
 /** The pictures of the ready-made pieces, for recipes and the built-in tiles alike. */
@@ -105,6 +109,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   bush: {
     body: SHADES,
     palette: { o: '#2a1c4c', l: '#c79cf0', m: '#8f62c8', d: '#643f98', c: '#8ff5ee' },
+    shines: { c: '#8ff5ee' },
     rows: [
       '...ooo...',
       '..olcmo..',
@@ -160,6 +165,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   mushrooms: {
     body: SHADES,
     palette: { o: '#1f3b52', l: '#dcffff', m: '#6fe6ec', d: '#2fa5bd', c: '#ffffff', t: '#e6dff2', u: '#a79fc4' },
+    shines: { l: '#a8fbff', m: '#5fdce6', c: '#d8ffff' },
     rows: [
       '..ooooo.......',
       '.ollmmmo......',
@@ -175,6 +181,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   umbrella_tree: {
     body: SHADES,
     palette: { o: '#25123a', l: '#e59aec', m: '#b965cf', d: '#7c3f9f', c: '#9ffaf0', t: '#cbb6e6' },
+    shines: { c: '#9ffaf0' },
     rows: [
       '....ooooo....',
       '..oolllllmo..',
@@ -193,6 +200,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   bulb_tree: {
     body: 'clmd',
     palette: { o: '#0f2a33', l: '#7fe0c8', m: '#3fa79a', d: '#256f74', c: '#e8ffe0', t: '#6b5a8c' },
+    shines: { c: '#c8ffc0' },
     rows: [
       '...ooo...',
       '..olllo..',
@@ -210,6 +218,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   spore_pod: {
     body: SHADES,
     palette: { o: '#26182e', l: '#e8a8e0', m: '#b06ab8', d: '#734484', c: '#e6ff9a', g: '#4f7a58' },
+    shines: { c: '#e6ff9a' },
     rows: [
       '...oooo...',
       '..olllmo..',
@@ -275,6 +284,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   crystals: {
     body: SHADES,
     palette: ICE,
+    shines: ICE_AT_NIGHT,
     rows: [
       '.....oo.....',
       '....olmo....',
@@ -292,6 +302,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   leaning_crystals: {
     body: SHADES,
     palette: ICE,
+    shines: ICE_AT_NIGHT,
     rows: [
       '....o.......',
       '...olo......',
@@ -408,6 +419,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   lantern: {
     body: SHADES,
     palette: { o: '#363a34', l: '#d2d2c2', m: '#a8a998', d: '#7b7d6e', f: '#ffd27a', g: '#7fa04e' },
+    shines: { f: LAMPLIGHT },
     rows: [
       '....o....',
       '..ooloo..',
@@ -425,6 +437,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   house: {
     body: 'rq',
     palette: { o: '#3a2318', r: '#b5533c', q: '#8f3c2b', w: '#ead9b8', v: '#cbb48d', d: '#4b3122', b: '#7fb2c9' },
+    shines: { b: LAMPLIGHT },
     rows: [
       '...ooo...',
       '..orrqo..',
@@ -440,6 +453,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   tower: {
     body: 'wdv',
     palette: { o: '#17151f', r: '#7d7899', q: '#524d6b', w: '#aba4a8', v: '#837c85', d: '#5f5864', k: '#241f2b', c: '#ffe6a8', h: '#d9a850' },
+    shines: { c: LAMPLIGHT },
     rows: [
       '.....h.....',
       '.....o.....',
@@ -466,6 +480,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   hut: {
     body: SHADES,
     palette: { ...RUST, p: '#c9ccc6', q: '#969c98', w: '#a5b0b0', v: '#7f8c8e', u: '#5d696c', k: '#2a2422', f: '#ffcb6a' },
+    shines: { f: '#ffb85c' },
     rows: [
       '..oo...........',
       '..oqo..........',
@@ -483,6 +498,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   dome: {
     body: SHADES,
     palette: { ...HULL, q: '#ffffff', k: '#27324a', r: '#ff5a4a', c: '#ffd76a', t: '#3fc6d6' },
+    shines: { r: '#ff6a58', c: '#ffe396', t: '#38b8cc' },
     rows: [
       '........r........',
       '........o........',
@@ -527,6 +543,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   burning_drum: {
     body: SHADES,
     palette: { ...RUST, k: '#4b2a1c', y: '#fff0a0', f: '#ffb040', g: '#f0702a' },
+    shines: { y: FIRELIGHT.heart, f: FIRELIGHT.flame, g: FIRELIGHT.edge },
     rows: [
       '....g....',
       '..g.fg...',
@@ -563,6 +580,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   pipes: {
     body: SHADES,
     palette: { ...HULL, ...LIGHT },
+    shines: LIGHT_AT_NIGHT,
     rows: [
       'ooooooooooooo',
       'olllllmmmmddo',
@@ -578,6 +596,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   console: {
     body: SHADES,
     palette: { ...HULL, b: '#123a52', c: '#5fe3ee', g: '#8df58a', r: '#ff6a55', y: '#ffd15a' },
+    shines: { c: '#5fe3ee', g: '#8df58a', r: '#ff6a55', y: '#ffd15a' },
     rows: [
       '.ooooooooooooooo.',
       '.obbbobbbbbobbbo.',
@@ -610,6 +629,7 @@ export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   reactor: {
     body: SHADES,
     palette: { ...HULL, k: '#27324a', ...LIGHT, y: '#f0bb3a' },
+    shines: LIGHT_AT_NIGHT,
     rows: [
       '.....ooooo.....',
       '....ogggcho....',

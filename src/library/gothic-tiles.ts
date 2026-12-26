@@ -3,11 +3,15 @@ import { GREY_MIST } from './above-looks.js';
 import { builtOver, crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, tendedGrounds, tilledSoil, troddenEarth } from './grounds.js';
 import { estate } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
-import { BARE_TREE_ROWS, drawn, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, ROCK_ROWS, rollingHill, RUBBLE_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
+import { BARE_TREE_ROWS, drawn, FIRELIGHT, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, ROCK_ROWS, rollingHill, RUBBLE_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
 
 const SLATE = { o: '#17151f', r: '#7d7899', q: '#524d6b' };
 const STONE = { w: '#aba4a8', v: '#837c85', d: '#5f5864', k: '#241f2b' };
 const CANDLE = { f: '#ffc65c' };
+/** What a window shines in at night by candlelight, and the lower part of a tall one. */
+export const CANDLELIGHT = { bright: '#ffc766', dim: '#f39a40' } as const;
+const LIT = { f: CANDLELIGHT.bright };
+const ROSE_WINDOW = '#f0587c';
 const GABLED_HOUSE = drawn('gabled house', 4, { ...SLATE, ...STONE, ...CANDLE, t: '#4a3a3e' }, [
   '.....o.....',
   '....oro....',
@@ -24,7 +28,7 @@ const GABLED_HOUSE = drawn('gabled house', 4, { ...SLATE, ...STONE, ...CANDLE, t
   '.owftkftdo.',
   '.owwtkvtdo.',
   '.ooooooooo.',
-]);
+], LIT);
 const CHAPEL = drawn('chapel', 2, { ...SLATE, ...STONE, ...CANDLE, g: '#d9b45a' }, [
   '.......g.......',
   '......ggg......',
@@ -46,9 +50,9 @@ const CHAPEL = drawn('chapel', 2, { ...SLATE, ...STONE, ...CANDLE, g: '#d9b45a' 
   'ofvowokkkodofdo',
   'owvowokkkodovdo',
   'ooooooooooooooo',
-]);
+], LIT);
 const HAUNTED = { ...SLATE, ...STONE, ...CANDLE };
-const HAUNTED_MANOR = pixelPicture(HAUNTED, [
+const HAUNTED_MANOR = pixelPicture({ ...HAUNTED, g: CANDLE.f }, [
   '...........oo...........',
   '...........oo...........',
   '..........orqo..........',
@@ -58,14 +62,14 @@ const HAUNTED_MANOR = pixelPicture(HAUNTED, [
   '.orrqo..oooooooo..orrqo.',
   '.orrqo..owvffvdo..orrqo.',
   'orrrqqooowvffvdooorrrqqo',
-  'orrfqqorrrrrqqqqqorrfqqo',
+  'orrfqqorrrrrqqqqqorrgqqo',
   'ooooooorrrrrrqqqqooooooo',
-  'owfvfdoooooooooooowfvfdo',
-  'owfvfdowfvwkkwvfdowfvfdo',
-  'owvvvdowfvwkkwvfdowvvvdo',
-  'owfvfdowvvwkkwvvdowfvfdo',
+  'owfvgdoooooooooooowgvfdo',
+  'owfvgdowfvwkkwvgdowgvfdo',
+  'owvvvdowfvwkkwvgdowvvvdo',
+  'owgvfdowvvwkkwvvdowfvgdo',
   'oooooooooookkooooooooooo',
-]);
+], LIT);
 const IRON_RAILING = pixelPicture({ o: SLATE.o, w: STONE.w, d: STONE.d }, [
   '.........oo..oo.........',
   '.o.o.o.o.wd..wd.o.o.o.o.',
@@ -155,7 +159,7 @@ export const GOTHIC_TILES = {
       '.owtfftkktfdo.',
       '.owtwwtkktvdo.',
       '.oooooooooooo.',
-    ]),
+    ], LIT),
   ]),
   city: builtOver(['#625d68', '#57525d', '#726d78'], {
     form: 'gabled',
@@ -184,7 +188,7 @@ export const GOTHIC_TILES = {
       '.owvdo.',
       '.owvdo.',
       '.ooooo.',
-    ]),
+    ], LIT),
     { ...GABLED_HOUSE, amount: 6 },
     { ...CHAPEL, amount: 4 },
   ]),
@@ -213,11 +217,11 @@ export const GOTHIC_TILES = {
       'oWwwsWwwwkkkkwwssWwwso',
       'oWwwsWwwwkkkkwwssWwwso',
       '.oooooooooooooooooooo.',
-    ]),
+    ], { y: CANDLELIGHT.bright, m: ROSE_WINDOW }),
   ]),
   manor: tendedGrounds({ base: '#55624f', layers: [...mottled('#4b5746', '#606e59'), { pattern: 'blotches', color: '#6f6b55', size: 8, amount: 2 }, { pattern: 'dots', color: '#8a4a5a', size: 5, amount: 1 }] }, [
     estate('haunted manor', [HAUNTED_MANOR, 0, 0]),
-    drawn('crooked house', 1, HAUNTED, [
+    drawn('crooked house', 1, { ...HAUNTED, g: CANDLE.f }, [
       '..........o....',
       '.........oro...',
       '.........orqo..',
@@ -228,13 +232,13 @@ export const GOTHIC_TILES = {
       '.orrqqo.owffdo.',
       '.orrqqo.owffdo.',
       'orrfrqqqowvvdo.',
-      'orrrrqqqowffdo.',
-      'ooooooooowffdo.',
-      '.owfvfvdowvvdo.',
-      '.owfvfvdowkkdo.',
+      'orrrrqqqowggdo.',
+      'ooooooooowggdo.',
+      '.owgvfvdowvvdo.',
+      '.owgvfvdowkkdo.',
       '.owvvvvdowkkdo.',
       '.oooooooookkoo.',
-    ]),
+    ], LIT),
     estate('haunted manor behind railings', [HAUNTED_MANOR, 0, 0], [IRON_RAILING, 0, 16]),
   ]),
   wall: standingWall({ top: '#7a7688', grain: '#4a465a', width: 3 }, { rises: 9, face: '#5a566a', edge: '#a29eb2', teeth: 5 }, { o: '#1a1722', r: '#4a4560', d: '#322e44', f: '#7a7688', s: '#4e4a5e', j: '#64607a', y: '#ffcf70' }, [
@@ -257,7 +261,7 @@ export const GOTHIC_TILES = {
     '..offfjsso..',
     '..offffsso..',
     '..oooooooo..',
-  ]),
+  ], { y: CANDLELIGHT.bright }),
   gate: gatehouse('#7a7688', { o: '#1a1722', r: '#4a4560', d: '#322e44', f: '#7a7688', s: '#4e4a5e', j: '#64607a', y: '#ffcf70', x: '#0c0a12', m: '#8a3a4a' }, ['f', 's'], [
     '...oo...',
     '...oo...',
@@ -296,7 +300,7 @@ export const GOTHIC_TILES = {
     '.offjfofoxxxxxxofofjsso.',
     '.offffofoxxxxxxofoffsso.',
     '.ooooooooxxxxxxoooooooo.',
-  ]),
+  ], { y: CANDLELIGHT.bright, m: ROSE_WINDOW }),
   industry: stainedYard(['#75665a', '#6c5d51', '#807165', '#4b4547', '#857b76'], [
     drawn('forge', 4, { ...SLATE, ...STONE, f: '#ffd05a', g: '#ff7a2c', s: '#b9b2ba', t: '#8f8893' }, [
       '............ss...',
@@ -313,7 +317,7 @@ export const GOTHIC_TILES = {
       '.owoffggovkkkvdo.',
       '.owoggggovkkkvdo.',
       '.ooooooooooooooo.',
-    ]),
+    ], { f: FIRELIGHT.heart, g: FIRELIGHT.edge }),
     pieceProp({ name: 'clock tower', amount: 2, part: 'tower' }),
   ]),
   ruins: {

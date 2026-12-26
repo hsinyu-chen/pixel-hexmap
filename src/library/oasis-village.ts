@@ -1,5 +1,5 @@
-import { OASIS_TILES } from './oasis-tiles.js';
-import { drawn, mottled } from './tile-parts.js';
+import { LAMPLIGHT, OASIS_TILES } from './oasis-tiles.js';
+import { drawn, FIRELIGHT, mottled } from './tile-parts.js';
 import { eachApart, roundTree, type Village } from './village-parts.js';
 
 const CLAY = { o: '#4f2f1c', w: '#fbe9c0', v: '#e6c88e', k: '#5a3420', b: '#a8713e' };
@@ -11,13 +11,13 @@ const OLIVE = { o: '#2f3a20', h: '#c4cc94', l: '#9cae6c', m: '#788c50', d: '#566
 export const OASIS_VILLAGE = {
   ...eachApart(OASIS_TILES, {
     town: [
-      drawn('house with a flat roof', 4, { ...CLAY, r: '#d8573c', c: '#fff6e2', t: '#2f93b0' }, [
+      drawn('house with a flat roof', 4, { ...CLAY, r: '#d8573c', c: '#fff6e2', t: '#2f93b0', n: '#2f93b0' }, [
         '..........oooooooooo.',
         '..........owwwwwvvvo.',
         '..........oooooooooo.',
         '..........owbwwbvbvo.',
-        '.....b..b.owttwvttvo.',
-        '.....bbbb.owttwvttvo.',
+        '.....b..b.owttwvnnvo.',
+        '.....bbbb.owttwvnnvo.',
         '.....b..b.owwwwvvvvo.',
         'ooooooooooooooooooooo',
         'owwwwwwwwwwwwwvvvvvvo',
@@ -31,8 +31,8 @@ export const OASIS_VILLAGE = {
         '.owwokkkkowwwwwwvvvo.',
         '.owwokkkkowwwwwwvvvo.',
         'ooooooooooooooooooooo',
-      ]),
-      drawn('house with a dome', 3, { ...CLAY, ...DOME, g: '#ffd45a' }, [
+      ], { t: LAMPLIGHT }),
+      drawn('house with a dome', 3, { ...CLAY, ...DOME, g: '#ffd45a', y: CLAY.k }, [
         '......gg..........',
         '.....oooo.........',
         '...oohhllmoo......',
@@ -45,14 +45,14 @@ export const OASIS_VILLAGE = {
         'ollllllllmmmmo....',
         'owwwwwwwwvvvvooooo',
         'owwooowwwvvvvowwvo',
-        'owokkkowwkkvvooooo',
-        'owokkkowwkkvvowbvo',
+        'owokkkowwyyvvooooo',
+        'owokkkowwyyvvowbvo',
         'owokkkowwvvvvowvvo',
-        'owokkkowwvvvvowkko',
-        'owokkkowwvvvvowkko',
+        'owokkkowwvvvvowyyo',
+        'owokkkowwvvvvowyyo',
         'oooooooooooooooooo',
-      ]),
-      drawn('beehive houses', 3, { o: CLAY.o, l: '#fbe6b8', m: '#e4c08a', d: '#b88a56', k: CLAY.k }, [
+      ], { y: LAMPLIGHT }),
+      drawn('beehive houses', 3, { o: CLAY.o, l: '#fbe6b8', m: '#e4c08a', d: '#b88a56', k: CLAY.k, n: CLAY.k }, [
         '......o..............',
         '.....olo.............',
         '....ollmo............',
@@ -65,11 +65,11 @@ export const OASIS_VILLAGE = {
         'ollllllmmmddolldmmdo.',
         'olllooooommdolllmmdo.',
         'oldlokkkommdollooomdo',
-        'olllokkkommdolokkkodo',
-        'olllokkkommdolokkkodo',
-        'olllokkkommdolokkkodo',
+        'olllokkkommdolonnnodo',
+        'olllokkkommdolonnnodo',
+        'olllokkkommdolonnnodo',
         'ooooooooooooooooooooo',
-      ]),
+      ], { k: LAMPLIGHT }),
     ],
     manor: OASIS_TILES.manor.props.filter(prop => prop.name !== 'house with a wind tower'),
     industry: [
@@ -88,7 +88,7 @@ export const OASIS_VILLAGE = {
         'olllofffggffomdmdo',
         'olllokkkkkkkommmdo',
         'oooooooooooooooooo',
-      ]),
+      ], { g: FIRELIGHT.heart, f: FIRELIGHT.flame }),
       ...OASIS_TILES.industry.props.slice(0, 2),
     ],
   }),

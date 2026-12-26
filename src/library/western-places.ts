@@ -1,6 +1,6 @@
 import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
-import { WESTERN_TILES } from './western-tiles.js';
+import { LAMPLIGHT, WESTERN_TILES } from './western-tiles.js';
 import { WESTERN_VILLAGE } from './western-village.js';
 
 const GREAT_WATER_TOWER = pixelPicture({ o: '#2e1d13', h: '#f0cf98', d: '#73472a', l: '#d2a066', m: '#a37243', n: '#54493f', w: '#8e8478' }, [
@@ -53,7 +53,7 @@ const CABIN = pixelPicture({ o: '#2e1d13', h: '#c39a6c', l: '#a3774c', d: '#6645
   '.owogokkogovvo.',
   '.owogokkogovvo.',
   '.oooookkoooooo.',
-]);
+], { g: LAMPLIGHT });
 
 /** Boards and false fronts, much of it from the village of the style. */
 export const WESTERN_PLACES = {
@@ -101,7 +101,7 @@ export const WESTERN_PLACES = {
     'olo....md...dmm...olo',
     'olo..mm.doood..mm.olo',
     'olomm...d...d....mmlo',
-  ]),
+  ], { w: LAMPLIGHT }),
   temple: pixelPicture({ o: '#2e1d13', w: '#fbf4e4', v: '#ddcfb4', l: '#d2a066', d: '#73472a', s: '#8e8478', n: '#54493f', k: '#3a2216', y: '#ffd76a', m: '#a37243', g: '#8cc0cc' }, [
     '.............oo.............',
     '............osno............',
@@ -138,7 +138,7 @@ export const WESTERN_PLACES = {
     '..oooooooooooooooooooooooo..',
     '.........ollllllllo.........',
     '.........oooooooooo.........',
-  ]),
+  ], { g: LAMPLIGHT }),
   mine: grouped([standing(WESTERN_TILES.industry, 'mine'), 0, 0], [standing(WESTERN_TILES.industry, 'ore cart'), 16, 7]),
   factory: grouped([standing(WESTERN_TILES.industry, 'oil derrick'), 19, 0], [standing(WESTERN_VILLAGE.industry, 'stamp mill'), 0, 7]),
   ruins: grouped([standing(WESTERN_VILLAGE.ruins, 'empty saloon'), 0, 0], [standing(WESTERN_TILES.ruins, 'broken wheel'), 19, 6]),

@@ -1,4 +1,4 @@
-import { COLONY_TILES, PANEL as PLAIN_PANEL } from './colony-tiles.js';
+import { COLONY_TILES, LIGHT, PANEL as PLAIN_PANEL } from './colony-tiles.js';
 import { drawn, mottled } from './tile-parts.js';
 import { eachApart, type Village } from './village-parts.js';
 
@@ -13,14 +13,14 @@ const DOME = { o: PANEL.o, w: '#f0fdff', l: '#b8e4ec', m: '#8cc4d0', d: PANEL.d,
 export const COLONY_VILLAGE = {
   ...eachApart(COLONY_TILES, {
     town: [
-      drawn('living module', 4, { ...PANEL, ...MARK, ...GLASS, r: '#ff5a4a' }, [
+      drawn('living module', 4, { ...PANEL, ...MARK, ...GLASS, C: GLASS.c, r: '#ff5a4a' }, [
         '..................r...',
         '..................o...',
         '...oooooooooooo..ooo..',
         '.ooqqlllllllmmmooolmo.',
         '.oqlllllllllmmmmolmdo.',
         'oqlooooolooooolmmdoldo',
-        'oqlocccolocccolmmdoldo',
+        'oqlocccoloCCColmmdoldo',
         'oqlooooolooooolmmdoldo',
         'oyyyyyyyyyyyyyyYYYoYYo',
         'ollllllllllooooomdomdo',
@@ -29,8 +29,8 @@ export const COLONY_VILLAGE = {
         'ooooooooooookkkooooooo',
         '..od...od..olllo.od...',
         '..oo...oo.olllllooo...',
-      ]),
-      drawn('house under a heap of earth', 3, { ...PANEL, ...EARTH, y: MARK.y, ...GLASS }, [
+      ], { c: LIGHT.window, r: LIGHT.beacon }),
+      drawn('house under a heap of earth', 3, { ...PANEL, ...EARTH, y: MARK.y, ...GLASS, C: GLASS.c }, [
         '..............ooo.....',
         '..............olo.....',
         '.......oooooooolo.....',
@@ -40,13 +40,13 @@ export const COLONY_VILLAGE = {
         '.oeeeeoolllllmoofffgo.',
         '.oeefeollllllmmofffgo.',
         'oeeeollloooooommmoffgo',
-        'oefeocclokkkkomccoffgo',
-        'oeeeocclokcckomccofggo',
+        'oefeocclokkkkomCCoffgo',
+        'oeeeocclokcckomCCofggo',
         'oeefoyyyokkkkoyyyofggo',
         'oeeeolllokkkkommdoffgo',
         'oefeoooookkkkooooofggo',
         'oooooooooqqqqooooooooo',
-      ]),
+      ], { c: LIGHT.window }),
       drawn('house with a roof of solar panels', 3, { ...PANEL, ...GLASS, y: MARK.y, B: '#7fa8f0', b: '#3a5aa8', n: '#283c70' }, [
         '...oooooooooooooo...',
         '..oqqqqqqqqqqqqqqo..',
@@ -65,7 +65,7 @@ export const COLONY_VILLAGE = {
         '.oloooolokkomoooodo.',
         '.oyyyyyyokkoyyyyyyo.',
         '.oooooooooooooooooo.',
-      ]),
+      ], { c: LIGHT.window }),
     ],
     industry: [
       COLONY_TILES.industry.props[0],
@@ -82,7 +82,7 @@ export const COLONY_VILLAGE = {
         'oqlokkokccyyyYokolmmdo',
         'oqlokkkookkkookkolmmdo',
         'oooooooooooooooooooooo',
-      ]),
+      ], { c: LIGHT.window }),
       COLONY_TILES.industry.props[2],
     ],
   }),
@@ -181,7 +181,7 @@ export const COLONY_VILLAGE = {
         '.olmdo.olmdo.olmdo',
         '.okkko.okkko.okkko',
         '..ooo...ooo...ooo.',
-      ]),
+      ], { c: LIGHT.window }),
       drawn('water tank', 2, { ...PANEL, y: MARK.y, b: '#4f9ad8', c: GLASS.c }, [
         '...ooo...',
         '.oooqooo.',

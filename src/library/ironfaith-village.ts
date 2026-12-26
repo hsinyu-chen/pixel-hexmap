@@ -1,4 +1,4 @@
-import { BONE, BRASS, CLOTH, DARK, FIRE, IRON, LAMP, SHADE, SMOKE } from './ironfaith-paint.js';
+import { BONE, BRASS, CLOTH, DARK, FIRE, FIRELIGHT, IRON, LAMP, LAMPLIGHT, ROSELIGHT, SHADE, SMOKE } from './ironfaith-paint.js';
 import { DEAD_WOOD, IRONFAITH_TILES } from './ironfaith-tiles.js';
 import { drawn, mottled } from './tile-parts.js';
 import { eachApart, type Village } from './village-parts.js';
@@ -32,7 +32,7 @@ export const IRONFAITH_VILLAGE = {
         'ohoyollokkkkomoyoddo',
         'ohonollokkkkomonoddo',
         'oooooooooooooooooooo',
-      ]),
+      ], LAMPLIGHT),
       drawn('wayside chapel', 1, { ...IRON, ...CLOTH, ...LAMP, b: BONE.b, g: BRASS.g, k: DARK }, [
         '........g........',
         '........o........',
@@ -54,7 +54,7 @@ export const IRONFAITH_VILLAGE = {
         '.ohnllokykommndo.',
         '.ohlllokykommmdo.',
         'oooooookykooooooo',
-      ]),
+      ], { ...LAMPLIGHT, ...ROSELIGHT }),
       drawn('scrap shack', 4, { o: IRON.o, h: IRON.h, m: IRON.m, q: '#a8623f', Q: '#74402c', B: BONE.B, G: BRASS.G, ...CLOTH, y: LAMP.y, ...SMOKE }, [
         '...............ss.....',
         '..............sst.....',
@@ -72,7 +72,7 @@ export const IRONFAITH_VILLAGE = {
         '.oBooooorRrRoqoooqQGo.',
         '.oBBGBBorRrRoqQqQqQGo.',
         'oooooooooooooooooooooo',
-      ]),
+      ], { y: LAMPLIGHT.y }),
     ],
     manor: [IRONFAITH_TILES.manor.props[0], IRONFAITH_TILES.manor.props[2]],
   }),
@@ -122,7 +122,7 @@ export const IRONFAITH_VILLAGE = {
         'ohllllllmmmmddo',
         'oGGGGGGGGGGGGGo',
         'ooooooooooooooo',
-      ]),
+      ], { y: LAMPLIGHT.y, F: FIRELIGHT.F }),
       drawn('pale leeks', 6, { ...PALE_LEAVES, o: '#33372b', b: '#ece5c4' }, [
         'a.a..a.a..a.a',
         'eaa..eaa..eaa',
@@ -154,7 +154,7 @@ export const IRONFAITH_VILLAGE = {
         'oyoyoyoyoyo',
         'obobobobobo',
         'ooooooooooo',
-      ]),
+      ], { y: LAMPLIGHT.y, F: FIRELIGHT.F }),
       drawn('soup kitchen', 2, { ...IRON, ...SMOKE, ...BONE, ...FIRE, G: BRASS.G }, [
         '..s...........',
         '..ss..s.......',
@@ -169,8 +169,8 @@ export const IRONFAITH_VILLAGE = {
         '..oooooo.oGGGo',
         '.ofFfFfo.olmdo',
         '.ooooooo.ooooo',
-      ]),
-      drawn('street lamp', 2, { o: IRON.o, h: IRON.h, l: IRON.l, m: IRON.m, ...LAMP, F: FIRE.F, g: BRASS.g }, ['..g..', '.ooo.', 'oyFyo', 'oyyyo', 'oynyo', '.ooo.', '.olo.', '.olo.', '.olo.', '.olo.', '.omo.', 'ohlmo', 'ooooo']),
+      ], FIRELIGHT),
+      drawn('street lamp', 2, { o: IRON.o, h: IRON.h, l: IRON.l, m: IRON.m, ...LAMP, F: FIRE.F, g: BRASS.g }, ['..g..', '.ooo.', 'oyFyo', 'oyyyo', 'oynyo', '.ooo.', '.olo.', '.olo.', '.olo.', '.olo.', '.omo.', 'ohlmo', 'ooooo'], { ...LAMPLIGHT, F: FIRELIGHT.F }),
     ],
   },
   fence: {
@@ -187,7 +187,7 @@ export const IRONFAITH_VILLAGE = {
     layout: 'rows',
     ground: { base: '#77726a', layers: mottled('#6c675f', '#837d74') },
     props: [
-      drawn('slab with candles', 6, { ...BONE, o: IRON.o, k: '#4a4238', y: LAMP.y, g: BRASS.g }, ['...oo...', '..obBo..', '.obbBBo.', '.obggBo.', '.obkkBo.', '.obbBBo.', '.obbBBo.', '.obbBBo.', 'oyobBoyo', 'obobBobo', 'oooooooo']),
+      drawn('slab with candles', 6, { ...BONE, o: IRON.o, k: '#4a4238', y: LAMP.y, g: BRASS.g }, ['...oo...', '..obBo..', '.obbBBo.', '.obggBo.', '.obkkBo.', '.obbBBo.', '.obbBBo.', '.obbBBo.', 'oyobBoyo', 'obobBobo', 'oooooooo'], { y: LAMPLIGHT.y }),
       drawn('iron spire', 5, { ...IRON, ...LAMP, G: BRASS.G }, ['...o...', '..oho..', '..olo..', '..olo..', '.ohlmo.', '.oGGGo.', '.ohymo.', '.ohnmo.', '.ohlmo.', 'ohllmdo', 'ooooooo']),
     ],
   },

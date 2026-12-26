@@ -15,8 +15,8 @@ export function standing(tile: TileRecipe, name: string): TilePicture {
 }
 
 export function piece(part: TilePiece): TilePicture {
-  const { palette, rows } = PIECE_PICTURES[part];
-  return pixelPicture(palette, rows);
+  const { palette, rows, shines } = PIECE_PICTURES[part];
+  return pixelPicture(palette, rows, shines);
 }
 
 /** Pictures put together, the last one in front, each with its top left corner at `x`, `y`. */

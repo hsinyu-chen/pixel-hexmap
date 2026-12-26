@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { SHADES } from './hex-map.js';
 import type { TerrainTile } from './terrain-tile.js';
 import { Land } from './tile-land.js';
 import { tileIn } from './tile-library.js';
@@ -214,16 +213,10 @@ describe('the tone of a terrain', () => {
     expect(lookOf({ ...recipe, tone: 'cold' }, TILE_SIDE).line).toEqual(lookOf(cold, TILE_SIDE).line);
   });
 
-  it.each([...BUILT_IN_LOOKS, ['a darker look', DARKEST] as const])('keeps %s in the dark tone apart seen now, some and many days ago, and never', (_name, recipe) => {
-    const shown = (shade: number) => {
-      const scene = sceneOf(square(6), { a: { ...recipe, tone: 'dark' } }, TILE_SIDE, new Map(Array.from({ length: 36 }, (_, cell) => [cell, shade])));
-      return lightness(painted(scene, { left: 48, top: 48, right: 96, bottom: 96 }));
-    };
-    const unseen = lightness(painted(sceneOf(square(6), { a: recipe }, TILE_SIDE, new Map()), { left: 48, top: 48, right: 96, bottom: 96 }));
-    const [now, faded, old] = Object.values(SHADES).map(shown);
-    expect(now).toBeGreaterThan(faded * 1.15);
-    expect(faded).toBeGreaterThan(old * 1.1);
-    expect(now).toBeGreaterThan(unseen * 1.5);
+  it.each([...BUILT_IN_LOOKS, ['a darker look', DARKEST] as const])('keeps %s in the dark tone lighter than what was never seen', (_name, recipe) => {
+    const box = { left: 48, top: 48, right: 96, bottom: 96 };
+    const [seen, unseen] = [null, new Set<number>()].map(sight => lightness(painted(sceneOf(square(6), { a: { ...recipe, tone: 'dark' } }, TILE_SIDE, sight), box)));
+    expect(seen).toBeGreaterThan(unseen * 1.5);
   });
 });
 

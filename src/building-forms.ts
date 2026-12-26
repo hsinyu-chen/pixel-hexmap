@@ -1,4 +1,5 @@
 import type { NetRule } from './tile-lanes.js';
+import type { Light } from './tile-lights.js';
 import type { CityLook } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
 import { mixed, type Rgb } from './tile-pixels.js';
@@ -21,8 +22,8 @@ export interface Building {
 /** The highest a building is drawn. */
 export const TALLEST_BUILDING = 60;
 
-/** Draws a pixel of a building, `i` columns east of its western side and `up` rows above its foot, which hides `share` of what is there. */
-export type Put = (i: number, up: number, color: Rgb, share?: number) => void;
+/** Draws a pixel of a building, `i` columns east of its western side and `up` rows above its foot, which hides `share` of what is there, with what it shines in. */
+export type Put = (i: number, up: number, color: Rgb, share?: number, light?: Light | null) => void;
 
 /** How the buildings of a form are drawn, and what is between them. */
 interface FormRule {
@@ -36,6 +37,8 @@ interface FormRule {
   readonly draw: (building: Building, look: CityLook, put: Put) => void;
   /** The colour of a pixel of the ground that is `ground` elsewhere. */
   readonly pave: (ground: Rgb, x: number, y: number, isLane: boolean, look: CityLook) => Rgb;
+  /** How strongly such a pixel shines as it is, from 0 to 1; null where the lanes have no light. */
+  readonly shining: ((x: number, y: number, isLane: boolean, look: CityLook) => number) | null;
 }
 
 const DARK: Rgb = [28, 20, 32];
@@ -66,9 +69,21 @@ function roofOf({ x, foot }: Building, { roofs }: CityLook, dice: Dice): Rgb {
   return pick(half > 0 ? (isFirst ? roofs.slice(0, half) : roofs.slice(half)) : roofs, dice(4));
 }
 
+/** What shines in its own `color`. */
+const inLight = (color: Rgb, strength = 1): Light => ({ color, strength });
+
+/** A pixel of a building, and what it shines in. */
+interface Pane {
+  readonly color: Rgb;
+  readonly light: Light | null;
+}
+
 /** A window: lit in one of the colours for that at the `chance` of it, or dark. */
-function windowOf({ windows, line }: CityLook, wall: Rgb, isLit: boolean, chance: number): Rgb {
-  return isLit && windows.length > 0 ? pick(windows, chance) : mixed(wall, line, 0.7);
+function windowOf({ windows, shines, line }: CityLook, wall: Rgb, isLit: boolean, chance: number): Pane {
+  return {
+    color: isLit && windows.length > 0 ? pick(windows, chance) : mixed(wall, line, 0.7),
+    light: isLit && shines.length > 0 ? inLight(pick(shines, chance)) : null,
+  };
 }
 
 /** How strong the outline of a building is: of some it is hardly to be seen. */
@@ -109,12 +124,13 @@ function drawGabled(building: Building, look: CityLook, put: Put): void {
       const isEdge = i === 0 || i === width - 1;
       for (let up = 0; up <= eave + back; up++) {
         let color = i > half ? mixed(wall, DARK, 0.1) : wall;
+        let light: Light | null = null;
         if (up > eave) color = i < half ? mixed(roof, PALE, 0.1) : mixed(roof, DARK, 0.24);
         else if (up === eave) color = mixed(roof, DARK, 0.42);
         else if (post && (up === high || isEdge)) color = post;
-        else if (up % 3 === 2 && i % 2 === 1 && i < width - 1) color = pane(i, up);
+        else if (up % 3 === 2 && i % 2 === 1 && i < width - 1) ({ color, light } = pane(i, up));
         if (up === eave + back || i === width - 1 || (i === 0 && up > eave)) color = mixed(color, line, outline);
-        put(i, up, color);
+        put(i, up, color, 1, light);
       }
     }
   } else {
@@ -130,13 +146,14 @@ function drawGabled(building: Building, look: CityLook, put: Put): void {
       for (let up = 0; up <= top; up++) {
         const down = top - up;
         let color = wall;
+        let light: Light | null = null;
         if (down === 0) color = mixed(roof, PALE, 0.22);
         else if (down < slope) color = mixed(roof, DARK, ((i + down) % 3 === 0 ? 0.14 : 0) + down * 0.03);
         else if (post && (isEdge || i === width >> 1)) color = post;
         else if (down === slope) color = mixed(wall, DARK, 0.4);
-        else if ((down - slope) % 3 === 1 && i % 2 === 1) color = pane(i, up);
+        else if ((down - slope) % 3 === 1 && i % 2 === 1) ({ color, light } = pane(i, up));
         if (isEdge || (down === 0 && i % 5 === 4)) color = mixed(color, line, outline);
-        put(i, up, color);
+        put(i, up, color, 1, light);
       }
     }
     if (dice(10) < 0.45 && top + 1 < room) {
@@ -145,7 +162,10 @@ function drawGabled(building: Building, look: CityLook, put: Put): void {
       put(chimney, top, mixed(wall, DARK, 0.45));
     }
   }
-  if (dice(13) < 0.3 && look.signs.length > 0) put(width - 2, Math.min(3, high - 1), pick(look.signs, dice(14)));
+  if (dice(13) < 0.3 && look.signs.length > 0) {
+    const sign = pick(look.signs, dice(14));
+    put(width - 2, Math.min(3, high - 1), sign, 1, inLight(sign));
+  }
 }
 
 /** Tiled roofs along the front, flatter towards the eaves, whose ends turn up; in some a lower one runs round under the upper storey. */
@@ -166,8 +186,9 @@ function drawCurved(building: Building, look: CityLook, put: Put): void {
     for (let i = from; i < width - from; i++) {
       for (let j = up; j < up + rows; j++) {
         const isPost = beams !== null && (i - from) % 4 === 0;
-        const color = isPost ? beams : j % 3 === 1 && i % 2 === 1 ? windowOf(look, wall, hash(building.x + i, building.foot - j, SALT.floor) < 0.45, dice(12)) : wall;
-        put(i, j, i > width / 2 ? mixed(color, DARK, 0.1) : color);
+        const isPane = !isPost && j % 3 === 1 && i % 2 === 1;
+        const { color, light } = isPane ? windowOf(look, wall, hash(building.x + i, building.foot - j, SALT.floor) < 0.45, dice(12)) : { color: isPost ? beams : wall, light: null };
+        put(i, j, i > width / 2 ? mixed(color, DARK, 0.1) : color, 1, light);
       }
     }
   };
@@ -245,20 +266,25 @@ function drawFlat(building: Building, look: CityLook, put: Put): void {
       const down = top - up;
       const floor = down - deep;
       let color = roof;
+      let light: Light | null = null;
       if (floor < 0) {
         const isPanel = panels !== null && i > 0 && i < width - 1 && down > 0 && down < deep - 1;
         if (isPanel) color = panelAt(panels, i - 1, down - 1);
         else if (isRibbed && i % 2 === 1) color = mixed(color, DARK, 0.09);
         if (isShaded && i >= width >> 1) color = mixed(color, DARK, 0.13);
         if (!panels && hasHatch && (down === 2 || down === 3) && i >= 1 && i <= 3) color = mixed(roof, DARK, 0.35);
-      } else if (shop && floor > 0 && up < glass + sign) color = shopAt(shop, i - door, up, glass);
+      } else if (shop && floor > 0 && up < glass + sign) {
+        color = shopAt(shop, i - door, up, glass);
+        light = inLight(color);
+      }
       else if (up === 0) color = mixed(front, DARK, 0.2);
       else if (floor === 0) color = mixed(wall, DARK, 0.5);
       else if (floor % 2 === 0) color = mixed(wall, DARK, 0.05);
-      else color = i % 3 === 2 ? wall : windowOf(look, wall, hash(building.x + i, building.foot - up + lift, SALT.floor) < 0.3, dice(13));
+      else if (i % 3 === 2) color = wall;
+      else ({ color, light } = windowOf(look, wall, hash(building.x + i, building.foot - up + lift, SALT.floor) < 0.3, dice(13)));
       if (i === width - 1) color = mixed(color, line, 0.45);
       if (down === 0 || (isOpen && i === 0)) color = mixed(color, line, outline);
-      put(i, up, color);
+      put(i, up, color, 1, light);
     }
   }
   if (dice(11) < 0.22 && top + 1 < room && width > 5) {
@@ -295,22 +321,37 @@ function drawTower(building: Building, look: CityLook, put: Put): void {
       if (taper > 0 && down >= 0 && down < high * 0.35 && (i === 0 || i === width - 1)) continue;
       const isShaded = i >= shaded;
       let color = down < 0 ? roof : isShaded ? mixed(body, DARK, 0.35) : body;
-      if (isPane(i, down)) color = mixed(color, windowOf(look, body, true, hash(x, foot * 64 + (down >> 2), SALT.floor + 3)), isShaded ? 0.4 : 0.85);
-      color = mixed(color, glow, Math.max(0, 0.85 - up / Math.max(12, high) * 1.3));
+      const haze = Math.max(0, 0.85 - up / Math.max(12, high) * 1.3);
+      let light = haze > 0 && signs.length > 0 ? inLight(glow, haze) : null;
+      if (isPane(i, down)) {
+        const pane = windowOf(look, body, true, hash(x, foot * 64 + (down >> 2), SALT.floor + 3));
+        color = mixed(color, pane.color, isShaded ? 0.4 : 0.85);
+        light = pane.light && inLight(pane.light.color, isShaded ? 0.6 : 1);
+      }
+      color = mixed(color, glow, haze);
       if (down === -2 || i === 0) color = mixed(color, mixed(roof, [255, 255, 255], 0.5), (i === 0 ? 0.5 : 0.85) * edge);
-      put(i, up, color);
+      put(i, up, color, 1, light);
     }
   }
   if (!sign) return;
-  if (dice(8) < 0.2) for (let i = taper; i < width - taper; i++) put(i, high, sign, 0.95);
-  if (dice(9) < 0.14 && high > 12) for (let down = 2; down < Math.min(high - 4, 12); down++) put(width - 1 - taper, high - down, pick(signs, dice(10)), 0.9);
+  if (dice(8) < 0.2) for (let i = taper; i < width - taper; i++) put(i, high, sign, 0.95, inLight(sign));
+  if (dice(9) < 0.14 && high > 12) {
+    const banner = pick(signs, dice(10));
+    for (let down = 2; down < Math.min(high - 4, 12); down++) put(width - 1 - taper, high - down, banner, 0.9, inLight(banner));
+  }
   if (dice(11) < 0.12 && high > 11 && width > 5) {
     const [upper, board] = [high - 3 - Math.floor(dice(12) * 4), pick(signs, dice(13))];
-    for (let j = 0; j < 3; j++) for (let i = 1; i < 4; i++) put(i, upper - j, mixed(board, PALE, i === 2 && j === 1 ? 0.7 : 0.15));
+    for (let j = 0; j < 3; j++) {
+      for (let i = 1; i < 4; i++) {
+        const color = mixed(board, PALE, i === 2 && j === 1 ? 0.7 : 0.15);
+        put(i, upper - j, color, 1, inLight(color));
+      }
+    }
   }
   if (dice(14) < 0.3 && high > 16 && high + 4 < room) {
     put(width >> 1, high + 3, mixed(roof, line, 0.3));
-    put(width >> 1, high + 4, pick(signs, dice(16)));
+    const lamp = pick(signs, dice(16));
+    put(width >> 1, high + 4, lamp, 1, inLight(lamp));
   }
 }
 
@@ -333,12 +374,13 @@ function drawSpire(building: Building, look: CityLook, put: Put): void {
       if (out > reach + 0.5 || (up > eave && !isPointed && out < reach - 0.5)) continue;
       const isRoof = up > eave;
       let color = isRoof ? roof : wall;
+      let light: Light | null = null;
       if (up === ledge || up === eave) color = mixed(wall, PALE, 0.3);
-      else if (!isRoof && (i & 1) === 1 && (eave - up) % 5 > 2 && hash(x + i, foot * 64 + Math.floor((eave - up) / 5), SALT.floor) < 0.16) color = windowOf(look, wall, true, dice(12));
+      else if (!isRoof && (i & 1) === 1 && (eave - up) % 5 > 2 && hash(x + i, foot * 64 + Math.floor((eave - up) / 5), SALT.floor) < 0.16) ({ color, light } = windowOf(look, wall, true, dice(12)));
       else if (i > half) color = mixed(color, DARK, 0.4);
       else if (i < half - reach + 2) color = mixed(color, PALE, 0.22);
       if (out > reach - 0.5 && (isRoof ? isPointed && reach >= 1 : true)) color = mixed(color, line, isRoof || i > half ? 0.8 : 0.45);
-      put(i, up, mixed(color, line, 0.7 * Math.max(0, 1 - up / Math.max(8, eave * 0.45))));
+      put(i, up, mixed(color, line, 0.7 * Math.max(0, 1 - up / Math.max(8, eave * 0.45))), 1, light);
     }
   }
 }
@@ -346,18 +388,24 @@ function drawSpire(building: Building, look: CityLook, put: Put): void {
 /** Trodden lanes, a little lighter than the ground. */
 const trodden: FormRule['pave'] = (ground, x, y, isLane) => (isLane ? mixed(ground, mixed(ground, PALE, hash(x, y, SALT.lane) < 0.25 ? 0.22 : 0.11), 0.8) : ground);
 
+/** The light at a pixel of the ground between towers: how bright the lane is, whether there is a speck of a sign, and how much of the ground both hide. */
+function laneLight(x: number, y: number, isLane: boolean, { signs }: CityLook): { readonly light: number; readonly isSpeck: boolean; readonly share: number } {
+  const light = isLane ? noise(x / 11, y / 11, SALT.light) : 0;
+  const isSpeck = signs.length > 0 && hash(x, y, SALT.speck) < (isLane ? 0.05 + light * 0.08 : 0.02);
+  return { light, isSpeck, share: isSpeck ? 0.85 : isLane ? 0.35 + light * 0.55 : 0 };
+}
+
 /** Lanes full of light, with specks of the signs in them. */
 const lit: FormRule['pave'] = (ground, x, y, isLane, look) => {
-  const { signs } = look;
-  const light = isLane ? noise(x / 11, y / 11, SALT.light) : 0;
-  if (signs.length > 0 && hash(x, y, SALT.speck) < (isLane ? 0.05 + light * 0.08 : 0.02)) return mixed(ground, pick(signs, hash(x, y, SALT.sign)), 0.85);
-  return isLane ? mixed(ground, mixed(hazeAt(look, x, y), PALE, light * 0.2), 0.35 + light * 0.55) : ground;
+  const { light, isSpeck, share } = laneLight(x, y, isLane, look);
+  if (isSpeck) return mixed(ground, pick(look.signs, hash(x, y, SALT.sign)), share);
+  return isLane ? mixed(ground, mixed(hazeAt(look, x, y), PALE, light * 0.2), share) : ground;
 };
 
 export const BUILDING_RULES: Readonly<Record<BuildingForm, FormRule>> = {
-  gabled: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 7, lowest: 6, draw: drawGabled, pave: trodden },
-  curved: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 5, lowest: 6, draw: drawCurved, pave: trodden },
-  flat: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 7, lowest: 6, draw: drawFlat, pave: ground => ground },
-  tower: { lanes: { quarter: 72, closed: 0.25, widest: 18, squares: 0.12 }, rises: true, deep: 7, lowest: 7, draw: drawTower, pave: lit },
-  spire: { lanes: { quarter: 72, closed: 0.25, widest: 12, squares: 0.08 }, rises: true, deep: 7, lowest: 7, draw: drawSpire, pave: ground => ground },
+  gabled: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 7, lowest: 6, draw: drawGabled, pave: trodden, shining: null },
+  curved: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 5, lowest: 6, draw: drawCurved, pave: trodden, shining: null },
+  flat: { lanes: { quarter: 56, closed: 0.2, widest: 8, squares: 0.15 }, rises: false, deep: 7, lowest: 6, draw: drawFlat, pave: ground => ground, shining: null },
+  tower: { lanes: { quarter: 72, closed: 0.25, widest: 18, squares: 0.12 }, rises: true, deep: 7, lowest: 7, draw: drawTower, pave: lit, shining: (...at) => laneLight(...at).share },
+  spire: { lanes: { quarter: 72, closed: 0.25, widest: 12, squares: 0.08 }, rises: true, deep: 7, lowest: 7, draw: drawSpire, pave: ground => ground, shining: null },
 };

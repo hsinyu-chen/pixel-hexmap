@@ -2,6 +2,9 @@ import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
 import { CYBERPUNK_TILES } from './cyberpunk-tiles.js';
 
+/** What shines, by day and at night in the same colours. */
+const NEON = { lamp: '#ffe07a', amber: '#d8a040', cyan: '#5af0f0', pale: '#b0ffff', pink: '#ff5ac0', red: '#ff4a6a', green: '#7af0a0', fire: '#ff8a3c' };
+
 const PALE_TOWER = pixelPicture({ o: '#0c0a1c', w: '#dfe6ff', v: '#a8b0e4', u: '#7078b8', k: '#181430', p: '#ff5ac0', l: '#ff4a6a', m: '#a0a0d8', d: '#ffe07a', h: '#5af0f0', s: '#38c8dc', g: '#b0ffff', r: '#d8a040' }, [
   '........l...........',
   '........o...........',
@@ -39,7 +42,7 @@ const PALE_TOWER = pixelPicture({ o: '#0c0a1c', w: '#dfe6ff', v: '#a8b0e4', u: '
   'owwwwvvvsgvvuuuuo...',
   'owwwwvvvsgvvuuuuo...',
   'ooooooooooooooooo...',
-]);
+], { d: NEON.lamp, r: NEON.amber, h: NEON.cyan, g: NEON.pale, p: NEON.pink, l: NEON.red });
 const COOLING_TOWER = standing(CYBERPUNK_TILES.industry, 'cooling tower');
 
 /** Dark blocks with lit windows and neon. */
@@ -73,7 +76,7 @@ export const CYBERPUNK_PLACES = {
     '.owwwwwokkovoffy..owokkowoooovo.',
     '.oooooooooooofyyf.owokkowwwwvvo.',
     '.............oooo.ooooooooooooo.',
-  ]),
+  ], { y: NEON.lamp, c: NEON.cyan, m: NEON.pink, l: NEON.red, s: NEON.green, f: NEON.fire }),
   house: pixelPicture({ o: '#0c0a1c', w: '#6a6aa8', v: '#474680', u: '#2f2d5a', y: '#ffe07a', c: '#5af0f0', p: '#ff5ac0', k: '#181430', l: '#ff4a6a', m: '#a0a0d8', d: '#d8a040', h: '#2a9ab4' }, [
     '.......oooooooooooooo..',
     '...l...oppppppppppppo..',
@@ -102,7 +105,7 @@ export const CYBERPUNK_PLACES = {
     '..owwokkkkovvvvvvuuuuuo',
     '..owwokkkkovvvvvvuuuuuo',
     '..ooooooooooooooooooooo',
-  ]),
+  ], { y: NEON.lamp, d: NEON.amber, c: NEON.cyan, h: '#2a9ab4', p: NEON.pink, l: NEON.red }),
   inn: pixelPicture({ o: '#0c0a1c', w: '#6a6aa8', v: '#474680', u: '#2f2d5a', y: '#ffe07a', k: '#181430', p: '#ff5ac0', c: '#5af0f0', l: '#ff4a6a' }, [
     '.........l...................',
     '.........o.........pppppppppp',
@@ -139,8 +142,8 @@ export const CYBERPUNK_PLACES = {
     'owokkkkyyyyykkkkouo..........',
     'owokkkkyyyyykkkkouo..........',
     'ooooooooooooooooooo..........',
-  ]),
-  shop: pixelPicture({ o: '#0c0a1c', w: '#6a6aa8', v: '#474680', u: '#2f2d5a', k: '#181430', c: '#5af0f0', y: '#ffe07a', h: '#a0a0d8', P: '#b0308a', n: '#d8a040', l: '#ff5ac0' }, [
+  ], { y: NEON.lamp, c: NEON.cyan, p: NEON.pink, l: NEON.red }),
+  shop: pixelPicture({ o: '#0c0a1c', w: '#6a6aa8', v: '#474680', u: '#2f2d5a', k: '#181430', c: '#5af0f0', y: '#ffe07a', h: '#a0a0d8', P: '#b0308a', n: '#d8a040', l: '#ff5ac0', L: '#ff5ac0' }, [
     '...llllllllllllllllllllllll...',
     '...lkkkkkkkkkkkkkkkkkkkkkkl...',
     '...lkkkkkkckckkkkkkkkyykkkl...',
@@ -153,8 +156,8 @@ export const CYBERPUNK_PLACES = {
     '.oooohhoooooooooooooooohhoooo.',
     '.owwwwwwvvvvvvvvvvvvvuuuuuuuo.',
     'oooooooooooooooooooooooooooooo',
-    'ohlllhhhlllhhhlllhhhlllhhhlllo',
-    'ohlllhhhlllhhhlllhhhlllhhhlllo',
+    'ohLLLhhhLLLhhhLLLhhhLLLhhhLLLo',
+    'ohLLLhhhLLLhhhLLLhhhLLLhhhLLLo',
     'ouPPPuuuPPPuuuPPPuuuPPPuuuPPPo',
     'oooooooooooooooooooooooooooooo',
     '.owooooooooooooooovvooooooouo.',
@@ -167,7 +170,7 @@ export const CYBERPUNK_PLACES = {
     '.owohhhhhhhhhhhhhovvokkkkkouo.',
     '.owooooooooooooooovvokkkkkouo.',
     '.oooooooooooooooooooooooooooo.',
-  ]),
+  ], { y: NEON.lamp, c: NEON.cyan, l: NEON.pink }),
   castle: pixelPicture({ o: '#0c0a1c', v: '#474680', w: '#6a6aa8', u: '#2f2d5a', c: '#5af0f0', k: '#181430', h: '#a0a0d8', l: '#ff4a6a', m: '#ffe07a' }, [
     '................l...............',
     '................o...............',
@@ -203,7 +206,7 @@ export const CYBERPUNK_PLACES = {
     'owwvvvvuuolkkkkklkkkkkowwvvvvuuo',
     'owwvvvvuuoluuuuuluuuuuowwvvvvuuo',
     'oooooooooolllllllllllloooooooooo',
-  ]),
+  ], { m: NEON.lamp, c: NEON.cyan, l: NEON.red }),
   palace: standing(CYBERPUNK_TILES.structure, 'arcology'),
   tower: pixelPicture({ o: '#0c0a1c', w: '#6a6aa8', v: '#474680', u: '#2f2d5a', k: '#181430', p: '#ff5ac0', l: '#ff4a6a', m: '#a0a0d8', d: '#ffe07a', h: '#5af0f0', s: '#2a9ab4', g: '#d8a040' }, [
     '........l...........',
@@ -242,7 +245,7 @@ export const CYBERPUNK_PLACES = {
     'owwwwvvvshvvuuuuo...',
     'owwwwvvvshvvuuuuo...',
     'ooooooooooooooooo...',
-  ]),
+  ], { d: NEON.lamp, g: NEON.amber, h: NEON.cyan, p: NEON.pink, l: NEON.red }),
   temple: pixelPicture({ o: '#0c0a1c', k: '#181430', n: '#d8a040', c: '#5af0f0', h: '#ff5ac0', l: '#5a56a0', d: '#b0308a', m: '#403c80', a: '#d8ffff', C: '#2a9ab4', v: '#474680', w: '#ffe07a' }, [
     '...............aa...............',
     '..............acca..............',
@@ -280,7 +283,7 @@ export const CYBERPUNK_PLACES = {
     'oooooooooooooooooooooooooooooooo',
     'oCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCo',
     'oooooooooooooooooooooooooooooooo',
-  ]),
+  ], { w: NEON.lamp, n: NEON.amber, c: NEON.cyan, a: NEON.pale, h: NEON.pink }),
   mine: pixelPicture({ o: '#0e4a5a', l: '#6ff2ff', h: '#e8ffff', d: '#2f9fc4', m: '#544a86', k: '#181430', u: '#2f2d5a', w: '#6a6aa8', v: '#474680', s: '#141026', g: '#5a1450', r: '#7a6fae', q: '#383060', b: '#ff7ad0', c: '#ffd0f0', y: '#c03a96', t: '#5af0f0', x: '#0c0a1c', p: '#ff5ac0', a: '#ffe07a', e: '#2a9ab4', f: '#a0a0d8' }, [
     '........................o.......',
     '........................o.......',
@@ -311,7 +314,7 @@ export const CYBERPUNK_PLACES = {
     'sssssstxexxxxxxxxxexxxxxxxxxxxss',
     '........e.........exkfx...xkfx..',
     '.......e..........e.xx.....xx...',
-  ]),
+  ], { a: NEON.lamp, t: NEON.cyan, l: NEON.cyan, h: NEON.pale, p: NEON.pink, b: '#ff7ad0', c: '#ffd0f0' }),
   factory: grouped([COOLING_TOWER, -1, 0], [COOLING_TOWER, 10, 1], [standing(CYBERPUNK_TILES.industry, 'plant'), 14, 7]),
   ruins: pixelPicture({ o: '#0c0a1c', p: '#ff5ac0', k: '#181430', P: '#7a3466', l: '#8a8296', m: '#645d70', d: '#463f52', h: '#a86a4a', w: '#100d1a', v: '#4c4657', s: '#262135', g: '#1c1828', r: '#353040', q: '#686172', b: '#0f0d1e', c: '#c29c50' }, [
     '........h.....................',
@@ -347,5 +350,5 @@ export const CYBERPUNK_PLACES = {
     'bqqvvvvvwlmdwwmmdwddwsswlmdwmw',
     'bqqvvvvvwwwwwwwwwwwwwvvwwwwwww',
     'bbbbbbbbbbbbb...bbbbbbbbbbbbbb',
-  ]),
+  ], { p: NEON.pink }),
 } satisfies Places;

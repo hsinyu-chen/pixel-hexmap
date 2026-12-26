@@ -1,6 +1,6 @@
-import { drawn, mottled } from './tile-parts.js';
+import { drawn, FIRELIGHT, mottled } from './tile-parts.js';
 import { eachApart, roundTree, type Village } from './village-parts.js';
-import { XIANXIA_TILES } from './xianxia-tiles.js';
+import { LAMPLIGHT, SPIRIT_LIGHT, XIANXIA_TILES } from './xianxia-tiles.js';
 
 const INK = '#17323c';
 const ROOF = { o: INK, h: '#a8ecd8', l: '#5cc4ae', m: '#389c90', d: '#24706e' };
@@ -29,7 +29,7 @@ export const XIANXIA_VILLAGE = {
         '.ooooooooooooooooo.',
         '.owwwwwwwwvvvvvvvo.',
         '.ooooooooooooooooo.',
-      ]),
+      ], { y: LAMPLIGHT }),
       drawn('hut on stilts', 3, { o: '#22352c', h: '#eef4c0', l: '#cddc98', m: '#a5bb72', d: '#7a9254', b: '#d8c484', c: '#a68f56', k: '#2c4a44', y: '#ffe9a0' }, [
         '......oooooo......',
         '.....ohhhhhho.....',
@@ -52,7 +52,7 @@ export const XIANXIA_VILLAGE = {
         '..oco..obbo..oco..',
         '..oco..occo..oco..',
         '..ooo..oooo..ooo..',
-      ]),
+      ], { y: LAMPLIGHT }),
       drawn('house behind a moon gate', 3, { o: INK, h: '#c4d6dc', l: '#8fa4ac', m: '#6f868f', d: '#50666e', w: '#ffffff', v: '#d4e4e8', p: '#ffb0cf', q: '#d97aa6', k: '#4f9c74', x: '#7fa8b0', t: '#8a5a48' }, [
         '..............oooo...',
         '...oooooooo..opwpo...',
@@ -73,7 +73,7 @@ export const XIANXIA_VILLAGE = {
         '.owwwwokkhhkkkovvvvo.',
         '.owwwwwokhhkkovvvvvo.',
         'ooooooooooooooooooooo',
-      ]),
+      ], { x: LAMPLIGHT }),
     ],
     manor: XIANXIA_TILES.manor.props.slice(0, 1),
   }),
@@ -91,7 +91,7 @@ export const XIANXIA_VILLAGE = {
         'glglg.ghg.glglg',
         '.ghg.gghgg.ghg.',
         '..h....h....h..',
-      ]),
+      ], { c: SPIRIT_LIGHT, w: '#dcfcff', p: '#ffa0d0' }),
       drawn('spirit ginseng', 3, { o: '#4a3626', r: '#ff6a5a', l: '#a8f0b0', m: '#4ba86e', w: '#fff0c8', v: '#dcb878' }, [
         '..rr.....rr..',
         '.lrrl...lrrl.',
@@ -124,7 +124,7 @@ export const XIANXIA_VILLAGE = {
         '..oommdoo..',
         '..omo.odo..',
         '..oo...oo..',
-      ]),
+      ], { y: FIRELIGHT.heart, f: FIRELIGHT.edge }),
       drawn('table with a board of stones', 2, { ...JADE, b: '#edcd90', c: '#c99a58', k: '#26323c', w: '#ffffff' }, [
         '...ooooooooooo...',
         '..obbbbkbbbwbbo..',
@@ -152,7 +152,7 @@ export const XIANXIA_VILLAGE = {
         '...omo...',
         '..olmdo..',
         '..ooooo..',
-      ]),
+      ], { y: LAMPLIGHT, w: LAMPLIGHT }),
     ],
   },
   fence: {

@@ -1,7 +1,8 @@
 import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
-import { INFERNAL_TILES } from './infernal-tiles.js';
+import { INFERNAL_TILES, LIGHT } from './infernal-tiles.js';
 
+const FIRELIGHT = { f: LIGHT.flame, y: LIGHT.hot };
 const BEACON = pixelPicture({ o: '#160a12', f: '#ff6a28', v: '#86667a', u: '#5c4252', w: '#b49aa8', c: '#efe2c4', y: '#ffd76a', l: '#fff6c8' }, [
   '..........f..........',
   '.........ff...f......',
@@ -39,7 +40,7 @@ const BEACON = pixelPicture({ o: '#160a12', f: '#ff6a28', v: '#86667a', u: '#5c4
   '.ovvfvvofyyyfouuuuuo.',
   'ofvvvvvooooooouuufuuo',
   'ooooooooooooooooooooo',
-]);
+], { ...FIRELIGHT, l: LIGHT.white });
 const HORNED_HUT = standing(INFERNAL_TILES.town, 'horned hut');
 const LAVA_FORGE = standing(INFERNAL_TILES.industry, 'lava forge');
 
@@ -74,7 +75,7 @@ export const INFERNAL_PLACES = {
     '...owwwwwokfyyfkouuuuuo...',
     '...owwwwwokfyyfkouuuuuo...',
     '...oooooooooooooooooooo...',
-  ]),
+  ], FIRELIGHT),
   inn: pixelPicture({ o: '#160a12', w: '#8a7482', v: '#5f4552', u: '#432f3a', h: '#c8707a', l: '#9c2c3a', m: '#74202c', d: '#4c1620', c: '#efe2c4', e: '#bba888', f: '#ff6a28', y: '#ffd76a', k: '#1c0d14', q: '#d99a2c', s: '#33221a', g: '#fffaf0', r: '#ffcf4a' }, [
     '...oo................oo........',
     '...oco..............oco........',
@@ -109,7 +110,7 @@ export const INFERNAL_PLACES = {
     '...owooowokfyyfkouooouo........',
     '...owwwwwokfyyfkouuuuuo........',
     '...oooooooooooooooooooo........',
-  ]),
+  ], FIRELIGHT),
   shop: pixelPicture({ o: '#160a12', w: '#8a7482', v: '#5f4552', u: '#432f3a', h: '#c8707a', l: '#9c2c3a', m: '#74202c', d: '#4c1620', c: '#efe2c4', e: '#bba888', k: '#1c0d14', f: '#ff6a28', y: '#ffd76a' }, [
     '..oo....................oo..',
     '..oco..................oco..',
@@ -140,7 +141,7 @@ export const INFERNAL_PLACES = {
     '...owwwwwwvvvvvvvofyyyfoo...',
     '...owwwwwwvvvvvvvofyyyfoo...',
     '...oooooooooooooooooooooo...',
-  ]),
+  ], FIRELIGHT),
   castle: standing(INFERNAL_TILES.structure, 'demon castle'),
   palace: pixelPicture({ o: '#160a12', w: '#8a7482', v: '#5f4552', u: '#432f3a', l: '#9c2c3a', h: '#c8707a', m: '#74202c', d: '#4c1620', c: '#efe2c4', e: '#bba888', f: '#ff6a28', y: '#ffd76a', k: '#1c0d14' }, [
     '........o..............o........',
@@ -176,7 +177,7 @@ export const INFERNAL_PLACES = {
     'owwvvuowwwokffyyyyffkouuuowwvvuo',
     'owwvvuoooooooooooooooooooowwvvuo',
     'ooooooo..................ooooooo',
-  ]),
+  ], FIRELIGHT),
   tower: pixelPicture({ o: '#160a12', f: '#ff6a28', v: '#5f4552', u: '#432f3a', w: '#8a7482', h: '#c8707a', l: '#9c2c3a', m: '#74202c', d: '#4c1620', c: '#efe2c4', e: '#bba888', y: '#ffd76a' }, [
     '..oo.............oo..',
     '..oco...........oco..',
@@ -214,7 +215,7 @@ export const INFERNAL_PLACES = {
     '.ovvfvvofyyyfouuuuuo.',
     'ofvvvvvooooooouuufuuo',
     'ooooooooooooooooooooo',
-  ]),
+  ], FIRELIGHT),
   temple: pixelPicture({ o: '#160a12', w: '#8a7482', v: '#5f4552', u: '#432f3a', f: '#ff6a28', y: '#ffd76a', c: '#efe2c4', W: '#fff6c8', e: '#bba888' }, [
     '...............f................',
     '...............ff..f............',
@@ -251,7 +252,7 @@ export const INFERNAL_PLACES = {
     'oovvvvvvovvvoffyyffouuouuuuuuouo',
     'ovvovvvvvvovoyyffyyouuuuouuuuuuo',
     'oooooooooooooooooooooooooooooooo',
-  ]),
+  ], { ...FIRELIGHT, W: LIGHT.white }),
   mine: pixelPicture({ o: '#160a12', m: '#574250', l: '#7c6472', d: '#3a2a36', k: '#1c0d14', f: '#ff6a28', y: '#ffd76a', c: '#efe2c4', e: '#bba888', W: '#fff6c8', h: '#9c2c3a', w: '#8a7482', v: '#5f4552', s: '#432f3a' }, [
     '..............o.................',
     '.............omf................',
@@ -283,7 +284,7 @@ export const INFERNAL_PLACES = {
     '....................ooooooooo...',
     '....................oevo.oevo...',
     '.....................oo...oo....',
-  ]),
+  ], { ...FIRELIGHT, W: LIGHT.white }),
   factory: grouped([standing(INFERNAL_TILES.industry, 'chained obelisk'), 12, 0], [LAVA_FORGE, 0, 5], [LAVA_FORGE, 16, 6]),
   ruins: pixelPicture({ o: '#160a12', w: '#8a7482', v: '#5f4552', u: '#432f3a', c: '#efe2c4', e: '#bba888', l: '#5e4552', m: '#87727f', d: '#43303b', h: '#190d15', s: '#f6682a', k: '#f6d068', g: '#1e1017' }, [
     '.....oo.........................',
@@ -315,5 +316,5 @@ export const INFERNAL_PLACES = {
     'owvoouvwohhhhhoooooooooooooooooo',
     'owvuoovvo.....occcceccccecccceeo',
     '.ooooooo......oooooooooooooooooo',
-  ]),
+  ], { s: LIGHT.flame, k: LIGHT.hot }),
 } satisfies Places;

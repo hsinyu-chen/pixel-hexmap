@@ -1,6 +1,6 @@
 import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
-import { COLONY_TILES } from './colony-tiles.js';
+import { COLONY_TILES, LIGHT } from './colony-tiles.js';
 
 const MAST = pixelPicture({ o: '#2a2a30', q: '#ffffff', l: '#f2f0ea', m: '#cfccc4', d: '#9a978f', t: '#e58a3c', k: '#3a3a42', h: '#ff5a4a' }, [
   '.........h.........',
@@ -39,7 +39,7 @@ const MAST = pixelPicture({ o: '#2a2a30', q: '#ffffff', l: '#f2f0ea', m: '#cfccc
   'ollllllokkkommmmmmo',
   'ollllllokkkommmmmmo',
   'ooooooooooooooooooo',
-]);
+], { h: LIGHT.beacon });
 const SEALED_BASE = standing(COLONY_TILES.structure, 'sealed base');
 const LIVING_MODULES = standing(COLONY_TILES.town, 'living modules');
 const TANKS = standing(COLONY_TILES.industry, 'tanks');
@@ -48,7 +48,7 @@ const TANKS = standing(COLONY_TILES.industry, 'tanks');
 export const COLONY_PLACES = {
   town: grouped([MAST, 11, 0], [SEALED_BASE, 7, 13], [LIVING_MODULES, -1, 24], [LIVING_MODULES, 12, 25]),
   village: grouped([standing(COLONY_TILES.town, 'solar field'), 8, 0], [LIVING_MODULES, -1, 8], [LIVING_MODULES, 12, 14]),
-  house: pixelPicture({ o: '#2a2a30', q: '#ffffff', m: '#cfccc4', B: '#7a9ce0', b: '#3a5fb0', l: '#f2f0ea', d: '#9a978f', t: '#e58a3c', c: '#5fe0ee', k: '#3a3a42', C: '#5fb4d0', h: '#ff5a4a', w: '#1c2536', v: '#a8e4f4' }, [
+  house: pixelPicture({ o: '#2a2a30', q: '#ffffff', m: '#cfccc4', B: '#7a9ce0', b: '#3a5fb0', l: '#f2f0ea', d: '#9a978f', t: '#e58a3c', c: '#5fe0ee', x: '#5fe0ee', k: '#3a3a42', C: '#5fb4d0', h: '#ff5a4a', w: '#1c2536', v: '#a8e4f4' }, [
     '....h..........oooooooo.....',
     '....o.........oBboBboBo.....',
     '..oooo.......oBbobbobbo.....',
@@ -58,8 +58,8 @@ export const COLONY_PLACES = {
     '.oqqqqqqqqqqqqqqqqo.........',
     'oqqqqqqqqqqqqqqqqqqo........',
     'oqqqqqqqqqwwqqqwwqqo........',
-    'oqqqqqqqqwccwqwccwqooooooo..',
-    'ollllllllwccwlwccwoqqqqqqqo.',
+    'oqqqqqqqqwccwqwxxwqooooooo..',
+    'ollllllllwccwlwxxwoqqqqqqqo.',
     'ollloooollwwlllwwoqqqqqqqqqo',
     'ollokkkkollllllldolllooolldo',
     'ottokvCkottttttttollovvColdo',
@@ -70,7 +70,7 @@ export const COLONY_PLACES = {
     'oooooooooooooooooooooooooooo',
     '..oo............oo.oo...oo..',
     '..oo............oo.oo...oo..',
-  ]),
+  ], { c: LIGHT.window, v: LIGHT.window, C: LIGHT.window, h: LIGHT.beacon }),
   inn: pixelPicture({ o: '#2a2a30', q: '#ffffff', l: '#f2f0ea', d: '#9a978f', t: '#e58a3c', m: '#cfccc4', y: '#ffd76a', k: '#3a3a42', c: '#a8e4f4', C: '#5fb4d0', h: '#ff5a4a', w: '#1c2536' }, [
     '....................h.......',
     '....................o.......',
@@ -104,7 +104,7 @@ export const COLONY_PLACES = {
     'oooooooooooooooooooooooooooo',
     '..oo....................oo..',
     '..oo....................oo..',
-  ]),
+  ], { y: LIGHT.window, c: LIGHT.window, C: LIGHT.window, h: LIGHT.beacon }),
   shop: pixelPicture({ o: '#2a2a30', q: '#ffffff', l: '#f2f0ea', d: '#9a978f', t: '#e58a3c', m: '#cfccc4', y: '#ffd76a', k: '#3a3a42', n: '#f0a83c', c: '#a8e4f4', C: '#5fb4d0', g: '#7ed08a', r: '#ff5a4a', h: '#33221a', w: '#e8c07a', v: '#c0964e', s: '#94703a' }, [
     '....oooooooooooooooooo.........',
     '....otttttttttttttttto.........',
@@ -131,7 +131,7 @@ export const COLONY_PLACES = {
     'oooooooooooooooooooooooohwvvvsh',
     '..oo..................oohhhhhhh',
     '..oo..................oo.......',
-  ]),
+  ], { y: LIGHT.window, n: LIGHT.work, c: LIGHT.window, C: LIGHT.window }),
   castle: SEALED_BASE,
   palace: pixelPicture({ t: '#e58a3c', o: '#3a6a80', a: '#d4f4ff', b: '#94d4ec', B: '#6ab0d0', g: '#7ac068', G: '#4c9450', l: '#f2f0ea', m: '#cfccc4', q: '#ffffff', c: '#a8e4f4', C: '#5fb4d0', d: '#9a978f', h: '#2a2a30', w: '#2c6a3c', v: '#6b4a30', s: '#ffd76a' }, [
     '................htttt...........',
@@ -167,7 +167,7 @@ export const COLONY_PLACES = {
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
     '..hmmmmmmmmmttttttttmmmmmmmmmh..',
     '..hhhhhhhhhhhhhhhhhhhhhhhhhhhh..',
-  ]),
+  ], { c: LIGHT.window, C: LIGHT.window, s: LIGHT.work, g: LIGHT.leaf }),
   tower: MAST,
   temple: pixelPicture({ o: '#2a2a30', q: '#ffffff', l: '#f2f0ea', m: '#cfccc4', d: '#9a978f', C: '#5fb4d0', g: '#6fc48a', r: '#e8604c', y: '#ffd15a', c: '#a8e4f4', k: '#3a3a42', h: '#e58a3c' }, [
     '..............h..............',
@@ -204,7 +204,7 @@ export const COLONY_PLACES = {
     'ooooooooooooooooooooooooooooo',
     '.olllllllllllllmmmmmmmmmmmmo.',
     '.ooooooooooooooooooooooooooo.',
-  ]),
+  ], { C: '#8ad8f4', g: '#8ff0a8', r: '#ff7a62', y: '#ffdf7a', c: '#c8f0ff' }),
   mine: pixelPicture({ r: '#ff5a4a', o: '#22262e', y: '#f08a2c', k: '#2f3540', l: '#f2f0ea', m: '#cfccc4', d: '#97948e', q: '#ffffff', h: '#f0b890', a: '#c87850', t: '#e58a3c', w: '#4a2418', v: '#b87250', s: '#8a4e36', g: '#dc9a72', b: '#2a2a30', c: '#3a3a42', u: '#ffd76a', x: '#9a978f' }, [
     '.............w..........r.......',
     '............wvw.........o.......',
@@ -231,7 +231,7 @@ export const COLONY_PLACES = {
     'wggvvswbccccccccbcmcbbssbcmcbssw',
     'wwwwwwbbbbbbbbbbbcccbbwwbcccbwww',
     '.................bbb.....bbb....',
-  ]),
+  ], { r: LIGHT.beacon, y: LIGHT.work, u: LIGHT.window }),
   factory: grouped([standing(COLONY_TILES.industry, 'rocket'), 0, 0], [TANKS, 12, 3], [TANKS, 9, 10]),
   ruins: grouped([standing(COLONY_TILES.ruins, 'broken panels'), 18, 0], [standing(COLONY_TILES.ruins, 'breached modules'), 0, 2], [standing(COLONY_TILES.ruins, 'scrap'), 18, 7]),
 } satisfies Places;

@@ -62,6 +62,11 @@
             "description": "A pattern of one colour over the ground."
           },
           "description": "Patterns over the base, the last one on top."
+        },
+        "shines": {
+          "type": "boolean",
+          "default": false,
+          "description": "It shines in its own colours under a filter with `lights`, as lava does at night."
         }
       }
     },
@@ -201,6 +206,15 @@
           },
           "minItems": 1,
           "description": "The colours of lit windows; all are dark without them."
+        },
+        "shines": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "minItems": 1,
+          "description": "The colours of the lit windows under a filter with `lights`, at night for one; those of `windows` without it."
         },
         "signs": {
           "type": "array",
@@ -676,6 +690,10 @@
               "type": "boolean",
               "default": false,
               "description": "Unshaded, with a little light around it."
+            },
+            "shines": {
+              "$ref": "#/$defs/color",
+              "description": "The colour it shines in under a filter with `lights`, at night for one, with a glow around it. By day it has its `color`."
             }
           },
           "description": "A shape that fills its box; a line goes from `x`, `y` to `x + w`, `y + h`."
@@ -726,6 +744,10 @@
               "type": "boolean",
               "default": false,
               "description": "Unshaded, with a little light around it."
+            },
+            "shines": {
+              "$ref": "#/$defs/color",
+              "description": "The colour it shines in under a filter with `lights`, at night for one, with a glow around it. By day it has its `color`."
             }
           },
           "description": "A shape that fills its box; a line goes from `x`, `y` to `x + w`, `y + h`."
@@ -873,6 +895,18 @@
                 "$ref": "#/$defs/color"
               },
               "description": "The colour of each character."
+            },
+            "shines": {
+              "type": "object",
+              "maxProperties": 12,
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[!-\\-/-\\uD7FF\\uE000-\\uFFFF]$"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/color"
+              },
+              "description": "The colour that some of these characters, lit windows for one, shine in under a filter with `lights`, at night for one, with a glow around them. By day they have that of the `palette`."
             }
           },
           "description": "Pixels drawn as they are."
@@ -1029,6 +1063,10 @@
                     "type": "boolean",
                     "default": false,
                     "description": "Unshaded, with a little light around it."
+                  },
+                  "shines": {
+                    "$ref": "#/$defs/color",
+                    "description": "The colour it shines in under a filter with `lights`, at night for one, with a glow around it. By day it has its `color`."
                   }
                 },
                 "description": "A shape that fills its box; a line goes from `x`, `y` to `x + w`, `y + h`."
@@ -1079,6 +1117,10 @@
                     "type": "boolean",
                     "default": false,
                     "description": "Unshaded, with a little light around it."
+                  },
+                  "shines": {
+                    "$ref": "#/$defs/color",
+                    "description": "The colour it shines in under a filter with `lights`, at night for one, with a glow around it. By day it has its `color`."
                   }
                 },
                 "description": "A shape that fills its box; a line goes from `x`, `y` to `x + w`, `y + h`."
@@ -1226,6 +1268,18 @@
                       "$ref": "#/$defs/color"
                     },
                     "description": "The colour of each character."
+                  },
+                  "shines": {
+                    "type": "object",
+                    "maxProperties": 12,
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[!-\\-/-\\uD7FF\\uE000-\\uFFFF]$"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/color"
+                    },
+                    "description": "The colour that some of these characters, lit windows for one, shine in under a filter with `lights`, at night for one, with a glow around them. By day they have that of the `palette`."
                   }
                 },
                 "description": "Pixels drawn as they are."

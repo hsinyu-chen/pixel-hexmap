@@ -1,5 +1,5 @@
 import { sheetSpan, type GridSize } from './hex-layout.js';
-import { SHADES, UNSEEN, assertHexMap, type HexMap, type TerrainLook } from './hex-map.js';
+import { UNSEEN, assertHexMap, type HexMap, type TerrainLook } from './hex-map.js';
 import { aboveIn } from './library/above-looks.js';
 import { withPictures } from './library/piece-pictures.js';
 import { UNKNOWN_TILE_KIND, isBuiltinLook, isOwnLook, isTileKind, styleOf, type TerrainTile } from './terrain-tile.js';
@@ -57,8 +57,6 @@ export interface TileScene {
   readonly ground: Int16Array;
   /** By a cell's row-major index: {@link ground}, but for a terrain that does not cover its own the land around it: what shows there where no land beside it reaches. */
   readonly under: Int16Array;
-  /** By a cell's row-major index: one of `SHADES`. */
-  readonly shade: Uint8Array;
   /** The cells seen that have a marker, which the props keep off as far as there is room beside it. */
   readonly marked: ReadonlySet<number>;
   /** The outlines of the cells show. */
@@ -116,7 +114,7 @@ export function pixelsPerCell({ cols, rows }: GridSize): number {
 export function hexScene(map: HexMap): TileScene {
   assertHexMap(map);
   assertTileStyle(map);
-  const { cols, rows, shades, keepClear = [], gridLines = false } = map;
+  const { cols, rows, keepClear = [], gridLines = false } = map;
   const side = pixelsPerCell(map);
   const recipes = map.looks.map((look, i) => recipeOf(look, map, i));
   const tiles = map.looks.map(tileOf);
@@ -138,7 +136,6 @@ export function hexScene(map: HexMap): TileScene {
     land,
     ground,
     under,
-    shade: Uint8Array.from(terrain, (of, cell) => (shades && of !== UNSEEN ? shades[cell] : SHADES.now)),
     marked: new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN)),
     gridLines,
   };
@@ -155,12 +152,12 @@ function groundUnder(ground: Int16Array, looks: readonly TileLook[], size: GridS
 }
 
 /**
- * What tells the picture of `scene` from others, to keep pictures by. Scenes with the same key have the same picture, the moving water of it too, and scenes of equal
+ * What tells the picture of `scene` from others, to keep pictures by. Scenes with the same key have the same picture, its moving water and its lights too, and scenes of equal
  * maps the same key; a difference that happens not to show, such as the name of a prop, can still make another key. It holds within one version of the package.
  */
-export function pictureKey({ cols, rows, side, keys, terrain, land, ground, under, shade, marked, gridLines }: TileScene): string {
+export function pictureKey({ cols, rows, side, keys, terrain, land, ground, under, marked, gridLines }: TileScene): string {
   const shown = new Set([...terrain, ...land, ...ground]);
-  const cells = [terrain, land, ground, ...(under === ground ? [] : [under]), shade].map(list => list.join());
+  const cells = [terrain, land, ground, ...(under === ground ? [] : [under])].map(list => list.join());
   return JSON.stringify([cols, rows, side, gridLines, keys.filter((_, i) => shown.has(i)), ...cells, [...marked].sort((a, b) => a - b).join()]);
 }
 

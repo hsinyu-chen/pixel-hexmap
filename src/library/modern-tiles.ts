@@ -4,6 +4,11 @@ import { estate, pool } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
 import { drawn, DRY_GRASS_ROWS, gatehouse, mottled, pixelPicture, standingWall, TUFT } from './tile-parts.js';
 
+/** What windows and street lamps shine in at night, what floodlights and lit letters do, and the red of beacons and signs. */
+export const LAMPLIGHT = '#ffdc94';
+export const FLOODLIGHT = '#dcecff';
+export const RED_LIGHT = '#ff5a4a';
+
 const RUST = '#b5603a';
 const CROP_ROWS = [
   'ggggggggggggg',
@@ -16,7 +21,7 @@ const CROP_ROWS = [
   'hhhhhhhhhhhhh',
 ];
 const CONCRETE_AND_GLASS = { o: '#2b3036', q: '#ffffff', l: '#e6e9e8', m: '#b9c0c4', b: '#6fb8d6', c: '#d2f0f9', t: '#c08a56', u: '#8f6038', k: '#3a2c22' };
-const GLASS_VILLA = pixelPicture(CONCRETE_AND_GLASS, [
+const GLASS_VILLA = pixelPicture({ ...CONCRETE_AND_GLASS, g: CONCRETE_AND_GLASS.b, h: CONCRETE_AND_GLASS.c }, [
   '.......oooooooooooooo...',
   '.......oqqqqqqqqqqqmo...',
   '.......olbbcblttttlmo...',
@@ -24,11 +29,11 @@ const GLASS_VILLA = pixelPicture(CONCRETE_AND_GLASS, [
   '.......olbbbblttttlmo...',
   '.oooooooooooooooooooooo.',
   '.oqqqqqqqqqqqqqqqqqqqmo.',
-  '.olbcbbolbbcbbblcbbbtuo.',
-  '.olbbcbolbbbcbblbcbbtuo.',
-  '.olbbbbolbbbbbblbbbbkuo.',
+  '.olghggolbbcbbblcbbbtuo.',
+  '.olgghgolbbbcbblbcbbtuo.',
+  '.olggggolbbbbbblbbbbkuo.',
   '.oooooooooooooooooooooo.',
-]);
+], { b: LAMPLIGHT, c: LAMPLIGHT });
 const SWIMMING_POOL = pool({ s: '#eef0ec', l: '#d6fbff', w: '#4fc4e4', d: '#2f9fc8' });
 const SUNSHADE = pixelPicture({ o: '#24425c', r: '#3f8fd0', w: '#ffffff' }, ['..ooo..', '.orwro.', 'orwrwro', '...o...', '...o...']);
 
@@ -113,7 +118,7 @@ export const MODERN_TILES = {
         'olllllldddo',
         'ollkklldddo',
         'ooooooooooo',
-      ]),
+      ], { w: LAMPLIGHT, r: RED_LIGHT }),
       drawn('apartments', 4, { o: '#2b2420', q: '#efe4cf', l: '#d2c3a8', m: '#bfb096', d: '#99896f', w: '#ffe48f', b: '#56697a', t: '#8a6a4c', u: '#64492f', r: '#c94f3f', c: '#f3ead6', k: '#2a2220' }, [
         '..oooo........',
         '..otuo........',
@@ -131,7 +136,7 @@ export const MODERN_TILES = {
         'orcrcrcrcrdddo',
         'olbbblkklbdbdo',
         'oooooooooooooo',
-      ]),
+      ], { w: LAMPLIGHT }),
       drawn('shop', 3, { o: '#2b2a2c', q: '#d59a80', l: '#b8745c', d: '#865040', t: '#3f9a8c', c: '#f3ead6', b: '#6fb0cc', k: '#3a4650' }, [
         'oooooooooooo',
         'oqqqqqqqqqdo',
@@ -140,7 +145,7 @@ export const MODERN_TILES = {
         'olbbbblkkldo',
         'olbbbblkkldo',
         'oooooooooooo',
-      ]),
+      ], { b: LAMPLIGHT }),
     ],
   },
   city: {
@@ -148,6 +153,7 @@ export const MODERN_TILES = {
       form: 'flat',
       walls: ['#8d9092', '#9c9a94', '#7c8083', '#a8a59c', '#8a6f63', '#b0b2b0'],
       roofs: ['#c9cdd0', '#b4b9bc', '#dfe1df', '#a4aaa8', '#b9c9bd', '#9db5a8', '#8f9496', '#b8433a', '#8c4a3f', '#cfc8b8', '#a9bcc6'],
+      shines: [LAMPLIGHT, '#ffcf7a', FLOODLIGHT],
       signs: ['#a34b3c', '#3e6f63', '#c9b878'],
       shops: ['#e03c8a', '#18b4b0', '#8a5cf0'],
       storeys: 3,
@@ -156,7 +162,7 @@ export const MODERN_TILES = {
     layout: 'rows',
   },
   structure: flaggedCourt(['#d3c8b4', '#ccc1ad', '#dad0bd', '#b5a994'], [
-    drawn('stadium', 3, { o: '#22303c', W: '#dde3e9', w: '#cdd6de', s: '#989ea4', q: '#8f6a5a', g: '#5fae4f', l: '#bfe6b0', b: '#4f86ae', p: '#6f7f8c', y: '#fff2b0' }, [
+    drawn('stadium', 3, { o: '#22303c', W: '#dde3e9', w: '#cdd6de', s: '#989ea4', q: '#8f6a5a', g: '#5fae4f', l: '#bfe6b0', b: '#4f86ae', p: '#6f7f8c', y: '#fff2b0', B: '#4f86ae' }, [
       '.oyyyo............oyyyo.',
       '..opo...oooooooo...opo..',
       '..opooooWWWwwwssoooopo..',
@@ -171,11 +177,11 @@ export const MODERN_TILES = {
       'oWWwwwwwqqqqqqqqwwwwssso',
       'oWWwwwwwwwwwwwwwwwwwssso',
       'oWWwwwwwwwwwwwwwwwwwssso',
-      'owbbwbbwbbwbbwbbwbbwbbwo',
-      'owbbwbbwbbwbbwbbwbbwbbwo',
+      'owbbwBBwbbwBBwbbwbbwBBwo',
+      'owbbwBBwbbwBBwbbwbbwBBwo',
       'osssssssssssssssssssssso',
       '.oooooooooooooooooooooo.',
-    ]),
+    ], { y: FLOODLIGHT, b: LAMPLIGHT }),
   ]),
   manor: mownLawn(['#84c25a', '#7ab650', '#90cd66', '#4f9a40', '#ffffff'], [
     estate('glass villa', [GLASS_VILLA, 0, 0]),
@@ -192,7 +198,7 @@ export const MODERN_TILES = {
       '.oqbbbqttqbbbmddo',
       '.oqbbbqttqbbbmddo',
       '.oooooooooooooooo',
-    ]),
+    ], { b: LAMPLIGHT, c: LAMPLIGHT }),
     estate('villa with a pool', [GLASS_VILLA, 0, 0], [SWIMMING_POOL, 5, 13], [SUNSHADE, 17, 11]),
   ]),
   wall: standingWall({ top: '#aeb3b5', grain: '#6f767a', width: 3 }, { rises: 9, face: '#8b9194', edge: '#dfe2e2', teeth: 8 }, { o: '#2d3338', r: '#5a6a78', d: '#3f4c58', g: '#a8dcec', f: '#c9cccd', s: '#8c9194' }, [
@@ -209,7 +215,7 @@ export const MODERN_TILES = {
     '..offffsso..',
     '..offffsso..',
     '..oooooooo..',
-  ]),
+  ], { g: LAMPLIGHT }),
   gate: gatehouse('#aeb3b5', { o: '#2d3338', r: '#5a6a78', d: '#3f4c58', g: '#a8dcec', f: '#c9cccd', s: '#8c9194', l: '#eef0f0', x: '#22282d', y: '#f2c83c', k: '#33393e', e: '#d2483c' }, ['l', 'f'], [
     'oooooooo',
     'orrrrddo',
@@ -243,7 +249,7 @@ export const MODERN_TILES = {
     '.offffofxyxyyxyxfoffsso.',
     '.offffofxxxxxxxxfoffsso.',
     '.ooooooooxxxxxxoooooooo.',
-  ]),
+  ], { g: LAMPLIGHT, e: RED_LIGHT }),
   industry: stainedYard(['#8b8984', '#807e79', '#969490', '#6c6a68', '#5a5857'], [
     drawn('factory', 4, { o: '#25282d', s: '#dcdcdc', t: '#b4b6b8', r: '#cf4f3c', c: '#f1ece0', g: '#8fd0e0', l: '#a7b3bd', m: '#7f8c98', w: '#d9d2c2', v: '#aca492', b: '#4a6a80', k: '#3d444c' }, [
       '...............ss..',
@@ -261,7 +267,7 @@ export const MODERN_TILES = {
       'owbbwbbwbbwwvkkkkvo',
       'owwwwwwwwwwwvkkkkvo',
       'ooooooooooooooooooo',
-    ]),
+    ], { b: LAMPLIGHT }),
     drawn('containers', 4, { o: '#22252a', b: '#3f7fb5', l: '#6ba6d6', r: '#c9503c', q: '#e57d63', y: '#d9a53a', z: '#f0c766' }, [
       '...ooooooooo...',
       '...olblblblo...',

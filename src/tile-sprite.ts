@@ -1,3 +1,4 @@
+import { LIGHT_REACH, hideLight, lightOf } from './tile-lights.js';
 import { BLACK, emptyPixels, layOver, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type BoxShape, type BoxShapeKind, type PixelShape, type RiseShape, type TilePicture } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
@@ -21,6 +22,24 @@ export interface Sprite {
   readonly pixels: Pixels;
   /** The room around the prop inside the picture, in the picture's pixels. */
   readonly rim: number;
+  /** What of it shines under a filter with `lights`, with the glow around that: as much larger than the picture on every side as its size says. Not there for one without a light. */
+  readonly light?: Pixels;
+}
+
+/** What is laid on a map: its pixels, and its {@link Sprite.light} where it has one. */
+export interface Picture {
+  readonly pixels: Pixels;
+  readonly light?: Pixels | null;
+}
+
+/** How far the light of any of `props` reaches past its picture, in cells; 0 where none has one. */
+export function lightReach(props: readonly PropSprite[]): number {
+  return props.some(({ sprite }) => sprite.light) ? LIGHT_REACH : 0;
+}
+
+/** A picture as it is drawn, with what of it shines, as large, null for nothing; the glow comes once its size is known. */
+export interface Drawn extends Omit<Sprite, 'light'> {
+  readonly lit: Pixels | null;
 }
 
 /** A prop drawn at one size, and its width and height in cells. */
@@ -56,15 +75,21 @@ export function drawSized(prop: TilePicture, ground: Rgb, side: number, ink: Ink
   return atSide(drawScaled(prop, ground, ink, Math.min(prop.width, prop.height) <= LEAST_SHRUNK_SIDE ? Math.max(1, size) : size), side);
 }
 
-/** A sprite drawn at {@link TILE_SIDE} pixels a cell, at `side` of them. */
-export function atSide({ pixels, rim }: Sprite, side: number): PropSprite {
+/** What was drawn at {@link TILE_SIDE} pixels a cell, at `side` of them. */
+export function atSide({ pixels, rim, lit }: Drawn, side: number): PropSprite {
   const fit = side / TILE_SIDE;
-  const sprite = fit === 1 ? { pixels, rim } : { pixels: shrunk(pixels, fit), rim: rim * fit };
+  const fitted = (picture: Pixels) => (fit === 1 ? picture : shrunk(picture, fit));
+  const sprite = withGlow({ pixels: fitted(pixels), rim: rim * fit, lit: lit && fitted(lit) }, side);
   return { sprite, width: (pixels.width - 2 * rim) / TILE_SIDE, height: (pixels.height - 2 * rim) / TILE_SIDE };
 }
 
+/** `drawn`, which has its size, with the glow of its light where a cell has `side` pixels. */
+export function withGlow({ pixels, rim, lit }: Drawn, side: number): Sprite {
+  return { pixels, rim, ...(lit && { light: lightOf(lit, side) }) };
+}
+
 /** `prop` `scale` times as large at {@link TILE_SIDE} pixels a cell, its outlines and light as wide as ever. */
-export function drawScaled(prop: TilePicture, ground: Rgb, ink: Ink, scale: number): Sprite {
+export function drawScaled(prop: TilePicture, ground: Rgb, ink: Ink, scale: number): Drawn {
   const [width, height] = [prop.width, prop.height].map(length => Math.max(1, Math.round(length * scale)));
   const canvas = new PropCanvas(width, height, ink);
   for (const shape of prop.shapes) {
@@ -74,7 +99,7 @@ export function drawScaled(prop: TilePicture, ground: Rgb, ink: Ink, scale: numb
       for (const summit of summitsOf(scaledShape(shape, scale), canvas, 1, PLAIN)) draw(summit, 1, canvas.penFor(summit));
     } else canvas.box(shape, scale);
   }
-  return { pixels: canvas.finished(), rim: RIM };
+  return { pixels: canvas.finished(), rim: RIM, lit: canvas.lit };
 }
 
 /** `shape` with its box `scale` times as large, on whole pixels and at least one across. */
@@ -85,6 +110,8 @@ function scaledShape<S extends BoxShape | RiseShape>(shape: S, scale: number): S
 }
 
 class PropCanvas {
+  /** What shines, as large as the picture; null for nothing. */
+  lit: Pixels | null = null;
   private readonly out: Pixels;
   private readonly edges = new Map<number, Edge>();
 
@@ -105,8 +132,9 @@ class PropCanvas {
     return { west: -Infinity, east: Infinity, low: 1, high: Infinity, put };
   }
 
-  private fill({ x, y, w, h, color, glow }: BoxShape, inside: (u: number, v: number) => boolean): void {
+  private fill({ x, y, w, h, color, glow, shines }: BoxShape, inside: (u: number, v: number) => boolean): void {
     const base = this.ink(color);
+    const light = this.lightOf(shines);
     const on = (i: number, j: number) => i >= 0 && j >= 0 && i < w && j < h && inside((i + 0.5) / w, (j + 0.5) / h);
     const shaded = !glow && w >= MIN_SHADED_SIDE && h >= MIN_SHADED_SIDE;
     const rounded = w >= MIN_ROUNDED_SIDE;
@@ -118,20 +146,25 @@ class PropCanvas {
           if (!on(i + 1, j + 1) || (rounded && !on(i + 2, j + 1))) tone = mixed(base, SHADED, 0.3);
           else if (!on(i - 1, j - 1) || (rounded && !on(i - 1, j - 2) && !on(i - 2, j - 1))) tone = mixed(base, LIGHT, 0.35);
         }
-        this.put(x + i, y + j, tone, glow ? 'glow' : 'shape');
+        this.put(x + i, y + j, tone, glow ? 'glow' : 'shape', { light });
       }
     }
   }
 
-  private line({ x, y, w, h, color, glow }: BoxShape): void {
+  private line({ x, y, w, h, color, glow, shines }: BoxShape): void {
     const tone = this.ink(color);
+    const light = this.lightOf(shines);
     const steps = Math.max(1, Math.abs(w), Math.abs(h));
-    for (let i = 0; i <= steps; i++) this.put(Math.round(x + w * i / steps), Math.round(y + h * i / steps), tone, glow ? 'glow' : 'shape');
+    for (let i = 0; i <= steps; i++) this.put(Math.round(x + w * i / steps), Math.round(y + h * i / steps), tone, glow ? 'glow' : 'shape', { light });
+  }
+
+  private lightOf(shines: string | undefined): Rgb | null {
+    return shines === undefined ? null : this.ink(shines);
   }
 
   /** Draws `rows` `scale` times as large, each pixel the one nearest to it. */
-  pixels({ x, y, rows, palette }: PixelShape, scale: number): void {
-    const colors = new Map(Object.entries(palette).map(([char, color]) => [char, this.ink(color)]));
+  pixels({ x, y, rows, palette, shines = {} }: PixelShape, scale: number): void {
+    const inks = new Map(Object.entries(palette).map(([char, color]) => [char, { color: this.ink(color), light: this.lightOf(shines[char]) }]));
     const [across, down] = [Math.max(...rows.map(row => row.length)), rows.length];
     const [right, bottom] = [x + across, y + down].map(length => Math.round(length * scale));
     // At least one across and down, also where both edges round to the same.
@@ -140,8 +173,8 @@ class PropCanvas {
     for (let j = 0; j < height; j++) {
       const row = rows[Math.floor((j + 0.5) / height * down)];
       for (let i = 0; i < width; i++) {
-        const color = colors.get(row[Math.floor((i + 0.5) / width * across)]);
-        if (color) this.put(left + i, top + j, color, 'own');
+        const ink = inks.get(row[Math.floor((i + 0.5) / width * across)]);
+        if (ink) this.put(left + i, top + j, ink.color, 'own', { light: ink.light });
       }
     }
   }
@@ -177,11 +210,13 @@ class PropCanvas {
     if (data[at * 4 + 3] === 0) data.set([r, g, b, alpha], at * 4);
   }
 
-  /** Paints a pixel of the canvas, or of the `room` around it, which hides `share` of what is behind it. */
-  private put(x: number, y: number, color: Rgb, edge: Edge, { room = 0, share = 1 } = {}): void {
+  /** Paints a pixel of the canvas, or of the `room` around it, which hides `share` of what is behind it, and shines in the colour `light`. */
+  private put(x: number, y: number, color: Rgb, edge: Edge, { room = 0, share = 1, light = null }: { readonly room?: number; readonly share?: number; readonly light?: Rgb | null } = {}): void {
     if (x < -room || y < -room || x >= this.width + room || y >= this.height + room) return;
     const at = (y + RIM) * this.out.width + x + RIM;
     layOver(this.out, at, color, share);
+    if (light) layOver(this.lit ??= emptyPixels(this.out.width, this.out.height), at, light, share);
+    else if (this.lit) hideLight(this.lit, at, share);
     if (edge !== 'faded' || !this.edges.has(at)) this.edges.set(at, edge);
   }
 }

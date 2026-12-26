@@ -5,22 +5,24 @@ import { SPACE_TILES } from './space-tiles.js';
 import { CRATER_ROWS, drawn, gatehouse, mottled, pixelPicture, ROCK_ROWS, rollingHill, SCRAP_ROWS, SMALL_CRATER_ROWS, SOLAR_FIELD_ROWS, standingWall, TANK_ROWS, TUFT_ROWS } from './tile-parts.js';
 
 export const PANEL = { o: '#22262e', l: '#f2f0ea', m: '#cfccc4', d: '#97948e' };
+/** What shines at night: windows, warning lights, the lamps over a place of work, embers, and what grows under a lamp. */
+export const LIGHT = { window: '#ffedb8', beacon: '#ff6a58', work: '#ffa644', ember: '#ff9a44', leaf: '#b4f08a' };
 const MARK = { y: '#f08a2c' };
 const GLASS = { c: '#8fe0f0', k: '#2f3540' };
 const MOON_CRATER = { o: '#55534f', l: '#cfccc6', m: '#a7a49e', d: '#6c6a66', k: '#4a4845' };
-const LIVING_MODULES = drawn('living modules', 5, { ...PANEL, ...GLASS, ...MARK, r: '#ff5a4a' }, [
+const LIVING_MODULES = drawn('living modules', 5, { ...PANEL, ...GLASS, ...MARK, C: GLASS.c, r: '#ff5a4a' }, [
   '....oooooo.........',
   '..oolllllmoo..r....',
   '.olllllllmmmo.o....',
-  '.olccllccmmdooooo..',
-  '.olccllccmmdlllmdo.',
+  '.olccllCCmmdooooo..',
+  '.olccllCCmmdlllmdo.',
   '.oyyyyyyyyyydlccdo.',
   '.ollllllmmmdolccdo.',
   '.olllkkkmmmdollmdo.',
   '.omllkkkmmddoommdo.',
   '..ooooooooooooooo..',
   '..o.o.......o..o...',
-]);
+], { c: LIGHT.window, r: LIGHT.beacon });
 const SOLAR_FIELD = drawn('solar field', 1, { o: '#1c2234', l: '#6f9cec', b: '#3a5aa8', d: '#283c70' }, SOLAR_FIELD_ROWS);
 const HOMESTEAD = pixelPicture({ ...PANEL, ...GLASS, ...MARK, g: '#7fd07a', h: '#4a9a56', w: '#f4fff4' }, [
   '...oooooooo.............',
@@ -33,7 +35,7 @@ const HOMESTEAD = pixelPicture({ ...PANEL, ...GLASS, ...MARK, g: '#7fd07a', h: '
   'olllllkklmmmdooooooooooo',
   'ommmmmkkmmdddo..........',
   'oooooooooooooo..........',
-]);
+], { c: LIGHT.window, g: LIGHT.leaf });
 const VEGETABLE_BED = pixelPicture({ s: '#e4e0d6', e: '#6b4f3a', g: '#8fd06a', h: '#4a9a56' }, [
   'sssssssssss',
   'sgegegegegs',
@@ -126,7 +128,7 @@ export const COLONY_TILES = {
       '.oo...oo.',
       '.o.....o.',
       'ooo...ooo',
-    ]),
+    ], { r: LIGHT.beacon }),
     SOLAR_FIELD,
   ]),
   city: {
@@ -136,6 +138,7 @@ export const COLONY_TILES = {
       roofs: ['#f2f0ea', '#e4e1da'],
       panels: '#3a5aa8',
       windows: ['#8fe0f0'],
+      shines: [LIGHT.window, '#ffd98a', '#c8f0ff'],
       signs: ['#f08a2c'],
       storeys: 1,
       width: 12,
@@ -166,7 +169,7 @@ export const COLONY_TILES = {
         'oWWwwkkkvvvvvvkkkwsssso.',
         'oWWwwffffffffffffwsssso.',
         '.ooooooooooooooooooooo..',
-      ]),
+      ], { V: LIGHT.window, b: LIGHT.window, v: '#d8ae74' }),
     ],
   },
   manor: tendedGrounds({ base: '#96b060', layers: [...mottled('#8ba557', '#a2bc6c'), { pattern: 'dots', color: '#f0a050', size: 5, amount: 1 }, { pattern: 'plates', color: '#d9d3c5', size: 16, amount: 5 }] }, [
@@ -185,7 +188,7 @@ export const COLONY_TILES = {
       'oaaaaoommdooooaaaaoommdo',
       'oaaaaoommdo..oaaaaoommdo',
       'ooooooooooo..ooooooooooo',
-    ]),
+    ], { b: LIGHT.window, G: LIGHT.leaf }),
     estate('homestead with a greenhouse', [HOMESTEAD, 0, 0]),
     estate('homestead with vegetable beds', [HOMESTEAD, 0, 0], [VEGETABLE_BED, 1, 12], [VEGETABLE_BED, 13, 12]),
   ]),
@@ -204,7 +207,7 @@ export const COLONY_TILES = {
     '..owwwwddo..',
     '..owwwwddo..',
     '..oooooooo..',
-  ]),
+  ], { g: LIGHT.window, h: LIGHT.window, y: LIGHT.beacon }),
   gate: gatehouse('#d5d0c8', { o: '#2a2f3a', f: '#f3f1ec', s: '#b5b1aa', g: '#8fd4ea', h: '#4f9ab8', r: '#f08a3c', d: '#c8682a', y: '#ff5a4a', x: '#141821', m: '#5d636e', l: '#ffffff' }, ['r', 'f'], [
     '...yy...',
     '...oo...',
@@ -238,7 +241,7 @@ export const COLONY_TILES = {
     '.offffofxxxxxxxxfoffsso.',
     '.offffofxxxxxxxxfoffsso.',
     '.ooooooooxxxxxxoooooooo.',
-  ]),
+  ], { g: LIGHT.window, h: LIGHT.window, y: LIGHT.beacon }),
   industry: stainedYard(['#7f8188', '#76787f', '#8a8c93', '#6d5d53', '#a89688'], [
     drawn('drilling rig', 4, { ...PANEL, ...MARK, r: '#ff5a4a', k: '#2f3540' }, [
       '......r......',
@@ -257,7 +260,7 @@ export const COLONY_TILES = {
       'olllllmmmmddo',
       'olkklllmkkmdo',
       'ooooooooooooo',
-    ]),
+    ], { r: LIGHT.beacon, y: LIGHT.work }),
     drawn('tanks', 3, { ...PANEL, q: '#ffffff', r: '#4fa8c8' }, TANK_ROWS),
     drawn('rocket', 2, { ...PANEL, ...GLASS, r: '#e0563c', s: '#8a8882' }, [
       '.....o.....',
@@ -279,7 +282,7 @@ export const COLONY_TILES = {
       'ooooooooooo',
       'osssssssddo',
       'ooooooooooo',
-    ]),
+    ], { c: LIGHT.window }),
   ]),
   ruins: strewnRubble(['#8c7364', '#81685a', '#987f70', '#6a5449', '#a99080'], [
     drawn('breached modules', 4, { ...PANEL, ...MARK, l: '#d8d4ca', m: '#a9a59c', d: '#76736c', c: '#5f8a98', k: '#25222a', f: '#ffb04a', e: '#a08a7c' }, [
@@ -292,7 +295,7 @@ export const COLONY_TILES = {
       'ollllmkkkkkkmmmmdo.',
       'ommllmmkkkmmmmmddo.',
       '.ooooooooooooooooee',
-    ]),
+    ], { f: LIGHT.ember }),
     drawn('broken panels', 3, { o: '#1c2234', b: '#3a4a70', c: '#6f86b8', d: '#283452', s: '#76736c' }, [
       '......ooo....',
       'oo...obbdo...',
@@ -331,7 +334,7 @@ export const COLONY_TILES = {
         'owggggghhho',
         'ooooooooooo',
         '.odo...odo.',
-      ]),
+      ], { g: '#84c04e', w: LIGHT.leaf }),
     ],
   },
   barren: {

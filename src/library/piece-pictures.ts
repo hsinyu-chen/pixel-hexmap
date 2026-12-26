@@ -14,8 +14,8 @@ const DARKEST = 46;
 
 /** `prop` with the picture it names. */
 export function pieceProp({ name, amount, part, color }: PieceProp): TileProp {
-  const { body, palette, rows } = PIECE_PICTURES[part];
-  const prop = drawn(name, amount, palette, rows);
+  const { body, palette, rows, shines } = PIECE_PICTURES[part];
+  const prop = drawn(name, amount, palette, rows, shines);
   return color === undefined ? prop : { ...prop, shapes: [dyed(prop.shapes[0], body, color)] };
 }
 
@@ -33,7 +33,7 @@ export function withPictures(recipe: WrittenRecipe, set?: TileStyle['set']): Til
   return pictured;
 }
 
-/** `shape` with its `body` in `color`: each tone stays as much lighter or darker than their average as it is, and the outline darker than all of them. */
+/** `shape` with its `body` in `color`: each tone stays as much lighter or darker than their average as it is, and the outline darker than all of them. What of the body shines at night does so in its new tone. */
 function dyed(shape: PixelShape, body: string, color: string): PixelShape {
   const pixels = [...shape.rows.join('')].filter(char => body.includes(char));
   const lightnessOf = (char: string) => lightness(rgbOf(shape.palette[char]));
@@ -45,7 +45,8 @@ function dyed(shape: PixelShape, body: string, color: string): PixelShape {
   }));
   const palette = { ...shape.palette, ...Object.fromEntries(tones) };
   if (OUTLINE in palette) palette[OUTLINE] = colorOf(outlineOf(goal, rgbOf(palette[OUTLINE]), [...tones.values()].map(rgbOf)));
-  return { ...shape, palette };
+  const shines = shape.shines && Object.fromEntries(Object.entries(shape.shines).map(([char, light]) => [char, tones.get(char) ?? light]));
+  return { ...shape, palette, ...(shines && { shines }) };
 }
 
 /** `color`, or one just light enough for its shading to show. */

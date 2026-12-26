@@ -4,6 +4,11 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 
 ## Unreleased
 
+- Filters, colours laid over a painted map: `daylight` gives the one for an hour of the day, `FILTERS` has some to begin with, and one with `cells` lies over those alone, for fog of war or a region. `paintMap` takes them after the scene, `layFilters` of `HexCanvas` lays them on a canvas of their own over the map as it is, where a map without filters costs no more than before, and `filterSprite` puts them over a single picture.
+- What is lit at night: `shines` in a recipe says which pixels, shapes, grounds and windows shine under a filter with `lights`, with a glow around them. Cities with lit windows, signs, drones and fireflies do so from the start.
+- `HexMap.shades` and `SHADES` are gone: lay `FILTERS.remembered` over the cells that were `faded`, and twice over those that were `old`. Water moves in every cell ever seen.
+- `showKept` of `HexCanvas` takes what the new `copy` gives, a `KeptMap`, in place of a canvas, and returns a promise as `show` does. `pictureKey` tells maps apart that differ only in what shines.
+- `fakeCanvas` fills and clears rectangles, draws a part of a canvas, clips to a rectangle, goes by `globalAlpha` and by three more ways of composing, and lays what is half transparent over what is there; its list has what each call left on the canvas.
 - A look can spill over the land and the edges of the roads beside it: `spill` says how far, `splash` how much of that breaks off into pieces, and `fringe` whether the edge is natural, round or angular.
 - Snow, beaches, deserts, barren land and swamps spill from the start, so maps with them look different; `spill: 'none'` draws them as before.
 - The dark line between two terrains and the shadow under it are lighter, so every map looks a little softer.

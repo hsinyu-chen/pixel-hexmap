@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { drawnCellAt, drawnCentre, hexDistance } from './hex-layout.js';
-import { SHADES, UNSEEN, type HexMap } from './hex-map.js';
+import { UNSEEN, type HexMap } from './hex-map.js';
 import type { KindTile } from './terrain-tile.js';
 import { Land } from './tile-land.js';
 import { tileIn } from './tile-library.js';
@@ -61,7 +61,7 @@ describe('scenePainter', () => {
   const coast = letterMap(COAST, COAST_LOOKS, [[4, 12], [9, 4]]);
 
   describe('on a map of many terrains, a part of it seen', () => {
-    const sight = new Map(Array.from({ length: 300 }, (_, i): [number, number] => [100 + i, i % 3]));
+    const sight = new Set(Array.from({ length: 300 }, (_, i) => 100 + i));
     let once: Pixels;
     beforeAll(() => {
       once = painted(coast, sight);
@@ -166,7 +166,7 @@ describe('scenePainter', () => {
 
   it('draws the lines between the cells, in the dark too, only where they are asked for', () => {
     const map = letterMap(['aaaa', 'aaaa', 'aaaa'], { a: flat('#80a060', 5) });
-    const sight = new Map(Array.from({ length: 12 }, (_, i): [number, number] => [i, 0]).filter(([i]) => i % 4 < 3));
+    const sight = new Set([...Array(12).keys()].filter(i => i % 4 < 3));
     const colors = ({ data }: Pixels) => new Set(Array.from({ length: data.length / 4 }, (_, i) => data.subarray(i * 4, i * 4 + 4).join()));
     expect(colors(pictured(hexScene(map))).size).toBe(1);
     expect(colors(painted(map)).size).toBe(2);
@@ -201,7 +201,7 @@ describe('scenePainter', () => {
 
     it('dims the gap beside a marker in the dark no less than the ground nearer to it', () => {
       const map = letterMap(Array.from({ length: 5 }, () => 'aaaaa'), { a: flat('#c0c0c0', 5) }, [[0, 1], [4, 2]]);
-      const sight = new Map([[5, 0], [14, 0]]);
+      const sight = new Set([5, 14]);
       const image = pictured(hexScene(seenAs(map, sight)));
       const brightness = (x: number, y: number) => colorAt(image, x, y)[0];
       const [west, east] = [drawnCentre(0, 1), drawnCentre(4, 2)].map(({ x, y }) => [Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)]);
@@ -213,7 +213,7 @@ describe('scenePainter', () => {
     });
 
     it('gives nothing away of a cell never seen', () => {
-      const sight = new Map(Array.from({ length: 36 }, (_, i): [number, number] => [i, 0]).filter(([i]) => (i * 7) % 5 < 3));
+      const sight = new Set([...Array(36).keys()].filter(i => (i * 7) % 5 < 3));
       const pictures = ['g', 'm', 's'].map(hidden => {
         const rows = Array.from({ length: 6 }, (_, r) => Array.from({ length: 6 }, (_, c) => (sight.has(r * 6 + c) ? 'gfs'[(r + c) % 3] : hidden)).join(''));
         const map = letterMap(rows, { g: 'grass', f: 'forest', s: 'sea', m: 'mountain' });
@@ -347,8 +347,8 @@ describe('scenePainter', () => {
   describe('under fog', () => {
     /** The cells seen: a blob in the middle of 9 × 9 cells. */
     const COLS = 9;
-    const seenCells = Array.from({ length: 81 }, (_, i) => atNumber(COLS, i)).filter(([col, row]) => (col - 4) ** 2 + (row - 4) ** 2 <= 5);
-    const sight = new Map(seenCells.map((cell, i) => [numberOf(COLS, cell), [SHADES.faded, SHADES.now, SHADES.old][i % 3]]));
+    const within = (reach: number) => new Set([...Array(81).keys()].filter(i => (i % COLS - 4) ** 2 + (Math.floor(i / COLS) - 4) ** 2 <= reach));
+    const sight = within(5);
     const rowsWith = (hidden: string) => Array.from({ length: 9 }, (_, r) => Array.from({ length: COLS }, (_, c) => (sight.has(r * COLS + c) ? 'gwm'[(r + c) % 3] : hidden)).join(''));
     const tiles = { g: flat('#224422', 5, { props: [FLOWER] }), w: 'sea', m: 'mountain', f: 'forest', t: 'town', x: null } as const;
 
@@ -368,7 +368,7 @@ describe('scenePainter', () => {
     describe('gives nothing away of what lies beside tall mountains', () => {
       const size = 16;
       const isSeen = (c: number, r: number) => (c - 7) ** 2 + (r - 7) ** 2 <= 30;
-      const seen = new Map(Array.from({ length: size * size }, (_, i): [number, number] => [i, 0]).filter(([i]) => isSeen(i % size, Math.floor(i / size))));
+      const seen = new Set([...Array(size * size).keys()].filter(i => isSeen(i % size, Math.floor(i / size))));
       const besideMountains = paintedOnce(hidden => new Land(lined(letterMap(Array.from({ length: size }, (_, r) => Array.from({ length: size }, (_, c) => (isSeen(c, r) ? 'm' : hidden)).join('')), tiles), seen)));
 
       it.each(['g', 'w', 'x'])('they stand by what was seen alone, not by "%s"', hidden => {
@@ -380,7 +380,7 @@ describe('scenePainter', () => {
       const map = letterMap(Array.from({ length: 5 }, () => 'aaaaa'), { a: flat('#224422', 5, { props: [FLOWER] }) });
       const inside = ([col, row]: At) => Math.min(col, row) >= 1 && Math.max(col, row) <= 3;
       const middle = Array.from({ length: 25 }, (_, i) => atNumber(5, i)).filter(inside);
-      const image = painted(map, new Map(middle.map(cell => [numberOf(5, cell), 0])));
+      const image = painted(map, new Set(middle.map(cell => numberOf(5, cell))));
       let pink = 0;
       for (let y = 0; y < image.height; y++) {
         for (let x = 0; x < image.width; x++) {
@@ -392,25 +392,20 @@ describe('scenePainter', () => {
       expect(pink).toBeGreaterThan(20);
     });
 
-    it('shows no border between cells of one shade: away from darker cells the land is as without fog', () => {
+    it('leaves the land away from the cells never seen as it is without them', () => {
       const map = letterMap(rowsWith('g'), { ...tiles, g: 'road', m: 'beach' });
-      const level = (shade: number) => new Map(Array.from({ length: 81 }, (_, i) => [i, shade]));
-      const inner = new Set(Array.from({ length: 81 }, (_, i) => i).filter(i => (i % COLS - 4) ** 2 + (Math.floor(i / COLS) - 4) ** 2 <= 2));
-      const outer = (shade: number) => new Map([...level(shade)].filter(([i]) => (i % COLS - 4) ** 2 + (Math.floor(i / COLS) - 4) ** 2 <= 11));
-      const clear = painted(map, level(SHADES.now));
-      expect(firstDifference(clear, painted(map))).toBeNull();
+      const inner = within(2);
+      const [clear, foggy] = [painted(map), painted(map, within(11))];
       const isInner = (cell: At) => inner.has(numberOf(COLS, cell));
       const innerPixels = Array.from({ length: clear.width * clear.height }, (_, at) => at).filter(at => isInner(cellOfPixel(clear, TILE_SIDE, at % clear.width, Math.floor(at / clear.width))));
       expect(innerPixels.length).toBeGreaterThan(inner.size * TILE_SIDE * TILE_SIDE * 0.9);
-      for (const [name, shade] of Object.entries(SHADES)) {
-        const [all, some] = [shade === SHADES.now ? clear : painted(map, level(shade)), painted(map, outer(shade))].map(pixelWords);
-        expect(innerPixels.filter(at => some[at] !== all[at]).map(at => `${at % clear.width},${Math.floor(at / clear.width)}`), name).toEqual([]);
-      }
+      const [all, some] = [clear, foggy].map(pixelWords);
+      expect(innerPixels.filter(at => some[at] !== all[at]).map(at => `${at % clear.width},${Math.floor(at / clear.width)}`)).toEqual([]);
     });
 
     it('fades the land into the dark over half a cell and more, whole at the first cell never seen', () => {
       const map = letterMap(Array.from({ length: 5 }, () => 'aaaaaa'), { a: flat('#80a060', 5) });
-      const image = painted(map, new Map(Array.from({ length: 30 }, (_, i): [number, number] => [i, 0]).filter(([i]) => i % 6 < 3)));
+      const image = painted(map, new Set([...Array(30).keys()].filter(i => i % 6 < 3)));
       const border = 3 * TILE_SIDE;
       const lines = [0.75, 2.75, 4.75].map(y => Array.from({ length: 30 }, (_, i) => colorAt(image, border - 1 - i, y * TILE_SIDE)[1]));
       expect(Math.max(...lines.map(green => green[0]))).toBeLessThan(0xa0 * 0.15);
@@ -420,21 +415,10 @@ describe('scenePainter', () => {
 
     it('keeps the middle of a cell with a marker clear, with the dark all around', () => {
       const map = letterMap(['aaa', 'aaa', 'aaa'], { a: flat('#80a060', 5) }, [[1, 1]]);
-      const image = painted(map, new Map([[numberOf(3, [1, 1]), 0]]));
+      const image = painted(map, new Set([numberOf(3, [1, 1])]));
       const green = (away: number) => colorAt(image, 2 * TILE_SIDE + away, 1.75 * TILE_SIDE)[1];
       expect([-4, 0, 3].map(green)).toEqual([0xa0, 0xa0, 0xa0]);
       expect(green(11)).toBeLessThan(0xa0 * 0.35);
-    });
-
-    it('dims a faded cell, and an old one more', () => {
-      const map = letterMap(['aaa', 'aaa', 'aaa'], { a: flat('#80a060', 5) });
-      const green = (shade: number) => {
-        const image = painted(map, new Map(Array.from({ length: 9 }, (_, i) => [i, shade])));
-        return colorAt(image, 2 * TILE_SIDE, 1.75 * TILE_SIDE)[1];
-      };
-      expect(green(SHADES.now)).toBe(0xa0);
-      expect(green(SHADES.faded)).toBeLessThan(0xa0);
-      expect(green(SHADES.old)).toBeLessThan(green(SHADES.faded));
     });
   });
 });
@@ -447,17 +431,16 @@ describe('changedBox', () => {
   const WIDE = 26;
   const MID = WIDE / 2;
   const wide = Array.from({ length: WIDE }, () => 'm'.repeat(WIDE));
-  const wideSight = new Map(Array.from({ length: WIDE * WIDE }, (_, i): [number, number] => [i, 0]));
-  const all = new Map(Array.from({ length: SIDE * SIDE }, (_, i): [number, number] => [i, 0]));
+  const wideSight = new Set(Array(WIDE * WIDE).keys());
+  const all = new Set(Array(SIDE * SIDE).keys());
   /** Wide mountains, at half the pixels a cell to paint all of their many cells in a quarter of the time. */
   const mountains = (map: HexMap, seen: Seen | null = null) => atSide(lined(map, seen), Object.values(tiles).map(id => tileIn({}, id)), TILE_SIDE / 2);
 
   it.each([
     ['a terrain', () => [lined(letterMap(rows, tiles)), lined(letterMap(changedRows([8, 8], rows[8][8] === 'g' ? 'm' : 'g'), tiles))] as const],
-    ['the sight of a cell', () => [lined(letterMap(rows, tiles), new Map([...all].filter(([at]) => at !== numberOf(SIDE, [8, 8])))), lined(letterMap(rows, tiles), all)] as const],
-    ['the shade of a cell', () => [lined(letterMap(rows, tiles), all), lined(letterMap(rows, tiles), new Map([...all, [numberOf(SIDE, [8, 8]), SHADES.old]]))] as const],
+    ['the sight of a cell', () => [lined(letterMap(rows, tiles), new Set([...all].filter(at => at !== numberOf(SIDE, [8, 8])))), lined(letterMap(rows, tiles), all)] as const],
     ['a cell inside wide mountains', () => [mountains(letterMap(wide, tiles)), mountains(letterMap(wide.map((row, r) => (r === MID ? row.slice(0, MID) + 'g' + row.slice(MID + 1) : row)), tiles))] as const],
-    ['the sight of a cell inside wide mountains', () => [mountains(letterMap(wide, tiles), new Map([...wideSight].filter(([at]) => at !== MID * WIDE + MID))), mountains(letterMap(wide, tiles), wideSight)] as const],
+    ['the sight of a cell inside wide mountains', () => [mountains(letterMap(wide, tiles), new Set([...wideSight].filter(at => at !== MID * WIDE + MID))), mountains(letterMap(wide, tiles), wideSight)] as const],
     ['a cell to keep clear inside wide mountains', () => [mountains(letterMap(wide, tiles)), mountains(letterMap(wide, tiles, [[MID, MID]]))] as const],
     ['a cell to keep clear', () => [lined(letterMap(rows, tiles), all), lined(letterMap(rows, tiles, [[8, 8], [9, 8], [8, 9], [9, 9]]), all)] as const],
   ])('holds every pixel that differs once %s changes, and not the whole picture', (_case, scenes) => {
@@ -475,9 +458,9 @@ describe('changedBox', () => {
     const size = 16;
     const middle = numberOf(size, [8, 8]);
     const land = (changed: boolean) => {
-      const seen = Array.from({ length: size * size }, (_, i): [number, number] => [i, 0]).filter(([at]) => changed || what === 'a cell to keep clear' || at !== middle);
+      const seen = [...Array(size * size).keys()].filter(at => changed || what === 'a cell to keep clear' || at !== middle);
       const places: readonly At[] = changed && what === 'a cell to keep clear' ? [[8, 8]] : [];
-      return new Land(lined(letterMap(Array.from({ length: size }, () => 'm'.repeat(size)), tiles, places), new Map(seen)));
+      return new Land(lined(letterMap(Array.from({ length: size }, () => 'm'.repeat(size)), tiles, places), new Set(seen)));
     };
     const [before, next] = [land(false), land(true)];
     expect(before.scene.side).toBe(TILE_SIDE);
@@ -547,7 +530,7 @@ describe('changedBox', () => {
   });
 
   it('is nothing for a map that shows the same, a change in a cell never seen included', () => {
-    const sight = new Map([...all].filter(([at]) => at < 5 * SIDE));
+    const sight = new Set([...all].filter(at => at < 5 * SIDE));
     const before = lined(letterMap(rows, tiles), sight);
     expect(boxBetween(before, lined(letterMap(rows, tiles), sight))).toBeNull();
     expect(boxBetween(before, lined(letterMap(changedRows([9, 9], rows[9][9] === 'g' ? 'w' : 'g'), tiles), sight))).toBeNull();

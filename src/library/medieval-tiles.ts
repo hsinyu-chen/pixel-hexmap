@@ -2,11 +2,11 @@ import type { Style } from '../tile-sets.js';
 import { builtOver, crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, forestFloor, hillside, meadow, mountainside, mownLawn, openSea, pavedRoad, runningWater, stainedYard, stillWater, tilledSoil, troddenEarth } from './grounds.js';
 import { estate, fountain } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
-import { drawn, gatehouse, LEAF_TREE_ROWS, mottled, mountains, PINE_ROWS, pixelPicture, ROCK_ROWS, rollingHill, standingWall, TUFT } from './tile-parts.js';
+import { drawn, FIRELIGHT, gatehouse, LAMPLIGHT, LEAF_TREE_ROWS, mottled, mountains, PINE_ROWS, pixelPicture, ROCK_ROWS, rollingHill, standingWall, TUFT } from './tile-parts.js';
 
 const LEAF_TREE_COLORS = { o: '#1b3d20', d: '#2b6233', m: '#40854a', l: '#74b267', t: '#4a2f1d' };
 const HALF_TIMBERED = { o: '#2b1c18', h: '#d08a5e', r: '#a9563c', d: '#7c3a2a', w: '#efe0bf', v: '#cdb68e', b: '#6b4529', g: '#9fd0dc', k: '#4a2c1c', s: '#a8a196', t: '#7d766c' };
-const MANOR_HOUSE = pixelPicture(HALF_TIMBERED, [
+const MANOR_HOUSE = pixelPicture({ ...HALF_TIMBERED, n: HALF_TIMBERED.g }, [
   '........ooo..ooo........',
   '...oo...oso..oso...oo...',
   '..ohro.oooooooooo.ohro..',
@@ -14,14 +14,14 @@ const MANOR_HOUSE = pixelPicture(HALF_TIMBERED, [
   'ohrwvrdorrdrrrdrohrwvrdo',
   'orwbbvdorrrrdrrrorwbbvdo',
   'obbbbbborrdrrrdrobbbbbbo',
-  'owgwgwvoddddddddowgwgwvo',
-  'owgwgwvowbwggwbvowgwgwvo',
+  'owgwnwvoddddddddownwgwvo',
+  'owgwnwvowbwggwbvownwgwvo',
   'obbbbbbowbwggwbvobbbbbbo',
-  'ossggstobbbbbbbbossggsto',
-  'ossggstossokkostossggsto',
+  'ossggstobbbbbbbbossnnsto',
+  'ossggstossokkostossnnsto',
   'ossssttossokkostosssstto',
   'oooooooooookkooooooooooo',
-]);
+], { g: LAMPLIGHT });
 export const GARDEN_FOUNTAIN = fountain({ o: '#1f4a26', l: '#6fb04f', m: '#3f7f3a', s: '#d3cdbf', w: '#c4ecf6', d: '#5aa8c8' });
 
 /** A world of knights and castles: its land and water, and what people built there. What another style leaves out is drawn with these. */
@@ -52,11 +52,12 @@ export const MEDIEVAL_TILES = {
     walls: ['#e2d2b0', '#d6c09a', '#cdb48c', '#b9a68c'],
     roofs: ['#c8603a', '#b5502f', '#cf744b', '#a94a30', '#7d5d44', '#6b4f3d', '#8a6b4e', '#5f4a40', '#74604f'],
     beams: '#5a3f2e',
+    shines: ['#ffd98a', '#ffc96b', '#ffb454'],
     storeys: 2,
     width: 10,
   }, [pieceProp({ name: 'tree', amount: 5, part: 'tree' })]),
   structure: flaggedCourt(['#918a7e', '#857e73', '#9d968a', '#6d665b'], [
-    drawn('castle', 3, { o: '#241d22', R: '#ca7569', r: '#b5402f', x: '#7f2d21', W: '#cfcbc2', w: '#b9b2a6', s: '#89847b', k: '#3a2c26', y: '#ffd98a', f: '#d8482f' }, [
+    drawn('castle', 3, { o: '#241d22', R: '#ca7569', r: '#b5402f', x: '#7f2d21', W: '#cfcbc2', w: '#b9b2a6', s: '#89847b', k: '#3a2c26', y: '#ffd98a', f: '#d8482f', n: '#3a2c26' }, [
       '............oooo........',
       '...oo......oofffo..oo...',
       '..oRxo.....oofffo.oRxo..',
@@ -68,22 +69,22 @@ export const MEDIEVAL_TILES = {
       'oWwwwwsoWwywwywsoWwwwwso',
       'oWwwwwsoWwywwywsoWwwwwso',
       'oWwwwwsoWwwwwwwsoWwwwwso',
-      'oWwkwwswWwwwwwwwoWwwkwso',
+      'oWwnwwswWwwwwwwwoWwwkwso',
       'oWwwwwswwwwwwwwwwWwwwwso',
       'oWwwwwswwwwwwwwwwWwwwwso',
       'oWwwwwswwwwwwwwwwWwwwwso',
-      'oWwkwwswwwwkkwwwwWwwkwso',
+      'oWwkwwswwwwkkwwwwWwwnwso',
       'oWwwwwswwwkkkkwwwWwwwwso',
       'oWwwwwswwwkkkkwwwWwwwwso',
       'oWwwwwswwwkkkkwwwWwwwwso',
       'oWwwwwswwwkkkkwwwWwwwwso',
       'oWwwwwswwwkkkkwwwWwwwwso',
       '.oooooooooooooooooooooo.',
-    ]),
+    ], { y: LAMPLIGHT, n: LAMPLIGHT }),
   ]),
   manor: mownLawn(['#7db352', '#74a94c', '#84ba58', '#4c8a3c', '#f0c8d8'], [
     estate('manor house', [MANOR_HOUSE, 0, 0]),
-    drawn('tower house', 1, HALF_TIMBERED, [
+    drawn('tower house', 1, { ...HALF_TIMBERED, n: HALF_TIMBERED.g }, [
       '...o............',
       '..oho.....oo....',
       '..oro.....oso...',
@@ -94,15 +95,15 @@ export const MEDIEVAL_TILES = {
       '.osstorrdrrrdrdo',
       '.osgtorrrrdrrrdo',
       '.osstooooooooooo',
-      '.osstowbgwgbgvo.',
-      '.osgtowbgwgbgvo.',
+      '.osstowbgwgbnvo.',
+      '.osntowbgwgbnvo.',
       '.osstobbbbbbbbo.',
       '.osstossokkosto.',
       '.oooooooookkooo.',
-    ]),
+    ], { g: LAMPLIGHT }),
     estate('manor house with a fountain', [MANOR_HOUSE, 0, 0], [GARDEN_FOUNTAIN, 1, 13]),
   ]),
-  wall: standingWall({ top: '#a8a298', grain: '#746d64', width: 3 }, { rises: 8, face: '#8a837a', edge: '#d8d2c6', teeth: 6 }, { o: '#2f2a27', r: '#b5533c', d: '#8f3c2b', l: '#d8d2c6', f: '#a59e93', s: '#6d665e', j: '#8a837a' }, [
+  wall: standingWall({ top: '#a8a298', grain: '#746d64', width: 3 }, { rises: 8, face: '#8a837a', edge: '#d8d2c6', teeth: 6 }, { o: '#2f2a27', r: '#b5533c', d: '#8f3c2b', l: '#d8d2c6', f: '#a59e93', s: '#6d665e', j: '#8a837a', k: '#2f2a27' }, [
     '......oo......',
     '.....orro.....',
     '....orrrdo....',
@@ -116,15 +117,15 @@ export const MEDIEVAL_TILES = {
     'offffffffffsso',
     '.ojfffffffsso.',
     '.offffffffsso.',
-    '.offfoojffsso.',
-    '.ofjfoofffsso.',
-    '.offfoofffsso.',
-    '.offfoofjfsso.',
+    '.offfkkjffsso.',
+    '.ofjfkkfffsso.',
+    '.offfkkfffsso.',
+    '.offfkkfjfsso.',
     '.offjfffffsso.',
     '.offffffffsso.',
     '.oooooooooooo.',
-  ]),
-  gate: gatehouse('#a8a298', { o: '#2f2a27', r: '#b5533c', d: '#8f3c2b', l: '#d8d2c6', f: '#a59e93', s: '#6d665e', j: '#8a837a', x: '#17120f', p: '#6b4a30' }, ['l', 'f'], [
+  ], { k: LAMPLIGHT }),
+  gate: gatehouse('#a8a298', { o: '#2f2a27', r: '#b5533c', d: '#8f3c2b', l: '#d8d2c6', f: '#a59e93', s: '#6d665e', j: '#8a837a', x: '#17120f', p: '#6b4a30', k: '#2f2a27' }, ['l', 'f'], [
     '...oo...',
     '..orro..',
     '..orro..',
@@ -134,9 +135,9 @@ export const MEDIEVAL_TILES = {
     'oooooooo',
     'olololso',
     'offfffso',
-    'offoffso',
-    'ojfoffso',
-    'offoffso',
+    'offkffso',
+    'ojfkffso',
+    'offkffso',
     'offfjfso',
     'oooooooo',
   ], [
@@ -150,9 +151,9 @@ export const MEDIEVAL_TILES = {
     'olololollollollololololo',
     'offffsolllllllllloffffso',
     'offffsoffffffffffoffffso',
-    'offofsofjffffffjfoffofso',
-    'ojfofsoffoooooofsojfofso',
-    'offofsofopppppposoffofso',
+    'offkfsofjffffffjfoffkfso',
+    'ojfkfsoffoooooofsojfkfso',
+    'offkfsofopppppposoffkfso',
     'offffsooxpxppxpxooffffso',
     'offffsooxpxppxpxooffffso',
     'offjfsooxxxxxxxxooffjfso',
@@ -160,7 +161,7 @@ export const MEDIEVAL_TILES = {
     'ojfffsooxxxxxxxxoojfffso',
     'offffsooxxxxxxxxooffffso',
     'ooooooooooxxxxoooooooooo',
-  ]),
+  ], { k: LAMPLIGHT }),
   industry: stainedYard(['#7a6a5a', '#6d5e4f', '#877767', '#574b41', '#3f3732'], [
     drawn('smelter', 4, { o: '#2a1f1b', b: '#a56a52', c: '#7d4b3a', r: '#6d6f78', q: '#50525c', w: '#b59a78', v: '#94795b', d: '#3a2a20', f: '#ffb43d', g: '#ff7a24', s: '#cfcac4', t: '#aaa5a0' }, [
       '.......ss...',
@@ -179,7 +180,7 @@ export const MEDIEVAL_TILES = {
       '.owffwvdvo..',
       '.owggwvdvo..',
       '.ooooooooo..',
-    ]),
+    ], { f: FIRELIGHT.heart, g: FIRELIGHT.edge }),
     drawn('mine mouth', 4, { o: '#2f2720', l: '#b3a38f', m: '#8f806e', d: '#6b5e50', w: '#a9763f', v: '#7d5329', k: '#15110f', g: '#6f7780' }, [
       '.....ooooo.....',
       '...oolllmmoo...',
@@ -290,14 +291,14 @@ export const MEDIEVAL_TILES = {
         height: 14,
         grows: false,
         shapes: [
-          { kind: 'line', x: 1, y: 2, w: 5, h: 4, color: '#a06cf0', glow: true },
-          { kind: 'line', x: 1, y: 4, w: 5, h: 4, color: '#7a40cc', glow: true },
-          { kind: 'line', x: 6, y: 6, w: 4, h: -3, color: '#a06cf0', glow: true },
-          { kind: 'line', x: 6, y: 8, w: 4, h: -3, color: '#7a40cc', glow: true },
-          { kind: 'line', x: 10, y: 3, w: 4, h: 5, color: '#c79bff', glow: true },
-          { kind: 'line', x: 10, y: 5, w: 4, h: 5, color: '#7a40cc', glow: true },
-          { kind: 'line', x: 14, y: 8, w: 8, h: 2, color: '#a06cf0', glow: true },
-          { kind: 'line', x: 14, y: 10, w: 8, h: 2, color: '#7a40cc', glow: true },
+          { kind: 'line', x: 1, y: 2, w: 5, h: 4, color: '#a06cf0', glow: true, shines: '#a06cf0' },
+          { kind: 'line', x: 1, y: 4, w: 5, h: 4, color: '#7a40cc', glow: true, shines: '#7a40cc' },
+          { kind: 'line', x: 6, y: 6, w: 4, h: -3, color: '#a06cf0', glow: true, shines: '#a06cf0' },
+          { kind: 'line', x: 6, y: 8, w: 4, h: -3, color: '#7a40cc', glow: true, shines: '#7a40cc' },
+          { kind: 'line', x: 10, y: 3, w: 4, h: 5, color: '#c79bff', glow: true, shines: '#c79bff' },
+          { kind: 'line', x: 10, y: 5, w: 4, h: 5, color: '#7a40cc', glow: true, shines: '#7a40cc' },
+          { kind: 'line', x: 14, y: 8, w: 8, h: 2, color: '#a06cf0', glow: true, shines: '#a06cf0' },
+          { kind: 'line', x: 14, y: 10, w: 8, h: 2, color: '#7a40cc', glow: true, shines: '#7a40cc' },
           { kind: 'line', x: 3, y: 5, w: 3, h: 2, color: '#07040d', glow: true },
           { kind: 'line', x: 6, y: 7, w: 4, h: -3, color: '#07040d', glow: true },
           { kind: 'line', x: 10, y: 4, w: 4, h: 5, color: '#07040d', glow: true },

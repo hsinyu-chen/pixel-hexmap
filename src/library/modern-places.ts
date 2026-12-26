@@ -1,6 +1,6 @@
 import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
-import { MODERN_TILES } from './modern-tiles.js';
+import { FLOODLIGHT, LAMPLIGHT, MODERN_TILES, RED_LIGHT } from './modern-tiles.js';
 
 const GLASS_TOWER = pixelPicture({ o: '#1e2733', h: '#dff4ff', g: '#64a8d4', y: '#ffe08a', d: '#2c5880', c: '#9cd4f0', G: '#3f78a8', l: '#e2483a' }, [
   '......l.......',
@@ -38,7 +38,7 @@ const GLASS_TOWER = pixelPicture({ o: '#1e2733', h: '#dff4ff', g: '#64a8d4', y: 
   'occgchghhoGGdo',
   'occghhghcoGGdo',
   'oooooooooooooo',
-]);
+], { y: LAMPLIGHT, l: RED_LIGHT });
 const TREE = pixelPicture({ o: '#1e3a22', h: '#a6d468', l: '#76b84e', m: '#4c9240', d: '#357035', u: '#6b4429', t: '#9a6a42' }, [
   '...ooo...',
   '.oohlhoo.',
@@ -66,7 +66,7 @@ const SLATED_HOUSE = pixelPicture({ o: '#2b2a30', h: '#9aa8b8', l: '#73828f', d:
   '.owogokkogovvo.',
   '.owwwokkowwvvo.',
   '.oooookkoooooo.',
-]);
+], { g: LAMPLIGHT });
 const TILED_HOUSE = pixelPicture({ o: '#2b2a30', h: '#e08a70', l: '#c46a54', d: '#863f34', m: '#a85444', b: '#c9c4ba', w: '#fbf6ea', v: '#d9d6ce', g: '#8fd0ec', k: '#b0483c' }, [
   '..ooooooooooo..',
   '..ohhhhhhhhho..',
@@ -80,7 +80,7 @@ const TILED_HOUSE = pixelPicture({ o: '#2b2a30', h: '#e08a70', l: '#c46a54', d: 
   '.owogokkogovvo.',
   '.owwwokkowwvvo.',
   '.oooookkoooooo.',
-]);
+], { g: LAMPLIGHT });
 
 /** Glass, concrete and suburbs. */
 export const MODERN_PLACES = {
@@ -114,19 +114,19 @@ export const MODERN_PLACES = {
     '...................rpprxxxrpprr',
     '....................rar...rar..',
     '.....................r.....r...',
-  ]),
-  inn: pixelPicture({ o: '#1e2733', w: '#f6f3ea', v: '#d4d0c6', u: '#a8a49a', y: '#ffe08a', g: '#64a8d4', r: '#e2483a', q: '#a8302a', b: '#2f6fd0', z: '#ffd76a' }, [
+  ], { g: LAMPLIGHT }),
+  inn: pixelPicture({ o: '#1e2733', w: '#f6f3ea', v: '#d4d0c6', u: '#a8a49a', y: '#ffe08a', g: '#64a8d4', r: '#e2483a', q: '#a8302a', b: '#2f6fd0', z: '#ffd76a', W: '#f6f3ea' }, [
     'oooooooooooooooooooooo.......',
     'ovvvvvvvvvvvvvvuuuuuuo.......',
     'ovvvvvvvvvvvvvvuuuuuuo.......',
     'oooooooooooooooooooooo.......',
     '.owwwwwwwwwwwwwvvvvvooooooooo',
     '.owooowooowooowooovvoobbbbbbo',
-    '.owoyowoyowogowogovvoobwbbwbo',
-    '.owoyowoyowogowogovvoobwbbwbo',
-    '.owooowooowooowooovvoobwwwwbo',
-    '.owwwwwwwwwwwwwvvvvvoobwbbwbo',
-    '.owooowooowooowooovvoobwbbwbo',
+    '.owoyowoyowogowogovvoobWbbWbo',
+    '.owoyowoyowogowogovvoobWbbWbo',
+    '.owooowooowooowooovvoobWWWWbo',
+    '.owwwwwwwwwwwwwvvvvvoobWbbWbo',
+    '.owooowooowooowooovvoobWbbWbo',
     '.owoyowogowoyowoyovvoobbbbbbo',
     '.owoyowogowoyowoyovvoobbbbbbo',
     '.owooowooowooowooovvoobzbbbbo',
@@ -135,8 +135,8 @@ export const MODERN_PLACES = {
     '.owogowogowoyowogovvoobzbbzbo',
     '.owogowogowoyowogovvoobbbbbbo',
     '.owooowooowooowooovvoobbbbbbo',
-    '.owwwwwwwwwwwwwvvvvvoobwwwwbo',
-    '.owooowooowooowooovvoobbwwbbo',
+    '.owwwwwwwwwwwwwvvvvvoobWWWWbo',
+    '.owooowooowooowooovvoobbWWbbo',
     '.owogowoyowogowoyovvoobbbbbbo',
     '.owogowoyowogowoyovvoobbbbbbo',
     '.owooowooowooowooovvooooooooo',
@@ -149,13 +149,13 @@ export const MODERN_PLACES = {
     '.owwwoyyyyooyyyyovvvo........',
     '.owwwoyyyyooyyyyovvvo........',
     '.oooooooooooooooooooo........',
-  ]),
-  shop: pixelPicture({ o: '#1e2733', w: '#f6f3ea', v: '#d4d0c6', r: '#e2483a', b: '#2f6fd0', c: '#9cd4f0', h: '#dff4ff', g: '#64a8d4', a: '#e8803a', y: '#ffc83e', k: '#2c3846', l: '#7ab050' }, [
+  ], { y: LAMPLIGHT, W: FLOODLIGHT, z: LAMPLIGHT }),
+  shop: pixelPicture({ o: '#1e2733', w: '#f6f3ea', v: '#d4d0c6', r: '#e2483a', b: '#2f6fd0', c: '#9cd4f0', h: '#dff4ff', g: '#64a8d4', a: '#e8803a', y: '#ffc83e', k: '#2c3846', l: '#7ab050', R: '#e2483a' }, [
     '............oooooo............',
     '...........owwwwwwo...........',
-    '...........owrrrrwo...........',
-    'oooooooooooowrwwrwoooooooooooo',
-    'orrrrrrrrrrowrrrrworrrrrrrrrro',
+    '...........owRRRRwo...........',
+    'oooooooooooowRwwRwoooooooooooo',
+    'orrrrrrrrrrowRRRRworrrrrrrrrro',
     'orrrrrrrrrrowwwwwworrrrrrrrrro',
     'owwwwwwwwwwwoooooowwwwwwwwwwwo',
     'owwwwwwwwwwwwwwwwwwwwwwwwwwwwo',
@@ -176,9 +176,9 @@ export const MODERN_PLACES = {
     'oooooooooooooooooooooooooooooo',
     'ovvvvvvvvvvvvvvvvvvvvvvvvvvvvo',
     'oooooooooooooooooooooooooooooo',
-  ]),
-  tower: pixelPicture({ o: '#1e2733', w: '#f6f3ea', v: '#d4d0c6', h: '#dff4ff', c: '#9cd4f0', g: '#64a8d4', G: '#3f78a8', s: '#8a96a4', n: '#5c6875', l: '#e2483a', m: '#a8302a' }, [
-    '..........l..........',
+  ], { c: LAMPLIGHT, h: LAMPLIGHT, g: LAMPLIGHT, R: RED_LIGHT }),
+  tower: pixelPicture({ o: '#1e2733', w: '#f6f3ea', v: '#d4d0c6', h: '#dff4ff', c: '#9cd4f0', g: '#64a8d4', G: '#3f78a8', s: '#8a96a4', n: '#5c6875', l: '#e2483a', m: '#a8302a', L: '#e2483a' }, [
+    '..........L..........',
     '..........o..........',
     '..........o..........',
     '.........ooo.........',
@@ -214,7 +214,7 @@ export const MODERN_PLACES = {
     'oooon...........noooo',
     'owvo.............owvo',
     'oooo.............oooo',
-  ]),
+  ], { h: LAMPLIGHT, c: LAMPLIGHT, g: LAMPLIGHT, G: LAMPLIGHT, L: RED_LIGHT }),
   factory: pixelPicture({ s: '#ffffff', t: '#dfe8ee', o: '#1e2733', u: '#a4acb2', w: '#f4f4f0', v: '#d0d4d6', r: '#e2483a', c: '#9cd4f0', g: '#64a8d4', n: '#5c6875', q: '#2f6fd0', Q: '#22529c', l: '#f0b84a', m: '#c8902c', d: '#8a96a4' }, [
     '...........sss.........sss......',
     '........ssssssss....ssssssss....',
@@ -247,6 +247,6 @@ export const MODERN_PLACES = {
     'owwwwwwwwwwwwwwwwonnnnnoollolmmo',
     'owwwwwwwwwwwwwwwwodddddoollolmmo',
     'oooooooooooooooooooooooooooooooo',
-  ]),
+  ], { c: LAMPLIGHT, g: LAMPLIGHT }),
   ruins: grouped([standing(MODERN_TILES.ruins, 'broken building'), 0, 0], [standing(MODERN_TILES.ruins, 'slab'), 14, 8], [standing(MODERN_TILES.ruins, 'wrecked car'), 19, 11]),
 } satisfies Places;

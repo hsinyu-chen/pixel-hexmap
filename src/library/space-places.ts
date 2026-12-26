@@ -1,6 +1,6 @@
 import { grouped, standing, type Places } from './place-parts.js';
 import { pixelPicture } from './tile-parts.js';
-import { SPACE_TILES } from './space-tiles.js';
+import { LIGHT, SPACE_TILES } from './space-tiles.js';
 
 const VIEW_TOWER = pixelPicture({ o: '#1c2536', c: '#5fe0ee', C: '#2f9fc4', q: '#ffffff', l: '#e3eaf3', m: '#b9c5d6', d: '#8391a9', k: '#27324a', h: '#ff5a4a', w: '#3fc6d6', v: '#ffd76a', s: '#f0a83c' }, [
   '........h.........',
@@ -38,7 +38,7 @@ const VIEW_TOWER = pixelPicture({ o: '#1c2536', c: '#5fe0ee', C: '#2f9fc4', q: '
   '..ollllokkomdddo..',
   '.olllllokkomddddo.',
   'oooooooooooooooooo',
-]);
+], { c: LIGHT.strip, C: LIGHT.band, v: LIGHT.window, s: LIGHT.window, h: LIGHT.beacon });
 const DOME = standing(SPACE_TILES.town, 'dome');
 
 /** White domes and round towers. */
@@ -69,7 +69,7 @@ export const SPACE_PLACES = {
     'ollloollllokkkkommmoodddo',
     'olllllllllokkkkommmdddddo',
     'ooooooooooooooooooooooooo',
-  ]),
+  ], { y: LIGHT.window, h: LIGHT.beacon, w: LIGHT.band }),
   inn: pixelPicture({ o: '#1c2536', l: '#e3eaf3', q: '#ffffff', m: '#b9c5d6', d: '#8391a9', y: '#ffd76a', c: '#5fe0ee', k: '#27324a', C: '#2f9fc4', h: '#ff5a4a', w: '#3fc6d6', v: '#e58a3c' }, [
     '.............h.............',
     '.............o.............',
@@ -102,7 +102,7 @@ export const SPACE_PLACES = {
     'ollllllllokkCCkkommmmdddddo',
     'ollllllllokkCCkkommmmdddddo',
     'ooooooooooooooooooooooooooo',
-  ]),
+  ], { y: LIGHT.window, h: LIGHT.beacon, w: LIGHT.band }),
   shop: pixelPicture({ o: '#1c2536', l: '#e3eaf3', q: '#ffffff', m: '#b9c5d6', d: '#8391a9', k: '#27324a', y: '#ffd76a', c: '#5fe0ee', n: '#f0a83c', e: '#e58a3c', g: '#7ed08a', r: '#ff5a4a', h: '#2f9fc4' }, [
     '........hhhhhhhhhhhhhh........',
     '........hkkkkkkkkkkkkh........',
@@ -129,7 +129,7 @@ export const SPACE_PLACES = {
     '.olohhhhhhhhhhhhommmokkkkoddo.',
     '.oloooooooooooooommmokkkkoddo.',
     '.oooooooooooooooooooooooooooo.',
-  ]),
+  ], { y: LIGHT.window, n: LIGHT.ember, c: LIGHT.strip }),
   castle: pixelPicture({ o: '#1c2536', c: '#5fe0ee', q: '#ffffff', C: '#2f9fc4', l: '#e3eaf3', m: '#b9c5d6', d: '#8391a9', y: '#ffd76a', k: '#27324a', h: '#ff5a4a', w: '#3fc6d6' }, [
     '...............h................',
     '...............o................',
@@ -164,10 +164,10 @@ export const SPACE_PLACES = {
     'olllmmmddookoCCccCCokoolllmmmddo',
     'olllmmmddookoCCccCCokoolllmmmddo',
     'oooooooooooooooooooooooooooooooo',
-  ]),
+  ], { y: LIGHT.window, c: LIGHT.strip, h: LIGHT.beacon }),
   palace: standing(SPACE_TILES.structure, 'great dome'),
   tower: VIEW_TOWER,
-  temple: pixelPicture({ o: '#1c2536', q: '#ffffff', l: '#e3eaf3', d: '#8391a9', m: '#b9c5d6', h: '#a8f6ff', w: '#1c6a8a', v: '#5fe0ee', s: '#2f9fc4', k: '#3fc6d6' }, [
+  temple: pixelPicture({ o: '#1c2536', q: '#ffffff', x: '#ffffff', l: '#e3eaf3', d: '#8391a9', m: '#b9c5d6', h: '#a8f6ff', w: '#1c6a8a', v: '#5fe0ee', s: '#2f9fc4', k: '#3fc6d6' }, [
     '.........ooo........ooo.........',
     '........oqo..........hdo........',
     '.......oqho..........omdo.......',
@@ -175,10 +175,10 @@ export const SPACE_PLACES = {
     '......olo......ww......omo......',
     '.....oqo.......ww.......odo.....',
     '....oqlo......whvw......omdo....',
-    '....oqo......wqhvvw...h..odo....',
-    '...oqlo.....wqqhvvvw.....omdo...',
-    '...oqlo.....wqqhvvvw.....omdo...',
-    '..oqlo.....wqqqhvvvvw.....omdo..',
+    '....oqo......wxhvvw...h..odo....',
+    '...oqlo.....wxxhvvvw.....omdo...',
+    '...oqlo.....wxxhvvvw.....omdo...',
+    '..oqlo.....wxxxhvvvvw.....omdo..',
     '..oqlo.....whhhhssssw.....omdo..',
     '..oqlo.....whhhhssssw.....omdo..',
     '..oqlo......whhhsssw......omdo..',
@@ -201,7 +201,7 @@ export const SPACE_PLACES = {
     'ollllllllllllllllddddddddddddddo',
     'okkkkkkkkkkkkkkkkkkkkkkkkkkkkkko',
     'oooooooooooooooooooooooooooooooo',
-  ]),
+  ], { h: '#a8f6ff', x: '#dcffff', v: LIGHT.strip, s: LIGHT.band, k: LIGHT.band }),
   mine: pixelPicture({ o: '#251d3a', m: '#7a6ca8', l: '#a89ad0', d: '#544880', h: '#e8ffff', q: '#ffffff', c: '#5fe0ee', k: '#27324a', y: '#ffd76a', w: '#ff5a4a', v: '#1c2536', s: '#e3eaf3', g: '#b9c5d6', r: '#8391a9', b: '#3fc6d6', t: '#0e4a5a', u: '#2f9fc4', x: '#6ff2ff', p: '#c8d2e0', a: '#5a677e', e: '#8a98ae' }, [
     '................w...............',
     '..............vvvv..............',
@@ -235,7 +235,7 @@ export const SPACE_PLACES = {
     'ollllllollollllvvmmmmommoddddddo',
     'olllllollllolllmmmmmommmmodddddo',
     'oooooooooooooooooooooooooooooooo',
-  ]),
+  ], { c: LIGHT.strip, y: LIGHT.window, w: LIGHT.beacon, b: LIGHT.band, x: LIGHT.strip, u: LIGHT.band }),
   factory: grouped([standing(SPACE_TILES.industry, 'reactor'), 0, 0], [standing(SPACE_TILES.industry, 'tanks'), 15, 6]),
   ruins: pixelPicture({ s: '#a49cae', t: '#786f86', o: '#1c2536', k: '#2a2430', y: '#ffb84a', m: '#7a6ca8', d: '#544880', l: '#a89ad0', q: '#d8dee8', h: '#c8f8ff', w: '#5fb8d0', v: '#aab4c4', g: '#3fc6d6', r: '#566074', b: '#27324a', c: '#ffd76a', u: '#7c889c', x: '#251d3a' }, [
     '.....ss.........................',
@@ -266,5 +266,5 @@ export const SPACE_PLACES = {
     'xxlllllllllmmmmmmmmddddddddddxx.',
     'xllllllllllmmmmmmmmddddddddddddx',
     'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-  ]),
+  ], { y: LIGHT.ember }),
 } satisfies Places;

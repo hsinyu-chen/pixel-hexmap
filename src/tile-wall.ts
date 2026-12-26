@@ -3,10 +3,12 @@ import { UNSEEN } from './hex-map.js';
 import { farthest, type Reach } from './tile-box.js';
 import { TOWER_FOOT, alongEdge, outsideOf, type Band } from './tile-bands.js';
 import type { Land, Standing } from './tile-land.js';
+import { hideLight, type Light } from './tile-lights.js';
 import type { TileLook, WallLook } from './tile-look.js';
-import { BLACK, emptyPixels, type Pixels, type Rgb } from './tile-pixels.js';
+import { BLACK, emptyPixels, layOver, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type TileFence } from './tile-recipe.js';
 import { pictureSize } from './tile-scene.js';
+import type { Picture } from './tile-sprite.js';
 import { remembered } from './tile-values.js';
 
 /** How many rows of the ground a piece of a wall stands on: everything on those rows is in front of all the pieces north of it, and behind those south of it. */
@@ -20,8 +22,7 @@ const STONE = 6;
 const LINE_HEIGHT = 3;
 
 /** A part of a wall as it is drawn on the map: its upper left pixel, and the row its foot is on, in cells. */
-export interface WallPiece {
-  readonly pixels: Pixels;
+export interface WallPiece extends Picture {
   readonly left: number;
   readonly top: number;
   readonly foot: number;
@@ -126,7 +127,7 @@ export class Mason {
         }
       }
       const drawn = canvas.cut();
-      if (drawn) pieces.push({ ...drawn, foot: foot / side });
+      if (drawn) pieces.push({ pixels: drawn.pixels, left: drawn.left, top: drawn.top, foot: foot / side });
     }
     return pieces;
   }
@@ -305,7 +306,10 @@ function shapeOf(standing: Standing, side: number): (x: number, y: number) => bo
 
 /** What one piece after another is put together on, a pixel at a time, `width` × `height` pixels of the map from its column `left`. */
 export class PieceCanvas {
-  private readonly data: Uint8ClampedArray;
+  private readonly drawn: Pixels;
+  /** What shines, as large; null until something does. */
+  private lit: Pixels | null = null;
+  private isLit = false;
   private top = 0;
   private holes: readonly ((x: number, y: number) => boolean)[] = [];
   private west = Infinity;
@@ -314,42 +318,49 @@ export class PieceCanvas {
   private south = -Infinity;
 
   constructor(private readonly left: number, private readonly width: number, height: number) {
-    this.data = emptyPixels(width, height).data;
+    this.drawn = emptyPixels(width, height);
   }
 
   /** Clears it for a piece from the row `top` of the map on, in which every pixel that one of `holes` covers stays empty. */
   start(top: number, holes: readonly ((x: number, y: number) => boolean)[] = []): void {
-    this.data.fill(0);
+    this.drawn.data.fill(0);
+    if (this.isLit) this.lit?.data.fill(0);
+    this.isLit = false;
     this.top = top;
     this.holes = holes;
     [this.west, this.east, this.north, this.south] = [Infinity, -Infinity, Infinity, -Infinity];
   }
 
   /** Paints a pixel, which hides `share` of what was put there before. */
-  put(x: number, y: number, color: Rgb, share = 1): void {
+  put(x: number, y: number, color: Rgb, share = 1, light: Light | null = null): void {
     for (const covers of this.holes) {
       if (covers(x, y)) return;
     }
-    const at = ((y - this.top) * this.width + x - this.left) * 4;
-    const behind = this.data[at + 3] / 255 * (1 - share);
-    const alpha = share + behind;
-    for (let k = 0; k < 3; k++) this.data[at + k] = (color[k] * share + this.data[at + k] * behind) / alpha;
-    this.data[at + 3] = alpha * 255;
+    const at = (y - this.top) * this.width + x - this.left;
+    layOver(this.drawn, at, color, share);
+    if (this.lit && this.isLit) hideLight(this.lit, at, share);
+    if (light) {
+      layOver(this.lit ??= emptyPixels(this.drawn.width, this.drawn.height), at, light.color, light.strength * share);
+      this.isLit = true;
+    }
     if (x < this.west) this.west = x;
     if (x > this.east) this.east = x;
     if (y < this.north) this.north = y;
     if (y > this.south) this.south = y;
   }
 
-  /** The smallest picture with all that was put; null for nothing. */
-  cut(): Omit<WallPiece, 'foot'> | null {
+  /** The smallest picture with all that was put, and what of it shines; null for nothing. */
+  cut(): { readonly pixels: Pixels; readonly lit: Pixels | null; readonly left: number; readonly top: number } | null {
     const { west, east, north, south } = this;
     if (west > east) return null;
-    const pixels = emptyPixels(east - west + 1, south - north + 1);
-    for (let y = north; y <= south; y++) {
-      const from = ((y - this.top) * this.width + west - this.left) * 4;
-      pixels.data.set(this.data.subarray(from, from + pixels.width * 4), (y - north) * pixels.width * 4);
-    }
-    return { pixels, left: west, top: north };
+    const cut = ({ data }: Pixels) => {
+      const pixels = emptyPixels(east - west + 1, south - north + 1);
+      for (let y = north; y <= south; y++) {
+        const from = ((y - this.top) * this.width + west - this.left) * 4;
+        pixels.data.set(data.subarray(from, from + pixels.width * 4), (y - north) * pixels.width * 4);
+      }
+      return pixels;
+    };
+    return { pixels: cut(this.drawn), lit: this.isLit && this.lit ? cut(this.lit) : null, left: west, top: north };
   }
 }

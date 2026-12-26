@@ -3,6 +3,7 @@ import { drawn, mottled } from './tile-parts.js';
 import { eachApart, roundTree, type Village } from './village-parts.js';
 
 const CONCRETE = { o: '#0c0a1c', h: '#a8a0dc', w: '#7674b4', v: '#4c4a88', u: '#322f60', k: '#181430' };
+/** What shines at night as it looks by day: lamps with neon, and pictures in the air. */
 const LIGHTS = { c: '#5af0f0', p: '#ff5ac0', y: '#ffe07a' };
 const HOLOGRAM = { a: '#d8ffff', C: '#2a9ab4' };
 const NIGHT_LEAVES = { o: '#081218', h: '#7ed0c4', l: '#4aa09c', m: '#2f7674', d: '#1d4d52', t: '#7a6a94', u: '#4a3e60' };
@@ -29,8 +30,8 @@ export const CYBERPUNK_VILLAGE = {
         'orqrokkorqroooorqo.vo',
         'orqrokkorqrqrqrqqo.vo',
         'oooooooooooooooooo.oo',
-      ]),
-      drawn('noodle bar', 3, { ...CONCRETE, ...LIGHTS, P: '#b0308a', n: '#d8a040' }, [
+      ], { c: LIGHTS.c, y: LIGHTS.y }),
+      drawn('noodle bar', 3, { ...CONCRETE, ...LIGHTS, P: '#b0308a', n: '#d8a040', q: LIGHTS.p }, [
         '....pppppppppppppp....',
         '....pkkkhkkhkkhkkp....',
         '....pkkkkhkkhkkkkp....',
@@ -41,15 +42,15 @@ export const CYBERPUNK_VILLAGE = {
         '.oooowwoooooooowwoooo.',
         '.ohhhhhwwwwwvvvvvuuuo.',
         'oooooooooooooooooooooo',
-        'oPPPpppPPPpppPPPpppPPo',
-        'oPPPpppPPPpppPPPpppPPo',
+        'oPPPqqqPPPqqqPPPqqqPPo',
+        'oPPPqqqPPPqqqPPPqqqPPo',
         'oooooooooooooooooooooo',
         '.owyyyyyyyyyyyvokkouo.',
         '.owyykyyykyykyvokcouo.',
         '.onnnnnnnnnnnnvokkouo.',
         '.owwowwwowwwowvokkouo.',
         '.oooooooooooooooooooo.',
-      ]),
+      ], LIGHTS),
       drawn('low block with a sign', 3, { ...CONCRETE, ...LIGHTS }, [
         '..oooo.............',
         '..ohwo......c......',
@@ -72,7 +73,7 @@ export const CYBERPUNK_VILLAGE = {
         'owokkovoyyyyouo....',
         'owokkovoooooouo....',
         'ooooooooooooooo....',
-      ]),
+      ], LIGHTS),
     ],
     structure: [
       drawn('hall under a hologram', 1, { ...CONCRETE, ...LIGHTS, ...HOLOGRAM }, [
@@ -99,7 +100,7 @@ export const CYBERPUNK_VILLAGE = {
         '.oooooooooooooooooooooo.',
         '.occcccccccccccccccccco.',
         '.oooooooooooooooooooooo.',
-      ]),
+      ], { ...LIGHTS, ...HOLOGRAM }),
     ],
     manor: [CYBERPUNK_TILES.manor.props[0], CYBERPUNK_TILES.manor.props[2]],
   }),
@@ -142,7 +143,7 @@ export const CYBERPUNK_VILLAGE = {
         'occcccccccccco',
         'oooooooooooooo',
         'oo..........oo',
-      ]),
+      ], { p: LIGHTS.p, c: LIGHTS.c }),
       drawn('glowing mushrooms', 4, { o: '#1a1030', a: '#e8ffff', c: '#5af0f0', C: '#2a9ab4', s: '#b0a8d8' }, [
         '..ooo........',
         '.oaacoo.ooo..',
@@ -151,7 +152,7 @@ export const CYBERPUNK_VILLAGE = {
         '..oso..oooooo',
         '..oso...oso..',
         '..ooo...ooo..',
-      ]),
+      ], { a: '#e8ffff', c: LIGHTS.c, C: HOLOGRAM.C }),
     ],
   },
   square: {
@@ -173,7 +174,7 @@ export const CYBERPUNK_VILLAGE = {
         '.owwwwwwvvvvvo.',
         '.occccccccccco.',
         '.ooooooooooooo.',
-      ]),
+      ], { y: LIGHTS.y, c: LIGHTS.c }),
       drawn('hologram terminal', 2, { o: CONCRETE.o, w: CONCRETE.w, v: CONCRETE.v, ...HOLOGRAM, c: LIGHTS.c, p: LIGHTS.p }, [
         'aaaaaaaaa',
         'aCCCCCCCa',
@@ -189,7 +190,7 @@ export const CYBERPUNK_VILLAGE = {
         '..owpvo..',
         '..owwvo..',
         '.ooooooo.',
-      ]),
+      ], { ...HOLOGRAM, c: LIGHTS.c, p: LIGHTS.p }),
       drawn('vending machines', 2, { ...LIGHTS, o: CONCRETE.o, k: CONCRETE.k, h: '#f49ac8', q: '#a83c7c', w: '#8ce4e0', v: '#2a7480', r: '#ff6a5a' }, [
         'ooooooooooooo',
         'ohhhhqowwwwvo',
@@ -202,7 +203,7 @@ export const CYBERPUNK_VILLAGE = {
         'ohkkhqowkkwvo',
         'ohhhhqowwwwvo',
         'ooooooooooooo',
-      ]),
+      ], { ...LIGHTS, r: '#ff6a5a' }),
     ],
   },
   fence: {
@@ -231,7 +232,7 @@ export const CYBERPUNK_VILLAGE = {
         'oooooooo',
         'okpkkyko',
         'oooooooo',
-      ]),
+      ], { p: LIGHTS.p, y: LIGHTS.y }),
       drawn('projected face', 4, { o: CONCRETE.o, ...HOLOGRAM, c: LIGHTS.c, v: CONCRETE.v, h: CONCRETE.h }, [
         '..aaaa..',
         '.acccca.',
@@ -244,7 +245,7 @@ export const CYBERPUNK_VILLAGE = {
         '.oooooo.',
         'ohhvvvvo',
         'oooooooo',
-      ]),
+      ], { ...HOLOGRAM, c: LIGHTS.c }),
     ],
   },
 } satisfies Village;

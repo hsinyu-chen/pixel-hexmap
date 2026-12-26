@@ -1,7 +1,7 @@
 import { pieceProp } from './piece-pictures.js';
 import { BARE_TREE_ROWS, drawn, mottled } from './tile-parts.js';
 import { eachApart, roundTree, type Village } from './village-parts.js';
-import { WASTELAND_TILES } from './wasteland-tiles.js';
+import { LAMPLIGHT, WASTELAND_TILES } from './wasteland-tiles.js';
 
 const OUTLINE = { o: '#2b1a14' };
 const TIN = { w: '#b8c0bc', v: '#8a9696' };
@@ -33,7 +33,7 @@ export const WASTELAND_VILLAGE = {
         '.omlmvokkocboooolmvo.',
         '.olmlvokkobclmlmlmwo.',
         '.ooooooooooooooooooo.',
-      ]),
+      ], { y: LAMPLIGHT }),
       drawn('home in a bus', 2, { ...OUTLINE, ...RUBBER, w: TIN.w, l: RUSTED.l, Y: '#ecc870', y: '#d3a552', z: '#a87a38', c: '#c8503c', f: '#ffe9a0', b: PLANKS.b }, [
         '....oo................',
         '....wo.....oooooo.....',
@@ -50,7 +50,7 @@ export const WASTELAND_VILLAGE = {
         'oookgkoooookgkoooooooo',
         '..okkko...okkko.obbbo.',
         '...ooo.....ooo..ooooo.',
-      ]),
+      ], { f: LAMPLIGHT }),
       drawn('hut of corrugated iron', 3, { ...OUTLINE, ...TIN, ...PLANKS, ...RUBBER, l: RUSTED.l, m: RUSTED.m, y: '#ffcb6a' }, [
         '......oooooo..........',
         '....oowwwwvvoo........',
@@ -66,7 +66,7 @@ export const WASTELAND_VILLAGE = {
         'owobcbcbokkommcovooooo',
         'owobcbcbokkocbcovokgko',
         'oooooooooooooooooooooo',
-      ]),
+      ], { y: LAMPLIGHT }),
     ],
     manor: [WASTELAND_TILES.manor.props[0], WASTELAND_TILES.manor.props[2]],
   }),
@@ -145,7 +145,7 @@ export const WASTELAND_VILLAGE = {
         'olmlmwvwvwvlmlmmo',
         'ooooooooooooooooo',
         '.obo.........obo.',
-      ]),
+      ], { y: LAMPLIGHT }),
       drawn('hand pump and a drum', 2, { ...OUTLINE, ...TIN, ...RUSTED, k: '#4b2a1c', c: '#8fd0d8' }, [
         '..ooo..........',
         '.owvoooo.......',

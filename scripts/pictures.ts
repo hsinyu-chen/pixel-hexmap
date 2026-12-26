@@ -1,6 +1,6 @@
 // Draws the pictures of the READMEs and the logo and icon of the demo page, with the built package: `npm run pictures`.
 import { writeFileSync } from 'node:fs';
-import { BUILTIN_TILE_IDS, DEFAULT_TILE_SET, PLACE_KINDS, SHADES, TILE_PARAMS, TILE_PIECES, TILE_SET_IDS, UNSEEN, drawnCentre, halfHeightAt, type BuiltinTileId, type HexMap, type KindTile, type PlaceKind, type TileKind, type TileSetId } from 'pixel-hexmap';
+import { BUILTIN_TILE_IDS, DEFAULT_TILE_SET, FILTERS, PLACE_KINDS, TILE_PARAMS, TILE_PIECES, TILE_SET_IDS, UNSEEN, daylight, drawnCentre, halfHeightAt, type BuiltinTileId, type HexMap, type KindTile, type MapFilter, type PlaceKind, type TileKind, type TileSetId } from 'pixel-hexmap';
 import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
 import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
@@ -8,7 +8,7 @@ import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
 import { scene as paperScene } from '../examples/style.ts';
 import { LETTER_HEIGHT, Sheet, labelDots, labelWidth } from './sheet.ts';
 
-const picture = (map: HexMap) => paintMap(hexScene(map));
+const picture = (map: HexMap, ...filters: readonly (MapFilter | null)[]) => paintMap(hexScene(map), filters);
 
 /** The island in slanted slices, each in another style. */
 function hero(): void {
@@ -199,12 +199,40 @@ function fog(): void {
     const { x, y } = drawnCentre(cell % ISLAND.cols, Math.floor(cell / ISLAND.cols));
     const far = (at: { readonly x: number; readonly y: number }) => Math.hypot(at.x - x, at.y - y);
     const near = Math.min(...way.map(far));
-    return { look: near < 5 ? look : UNSEEN, shade: far(here) < 4 ? SHADES.now : near < 3.4 ? SHADES.faded : SHADES.old };
+    return { look: near < 5 ? look : UNSEEN, ago: far(here) < 4 ? 0 : near < 3.4 ? 1 : 2 };
   });
-  const seen = picture({ ...ISLAND, cells: cells.map(({ look }) => look), shades: cells.map(({ shade }) => shade) });
+  const seen = picture({ ...ISLAND, cells: cells.map(({ look }) => look) }, ...[1, 2].map(least => ({ ...FILTERS.remembered, cells: numbersOf(cells, ({ ago }) => ago >= least) })));
   const sheet = new Sheet(seen.width, seen.height);
   sheet.lay(seen, 0, 0);
   sheet.save('docs/fog.png');
+}
+
+/** The numbers of the entries of `list` that `isOne` holds for. */
+function numbersOf<T>(list: readonly T[], isOne: (entry: T, at: number) => boolean): number[] {
+  return list.flatMap((entry, at) => (isOne(entry, at) ? [at] : []));
+}
+
+/** A part of the island at four times of day, in fog by day and by night, with one region marked, and at night in another style. */
+function filters(): void {
+  const size = { cols: 15, rows: 9 };
+  // An odd row here would be an even one in the part, where the cells do not lie half a cell further right.
+  const [left, top] = [14, 6];
+  const cells = numbersOf(ISLAND.cells, (_look, cell) => {
+    const [col, row] = [cell % ISLAND.cols - left, Math.floor(cell / ISLAND.cols) - top];
+    return col >= 0 && col < size.cols && row >= 0 && row < size.rows;
+  }).map(cell => ISLAND.cells[cell]);
+  const map: HexMap = { ...ISLAND, ...size, cells };
+  const isBeside = (cell: number, col: number, row: number, reach: number) => Math.hypot(cell % size.cols - col, Math.floor(cell / size.cols) - row) <= reach;
+  const foggy: HexMap = { ...map, cells: cells.map((look, cell) => (isBeside(cell, 7, 4, 6.4) ? look : UNSEEN)) };
+  const outOfSight: MapFilter = { ...FILTERS.remembered, cells: numbersOf(cells, (_look, cell) => !isBeside(cell, 8, 5, 3.2)) };
+  const drawn: readonly (readonly [name: string, map: HexMap, ...filters: (MapFilter | null)[]])[] = [
+    ['dawn', map, daylight(6.5)], ['noon', map, daylight(12)], ['dusk', map, daylight(18.5)], ['night', map, daylight(0)],
+    ['fog of war', foggy, outOfSight],
+    ['night with fog', foggy, daylight(0), outOfSight],
+    ['a region', map, { color: '#c02030', share: 0.4, cells: numbersOf(cells, (_look, cell) => isBeside(cell, 8, 5, 2.4)) }],
+    ['a night of lava', { ...map, set: 'infernal' }, daylight(0)],
+  ];
+  gallery('docs/filters.png', drawn, 4, picture(map), ([name]) => [name], (sheet, [, of, ...over], x, y) => sheet.lay(picture(of, ...over), x, y));
 }
 
 /** The name of the package in pixels, and a hexagon of it. */
@@ -229,4 +257,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, settings, pieces, places, villages, hamlets, own, climates, fog]) draw();
+for (const draw of [logo, hero, looks, styles, cities, settings, pieces, places, villages, hamlets, own, climates, fog, filters]) draw();

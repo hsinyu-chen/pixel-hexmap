@@ -1,7 +1,7 @@
 import type { Style } from '../tile-sets.js';
 import { FURNACE_SMOKE, GREY_MIST } from './above-looks.js';
 import { builtOver, crackedEarth, dirtRoad, driftedSnow, dunes, fineSand, flaggedCourt, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, strewnRubble, tendedGrounds, tilledSoil, troddenEarth } from './grounds.js';
-import { BONE, BRASS, CLOTH, DARK, FIRE, IRON, LAMP, SHADE, SMOKE } from './ironfaith-paint.js';
+import { BONE, BRASS, CLOTH, DARK, FIRE, FIRELIGHT, IRON, LAMP, LAMPLIGHT, ROSELIGHT, SHADE, SMOKE } from './ironfaith-paint.js';
 import { estate, fountain } from './manor-parts.js';
 import { drawn, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, rollingHill, standingWall, TUFT_ROWS } from './tile-parts.js';
 
@@ -88,7 +88,7 @@ const NOBLE_HOUSE = pixelPicture({ ...IRON, ...CLOTH, ...LAMP, b: BONE.b, k: DAR
   'ohlyldohnlkyykmndohlyldo',
   'ohlnldohllkyykmmdohlnldo',
   'ooooooooooonnooooooooooo',
-]);
+], LAMPLIGHT);
 const ASHEN_GARDEN = fountain({ o: IRON.o, l: '#5f6656', m: '#434a40', s: BONE.b, w: '#c3d2cb', d: '#7fa09e' });
 
 /** A far future of faith and war: soot and bone, cathedrals of iron, fires under the chimneys, ash over all that is left. */
@@ -103,7 +103,7 @@ export const IRONFAITH_TILES = {
       '.o.',
       '.o.',
       'ooo',
-    ]),
+    ], { y: LAMPLIGHT.y, F: FIRELIGHT.F }),
   ]),
   farmland: tilledSoil(['#716a60', '#665f56', '#7e776c', '#544e47'], [
     drawn('pale crops', 6, { g: '#c9c09a', h: '#8f8663', d: '#544e47' }, [
@@ -173,7 +173,7 @@ export const IRONFAITH_TILES = {
       'ohloyoloyokkdo',
       'ohlonolonokkdo',
       'oooooooooooooo',
-    ]),
+    ], LAMPLIGHT),
     drawn('chapel', 3, { ...IRON, ...LAMP, k: DARK, b: BONE.b, G: BRASS.G }, [
       '..y............',
       '..o............',
@@ -192,7 +192,7 @@ export const IRONFAITH_TILES = {
       'oooollokkommooo',
       'ohlollokkommo..',
       'oooooookkoooo..',
-    ]),
+    ], LAMPLIGHT),
     drawn('tent', 3, { ...BONE, ...LAMP, o: IRON.o, k: DARK }, [
       '.....o.......',
       '.....o.......',
@@ -205,7 +205,7 @@ export const IRONFAITH_TILES = {
       '.obbknkBBo.o.',
       '.obknnnkBo.o.',
       'oookkkkkooooo',
-    ]),
+    ], LAMPLIGHT),
   ]),
   city: builtOver(['#3d3e44', '#34353b', '#4b4b50'], {
     form: 'spire',
@@ -240,7 +240,7 @@ export const IRONFAITH_TILES = {
       'olllmmo',
       'olllmmo',
       'ooooooo',
-    ]),
+    ], LAMPLIGHT),
     drawn('church', 6, { ...IRON, ...CLOTH, ...LAMP, b: BONE.b, k: DARK, g: BRASS.g }, [
       '.y...g...y.',
       '.o...o...o.',
@@ -264,7 +264,7 @@ export const IRONFAITH_TILES = {
       'ohllonomddo',
       'ohllonomddo',
       'ooooooooooo',
-    ]),
+    ], { ...LAMPLIGHT, ...ROSELIGHT }),
     drawn('chimneys', 5, { ...IRON, ...SMOKE, b: BONE.b, G: BRASS.G, y: LAMP.y }, [
       '......ss....',
       '.....sst....',
@@ -288,7 +288,7 @@ export const IRONFAITH_TILES = {
       'ohyllymmymdo',
       'ohyllymmymdo',
       'oooooooooooo',
-    ]),
+    ], { y: LAMPLIGHT.y }),
   ]),
   structure: flaggedCourt(['#7f7f80', '#737375', '#8c8c8d', '#5a5c62'], [
     drawn('cathedral', 3, { ...IRON, ...CLOTH, ...LAMP, b: BONE.b, k: DARK, G: BRASS.G }, [
@@ -315,7 +315,7 @@ export const IRONFAITH_TILES = {
       'ohohlohhlokyykommmoddodo',
       'ohohlohhlokyykommmoddodo',
       'ooooooooookyykoooooooooo',
-    ]),
+    ], { ...LAMPLIGHT, ...ROSELIGHT }),
   ]),
   manor: tendedGrounds({ base: '#7f7e66', layers: [...mottled('#74735c', '#8b8a71'), { pattern: 'dots', color: '#b0323a', size: 5, amount: 1 }, { pattern: 'plates', color: '#bdb296', size: 16, amount: 5 }] }, [
     estate('seat of a noble house', [NOBLE_HOUSE, 0, 0]),
@@ -334,7 +334,7 @@ export const IRONFAITH_TILES = {
       'ohrlrdohlllkkmdo',
       'ohrlrdohlrlkymdo',
       'oooooooooookkooo',
-    ]),
+    ], LAMPLIGHT),
     estate('seat of a noble house with a fountain', [NOBLE_HOUSE, 0, 0], [ASHEN_GARDEN, 1, 14]),
   ]),
   wall: standingWall({ top: IRON.m, grain: IRON.l, width: 3, line: BRASS.g }, { rises: 12, face: IRON.d, edge: IRON.l, teeth: 4 }, { ...IRON, ...LAMP, g: BRASS.g }, [
@@ -362,7 +362,7 @@ export const IRONFAITH_TILES = {
     'oholllmmddodo',
     'oholllmmddodo',
     'ooooooooooooo',
-  ]),
+  ], LAMPLIGHT),
   gate: gatehouse(IRON.m, { o: IRON.o, h: IRON.h, l: IRON.l, m: IRON.m, f: IRON.d, s: SHADE, x: DARK, ...BONE, g: BRASS.g, ...LAMP }, ['l', 'm'], [
     '....y...',
     '....o...',
@@ -411,7 +411,7 @@ export const IRONFAITH_TILES = {
     '.olllmmmfooxxxnnnnxxxoommmffffo.',
     '.olllmmmfooxxxnyynxxxoommmffffo.',
     '.ooooooooooooonyynooooooooooooo.',
-  ]),
+  ], LAMPLIGHT),
   industry: {
     ...stainedYard(['#6f6a65', '#645f5b', '#7b7671', '#4e4a49', '#8b8379'], [
       drawn('smelter', 5, { ...BRASS, ...FIRE, ...SMOKE, o: IRON.o, l: IRON.l, d: IRON.d, m: IRON.m, b: BONE.b, y: LAMP.y }, [
@@ -437,7 +437,7 @@ export const IRONFAITH_TILES = {
         'olyllymmydooFFoFFoFFodo',
         'ollllmmmmdooFFFFFFFFodo',
         'ooooooooooooooooooooooo',
-      ]),
+      ], { y: LAMPLIGHT.y, ...FIRELIGHT }),
       drawn('tanks', 3, { ...IRON, G: BRASS.G }, [
         '..........oooooo.....',
         '.........ohllmmdo....',

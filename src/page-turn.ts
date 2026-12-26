@@ -7,6 +7,12 @@ export const FIRST_PIECE_PIXELS = 1_500;
 /** The most pixels painted at once, for a browser whose clock is too coarse to time a piece. */
 const MOST_PIECE_PIXELS = 48_000;
 
+/** How many pixels the next piece of a picture has, and after how many milliseconds those painted show. */
+export interface Pace {
+  pixels: number;
+  readonly showEvery: number;
+}
+
 /** The size of the next piece after one of `pixels` took `ms`: at most twice that, since a single time says little. */
 export function pacedPixels(pixels: number, ms: number): number {
   return clamp(pixels * PIECE_MS / Math.max(ms, PIECE_MS / 2), FIRST_PIECE_PIXELS / 4, MOST_PIECE_PIXELS);

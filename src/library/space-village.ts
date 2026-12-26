@@ -1,10 +1,11 @@
 import { pieceProp } from './piece-pictures.js';
-import { SPACE_TILES } from './space-tiles.js';
+import { LIGHT, SPACE_TILES } from './space-tiles.js';
 import { drawn, HULL, mottled } from './tile-parts.js';
 import { eachApart, roundTree, type Village } from './village-parts.js';
 
 const WHITE = { ...HULL, q: '#ffffff' };
 const LIT = { c: '#6ff2ff', t: '#3fc6d6' };
+const NIGHT = { c: LIGHT.strip, t: LIGHT.band, y: LIGHT.window };
 const DARK = '#27324a';
 const DWELLING = { ...WHITE, ...LIT, k: DARK, y: '#ffd76a' };
 const EVENING = { n: '#f0a83c' };
@@ -30,7 +31,7 @@ export const SPACE_VILLAGE = {
         'ollloollokkkommoommdo',
         'odddddddokkkodddddddo',
         'ooooooooooooooooooooo',
-      ]),
+      ], { ...NIGHT, n: LIGHT.window, r: LIGHT.beacon }),
       drawn('landed pod', 3, { ...DWELLING, r: '#e8743c', R: '#b04a2c' }, [
         '......ooooo......',
         '.....oqlllmo.....',
@@ -51,7 +52,7 @@ export const SPACE_VILLAGE = {
         '.od...olllo...do.',
         'ooo..olllllo..ooo',
         '.....ooooooo.....',
-      ]),
+      ], NIGHT),
       drawn('glass house', 3, { ...WHITE, ...GLASS, t: LIT.t, k: DARK, y: '#ffd76a', g: '#8df5ae', h: '#2f9f7a' }, [
         '......oooooooo......',
         '....ooqqaaaeeeoo....',
@@ -68,7 +69,7 @@ export const SPACE_VILLAGE = {
         'oloooollokkommoooodo',
         'otttttttokkottttttto',
         'oooooooooooooooooooo',
-      ]),
+      ], { t: LIGHT.band, y: LIGHT.window, g: LIGHT.leaf }),
     ],
     manor: [
       SPACE_TILES.manor.props[0],
@@ -89,7 +90,7 @@ export const SPACE_VILLAGE = {
         '.....oqllokommdo.....',
         '....oqlllokommmdo....',
         '....ooooooooooooo....',
-      ]),
+      ], NIGHT),
       SPACE_TILES.manor.props[2],
     ],
     industry: [
@@ -106,7 +107,7 @@ export const SPACE_VILLAGE = {
         'oqlokkoqlmokkorrokomdo',
         'oqlokkotttokkorrokomdo',
         'oooooooooooooooooooooo',
-      ]),
+      ], { c: LIGHT.strip }),
       ...SPACE_TILES.industry.props.slice(0, 2),
     ],
   }),
@@ -132,8 +133,8 @@ export const SPACE_VILLAGE = {
         '......ottuuuo......',
         '.....otttouuuo.....',
         '.....oooo.oooo.....',
-      ]),
-      drawn('bulb tree', 4, { o: '#0f2a33', h: '#c8fbe4', l: '#7fe0c8', m: '#3fa79a', d: '#256f74', t: '#9a88bc', u: '#6b5a8c' }, roundTree(14, 15, 4)),
+      ], { c: '#9ffaf0' }),
+      drawn('bulb tree', 4, { o: '#0f2a33', h: '#c8fbe4', l: '#7fe0c8', m: '#3fa79a', d: '#256f74', t: '#9a88bc', u: '#6b5a8c' }, roundTree(14, 15, 4), { h: '#7fe0c0' }),
       pieceProp({ name: 'glowing mushrooms', amount: 2, part: 'mushrooms' }),
     ],
   },
@@ -151,7 +152,7 @@ export const SPACE_VILLAGE = {
         'ottttttttttttto',
         'olllllmmmmddddo',
         '.ooooooooooooo.',
-      ]),
+      ], { t: LIGHT.band }),
       drawn('glowing buds', 3, { o: '#5a2a4c', l: '#ffd9ee', m: '#ec8fc0', s: '#7fe0c8' }, [
         '.oo...oo.',
         'olmo.olmo',
@@ -159,7 +160,7 @@ export const SPACE_VILLAGE = {
         '.oo...oo.',
         '.s....s..',
         'sss..sss.',
-      ]),
+      ], { l: LIGHT.petal, m: '#d878b0' }),
     ],
   },
   square: {
@@ -178,11 +179,11 @@ export const SPACE_VILLAGE = {
         'ollccccccccmdo',
         'ollllllmmmmddo',
         'oooooooooooooo',
-      ]),
-      drawn('globe of light', 2, { ...WHITE, c: LIT.c, C: '#2f9fc4' }, [
+      ], { c: LIGHT.strip, y: LIGHT.window }),
+      drawn('globe of light', 2, { ...WHITE, c: LIT.c, C: '#2f9fc4', w: WHITE.q }, [
         '..cccc..',
-        '.cqccCc.',
-        'cqccCCcC',
+        '.cwccCc.',
+        'cwccCCcC',
         'cccCCccC',
         '.cCcccC.',
         '..CCCC..',
@@ -192,7 +193,7 @@ export const SPACE_VILLAGE = {
         '.ollmdo.',
         'oqlllmdo',
         'oooooooo',
-      ]),
+      ], { c: LIGHT.strip, C: LIGHT.band, w: '#d8ffff' }),
       drawn('crates', 2, { ...WHITE, t: LIT.t }, [
         '...oooooo..',
         '...oqllmo..',
@@ -220,8 +221,8 @@ export const SPACE_VILLAGE = {
     layout: 'rows',
     ground: { base: '#656c8e', layers: mottled('#5c6384', '#717a9b') },
     props: [
-      drawn('memorial light', 7, { ...WHITE, ...LIT }, ['..oooo..', '.oqllmo.', 'oqllllmo', 'oqlcclmo', 'olccccdo', 'oqlcclmo', 'ollllmdo', 'olttttdo', 'ollllmdo', 'oooooooo']),
-      drawn('crystal on a plinth', 4, { ...WHITE, a: '#ffd9ee', b: '#ec8fc0', e: '#b0588f' }, ['...oo...', '..oabo..', '.oaabeo.', '.oabbeo.', '..obeo..', '.oooooo.', 'oqllmmdo', 'oooooooo']),
+      drawn('memorial light', 7, { ...WHITE, ...LIT }, ['..oooo..', '.oqllmo.', 'oqllllmo', 'oqlcclmo', 'olccccdo', 'oqlcclmo', 'ollllmdo', 'olttttdo', 'ollllmdo', 'oooooooo'], { c: LIGHT.band }),
+      drawn('crystal on a plinth', 4, { ...WHITE, a: '#ffd9ee', b: '#ec8fc0', e: '#b0588f' }, ['...oo...', '..oabo..', '.oaabeo.', '.oabbeo.', '..obeo..', '.oooooo.', 'oqllmmdo', 'oooooooo'], { a: LIGHT.petal }),
     ],
   },
 } satisfies Village;

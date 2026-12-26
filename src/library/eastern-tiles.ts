@@ -2,7 +2,12 @@ import type { Style } from '../tile-sets.js';
 import { builtOver, dunes, meadow, mountainside, pavedRoad, stainedYard, tendedGrounds, troddenEarth } from './grounds.js';
 import { estate, pond } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
-import { drawn, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, ROCK_ROWS, standingWall, TUFT } from './tile-parts.js';
+import { PIECE_PICTURES } from './pieces.js';
+import { drawn, FIRELIGHT, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, ROCK_ROWS, standingWall, TUFT } from './tile-parts.js';
+
+/** What shines at night: a lamp behind paper, and a lantern of red paper. */
+export const LAMPLIGHT = '#ffd68a';
+export const RED_LANTERN = '#ff6a48';
 
 const BAMBOO = { o: '#17331a', l: '#8dbd52', m: '#5b943d', d: '#3b7034', s: '#25502a', c: '#b7c96e', n: '#64823a' };
 
@@ -18,26 +23,26 @@ const HOUSE = drawn('house', 6, { ...ROOF, ...WALL }, [
   '..opwwpvvpo..',
   '..opwbpbvpo..',
   '..ooooooooo..',
-]);
-const PAGODA = drawn('pagoda', 2, { ...ROOF, ...WALL, g: '#e2b64c' }, [
+], { b: LAMPLIGHT });
+const PAGODA = drawn('pagoda', 2, { ...ROOF, ...WALL, g: '#e2b64c', y: WALL.w }, [
   '......g......',
   '......g......',
   '.....ooo.....',
   '..o.orldo.o..',
   '..oorltddoo..',
   '...ooooooo...',
-  '....opwpo....',
+  '....opypo....',
   '.o.orlltdo.o.',
   '.oorlltdddoo.',
   '..ooooooooo..',
-  '...opwpvpo...',
+  '...opypvpo...',
   'o.orllltddo.o',
   'oorrllltdddoo',
   '.ooooooooooo.',
   '..opwwpvvpo..',
   '..opwbbbvpo..',
   '..ooooooooo..',
-]);
+], { y: LAMPLIGHT, b: LAMPLIGHT });
 const COURTYARD = { ...ROOF, w: WALL.w, v: WALL.v, p: WALL.p, k: '#3a211c', s: '#a9a08a' };
 const GARDEN_HALL = pixelPicture(COURTYARD, [
   '....oooooooo....',
@@ -53,7 +58,7 @@ const GARDEN_HALL = pixelPicture(COURTYARD, [
   '..opwwpkkpwvpo..',
   '.osssssssssssso.',
   '.oooooooooooooo.',
-]);
+], { w: LAMPLIGHT });
 const LOTUS_POND = pond({ s: '#a9a08a', o: '#33605f', l: '#9fd3c4', w: '#5a9fa0', d: '#427f86' });
 const RED_BRIDGE = pixelPicture({ r: '#b8402f', d: '#7a2a24' }, ['.rrrr.', 'rrddrr', 'r....d']);
 
@@ -137,6 +142,7 @@ export const EASTERN_TILES = {
     walls: ['#f1e8d6', '#e2d6be', '#cfc2a8'],
     roofs: ['#6f818f', '#7d8e9c', '#5c6d7b', '#8797a3', '#566673', '#4a5a67', '#64757f'],
     beams: '#8a3a2c',
+    shines: [LAMPLIGHT, '#ffc46a', RED_LANTERN],
     storeys: 1,
     width: 12,
   }, [{ ...HOUSE, amount: 5 }, { ...PAGODA, amount: 1 }, pieceProp({ name: 'tree', amount: 4, part: 'tree' })]),
@@ -176,7 +182,7 @@ export const EASTERN_TILES = {
         'owwwwwwwwwsssswwwwwwwwwo',
         'owwwwwwwwwsssswwwwwwwwwo',
         '.oooooooooooooooooooooo.',
-      ]),
+      ], { y: LAMPLIGHT }),
     ],
   },
   manor: tendedGrounds({
@@ -207,7 +213,7 @@ export const EASTERN_TILES = {
       'owwwwwwoowppkkppvoovvvvo',
       'owwwwwwoowppkkppvoovvvvo',
       'ooooooooooossooooooooooo',
-    ]),
+    ], { k: LAMPLIGHT }),
     estate('garden hall', [GARDEN_HALL, 0, 0]),
     estate('garden hall by a pond', [GARDEN_HALL, 0, 0], [LOTUS_POND, 2, 13], [RED_BRIDGE, 5, 13]),
   ]),
@@ -230,7 +236,7 @@ export const EASTERN_TILES = {
     '..offjfffsso..',
     '..offffffsso..',
     '..oooooooooo..',
-  ]),
+  ], { k: LAMPLIGHT }),
   gate: gatehouse('#b9ab8c', { o: '#2b2421', r: '#6b7f92', d: '#46566a', w: '#a84436', k: '#f0dca0', f: '#cbbd9d', j: '#b3a585', x: '#17110d', s: '#b3a585' }, ['r', 'd'], [
     '....oo....',
     'o..orro..o',
@@ -268,7 +274,7 @@ export const EASTERN_TILES = {
     '...offfofxxxxxxfofffo...',
     '...offfofxxxxxxfofffo...',
     '...oooooooooooooooooo...',
-  ]),
+  ], { k: LAMPLIGHT }),
   industry: stainedYard(['#a0755a', '#93694f', '#ad8267', '#7c6458', '#c59c80'], [
     drawn('kiln', 6, { o: '#33201a', l: '#d79b72', m: '#b87550', d: '#8d5238', k: '#1c100d', f: '#ffc04a', g: '#ff7d28', s: '#d8d2ca', t: '#b2aba4' }, [
       '..........ss...',
@@ -284,7 +290,7 @@ export const EASTERN_TILES = {
       'olmmokffkommddo',
       'olmmokggkomdddo',
       'ooooooooooooooo',
-    ]),
+    ], { f: FIRELIGHT.heart, g: FIRELIGHT.edge }),
     drawn('wood stack', 4, { o: '#2e1c12', e: '#e0b67e', d: '#a87443' }, [
       '....ooo.....',
       '...oeedo....',
@@ -315,7 +321,7 @@ export const EASTERN_TILES = {
         'osssssmmmmmmmmmmo',
         'ooooooooooooooooo',
       ]),
-      pieceProp({ name: 'stone lantern', amount: 3, part: 'lantern' }),
+      drawn('stone lantern', 3, PIECE_PICTURES.lantern.palette, PIECE_PICTURES.lantern.rows),
     ],
   },
   desert: dunes(['#d3a866', '#c99c5a', '#ddb575', '#b98c4d'], [

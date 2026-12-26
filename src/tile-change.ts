@@ -3,7 +3,7 @@ import { UNSEEN } from './hex-map.js';
 import { around, boxOfCells, cellsIn, widened, type Box, type CellRect } from './tile-box.js';
 import type { House } from './tile-city.js';
 import type { Land } from './tile-land.js';
-import { boxOf, type Grown, type Relief } from './tile-relief.js';
+import { drawnBoxOf, type Grown, type Relief } from './tile-relief.js';
 import { insideOf, wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
 import { boxOfFloating, type Floating } from './tile-sky.js';
 
@@ -22,14 +22,11 @@ export function* changedBox(before: Land, next: Land): Generator<void, PixelBox 
   /** Whether a cell is the land it was, which is what the props around it go by, and whether it shows as it did. */
   const isKept = (at: number) => was.terrain[at] === now.terrain[at] && was.ground[at] === now.ground[at] && was.under[at] === now.under[at]
     && (now.terrain[at] === UNSEEN || (same[now.terrain[at]] && sameGround[now.ground[at]] && sameGround[now.under[at]] && was.marked.has(at) === now.marked.has(at)));
-  const looksKept = (at: number) => isKept(at) && (now.terrain[at] === UNSEEN || was.shade[at] === now.shade[at]);
 
-  const changed = rectOf({ west: 0, north: 0, east: cols - 1, south: rows - 1 }, cols, at => !looksKept(at));
-  if (!changed) return null;
+  const moved = rectOf({ west: 0, north: 0, east: cols - 1, south: rows - 1 }, cols, at => !isKept(at));
+  if (!moved) return null;
   const withProps = (box: Box) => around([before, next].map(({ propReach }) => widened(box, propReach.changed)));
-  let ground: Box = { left: changed.west - GROUND_REACH.before, top: changed.north - GROUND_REACH.before, right: changed.east + GROUND_REACH.after, bottom: changed.south + GROUND_REACH.after };
-  const moved = rectOf(changed, cols, at => !isKept(at));
-  if (!moved) return pixelBoxOf(withProps(ground), now);
+  let ground: Box = { left: moved.west - GROUND_REACH.before, top: moved.north - GROUND_REACH.before, right: moved.east + GROUND_REACH.after, bottom: moved.south + GROUND_REACH.after };
   const banded = before.bands || next.bands ? changedBands(before, next, moved) : moved;
   if (banded !== moved) ground = around([ground, boxOfCells(banded)]);
   let box = withProps(ground);
@@ -152,7 +149,7 @@ function ringOf(rect: CellRect, ring: number, size: GridSize): number[] {
 function differencesIn(cell: number, before: Land, next: Land): Box[] {
   const { cols, side } = next.scene;
   const [col, row] = [cell % cols, Math.floor(cell / cols)];
-  const parts = unlike([before, next], ({ relief }) => relief?.standingOn(cell), keyOfGrown).map(grown => boxOf(grown, side));
+  const parts = unlike([before, next], ({ relief }) => relief?.standingOn(cell), keyOfGrown).map(grown => drawnBoxOf(grown, side));
   if ((before.relief?.depthOf(cell) ?? 0) !== (next.relief?.depthOf(cell) ?? 0)) parts.push({ left: col - 1, top: row - 1, right: col + 2.5, bottom: row + 2.5 });
   return parts;
 }

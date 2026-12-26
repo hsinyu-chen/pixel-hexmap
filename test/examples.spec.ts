@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
-import { SHADES, UNSEEN, drawnCentre } from 'pixel-hexmap';
+import { UNSEEN, daylight, drawnCentre } from 'pixel-hexmap';
 import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/draw';
 import { LOOK_PROMPTS, mapPrompt } from 'pixel-hexmap/prompt';
 import { fakeCanvas, firstDifference, joinedPicture, type CanvasPut } from 'pixel-hexmap/testing';
@@ -91,9 +91,20 @@ describe('the examples', () => {
   });
 
   it('fog: hides what was not seen', async () => {
-    const { scene } = await import('../examples/fog.ts');
+    const { lastSeen, picture, scene } = await import('../examples/fog.ts');
     expect(scene.terrain.filter(terrain => terrain === UNSEEN)).toHaveLength(13);
-    expect([scene.shade[0], scene.shade[1], scene.shade[7]]).toEqual([SHADES.old, SHADES.faded, SHADES.now]);
+    expect([lastSeen(1), lastSeen(14)]).toEqual([[0, 1, 11], [0]]);
+    const greenIn = (col: number) => picture.data[(Math.floor(0.6 * 24) * picture.width + Math.floor((col + 0.5) * 24)) * 4 + 1];
+    expect(greenIn(1)).toBeGreaterThan(greenIn(0));
+  });
+
+  it('filters: shows the map in the evening, and goes on into the night', async () => {
+    const { clock, land, over } = await import('../examples/filters.ts');
+    expect([over.width, over.height]).toEqual([land.width, land.height]);
+    const strengthOf = () => shownOn(over).data[3];
+    const evening = daylight(17.05)!.share * 255;
+    await vi.waitFor(() => expect(strengthOf()).toBeGreaterThan(evening), PATIENCE);
+    clearInterval(clock);
   });
 
   it('places: stands a picture on the cell of each place, inside the map', async () => {
@@ -112,28 +123,30 @@ describe('the examples', () => {
   });
 
   it('kept: shows a map from before in one go, and keeps none that a newer one ended', async () => {
-    const { canvas, pictures, show } = await import('../examples/kept.ts');
+    const { canvas, keptMaps, show } = await import('../examples/kept.ts');
     const ended = { ...ISLAND, gridLines: true };
     await Promise.all([show(ended), show(VILLAGE)]);
     await show(ISLAND);
-    expect([...pictures.values()].map(({ width }) => width)).toEqual([VILLAGE, ISLAND].map(({ cols }) => (cols + 0.5) * 24));
+    // The picture, and as much again for its lit windows.
+    expect([...keptMaps.values()].map(({ pixels }) => pixels)).toEqual([VILLAGE, ISLAND].map(({ cols, rows }) => (cols + 0.5) * (rows + 0.5) * 24 * 24));
     const before = puts.length;
     await show(VILLAGE);
-    expect(puts).toHaveLength(before + 1);
-    expect(firstDifference(joinedPicture(canvas, puts.slice(before)), paintMap(hexScene(VILLAGE)))).toBeNull();
+    const again = puts.slice(before).filter(put => put.canvas === canvas);
+    expect(again).toHaveLength(1);
+    expect(firstDifference(joinedPicture(canvas, again), paintMap(hexScene(VILLAGE)))).toBeNull();
   });
 
   it('kept: keeps the whole of a map that is shown again before it is painted', async () => {
-    const { pictures, show } = await import('../examples/kept.ts');
+    const { canvas, keptMaps, show } = await import('../examples/kept.ts');
     const twice = { ...ISLAND, set: 'xianxia' as const };
-    pictures.clear();
+    keptMaps.clear();
     const first = show(twice);
     const second = show(twice);
     await first;
-    expect(pictures.size).toBe(0);
+    expect(keptMaps.size).toBe(0);
     await second;
-    const [kept] = pictures.values();
-    expect(firstDifference(shownOn(kept), paintMap(hexScene(twice)))).toBeNull();
+    expect(keptMaps.size).toBe(1);
+    expect(firstDifference(shownOn(canvas), paintMap(hexScene(twice)))).toBeNull();
   });
 
   it('moving water: lays the frames over the map once they are painted, and paints anew what a click changes', async () => {

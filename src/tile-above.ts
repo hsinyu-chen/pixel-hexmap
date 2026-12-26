@@ -1,11 +1,12 @@
 import { hash, noise } from './tile-noise.js';
-import { emptyPixels, layOver, type Ink, type Rgb } from './tile-pixels.js';
+import { emptyPixels, layOver, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
 import { MAX_LEVEL, type AboveKind, type TileAbove } from './tile-recipe.js';
+import { hideLight } from './tile-lights.js';
 import { atSide, type PropSprite } from './tile-sprite.js';
 import { SHADOW } from './tile-summits.js';
 
-/** Lays `color` over the pixel `x`, `y` off the middle of a picture, hiding `share` of what is there. */
-type Put = (x: number, y: number, color: Rgb, share: number) => void;
+/** Lays `color` over the pixel `x`, `y` off the middle of a picture, hiding `share` of what is there; whether it shines under a filter with lights. */
+type Put = (x: number, y: number, color: Rgb, share: number, shines?: boolean) => void;
 
 /** How one kind of thing that floats over a terrain is strewn, and drawn; lengths in pixels at `TILE_SIDE` a cell. */
 interface AboveRule {
@@ -123,7 +124,7 @@ export const ABOVE: Readonly<Record<AboveKind, AboveRule>> = {
     behind: 0,
     draw: (put, chance, colors) => {
       const color = one(colors, chance(1));
-      dots(put, LIGHT, -2, -2, { l: [color, 1], a: [color, 0.2] });
+      dots(put, LIGHT, -2, -2, { l: [color, 1, true], a: [color, 0.2, true] });
     },
   },
 };
@@ -146,17 +147,17 @@ function strewn(count: number, chance: (k: number) => number, draw: (x: number, 
 }
 
 /** Puts `rows` of dots with their upper left one at `x`, `y`, each in the colour and as strong as `inks` has it by its letter. */
-function dots(put: Put, rows: string, x: number, y: number, inks: Readonly<Record<string, readonly [color: Rgb, share: number]>>): void {
+function dots(put: Put, rows: string, x: number, y: number, inks: Readonly<Record<string, readonly [color: Rgb, share: number, shines?: boolean]>>): void {
   rows.split('|').forEach((row, j) => [...row].forEach((dot, i) => {
     if (dot in inks) put(x + i, y + j, ...inks[dot]);
   }));
 }
 
-/** Something that flies: its `rows` with its shadow on the ground, and darker below. */
-function flying(put: Put, rows: string, [body, under = SHADOW, light = body]: readonly Rgb[]): void {
+/** Something that flies: its `rows` with its shadow on the ground, and darker below; its lamps shine where they have a colour of their own. */
+function flying(put: Put, rows: string, [body, under = SHADOW, light]: readonly Rgb[]): void {
   dots(put, rows, 1, 5, { b: [SHADOW, 0.28], l: [SHADOW, 0.28] });
   dots(put, rows, -3, -3, { b: [under, 0.65], l: [under, 0.65] });
-  dots(put, rows, -3, -4, { b: [body, 1], l: [light, 1] });
+  dots(put, rows, -3, -4, { b: [body, 1], l: [light ?? body, 1, light !== undefined] });
 }
 
 /** What floats over a terrain, made ready to draw. */
@@ -183,9 +184,9 @@ export function aboveLook({ kind, amount, colors }: TileAbove, ink: Ink, side: n
   let [across, down] = [0, 0];
   const drawn = Array.from({ length: PICTURES }, (_, n) => {
     const pixels: Parameters<Put>[] = [];
-    rule.draw((x, y, color, share) => {
+    rule.draw((x, y, color, share, shines) => {
       [across, down] = [Math.max(across, Math.abs(x)), Math.max(down, Math.abs(y))];
-      pixels.push([x, y, color, share]);
+      pixels.push([x, y, color, share, shines]);
     }, k => hash(n, k, 9), inked);
     return pixels;
   });
@@ -196,8 +197,14 @@ export function aboveLook({ kind, amount, colors }: TileAbove, ink: Ink, side: n
     share: amount / MAX_LEVEL,
     pictures: drawn.map(dots => {
       const pixels = emptyPixels(2 * across + 2, 2 * down + 2);
-      for (const [x, y, color, share] of dots) layOver(pixels, (y + down + 1) * pixels.width + x + across + 1, color, share);
-      return atSide({ pixels, rim: 0 }, side);
+      let lit: Pixels | null = null;
+      for (const [x, y, color, share, shines] of dots) {
+        const at = (y + down + 1) * pixels.width + x + across + 1;
+        layOver(pixels, at, color, share);
+        if (shines) layOver(lit ??= emptyPixels(pixels.width, pixels.height), at, color, share);
+        else if (lit) hideLight(lit, at, share);
+      }
+      return atSide({ pixels, rim: 0, lit }, side);
     }),
   };
 }

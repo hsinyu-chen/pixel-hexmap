@@ -3,23 +3,19 @@ document.body.append(canvas);
 
 // #region kept
 import type { HexMap } from 'pixel-hexmap';
-import { HexCanvas, hexScene, pictureKey } from 'pixel-hexmap/draw';
+import { HexCanvas, hexScene, pictureKey, type KeptMap } from 'pixel-hexmap/draw';
 
-const pictures = new Map<string, HTMLCanvasElement>();
+const keptMaps = new Map<string, KeptMap>();
 const painter = new HexCanvas(canvas);
 
-async function show(map: HexMap) {
+async function show(map: HexMap): Promise<void> {
   const scene = hexScene(map);
   const key = pictureKey(scene);
-  const kept = pictures.get(key);
-  if (kept) return painter.showKept(scene, kept);
+  const kept = keptMaps.get(key);
+  if (kept) await painter.showKept(scene, kept);
   // Only a part of it is painted when a newer map comes.
-  if (!await painter.show(scene)) return;
-  const picture = document.createElement('canvas');
-  [picture.width, picture.height] = [canvas.width, canvas.height];
-  picture.getContext('2d')?.drawImage(canvas, 0, 0);
-  pictures.set(key, picture);
+  else if (await painter.show(scene)) keptMaps.set(key, painter.copy());
 }
 // #endregion
 
-export { canvas, pictures, show };
+export { canvas, keptMaps, show };

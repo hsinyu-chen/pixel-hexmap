@@ -6,8 +6,10 @@ import { drawn, gatehouse, LEAF_TREE_ROWS, mottled, mountains, pixelPicture, rol
 import { WASTELAND_TILES } from './wasteland-tiles.js';
 
 const TOWER = { o: '#0b0d1c', l: '#6d76a8', m: '#3d4470', d: '#272c4e', k: '#121428' };
+/** Lit windows and neon, which shine at night as they look by day. */
 const LIT = { w: '#ffe08a', c: '#4ff0f0', p: '#ff4fa8' };
 const NEON = { ...TOWER, ...LIT, b: '#1f3d63', B: '#5aa6d0' };
+const DATA = { c: '#a8fbff', p: '#2f8fc8', b: '#b24fd8' };
 const GLASS_VILLA = pixelPicture(NEON, [
   '.....oooooooooooooo.....',
   '.....occcccccccccco.....',
@@ -21,13 +23,13 @@ const GLASS_VILLA = pixelPicture(NEON, [
   'oBwwboBwwwokkowwwbobwwdo',
   'oBbbboBbbbokkobbbbobbbdo',
   'oooooooooooccooooooooooo',
-]);
+], LIT);
 
 /** A megacity at night in the rain, and the land it has used up. */
 export const CYBERPUNK_TILES = {
   grass: meadow(['#35504f', '#2e4746', '#3d5a58'], [
     drawn('tuft', 5, { d: '#223a3a', l: '#5f8f84' }, TUFT_ROWS),
-    drawn('lit tree', 2, { o: '#0c1a24', l: '#8ff5d8', m: '#2fa394', d: '#1c6a6e', t: '#7a6a8c' }, LEAF_TREE_ROWS),
+    drawn('lit tree', 2, { o: '#0c1a24', l: '#8ff5d8', m: '#2fa394', d: '#1c6a6e', t: '#7a6a8c' }, LEAF_TREE_ROWS, { l: '#74dcc2', m: '#2a8f84', d: '#1c6a6e' }),
   ]),
   farmland: {
     height: 5,
@@ -46,7 +48,7 @@ export const CYBERPUNK_TILES = {
         'oLggfpggfpggfpggmo',
         'oggggggggggggggggo',
         '.oooooooooooooooo.',
-      ]),
+      ], { p: '#d66be0' }),
     ],
   },
   forest: forestFloor(['#223c40', '#1c3438', '#29474b'], [
@@ -125,7 +127,7 @@ export const CYBERPUNK_TILES = {
         '.olmmmmdo..',
         '.ollkkmdo..',
         '.oooooooo..',
-      ]),
+      ], LIT),
       drawn('stepped tower', 4, { ...TOWER, ...LIT }, [
         '.....ooo.....',
         '.....opo.....',
@@ -144,7 +146,7 @@ export const CYBERPUNK_TILES = {
         'omwwmmcmwwmdo',
         'olllmkkkmmmdo',
         'ooooooooooooo',
-      ]),
+      ], LIT),
       drawn('arcade', 2, { o: '#120f22', P: '#ff9fd2', p: '#ff4fa8', l: '#6b669a', w: '#45406e', d: '#2c2850', c: '#66e6f2', y: '#ffd98a', k: '#1b1838' }, [
         '..oooooooooooo...',
         '.oPPPPPPPPPPPPo..',
@@ -157,7 +159,7 @@ export const CYBERPUNK_TILES = {
         'olwyyyykkyyyywddo',
         'olwwwwwkkwwwwwddo',
         '.ooooooooooooooo.',
-      ]),
+      ], { P: '#ff9fd2', p: LIT.p, c: LIT.c, y: LIT.w }),
     ],
   },
   city: builtOver(['#171925', '#1c2233', '#232a3c'], {
@@ -200,7 +202,7 @@ export const CYBERPUNK_TILES = {
         'oWwwWywWwwkkkkwsssysssso',
         'oWwwWwwWwwkkkkwsssssssso',
         '.oooooooooooooooooooooo.',
-      ]),
+      ], { m: LIT.p, c: LIT.c, y: LIT.w }),
     ],
   },
   manor: tendedGrounds({ base: '#2f4766', layers: [...mottled('#29405e', '#365070'), { pattern: 'dots', color: '#ff6fc0', size: 5, amount: 1 }, { pattern: 'plates', color: '#2fa3b0', size: 16, amount: 5 }] }, [
@@ -220,8 +222,8 @@ export const CYBERPUNK_TILES = {
       'oBbbwwokkowwbdo',
       'oBbbbbokkobbbdo',
       'oooooooccoooooo',
-    ]),
-    estate('villa with a lit fountain', [GLASS_VILLA, 0, 0], [fountain({ o: '#0c1a24', l: '#8ff5d8', m: '#2fa394', s: '#6b669a', w: '#e8ffff', d: LIT.c }), 1, 13]),
+    ], LIT),
+    estate('villa with a lit fountain', [GLASS_VILLA, 0, 0], [fountain({ o: '#0c1a24', l: '#8ff5d8', m: '#2fa394', s: '#6b669a', w: '#e8ffff', d: LIT.c }, { w: '#e8ffff', d: LIT.c }), 1, 13]),
   ]),
   wall: standingWall({ top: '#454b72', grain: '#262a48', width: 3, line: '#4ff0f0' }, { rises: 9, face: '#2c3152', edge: '#7680b4', teeth: 0 }, { o: '#0e1022', p: '#ff4fa8', c: '#4ff0f0', f: '#4a5078', s: '#2c3152' }, [
     '.....oo.....',
@@ -241,7 +243,7 @@ export const CYBERPUNK_TILES = {
     '..occcccco..',
     '..offffsso..',
     '..oooooooo..',
-  ]),
+  ], { p: LIT.p, c: LIT.c }),
   gate: gatehouse('#454b72', { o: '#0e1022', p: '#ff4fa8', c: '#4ff0f0', f: '#4a5078', s: '#2c3152', x: '#070814', v: '#2a1c4a' }, ['c', 'f'], [
     '...oo...',
     '...oo...',
@@ -276,7 +278,7 @@ export const CYBERPUNK_TILES = {
     '.offpfocoxxxxxxocofpsso.',
     '.offffocoxxxxxxocoffsso.',
     '.ooooooooxxxxxxoooooooo.',
-  ]),
+  ], { p: LIT.p, c: LIT.c }),
   industry: stainedYard(['#404b52', '#374249', '#4b565d', '#38343f', '#676273'], [
     drawn('cooling tower', 3, { ...TOWER, c: '#4ff0f0', s: '#9a96ac' }, [
       '...ss.ss.....',
@@ -293,7 +295,7 @@ export const CYBERPUNK_TILES = {
       '.olllmmmmddo.',
       '.ollkkmmmddo.',
       '.ooooooooooo.',
-    ]),
+    ], { c: LIT.c }),
     drawn('plant', 5, { ...TOWER, ...LIT, l: '#8f8fae', m: '#686a8c', d: '#474a6a' }, [
       '...p.....p.......',
       '...o.....o.......',
@@ -306,7 +308,7 @@ export const CYBERPUNK_TILES = {
       'ollllllmmmmmmmmdo',
       'olkkkklmmkkkkmmdo',
       'ooooooooooooooooo',
-    ]),
+    ], LIT),
   ]),
   ruins: {
     height: 5,
@@ -330,7 +332,7 @@ export const CYBERPUNK_TILES = {
         '.oolmmmdomdo.',
         'oellllmmmmdeo',
         'ooooooooooooo',
-      ]),
+      ], { p: LIT.p }),
       drawn('wrecked flyer', 3, { ...TOWER, l: '#c46a8a', m: '#8f4668', d: '#5e2e4a' }, [
         '....oooooo.....',
         '...olkkkmdo....',
@@ -376,15 +378,15 @@ export const CYBERPUNK_TILES = {
         'ommddolmmoddo',
         'omdmmmmddddmo',
         '.ooooooooooo.',
-      ]),
+      ], { c: LIT.c }),
     ],
   },
   void: {
     height: 0,
     liquid: false,
-    ground: { base: '#121a3c', layers: [{ pattern: 'dots', color: '#4ff0f0', size: 9, amount: 1 }, { pattern: 'plates', color: '#2a6484', size: 10, amount: 5 }, { pattern: 'blotches', color: '#2a1f58', size: 12, amount: 3 }] },
+    ground: { base: '#121a3c', layers: [{ pattern: 'dots', color: '#4ff0f0', size: 9, amount: 1 }, { pattern: 'plates', color: '#2a6484', size: 10, amount: 5 }, { pattern: 'blotches', color: '#2a1f58', size: 12, amount: 3 }], shines: true },
     props: [
-      drawn('data cube', 3, { c: '#a8fbff', p: '#2f8fc8', b: '#b24fd8' }, [
+      drawn('data cube', 3, DATA, [
         '....c....',
         '..ccccc..',
         'ccccccccc',
@@ -394,7 +396,7 @@ export const CYBERPUNK_TILES = {
         'pppppbbbb',
         '..pppbb..',
         '....p....',
-      ]),
+      ], DATA),
     ],
   },
 } satisfies Style;

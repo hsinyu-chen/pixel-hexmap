@@ -1,4 +1,4 @@
-import { EASTERN_TILES } from './eastern-tiles.js';
+import { EASTERN_TILES, LAMPLIGHT, RED_LANTERN } from './eastern-tiles.js';
 import { pieceProp } from './piece-pictures.js';
 import { drawn, mottled } from './tile-parts.js';
 import { eachApart, roundTree, type Village } from './village-parts.js';
@@ -29,7 +29,7 @@ export const EASTERN_VILLAGE = {
         '.ooooooooooooooooooo.',
         '.ossssssssstttttttto.',
         '.ooooooooooooooooooo.',
-      ]),
+      ], { y: LAMPLIGHT }),
       drawn('thatched farmhouse', 4, { o: '#33241a', h: '#f4e2a4', l: '#dcbf70', m: '#bd9a4e', d: '#937138', b: '#6f4b30', w: '#f8f0dc', v: '#dccdac', k: '#3a251c' }, [
         '.....ooooooooo.....',
         '....obhbbhbbhbo....',
@@ -49,16 +49,16 @@ export const EASTERN_VILLAGE = {
         '..owbwbwokkkovbvo..',
         '..odddddokkkodddo..',
         '.ooooooooooooooooo.',
-      ]),
-      drawn('house with a shop', 2, { ...TILED, q: '#3f6fa8', a: '#f0503c' }, [
+      ], { w: LAMPLIGHT }),
+      drawn('house with a shop', 2, { ...TILED, q: '#3f6fa8', a: '#f0503c', y: TILED.w }, [
         '...ooooooooooooo...',
         '...ohhhhhhhhhhho...',
         '...olldlldmmdmmo...',
         'o.odlldlldmmdmmdo.o',
         'oohdlldlldmmdmmdhoo',
         '.ooooooooooooooooo.',
-        '...owkwkwkwkvkvo...',
-        '...owkwkwkwkvkvo...',
+        '...owkykykykvkvo...',
+        '...owkykykykvkvo...',
         '..ooooooooooooooo..',
         '.ohhhhhhhhhhhhhhho.',
         'olldlldlldmmdmmdmmo',
@@ -71,7 +71,7 @@ export const EASTERN_VILLAGE = {
         'ooooooooooooooooooo',
         'owwwwwwwwwwvvvvvvvo',
         'ooooooooooooooooooo',
-      ]),
+      ], { y: LAMPLIGHT, a: RED_LANTERN }),
     ],
     manor: EASTERN_TILES.manor.props.slice(0, 1),
   }),
@@ -132,7 +132,7 @@ export const EASTERN_VILLAGE = {
         'obbbbbbbbbbbbbo',
         'ooooooooooooooo',
         '.oo.........oo.',
-      ]),
+      ], { a: RED_LANTERN }),
       drawn('roofed well', 1, { o: TILED.o, h: TILED.h, l: TILED.l, m: TILED.m, d: TILED.d, r: TILED.r, b: '#c08f58', s: '#d8d3c6', t: '#928d84', q: '#5aa0c8' }, [
         '.....ooooo.....',
         '....ohhhhho....',

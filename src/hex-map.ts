@@ -6,9 +6,6 @@ import { assertWhole } from './tile-values.js';
 /** In {@link HexMap.cells}: a cell never seen, of which the picture tells nothing. */
 export const UNSEEN = -1;
 
-/** How dark a cell that was seen shows: seen now, some time ago, or long ago. */
-export const SHADES = { now: 0, faded: 1, old: 2 } as const;
-
 /** How a terrain is drawn: by the name of a look, by the name with what is changed of it, or by a recipe; without any it is one plain colour. */
 export type TerrainLook = TileKind | TerrainTile | undefined;
 
@@ -17,8 +14,6 @@ export interface HexMap extends GridSize, TileStyle {
   /** For each cell the index of its terrain in {@link looks}, or {@link UNSEEN}. */
   readonly cells: ArrayLike<number>;
   readonly looks: readonly TerrainLook[];
-  /** For each cell one of {@link SHADES}; all are seen now without it. */
-  readonly shades?: ArrayLike<number>;
   /** The cells whose middle stays free of things and of fog, for a marker. Those never seen do not count. */
   readonly keepClear?: readonly number[];
   /** The outlines of the cells show. */
@@ -26,11 +21,10 @@ export interface HexMap extends GridSize, TileStyle {
 }
 
 /** Throws where `map` does not hold together, saying what is wrong. */
-export function assertHexMap({ cols, rows, cells, looks, shades, keepClear = [] }: HexMap): void {
+export function assertHexMap({ cols, rows, cells, looks, keepClear = [] }: HexMap): void {
   assertWhole({ cols, rows }, 1);
   const count = cols * rows;
   assertList('cells', cells, count, UNSEEN, looks.length - 1, `the index of one of the ${looks.length} \`looks\`, or ${UNSEEN} for a cell never seen`);
-  if (shades) assertList('shades', shades, count, SHADES.now, SHADES.old, 'one of `SHADES`');
   for (const cell of keepClear) {
     if (!Number.isInteger(cell) || cell < 0 || cell >= count) throw new Error(`\`keepClear\` has the cell ${cell}; the cells of the map go from 0 to ${count - 1}.`);
   }

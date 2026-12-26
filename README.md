@@ -6,7 +6,7 @@ English | [繁體中文](README.zh-TW.md)
 
 **An LLM-first pixel art hex map generator for games, tabletop RPGs and worldbuilding.** Maps, tiles and whole styles are plain data with settings in words, so a language model can write them, a local one too, and so can you.
 
-Give it a hexagon map, one kind of terrain for each cell, and it draws the map as pixel art: borders that blend, mountains that grow into ranges, roads, rivers and walls that run on from cell to cell, houses, moving water, fog. There are no image files and no dependencies, and it works in the browser and in Node.
+Give it a hexagon map, one kind of terrain for each cell, and it draws the map as pixel art: borders that blend, mountains that grow into ranges, roads, rivers and walls that run on from cell to cell, houses, moving water, day and night, fog. There are no image files and no dependencies, and it works in the browser and in Node.
 
 **[Try it in the browser](https://hsinyu-chen.github.io/pixel-hexmap/)**: paint a map, change its style, make tiles of your own.
 
@@ -227,6 +227,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 |---|---|
 | `ground.base` | the colour of the ground, `#rrggbb` |
 | `ground.layers` | up to 6 patterns over it: `pattern` (`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`), `color`, `size` 1–16, `amount` 1–9 |
+| `shines` | in `ground`, in a shape and in `buildings`: [what is lit at night](#what-shines-at-night) |
 | `height` | 0–9; where two terrains meet, the higher one lies over the lower one, but one that spills lies over all that do not |
 | `liquid` | a bank and foam where land meets it; its `waves` move |
 | `props` | up to 3 things: `part` with a `color`, or `width`, `height` and `shapes`; `amount` 1–9; with `grows` those with `shapes` stand taller further inside, as mountains do, but not with `pixels`; of the shapes a `peak` rises into mountains, with a `top` of another colour if you like, and a `mound` into round, low hills that stay on their own land |
@@ -403,25 +404,85 @@ const foodAt = (cell: number) => {
 
 In the `looks` of the map the biomes come first, in their order: a cell with a number below `biomes.length` is that biome, which finds it in the tables of your game as well. After them come `sea`, `lake`, `river`, `road`, `town`, `structure` and `farmland`, in this order. The cell that `towns` names is the `structure`; the houses and fields of the town lie around it.
 
-## Fog of war
+## Day, night and fog
 
-A cell with `UNSEEN` in place of its look is fog, and the picture gives nothing away of it. `shades` darkens what was seen some time ago. `keepClear` keeps the middle of cells free, for a marker of your own that stays where it is, such as the name of a place. Draw a marker that moves on top of the picture instead, or the houses step aside wherever it goes. Here `map` is a map of your own, whose `cells` are an ordinary array, and `daysSince` says of each cell that was seen how long ago that is.
+A filter is a colour laid over a map: `share` says how much it hides, from 0 to 1. Without `cells` it lies over the whole map, with them over those cells alone, and fades out into the ones beside them. In a list the first is at the bottom.
+
+<img src="docs/filters.png" width="1548" alt="A walled city at dawn, noon, dusk and night, when its windows are lit, then in fog by day and by night, with a red region around it, and at night in the infernal style, where the windows burn.">
+
+- **The time of day**: `daylight(hour)` gives the filter for an hour, from 0 to 24 and over again; null by day, which every list of filters passes over. It changes smoothly over dawn and dusk.
+- **Fog of war**: a cell with `UNSEEN` in place of its look is dark, and the picture gives nothing away of it, whatever filters lie over the map. `FILTERS.remembered` is for cells that were seen but are not in sight; laid over the same cells twice it is darker.
+- **A region**: a country, the reach of a spell, where somebody can go: any colour over its cells.
+
+`paintMap` takes the filters after the scene. Here `map` is a map of your own, whose `cells` are an ordinary array, and `daysSince` says of each cell that was seen how long ago that is.
 
 <!-- examples/fog.ts#fog -->
 ```ts
-import { SHADES, UNSEEN } from 'pixel-hexmap';
-import { hexScene } from 'pixel-hexmap/draw';
+import { FILTERS, UNSEEN, daylight } from 'pixel-hexmap';
+import { hexScene, paintMap } from 'pixel-hexmap/draw';
 
-const shadeOf = (days: number) => (days < 1 ? SHADES.now : days < 14 ? SHADES.faded : SHADES.old);
+const scene = hexScene({ ...map, cells: map.cells.map((look, cell) => (daysSince.has(cell) ? look : UNSEEN)) });
+const lastSeen = (days: number) => [...daysSince.keys()].filter(cell => daysSince.get(cell)! >= days);
 
-const scene = hexScene({
-  ...map,
-  cells: map.cells.map((look, cell) => (daysSince.has(cell) ? look : UNSEEN)),
-  shades: map.cells.map((_, cell) => shadeOf(daysSince.get(cell) ?? 0)),
-});
+const picture = paintMap(scene, [
+  daylight(21),
+  { ...FILTERS.remembered, cells: lastSeen(1) },
+  { ...FILTERS.remembered, cells: lastSeen(14) },   // once more, and so darker
+]);
 ```
 
 <img src="docs/fog.png" width="876" alt="A part of the island in fog: bright near where somebody stands, darker where they were before.">
+
+On a page `layFilters` of `HexCanvas` lays them on a second canvas over that of the map. The map stays as it is, and the hour can change ten times a second:
+
+<!-- examples/filters.ts#filters -->
+```ts
+import { daylight } from 'pixel-hexmap';
+import { HexCanvas, hexScene } from 'pixel-hexmap/draw';
+
+const frame = document.createElement('div');
+frame.style.cssText = 'position: relative; image-rendering: pixelated';
+const [land, over] = [document.createElement('canvas'), document.createElement('canvas')];
+over.style.cssText = 'position: absolute; left: 0; top: 0; pointer-events: none';
+frame.append(land, over);
+document.body.append(frame);
+
+let hour = 17;
+const painter = new HexCanvas(land);
+void painter.layFilters(over, [daylight(hour)]);   // comes with the map
+await painter.show(hexScene(map));
+
+const clock = setInterval(() => {
+  hour += 0.05;
+  void painter.layFilters(over, [daylight(hour)]);
+}, 100);
+```
+
+- The filters stay for every map you `show` after that, and a cell just seen is never there without them. An empty list takes them away.
+- Without filters nothing is painted or kept for them. Called before `show`, as here, the first ones come with the map. Over a map that is there already they lie once what shines on it is painted, piece by piece, which takes about as long as the map did. Every later change of a filter over the whole map is there at once.
+- While the list is empty, by day for example, new maps are painted as if there were no filters, and the next filters wait only for the part that changed.
+- A filter over some cells is painted once and kept for as long as you pass the same `cells` array; make a new array to change it. Until a new one is painted the one before stays in its place.
+- The canvases of [moving water](#moving-water) go between the two, so that the water lies under the filters.
+- `layFilters` resolves to true once all of them lie there, and to false when other filters or `stop` came first, or when there is no map yet.
+
+`keepClear` keeps the middle of cells free, for a marker of your own that stays where it is, such as the name of a place. Draw a marker that moves on top of the picture instead, or the houses step aside wherever it goes.
+
+### What shines at night
+
+A filter with `lights`, from 0 to 1, lets what shines on the map show through, with a glow around it: the night has 1, dusk about half. The windows of cities, their signs, lava and fireflies shine from the start. In a recipe `shines` says what does; by day it changes nothing.
+
+| Field | |
+|---|---|
+| `shines` of `pixels` | a colour for each of the characters that are lit, such as those of windows: `{ g: '#ffc96b' }` |
+| `shines` of another shape | its colour at night; a `peak` and a `mound` do not shine |
+| `ground.shines` | `true` for a ground that shines in its own colours, as lava does |
+| `buildings.shines` | the colours of the lit windows of a city, up to 12; those of `windows` without it |
+
+`filterSprite` puts filters over a single picture, such as one of [a place](#places): draw it, filter it, then give it its edge with `outlined`, which stays bright. The glow makes the picture larger, and its `rim` with it.
+
+### From 0.4
+
+`shades` and `SHADES` are gone. Cells that were `faded` get `FILTERS.remembered` once, those that were `old` twice, as `lastSeen` does above. Water now moves in every cell that was seen.
 
 ## Places
 
@@ -555,31 +616,27 @@ canvas.addEventListener('click', ({ offsetX, offsetY }) => {
 
 ## Pictures kept for later
 
-A map somebody comes back to need not be painted again. `pictureKey` gives a text for a scene: the same text means the same picture, moving water included, and any change that shows gives another. `showKept` puts a picture you kept on the canvas at once and goes on from there: the next `show` paints only what differs, and the water moves as after `show`. It copies the picture and leaves yours as it is. Here `canvas` is one of the page.
+A map somebody comes back to need not be painted again. `pictureKey` gives a text for a scene: the same text means the same picture, moving water included, and any change that shows gives another. `copy` keeps the map that is on the canvas, and where filters were laid its lights and its dark for them, and `showKept` puts it back at once and goes on from there: the next `show` paints only what differs, the water moves as after `show`, and the filters lie over it. It leaves what you kept as it is, and resolves as `show` does, once the filters over some of the cells are painted too, and the lights of a map kept without them. Here `canvas` is one of the page.
 
 <!-- examples/kept.ts#kept -->
 ```ts
 import type { HexMap } from 'pixel-hexmap';
-import { HexCanvas, hexScene, pictureKey } from 'pixel-hexmap/draw';
+import { HexCanvas, hexScene, pictureKey, type KeptMap } from 'pixel-hexmap/draw';
 
-const pictures = new Map<string, HTMLCanvasElement>();
+const keptMaps = new Map<string, KeptMap>();
 const painter = new HexCanvas(canvas);
 
-async function show(map: HexMap) {
+async function show(map: HexMap): Promise<void> {
   const scene = hexScene(map);
   const key = pictureKey(scene);
-  const kept = pictures.get(key);
-  if (kept) return painter.showKept(scene, kept);
+  const kept = keptMaps.get(key);
+  if (kept) await painter.showKept(scene, kept);
   // Only a part of it is painted when a newer map comes.
-  if (!await painter.show(scene)) return;
-  const picture = document.createElement('canvas');
-  [picture.width, picture.height] = [canvas.width, canvas.height];
-  picture.getContext('2d')?.drawImage(canvas, 0, 0);
-  pictures.set(key, picture);
+  else if (await painter.show(scene)) keptMaps.set(key, painter.copy());
 }
 ```
 
-How many pictures you keep, and when you let go of one, is up to you: each takes 4 bytes for a pixel. Set the `width` of a canvas you are done with to 0, or Safari holds on to its memory. A key is good for one version of the package only.
+How many you keep, and when you let go of one, is up to you: `pixels` says how many pixels one holds, each of 4 bytes: as many as the picture has, and up to four times that where filters were laid. Call `letGo` on one you are done with, or Safari holds on to its memory. A key is good for one version of the package only.
 
 ## In another engine
 
@@ -642,9 +699,28 @@ await show(map);
 | Konva | `new Konva.Image({ image: canvas })` | `layer.batchDraw()` | `imageSmoothingEnabled: false` for the layer | `image.destroy()` |
 | Excalibur | `ImageSource.fromHtmlCanvasElement(canvas, { filtering: ImageFiltering.Pixel })`, a copy that is there once `ready` resolves | make a new one | `filtering`, as before | `unload()` |
 
-The examples were run with PixiJS 8.24 and Phaser 3.90 and 4.3. The rows of three.js 0.188, Konva 10.14 and Excalibur 1.0 come from reading their code; they were not run.
+The examples were run with PixiJS 8.24 and Phaser 3.90 and 4.3. The rows of three.js 0.188, Konva 10.14 and Excalibur 1.0 come from reading their code; they were not run, and neither was the part with the filters.
 
-An engine has a table of textures of its own, and `pictureKey` gives the keys for it. This goes on from the example above:
+[Filters](#day-night-and-fog) are a second texture, above the map and its water. This goes on from the example above:
+
+<!-- examples/engines/pixi.ts#filters -->
+```ts
+import { daylight } from 'pixel-hexmap';
+
+const over = document.createElement('canvas');
+const layer = ground.addChild(new Sprite(sharp(over)));
+layer.zIndex = 1;   // above the water
+
+async function setHour(hour: number) {
+  await painter.layFilters(over, [daylight(hour)]);
+  layer.texture.source.update();
+}
+await setHour(20);
+```
+
+Tell the engine that it changed each time `layFilters` resolves, and after each `show` as well: the filters change with the map.
+
+An engine has a table of textures of its own, and `pictureKey` gives the keys for it:
 
 <!-- examples/engines/pixi.ts#kept -->
 ```ts

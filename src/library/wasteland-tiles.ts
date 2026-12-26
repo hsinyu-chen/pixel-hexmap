@@ -4,6 +4,9 @@ import { estate } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
 import { BARE_TREE_ROWS, drawn, DRY_GRASS_ROWS, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, ROCK_ROWS, rollingHill, standingWall } from './tile-parts.js';
 
+/** What the lamps of survivors shine in at night. */
+export const LAMPLIGHT = '#ffb85c';
+
 const DRY_GRASS_COLORS = { d: '#7d6a35', l: '#d8c47a' };
 
 const RUST = { o: '#2b1a14', l: '#d08a58', m: '#a85c38', d: '#743c26' };
@@ -37,7 +40,7 @@ const SCRAP_FENCE = drawn('scrap fence', 2, { o: '#2a1f1a', r: '#a8542f', R: '#d
   'oRrrGggBbkkkRrBbbRro',
   '.oooooooooooooooooo.',
 ]);
-const DERELICT = { o: '#2b1f18', w: '#d2c6a4', v: '#a39776', h: '#8a7863', d: '#655545', k: '#2a211b', B: '#b88f5e', b: '#85603c', R: RUST.l, r: RUST.m, x: RUST.d };
+const DERELICT = { o: '#2b1f18', w: '#d2c6a4', v: '#a39776', h: '#8a7863', d: '#655545', k: '#2a211b', B: '#b88f5e', b: '#85603c', R: RUST.l, r: RUST.m, x: RUST.d, y: '#2a211b' };
 const BOARDED_MANSION = pixelPicture(DERELICT, [
   '...ooo..........ooo.....',
   '...ovo..........o.o.....',
@@ -47,15 +50,15 @@ const BOARDED_MANSION = pixelPicture(DERELICT, [
   'ohhhhdhRrrhhdokkodhhrrdo',
   'oooooooooooooooooooooooo',
   'owwwwwvvwwwwwwwvvwwwvvvo',
-  'owBbBwwkkwwBbbBwwkkwRrvo',
-  'owbBbwwkkwwbBBbwwkkwrrvo',
+  'owBbBwwkkwwBbbBwwyywRrvo',
+  'owbBbwwkkwwbBBbwwyywrrvo',
   'owwwwwwwwwwwwwwwwvwwvvvo',
   'oooooooooooooooooooooooo',
-  'owkkkwkkkwBbbBwkkkwkkkwo',
-  'owkkkwkkkwbBBbwkkkwkkkvo',
-  'owkkkwkkkwBbbBwkkkwkkkvo',
+  'owkkkwyyywBbbBwkkkwkkkwo',
+  'owkkkwyyywbBBbwkkkwkkkvo',
+  'owkkkwyyywBbbBwkkkwkkkvo',
   'oooooooooooooooooooooooo',
-]);
+], { y: LAMPLIGHT });
 
 /** What is left of a world that ended, and what its survivors made of it. */
 export const WASTELAND_TILES = {
@@ -184,6 +187,7 @@ export const WASTELAND_TILES = {
       form: 'flat',
       walls: ['#8b7765', '#7d7a72', '#a0582f', '#6d5a48'],
       roofs: ['#a85c38', '#8f4c2e', '#c07a4a', '#743c26', '#8f8c84', '#a9a69c', '#93795f'],
+      shines: [LAMPLIGHT, '#ff9a48'],
       signs: ['#3a302a', '#d8b04a'],
       storeys: 1,
       width: 9,
@@ -196,7 +200,7 @@ export const WASTELAND_TILES = {
     ground: { base: '#8b7765', layers: [...mottled('#806c5a', '#968271'), { pattern: 'blotches', color: '#99623f', size: 7, amount: 2 }, { pattern: 'plates', color: '#5f4d40', size: 8, amount: 5 }] },
     land: 'around',
     props: [
-      drawn('bunker', 3, { o: '#25201d', R: '#bb8769', r: '#a0582f', x: '#703e21', W: '#c0bcb2', w: '#a39d8e', s: '#797469', k: '#2e2926', t: '#74644e', p: '#7a6a5a' }, [
+      drawn('bunker', 3, { o: '#25201d', R: '#bb8769', r: '#a0582f', x: '#703e21', W: '#c0bcb2', w: '#a39d8e', s: '#797469', k: '#2e2926', t: '#74644e', p: '#7a6a5a', y: '#2e2926' }, [
         '.......oooooo..ooo......',
         '......oWWWWWWoopppo.....',
         '......oWwwwwsoopoo......',
@@ -206,7 +210,7 @@ export const WASTELAND_TILES = {
         '...oWWWWWWWWWWWWttWWo...',
         '...oWwwwwwwwwwwwttsso...',
         '...oWwwwwwwwwwwwwssso...',
-        '...oWwkkkwwwwwwkkksso...',
+        '...oWwyyywwwwwwyyysso...',
         '...oWwwwwwkkkkwwwsssooo.',
         '.oorrwwwwwkttkwwwrrsoxxo',
         'oRRrrttwwwkttkwwwrrRRxxo',
@@ -216,7 +220,7 @@ export const WASTELAND_TILES = {
         'oRRrrxxwwwkttkwwwrrRRxxo',
         'osssssssssssssssssssssso',
         '.oooooooooooooooooooooo.',
-      ]),
+      ], { y: LAMPLIGHT }),
     ],
   },
   manor: tendedGrounds({ base: '#8f8a50', layers: [...mottled('#837e47', '#9b965b'), { pattern: 'blotches', color: '#a88a5c', size: 9, amount: 3 }, { pattern: 'cracks', color: '#6f6238', size: 9, amount: 1 }] }, [
@@ -224,7 +228,7 @@ export const WASTELAND_TILES = {
     drawn('house with a lookout', 1, DERELICT, [
       '.......oooooo..',
       '.......oRrrxo..',
-      '.......okkkko..',
+      '.......oyyyyo..',
       '.oooo..oBbBbo..',
       'ohhhdo.obkkbo..',
       'ohhhhdooooooooo',
@@ -233,10 +237,10 @@ export const WASTELAND_TILES = {
       'owwBbwwkkwRRrvo',
       'owwbBwwkkwRrrvo',
       'owwwwwwwwwvvvvo',
-      'owkkwBbbBwkkvvo',
-      'owkkwbBBbwkkvvo',
+      'owkkwBbbBwyyvvo',
+      'owkkwbBBbwyyvvo',
       'ooooooooooooooo',
-    ]),
+    ], { y: LAMPLIGHT }),
     estate('boarded mansion behind scrap', [BOARDED_MANSION, 0, 0], [SCRAP_FENCE, 2, 14]),
   ]),
   wall: standingWall({ top: '#8a5a3a', grain: '#6e6a63', width: 3 }, { rises: 8, face: '#a8693f', edge: '#c08a5c', teeth: 4 }, { o: '#2c1c12', r: '#a8a49a', d: '#77736b', m: '#a8693f', l: '#d09a68', b: '#6b4a2c' }, [
@@ -433,7 +437,7 @@ export const WASTELAND_TILES = {
         '..ogddgggggdgoo.',
         '...ooogggoooo...',
         '......ooo.......',
-      ]),
+      ], { l: '#c2da56' }),
     ],
   },
   barren: {

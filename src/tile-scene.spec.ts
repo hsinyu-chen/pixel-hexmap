@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHADES, UNSEEN, type HexMap, type TerrainLook } from './hex-map.js';
+import { UNSEEN, type HexMap, type TerrainLook } from './hex-map.js';
 import { firstDifference } from './testing/picture-compare.js';
 import { paintMap } from './tile-paint.js';
 import { hexScene, pictureKey, recipeOf } from './tile-scene.js';
@@ -30,7 +30,6 @@ describe('pictureKey', () => {
       GRASS, GRASS, GRASS, PLAIN, PLAIN, UNSEEN,
       GRASS, GRASS, GRASS, GRASS, GRASS, GRASS,
     ],
-    shades: Array<number>(24).fill(SHADES.now),
     keepClear: [2],
   };
   const withLook = (at: number, look: TerrainLook) => ({ looks: MAP.looks.map((same, i) => (i === at ? look : same)) });
@@ -42,7 +41,7 @@ describe('pictureKey', () => {
   /** Whether two maps have the same key, which is to say whether they have the same picture. */
   function haveSameKey(...maps: readonly [HexMap, HexMap]): boolean {
     const scenes = maps.map(map => hexScene(map));
-    const [a, b] = scenes.map(paintMap);
+    const [a, b] = scenes.map(scene => paintMap(scene));
     const isSame = pictureKey(scenes[0]) === pictureKey(scenes[1]);
     expect(firstDifference(a, b) === null).toBe(isSame);
     return isSame;
@@ -56,7 +55,6 @@ describe('pictureKey', () => {
     ['the lines', MAP, { ...MAP, gridLines: true }],
     ['a cell', MAP, { ...MAP, cells: at(MAP.cells, 7, GRASS) }],
     ['a cell that is no longer seen', MAP, { ...MAP, cells: at(MAP.cells, 0, UNSEEN) }],
-    ['the shade of a cell', MAP, { ...MAP, shades: at(MAP.shades!, 0, SHADES.old) }],
     ['a cell to keep clear', MAP, { ...MAP, keepClear: [2, 3] }],
     ['a setting of a look', MAP, { ...MAP, ...withLook(FOREST, { kind: 'forest', density: 'sparse' }) }],
     ['the style of a look', MAP, { ...MAP, ...withLook(FOREST, { kind: 'forest', set: 'gothic' }) }],
@@ -67,14 +65,18 @@ describe('pictureKey', () => {
     expect(haveSameKey(before, after)).toBe(false);
   });
 
+  it('is another where something else shines at night, though the pictures by day are the same', () => {
+    const keys = [plain, { ...plain, ground: { ...plain.ground, shines: true } }].map(look => pictureKey(hexScene({ ...MAP, ...withLook(PLAIN, look) })));
+    expect(new Set(keys).size).toBe(2);
+  });
+
   it.each<[string, HexMap, HexMap]>([
     ['the same map read anew', MAP, structuredClone(MAP)],
     ['a look that no cell has', MAP, { ...MAP, looks: [...MAP.looks, 'mountain'] }],
-    ['the shade of a cell never seen', MAP, { ...MAP, shades: at(MAP.shades!, 11, SHADES.old) }],
     ['a cell never seen to keep clear, and the order of those', { ...MAP, keepClear: [2, 3] }, { ...MAP, keepClear: [3, 11, 2, 3] }],
     ['a look written out', MAP, { ...MAP, ...withLook(FOREST, recipeOf('forest')) }],
     ['a setting that is the usual one', MAP, { ...MAP, ...withLook(FOREST, { kind: 'forest', density: 'normal' }) }],
-    ['no shades and no cells to keep clear', { ...MAP, keepClear: [] }, { ...MAP, keepClear: undefined, shades: undefined, gridLines: false }],
+    ['no cells to keep clear', { ...MAP, keepClear: [] }, { ...MAP, keepClear: undefined, gridLines: false }],
   ])('is the same for the same picture: %s', (_case, before, after) => {
     expect(haveSameKey(before, after)).toBe(true);
   });

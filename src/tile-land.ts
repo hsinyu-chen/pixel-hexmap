@@ -1,5 +1,5 @@
 import { SIDES, besides, centreOfCell, drawnCellAt, drawnCentre, hexDistance, pastSide, sheetSpan, type SheetPoint } from './hex-layout.js';
-import { SHADES, UNSEEN } from './hex-map.js';
+import { UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
 import { cellsIn, farthest, type Reach } from './tile-box.js';
 import { Bands, RUNS_OUT, outsideOf, spotAmong, type Band } from './tile-bands.js';
@@ -11,7 +11,7 @@ import { MARKER_ROOM, Relief } from './tile-relief.js';
 import type { TileScene } from './tile-scene.js';
 import { skyOf, type Sky } from './tile-sky.js';
 import { Spill } from './tile-spill.js';
-import { RIM as SPRITE_RIM, type PropSprite } from './tile-sprite.js';
+import { RIM as SPRITE_RIM, lightReach, type PropSprite } from './tile-sprite.js';
 import { chosen, clamp, remembered } from './tile-values.js';
 import { Mason, towersIn, wallReach, type WallPiece } from './tile-wall.js';
 
@@ -48,9 +48,6 @@ const FAINT = { share: 0.0005, below: 0.05 } as const;
 const KEPT = { within: 0.42, by: 3 } as const;
 /** How near a fence no house of a city stands, in cells. */
 const FENCE_ROOM = 0.1;
-
-/** The shade of a cell never seen, past all of {@link SHADES}. */
-export const DARK = SHADES.old + 1;
 
 const SALT = { warpX: 1, warpY: 2, teeth: 3, tooth: 4, jitterX: 60, jitterY: 80 } as const;
 
@@ -103,9 +100,9 @@ export interface Surroundings {
   readonly own: number;
   /** The index in `kinds` of the terrain that fills it; -1 when that lies in a band, and for a cell never seen or off the grid. */
   readonly kindOf: readonly number[];
-  /** Its shade; {@link DARK} for a cell never seen, and -1 off the grid. */
-  readonly shades: readonly number[];
-  readonly darkest: number;
+  /** 1 for a cell never seen, 0 for one seen, and -1 off the grid. */
+  readonly dark: readonly number[];
+  readonly isByDark: boolean;
   /** How deep the cell and those of its land around it are inside that, when they all are as deep; otherwise null. */
   readonly evenDepth: number | null;
   /** The bands of those of `kinds` that lie in one, in the same order, and whether the edges of any of them wander. */
@@ -122,7 +119,7 @@ export interface Surroundings {
   readonly faint: readonly FaintCell[] | null;
   /** Nothing but its own terrain shows in the cell. */
   readonly isPlain: boolean;
-  /** Water that moves shows in the cell: it is clear, and a liquid in it has waves or a bank. */
+  /** Water that moves shows in the cell: a liquid in it has waves or a bank. */
   readonly flows: boolean;
 }
 
@@ -189,10 +186,11 @@ export interface Tower extends Standing {
 /** How far the evenly spread props and the walls of `scene` are drawn past {@link CELL_REACH} of the cell they stand in, and how far off a changed piece of ground they are drawn that change with it. */
 function propReaches({ looks, side, marked }: TileScene): { readonly drawn: Reach; readonly changed: Reach } {
   const props = looks.flatMap(look => [...look.props, ...(look.gate ? Object.values(look.gate) : [])]);
+  const towers = looks.flatMap(({ band }) => band?.wall?.tower ?? []);
   const width = Math.max(0, ...props.map(prop => prop.width));
   const height = Math.max(0, ...props.map(prop => prop.height));
-  // Its shadow and outline, and its place and its size rounded to whole pixels.
-  const room = SPRITE_RIM / TILE_SIDE + 1 / side;
+  // Its shadow and outline, its light, and its place and its size rounded to whole pixels.
+  const room = SPRITE_RIM / TILE_SIDE + lightReach([...props, ...towers]) + 1 / side;
   /** From the centre of a cell up to the top of a prop put there, above the marker where there may be one or room is left for it. */
   const top = height + (marked.size > 0 || looks.some(({ layout, gate }) => layout === 'each' || gate) ? OVER_MARKER : -Math.min(LOWEST_FOOT, height / 2));
   const walls = wallReach(looks);
@@ -497,21 +495,20 @@ export class Land {
   }
 
   /**
-   * The share of the pull on a pixel of `cell` that the cells around it whose shade is from `least` to `most` have: 0 away
-   * from all of them, and at least {@link CORNER_SHARE} where the nearest of them begins. Darker ones do not count.
+   * The share of the pull on a pixel of `cell` that those of the cells around it have that `counts` has a 1 for, by {@link SIDES}: 0 away
+   * from all of them, and at least {@link CORNER_SHARE} where the nearest of them begins. The others have a 0; one with less does not pull.
    */
-  shareOfShade(cell: number, px: number, py: number, least: number, most: number): number {
-    const { shades } = this.around(cell);
+  shareOf(cell: number, px: number, py: number, counts: readonly number[]): number {
     const { x: dx, y: dy } = this.offsetOf(cell, px, py);
-    let lighter = pull(dx, dy);
-    let darker = 0;
+    let others = pull(dx, dy);
+    let counted = 0;
     for (let i = 0; i < SIDES.length; i++) {
-      if (shades[i] < 0 || shades[i] > most) continue;
+      if (counts[i] < 0) continue;
       const by = pull(dx - SIDES[i][0], dy - SIDES[i][1]);
-      if (shades[i] >= least) darker += by;
-      else lighter += by;
+      if (counts[i] > 0) counted += by;
+      else others += by;
     }
-    return darker / (darker + lighter);
+    return counted / (counted + others);
   }
 
   /** How deep inside `terrain` a pixel of `cell` is, in cells: between the depths of the cells of that terrain around it, each counted by its pull. */
@@ -706,7 +703,7 @@ export class Land {
   }
 
   private surroundingsOf(cell: number): Surroundings {
-    const { cols, rows, ground: terrain, shade, looks } = this.scene;
+    const { cols, rows, ground: terrain, looks } = this.scene;
     const col = cell % cols;
     const row = Math.floor(cell / cols);
     const beside = SIDES.map((_, side) => {
@@ -718,7 +715,7 @@ export class Land {
     const fillings = [cell, ...beside].map(at => this.fillingOf(at));
     const shown = highestFirst([terrain[cell], ...terrains.filter(other => other !== UNSEEN)]);
     const near = highestFirst([...shown, ...fillings.filter(other => other !== UNSEEN)]);
-    const shades = beside.map((at, i) => (at < 0 ? -1 : terrains[i] === UNSEEN ? DARK : shade[at]));
+    const dark = beside.map((at, i) => (at < 0 ? -1 : terrains[i] === UNSEEN ? 1 : 0));
     const bands = this.bands?.near(cell, shown) ?? [];
     const isSolid = terrains.every(other => other === terrain[cell]);
     const isByStrip = !isSolid && looks[terrain[cell]]?.band && bands.some(({ look }) => look.isStrip);
@@ -732,8 +729,8 @@ export class Land {
       kinds,
       own,
       kindOf,
-      shades,
-      darkest: Math.max(...shades),
+      dark,
+      isByDark: dark.includes(1),
       evenDepth: beside.every((at, i) => terrains[i] !== terrain[cell] || this.depthOf(at) === this.depthOf(cell)) ? this.depthOf(cell) : null,
       bands,
       solid: bands.filter(({ look }) => look.covers),
@@ -743,7 +740,7 @@ export class Land {
       spilling: filling.filter(kind => looks[kind].spill).map(kind => kinds.indexOf(kind)),
       faint: faint && faint.map(({ x, y, terrain: other }) => ({ x, y, kind: other === null ? -1 : kinds.indexOf(other) })),
       isPlain: kinds.length === 1 && !faint?.length,
-      flows: shade[cell] === SHADES.now && kinds.some((kind, at) => looks[kind].flows || (looks[kind].liquid && isBanked(at))),
+      flows: kinds.some((kind, at) => looks[kind].flows || (looks[kind].liquid && isBanked(at))),
     };
   }
 }

@@ -1,4 +1,4 @@
-import { STEAMPUNK_TILES } from './steampunk-tiles.js';
+import { FIRE, LAMPLIGHT, STEAMPUNK_TILES } from './steampunk-tiles.js';
 import { drawn, mottled } from './tile-parts.js';
 import { eachApart, roundTree, type Village } from './village-parts.js';
 
@@ -60,7 +60,7 @@ export const STEAMPUNK_VILLAGE = {
         '..owooowokbowooovo..',
         '..owwwwwokkowvvvvo..',
         '..oooooooooooooooo..',
-      ]),
+      ], { y: LAMPLIGHT }),
       drawn('workshop with a gear', 2, { ...BRICK, ...BRASS, ...STEAM, l: SLATE.l, m: SLATE.m }, [
         '.......o............',
         '......olo.......ss..',
@@ -81,8 +81,8 @@ export const STEAMPUNK_VILLAGE = {
         '.owwokkokkovvoBkkbco',
         '.owwokkokkovvoBkkbco',
         '.ooooooooooooooooooo',
-      ]),
-      drawn('house with a copper roof', 3, { ...COPPER, o: BRICK.o, k: BRICK.k, y: BRICK.y, b: BRASS.b, w: '#e0cba0', v: '#b89c70' }, [
+      ], { y: LAMPLIGHT }),
+      drawn('house with a copper roof', 3, { ...COPPER, o: BRICK.o, k: BRICK.k, y: BRICK.y, b: BRASS.b, w: '#e0cba0', v: '#b89c70', Y: BRICK.y }, [
         '......oooooooo......',
         '...oohhdhhlldmmoo...',
         '..ohhdhhbbbblldmmo..',
@@ -94,16 +94,16 @@ export const STEAMPUNK_VILLAGE = {
         '.obbbbbbbbbbbbbbbbo.',
         '..owwwwwwwwwwwvvvo..',
         '..owooowooowoooovo..',
-        '..owoyowoyowokkovo..',
-        '..owoyowoyowokkovo..',
+        '..owoyowoYowokkovo..',
+        '..owoyowoYowokkovo..',
         '..owooowooowokbovo..',
         '..owwwwwwwwwokkovo..',
         '..oooooooooooooooo..',
-      ]),
+      ], { y: LAMPLIGHT }),
     ],
     manor: [
-      drawn('mansion with a brass dome', 1, { ...BRICK, ...SLATE, ...BRASS }, MANSION_ROWS),
-      drawn('mansion with a copper roof', 1, { ...BRICK, ...COPPER, ...BRASS }, MANSION_ROWS),
+      drawn('mansion with a brass dome', 1, { ...BRICK, ...SLATE, ...BRASS }, MANSION_ROWS, { y: LAMPLIGHT }),
+      drawn('mansion with a copper roof', 1, { ...BRICK, ...COPPER, ...BRASS }, MANSION_ROWS, { y: LAMPLIGHT }),
     ],
   }),
   forest: {
@@ -144,14 +144,14 @@ export const STEAMPUNK_VILLAGE = {
     liquid: false,
     ground: { base: '#a08c7a', layers: [...mottled('#94806f', '#ae9a88'), { pattern: 'bricks', color: '#8a7666', size: 3, amount: 5 }] },
     props: [
-      drawn('steam cart', 3, { ...BRASS, ...STEAM, o: BRICK.o, r: '#a83c2c', w: '#f4e6c6', y: BRICK.y, k: BRICK.k, l: '#a87444' }, [
+      drawn('steam cart', 3, { ...BRASS, ...STEAM, o: BRICK.o, r: '#a83c2c', w: '#f4e6c6', y: BRICK.y, k: BRICK.k, l: '#a87444', Y: BRICK.y }, [
         '.............ss..',
         '.oooooooooo.sst..',
         'orrwwrrwwrro.t...',
         'orrwwrrwwrrooo...',
         'ooooooooooooBco..',
         '.o........ooBcoo.',
-        '.o.yy.bb.woBBbco.',
+        '.o.YY.bb.woBBbco.',
         'oooooooooooBBbco.',
         'ollllllllloBybco.',
         'ollllllllloBBbco.',
@@ -159,7 +159,7 @@ export const STEAMPUNK_VILLAGE = {
         '..obkbo...obkbo..',
         '..okbko...okbko..',
         '...ooo.....ooo...',
-      ]),
+      ], { y: FIRE }),
       drawn('gas lamp', 3, { o: BRICK.o, b: '#e0ac50', c: BRASS.c, y: '#ffd05a', f: '#fff6d0' }, [
         '...b...',
         '..obo..',
@@ -177,7 +177,7 @@ export const STEAMPUNK_VILLAGE = {
         '..oco..',
         '.obbco.',
         '.ooooo.',
-      ]),
+      ], { y: LAMPLIGHT, f: LAMPLIGHT }),
       drawn('crates and a gear', 2, { ...BRASS, o: BRICK.o, l: '#c08f58', m: '#94683c' }, [
         '....ooooooo.....',
         '....olllllo.....',

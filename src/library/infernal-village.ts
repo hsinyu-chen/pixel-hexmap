@@ -1,4 +1,4 @@
-import { INFERNAL_TILES } from './infernal-tiles.js';
+import { INFERNAL_TILES, LIGHT } from './infernal-tiles.js';
 import { drawn, mottled } from './tile-parts.js';
 import { eachApart, type Village } from './village-parts.js';
 
@@ -6,6 +6,7 @@ const BASALT = { o: '#160a12', w: '#8a7482', v: '#5f4552', u: '#432f3a' };
 const ROOF = { h: '#c8707a', l: '#9c2c3a', m: '#74202c' };
 const BONE = { c: '#efe2c4', e: '#bba888' };
 const FIRE = { f: '#ff6a28', y: '#ffd76a' };
+const FIRELIGHT = { f: LIGHT.flame, y: LIGHT.hot };
 const DARK = { k: '#1c0d14' };
 
 /** Where the lesser demons live: huts of basalt, hide and bone with a fire in each. */
@@ -32,7 +33,7 @@ export const INFERNAL_VILLAGE = {
         '..owooovofyyfovooouo..',
         '..owwwvvofyyfovuuuuo..',
         '..oooooooffffooooooo..',
-      ]),
+      ], FIRELIGHT),
       drawn('tent of hides', 3, { o: BASALT.o, ...BONE, r: '#b8685c', s: '#86403e', t: '#5e2a30', ...FIRE }, [
         '......o......o......',
         '.....oco....oco.....',
@@ -50,7 +51,7 @@ export const INFERNAL_VILLAGE = {
         '.ocrrrofyyyyfossteo.',
         '.ocrrofyyyyyyfosteo.',
         'oooooooffffffooooooo',
-      ]),
+      ], FIRELIGHT),
       drawn('house in a great skull', 2, { o: BASALT.o, ...BONE, d: '#8a765e', ...DARK, ...FIRE }, [
         '....oooooooooo....',
         '..oocccckccceeoo..',
@@ -67,7 +68,7 @@ export const INFERNAL_VILLAGE = {
         '.ocoecofyyfoceodo.',
         '.ocoecofyyfoceodo.',
         '.oooooofyyfoooooo.',
-      ]),
+      ], FIRELIGHT),
     ],
     manor: [INFERNAL_TILES.manor.props[0], INFERNAL_TILES.manor.props[2]],
     industry: [
@@ -86,7 +87,7 @@ export const INFERNAL_VILLAGE = {
         'owwvohfylllyfhovuuufo',
         'oooooofyyyyyfoooooooo',
         '.....offffffho.......',
-      ]),
+      ], { ...FIRELIGHT, l: LIGHT.white, h: LIGHT.edge }),
       INFERNAL_TILES.industry.props[1],
     ],
   }),
@@ -112,7 +113,7 @@ export const INFERNAL_VILLAGE = {
         '........ottuo......',
         '.......ottuuuo.....',
         '......oooo.oooo....',
-      ]),
+      ], { f: LIGHT.flame }),
       drawn('horned trunk', 4, { o: '#120a12', l: '#8e7488', m: '#5a4254', d: '#3a2838', f: FIRE.f }, [
         'oo...........oo',
         'olo.........omo',
@@ -131,7 +132,7 @@ export const INFERNAL_VILLAGE = {
         '....ollmmddo...',
         '...olmoomodo...',
         '...ooo.ooo.oo..',
-      ]),
+      ], { f: LIGHT.flame }),
     ],
   },
   garden: {
@@ -149,7 +150,7 @@ export const INFERNAL_VILLAGE = {
         'oovvdvyvdvdoo',
         '.oodoodoodoo.',
         '..oo..oo..oo.',
-      ]),
+      ], FIRELIGHT),
       drawn('glowing fungus', 4, { o: '#2a0e12', ...FIRE, g: '#c03c24', ...BONE }, [
         '..ooo......',
         '.offfo.ooo.',
@@ -159,7 +160,7 @@ export const INFERNAL_VILLAGE = {
         '..oceo.oco.',
         '..oceo.oco.',
         '..oooo.ooo.',
-      ]),
+      ], FIRELIGHT),
     ],
   },
   square: {
@@ -181,7 +182,7 @@ export const INFERNAL_VILLAGE = {
         '...owvuo...',
         '..owvvuuo..',
         '..ooooooo..',
-      ]),
+      ], { ...FIRELIGHT, l: LIGHT.white }),
       drawn('well of lava', 2, { ...BASALT, ...FIRE, l: '#fff6c8', h: '#c03c24' }, [
         '...ooooooo...',
         '..oowwwwvoo..',
@@ -192,7 +193,7 @@ export const INFERNAL_VILLAGE = {
         'owwwooooovuuo',
         '.owvwvvuvuuo.',
         '..ooooooooo..',
-      ]),
+      ], { ...FIRELIGHT, l: LIGHT.white, h: LIGHT.edge }),
       drawn('butcher stall', 3, { ...BASALT, ...ROOF, ...BONE, ...DARK, r: '#e0563c' }, [
         'oo..........oo',
         'oco........oco',
@@ -223,7 +224,7 @@ export const INFERNAL_VILLAGE = {
     ground: { base: '#54404c', layers: mottled('#4a3743', '#5f4a56') },
     props: [
       drawn('horned skull on a stake', 5, { ...BASALT, ...BONE, ...DARK }, ['oo.....oo', 'oco...oco', 'occooocco', '.occcceo.', '.okkckko.', '.occkceo.', '..oeceo..', '...ooo...', '...owo...', '..owvuo..', '.owvvuuo.', '.ooooooo.']),
-      drawn('runestone', 6, { ...BASALT, f: FIRE.f }, ['...oo...', '..owvo..', '.owwvuo.', '.owffuo.', '.owfvuo.', '.owvfuo.', '.owffuo.', 'owwvvuuo', 'owvvuuuo', 'oooooooo']),
+      drawn('runestone', 6, { ...BASALT, f: FIRE.f }, ['...oo...', '..owvo..', '.owwvuo.', '.owffuo.', '.owfvuo.', '.owvfuo.', '.owffuo.', 'owwvvuuo', 'owvvuuuo', 'oooooooo'], { f: LIGHT.edge }),
     ],
   },
 } satisfies Village;

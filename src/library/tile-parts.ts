@@ -1,5 +1,10 @@
 import type { PixelShape, TileLayer, TilePicture, TileProp, TileRecipe, TileWall } from '../tile-recipe.js';
 
+/** What a window with someone behind it shines in at night, where a style has no colour of its own for that. */
+export const LAMPLIGHT = '#ffd27a';
+/** What a fire shines in at night, from its heart outwards. */
+export const FIRELIGHT = { heart: '#ffdc70', flame: '#ffa23c', edge: '#ff6e28' } as const;
+
 /** A prop that is one picture of pixels. */
 export interface DrawnProp extends TileProp {
   readonly shapes: readonly [PixelShape];
@@ -15,14 +20,14 @@ export function mottled(dark: string, light: string): TileLayer[] {
   ];
 }
 
-/** A picture drawn pixel by pixel, its canvas as large as `rows`. */
-export function pixelPicture(palette: Readonly<Record<string, string>>, rows: readonly string[]): Pick<DrawnProp, keyof TilePicture> {
-  return { width: rows[0].length, height: rows.length, shapes: [{ kind: 'pixels', x: 0, y: 0, rows, palette }] };
+/** A picture drawn pixel by pixel, its canvas as large as `rows`; `shines` has the colour at night of each character that is lit then. */
+export function pixelPicture(palette: Readonly<Record<string, string>>, rows: readonly string[], shines?: Readonly<Record<string, string>>): Pick<DrawnProp, keyof TilePicture> {
+  return { width: rows[0].length, height: rows.length, shapes: [{ kind: 'pixels', x: 0, y: 0, rows, palette, ...(shines && { shines }) }] };
 }
 
-/** A prop drawn pixel by pixel, its canvas as large as `rows`, spread evenly. */
-export function drawn(name: string, amount: number, palette: Readonly<Record<string, string>>, rows: readonly string[]): DrawnProp {
-  return { name, amount, grows: false, ...pixelPicture(palette, rows) };
+/** A prop drawn as {@link pixelPicture} draws, spread evenly. */
+export function drawn(name: string, amount: number, palette: Readonly<Record<string, string>>, rows: readonly string[], shines?: Readonly<Record<string, string>>): DrawnProp {
+  return { name, amount, grows: false, ...pixelPicture(palette, rows, shines) };
 }
 
 /** Rolling hills of the colour `color`. */
@@ -35,19 +40,20 @@ export function mountains([width, height]: readonly [width: number, height: numb
   return { name: 'peak', amount, width, height, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: width, h: height, color, top }] };
 }
 
-/** A wall of the colour `top` with a little `grain` on top, and a tower drawn pixel by pixel. */
+/** A wall of the colour `top` with a little `grain` on top, and a tower drawn as {@link pixelPicture} draws. */
 export function standingWall(
   { top, grain, ...strip }: { readonly top: string; readonly grain: string; readonly width: number; readonly line?: string },
   wall: Omit<TileWall, 'tower'>,
   palette: Readonly<Record<string, string>>,
   rows: readonly string[],
+  shines?: Readonly<Record<string, string>>,
 ): TileRecipe {
   return {
     height: 8,
     liquid: false,
     ground: { base: top, layers: [{ pattern: 'grains', color: grain, size: 2, amount: 2 }] },
     props: [],
-    strip: { ...strip, wall: { ...wall, tower: pixelPicture(palette, rows) } },
+    strip: { ...strip, wall: { ...wall, tower: pixelPicture(palette, rows, shines) } },
   };
 }
 
@@ -83,12 +89,22 @@ const SLANTED_GATE = [
 /**
  * A gate on ground of the colour `base`: its front in `rows`, and for a wall that does not run across the map two of `tower`,
  * 14 pixels high, and between them the top of the wall, its edges and its middle in the colours of `palette` that `top` names, slanted ones with a door.
+ * `shines` has the colour at night of each character of `rows` and `tower` that is lit then; that of `x`, the way through, is the slanted door's too.
  */
-export function gatehouse(base: string, palette: Readonly<Record<string, string>>, [edge, middle]: readonly [edge: string, middle: string], tower: readonly string[], rows: readonly string[]): TileRecipe {
+export function gatehouse(
+  base: string,
+  palette: Readonly<Record<string, string>>,
+  [edge, middle]: readonly [edge: string, middle: string],
+  tower: readonly string[],
+  rows: readonly string[],
+  shines?: Readonly<Record<string, string>>,
+): TileRecipe {
   const { o, f, s, x } = palette;
   const [e, t] = [palette[edge], palette[middle]];
   const picture = (width: number, height: number, shapes: readonly Omit<PixelShape, 'kind'>[]): TilePicture => ({ width, height, shapes: shapes.map(shape => ({ kind: 'pixels', ...shape })) });
-  const towerAt = (left: number, top: number) => ({ x: left, y: top, rows: tower, palette });
+  const lit = { palette, ...(shines && { shines }) };
+  const { x: way }: Partial<Record<string, string>> = shines ?? {};
+  const towerAt = (left: number, top: number) => ({ x: left, y: top, rows: tower, ...lit });
   const wide = tower[0].length;
   const high = tower.length + APART.down;
   return {
@@ -97,9 +113,9 @@ export function gatehouse(base: string, palette: Readonly<Record<string, string>
     ground: { base, layers: [] },
     props: [],
     gate: {
-      across: picture(rows[0].length, rows.length, [{ x: 0, y: 0, rows, palette }]),
+      across: picture(rows[0].length, rows.length, [{ x: 0, y: 0, rows, ...lit }]),
       down: picture(14, high, [towerAt((14 - wide) / 2, 0), { x: 1, y: 7, rows: GATE_TOP, palette: { o, e, t } }, towerAt((14 - wide) / 2, APART.down)]),
-      slanted: picture(SLANTED_GATE[0].length, high, [towerAt(APART.across, 0), { x: 0, y: 8, rows: SLANTED_GATE, palette: { o, e, t, f, s, x } }, towerAt(0, APART.down)]),
+      slanted: picture(SLANTED_GATE[0].length, high, [towerAt(APART.across, 0), { x: 0, y: 8, rows: SLANTED_GATE, palette: { o, e, t, f, s, x }, ...(way && { shines: { x: way } }) }, towerAt(0, APART.down)]),
     },
   };
 }

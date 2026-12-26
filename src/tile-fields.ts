@@ -35,9 +35,9 @@ const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 const nameOf = (path: Path) => `\`${String(path.at(-1))}\``;
 
-/** `field`, which a recipe can leave out. */
+/** `field`, which a recipe can leave out, and which is not there then. */
 export function optional<T>(field: Field<T>): Field<T> & Optional {
-  return { ...field, isOptional: true };
+  return { ...field, absent: undefined, isOptional: true };
 }
 
 /** `field` with its schema under `name` in the `$defs`, for one that is in the recipe more than once. */

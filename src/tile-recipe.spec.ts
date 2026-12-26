@@ -232,6 +232,27 @@ describe('readTileRecipe', () => {
     expect(problems).toEqual([]);
   });
 
+  it('reads what shines at night: a ground, a shape, characters of pixels and the windows of buildings', () => {
+    const buildings = { form: 'gabled', walls: ['#444444'], roofs: ['#884444'], shines: ['#ffd060'], storeys: 2, width: 9 };
+    const pixels = { kind: 'pixels', x: 0, y: 0, rows: ['ab'], palette: { a: '#111111', b: '#222222' }, shines: { b: '#ffd060' } };
+    const shapes = [{ ...BOX, glow: false, shines: '#ffd060' }, pixels];
+    const recipe = { height: 5, liquid: false, ground: { base: '#c04010', layers: [], shines: true }, props: [{ name: 'lamp', amount: 2, width: 8, height: 8, grows: false, shapes }], buildings };
+    expect(readTileRecipe(recipe)).toEqual({ recipe, problems: [] });
+  });
+
+  it('leaves out what cannot shine, saying why', () => {
+    const { prop, problems } = readProp({ shapes: [{ ...BOX, shines: 'yellow' }, ...[{ a: '#ffd060', z: '#ffffff' }, { z: '#ffffff' }].map(shines => ({ kind: 'pixels', rows: ['a'], palette: { a: '#111111' }, shines }))] });
+    expect(prop.shapes.map(shape => ('shines' in shape ? shape.shines : null))).toEqual([null, { a: '#ffd060' }, null]);
+    expect(problems).toEqual([
+      'props.0.shapes.0.shines: `shines` must be a quoted colour written "#rrggbb".',
+      'props.0.shapes.1.shines: Characters without a colour in `palette` do not shine: z',
+      'props.0.shapes.2.shines: Characters without a colour in `palette` do not shine: z',
+    ]);
+    const { recipe, problems: others } = read({ ground: { ...GROUND, shines: 'yes' } });
+    expect(recipe.ground.shines).toBe(false);
+    expect(others).toEqual(['ground.shines: `shines` must be true or false.']);
+  });
+
   it('reads how wide a strip is, a word of its own beside the number of the strip', () => {
     expect(read({ ground: GROUND, strip: { width: 4 }, width: 'narrow' })).toMatchObject({ recipe: { strip: { width: 4 }, width: 'narrow' }, problems: [] });
     const { recipe, problems } = read({ ground: GROUND, strip: { width: 4 }, width: 3 });

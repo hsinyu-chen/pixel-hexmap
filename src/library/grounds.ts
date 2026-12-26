@@ -43,6 +43,11 @@ export function builtOver([base, dark, light]: Colors<[]>, buildings: TileBuildi
   return { height: 5, liquid: false, ground: { base, layers }, props, buildings };
 }
 
+/** `recipe` with a ground that shines at night as it looks by day. */
+export function fiery({ ground, ...recipe }: TileRecipe): TileRecipe {
+  return { ...recipe, ground: { ...ground, shines: true } };
+}
+
 /** Where people work: stained, with grit in it. */
 export const stainedYard = ground(4, [{ pattern: 'blotches', size: 6, amount: 2 }, { pattern: 'grains', size: 3, amount: 1 }]);
 export const strewnRubble = ground(5, [{ pattern: 'blotches', size: 7, amount: 2 }, { pattern: 'grains', size: 3, amount: 1 }]);

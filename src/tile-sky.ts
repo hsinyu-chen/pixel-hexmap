@@ -5,6 +5,7 @@ import { distanceTo, pointsAround } from './tile-around.js';
 import { widened, type Box, type Reach } from './tile-box.js';
 import type { Standing } from './tile-land.js';
 import { hash } from './tile-noise.js';
+import { lightReach } from './tile-sprite.js';
 import { TILE_SIDE } from './tile-recipe.js';
 import type { TileScene } from './tile-scene.js';
 import { remembered } from './tile-values.js';
@@ -53,7 +54,7 @@ export function skyOf(scene: TileScene): Sky | null {
     });
   };
 
-  const farthest = (length: 'width' | 'height') => Math.max(...layers.map(({ pictures }) => pictures[0][length])) / 2 + 1 / side;
+  const farthest = (length: 'width' | 'height') => Math.max(...layers.map(({ pictures }) => pictures[0][length])) / 2 + 1 / side + lightReach(layers.flatMap(({ pictures }) => pictures));
   return {
     // The place of a picture is rounded to whole pixels.
     reach: { side: farthest('width'), up: farthest('height'), down: farthest('height') },
@@ -63,6 +64,7 @@ export function skyOf(scene: TileScene): Sky | null {
 }
 
 /** What `floating` is drawn in at `side` pixels a cell, in cells. */
-export function boxOfFloating({ prop: { width, height }, x, foot }: Floating, side: number): Box {
-  return widened({ left: x - width / 2, top: foot - height, right: x + width / 2, bottom: foot }, { side: 1 / side, up: 1 / side, down: 1 / side });
+export function boxOfFloating({ prop, x, foot }: Floating, side: number): Box {
+  const room = 1 / side + lightReach([prop]);
+  return widened({ left: x - prop.width / 2, top: foot - prop.height, right: x + prop.width / 2, bottom: foot }, { side: room, up: room, down: room });
 }

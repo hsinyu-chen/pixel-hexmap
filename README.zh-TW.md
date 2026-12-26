@@ -227,6 +227,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 |---|---|
 | `ground.base` | 地面的顏色,`#rrggbb` |
 | `ground.layers` | 疊在上面的花紋,最多 6 層:`pattern`(`grains` `blotches` `waves` `cracks` `bricks` `plates` `stripes` `dots`)、`color`、`size` 1–16、`amount` 1–9 |
+| `shines` | 寫在 `ground`、形狀或 `buildings` 裡:[夜裡會亮的東西](#夜裡發亮的東西) |
 | `height` | 0–9;兩種地形相接時,高的蓋在低的上面,但會漫出的蓋在所有不會漫出的上面 |
 | `liquid` | 和陸地相接處有岸與泡沫;它的 `waves` 會動 |
 | `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels`;形狀裡的 `peak` 長成山,`top` 可以給山頂另一種顏色,`mound` 長成又圓又低的丘陵,只畫在自己那片地上 |
@@ -403,25 +404,85 @@ const foodAt = (cell: number) => {
 
 地圖的 `looks` 依表的順序先放生態系:格子的數字小於 `biomes.length` 時就是第幾個生態系,拿它也能查你遊戲裡的資料。後面依序是 `sea`、`lake`、`river`、`road`、`town`、`structure`、`farmland`。`towns` 指的那一格是 `structure`,城鎮的房子與田在它周圍。
 
-## 戰爭迷霧
+## 日夜與迷霧
 
-格子不寫圖樣而寫 `UNSEEN`,就是迷霧,圖上看不出那裡有什麼。`shades` 讓一段時間以前看過的地方變暗。`keepClear` 讓格子的中間空著,留給你自己畫、不會移動的標記,例如地點的名字;會走動的標記直接畫在上面,不然走到哪裡,哪裡的房子就會讓開。這裡的 `map` 是你自己的地圖,`cells` 要是一般的陣列;`daysSince` 記著每個看過的格子是幾天前看的。
+濾鏡是蓋在地圖上的一層顏色,`share` 是遮住多少,0 到 1。不寫 `cells` 就蓋住整張地圖;寫了就只蓋那些格子,並往旁邊的格子淡出。一串濾鏡裡,第一個在最下面。
+
+<img src="docs/filters.png" width="1548" alt="一座有城牆的城市:清晨、中午、黃昏,和窗戶亮起來的夜晚;接著是白天與夜裡的迷霧、周圍標成紅色的區域,最後是 infernal 風格的夜晚,窗戶像在燃燒。">
+
+- **一天的時間**:`daylight(hour)` 給出某個時刻的濾鏡,0 到 24,超過就重新算起;白天是 null,放進濾鏡的清單會直接略過。清晨與黃昏是慢慢變的。
+- **戰爭迷霧**:格子不寫圖樣而寫 `UNSEEN` 就是一片黑,不管蓋什麼濾鏡,圖上都看不出那裡有什麼。`FILTERS.remembered` 給看過、但現在不在視線內的格子;同一批格子蓋兩次會更暗。
+- **一塊區域**:一個國家、法術的範圍、走得到的地方,都是在那些格子上蓋一個顏色。
+
+`paintMap` 在場景後面接濾鏡。這裡的 `map` 是你自己的地圖,`cells` 要是一般的陣列;`daysSince` 記著每個看過的格子是幾天前看的。
 
 <!-- examples/fog.ts#fog -->
 ```ts
-import { SHADES, UNSEEN } from 'pixel-hexmap';
-import { hexScene } from 'pixel-hexmap/draw';
+import { FILTERS, UNSEEN, daylight } from 'pixel-hexmap';
+import { hexScene, paintMap } from 'pixel-hexmap/draw';
 
-const shadeOf = (days: number) => (days < 1 ? SHADES.now : days < 14 ? SHADES.faded : SHADES.old);
+const scene = hexScene({ ...map, cells: map.cells.map((look, cell) => (daysSince.has(cell) ? look : UNSEEN)) });
+const lastSeen = (days: number) => [...daysSince.keys()].filter(cell => daysSince.get(cell)! >= days);
 
-const scene = hexScene({
-  ...map,
-  cells: map.cells.map((look, cell) => (daysSince.has(cell) ? look : UNSEEN)),
-  shades: map.cells.map((_, cell) => shadeOf(daysSince.get(cell) ?? 0)),
-});
+const picture = paintMap(scene, [
+  daylight(21),
+  { ...FILTERS.remembered, cells: lastSeen(1) },
+  { ...FILTERS.remembered, cells: lastSeen(14) },   // once more, and so darker
+]);
 ```
 
 <img src="docs/fog.png" width="876" alt="島的一部分在霧裡:有人站著的附近是亮的,走過的地方比較暗。">
+
+在頁面上,`HexCanvas` 的 `layFilters` 把濾鏡畫在另一張 canvas,疊在地圖上面。地圖維持原樣,時刻一秒換十次也可以:
+
+<!-- examples/filters.ts#filters -->
+```ts
+import { daylight } from 'pixel-hexmap';
+import { HexCanvas, hexScene } from 'pixel-hexmap/draw';
+
+const frame = document.createElement('div');
+frame.style.cssText = 'position: relative; image-rendering: pixelated';
+const [land, over] = [document.createElement('canvas'), document.createElement('canvas')];
+over.style.cssText = 'position: absolute; left: 0; top: 0; pointer-events: none';
+frame.append(land, over);
+document.body.append(frame);
+
+let hour = 17;
+const painter = new HexCanvas(land);
+void painter.layFilters(over, [daylight(hour)]);   // comes with the map
+await painter.show(hexScene(map));
+
+const clock = setInterval(() => {
+  hour += 0.05;
+  void painter.layFilters(over, [daylight(hour)]);
+}, 100);
+```
+
+- 之後每次 `show` 的地圖都會有這些濾鏡,剛看到的格子也不會先亮一下。給空的清單就全部拿掉。
+- 沒有濾鏡時,不會為濾鏡多畫或多留任何東西。像這裡在 `show` 之前先呼叫,第一批濾鏡會跟著地圖一起出現;地圖已經在畫面上的話,要先一塊一塊畫好會發亮的東西才會蓋上,大約和畫那張地圖一樣久。之後蓋住整張地圖的濾鏡怎麼換都是當下就好。
+- 清單是空的時候(例如白天),新的地圖和沒有濾鏡時一樣畫;下一批濾鏡只需要等這段時間變過的部分。
+- 只蓋某些格子的濾鏡畫一次就留著,只要你傳的是同一個 `cells` 陣列;要改就給新的陣列。新的畫好之前,原來那個會留在原位。
+- [會動的水](#會動的水)那幾張 canvas 要放在兩者之間,水才會在濾鏡底下。
+- 濾鏡全部蓋好時,`layFilters` 的結果是 true;先來了別的濾鏡或 `stop`,或是還沒有地圖,就是 false。
+
+`keepClear` 讓格子的中間空著,留給你自己畫、不會移動的標記,例如地點的名字;會走動的標記直接畫在上面,不然走到哪裡,哪裡的房子就會讓開。
+
+### 夜裡發亮的東西
+
+濾鏡寫了 `lights`(0 到 1),地圖上會發亮的東西就會透出來,周圍還有一圈光暈:夜晚是 1,黃昏大約一半。城市的窗戶與招牌、岩漿、螢火蟲一開始就會亮。配方裡用 `shines` 寫哪些東西會亮,白天的樣子不變。
+
+| 欄位 | |
+|---|---|
+| `pixels` 的 `shines` | 會亮的字元各給一個顏色,例如窗戶:`{ g: '#ffc96b' }` |
+| 其他形狀的 `shines` | 夜裡的顏色;`peak` 與 `mound` 不會亮 |
+| `ground.shines` | 寫 `true`,地面就用自己的顏色發亮,像岩漿 |
+| `buildings.shines` | 城市亮著的窗戶的顏色,最多 12 色;沒寫就用 `windows` 的 |
+
+`filterSprite` 把濾鏡用在單獨一張圖上,例如[地點](#地點)的圖:先畫圖,再套濾鏡,最後用 `outlined` 加邊,邊就會是亮的。光暈會讓圖變大,`rim` 也跟著變大。
+
+### 從 0.4 升級
+
+`shades` 和 `SHADES` 拿掉了。原本是 `faded` 的格子蓋一次 `FILTERS.remembered`,`old` 的蓋兩次,上面的 `lastSeen` 就是這樣做。現在只要看過的格子,水都會動。
 
 ## 地點
 
@@ -555,31 +616,27 @@ canvas.addEventListener('click', ({ offsetX, offsetY }) => {
 
 ## 留著畫過的圖
 
-之後還會再看的地圖,不必重畫一次。`pictureKey` 給一個場景一串文字:文字相同,圖就相同,會動的水也是;只要看得出不同,文字就不同。`showKept` 把留著的圖一次放上 canvas,再從那裡接著做:下一次 `show` 只畫不同的地方,水也和 `show` 之後一樣會動。它只複製你的圖,不會改到。這裡的 `canvas` 是頁面上的一張。
+之後還會再看的地圖,不必重畫一次。`pictureKey` 給一個場景一串文字:文字相同,圖就相同,會動的水也是;只要看得出不同,文字就不同。`copy` 把 canvas 上的地圖留下來,蓋過濾鏡的話,濾鏡要用的燈光與黑暗也一起留;`showKept` 把它一次放回去,再從那裡接著做:下一次 `show` 只畫不同的地方,水和 `show` 之後一樣會動,濾鏡也蓋在上面。留著的那份不會被改到。它的結果和 `show` 一樣,只蓋某些格子的濾鏡,以及當初沒有一起留下的燈光,都畫好了才算完成。這裡的 `canvas` 是頁面上的一張。
 
 <!-- examples/kept.ts#kept -->
 ```ts
 import type { HexMap } from 'pixel-hexmap';
-import { HexCanvas, hexScene, pictureKey } from 'pixel-hexmap/draw';
+import { HexCanvas, hexScene, pictureKey, type KeptMap } from 'pixel-hexmap/draw';
 
-const pictures = new Map<string, HTMLCanvasElement>();
+const keptMaps = new Map<string, KeptMap>();
 const painter = new HexCanvas(canvas);
 
-async function show(map: HexMap) {
+async function show(map: HexMap): Promise<void> {
   const scene = hexScene(map);
   const key = pictureKey(scene);
-  const kept = pictures.get(key);
-  if (kept) return painter.showKept(scene, kept);
+  const kept = keptMaps.get(key);
+  if (kept) await painter.showKept(scene, kept);
   // Only a part of it is painted when a newer map comes.
-  if (!await painter.show(scene)) return;
-  const picture = document.createElement('canvas');
-  [picture.width, picture.height] = [canvas.width, canvas.height];
-  picture.getContext('2d')?.drawImage(canvas, 0, 0);
-  pictures.set(key, picture);
+  else if (await painter.show(scene)) keptMaps.set(key, painter.copy());
 }
 ```
 
-要留幾張、什麼時候丟掉,由你決定,一個像素佔 4 位元組。不要的 canvas 把 `width` 設成 0,不然 Safari 不會放掉它的記憶體。這串文字只在套件的同一個版本裡有效。
+要留幾張、什麼時候丟掉,由你決定:`pixels` 是一份佔多少像素,每個 4 位元組:和圖本身一樣多,蓋過濾鏡的最多四倍。不要的那份呼叫 `letGo`,不然 Safari 不會放掉它的記憶體。這串文字只在套件的同一個版本裡有效。
 
 ## 放進別的引擎
 
@@ -642,9 +699,28 @@ await show(map);
 | Konva | `new Konva.Image({ image: canvas })` | `layer.batchDraw()` | 圖層設定 `imageSmoothingEnabled: false` | `image.destroy()` |
 | Excalibur | `ImageSource.fromHtmlCanvasElement(canvas, { filtering: ImageFiltering.Pixel })`,是一份副本,等 `ready` 完成才能用 | 做一個新的 | 同左邊的 `filtering` | `unload()` |
 
-範例用 PixiJS 8.24、Phaser 3.90 和 4.3 實際跑過。three.js 0.188、Konva 10.14 和 Excalibur 1.0 這三列是讀它們的程式碼寫的,沒有跑過。
+範例用 PixiJS 8.24、Phaser 3.90 和 4.3 實際跑過。three.js 0.188、Konva 10.14 和 Excalibur 1.0 這三列是讀它們的程式碼寫的,沒有跑過;濾鏡那一段也還沒跑過。
 
-引擎有自己的貼圖表,`pictureKey` 正好當它的鍵。這段接在上面的例子後面:
+[濾鏡](#日夜與迷霧)是第二張貼圖,放在地圖和水的上面。這段接在上面的例子後面:
+
+<!-- examples/engines/pixi.ts#filters -->
+```ts
+import { daylight } from 'pixel-hexmap';
+
+const over = document.createElement('canvas');
+const layer = ground.addChild(new Sprite(sharp(over)));
+layer.zIndex = 1;   // above the water
+
+async function setHour(hour: number) {
+  await painter.layFilters(over, [daylight(hour)]);
+  layer.texture.source.update();
+}
+await setHour(20);
+```
+
+每次 `layFilters` 完成,都要告訴引擎這張貼圖變了;每次 `show` 之後也要,濾鏡會跟著地圖改變。
+
+引擎有自己的貼圖表,`pictureKey` 正好當它的鍵:
 
 <!-- examples/engines/pixi.ts#kept -->
 ```ts

@@ -1,8 +1,9 @@
 import { besides, centreOfCell, drawnCellAt, drawnCentre, halfHeightAt, hexDistance, sheetSpan, type SheetPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { pointsAround } from './tile-around.js';
-import { farthest, type Box, type Reach } from './tile-box.js';
+import { farthest, widened, type Box, type Reach } from './tile-box.js';
 import { Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
+import { LIGHT_REACH } from './tile-lights.js';
 import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { TILE_SIDE } from './tile-recipe.js';
@@ -43,7 +44,7 @@ export interface Grown {
   readonly form: Form;
 }
 
-/** The part of the picture `grown` is drawn in at `side` pixels a cell. */
+/** The part of the picture `grown` is drawn in at `side` pixels a cell, but for its light. */
 export function boxOf({ prop, x, foot, height, form }: Grown, side: number): Box {
   const scale = height / prop.height;
   const box = { left: x, right: x, top: foot, bottom: foot };
@@ -62,6 +63,12 @@ export function boxOf({ prop, x, foot, height, form }: Grown, side: number): Box
     }
   }
   return box;
+}
+
+/** {@link boxOf} with its light. */
+export function drawnBoxOf(grown: Grown, side: number): Box {
+  const box = boxOf(grown, side);
+  return grown.prop.shines ? widened(box, { side: LIGHT_REACH, up: LIGHT_REACH, down: LIGHT_REACH }) : box;
 }
 
 /**
@@ -91,7 +98,7 @@ export class Relief {
 
   private constructor(private readonly scene: TileScene) {
     const props = scene.looks.flatMap(({ growing }) => growing);
-    const largest = props.flatMap(prop => FORM_KINDS.map(kind => boxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt: bluntness(1) } }, scene.side)));
+    const largest = props.flatMap(prop => FORM_KINDS.map(kind => drawnBoxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt: bluntness(1) } }, scene.side)));
     this.reach = farthest(largest.map(({ left, top, right, bottom }) => ({ side: Math.max(-left, right), up: -top, down: bottom })));
     this.depth = new Depth(scene, scene.land);
     this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / TILE_SIDE + 0.1;

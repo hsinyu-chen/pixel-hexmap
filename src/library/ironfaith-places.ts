@@ -1,5 +1,5 @@
 import { ashen } from './ironfaith-ashes.js';
-import { BONE, BRASS, CLOTH, DARK, FIRE, IRON, LAMP, SHADE, SMOKE } from './ironfaith-paint.js';
+import { BONE, BRASS, CLOTH, DARK, FIRE, FIRELIGHT, IRON, LAMP, LAMPLIGHT, ROSELIGHT, SHADE, SMOKE } from './ironfaith-paint.js';
 import { IRONFAITH_TILES } from './ironfaith-tiles.js';
 import { grouped, standing, type Places } from './place-parts.js';
 import { SHARED_PLACES } from './shared-places.js';
@@ -34,7 +34,7 @@ const SIGN = pixelPicture({ ...LAMP, o: IRON.o, m: IRON.m, d: IRON.d, F: FIRE.F 
   'omnnnnndo',
   'odddddddo',
   '.ooooooo.',
-]);
+], { ...LAMPLIGHT, F: FIRELIGHT.F });
 
 /** Pointed gables edged in bone, lamps behind iron; what the style does not draw itself is the shared picture in its colours. */
 export const IRONFAITH_PLACES = {
@@ -75,7 +75,7 @@ export const IRONFAITH_PLACES = {
     'ohhlylllylolonnyynnomoydddyddddo',
     'ohhlllllllolonnyynnomodddddddddo',
     'oooooooooooooooyyooooooooooooooo',
-  ]),
+  ], LAMPLIGHT),
   village: pixelPicture({ ...IRON, ...CLOTH, ...LAMP, ...SMOKE, F: FIRE.F, G: BRASS.G, v: '#b0a488', b: BONE.b, k: DARK }, [
     '.............................s.',
     '...............oo...........st.',
@@ -113,7 +113,7 @@ export const IRONFAITH_PLACES = {
     '.olllllllokkoo.....orrkyyykRRo.',
     '.olllllllooooo.....orrkyyykRRo.',
     'ooooooooooooooo...ooookkkkkoooo',
-  ]),
+  ], { ...LAMPLIGHT, F: FIRELIGHT.F }),
   house: pixelPicture({ ...IRON, ...LAMP, ...SMOKE, x: SHADE, b: BONE.b, k: DARK, g: BRASS.g }, [
     '........g..........ss....',
     '........o.........sst....',
@@ -150,7 +150,7 @@ export const IRONFAITH_PLACES = {
     '.ohhllllokkkkomomooooodo.',
     '.ohhllllokkkkomommdddddo.',
     '.ooooooooooooooooooooooo.',
-  ]),
+  ], LAMPLIGHT),
   inn: pixelPicture({ ...IRON, ...LAMP, ...SMOKE, x: SHADE, b: BONE.b, g: BRASS.g }, [
     '...................sst..........',
     '..................sst...........',
@@ -188,7 +188,7 @@ export const IRONFAITH_PLACES = {
     '.oooooolonnnonnnomooooodo.......',
     '.ohhllllonnnonnnommmmmddo.......',
     '.oooooooooooooooooooooooo.......',
-  ]),
+  ], LAMPLIGHT),
   shop: pixelPicture({ ...IRON, ...BONE, ...BRASS, ...CLOTH, ...LAMP, k: DARK }, [
     '.............bb................',
     '............bbbb...............',
@@ -223,7 +223,7 @@ export const IRONFAITH_PLACES = {
     '.ohhllllllllllmmmokkkkkkooGGGGo',
     '.ohhllllllllllmmmokkkkkkoolmmdo',
     '.ooooooooooooooooooooooooooooo.',
-  ]),
+  ], LAMPLIGHT),
   castle: pixelPicture({ ...IRON, ...BONE, ...BRASS, ...CLOTH, ...LAMP, k: DARK, x: SHADE }, [
     '................y...............',
     '................o............o..',
@@ -261,7 +261,7 @@ export const IRONFAITH_PLACES = {
     'ohlllllllmoxokkokkkoxodddddddddo',
     'ohlllllllmoxokkokkkoxodddddddddo',
     'oooooooooooooGGGGGGooooooooooooo',
-  ]),
+  ], LAMPLIGHT),
   palace: pixelPicture({ ...IRON, ...BRASS, ...CLOTH, ...LAMP, w: '#d8ccb0', v: '#b0a488', u: '#837862', b: BONE.b, x: SHADE, k: DARK, F: FIRE.F }, [
     '...............gG...............',
     '...............go...............',
@@ -298,7 +298,7 @@ export const IRONFAITH_PLACES = {
     'oooooobwwwobokkyykkovouuuuoooooo',
     'owwvvobwwwobokkyykkovouuuuovvvuo',
     'oooooooooooooooooooooooooooooooo',
-  ]),
+  ], { ...LAMPLIGHT, F: FIRELIGHT.F }),
   tower: pixelPicture({ ...IRON, ...BONE, ...LAMP, F: FIRE.F, k: DARK, g: BRASS.g }, [
     '...........y...........',
     '...........o...........',
@@ -336,7 +336,7 @@ export const IRONFAITH_PLACES = {
     'oBBBBBBBBokkkoBBBBBBBBo',
     'ollllllllokkkommmmmmmmo',
     'ooooooooooooooooooooooo',
-  ]),
+  ], { ...LAMPLIGHT, F: FIRELIGHT.F }),
   temple: pixelPicture({ ...IRON, ...BRASS, ...CLOTH, ...LAMP, b: BONE.b, F: FIRE.F, k: DARK }, [
     '..............oooo..............',
     '.......y......obbo.......y......',
@@ -372,7 +372,7 @@ export const IRONFAITH_PLACES = {
     'olloolooomolookknkkoodomooododdo',
     'olloolllmmolookyyykoodommmddoddo',
     'oooooooooooooooyyyoooooooooooooo',
-  ]),
+  ], { ...LAMPLIGHT, ...ROSELIGHT, F: FIRELIGHT.F }),
   shrine: pixelPicture({ ...IRON, ...BONE, ...CLOTH, ...LAMP, k: DARK, g: BRASS.g }, [
     '...............g...............',
     '...g..........ogo.........g....',
@@ -407,7 +407,7 @@ export const IRONFAITH_PLACES = {
     'ollllllllllmmmmmmmmmmdddddddddo',
     'ollllllllllmmmmmmmmmmdddddddddo',
     'ooooooooooooooooooooooooooooooo',
-  ]),
+  ], LAMPLIGHT),
   monument: pixelPicture({ ...IRON, ...BONE, ...BRASS, ...LAMP, k: DARK }, [
     '...........g...........',
     '...........g...........',
@@ -444,7 +444,7 @@ export const IRONFAITH_PLACES = {
     'ooooooooooooooooooooooo',
     'ohhllllllmmmmmddddddddo',
     'ooooooooooooooooooooooo',
-  ]),
+  ], LAMPLIGHT),
   mine: pixelPicture({ ...IRON, ...BONE, ...LAMP, x: SHADE, e: '#808287', k: DARK, f: FIRE.f, g: BRASS.g }, [
     '.....y....................y.....',
     '.....o....................o.....',
@@ -478,7 +478,7 @@ export const IRONFAITH_PLACES = {
     'oooohlmookkkkkkkkkkkkooooooooooo',
     '...ooooooooooooooooooobBooobBo..',
     '......................oo...oo...',
-  ]),
+  ], { ...LAMPLIGHT, f: FIRELIGHT.f }),
   factory: pixelPicture({ ...IRON, ...BRASS, ...LAMP, ...FIRE, ...SMOKE, R: CLOTH.R, x: SHADE, b: BONE.b }, [
     '.........................ss.....',
     '.......ss...............sst.....',
@@ -515,7 +515,7 @@ export const IRONFAITH_PLACES = {
     'ohlllmmmmoxxxFFFFFFxxxommmdddddo',
     'ohlllmmmmoxxxffffffxxxommmdddddo',
     'oooooooooooooooooooooooooooooooo',
-  ]),
+  ], { ...LAMPLIGHT, ...FIRELIGHT }),
   ruins: pixelPicture({ ...IRON, ...CLOTH, g: BRASS.g, k: DARK }, [
     '.......o........................',
     '......ol........................',

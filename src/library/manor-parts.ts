@@ -7,8 +7,11 @@ export function estate(name: string, ...parts: readonly (readonly [picture: Tile
   return { name, amount: 1, grows: false, ...grouped(...parts) };
 }
 
-/** A pond with a rim of stone. Letters: `s` stone, `o` the edge of the water, `l`, `w` and `d` water from light to dark. */
-export function pond(palette: Readonly<Record<'s' | 'o' | 'l' | 'w' | 'd', string>>): TilePicture {
+type PondLetter = 's' | 'o' | 'l' | 'w' | 'd';
+type FountainLetter = 'o' | 'l' | 'm' | 's' | 'w' | 'd';
+
+/** A pond with a rim of stone. Letters: `s` stone, `o` the edge of the water, `l`, `w` and `d` water from light to dark; `shines` has the colour at night of those lit then. */
+export function pond(palette: Readonly<Record<PondLetter, string>>, shines?: Readonly<Partial<Record<PondLetter, string>>>): TilePicture {
   return pixelPicture(palette, [
     '..ssssssss..',
     '.soooooooss.',
@@ -16,11 +19,11 @@ export function pond(palette: Readonly<Record<'s' | 'o' | 'l' | 'w' | 'd', strin
     'sodwwwwllwos',
     '.soddwwwwos.',
     '..ssssssss..',
-  ]);
+  ], shines);
 }
 
-/** A fountain between two clipped trees. Letters: `o` outline, `l` and `m` leaves, `s` stone, `w` and `d` water. */
-export function fountain(palette: Readonly<Record<'o' | 'l' | 'm' | 's' | 'w' | 'd', string>>): TilePicture {
+/** A fountain between two clipped trees. Letters: `o` outline, `l` and `m` leaves, `s` stone, `w` and `d` water; `shines` has the colour at night of those lit then. */
+export function fountain(palette: Readonly<Record<FountainLetter, string>>, shines?: Readonly<Partial<Record<FountainLetter, string>>>): TilePicture {
   return pixelPicture(palette, [
     '...o......ww......o...',
     '..olo....wddw....olo..',
@@ -28,7 +31,7 @@ export function fountain(palette: Readonly<Record<'o' | 'l' | 'm' | 's' | 'w' | 
     '.olmmo.osdwwdso.olmmo.',
     '.olmmo.sdwddwds.olmmo.',
     '..ooo..osssssso..ooo..',
-  ]);
+  ], shines);
 }
 
 /** A pool with straight sides. Letters: `s` its rim, `l`, `w` and `d` water from light to dark. */

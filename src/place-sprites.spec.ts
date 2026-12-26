@@ -4,6 +4,7 @@ import { PLACE_KINDS, type PlaceKind } from './place-kinds.js';
 import { drawPlace, outlined, ringsAround, ruinOf, silhouetteOf } from './place-sprites.js';
 import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
 import { firstDifference, pixelWords } from './testing/picture-compare.js';
+import { filterSprite } from './tile-filter.js';
 import { lightness, rgbOf, type Rgb } from './tile-pixels.js';
 import { TILE_LIMITS, type TilePicture } from './tile-recipe.js';
 import { TILE_SET_IDS, type TileSetId } from './tile-sets.js';
@@ -307,6 +308,24 @@ describe('outlined', () => {
     const town = drawPlace('town', 'medieval');
     expect(firstDifference(outlined(town).pixels, town.pixels)).toBeNull();
     expect(outlined(town).rim).toBe(town.rim);
+  });
+});
+
+describe('what shines on a picture', () => {
+  const lamp = drawSprite({ width: 7, height: 7, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: [...wall(7, 3), 'xxxyxxx', ...wall(7, 3)], palette: { x: '#5a2020', y: '#404040' }, shines: { y: '#ffd060' } }] }, GRASS, 24);
+  const night = [{ color: '#000000', share: 1, lights: 1 }];
+
+  it('stays in its place inside an edge, which keeps its colour once it is put around afterwards', () => {
+    const colorsAt = (sprite: Sprite, x: number, y: number) => [...sprite.pixels.data.subarray(((y + sprite.rim) * sprite.pixels.width + x + sprite.rim) * 4, ((y + sprite.rim) * sprite.pixels.width + x + sprite.rim) * 4 + 4)];
+    const [before, after] = [filterSprite(outlined(lamp, [255, 255, 255]), night), outlined(filterSprite(lamp, night), [255, 255, 255])];
+    for (const sprite of [before, after]) expect(colorsAt(sprite, 3, 3)).toEqual([255, 208, 96, 255]);
+    expect(colorsAt(before, 3, -2).slice(0, 3)).toEqual([0, 0, 0]);
+    expect(drawnOf(after).filter(({ color }) => color[0] === 255 && color[2] === 255).length).toBeGreaterThan(20);
+  });
+
+  it('is gone from ruins and from a dark shape', () => {
+    expect(lamp.light).toBeDefined();
+    for (const change of [ruinOf, silhouetteOf]) expect(change(lamp)).not.toHaveProperty('light');
   });
 });
 

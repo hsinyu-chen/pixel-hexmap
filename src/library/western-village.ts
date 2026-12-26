@@ -3,7 +3,7 @@ import { estate } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
 import { BOULDER_ROWS, ROCK_ROWS, TUFT_ROWS, drawn, mottled, pixelPicture } from './tile-parts.js';
 import { gabledHouse, roundTree, type Village } from './village-parts.js';
-import { ADOBE, BUTTE, PADDOCK, TIMBER, WEATHERBOARD, WESTERN_TILES } from './western-tiles.js';
+import { ADOBE, BUTTE, LAMPLIGHT, PADDOCK, TIMBER, WEATHERBOARD, WESTERN_TILES } from './western-tiles.js';
 
 const RED_ROCK = { o: '#4a1f16', l: '#f0b07a', m: '#c46c46', d: '#8f452d' };
 const COTTONWOOD = { o: '#343a14', h: '#e6e688', l: '#c6cc5c', m: '#9aa640', d: '#6e7c2c', t: '#dccba8', u: '#a08a6a' };
@@ -21,9 +21,9 @@ const HACIENDA_ROWS = [
   'orrrdrrowwwwvorrdrrdro',
   'oooooooowwkwvooooooooo',
   'owwwwwwowkkkvowwwwwvvo',
-  'owkwkkwowkkkvowkkwkkvo',
-  'owkwkkwowkkkvowkkwkkvo',
-  'owkwkkwowkkkvowkkwkkvo',
+  'owgwggwowkkkvowkkwggvo',
+  'owgwggwowkkkvowkkwggvo',
+  'owgwggwowkkkvowkkwggvo',
   'oooooooooooooooooooooo',
 ];
 
@@ -199,7 +199,7 @@ export const WESTERN_VILLAGE = {
         'opoWwwwwwokkkowwwssopo',
         'oppppppppppppppppppppo',
         'oooooooooooooooooooooo',
-      ]),
+      ], { g: LAMPLIGHT }),
       drawn('general store', 3, { o: '#2e1d13', W: '#cfe0d0', w: '#a3c0b0', s: '#6b8a7c', y: '#f2c65a', k: '#3a2216', a: '#c8503c', c: '#f8ecd2', b: '#7a4a2c', g: '#5f8aa0', p: '#d2a066' }, [
         '.....ooooooooo.....',
         '.ooooWWWWWWWwsoooo.',
@@ -217,15 +217,15 @@ export const WESTERN_VILLAGE = {
         '.oWwwwwwokkowwwwso.',
         'opppppppppppppppppo',
         'ooooooooooooooooooo',
-      ]),
-      drawn('homestead', 3, { o: '#2e1d13', h: '#c39a6c', l: '#a3774c', m: '#8a623c', d: '#66452a', w: '#efe6d2', v: '#cdbfa4', b: '#7a5a3c', k: '#5a3520', g: '#7fb0bc', s: '#a89c90', t: '#857a70' }, gabledHouse({ width: 20, roof: 9, wall: 6, chimney: true })),
+      ], { g: LAMPLIGHT }),
+      drawn('homestead', 3, { o: '#2e1d13', h: '#c39a6c', l: '#a3774c', m: '#8a623c', d: '#66452a', w: '#efe6d2', v: '#cdbfa4', b: '#7a5a3c', k: '#5a3520', g: '#7fb0bc', s: '#a89c90', t: '#857a70' }, gabledHouse({ width: 20, roof: 9, wall: 6, chimney: true }), { g: LAMPLIGHT }),
     ],
   },
   structure: {
     ...WESTERN_TILES.structure,
     layout: 'each',
     props: [
-      drawn('grand hotel', 4, { o: '#2a1a12', W: '#f7ecd4', w: '#dccaa6', s: '#a8926c', r: '#a8322c', y: '#ffd86a', g: '#8cc0cc', p: '#c98f57', b: '#6f4727', d: '#8c4a2c', k: '#2a1810' }, [
+      drawn('grand hotel', 4, { o: '#2a1a12', W: '#f7ecd4', w: '#dccaa6', s: '#a8926c', r: '#a8322c', y: '#ffd86a', g: '#8cc0cc', p: '#c98f57', b: '#6f4727', d: '#8c4a2c', k: '#2a1810', G: '#8cc0cc' }, [
         '..........oooo..........',
         '.......ooorryrroo.......',
         '..oooooWWWWWWWWwwooooo..',
@@ -235,8 +235,8 @@ export const WESTERN_VILLAGE = {
         '.oWryryyrryryryrryyrrso.',
         '.oWrrrrrrrrrrrrrrrrrrso.',
         '.oWwwwwwwwwwwwwwwwwwsso.',
-        '.oWwogowogowwogowogowso.',
-        '.oWwogowogowwogowogowso.',
+        '.oWwogowoGowwogowogowso.',
+        '.oWwogowoGowwogowogowso.',
         'oooooooooooooooooooooooo',
         'opopopopopopopopopopopoo',
         'opopopopopopopopopopopoo',
@@ -248,14 +248,14 @@ export const WESTERN_VILLAGE = {
         'opoWwwwwwwdkkkdwwwwssopo',
         'oppppppppppppppppppppppo',
         'oooooooooooooooooooooooo',
-      ]),
+      ], { g: LAMPLIGHT }),
     ],
   },
   manor: {
     ...WESTERN_TILES.manor,
     layout: 'each',
     props: [
-      drawn('hacienda', 1, ADOBE, HACIENDA_ROWS),
+      drawn('hacienda', 1, ADOBE, HACIENDA_ROWS, { g: LAMPLIGHT }),
       drawn('ranch house', 1, WEATHERBOARD, [
         '..............oooo....',
         '...oooooooooooosto....',
@@ -264,17 +264,17 @@ export const WESTERN_VILLAGE = {
         'ohrrdrrrdrrrdrrrdrrddo',
         'oooooooooooooooooooooo',
         '.owwwwwwwwwwwwwwwwvvo.',
-        '.owogowoggooggowoggoo.',
-        '.owogowoggooggowoggoo.',
+        '.owogowoggooggowoGGoo.',
+        '.owogowoggooggowoGGoo.',
         'oooooooooooooooooooooo',
         'opwpwwpwpwppwpwpwpwpwo',
         'oooooooooooooooooooooo',
-        '.pwggwpggwokowggpwggp.',
-        '.pwggwpggwokowggpwggp.',
+        '.pwggwpGGwokowggpwggp.',
+        '.pwggwpGGwokowggpwggp.',
         '.pwwwwpwwwokowwwpwwvp.',
         'oooooooooooooooooooooo',
-      ]),
-      estate('hacienda with a paddock', [pixelPicture(ADOBE, HACIENDA_ROWS), 1, 0], [PADDOCK, 0, 14]),
+      ], { g: LAMPLIGHT }),
+      estate('hacienda with a paddock', [pixelPicture(ADOBE, HACIENDA_ROWS, { g: LAMPLIGHT }), 1, 0], [PADDOCK, 0, 14]),
     ],
   },
   fence: {
@@ -315,7 +315,7 @@ export const WESTERN_VILLAGE = {
         '.oWwWwWokgggowWwWwsso.',
         '.oWwWwWoggggowWwWwsso.',
         'oooooooooooooooooooooo',
-      ]),
+      ], { y: LAMPLIGHT }),
       ...WESTERN_TILES.industry.props.slice(0, 2),
     ],
   },

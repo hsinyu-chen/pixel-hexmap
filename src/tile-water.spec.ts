@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawnCellAt } from './hex-layout.js';
-import { SHADES, type TerrainLook } from './hex-map.js';
+import type { TerrainLook } from './hex-map.js';
 import { movingBox } from './tile-change.js';
 import { Land } from './tile-land.js';
 import { tileIn } from './tile-library.js';
@@ -119,19 +119,15 @@ describe('waterPainter', () => {
   describe('under fog', () => {
     const SIZE = 9;
     const isSeen = ([col, row]: At) => (col - 4) ** 2 + (row - 4) ** 2 <= 8;
-    /** Of the cells seen, those east of the middle are faded or old. */
-    const sight = new Map(Array.from({ length: SIZE * SIZE }, (_, i): [number, number] => {
-      const [col, row] = atNumber(SIZE, i);
-      return [i, col <= 4 ? SHADES.now : [SHADES.faded, SHADES.old][row % 2]];
-    }).filter(([i]) => isSeen(atNumber(SIZE, i))));
+    const sight = new Set([...Array(SIZE * SIZE).keys()].filter(i => isSeen(atNumber(SIZE, i))));
     const rowsWith = (hidden: string) => Array.from({ length: SIZE }, (_, r) => Array.from({ length: SIZE }, (_, c) => (isSeen([c, r]) ? 's' : hidden)).join(''));
     const tiles: Tiles = { s: 'sea', g: 'grass', m: 'mountain' };
 
-    it('moves the water of clear cells alone, none in a dimmed one and none in one never seen', () => {
+    it('moves the water of the cells ever seen alone', () => {
       const moved = movedIn(landOf(rowsWith('s'), tiles, sight, true));
       const cells = new Set(drawnAt(moved).map(pixel => cellAt(moved[0], pixel)));
       expect(cells.size).toBeGreaterThan(8);
-      expect([...cells].filter(cell => sight.get(cell) !== SHADES.now)).toEqual([]);
+      expect([...cells].filter(cell => !sight.has(cell))).toEqual([]);
     });
 
     it('gives nothing away of a cell never seen', () => {
@@ -141,10 +137,10 @@ describe('waterPainter', () => {
       for (const other of others) expect(other.frames.every((frame, i) => frame === first.frames[i])).toBe(true);
     });
 
-    it('moves within its box where one cell alone is clear, at the edge of the map too', () => {
+    it('moves within its box where one cell alone was seen, at the edge of the map too', () => {
       const size = 4;
       for (let cell = 0; cell < size * size; cell++) {
-        const land = landOf(Array.from({ length: size }, () => 's'.repeat(size)), tiles, new Map(Array.from({ length: size * size }, (_, i) => [i, i === cell ? SHADES.now : SHADES.faded])));
+        const land = landOf(Array.from({ length: size }, () => 's'.repeat(size)), tiles, new Set([cell]));
         const [box, whole] = [movingBox(land)!, wholeBox(land.scene)];
         const { width } = movedIn(land)[0];
         const outside = drawnAt(movedIn(land)).filter(at => at % width < box.left || at % width >= box.right || at < box.top * width || at >= box.bottom * width);
@@ -153,9 +149,8 @@ describe('waterPainter', () => {
       }
     });
 
-    it('has no part that moves once no water is clear', () => {
-      const old = new Map([...sight.keys()].map(cell => [cell, SHADES.faded]));
-      const land = landOf(rowsWith('s'), tiles, old);
+    it('has no part that moves where no water was seen', () => {
+      const land = landOf(rowsWith('s'), tiles, new Set());
       expect(movingBox(land)).toBeNull();
       expect(waterPainter(land)(wholeBox(land.scene))).toBeNull();
     });

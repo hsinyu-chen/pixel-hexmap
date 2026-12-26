@@ -44,6 +44,20 @@ async function show(map: HexMap) {
 await show(map);
 // #endregion
 
+// #region filters
+import { daylight } from 'pixel-hexmap';
+
+const over = document.createElement('canvas');
+const layer = ground.addChild(new Sprite(sharp(over)));
+layer.zIndex = 1;   // above the water
+
+async function setHour(hour: number) {
+  await painter.layFilters(over, [daylight(hour)]);
+  layer.texture.source.update();
+}
+await setHour(20);
+// #endregion
+
 // #region kept
 import { Cache } from 'pixi.js';
 import { pictureKey } from 'pixel-hexmap/draw';
@@ -62,4 +76,4 @@ async function textureOf(map: HexMap): Promise<Texture> {
 }
 // #endregion
 
-export { app, ground, map, show, textureOf };
+export { app, ground, map, setHour, show, textureOf };

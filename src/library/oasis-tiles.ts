@@ -1,8 +1,12 @@
 import type { Style } from '../tile-sets.js';
 import { builtOver, dirtRoad, flaggedCourt, forestFloor, hillside, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, strewnRubble, tendedGrounds, troddenEarth } from './grounds.js';
 import { estate, pool } from './manor-parts.js';
-import { CROP_ROWS, drawn, gatehouse, mottled, mountains, pixelPicture, ROCK_ROWS, rollingHill, RUBBLE_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
+import { CROP_ROWS, drawn, FIRELIGHT, gatehouse, mottled, mountains, pixelPicture, ROCK_ROWS, rollingHill, RUBBLE_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
 import { WASTELAND_TILES } from './wasteland-tiles.js';
+
+/** What shines at night: the oil lamps in what opens in the clay walls. */
+export const LAMPLIGHT = '#ffc868';
+const LIT = { k: LAMPLIGHT };
 
 const CLAY = { o: '#4a2f1c', l: '#fbe8c0', m: '#e2c08a', d: '#b48a58', k: '#5a3a26' };
 const DOME = { b: '#4fb0c0', c: '#a2e4e8', e: '#2c7c94', y: '#ffd76a' };
@@ -29,9 +33,9 @@ const MARKET_TENT = drawn('market tent', 2, { o: '#4a2f1c', r: '#d8573c', w: '#f
   '..otkkkkkto..',
   '..otkkkkkto..',
   '..ooooooooo..',
-]);
+], LIT);
 const VILLA = { ...CLAY, ...DOME };
-const ARCADED_VILLA = pixelPicture(VILLA, [
+const ARCADED_VILLA = pixelPicture({ ...VILLA, n: CLAY.k }, [
   '...........yy...........',
   '..........oooo..........',
   '.........ocbbeo.........',
@@ -42,12 +46,12 @@ const ARCADED_VILLA = pixelPicture(VILLA, [
   'oooooooolkllkmkdoooooooo',
   'olllllloooooooooommmmmdo',
   'olllllllllllmmmmmmmmmmdo',
-  'ollklllklllkkmmmkmmmkmdo',
-  'olkkklkkklkkkkmkkkmkkkdo',
-  'olkkklkkklkkkkmkkkmkkkdo',
-  'olkkklkkklkkkkmkkkmkkkdo',
+  'ollklllnlllkkmmmnmmmkmdo',
+  'olkkklnnnlkkkkmnnnmkkkdo',
+  'olkkklnnnlkkkkmnnnmkkkdo',
+  'olkkklnnnlkkkkmnnnmkkkdo',
   'oooooooooooooooooooooooo',
-]);
+], LIT);
 const TILED_POOL = pool({ s: '#f4e3bd', l: '#c4f4f0', w: '#54bcc8', d: '#2f93a8' });
 
 /** Caravan cities between dunes and oases, and the kings buried under the sand. */
@@ -90,19 +94,19 @@ export const OASIS_TILES = {
       'olmolkkkkkmddolmo',
       'olmolkkkkkmddolmo',
       'ooooooooooooooooo',
-    ]),
-    drawn('clay houses', 5, CLAY, [
+    ], LIT),
+    drawn('clay houses', 5, { ...CLAY, n: CLAY.k }, [
       '......ooooooo..',
       '......olllmdo..',
       '......olklmdo..',
       'oooooooolkmdooo',
       'ollllmmoolmdomo',
-      'olkllkmmoooodmo',
+      'olkllnmmoooodmo',
       'olklllmmmmddkmo',
-      'ollllkkmmmddkmo',
-      'olmllkkmmmdddmo',
+      'ollllnnmmmddkmo',
+      'olmllnnmmmdddmo',
       'ooooooooooooooo',
-    ]),
+    ], LIT),
     MARKET_TENT,
   ]),
   city: builtOver(['#c8a876', '#b99866', '#dcbf8e'], {
@@ -110,6 +114,7 @@ export const OASIS_TILES = {
     walls: ['#d8ae74', '#caa066', '#e2bd84', '#bd9058'],
     roofs: ['#f2d49a', '#e8c384', '#deb272', '#f7dfae', '#d2a264', '#ecca8e'],
     signs: ['#d8573c', '#2f93b0', '#e8b04a'],
+    shines: [LAMPLIGHT, '#ffb450'],
     storeys: 2,
     width: 9,
   }, [{ ...MARKET_TENT, amount: 6 }, drawn('domed house', 6, { ...CLAY, ...DOME }, [
@@ -123,7 +128,7 @@ export const OASIS_TILES = {
     'olmkkkmdo',
     'olmkkkmdo',
     'ooooooooo',
-  ]), drawn('palm', 4, PALM, PALM_ROWS)]),
+  ], LIT), drawn('palm', 4, PALM, PALM_ROWS)]),
   structure: flaggedCourt(['#d2b98c', '#c8ae81', '#dec699', '#5aa6b0'], [
     drawn('domed palace', 3, { o: '#3a2418', R: '#69b1c6', r: '#2f93b0', x: '#21677b', W: '#eedab2', w: '#e6c98e', s: '#aa9569', g: '#f2c14a', k: '#5a3520', b: '#3f7f92' }, [
       '...........oo...........',
@@ -148,14 +153,14 @@ export const OASIS_TILES = {
       'oWwsoWwwwwkkkkwwwssoWwso',
       'oWwsoWwwwwkkkkwwwssoWwso',
       '.ooo.oooooooooooooo.ooo.',
-    ]),
+    ], { b: LAMPLIGHT }),
   ]),
   manor: tendedGrounds({ base: '#8db556', layers: [...mottled('#83aa4e', '#98c062'), { pattern: 'dots', color: '#e8745a', size: 5, amount: 1 }, { pattern: 'plates', color: '#e2c88e', size: 16, amount: 5 }] }, [
     estate('villa with arcades', [ARCADED_VILLA, 0, 0]),
-    drawn('house with a wind tower', 1, VILLA, [
+    drawn('house with a wind tower', 1, { ...VILLA, n: CLAY.k }, [
       '.ooooo.........',
       '.olmdo.........',
-      '.okkko.........',
+      '.onnno.........',
       '.olmdo.........',
       '.olmdoooooooo..',
       'oolmdolllllmdo.',
@@ -163,14 +168,14 @@ export const OASIS_TILES = {
       'ollmdolllllmdo.',
       'ooooooooooooooo',
       'ollllllllllmmdo',
-      'olkllkklkkmkkdo',
-      'olkllkklkkmkkdo',
-      'ollllkklkkmkkdo',
+      'olkllkklnnmkkdo',
+      'olkllkklnnmkkdo',
+      'ollllkklnnmkkdo',
       'ooooooooooooooo',
-    ]),
+    ], LIT),
     estate('villa with a pool', [ARCADED_VILLA, 0, 0], [TILED_POOL, 6, 15]),
   ]),
-  wall: standingWall({ top: '#d9b377', grain: '#b5884c', width: 4 }, { rises: 9, face: '#c79a5c', edge: '#f0d8a4', teeth: 5 }, { o: '#4a3018', l: '#f0d8a4', f: '#d9b377', s: '#a87a42', j: '#c79a5c' }, [
+  wall: standingWall({ top: '#d9b377', grain: '#b5884c', width: 4 }, { rises: 9, face: '#c79a5c', edge: '#f0d8a4', teeth: 5 }, { o: '#4a3018', l: '#f0d8a4', f: '#d9b377', s: '#a87a42', j: '#c79a5c', k: '#4a3018' }, [
     'ol.ol..ol.olo.',
     'olooloooloollo',
     'offffffffffsso',
@@ -179,17 +184,17 @@ export const OASIS_TILES = {
     'oooooooooooooo',
     '.ojfffffffsso.',
     '.offffffffsso.',
-    '.offfoojffsso.',
-    '.ofjfoofffsso.',
-    '.offfoofffsso.',
-    '.offfoofjfsso.',
+    '.offfkkjffsso.',
+    '.ofjfkkfffsso.',
+    '.offfkkfffsso.',
+    '.offfkkfjfsso.',
     '.offjfffffsso.',
     '.offffffffsso.',
     '.offfffffjsso.',
     '.offfjffffsso.',
     '.oooooooooooo.',
-  ]),
-  gate: gatehouse('#d9b377', { o: '#4a3018', l: '#f0d8a4', f: '#d9b377', s: '#a87a42', j: '#c79a5c', x: '#20130a', b: '#2f9aa8', c: '#79cfd2' }, ['l', 'f'], [
+  ], LIT),
+  gate: gatehouse('#d9b377', { o: '#4a3018', l: '#f0d8a4', f: '#d9b377', s: '#a87a42', j: '#c79a5c', x: '#20130a', b: '#2f9aa8', c: '#79cfd2', k: '#4a3018' }, ['l', 'f'], [
     'ol.oo.ol',
     'ololloos',
     'offfffso',
@@ -197,10 +202,10 @@ export const OASIS_TILES = {
     'offfffso',
     'oooooooo',
     'offfffso',
-    'offoffso',
-    'ofjoffso',
-    'offoffso',
-    'offoffso',
+    'offkffso',
+    'ofjkffso',
+    'offkffso',
+    'offkffso',
     'offfjfso',
     'ojffffso',
     'oooooooo',
@@ -211,8 +216,8 @@ export const OASIS_TILES = {
     'ololooooffjffjffoooololo',
     'offfffoffffooffffoffssso',
     'offfffoffooccooffoffssso',
-    'ofoofofobbcbbcbbofofooso',
-    'ofoofofobboooobbofofooso',
+    'ofkkfofobbcbbcbbofofkkso',
+    'ofkkfofobboooobbofofkkso',
     'offfffofboxxxxobfoffssso',
     'offfjfofboxxxxobfofjssso',
     'offfffofboxxxxobfoffssso',
@@ -221,7 +226,7 @@ export const OASIS_TILES = {
     'offffjofboxxxxobfojfssso',
     'offfffofboxxxxobfoffssso',
     'ooooooooooxxxxoooooooooo',
-  ]),
+  ], LIT),
   industry: stainedYard(['#a07e66', '#97755d', '#ab8971', '#96744c', '#d8b888'], [
     drawn('stone blocks', 5, CLAY, [
       '......ooooooo..',
@@ -260,7 +265,7 @@ export const OASIS_TILES = {
       'olmoffkomdo',
       'olmofffomdo',
       'ooooooooooo',
-    ]),
+    ], { f: FIRELIGHT.flame }),
   ]),
   ruins: strewnRubble(['#b08c5e', '#a48153', '#bc986a', '#d8be8e', '#9c7a4e'], [
     drawn('pyramid', 3, CLAY, [

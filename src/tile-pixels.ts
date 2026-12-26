@@ -34,13 +34,22 @@ export function lightness([r, g, b]: Rgb): number {
   return 0.3 * r + 0.59 * g + 0.11 * b;
 }
 
-/** Lays `color` over the pixel at index `at`, hiding `share` of what is there. */
-export function layOver({ data }: Pixels, at: number, color: Rgb, share: number): void {
-  const behind: Rgb = [data[at * 4], data[at * 4 + 1], data[at * 4 + 2]];
-  const alpha = share + data[at * 4 + 3] / 255 * (1 - share);
-  data.set([...mixed(color, behind, 1 - share / alpha), alpha * 255], at * 4);
+/** Lays the colour that `color` has from its index `from` on over the pixel at index `at`, hiding `share` of what is there. */
+export function layOver({ data }: Pixels, at: number, color: ArrayLike<number>, share: number, from = 0): void {
+  const behind = data[at * 4 + 3] / 255 * (1 - share);
+  const alpha = share + behind;
+  if (alpha === 0) return;
+  for (let k = 0; k < 3; k++) data[at * 4 + k] = (color[from + k] * share + data[at * 4 + k] * behind) / alpha;
+  data[at * 4 + 3] = alpha * 255;
 }
 
 export function emptyPixels(width: number, height: number): Pixels {
   return { width, height, data: new Uint8ClampedArray(width * height * 4) };
+}
+
+/** `pixels` with `room` empty ones more on every side. */
+export function padded({ width, height, data }: Pixels, room: number): Pixels {
+  const out = emptyPixels(width + 2 * room, height + 2 * room);
+  for (let y = 0; y < height; y++) out.data.set(data.subarray(y * width * 4, (y + 1) * width * 4), ((y + room) * out.width + room) * 4);
+  return out;
 }

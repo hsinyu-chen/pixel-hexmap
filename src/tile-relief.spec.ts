@@ -86,11 +86,11 @@ describe('Relief', () => {
     const walk = [...Array.from({ length: 28 }, (_, i): At => [4 + i, 5]), ...Array.from({ length: 16 }, (_, i): At => [31 - i, 9])];
     /** What stands once the first `steps` cells of the walk have been looked around from. */
     const standingAfter = (steps: number): Grown[] => {
-      const sight = new Map<number, number>();
+      const sight = new Set<number>();
       for (const [col, row] of walk.slice(0, steps)) {
         for (let i = 0; i < 25; i++) {
           const [dx, dy] = [i % 5 - 2, Math.floor(i / 5) - 2];
-          if (dx * dx + dy * dy <= 5 && row + dy >= 0) sight.set((row + dy) * cols + col + dx, 0);
+          if (dx * dx + dy * dy <= 5 && row + dy >= 0) sight.add((row + dy) * cols + col + dx);
         }
       }
       return allOf(reliefOf(land, sight), land);
@@ -150,7 +150,7 @@ describe('Relief', () => {
   it.each([['mountains', 'm'], ['pairs of mountains', 'p'], ['tall mountains beside low ones', 'q']])('keeps every top of %s clear of the dark and of the edge of the map', (_case, letter) => {
     const cols = 18;
     const isSeen = (cell: number) => (cell % cols - 8) ** 2 + (Math.floor(cell / cols) - 8) ** 2 <= 22;
-    const sight = new Map(Array.from({ length: cols * cols }, (_, cell): [number, number] => [cell, 0]).filter(([cell]) => isSeen(cell)));
+    const sight = new Set([...Array(cols * cols).keys()].filter(isSeen));
     const rows = wide(cols, cols, letter);
     for (const [relief, seen] of [[reliefOf(rows, sight), isSeen], [reliefOf(rows), () => true]] as const) {
       const standing = allOf(relief, rows);

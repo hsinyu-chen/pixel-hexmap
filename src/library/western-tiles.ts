@@ -3,7 +3,11 @@ import { builtOver, dirtRoad, dunes, mownLawn, runningWater, stainedYard, strewn
 import { estate } from './manor-parts.js';
 import { MEDIEVAL_TILES } from './medieval-tiles.js';
 import { pieceProp } from './piece-pictures.js';
+import { grouped } from './place-parts.js';
 import { drawn, gatehouse, mottled, pixelPicture, ROCK_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
+
+/** What windows and lanterns shine in at night. */
+export const LAMPLIGHT = '#ffc766';
 
 export const TIMBER = { o: '#2e1d13', l: '#d2a066', m: '#a37243', d: '#724a29' };
 export const BUTTE = { o: '#4a1f16', l: '#f6c890', m: '#c9875a', a: '#dc8450', c: '#b9613a', b: '#a24f30', s: '#7c3a26', t: '#c46f45', u: '#8f452d' };
@@ -37,7 +41,7 @@ const SALOON = drawn('saloon', 4, { o: '#2e1d13', W: '#f0cf98', w: '#d3a468', s:
   '.oWwwwokkowwso.',
   'opppppppppppppo',
   'ooooooooooooooo',
-]);
+], { g: LAMPLIGHT });
 const STORE = drawn('store', 4, { o: '#2e1d13', W: '#cfe0d0', w: '#a3c0b0', s: '#6b8a7c', y: '#f2c65a', k: '#3a2216', a: '#c8503c', c: '#f8ecd2', b: '#7a4a2c', g: '#5f8aa0', p: '#c79a62' }, [
   '...ooooooo...',
   '.ooWWWWWwsoo.',
@@ -54,7 +58,7 @@ const STORE = drawn('store', 4, { o: '#2e1d13', W: '#cfe0d0', w: '#a3c0b0', s: '
   '.oWwwokkowso.',
   'opppppppppppo',
   'ooooooooooooo',
-]);
+], { g: LAMPLIGHT });
 const WATER_TOWER = drawn('water tower', 1, { ...TIMBER, w: '#c98f57', v: '#8c5a34', h: '#4f4a48' }, [
   '.....o.....',
   '...oolmo...',
@@ -75,8 +79,8 @@ const WATER_TOWER = drawn('water tower', 1, { ...TIMBER, w: '#c98f57', v: '#8c5a
   '.olo...omo.',
   '.ooo...ooo.',
 ]);
-export const ADOBE = { o: '#3a2018', w: '#f8ecd2', v: '#d3bd94', h: '#e08a5a', r: '#bf5a3a', d: '#8a3c28', k: '#5a3524', y: '#f2c65a' };
-export const WEATHERBOARD = { o: TIMBER.o, w: '#fbf4e4', v: '#d8cab0', g: '#8cc0cc', p: '#e8dcc4', h: '#a98a6a', r: '#86684c', d: '#664c36', s: '#b5a796', t: '#857868', k: '#4a2c1c' };
+export const ADOBE = { o: '#3a2018', w: '#f8ecd2', v: '#d3bd94', h: '#e08a5a', r: '#bf5a3a', d: '#8a3c28', k: '#5a3524', g: '#5a3524', y: '#f2c65a' };
+export const WEATHERBOARD = { o: TIMBER.o, w: '#fbf4e4', v: '#d8cab0', g: '#8cc0cc', p: '#e8dcc4', h: '#a98a6a', r: '#86684c', d: '#664c36', s: '#b5a796', t: '#857868', k: '#4a2c1c', G: '#8cc0cc' };
 const HACIENDA = pixelPicture(ADOBE, [
   '..........oooo..........',
   '.........owwwvo.........',
@@ -86,11 +90,11 @@ const HACIENDA = pixelPicture(ADOBE, [
   'orrdrrdrrowkkvorrdrrdrdo',
   'oooooooooowwwvoooooooooo',
   'owwwwwwwwowkkvowwwwwwvvo',
-  'owkkwkkwwowkkvowwkkvkkvo',
-  'owkkwkkwwowkkvowwkkvkkvo',
-  'owkkwkkwwowkkvowwkkvkkvo',
+  'owggwggwwowkkvowwkkvggvo',
+  'owggwggwwowkkvowwkkvggvo',
+  'owggwggwwowkkvowwkkvggvo',
   'oooooooooooooooooooooooo',
-]);
+], { g: LAMPLIGHT });
 export const PADDOCK = pixelPicture({ o: TIMBER.o, l: TIMBER.l, b: '#96502e', d: '#693520' }, [
   'o......oo.......o......o',
   'l.....obbo......l......l',
@@ -100,6 +104,31 @@ export const PADDOCK = pixelPicture({ o: TIMBER.o, l: TIMBER.l, b: '#96502e', d:
   'o......obdoobdo........o',
   'o......od.o.od.........o',
 ]);
+const FORT = pixelPicture({ o: '#2a1a12', l: '#dba970', m: '#a87545', d: '#6f4727', W: '#c98f57', s: '#7d5230', R: '#a5a49c', r: '#74736e', k: '#1c110b', f: '#d8432f', c: '#f6efdf', b: '#35508a' }, [
+  '..........obbffo........',
+  '..........obbcco........',
+  '..........offffo........',
+  '...o......oooooo....o...',
+  '..oRo.....o........oRo..',
+  '.oRRro..oooooooo..oRRro.',
+  'oRRrrrooRRRRRRrrooRRrrro',
+  'oooooooRRRRRRRRrrooooooo',
+  'oWWWWsoRRRRRRRrrroWWWWso',
+  'oWkkWsooooooooooooWkkWso',
+  'oWWWWsol.l.l.l.l.oWWWWso',
+  'ooooooolmlmlmlmlmooooooo',
+  'olmlmlmddddddddddlmlmlmo',
+  'olmlmlmlmoooooolmlmlmlmo',
+  'olmlmlmlmokkkkolmlmlmlmo',
+  'olmlmlmlmokkkkolmlmlmlmo',
+  'oddddddddokkkkoddddddddo',
+  'olmlmlmlmokkkkolmlmlmlmo',
+  'olmlmlmlmokkkkolmlmlmlmo',
+  'olmlmlmlmokkkkolmlmlmlmo',
+  'oooooooookkkkkkooooooooo',
+]);
+/** Over the same pixels of the fort, whose palette has no room for a letter of their own. */
+const FORT_WINDOW = pixelPicture({ k: '#1c110b' }, ['kk'], { k: LAMPLIGHT });
 
 /** Ranches, mining camps and dusty main streets of the American West. */
 export const WESTERN_TILES = {
@@ -302,6 +331,7 @@ export const WESTERN_TILES = {
       form: 'flat',
       walls: ['#d3a468', '#c9935e', '#e0b67c', '#b98350'],
       roofs: ['#b07a48', '#9a6b40', '#8f7a66', '#a98a6a', '#7f5a40'],
+      shines: [LAMPLIGHT, '#ffb454'],
       signs: ['#b23c2c', '#5f8aa0', '#f2c65a'],
       storeys: 2,
       width: 10,
@@ -310,29 +340,7 @@ export const WESTERN_TILES = {
     layout: 'rows',
   },
   structure: troddenEarth(['#c0986a', '#b38b5d', '#cda678', '#e0c092'], [
-    drawn('fort', 3, { o: '#2a1a12', l: '#dba970', m: '#a87545', d: '#6f4727', W: '#c98f57', s: '#7d5230', R: '#a5a49c', r: '#74736e', k: '#1c110b', f: '#d8432f', c: '#f6efdf', b: '#35508a' }, [
-      '..........obbffo........',
-      '..........obbcco........',
-      '..........offffo........',
-      '...o......oooooo....o...',
-      '..oRo.....o........oRo..',
-      '.oRRro..oooooooo..oRRro.',
-      'oRRrrrooRRRRRRrrooRRrrro',
-      'oooooooRRRRRRRRrrooooooo',
-      'oWWWWsoRRRRRRRrrroWWWWso',
-      'oWkkWsooooooooooooWkkWso',
-      'oWWWWsol.l.l.l.l.oWWWWso',
-      'ooooooolmlmlmlmlmooooooo',
-      'olmlmlmddddddddddlmlmlmo',
-      'olmlmlmlmoooooolmlmlmlmo',
-      'olmlmlmlmokkkkolmlmlmlmo',
-      'olmlmlmlmokkkkolmlmlmlmo',
-      'oddddddddokkkkoddddddddo',
-      'olmlmlmlmokkkkolmlmlmlmo',
-      'olmlmlmlmokkkkolmlmlmlmo',
-      'olmlmlmlmokkkkolmlmlmlmo',
-      'oooooooookkkkkkooooooooo',
-    ]),
+    { name: 'fort', amount: 3, grows: false, ...grouped([FORT, 0, 0], [FORT_WINDOW, 2, 9], [FORT_WINDOW, 19, 9]) },
   ]),
   manor: mownLawn(['#a8b45c', '#9ca952', '#b0bb64', '#7a8a3a', '#fbf4e4'], [
     estate('hacienda', [HACIENDA, 0, 0]),
@@ -343,18 +351,18 @@ export const WESTERN_TILES = {
       'ohrrdrrrdrrrdrdo',
       'orrrrdrrrdrrrddo',
       'oooooooooooooooo',
-      '.owwggwggwggwvo.',
-      '.owwggwggwggwvo.',
+      '.owwggwGGwggwvo.',
+      '.owwggwGGwggwvo.',
       'oooooooooooooooo',
       'opwpwpwpwpwpwpwo',
       'oooooooooooooooo',
       '.pwggwpkkpwggvp.',
       '.pwggwpkkpwggvp.',
       'oooooooooooooooo',
-    ]),
+    ], { g: LAMPLIGHT }),
     estate('hacienda with a paddock', [HACIENDA, 0, 0], [PADDOCK, 0, 14]),
   ]),
-  wall: standingWall({ top: '#a9794a', grain: '#6f4727', width: 3 }, { rises: 9, face: '#a06f42', edge: '#e2bb86', teeth: 9 }, { o: '#2a1a12', R: '#a5a49c', r: '#74736e', W: '#d2a066', w: '#b07c4a', s: '#744b2a', k: '#1c110b' }, [
+  wall: standingWall({ top: '#a9794a', grain: '#6f4727', width: 3 }, { rises: 9, face: '#a06f42', edge: '#e2bb86', teeth: 9 }, { o: '#2a1a12', R: '#a5a49c', r: '#74736e', W: '#d2a066', w: '#b07c4a', s: '#744b2a', k: '#1c110b', y: '#1c110b' }, [
     '.....oooo.....',
     '...ooRRrroo...',
     '.ooRRRRrrrroo.',
@@ -362,7 +370,7 @@ export const WESTERN_TILES = {
     'oooooooooooooo',
     'oWWWWWWWWWWsso',
     'owwwwwwwwwwsso',
-    'oWWkkWWWkkWsso',
+    'oWWyyWWWyyWsso',
     'owwwwwwwwwwsso',
     'oWWWWWWWWWWsso',
     'oooooooooooooo',
@@ -375,15 +383,15 @@ export const WESTERN_TILES = {
     '.oWWWkkWWWsso.',
     '.owwwkkwwwsso.',
     '.oooooooooooo.',
-  ]),
-  gate: gatehouse('#a9794a', { o: '#2a1a12', R: '#a5a49c', r: '#74736e', e: '#e2bb86', f: '#b07c4a', W: '#d2a066', s: '#744b2a', x: '#140c08', h: '#f6ecd6' }, ['e', 'f'], [
+  ], { y: LAMPLIGHT }),
+  gate: gatehouse('#a9794a', { o: '#2a1a12', R: '#a5a49c', r: '#74736e', e: '#e2bb86', f: '#b07c4a', W: '#d2a066', s: '#744b2a', x: '#140c08', h: '#f6ecd6', y: '#140c08' }, ['e', 'f'], [
     '..oooo..',
     '.oRRrro.',
     'oRRRrrro',
     'oooooooo',
     'oWWWWsso',
     'offffsso',
-    'oWxxWsso',
+    'oWyyWsso',
     'offffsso',
     'oooooooo',
     'oWWWWsso',
@@ -398,7 +406,7 @@ export const WESTERN_TILES = {
     'oooooooo.hhhhhh.oooooooo',
     'oWWWWssoohxhhxhooWWWWsso',
     'offffssoWWhhhhWWoffffsso',
-    'oWxxWssofffhhfffoWxxWsso',
+    'oWyyWssofffhhfffoWyyWsso',
     'offffssoooooooooofffffso',
     'ooooooooWoxxxxoWoooooooo',
     'oWWWWssofoxxxxofoWWWWsso',
@@ -410,7 +418,7 @@ export const WESTERN_TILES = {
     'oWWWWssofoxxxxofoWWWWsso',
     'offffssoWoxxxxoWoffffsso',
     'ooooooooooxxxxoooooooooo',
-  ]),
+  ], { y: LAMPLIGHT }),
   industry: stainedYard(['#96704e', '#896444', '#a47e5b', '#6e4e38', '#d0a878'], [
     drawn('oil derrick', 4, { o: '#2a1a12', l: '#eec68c', m: '#bb854c', k: '#17110f' }, [
       '....ooooo....',
@@ -435,7 +443,7 @@ export const WESTERN_TILES = {
       'olo.okkko.omo',
       'ooooooooooooo',
     ]),
-    drawn('mine', 4, { o: '#2a1a12', l: '#d8b48c', m: '#b08a64', d: '#7c5a40', w: '#e6b673', v: '#8c5a34', k: '#140c0a', g: '#aab0b4' }, [
+    drawn('mine', 4, { o: '#2a1a12', l: '#d8b48c', m: '#b08a64', d: '#7c5a40', w: '#e6b673', v: '#8c5a34', k: '#140c0a', g: '#aab0b4', y: '#140c0a' }, [
       '.......oooo.......',
       '.....oollmmoo.....',
       '...oollllmmmdo....',
@@ -444,13 +452,13 @@ export const WESTERN_TILES = {
       '.olowwwwwwwwwwoddo',
       'ollovvvvvvvvvvoddo',
       'olmmowvkkkkwvoddmo',
-      'ollmowvkkkkwvodddo',
-      'olmmowvkkkkwvodddo',
+      'ollmowvkykkwvodddo',
+      'olmmowvkykkwvodddo',
       'olmmowvkkkkwvodddo',
       'olmdowvgkkgwvodddo',
       'ooooooogkkgooooooo',
       '......og..go......',
-    ]),
+    ], { y: LAMPLIGHT }),
     drawn('ore cart', 3, { o: '#241812', y: '#ffd95e', z: '#d9962e', l: '#9aa0a4', m: '#6d7378', d: '#484d52', k: '#2a2a2c' }, [
       '....ooo....',
       '..ooyyzoo..',

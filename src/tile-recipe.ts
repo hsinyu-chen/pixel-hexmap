@@ -28,17 +28,19 @@ export interface BoxShape {
   readonly color: string;
   /** Unshaded, with a little light around it. */
   readonly glow: boolean;
+  /** The colour it shines in under a filter with `lights`, at night for one, with a glow around it. By day it has its `color`. */
+  readonly shines?: string;
 }
 
 /** A mountain with its foot along the bottom of the box: its light, veins and outline come from `color`. */
-export interface PeakShape extends Omit<BoxShape, 'kind' | 'glow'> {
+export interface PeakShape extends Omit<BoxShape, 'kind' | 'glow' | 'shines'> {
   readonly kind: 'peak';
   /** What covers its tip, snow for one. */
   readonly top?: string;
 }
 
 /** A round, low hill with its foot along the bottom of the box, where it fades into the ground: its light, its shade and its outline come from `color`. One that grows is drawn only on its own land. */
-export interface MoundShape extends Omit<BoxShape, 'kind' | 'glow'> {
+export interface MoundShape extends Omit<BoxShape, 'kind' | 'glow' | 'shines'> {
   readonly kind: 'mound';
 }
 
@@ -49,6 +51,8 @@ export interface PixelShape extends Pick<BoxShape, 'x' | 'y'> {
   readonly rows: readonly string[];
   /** The colour of each character. */
   readonly palette: Readonly<Record<string, string>>;
+  /** The colour that some of these characters, lit windows for one, shine in under a filter with `lights`, at night for one, with a glow around them. By day they have that of the `palette`. */
+  readonly shines?: Readonly<Record<string, string>>;
 }
 
 /** The shapes that rise into ranges when a prop of them grows. */
@@ -144,6 +148,8 @@ export interface TileBuildings {
   readonly panels?: string;
   /** The colours of lit windows; all are dark without them. */
   readonly windows?: readonly string[];
+  /** The colours of the lit windows under a filter with `lights`, at night for one; those of `windows` without it. */
+  readonly shines?: readonly string[];
   /** The colours of signs and shop fronts, and of the light in the lanes between towers, most of all the first three. */
   readonly signs?: readonly string[];
   /** The colours of the signs of shops, each a lit band over a bright glass front: about every fifth `flat` building has one for its ground floor, and most of the high ones among them. None without it. */
@@ -170,6 +176,8 @@ export interface WrittenRecipe extends Omit<TileParams, 'above'> {
     readonly base: string;
     /** Patterns over the base, the last one on top. */
     readonly layers: readonly TileLayer[];
+    /** It shines in its own colours under a filter with `lights`, as lava does at night. */
+    readonly shines?: boolean;
   };
   /** From 0 to 9: where two terrains meet, the higher one lies over the lower one. */
   readonly height: number;
@@ -205,6 +213,7 @@ const LAYER = mapping<TileLayer>('A layer', {
 /** The characters of a pixel row that draw nothing. */
 const BLANK = '. ';
 
+/** A colour for each of some characters. */
 const PALETTE: Field<PixelShape['palette']> = {
   schema: {
     type: 'object',
@@ -213,7 +222,10 @@ const PALETTE: Field<PixelShape['palette']> = {
     additionalProperties: color().schema,
   },
   read: (raw, path, report) => {
-    if (!isRecord(raw)) return null;
+    if (!isRecord(raw)) {
+      report(path, 'The colours of characters must be a mapping.');
+      return null;
+    }
     const keys = Object.keys(raw);
     if (keys.length > TILE_LIMITS.colors) report(path, `At most ${TILE_LIMITS.colors} colours count; the rest is left out.`);
     return Object.fromEntries(keys.slice(0, TILE_LIMITS.colors).flatMap(key => {
@@ -244,6 +256,7 @@ const pixelsWithin = (side: number) => {
     y: whole(-side, side, 0),
     rows: { schema: { ...schema, minItems: 1 }, read: readRows },
     palette: PALETTE,
+    shines: optional(PALETTE),
   });
   const read: typeof pixels.read = (raw, path, report) => {
     const [rows, palette] = isRecord(raw) ? [own(raw, 'rows'), own(raw, 'palette')] : [];
@@ -256,7 +269,11 @@ const pixelsWithin = (side: number) => {
     if (!shape) return null;
     const missing = new Set([...shape.rows.join('')].filter(char => !BLANK.includes(char) && !Object.hasOwn(shape.palette, char)));
     if (missing.size > 0) report([...path, 'rows'], `Characters without a colour in \`palette\` draw nothing: ${[...missing].slice(0, SHOWN_MISTAKES).join(' ')}`);
-    return shape;
+    const { shines = {}, ...rest } = shape;
+    const [known, unknown] = [true, false].map(isKnown => Object.keys(shines).filter(char => Object.hasOwn(shape.palette, char) === isKnown));
+    if (unknown.length === 0) return shape;
+    report([...path, 'shines'], `Characters without a colour in \`palette\` do not shine: ${unknown.slice(0, SHOWN_MISTAKES).join(' ')}`);
+    return { ...rest, ...(known.length > 0 && { shines: Object.fromEntries(known.map(char => [char, shines[char]])) }) };
   };
   return { ...pixels, read };
 };
@@ -270,10 +287,10 @@ const shapesWithin = (side: number) => {
     w: whole(least, side, 1),
     h: whole(least, side, 1),
   });
-  const glow = flag();
+  const light = { glow: flag(), shines: optional(color()) };
   return {
-    filled: mapping<BoxShape>('A shape', { kind: oneOf(FILLED_SHAPES), ...box(1), glow }),
-    line: mapping<BoxShape>('A shape', { kind: oneOf(['line']), ...box(-side), glow }),
+    filled: mapping<BoxShape>('A shape', { kind: oneOf(FILLED_SHAPES), ...box(1), ...light }),
+    line: mapping<BoxShape>('A shape', { kind: oneOf(['line']), ...box(-side), ...light }),
     peak: mapping<PeakShape>('A shape', { kind: oneOf(['peak']), ...box(1), top: optional(color()) }),
     mound: mapping<MoundShape>('A shape', { kind: oneOf(['mound']), ...box(1) }),
     pixels: pixelsWithin(side),
@@ -338,6 +355,7 @@ const BUILDINGS = mapping<TileBuildings>('`buildings`', {
   beams: optional(color()),
   panels: optional(color()),
   windows: optional(colors('`windows` has no colour, so they are dark.')),
+  shines: optional(colors('`shines` has no colour, so the windows shine as they look by day.')),
   signs: optional(colors('`signs` has no colour, so there are none.')),
   shops: optional(colors('`shops` has no colour, so there are none.')),
   storeys: whole(1, 12, 2),
@@ -357,7 +375,7 @@ const WORD_OR_ABOVE: Field<AboveWord | TileAbove> = {
 };
 
 const RECIPE = mapping<WrittenRecipe>('A tile recipe', {
-  ground: mapping<WrittenRecipe['ground']>('`ground`', { base: color(), layers: list(LAYER, TILE_LIMITS.layers) }),
+  ground: mapping<WrittenRecipe['ground']>('`ground`', { base: color(), layers: list(LAYER, TILE_LIMITS.layers), shines: optional(flag()) }),
   height: whole(0, MAX_LEVEL, 5),
   liquid: flag(),
   strip: optional(STRIP),

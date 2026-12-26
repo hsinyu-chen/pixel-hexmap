@@ -4,12 +4,17 @@ import { EASTERN_TILES } from './eastern-tiles.js';
 import { builtOver, crackedEarth, forestFloor, meadow, openSea, pavedRoad, runningWater, stillWater, tendedGrounds, tilledSoil } from './grounds.js';
 import { estate } from './manor-parts.js';
 import { SPACE_TILES } from './space-tiles.js';
-import { drawn, gatehouse, mottled, mountains, pixelPicture, rollingHill, RUBBLE_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
+import { drawn, FIRELIGHT, gatehouse, mottled, mountains, pixelPicture, rollingHill, RUBBLE_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';
+
+/** What shines at night: the lamps of the immortals, their lanterns of red paper, and what has a spirit in it. */
+export const LAMPLIGHT = '#ffe08e';
+export const RED_LANTERN = '#ff7450';
+export const SPIRIT_LIGHT = '#8ff6ff';
 
 const PALACE = { o: '#20343c', y: '#ffd76a', r: '#5fc4b8', q: '#2f8a88', w: '#ffffff', v: '#cfdfe4', d: '#9fb6c0' };
 const CLOUD = { c: '#ffffff', s: '#c4d9ea' };
 const JADE = { o: '#2a4a48', l: '#f4fffa', m: '#b8dccf', d: '#7fb0a4' };
-const PAGODA = drawn('pagoda', 3, { ...PALACE, ...CLOUD, k: '#3a4a58' }, [
+const PAGODA = drawn('pagoda', 3, { ...PALACE, ...CLOUD, k: '#3a4a58', l: PALACE.y }, [
   '.....y.....',
   '....oyo....',
   '...orrqo...',
@@ -18,44 +23,44 @@ const PAGODA = drawn('pagoda', 3, { ...PALACE, ...CLOUD, k: '#3a4a58' }, [
   '...owvdo...',
   '.oorrrqqoo.',
   '.ooooooooo.',
-  '..owykvdo..',
+  '..owlkvdo..',
   'oorrrrqqqoo',
   'ooooooooooo',
-  '..owykvdo..',
-  '..owykvdo..',
+  '..owlkvdo..',
+  '..owlkvdo..',
   '.ooooooooo.',
   '.ccscccscc.',
   '..ccc.ccc..',
-]);
-const COURTYARD_HOUSE = drawn('courtyard house', 5, { o: '#20343c', r: '#8fa4ac', q: '#5f7680', w: '#ffffff', v: '#d8e2e4', d: '#a9b8bc', k: '#5a4438', t: '#a5714e' }, [
+], { l: LAMPLIGHT });
+const COURTYARD_HOUSE = drawn('courtyard house', 5, { o: '#20343c', r: '#8fa4ac', q: '#5f7680', w: '#ffffff', v: '#d8e2e4', d: '#a9b8bc', k: '#5a4438', t: '#a5714e', l: '#a5714e' }, [
   'o...........o',
   'oo.........oo',
   '.orrrrrqqqqo.',
   'orrrrrrqqqqqo',
   'ooooooooooooo',
-  '.owtwkktvtdo.',
-  '.owtwkktvtdo.',
+  '.owlwkktvldo.',
+  '.owlwkktvldo.',
   '.ooooooooooo.',
-]);
-const PALACE_HALL = drawn('palace', 2, { ...PALACE, ...CLOUD, k: '#3a4a58' }, [
+], { l: LAMPLIGHT });
+const PALACE_HALL = drawn('palace', 2, { ...PALACE, ...CLOUD, k: '#3a4a58', l: PALACE.y }, [
   '.........y.........',
   '........oyo........',
   '......oorrqoo......',
   '..o.oorrrrqqqoo.o..',
   '..ooorrrrrqqqqooo..',
   '...ooooooooooooo...',
-  '....owwyvyvyvdo....',
+  '....owwlvlvlvdo....',
   'o.oorrrrrrrqqqqoo.o',
   'ooorrrrrrrrqqqqqooo',
   '.ooooooooooooooooo.',
-  '..owywwykkkywvydo..',
-  '..owywwykkkywvydo..',
+  '..owlwwlkkklwvldo..',
+  '..owlwwlkkklwvldo..',
   '.ooooooooooooooooo.',
   'cscccsscccsccsscccs',
   '.ccc..cccc..ccc.cc.',
-]);
+], { l: LAMPLIGHT });
 const RESIDENCE = { ...PALACE, k: '#7a4a3c', s: '#e3efec', c: '#ffffff', e: '#bcd6e4' };
-const JADE_HALL = pixelPicture(RESIDENCE, [
+const JADE_HALL = pixelPicture({ ...RESIDENCE, l: PALACE.y }, [
   '.......yy.......',
   '.....oooooo.....',
   '....orrrqqqo....',
@@ -63,12 +68,12 @@ const JADE_HALL = pixelPicture(RESIDENCE, [
   'o.orrrrrqqqqqo.o',
   'oorrrrrrqqqqqqoo',
   '.oooooooooooooo.',
-  '..owywykkywyvo..',
-  '..owywykkywyvo..',
+  '..owlwlkklwlvo..',
+  '..owlwlkklwlvo..',
   '.oooooooooooooo.',
   '.ossssswwssssdo.',
   '.oooooooooooooo.',
-]);
+], { l: LAMPLIGHT });
 const LOTUS_POND = pixelPicture({ o: '#2f7a86', s: '#e3efec', w: '#6cc4d0', l: '#c8f2f2', g: '#3f9a72', p: '#ff9cc4', c: '#fff0f6' }, [
   '..ssssssssss..',
   '.sooooooooows.',
@@ -91,7 +96,7 @@ export const XIANXIA_TILES = {
       '..ggmgg..',
       '...gmg...',
       '...ooo...',
-    ]),
+    ], { l: SPIRIT_LIGHT }),
   ]),
   farmland: tilledSoil(['#8d7f5c', '#827453', '#998b67', '#6e6145'], [
     drawn('herb rows', 8, { p: '#f29ad0', y: '#ffe07a', c: '#9ff0e8', g: '#57a869', h: '#356e4a' }, [
@@ -104,7 +109,7 @@ export const XIANXIA_TILES = {
       'yy.cc.pp.yy',
       'g.g.g.g.g.g',
       'hhhhhhhhhhh',
-    ]),
+    ], { c: SPIRIT_LIGHT }),
   ]),
   forest: forestFloor(['#418060', '#387757', '#4c8b6b'], [
     drawn('old pine', 7, { o: '#12342e', l: '#9ae0b4', m: '#4fa583', d: '#2f7663', t: '#a5714e' }, [
@@ -165,6 +170,7 @@ export const XIANXIA_TILES = {
     form: 'curved',
     walls: ['#ffffff', '#f1f7f6', '#dfe9ea'],
     roofs: ['#5fc4b8', '#4cb0a6', '#74d0c2', '#3f9c96', '#2f8a88', '#8fd8cc'],
+    shines: [LAMPLIGHT, '#ffd07a', SPIRIT_LIGHT],
     storeys: 2,
     width: 12,
   }, [{ ...PAGODA, amount: 5 }, { ...COURTYARD_HOUSE, amount: 2 }, { ...PALACE_HALL, amount: 2 }]),
@@ -175,7 +181,7 @@ export const XIANXIA_TILES = {
     land: 'around',
     above: FEW_RIBBONS,
     props: [
-      drawn('palace on a cloud', 3, { o: '#1d3a44', R: '#66b6b2', r: '#2a9a94', x: '#1d6c68', W: '#e1edf1', w: '#d3e4ea', V: '#fbfaf2', v: '#e4e4da', u: '#b9bcb4', g: '#e0b24a', k: '#8a4a34' }, [
+      drawn('palace on a cloud', 3, { o: '#1d3a44', R: '#66b6b2', r: '#2a9a94', x: '#1d6c68', W: '#e1edf1', w: '#d3e4ea', V: '#fbfaf2', v: '#e4e4da', u: '#b9bcb4', g: '#e0b24a', k: '#8a4a34', l: '#e0b24a' }, [
         '.........ooggoo.........',
         '........oRRRRRRo........',
         '.......oRRRRrrxxo.......',
@@ -191,39 +197,39 @@ export const XIANXIA_TILES = {
         '..oRRRRRRRRRrrrrrrrxxo..',
         '.orrrrrrrrrrrrrrrrrrxxo.',
         'oxxxxxxxxxxxxxxxxxxxxxxo',
-        '.oooVvgvvgvkkvgvvguuooo.',
-        '...oVvgvvgvkkvgvvguuo...',
-        '...oVvgvvgvkkvgvvguuo...',
-        '.oooVvgvvgvkkvgvvguuoo..',
+        '.oooVvlvvlvkkvlvvluuooo.',
+        '...oVvlvvlvkkvlvvluuo...',
+        '...oVvlvvlvkkvlvvluuo...',
+        '.oooVvlvvlvkkvlvvluuoo..',
         'oWWWWWWWWWWWWWWWWWWWWWo.',
         '.oWWWWWWWWWWWWWWWWWWWWo.',
         '..oowwwwwwwwoowwwwwwoo..',
         '....oooooooo..oooooo....',
-      ]),
+      ], { l: LAMPLIGHT }),
     ],
   },
   manor: tendedGrounds({ base: '#b9dfc0', layers: [...mottled('#aed5b6', '#c5e8cb'), { pattern: 'dots', color: '#ffb8d4', size: 5, amount: 1 }, { pattern: 'waves', color: '#f2fbf6', size: 7, amount: 3 }] }, [
-    drawn('residence of an immortal', 1, RESIDENCE, [
+    drawn('residence of an immortal', 1, { ...RESIDENCE, l: PALACE.y }, [
       '...........yy...........',
       '..........orqo..........',
       '........oorrqqoo........',
       '.......orrrrqqqqo.......',
       '......oooooooooooo......',
-      '...y....owykkyvo....y...',
-      '..orqo..owykkyvo..orqo..',
+      '...y....owlkklvo....y...',
+      '..orqo..owlkklvo..orqo..',
       '.orrqqo.oooooooo.orrqqo.',
       'orrrqqqorrrrqqqqorrrqqqo',
       'ooooooorrrrrqqqqqooooooo',
-      '.owyvoooooooooooooowyvo.',
-      '.owyvowywywkkwywyvowyvo.',
-      '.owyvowywywkkwywyvowyvo.',
+      '.owlvoooooooooooooowlvo.',
+      '.owlvowywlwkkwlwyvowlvo.',
+      '.owlvowywlwkkwlwyvowlvo.',
       'oooooooooooooooooooooooo',
       'osssssssssswwsssssssssso',
       'oddddddddddwwddddddddddo',
       '.cceccc.oooooooo.cccecc.',
       'cccccceccccccceccccccccc',
       '.eeccce.ecccce..eccccee.',
-    ]),
+    ], { l: LAMPLIGHT }),
     estate('jade hall', [JADE_HALL, 0, 0]),
     estate('jade hall by a lotus pond', [JADE_HALL, 0, 0], [LOTUS_POND, 1, 11]),
   ]),
@@ -246,7 +252,7 @@ export const XIANXIA_TILES = {
     '..offffffsso..',
     '..offffffsso..',
     '..oooooooooo..',
-  ]),
+  ], { k: RED_LANTERN }),
   gate: gatehouse('#e8e6da', { o: '#1f3b3a', r: '#5fb3a6', d: '#2f7d76', w: '#f4f1e4', k: '#c8503c', y: '#f2c94c', f: '#f4f1e8', j: '#dfe2d8', x: '#17302f', m: '#c8503c', s: '#dfe2d8' }, ['r', 'd'], [
     '....yy....',
     'o...oo...o',
@@ -282,20 +288,20 @@ export const XIANXIA_TILES = {
     '...offomxxxxxxxxmoffo...',
     '...offomxxxxxxxxmoffo...',
     '...oooooooooooooooooo...',
-  ]),
+  ], { k: RED_LANTERN }),
   industry: {
     height: 4,
     liquid: false,
     ground: { base: '#a7a295', layers: [...mottled('#9b9689', '#b3aea1'), { pattern: 'plates', color: '#858071', size: 9, amount: 5 }, { pattern: 'blotches', color: '#7d776a', size: 6, amount: 1 }] },
     props: [
-      drawn('pill furnace', 5, { o: '#2e1c14', l: '#f0b06a', m: '#b8743a', d: '#7a4524', y: '#ffd76a', f: '#ff7a2c', g: '#9ff0e8' }, [
+      drawn('pill furnace', 5, { o: '#2e1c14', l: '#f0b06a', m: '#b8743a', d: '#7a4524', y: '#ffd76a', f: '#ff7a2c', g: '#9ff0e8', n: '#ffd76a' }, [
         '....g..g.....',
         '...g.g..g....',
         '....g.g......',
         '.....ooo.....',
         '....olmdo....',
         '..ooooooooo..',
-        '.oyolllmmoyo.',
+        '.onolllmmono.',
         '.ooolllmmooo.',
         '..olyyyyydo..',
         '..olllmmmdo..',
@@ -303,7 +309,7 @@ export const XIANXIA_TILES = {
         '..oofffffoo..',
         '..ooooooooo..',
         '..oo.ooo.oo..',
-      ]),
+      ], { y: FIRELIGHT.heart, f: FIRELIGHT.edge, g: SPIRIT_LIGHT }),
       drawn('array pillar', 4, { ...JADE, c: '#6ff2ff' }, [
         '...c...',
         '..ccc..',
@@ -317,7 +323,7 @@ export const XIANXIA_TILES = {
         '.olcdo.',
         'ollmmdo',
         'ooooooo',
-      ]),
+      ], { c: SPIRIT_LIGHT }),
     ],
   },
   ruins: {
@@ -411,7 +417,7 @@ export const XIANXIA_TILES = {
         '.....oo.olmdo....',
         '.........odo.....',
         '..........o......',
-      ]),
+      ], { w: LAMPLIGHT }),
     ],
   },
 } satisfies Style;

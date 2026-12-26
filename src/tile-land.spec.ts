@@ -49,7 +49,7 @@ describe('what stands on a piece of land', () => {
     const places: At[] = [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1]];
     const land = landOf(rows, places);
     expect(places.map(cell => standingAt(land, cell).length)).toEqual([1, 0, 0, 0, 0]);
-    const inSight = new Map(Array.from({ length: 21 }, (_, at): [number, number] => [at, 0]).filter(([at]) => at !== 8));
+    const inSight = new Set([...Array(21).keys()].filter(at => at !== 8));
     const partly = landOf(rows, places, inSight);
     expect(partly.scene.terrain[8]).toBe(UNSEEN);
     expect(places.slice(1).map(cell => standingAt(partly, cell).length)).toEqual([1, 0, 0, 0]);

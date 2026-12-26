@@ -1,6 +1,7 @@
 /** The names, the settings and the reading of looks, the fields of a map, and where its hexagons are. What draws is in `draw`, apart, so that reading a map does not load the built-in looks. */
 export { besides, drawnCellAt, drawnCentre, halfHeightAt, sheetSpan, standsEast, type GridSize, type SheetPoint } from './hex-layout.js';
-export { SHADES, UNSEEN, type HexMap, type TerrainLook } from './hex-map.js';
+export { UNSEEN, type HexMap, type TerrainLook } from './hex-map.js';
+export { FILTERS, daylight, type MapFilter } from './map-filter.js';
 export { PLACE_KINDS, isPlaceKind, type PlaceKind } from './place-kinds.js';
 export { TILE_KINDS, isBuiltinLook, isOwnLook, isTileKind, readTerrainTile, type BuiltinTile, type KindTile, type TerrainTile, type TileKind } from './terrain-tile.js';
 export { TILE_PIECES, type TilePiece } from './tile-pieces.js';

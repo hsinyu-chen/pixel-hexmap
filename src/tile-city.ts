@@ -4,11 +4,13 @@ import { UNSEEN } from './hex-map.js';
 import { cellsIn, meet, widened, type Box, type Reach } from './tile-box.js';
 import { Depth } from './tile-depth.js';
 import type { Land, Standing } from './tile-land.js';
+import { LIGHT_REACH, lightOf } from './tile-lights.js';
 import type { CityLook, LookProp } from './tile-look.js';
 import type { LanePlan } from './tile-lanes.js';
 import { hash, noise } from './tile-noise.js';
+import type { Pixels } from './tile-pixels.js';
 import { TILE_SIDE } from './tile-recipe.js';
-import { shrunk } from './tile-sprite.js';
+import { lightReach, shrunk } from './tile-sprite.js';
 import { chosen, recalled } from './tile-values.js';
 import { PieceCanvas, cornerOf, type WallPiece } from './tile-wall.js';
 
@@ -80,6 +82,8 @@ export class City {
   /** How far the houses are drawn past the reach of the cell they are asked for by, and over how many cells that keep theirs a difference can reach. */
   readonly reach: Reach;
   readonly influence: number;
+  /** How far the light of a house reaches past that, in cells. */
+  private readonly glow: number;
   private readonly width: number;
   private readonly height: number;
   private readonly depth: Depth;
@@ -107,7 +111,8 @@ export class City {
     this.depth = new Depth(scene, scene.ground, at => at === undefined || at === UNSEEN || scene.looks[at].band?.isStrip === true);
     const props = looks.flatMap(city => city.props);
     const widest = Math.max(...looks.map(city => city.widest), ...props.map(prop => prop.width * TILE_SIDE));
-    this.reach = { side: (widest / 2 + 2) / TILE_SIDE, up: (TALLEST_BUILDING + 2) / TILE_SIDE, down: 3 / TILE_SIDE };
+    this.glow = looks.some(({ shines, signs, shops }) => shines.length + signs.length + shops.length > 0) ? LIGHT_REACH : lightReach(props);
+    this.reach = { side: (widest / 2 + 2) / TILE_SIDE + this.glow, up: (TALLEST_BUILDING + 2) / TILE_SIDE + this.glow, down: 3 / TILE_SIDE + this.glow };
     this.influence = Math.ceil(Math.max(TALLEST_BUILDING, ...looks.map(({ fringe }) => RAGGED.least + fringe)) / TILE_SIDE + GROUND_REACH);
   }
 
@@ -153,20 +158,31 @@ export class City {
 
   /** The part of the map a house can be drawn in, in cells. */
   boxOf({ plot: { x, width }, foot }: House): Box {
-    const { up, down } = this.reach;
-    return { left: (x - 1) / TILE_SIDE, top: foot - up, right: (x + width + 2) / TILE_SIDE, bottom: foot + down };
+    const { glow, reach: { up, down } } = this;
+    return { left: (x - 1) / TILE_SIDE - glow, top: foot - up, right: (x + width + 2) / TILE_SIDE + glow, bottom: foot + down };
   }
 
   private drawn({ of, plot, prop, foot }: House): WallPiece {
     const { looks, side } = this.land.scene;
-    if (prop) return { pixels: prop.prop.sprite.pixels, ...cornerOf(prop, side), foot };
+    if (prop) return { ...prop.prop.sprite, ...cornerOf(prop, side), foot };
     const look = looks[of].city!;
     this.canvas.start(-TALLEST_BUILDING);
-    look.rule.draw(plot, look, (i, up, color, share) => this.canvas.put(i, -up, color, share));
-    const { pixels, left, top } = this.canvas.cut()!;
+    look.rule.draw(plot, look, (i, up, color, share, light) => this.canvas.put(i, -up, color, share, light));
+    const { pixels, lit, left, top } = this.canvas.cut()!;
     const scale = side / TILE_SIDE;
     const [x, y] = [plot.x + left, plot.foot + top].map(at => Math.round(at * scale));
-    return { pixels: scale === 1 ? pixels : shrunk(pixels, scale), left: x, top: y, foot };
+    const fitted = (picture: Pixels) => (scale === 1 ? picture : shrunk(picture, scale));
+    let light: Pixels | null = null;
+    return {
+      pixels: fitted(pixels),
+      left: x,
+      top: y,
+      foot,
+      // The glow of all the windows of a city takes as long as the rest of it, and only filters want it.
+      get light() {
+        return lit && (light ??= lightOf(fitted(lit), side));
+      },
+    };
   }
 
   private spreadOn(cell: number): readonly House[] {
