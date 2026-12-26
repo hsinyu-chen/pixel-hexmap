@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { neighborsOf, type GridSize } from './hex-layout.js';
 import type { MapKind, MapShape } from './map-prompts.js';
-import { cellsOf, type MapStep } from './map-steps.js';
+import { stepsShown, type MapStep } from './map-steps.js';
 
 type At = readonly [x: number, y: number];
 
@@ -10,6 +10,8 @@ const SIZE = { cols: 32, rows: 20 };
 const SIZES: readonly GridSize[] = [{ cols: 9, rows: 7 }, { cols: 16, rows: 12 }, SIZE, { cols: 36, rows: 22 }, { cols: 60, rows: 40 }];
 
 const put = (terrain: MapKind, shape: MapShape, ...points: readonly At[]): MapStep => ({ terrain, shape, points: points.map(([x, y]) => ({ x, y })) });
+
+const cellsOf = (size: GridSize, base: MapKind, steps: readonly MapStep[]) => stepsShown(size, base, steps).map(step => step?.terrain ?? base);
 
 /** The numbers of the cells of `kinds` on a map all `base` with `steps` put on it. */
 function laid(steps: readonly MapStep[], { base = 'grass', size = SIZE }: { readonly base?: MapKind; readonly size?: GridSize } = {}) {

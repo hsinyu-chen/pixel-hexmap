@@ -1,7 +1,8 @@
 import type { GridSize, MapPoint } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
-import { KIND_SUBJECTS, MOST_THINGS, SHAPE_RULES, STYLE_SUBJECTS, kindNamed } from './map-prompts.js';
-import { cellsOf, type MapStep } from './map-steps.js';
+import { KIND_SUBJECTS, MOST_THINGS, SHAPE_RULES, STYLE_SUBJECTS, kindNamed, type MapKind } from './map-prompts.js';
+import { stepsShown, type MapStep } from './map-steps.js';
+import { gridOf, type Grid } from './random/grid.js';
 import { assertWhole, clamp, isRecord } from './tile-values.js';
 
 /**
@@ -10,12 +11,27 @@ import { assertWhole, clamp, isRecord } from './tile-values.js';
  */
 const MOST_POINTS = 50;
 
+/** One thing that a model put on a map. */
+export interface PlannedThing {
+  /** What it is, in the words of the model; empty where it wrote none. */
+  readonly what: string;
+  readonly terrain: MapKind;
+  /** The cells it shows on, from its middle outwards; none where all of it lies under other things. */
+  readonly cells: readonly number[];
+}
+
 /** A map as a model laid it out. */
 export interface PlannedMap {
   /** In the style the model picked, or in none where that is not one of the prompt. */
   readonly map: HexMap & { readonly cells: readonly number[] };
   /** What lies where on it, in the words of the model; empty where it wrote none. */
   readonly plan: string;
+  /** What is on it, in the order of the answer, without what could not be read. */
+  readonly things: readonly PlannedThing[];
+}
+
+interface NamedStep extends MapStep {
+  readonly what: string;
 }
 
 /**
@@ -28,20 +44,35 @@ export function mapFromAnswer(answer: unknown, { cols, rows }: GridSize): Planne
   const { plan, style, base, things } = answer;
   const steps = Array.isArray(things) ? things.flatMap(thing => stepOf(thing, { cols, rows })).slice(0, MOST_THINGS) : [];
   if (!isKeyOf(KIND_SUBJECTS, base) || steps.length === 0) return null;
-  const kinds = cellsOf({ cols, rows }, kindNamed(base), steps);
+  const ground = kindNamed(base);
+  const shown = stepsShown({ cols, rows }, ground, steps);
+  const kinds = shown.map(step => step?.terrain ?? ground);
   const looks = [...new Set(kinds)];
+  const grid = gridOf({ cols, rows });
   return {
     map: { cols, rows, cells: kinds.map(kind => looks.indexOf(kind)), looks, ...(isKeyOf(STYLE_SUBJECTS, style) && { style: style }) },
-    plan: typeof plan === 'string' ? plan.trim() : '',
+    plan: textOf(plan),
+    things: steps.map(step => ({ what: step.what, terrain: step.terrain, cells: outwards(grid, shown.flatMap((other, cell) => (other === step ? [cell] : []))) })),
   };
 }
 
+/** `cells` with the nearest to the middle of them all first. */
+function outwards({ centres }: Grid, cells: readonly number[]): number[] {
+  const [x, y] = (['x', 'y'] as const).map(along => cells.reduce((sum, cell) => sum + centres[cell][along], 0) / cells.length);
+  const off = (cell: number) => (centres[cell].x - x) ** 2 + (centres[cell].y - y) ** 2;
+  return [...cells].sort((a, b) => off(a) - off(b) || a - b);
+}
+
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 /** What `thing` puts on the map; nothing without a terrain, a shape and a point that can be read. */
-function stepOf(thing: unknown, size: GridSize): MapStep[] {
+function stepOf(thing: unknown, size: GridSize): NamedStep[] {
   if (!isRecord(thing)) return [];
-  const { terrain, shape, points } = thing;
+  const { what, terrain, shape, points } = thing;
   const read = Array.isArray(points) ? points.slice(0, MOST_POINTS).flatMap(point => pointOf(point, size)) : [];
-  return isKeyOf(KIND_SUBJECTS, terrain) && isKeyOf(SHAPE_RULES, shape) && read.length > 0 ? [{ terrain: kindNamed(terrain), shape, points: read }] : [];
+  return isKeyOf(KIND_SUBJECTS, terrain) && isKeyOf(SHAPE_RULES, shape) && read.length > 0 ? [{ what: textOf(what), terrain: kindNamed(terrain), shape, points: read }] : [];
 }
 
 function pointOf(point: unknown, { cols, rows }: GridSize): MapPoint[] {

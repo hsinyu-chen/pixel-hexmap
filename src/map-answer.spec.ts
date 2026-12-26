@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { neighborsOf, type GridSize } from './hex-layout.js';
+import { centerOf, neighborsOf, type GridSize } from './hex-layout.js';
 import { hexScene } from './hex-scene.js';
 import { mapFromAnswer, type PlannedMap } from './map-answer.js';
 import { TERRAIN_KINDS } from './styles.js';
@@ -65,6 +65,31 @@ describe('mapFromAnswer', () => {
     expect(plan).toBe('A wood in a meadow.');
     expect(map).toMatchObject({ ...SIZE, looks: ['grass', 'forest'], style: 'eastern' });
     expect(map.cells).toHaveLength(640);
+  });
+
+  it('tells on which cells each thing shows, but for those another lies over', () => {
+    const { map, things } = mapFromAnswer(RIVER_ANSWER, SIZE)!;
+    expect(things.map(({ what }) => what)).toEqual(RIVER_ANSWER.things.map(({ what }) => what));
+    for (const { terrain, cells } of things) expect([...cells].sort((a, b) => a - b)).toEqual(cellsOf(map, terrain));
+    const covered = things.flatMap(({ cells }) => cells);
+    expect(new Set(covered).size).toBe(covered.length);
+    expect(covered.length + cellsOf(map, 'grass').length).toBe(map.cells.length);
+  });
+
+  it('tells two things of one terrain apart, and has no cells for one that is all under another', () => {
+    const small = { what: ' a grove ', terrain: 'forest', shape: 'area', points: [{ x: 7, y: 6 }, { x: 9, y: 8 }] };
+    const hidden = { terrain: 'ruins', shape: 'spot', points: [{ x: 20, y: 10 }] };
+    const { map, things } = mapFromAnswer({ ...answer, things: [area, small, { shape: 'spot' }, hidden, { ...hidden, terrain: 'town' }] }, SIZE)!;
+    expect(things.map(({ what, terrain, cells }) => [what, terrain, cells.length > 0])).toEqual([['a wood', 'forest', true], ['a grove', 'forest', true], ['', 'ruins', false], ['', 'town', true]]);
+    expect(things[0].cells.concat(things[1].cells).sort((a, b) => a - b)).toEqual(cellsOf(map, 'forest'));
+  });
+
+  it('lists the cells of a thing from its middle outwards', () => {
+    const { things: [{ cells }] } = mapFromAnswer(answer, SIZE)!;
+    const middle = centerOf(SIZE, 7 * SIZE.cols + 8);
+    const off = (cell: number) => Math.hypot(centerOf(SIZE, cell).x - middle.x, centerOf(SIZE, cell).y - middle.y);
+    expect(off(cells[0])).toBeLessThan(2);
+    expect(off(cells.at(-1)!)).toBeGreaterThan(4);
   });
 
   it('has no style where the answer names none that was offered, and an empty plan where it has none', () => {

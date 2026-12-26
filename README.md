@@ -308,7 +308,7 @@ if (planned) console.log(planned.plan);
 const winter = planned && hexScene(planned.map);
 ```
 
-The model writes what lies where, and `mapFromAnswer` draws it: land with uneven borders, roads and rivers that go on to what they lead to, a gap in the wall where the river goes through it. `map` has a `style` of the model's choice, and `plan` says in its words what lies where. The same answer gives the same map every time, in every browser. Give both functions the same size, and the request a `max_tokens`: the points of a thing have no limit in the schema. An answer that is cut off there is not JSON, and `JSON.parse` throws: catch it and ask again, or allow more.
+The model writes what lies where, and `mapFromAnswer` draws it: land with uneven borders, roads and rivers that go on to what they lead to, a gap in the wall where the river goes through it. `map` has a `style` of the model's choice, `plan` says in its words what lies where, and `things` has each thing it put there with its name and the cells it shows on, the one in its middle first: to put a label on it, or a place of your game. The same answer gives the same map every time, in every browser. Give both functions the same size, and the request a `max_tokens`: the points of a thing have no limit in the schema. An answer that is cut off there is not JSON, and `JSON.parse` throws: catch it and ask again, or allow more.
 
 What cannot be read is left out here too, and it is `null` only when nothing is left to put on the map, or without a terrain to put it on.
 

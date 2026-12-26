@@ -32,30 +32,31 @@ const MOST_SHORT = 3.5;
 /** A gate is moved to a wall up to two cells off, which are at most 2.24 apart. */
 const MOST_ASTRAY = 2.3;
 
-/** By cell, the terrain of a map that is all `base` at first and has `steps` put on it, each kind of shape after the ones it lies over. */
-export function cellsOf(size: GridSize, base: MapKind, steps: readonly MapStep[]): MapKind[] {
+/** By cell the one of `steps` that shows there, null for the `base` a map is all of at first: they are put on it each kind of shape after the ones it lies over. */
+export function stepsShown<T extends MapStep>(size: GridSize, base: MapKind, steps: readonly T[]): (T | null)[] {
   const land = new BentLand(size);
   const { grid } = land;
 
   const isBuilding = ({ shape, terrain }: MapStep) => terrain === 'structure' && (shape === 'area' || shape === 'spot');
   const singles = steps.filter(step => step.shape === 'spot' || isBuilding(step)).flatMap(step => {
-    const { terrain, shape, points } = step;
-    if (!isBuilding(step)) return points.map(point => land.middleOf([point])).map(cell => ({ terrain, cell, goals: [{ near: cell, to: cell }] }));
+    const { shape, points } = step;
+    if (!isBuilding(step)) return points.map(point => land.middleOf([point])).map(cell => ({ step, cell, goals: [{ near: cell, to: cell }] }));
     const cell = land.middleOf(points);
-    return [{ terrain, cell, goals: (shape === 'area' ? [...land.area(points).cells] : [cell]).map(near => ({ near, to: cell })) }];
+    return [{ step, cell, goals: (shape === 'area' ? [...land.area(points).cells] : [cell]).map(near => ({ near, to: cell })) }];
   });
 
-  const areas = steps.filter(step => step.shape === 'area' && !isBuilding(step)).map(({ terrain, points }) => ({ terrain, ...land.area(points) }));
+  const areas = steps.filter(step => step.shape === 'area' && !isBuilding(step)).map(step => ({ step, ...land.area(step.points) }));
   const tops = laidOver(grid, areas);
-  const cells = tops.map(area => area?.terrain ?? base);
+  const shown = tops.map(area => area?.step ?? null);
+  const kindAt = (cell: number) => shown[cell]?.terrain ?? base;
   // Where two areas leave a row for a wall between them, the land may bend so that it is two cells wide: what the wall does not take of it goes to the area beside it.
   for (const { points } of steps.filter(({ terrain, shape }) => terrain === 'wall' && shape === 'path')) {
-    for (const cell of land.bed(points)) cells[cell] = (tops[cell] ?? tops[grid.neighbours[cell].find(beside => tops[beside]) ?? cell])?.terrain ?? base;
+    for (const cell of land.bed(points)) shown[cell] = (tops[cell] ?? tops[grid.neighbours[cell].find(beside => tops[beside]) ?? cell])?.step ?? null;
   }
-  const put = (terrain: MapKind, where: readonly number[]) => {
-    for (const cell of where) cells[cell] = terrain;
+  const put = (step: T, where: readonly number[]) => {
+    for (const cell of where) shown[cell] = step;
   };
-  const isOpenWater = (cell: number) => cells[cell] === 'sea' || cells[cell] === 'lake';
+  const isOpenWater = (cell: number) => kindAt(cell) === 'sea' || kindAt(cell) === 'lake';
 
   const lines = steps.filter(({ shape }) => shape === 'path' || shape === 'ring');
   const barriers = new Barriers(grid, lines.filter(({ terrain }) => terrain === 'wall').map(({ shape, points }) => {
@@ -66,32 +67,33 @@ export function cellsOf(size: GridSize, base: MapKind, steps: readonly MapStep[]
   const rivers: (readonly number[])[] = [];
   let gaps: ReadonlySet<number> | undefined;
   const walls: number[] = [];
-  for (const { terrain, shape, points } of lines.sort((a, b) => layerOf(a) - layerOf(b))) {
+  for (const step of lines.sort((a, b) => layerOf(a) - layerOf(b))) {
+    const { terrain, shape, points } = step;
     const kinds = GOALS[terrain] ?? [];
     const goals = [
-      ...cellsWhere(grid, cell => kinds.includes(cells[cell])).map(cell => ({ near: cell, to: cell })),
-      ...singles.filter(single => kinds.includes(single.terrain)).flatMap(single => single.goals),
+      ...cellsWhere(grid, cell => kinds.includes(kindAt(cell))).map(cell => ({ near: cell, to: cell })),
+      ...singles.filter(single => kinds.includes(single.step.terrain)).flatMap(single => single.goals),
     ];
     const way = shape === 'ring' ? land.ring(points) : land.path(points, goals);
     if (terrain === 'river') {
       // Twice around a ring, so that it is whole wherever it begins.
       const river = barriers.wayRound(shape === 'ring' ? [...way, ...way] : way);
       rivers.push(river);
-      put(terrain, river.filter(cell => !isOpenWater(cell)));
+      put(step, river.filter(cell => !isOpenWater(cell)));
     } else if (terrain === 'wall') {
       const open = gaps ??= barriers.gapsFor(rivers);
       const standing = way.filter(cell => !open.has(cell));
       walls.push(...standing);
-      put(terrain, standing);
-    } else put(terrain, way);
+      put(step, standing);
+    } else put(step, way);
   }
 
-  for (const { terrain, cell } of singles) {
+  for (const { step, cell } of singles) {
     // Of two as near the one a road goes through; how near they are differs by a quarter or more.
-    const wall = terrain === 'gate' ? leastOf(walls, other => apart(grid, cell, other) - (cells[other] === 'road' ? 0.1 : 0)) : undefined;
-    cells[wall !== undefined && Math.sqrt(apart(grid, cell, wall)) <= MOST_ASTRAY ? wall : cell] = terrain;
+    const wall = step.terrain === 'gate' ? leastOf(walls, other => apart(grid, cell, other) - (kindAt(other) === 'road' ? 0.1 : 0)) : undefined;
+    shown[wall !== undefined && Math.sqrt(apart(grid, cell, wall)) <= MOST_ASTRAY ? wall : cell] = step;
   }
-  return cells;
+  return shown;
 }
 
 /** Which lines lie over which: roads over walls, where a gate or a gap is, walls and what else runs around something over rivers, and these over the rest. */
