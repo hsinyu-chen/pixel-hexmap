@@ -1,6 +1,6 @@
 import { hash, noise } from './tile-noise.js';
 import { mixed } from './tile-pixels.js';
-import { LIGHT, SHADE, TALLEST, drawRows, type RiseRule } from './tile-summits.js';
+import { LIGHT, SHADE, TALLEST, drawRows, hiddenBy, type Fade, type RiseRule } from './tile-summits.js';
 
 /** The outline is a bell with a flat top: the higher `flatness`, the flatter and the steeper beside it. It ends where all but `cut` of the height is under it. */
 const BELL = { flatness: 2.8, cut: 0.1 };
@@ -10,8 +10,7 @@ const BELL_REACH = bell(1);
 const LOPSIDED = 0.25;
 /** How far either side wanders in all, as a share of its width, and how many rows it takes from one bump to the next. */
 const UNEVEN = { share: 0.35, rows: 3 };
-/** The part of the height, from the foot up, over which it fades into what is behind it, and the fewest rows: more than one, so that the last never hides all. */
-const FADE = { share: 0.45, rows: 1.3 };
+const FADE: Fade = { share: 0.45, rows: 1.3 };
 /** How much of what is behind it the outline hides. */
 const LINE_SHARE = 0.55;
 /** The share of the pixels that are darker for a tuft of grass, and of those that are lighter for one. */
@@ -47,7 +46,7 @@ export const MOUND: RiseRule = {
         const wide = summit.width * scale / 2 * bell((row + 0.6) / height) / BELL_REACH;
         return [wide * (1 - lean) * bump(row, SALT.west), wide * (1 + lean) * bump(row, SALT.east)];
       }, (row, west, east) => {
-        const share = Math.min(1, (1 - row / height) / Math.max(FADE.share, FADE.rows / height));
+        const share = hiddenBy(row, height, FADE);
         return (i, isEdge) => {
           if (isEdge) return pen.put(i, height - row, i <= Math.round(east) * 0.15 ? rim : edge, share * LINE_SHARE);
           const out = -i / (Math.round(i < 0 ? west : east) + 1);

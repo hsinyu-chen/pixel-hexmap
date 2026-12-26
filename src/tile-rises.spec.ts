@@ -33,17 +33,21 @@ const isBlue = ({ data }: Pixels, at: number) => data[at * 4 + 2] > data[at * 4 
 describe('mounds', () => {
   it('are drawn on their own land alone, and over nothing that stands on another', () => {
     const rows = ['.............', '.mmmhhhhhhh..', '.mmmhhhhhhhh.', '.mmhhrhhhhhh.', '..mmhrhhwwwww', '.hhhhrhhhhhh.', '.hhhhhrrrrrrr', '...h...hhhh..', '.h...h..hh.h.', '.............'];
-    const scene = hexScene(letterMap(rows, { '.': 'grass', h: HILLS, m: BLUE_MOUNTAINS, r: 'road', w: BLUE_WALL }));
+    const sceneOf = (hills: TileRecipe) => hexScene(letterMap(rows, { '.': 'grass', h: hills, m: BLUE_MOUNTAINS, r: 'road', w: BLUE_WALL }));
+    const scene = sceneOf(HILLS);
     const land = new Land(scene);
-    const [drawn, bare] = [scene, without(scene, rule => rule === RISES.mound)].map(some => wholePicture(new Land(some)));
+    const isMound = (rule: unknown) => rule === RISES.mound;
+    const [drawn, bare, onRed] = [scene, without(scene, isMound), without(sceneOf({ ...HILLS, ground: { base: '#a03030', layers: [] } }), isMound)].map(some => wholePicture(new Land(some)));
+    // The foot of a mountain lets what is behind it show.
+    const isHidden = (at: number) => isBlue(bare, at) && isSame(bare, onRed, at);
     const wrong: string[] = [];
     let [changed, slopes] = [0, 0];
     eachPixel(drawn, (at, x, y) => {
       const isHills = land.terrainAt(x, y) === 1;
-      if (isHills && isBlue(bare, at)) slopes++;
+      if (isHills && isHidden(at)) slopes++;
       if (isSame(drawn, bare, at)) return;
       changed++;
-      if (!isHills || isBlue(bare, at)) wrong.push(`${x},${y}`);
+      if (!isHills || isHidden(at)) wrong.push(`${x},${y}`);
     });
     expect(wrong).toEqual([]);
     expect(changed).toBeGreaterThan(5_000);

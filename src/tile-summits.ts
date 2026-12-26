@@ -98,9 +98,9 @@ export function summitsOf({ x, y, w, h }: RiseShape, canvas: { readonly width: n
 
 /**
  * Draws a summit `height` pixels high row by row from its tip, each reaching as far to the `sides` as that gives, but no less far than the one above it.
- * `rowOf` gives what paints the pixels of a row; it is asked for every one down to the lowest the pen reaches. Gives how far the last one reaches.
+ * `rowOf` gives what paints the pixels of a row; it is asked for every one down to the lowest the pen reaches.
  */
-export function drawRows(height: number, pen: Pen, sides: (row: number) => readonly [west: number, east: number], rowOf: (row: number, west: number, east: number) => (i: number, isEdge: boolean) => void): readonly [west: number, east: number] {
+export function drawRows(height: number, pen: Pen, sides: (row: number) => readonly [west: number, east: number], rowOf: (row: number, west: number, east: number) => (i: number, isEdge: boolean) => void): void {
   let [west, east] = [0, 0];
   // Wider than none: all of the first row is an edge.
   let [wasWest, wasEast] = [-1, -1];
@@ -112,5 +112,15 @@ export function drawRows(height: number, pen: Pen, sides: (row: number) => reado
     for (let i = Math.max(pen.west, first); i <= Math.min(pen.east, last) && height - row <= pen.high; i++) paint(i, i < -wasWest || i > wasEast);
     [wasWest, wasEast] = [-first, last];
   }
-  return [wasWest, wasEast];
+}
+
+/** The part of the height, from the foot up, over which what rises fades into what is behind it, and the fewest rows: more than one, so that the last never hides all. */
+export interface Fade {
+  readonly share: number;
+  readonly rows: number;
+}
+
+/** How much of what is behind it a row of a summit `height` pixels high hides. */
+export function hiddenBy(row: number, height: number, { share, rows }: Fade): number {
+  return Math.min(1, (1 - row / height) / Math.max(share, rows / height));
 }

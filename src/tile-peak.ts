@@ -1,6 +1,6 @@
 import { hash, noise } from './tile-noise.js';
 import { mixed, type Rgb } from './tile-pixels.js';
-import { LIGHT, SHADE, SHADOW, TALLEST, drawRows, type RiseRule } from './tile-summits.js';
+import { LIGHT, SHADE, TALLEST, drawRows, hiddenBy, type Fade, type RiseRule } from './tile-summits.js';
 import { clamp } from './tile-values.js';
 
 /** What is left of each part of a peak's `top` colour on its shaded side. */
@@ -14,8 +14,7 @@ const LEAN = { slight: 0.075, strong: 0.44 };
 const BLUNT_WIDER = 0.18;
 /** How far the rough outline of a summit wanders in all, in pixels of the picture. */
 const ROUGHNESS = 0.9;
-/** The shadow under a peak: how far it goes past the row above it to either side, in pixels of the picture, and how much of the ground it hides. */
-const CAST = { west: -1, east: 2, share: 0.3 };
+const FADE: Fade = { share: 0.22, rows: 1.6 };
 
 const SALT = { lean: 3, left: 5, right: 6, ridge: 7, top: 8, vein: 12, topEdge: 13 } as const;
 
@@ -26,8 +25,8 @@ export const PEAK: RiseRule = {
   low: { least: 6 / TALLEST, kept: 1 },
   keepsToLand: false,
   halfSpan: ({ width, blunt, leaning }) => width / 2 * (1 + blunt * BLUNT_WIDER) * (1 + (leaning ? LEAN.strong : LEAN.slight)),
-  // Its rough outline and its shadow, with its middle and its edges rounded to whole pixels.
-  aside: ROUGHNESS / 2 + CAST.east + 2,
+  // Its rough outline, with its middle and its edges rounded to whole pixels.
+  aside: ROUGHNESS / 2 + 2,
   drawer({ color, top }, ground, ink) {
     const base = ink(color);
     const [lit, bright] = [0.2, 0.4].map(share => mixed(base, LIGHT, share));
@@ -60,7 +59,7 @@ export const PEAK: RiseRule = {
         return isLit && row < end + 1.5 ? topThin : null;
       };
       let ridge = 0;
-      const [west, east] = drawRows(height, pen, row => {
+      drawRows(height, pen, row => {
         const wide = half * (0.8 + 0.2 * row / height) * ((row + 0.5) / height) ** (1 - blunt * 0.62);
         const rough = (salt: number) => (hash(seed, row, salt) - 0.5) * ROUGHNESS;
         return [wide * (1 - tilt) + rough(SALT.left), wide * (1 + tilt) + rough(SALT.right)];
@@ -68,17 +67,16 @@ export const PEAK: RiseRule = {
         ridge = clamp(ridge + (hash(seed, row, SALT.ridge) - 0.46) * 1.7, -toWest * 0.45, toEast * 0.55);
         const [first, last] = [-Math.round(toWest), Math.round(toEast)];
         const low = Math.max(0, row / height - 0.78) * 2.2;
+        const share = hiddenBy(row, height, FADE);
         return (i, isEdge) => {
           const isLit = i < ridge;
           const out = isLit ? (ridge - i) / (ridge - first + 1) : (i - ridge) / (last - ridge + 1);
           const color = isEdge || i === first || i === last
             ? line
             : mixed(topAt(i, row, isLit) ?? sideAt(isLit, out, noise((i - ridge) / 3 + seed, row / 5, SALT.vein)), foot, low);
-          pen.put(i, height - row, color, 1);
+          pen.put(i, height - row, color, share);
         };
       });
-      if (pen.low > 0 || pen.high < 0) return;
-      for (let i = Math.max(pen.west, -west - CAST.west); i <= Math.min(pen.east, east + CAST.east); i++) pen.put(i, 0, SHADOW, CAST.share);
     };
   },
 };

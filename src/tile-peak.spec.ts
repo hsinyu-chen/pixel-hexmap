@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PEAK } from './tile-peak.js';
 import { rgbOf } from './tile-pixels.js';
 import type { PeakShape } from './tile-recipe.js';
-import { FORM_KINDS, SHADOW, TALLEST, summitsOf, type FormKind, type Pen } from './tile-summits.js';
+import { FORM_KINDS, TALLEST, summitsOf, type FormKind, type Pen } from './tile-summits.js';
 import { drawnRows, type DrawnRow } from './testing/drawn-rows.js';
 
 const SHAPE: PeakShape = { kind: 'peak', x: 0, y: 0, w: 24, h: 15, color: '#808080', top: '#ff00ff' };
@@ -35,9 +35,9 @@ describe('a peak', () => {
       for (const blunt of [0, 1]) {
         const [summit] = summitsOf(SHAPE, CANVAS, 4, { seed, kind: seed % 2 ? 'leaning' : 'horn', blunt });
         for (const scale of [1, 1 / 3, 1 / 12]) {
-          const { rows, shadow } = drawnRows(draw, summit, scale);
+          const { rows } = drawnRows(draw, summit, scale);
           // Its middle, too, is up to half a pixel off, and its last pixel is one wide.
-          const widest = Math.max(...[...rows, shadow!].flatMap(({ west, east }) => [west, east]));
+          const widest = Math.max(...rows.flatMap(({ west, east }) => [west, east]));
           expect(widest + 1.5).toBeLessThanOrEqual(PEAK.halfSpan(summit) * scale + PEAK.aside);
           expect(rows.length).toBe(Math.max(1, Math.round(summit.height * scale)));
         }
@@ -45,8 +45,8 @@ describe('a peak', () => {
     }
   });
 
-  it('has an outline all around, each row at least as wide as the one above it, and a shadow past its foot to the east', () => {
-    const { rows, shadow } = drawnRows(draw, summits('horn', 45)[0]);
+  it('has an outline all around, and each row at least as wide as the one above it', () => {
+    const { rows } = drawnRows(draw, summits('horn', 45)[0]);
     const line = rows[0].pixels[0].color;
     for (const [at, { west, east, pixels }] of rows.entries()) {
       const above = rows[at - 1] ?? { west: -1, east: -1 };
@@ -54,17 +54,27 @@ describe('a peak', () => {
       expect(east).toBeGreaterThanOrEqual(above.east);
       expect(pixels).toHaveLength(west + east + 1);
       expect(pixels.every(({ i }, at) => i === at - west)).toBe(true);
-      expect(pixels.every(({ i, color, share }) => share === 1 && (color.join() === line.join()) === (i === -west || i === east || i < -above.west || i > above.east))).toBe(true);
+      expect(pixels.every(({ i, color }) => (color.join() === line.join()) === (i === -west || i === east || i < -above.west || i > above.east))).toBe(true);
     }
-    const foot = rows[rows.length - 1];
-    expect(shadow).toMatchObject({ west: foot.west - 1, east: foot.east + 2 });
-    expect(shadow!.pixels.every(({ color, share }) => color.join() === SHADOW.join() && share === 0.3)).toBe(true);
+  });
+
+  it('hides all behind it but near its foot, where it fades into the ground row by row, its outline too, with no line under it', () => {
+    for (const height of [6, 20, 45]) {
+      const { rows, shadow } = drawnRows(draw, summits('horn', height)[0]);
+      const shares = rows.map(({ pixels }) => new Set(pixels.map(({ share }) => share)));
+      expect(shares.every(({ size }) => size === 1)).toBe(true);
+      const down = shares.flatMap(share => [...share]);
+      expect(down).toEqual([...down].sort((a, b) => b - a));
+      expect(down.slice(0, Math.floor(height * 0.7)).every(share => share === 1)).toBe(true);
+      expect(down.at(-1)).toBeLessThan(0.65);
+      expect(shadow).toBeNull();
+    }
   });
 
   it.each([
     ['of its middle', { west: -3, east: 9, low: 4, high: 30 }, 200],
-    ['of its foot and its shadow', { west: -8, east: 40, low: -5, high: 2 }, 50],
-    ['below its shadow, where nothing is', { west: -40, east: 40, low: -9, high: -1 }, 0],
+    ['of its foot', { west: -8, east: 40, low: -5, high: 2 }, 30],
+    ['below its foot, where nothing is', { west: -40, east: 40, low: -9, high: 0 }, 0],
   ])('is the same through a pen that reaches only a part %s', (_case, reach, least) => {
     const [summit] = summits('horn', 45);
     const all: string[] = [];
