@@ -15,6 +15,7 @@ export const BLACK: Rgb = [0, 0, 0];
 /** Gives what a colour of a recipe is drawn in. */
 export type Ink = (color: string) => Rgb;
 
+/** The parts of a colour written as `#rrggbb`, from 0 to 255. What is written otherwise is not looked at, and gives some other colour. */
 export function rgbOf(color: string): Rgb {
   const value = parseInt(color.slice(1), 16);
   return [value >> 16, value >> 8 & 255, value & 255];

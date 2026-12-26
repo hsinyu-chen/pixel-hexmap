@@ -19,10 +19,11 @@ export class KeptPictures {
     return picture;
   }
 
-  /** Keeps a snapshot of what `painter` has on its canvas now, which is all of a map. */
+  /** Keeps a snapshot of the map that `painter` has on its canvas now; nothing while not all of that is there. */
   keep(key: string, painter: Pick<HexCanvas, 'snapshot'>): void {
     if (this.find(key)) return;
     const picture = painter.snapshot();
+    if (!picture) return;
     this.pictures.set(key, picture);
     this.pixels += picture.pixelCount;
     for (const [oldest, unused] of this.pictures) {

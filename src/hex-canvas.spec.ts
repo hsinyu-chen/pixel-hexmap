@@ -76,7 +76,7 @@ describe('HexCanvas', () => {
   async function snapshotOf(map: HexMap): Promise<MapSnapshot> {
     const other = new HexCanvas(document.createElement('canvas'));
     await other.show(hexScene(map));
-    return other.snapshot();
+    return other.snapshot()!;
   }
 
   /** Gives the page its turns, but for no longer than any picture here takes, until `reached`. */
@@ -295,7 +295,7 @@ describe('HexCanvas', () => {
       const count = puts.length;
       hex.dispose();
       expect(await Promise.all([show(lakeIn('snow')), hex.restore(hexScene(lakeIn('snow')), picture), hex.setFilters(over(), [FILTERS.night]), hex.paintWater([over(), over(), over()])])).toEqual([false, false, false, false]);
-      expect(() => hex.snapshot()).toThrow('once it is disposed of');
+      expect(hex.snapshot()).toBeNull();
       hex.clearWater();
       expect(puts).toHaveLength(count);
       expect(told).toEqual([]);
@@ -400,13 +400,28 @@ describe('HexCanvas', () => {
     });
 
     it('is made of a map that is all painted alone', async () => {
-      expect(() => hex.snapshot()).toThrow('painted to its end');
+      expect(hex.snapshot()).toBeNull();
       tickingClock(30);
       const painting = show(lakeIn());
       await until(() => puts.length > 2);
-      expect(() => hex.snapshot()).toThrow('painted to its end');
+      expect(hex.snapshot()).toBeNull();
       await painting;
-      expect(hex.snapshot().pixelCount).toBeGreaterThan(0);
+      expect(hex.snapshot()?.pixelCount).toBeGreaterThan(0);
+    });
+
+    it('waits for a map that takes on its colours of the night', async () => {
+      const neon = letterMap(Array<string>(10).fill('ssssssssssssss'), { s: { kind: 'sea', style: 'cyberpunk' } });
+      const over = document.createElement('canvas');
+      await hex.setFilters(over, [FILTERS.dawn]);
+      expect(await show(neon)).toBe(true);
+      expect(hex.snapshot()).not.toBeNull();
+      tickingClock(30);
+      const count = onCanvas().length;
+      const night = hex.setFilters(over, [FILTERS.night]);
+      await until(() => onCanvas().length > count);
+      expect(hex.snapshot()).toBeNull();
+      expect(await night).toBe(true);
+      expect(hex.snapshot()).not.toBeNull();
     });
 
     it('is nothing else than what `snapshot` gave', () => {
@@ -476,7 +491,7 @@ describe('HexCanvas', () => {
       const before = frontOf(box, 0)!.data;
       expect(before.some(part => part > 0)).toBe(true);
       expect(front.getContext('2d')!.globalCompositeOperation).toBe('source-over');
-      const snapshot = hex.snapshot();
+      const snapshot = hex.snapshot()!;
       await show(letterMap(Array<string>(10).fill('w'.repeat(10)), { w: 'lake' }));
       expect(frontOf(box, 0)).toBeNull();
       void hex.restore(hexScene(mountains()), snapshot);

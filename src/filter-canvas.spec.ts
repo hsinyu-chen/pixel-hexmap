@@ -131,7 +131,7 @@ describe('setFilters', () => {
     void lay(...filters);
     await show(MAP);
     expectLaid(MAP, ...filters);
-    const picture = hex.snapshot();
+    const picture = hex.snapshot()!;
     await show(changed);
     expectLaid(changed, ...filters);
     await hex.restore(hexScene(MAP), picture);
@@ -462,7 +462,7 @@ describe('setFilters', () => {
     it.each<[string, readonly MapFilter[], readonly MapFilter[]]>([['a night by day', [night], []], ['a day at night', [], [night]], ['a night at night', [night], [night]]])('comes back from a snapshot in the colours of the hour: %s', async (_case, then, now) => {
       void lay(...then);
       await show(COAST);
-      const picture = hex.snapshot();
+      const picture = hex.snapshot()!;
       await show(MAP);
       await lay(...now);
       expect(await hex.restore(hexScene(COAST), picture)).toBe(true);
@@ -494,7 +494,7 @@ describe('setFilters', () => {
       const other = new HexCanvas(document.createElement('canvas'));
       void other.setFilters(document.createElement('canvas'), filters);
       await other.show(hexScene(map));
-      return other.snapshot();
+      return other.snapshot()!;
     }
 
     it('holds the lights and the dark too, and lies over it at once', async () => {
@@ -522,7 +522,7 @@ describe('setFilters', () => {
       expect(await showing).toBe(true);
       expectLaid(WIDER, night);
       expect(picture.pixelCount).toBe(width * height);
-      expect(hex.snapshot().pixelCount).toBe(4 * width * height);
+      expect(hex.snapshot()?.pixelCount).toBe(4 * width * height);
     });
 
     it('goes on from what shines on a snapshot taken before all of that was painted', async () => {
@@ -531,7 +531,7 @@ describe('setFilters', () => {
       tickingClock(30);
       const laying = lay(night);
       await until(() => puts.slice(from).some(({ top }) => top > canvas.height / 2));
-      const picture = hex.snapshot();
+      const picture = hex.snapshot()!;
       expect(await laying).toBe(true);
       await show(WIDER);
       expect(await hex.restore(hexScene(MAP), picture)).toBe(true);

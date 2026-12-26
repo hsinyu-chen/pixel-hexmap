@@ -12,9 +12,9 @@ Many names are others, so that one word means one thing: a kind is a sort of ter
 - `lit` of a layer of the ground is the colour that its pattern has at night. The sea and the lakes of `cyberpunk` have their magenta waves only then, and by day a greyish blue.
 - `paintInFront` of `HexCanvas` gives what of the map stands in front of a character of yours, so that trees, mountains, houses and walls hide them in an engine or on a page. The [examples for PixiJS and Phaser](README.md#behind-trees-and-houses) show it.
 - `HexMap.shades` and `SHADES` are gone: lay `FILTERS.remembered` over the cells that were `faded`, and twice over those that were `old`. Water moves in every cell ever seen.
-- `restore` of `HexCanvas`, `showKept` until now, takes what the new `snapshot` gives, a `MapSnapshot`, in place of a canvas, and returns a promise as `show` does. `pictureKey` tells maps apart that differ only in what shines.
+- `restore` of `HexCanvas`, `showKept` until now, takes what the new `snapshot` gives, a `MapSnapshot`, or null while not all of a map is painted, in place of a canvas, and returns a promise as `show` does. `pictureKey` tells maps apart that differ only in what shines.
 - `onWater` is told once for each map, when all of it is painted, and null means that none of its water can move. A map with a pattern that is `lit` is told of again when it gets dark or light. It is no longer told null when a map begins to change: the canvases of the water are emptied then, and a page can leave them where they are. It is a field of the second argument now, `new HexCanvas(canvas, { onWater })`.
-- `dispose` of `HexCanvas`, `stop` until now, gives back the memory that is held beside the picture as well. The canvases of the map and of its filters stay as they are. After it `show`, `restore`, `setFilters` and `paintWater` resolve to false, and `snapshot` throws.
+- `dispose` of `HexCanvas`, `stop` until now, gives back the memory that is held beside the picture as well. The canvases of the map and of its filters stay as they are. After it `show`, `restore`, `setFilters`, `setHdrLights` and `paintWater` resolve to false, and there are no more snapshots.
 - `centerOf` takes the map and the number of a cell, as `neighborsOf` does and `cellAt` gives it, in place of a column and a row. It throws for a cell that the map does not have.
 - `isOwnLook` and `isBuiltinLook` take all that `looks` of a map can have, a mere name too.
 - `mockCanvases` fills and clears rectangles, draws a part of a canvas, clips to a rectangle, goes by `globalAlpha` and by four more ways of composing, and lays what is half transparent over what is there; its list has what each call left on the canvas.
@@ -42,7 +42,7 @@ Many names are others, so that one word means one thing: a kind is a sort of ter
 | `TILE_SCALES`, `TileScale` | `MAP_SCALES`, `MapScale` |
 | `BUILTIN_TILE_IDS`, `BuiltinTileId` | `TERRAIN_KINDS`, `TerrainKind` |
 | `TILE_KINDS`, `TileKind`, `isTileKind` | `LOOK_KINDS`, `LookKind`, `isLookKind` |
-| `TerrainTile`, `KindTile`, `BuiltinTile` | `Look`, `KindLook`, `BuiltinLook`; a `Look` and a `BuiltinLook` can be a mere name |
+| `TerrainTile`, `KindTile`, `BuiltinTile` | `Look`, `KindLook`, `BuiltinLook`; a `Look` and a `BuiltinLook` can be a mere name, and where null can be too it is a `TerrainLook` |
 | `readTerrainTile`, which gives `tile` | `readLook`, which gives `look` |
 | `look` of a `PlannedLook` | `description` |
 | `TileScene` | `HexScene` |

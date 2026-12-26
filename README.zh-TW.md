@@ -6,7 +6,7 @@
 
 **以 LLM 為優先設計的像素風六角格地圖產生器(LLM-first pixel art hex map generator),適合遊戲、桌上角色扮演與世界觀設定。** 地圖、圖塊和整套風格都是一份資料,設定用單字寫,語言模型(本地的也可以)寫得出來,你也可以自己寫。
 
-給它一張六角格地圖,每格是一種地形,它就畫成像素風的圖:相鄰的地形自然混在一起,山連成山脈,路、河、城牆一格接一格連成線,有房子、會動的水,還有霧。不需要圖檔,也沒有相依套件,瀏覽器和 Node 都能用。
+給它一張六角格地圖,每格是一種地形,它就畫成像素風的圖:相鄰的地形自然混在一起,山連成山脈,路、河、城牆一格接一格連成線,有房子、會動的水、日夜變化,還有霧。不需要圖檔,也沒有相依套件,瀏覽器和 Node 都能用。
 
 **[在瀏覽器試玩](https://hsinyu-chen.github.io/pixel-hexmap/)**:畫地圖、換風格、做自己的圖塊。
 
@@ -662,7 +662,7 @@ canvas.addEventListener('click', ({ offsetX, offsetY }) => {
 
 ## 留著畫過的圖
 
-之後還會再看的地圖,不必重畫一次。`pictureKey` 給一個場景一串文字:文字相同,圖就相同,會動的水也是;只要看得出不同,文字就不同。`snapshot` 把 canvas 上的地圖複製一份,蓋過濾鏡的話,濾鏡要用的燈光與黑暗也一起留;`restore` 把它一次放回去,再從那裡接著做:下一次 `show` 只畫不同的地方,水和 `show` 之後一樣會動,濾鏡也蓋在上面。那一份不會被改到。它的結果和 `show` 一樣,只蓋某些格子的濾鏡,以及那一份裡沒有的燈光,都畫好了才算完成。這裡的 `canvas` 是頁面上的一張。
+之後還會再看的地圖,不必重畫一次。`pictureKey` 給一個場景一串文字:文字相同,圖就相同,會動的水也是;只要看得出不同,文字就不同。`snapshot` 把 canvas 上的地圖複製一份(還沒全部畫好時是 null),蓋過濾鏡的話,濾鏡要用的燈光與黑暗也一起留;`restore` 把它一次放回去,再從那裡接著做:下一次 `show` 只畫不同的地方,水和 `show` 之後一樣會動,濾鏡也蓋在上面。那一份不會被改到。它的結果和 `show` 一樣,只蓋某些格子的濾鏡,以及那一份裡沒有的燈光,都畫好了才算完成。這裡的 `canvas` 是頁面上的一張。
 
 <!-- examples/snapshots.ts#snapshots -->
 ```ts
@@ -678,7 +678,10 @@ async function show(map: HexMap): Promise<void> {
   const snapshot = snapshots.get(key);
   if (snapshot) await painter.restore(scene, snapshot);
   // Only a part of it is painted when a newer map comes.
-  else if (await painter.show(scene)) snapshots.set(key, painter.snapshot());
+  else if (await painter.show(scene)) {
+    const made = painter.snapshot();
+    if (made) snapshots.set(key, made);
+  }
 }
 ```
 
@@ -888,7 +891,7 @@ npm run pictures
 npm run schema
 ```
 
-範例網頁在 [`demo/`](demo),是獨立的 Angular 專案,直接編譯套件的原始碼。在那裡執行 `npm run build` 會在 `demo/dist/demo/browser` 產生靜態檔案,放在任何路徑下都能用。它用來問語言模型的是[另一個函式庫](https://github.com/hsinyu-chen/hcs-llm-monorepo),放在 git submodule;套件本身用不到。
+範例網頁在 [`demo/`](demo),是獨立的 Angular 專案,直接編譯套件的原始碼。用 TypeScript 6 以前的版本這樣編的專案,還要在 `types` 加上 `@webgpu/types`;用 npm 套件的不必。在那裡執行 `npm run build` 會在 `demo/dist/demo/browser` 產生靜態檔案,放在任何路徑下都能用。它用來問語言模型的是[另一個函式庫](https://github.com/hsinyu-chen/hcs-llm-monorepo),放在 git submodule;套件本身用不到。
 
 ```sh
 git submodule update --init

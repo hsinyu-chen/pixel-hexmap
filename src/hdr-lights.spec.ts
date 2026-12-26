@@ -211,7 +211,7 @@ describe('setHdrLights', () => {
     await show(WIDER);
     expect(gpu.copied!.origin[0]).toBeGreaterThan(canvas.width / 4);
     expectLights(WIDER, dusk);
-    const picture = hex.snapshot();
+    const picture = hex.snapshot()!;
     await show(LARGER);
     expectLights(LARGER, dusk);
     await hex.restore(hexScene(WIDER), picture);

@@ -217,7 +217,7 @@ export const EN = {
   linkNotCopied: 'This browser did not copy the link. Copy it from here:',
   close: 'Close',
   linkTooLong: 'There are too many blocks for a link.',
-  linkBroken: 'The map of this link could not be read; it may be cut off.',
+  linkBroken: 'The map of this link could not be read; it may be cut off, or from an older version of this page.',
   mapTooRich: (most: number) => `This map needs more blocks, and you can add no more than ${most}. Remove some first.`,
 };
 

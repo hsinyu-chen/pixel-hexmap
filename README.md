@@ -662,7 +662,7 @@ canvas.addEventListener('click', ({ offsetX, offsetY }) => {
 
 ## Pictures kept for later
 
-A map somebody comes back to need not be painted again. `pictureKey` gives a text for a scene: the same text means the same picture, moving water included, and any change that shows gives another. `snapshot` copies the map that is on the canvas, and where filters were laid its lights and its dark for them, and `restore` puts it back at once and goes on from there: the next `show` paints only what differs, the water moves as after `show`, and the filters lie over it. It leaves the snapshot as it is, and resolves as `show` does, once the filters over some of the cells are painted too, and the lights where the snapshot has none. Here `canvas` is one of the page.
+A map somebody comes back to need not be painted again. `pictureKey` gives a text for a scene: the same text means the same picture, moving water included, and any change that shows gives another. `snapshot` copies the map that is on the canvas (null while not all of it is painted), and where filters were laid its lights and its dark for them, and `restore` puts it back at once and goes on from there: the next `show` paints only what differs, the water moves as after `show`, and the filters lie over it. It leaves the snapshot as it is, and resolves as `show` does, once the filters over some of the cells are painted too, and the lights where the snapshot has none. Here `canvas` is one of the page.
 
 <!-- examples/snapshots.ts#snapshots -->
 ```ts
@@ -678,7 +678,10 @@ async function show(map: HexMap): Promise<void> {
   const snapshot = snapshots.get(key);
   if (snapshot) await painter.restore(scene, snapshot);
   // Only a part of it is painted when a newer map comes.
-  else if (await painter.show(scene)) snapshots.set(key, painter.snapshot());
+  else if (await painter.show(scene)) {
+    const made = painter.snapshot();
+    if (made) snapshots.set(key, made);
+  }
 }
 ```
 
@@ -888,7 +891,7 @@ npm run pictures
 npm run schema
 ```
 
-The demo page is in [`demo/`](demo), an Angular project of its own that compiles the sources of the package. `npm run build` there makes static files in `demo/dist/demo/browser`, which work under any path. What it asks language models with is [a library](https://github.com/hsinyu-chen/hcs-llm-monorepo) in a git submodule; the package itself does not need it.
+The demo page is in [`demo/`](demo), an Angular project of its own that compiles the sources of the package. A project that does so too with a TypeScript before 6 needs `@webgpu/types` among its `types`; who uses the package from npm does not. `npm run build` there makes static files in `demo/dist/demo/browser`, which work under any path. What it asks language models with is [a library](https://github.com/hsinyu-chen/hcs-llm-monorepo) in a git submodule; the package itself does not need it.
 
 ```sh
 git submodule update --init

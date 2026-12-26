@@ -104,13 +104,11 @@ export class HexCanvas {
   }
 
   /**
-   * A copy of what is on the canvas, to be shown again with {@link restore}, with as much of what filters need as is painted: nothing where none were laid. Throws while
-   * not all of a map is there: wait until {@link show} resolves to true. Throws after {@link dispose}, too.
+   * A copy of what is on the canvas, to be shown again with {@link restore}, with as much of what filters need as is painted: nothing where none were laid. null while
+   * not all of a map is there: before {@link show} resolves to true, while a map with a `lit` pattern changes its colours as it gets dark or light, and after {@link dispose}.
    */
-  snapshot(): MapSnapshot {
-    if (this.isDisposed) throw new Error('A `HexCanvas` gives no snapshot once it is disposed of.');
-    if (!this.shown || this.unpainted) throw new Error('Only a map that is painted to its end has a snapshot.');
-    return this.map.snapshot();
+  snapshot(): MapSnapshot | null {
+    return this.shown && !this.unpainted ? this.map.snapshot() : null;
   }
 
   /**

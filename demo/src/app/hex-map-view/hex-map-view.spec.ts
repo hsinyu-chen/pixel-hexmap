@@ -128,6 +128,32 @@ describe('HexMapView', () => {
     })).toBe(0);
   });
 
+  it('goes on to the next style while the sea of one takes on its colours of the night, and can go then', async () => {
+    const neon: HexMap = { cols: 14, rows: 10, cells: Array<number>(140).fill(0), looks: ['sea'], style: 'cyberpunk' };
+    const view = TestBed.createComponent(HexMapView);
+    const beginNight = async () => {
+      view.componentRef.setInput('filters', [FILTERS.dawn]);
+      await show(neon, view);
+      let now = performance.now();
+      const clock = vi.spyOn(performance, 'now').mockImplementation(() => now += 30);
+      const count = putsOn(view).length;
+      view.componentRef.setInput('filters', [FILTERS.night]);
+      view.detectChanges();
+      await vi.waitFor(() => expect(putsOn(view).length).toBeGreaterThan(count), { timeout: 5000, interval: 1 });
+      return clock;
+    };
+    const clock = await beginNight();
+    view.componentRef.setInput('map', { ...neon, style: 'gothic' });
+    view.detectChanges();
+    clock.mockRestore();
+    await show({ ...neon, style: 'gothic' }, view);
+
+    await beginNight();
+    const disposed = vi.spyOn(HexCanvas.prototype, 'dispose');
+    view.destroy();
+    expect(disposed).toHaveBeenCalledOnce();
+  });
+
   it('leaves the canvas and the water alone for a map with the same picture', async () => {
     const view = await show(MAP);
     const count = puts.length;

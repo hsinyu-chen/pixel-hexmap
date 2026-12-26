@@ -14,7 +14,10 @@ async function show(map: HexMap): Promise<void> {
   const snapshot = snapshots.get(key);
   if (snapshot) await painter.restore(scene, snapshot);
   // Only a part of it is painted when a newer map comes.
-  else if (await painter.show(scene)) snapshots.set(key, painter.snapshot());
+  else if (await painter.show(scene)) {
+    const made = painter.snapshot();
+    if (made) snapshots.set(key, made);
+  }
 }
 // #endregion
 

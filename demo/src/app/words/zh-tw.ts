@@ -202,6 +202,6 @@ export const ZH_TW: Words = {
   linkNotCopied: '這個瀏覽器沒有複製成功，請從這裡複製連結：',
   close: '關閉',
   linkTooLong: '圖塊太多，放不進連結。',
-  linkBroken: '讀不出這個連結裡的地圖，可能少了一段。',
+  linkBroken: '讀不出這個連結裡的地圖，可能少了一段，或是舊版網頁做的。',
   mapTooRich: most => `這張地圖要用到更多圖塊，但最多只能加 ${most} 塊。先刪掉幾塊再試。`,
 };
