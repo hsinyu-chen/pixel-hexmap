@@ -175,7 +175,7 @@ export const WASTELAND_TILES = {
     liquid: false,
     ground: { base: '#8a6844', layers: [...mottled('#7e5e3c', '#96744f'), { pattern: 'grains', color: '#6b4d31', size: 5, amount: 1 }] },
     props: [],
-    strip: { width: 3 },
+    strip: { width: 3, planks: '#8b6a48' },
   },
   town: troddenEarth(['#98815f', '#8c7655', '#a38d6b', '#b7a17e'], [
     pieceProp({ name: 'tin shack', amount: 5, part: 'hut' }),

@@ -26,6 +26,11 @@ describe('the styles', () => {
     for (const id of ['town', 'city', 'road', 'farmland', 'structure', 'manor', 'wall', 'gate', 'industry', 'ruins'] as const) expect(new Set(STYLE_IDS.map(style => regionTile(style, id))).size, id).toBe(STYLE_IDS.length);
   });
 
+  it('take a track, and every other road of earth, over water on planks', () => {
+    for (const style of STYLE_IDS) for (const scale of MAP_SCALES) expect(recipeIn({ style, scale }, 'track').strip, `${style} ${scale}`).toHaveProperty('planks');
+    for (const scale of MAP_SCALES) expect(recipeIn({ style: 'western', scale }, 'road').strip).toHaveProperty('planks');
+  });
+
   it.each(STYLE_IDS)('have a gate with nothing of the wall before its door, nor beside it where that runs down the map: %s', style => {
     const cell = numberOf(7, [3, 2]);
     const middle = centerAt(3, 2).y * 24;

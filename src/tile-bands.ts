@@ -8,7 +8,7 @@ import { clamp } from './tile-values.js';
 export type Point = readonly [x: number, y: number];
 
 /** The middle of a band in one cell: a line through its points, or the convex shape they go round. */
-interface Course {
+export interface Course {
   readonly points: readonly Point[];
   readonly isLine: boolean;
   /** There is room inside the shape; none in one whose points are all the same or in a row. */
@@ -470,7 +470,7 @@ export class Bands {
 
   private newCourses(at: At, terrain: number, look: BandLook): Course[] {
     const own = this.isStripOffGrid(at, terrain) ? terrain : this.terrainAt(at);
-    const here = { isBridge: (own === terrain || this.isGatehouse(at)) && look.isStrip && this.isBetweenWater(at), ...(own !== terrain && { under: own }) };
+    const here = { isBridge: (own === terrain || this.isGatehouse(at)) && look.isStrip && (this.isBetweenWater(at) || (look.planks !== null && this.isPier(at, terrain))), ...(own !== terrain && { under: own }) };
     // What stands in a gate for a wall that does not run across the map is as long as the cell; the wall would show beside it, before the way through.
     if (look.wall && this.isGatehouse(at) && this.isLongGate(at)) {
       return this.sidesOf(at, terrain).map(side => courseThrough(side % WEST === 0 ? [sideOf(at, side), this.middleOfGate(at)] : [sideOf(at, side)], true, here));
@@ -518,6 +518,13 @@ export class Bands {
       const terrain = this.terrainAt(beside(at, side));
       return terrain !== UNSEEN && looks[terrain].liquid;
     }));
+  }
+
+  /** Whether the strip of `terrain` ends in a cell with water all around the rest of it. */
+  private isPier(at: At, terrain: number): boolean {
+    const { looks } = this.scene;
+    const around = ALL_SIDES.map(side => this.terrainAt(beside(at, side)));
+    return around.filter(other => other === terrain).length === 1 && around.every(other => other === terrain || (other !== UNSEEN && looks[other].liquid));
   }
 
   /** The stretch of the band through a cell; null where it lies there alone, turns back on itself or parts. */
@@ -638,11 +645,19 @@ function spread(a: Nearness, b: Nearness): number {
 /**
  * Where the point `x`, `y` is among `bands`, where the land around counts for `land`, 1 near it and 0 out of its reach; for one whose edges
  * wander, the point `swayX`, `swayY` off that. Two with little room between them, more of it the less the land counts, have a border: the
- * outline of the one that the other goes under or that is a single cell there; else the middle between them.
+ * outline of the one that the other goes under or that is a single cell there; else the middle between them. One with planks wanders only
+ * `plankSway` as far, from 0 to 1.
  */
-export function spotAmong(bands: readonly Band[], land: number, x: number, y: number, swayX: number, swayY: number): BandSpot {
-  if (bands.length === 1) return bands[0].look.wanders ? spotBeside(bands[0], land, x + swayX, y + swayY) : spotBeside(bands[0], land, x, y);
-  const near = bands.map(band => (band.look.wanders ? nearnessOf(band, x + swayX, y + swayY) : nearnessOf(band, x, y)));
+export function spotAmong(bands: readonly Band[], land: number, x: number, y: number, swayX: number, swayY: number, plankSway: number): BandSpot {
+  const swayOf = ({ wanders, planks }: BandLook) => (!wanders ? 0 : planks ? plankSway : 1);
+  if (bands.length === 1) {
+    const sway = swayOf(bands[0].look);
+    return spotBeside(bands[0], land, x + swayX * sway, y + swayY * sway);
+  }
+  const near = bands.map(band => {
+    const sway = swayOf(band.look);
+    return nearnessOf(band, x + swayX * sway, y + swayY * sway);
+  });
   const isBridge = near.map(({ course }) => course.isBridge);
 
   /** How much of `a` lies on top of `b`: 1 where `b` goes under it. */
@@ -678,7 +693,7 @@ export function spotAmong(bands: readonly Band[], land: number, x: number, y: nu
   const borders = near.map((_, a) => near.map((__, b) => (a === b || spare(a, b) >= 0 ? Infinity : sideOfBorder(a, b))));
   const winner = borders.findIndex((far, a) => (a === nearest || spare(a, nearest) < 0) && far.every(off => off >= 0));
   const on = winner < 0 ? nearest : winner;
-  return { on, far: borders[on].map(far => Math.max(0, far)), edge: inside[on], isBridge, onLine: bands[on].look.wanders ? isOnLine(bands[on].look, near[on], x + swayX, y + swayY) : isOnLine(bands[on].look, near[on], x, y) };
+  return { on, far: borders[on].map(far => Math.max(0, far)), edge: inside[on], isBridge, onLine: isOnLine(bands[on].look, near[on], x + swayX * swayOf(bands[on].look), y + swayY * swayOf(bands[on].look)) };
 }
 
 function spotBeside(band: Band, land: number, x: number, y: number): BandSpot {

@@ -109,7 +109,7 @@ export const INFERNAL_TILES = {
       '.gg.',
     ], FIRELIGHT),
   ]),
-  track: dirtRoad(['#806468', '#75595e', '#8c6f73', '#5a4248']),
+  track: dirtRoad(['#806468', '#75595e', '#8c6f73', '#5a4248'], '#7a5349'),
   town: {
     height: 4,
     liquid: false,

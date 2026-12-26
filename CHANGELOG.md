@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## 1.2.0
+
+- A `track` one cell wide goes over water on planks, in every style, and so does the `road` of `western`; it was a strip of earth there. One that ends in the water is a pier. `planks` in the `strip` of a recipe gives a look of your own the same.
+
 ## 1.1.1
 
 - `HexView` goes along when its box is put into another window, such as one for picture-in-picture, and back. It heard of what scrolls only in the window it was made in, and of the size of the box and the time for the next frame of the water only while that one was in use.

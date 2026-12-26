@@ -42,7 +42,7 @@ export const MEDIEVAL_TILES = {
     liquid: false,
     ground: { base: '#b58d5c', layers: [...mottled('#a98152', '#c19b6a'), { pattern: 'grains', color: '#d0ac7a', size: 1, amount: 1 }] },
     props: [],
-    strip: { width: 3 },
+    strip: { width: 3, planks: '#9f6d3a' },
   },
   town: troddenEarth(['#a98e74', '#9e8367', '#b39980', '#c4ab90'], [
     pieceProp({ name: 'house', amount: 7, part: 'house' }),

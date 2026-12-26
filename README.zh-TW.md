@@ -106,7 +106,7 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 <img src="docs/looks.png" width="876" alt="28 種地形各一張樣本,附名稱。">
 
-`road`、`track`、`river`、`wall`、`fence` 會一格接一格連起來;路經過水面就成了橋。`gate` 放在兩格城牆之間。`town`、`structure` 與 `manor`(富貴人家的大宅)站在周圍的土地上;`land: 'own'` 會讓莊園有自己的庭園。`city` 用房屋和巷道蓋滿自己的每一格,會讓開站在裡面的東西、路、城牆和籬笆;村子的地圖上畫成 `town`。`garden`、`square`、`fence`、`graveyard` 是給[村子](#畫一座村子)用的,圖上畫的就是村子裡的樣子;在其他地圖會分別畫成 `farmland`、`town`、`wall`、`ruins`。`plain` 或 `null` 是單一顏色,依它在 `looks` 的順序從十二色裡配一色。
+`road`、`track`、`river`、`wall`、`fence` 會一格接一格連起來;路經過水面就成了橋,一格寬的土路經過水面會鋪上木板。`gate` 放在兩格城牆之間。`town`、`structure` 與 `manor`(富貴人家的大宅)站在周圍的土地上;`land: 'own'` 會讓莊園有自己的庭園。`city` 用房屋和巷道蓋滿自己的每一格,會讓開站在裡面的東西、路、城牆和籬笆;村子的地圖上畫成 `town`。`garden`、`square`、`fence`、`graveyard` 是給[村子](#畫一座村子)用的,圖上畫的就是村子裡的樣子;在其他地圖會分別畫成 `farmland`、`town`、`wall`、`ruins`。`plain` 或 `null` 是單一顏色,依它在 `looks` 的順序從十二色裡配一色。
 
 <img src="docs/cities.png" width="948" alt="一座有城牆、城門、道路與大型建築的城,用 14 種風格各畫一次,附名稱。">
 
@@ -234,7 +234,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `height` | 0–9;兩種地形相接時,高的蓋在低的上面,但會漫出的蓋在所有不會漫出的上面 |
 | `liquid` | 和陸地相接處有岸與泡沫;它的 `waves` 會動 |
 | `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels`;形狀裡的 `peak` 長成山,`top` 可以給山頂另一種顏色,`mound` 長成又圓又低的丘陵,只畫在自己那片地上 |
-| `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成,2–9,牆可以到 1、`line` 是標線(`markings`)的顏色,在牆上是正面那條線的顏色,要立起來成為牆就寫 `wall`:`rises` 是高度 3–12、`face` 與 `edge` 是正面與頂端邊緣的顏色、`teeth` 是城垛、`tower` 是塔樓;寫 `fence` 就是籬笆,`posts` 是每隔 2–9 個像素一根柱子,`rails` 是 0–4 條橫桿,在地上只有一條線 |
+| `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成,2–9,牆可以到 1、`line` 是標線(`markings`)的顏色,在牆上是正面那條線的顏色、`planks` 是跨過水面時所鋪板子的顏色,要立起來成為牆就寫 `wall`:`rises` 是高度 3–12、`face` 與 `edge` 是正面與頂端邊緣的顏色、`teeth` 是城垛、`tower` 是塔樓;寫 `fence` 就是籬笆,`posts` 是每隔 2–9 個像素一根柱子,`rails` 是 0–4 條橫桿,在地上只有一條線 |
 | `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted`;比 24 像素窄的門,底下看得到穿過去的路 |
 | `buildings` | 像 `city` 一樣用房屋蓋滿整片地,只留巷道:`form`(`gabled` 斜屋頂、`curved` 翹簷瓦頂、`flat` 平屋頂、`tower` 高樓、`spire` 尖塔);`walls`、`roofs`、亮燈的 `windows`、`signs`、`shops`(部分平屋頂房屋一樓商店的發光招牌)各最多 12 色,`beams` 一色,`panels` 是平屋頂上太陽能板的顏色,也是一色;`storeys` 1–12 層;`width` 是房屋寬幾個像素,4–16;`props` 偶爾會取代一棟房屋 |
 | `above` | 飄在上面的東西:上面那幾個字之一,或寫 `kind`(`ribbons` `puffs` `streaks` `rain` `snow` `smoke` `birds` `drones` `lights`)、`amount` 1–9、`colors` 1–4 色 |

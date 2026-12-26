@@ -101,6 +101,8 @@ export interface BandLook {
   readonly line: Rgb | null;
   /** Of a road with four lanes, whose middle line is unbroken: how far off that the broken line on either side is, and half its width, in cells. */
   readonly lanes: { readonly off: number; readonly half: number } | null;
+  /** What it goes over water on; null where that is its ground. */
+  readonly planks: Rgb | null;
   /** How it stands up as a wall; null for one that lies flat. */
   readonly wall: WallLook | null;
 }
@@ -182,7 +184,7 @@ const LANES = { width: 7, off: 4.5 / CELL_SIDE, side: CELL_SIDE / 2 } as const;
 /** The fewest pixels a battlement and the gap after it take on a wall seen from far away: finer ones would be dark spots on it. */
 const TOOTH = 3;
 /** The ground under a gate, which it hides. */
-const GATE_BAND: BandLook = { half: 0.2, isStrip: true, covers: true, wanders: false, line: null, lanes: null, wall: null };
+const GATE_BAND: BandLook = { half: 0.2, isStrip: true, covers: true, wanders: false, line: null, lanes: null, planks: null, wall: null };
 const LIT: Rgb = [255, 255, 240];
 const FROTH: Rgb = [240, 250, 250];
 /** How much lighter than its liquid foam must be to show on it. */
@@ -234,6 +236,7 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
       wanders: !isStraight,
       line: strip?.line === undefined || strip.wall ? null : ink(strip.line),
       lanes: strip && isStraight && strip.width >= LANES.width && side >= LANES.side ? { off: LANES.off * widens, half: 0.5 / side } : null,
+      planks: strip?.planks === undefined || strip.wall ? null : ink(strip.planks),
       wall: strip ? wallOf(strip, base, ink, picture, side, widens) : null,
     } : null,
     flows: liquid && ground.layers.some(({ pattern }) => pattern === 'waves'),

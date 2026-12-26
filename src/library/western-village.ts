@@ -122,7 +122,7 @@ export const WESTERN_VILLAGE = {
       drawn('stones', 4, RED_ROCK, ROCK_ROWS),
     ],
   },
-  road: { ...WESTERN_TILES.road, strip: { width: 4 } },
+  road: { ...WESTERN_TILES.road, strip: { ...WESTERN_TILES.road.strip, width: 4 } },
   square: {
     height: 7,
     liquid: false,

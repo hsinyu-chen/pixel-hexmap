@@ -109,5 +109,5 @@ export function stripOf(recipe: TileRecipe): TileStrip | undefined {
   const { strip } = recipe;
   if (!strip || strip.wall) return strip;
   const { width, markings } = paramsOf(recipe);
-  return { width: clamp(Math.round(strip.width * WIDTH_SCALES[width]), MIN_STRIP, MAX_LEVEL), ...(markings === 'drawn' && { line: strip.line }) };
+  return { ...strip, width: clamp(Math.round(strip.width * WIDTH_SCALES[width]), MIN_STRIP, MAX_LEVEL), line: markings === 'drawn' ? strip.line : undefined };
 }

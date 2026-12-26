@@ -108,7 +108,7 @@ export const COLONY_TILES = {
     liquid: false,
     ground: { base: '#c9a586', layers: [...mottled('#bd997b', '#d5b192'), { pattern: 'grains', color: '#a98567', size: 5, amount: 1 }] },
     props: [],
-    strip: { width: 3 },
+    strip: { width: 3, planks: '#9aa3ad' },
   },
   town: troddenEarth(['#b39880', '#a78c75', '#bfa48c', '#cdb29a'], [
     LIVING_MODULES,

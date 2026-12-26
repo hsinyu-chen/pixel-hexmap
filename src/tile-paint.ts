@@ -19,6 +19,7 @@ import { cornerOf } from './tile-wall.js';
 import { WATER_FRAMES, swayed } from './tile-water.js';
 
 const FOG: Rgb = [14, 15, 20];
+const WHITE: Rgb = [255, 255, 255];
 const FOG_LINE: Rgb = mixed(FOG, [70, 78, 96], 0.28);
 
 /** Widths along a border, in pixels at {@link CELL_SIDE} a cell: the outline and the rim of the upper terrain, its shadow on the lower one, and the banks around a liquid. */
@@ -38,6 +39,8 @@ const CLEARING = { from: 0.18, to: 0.48 };
 const OFF_GROUND = 1e6;
 /** How wide the line along the shore of a liquid without banks is, in pixels of the picture. */
 const SHORE = 0.6;
+/** A bridge of planks: how far it is from one to the next, how wide the gap between them and the beam along either side, in the same pixels; how dark those two are, and how far the planks differ in lightness. */
+const PLANKS = { every: 4, gap: 1, beam: 1.3, darkGap: 0.34, darkBeam: 0.62, vary: 0.12 };
 /** How dark the line between two cells is. */
 const LINE_SHARE = 0.13;
 
@@ -51,7 +54,7 @@ const DEEPENING = { from: 0.5, perCell: 0.22, most: 0.55 };
 const NOBODY = -1;
 const WALL = -2;
 
-const SALT = { foam: 8, wash: 77 } as const;
+const SALT = { foam: 8, wash: 77, planks: 5 } as const;
 
 /** The whole picture of `scene` under `filters`, the first at the bottom; a null among them is passed over. Throws where one of them is wrong. */
 export function paintMap(scene: HexScene, filters: readonly (MapFilter | null)[] = []): Pixels {
@@ -338,6 +341,7 @@ class Painter {
     const look = this.scene.looks[border.terrain];
     const lip = border.lip * CELL_SIDE;
     const inside = border.inside * CELL_SIDE;
+    if (border.onPlanks !== null) return plankAt(look.band!.planks!, border.onPlanks * CELL_SIDE, inside, this.scale);
     const color = this.groundAt(cell, border.terrain, px, py, x, y, frame);
     if (border.onLine && look.band?.line) return look.band.line;
     if (look.liquid && border.isUnderBridge) return lip < BRIDGE_SHADOW.far ? mixed(color, BLACK, lip < BRIDGE_SHADOW.near ? 0.6 : 0.32) : color;
@@ -525,4 +529,14 @@ function differing({ width, height, data }: Pixels, still: Uint8ClampedArray): P
     for (let k = 0; k < 4; k++) kept.data[at + k] = data[at + k];
   }
   return kept;
+}
+
+/** The colour of a bridge of planks at a point `along` it and `inside` its sides, in pixels at {@link CELL_SIDE} a cell. */
+function plankAt(wood: Rgb, along: number, inside: number, scale: number): Rgb {
+  // From further away neither the beams nor the gaps are as wide as a pixel.
+  if (scale > PLANKS.every / 2) return mixed(wood, BLACK, PLANKS.darkGap / PLANKS.every);
+  if (inside < PLANKS.beam) return mixed(wood, BLACK, PLANKS.darkBeam);
+  const plank = Math.floor(along / PLANKS.every);
+  if (along - plank * PLANKS.every < PLANKS.gap) return mixed(wood, BLACK, PLANKS.darkGap);
+  return mixed(wood, WHITE, hash(plank, 0, SALT.planks) * PLANKS.vary);
 }

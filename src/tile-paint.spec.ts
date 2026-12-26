@@ -264,6 +264,66 @@ describe('scenePainter', () => {
     expect(side === 'lighter' ? over : -over).toBeGreaterThan(30);
   });
 
+  describe('a strip that goes over water', () => {
+    const PLANKS = '#c08040';
+    const isWood = (color: string) => {
+      const [red, green, blue] = rgbOf(color);
+      return Math.abs(red / green - 1.5) < 0.12 && Math.abs(blue / green - 0.5) < 0.12;
+    };
+    /** How many pixels of each cell of the middle row are of planks. */
+    const planksIn = (rows: readonly string[], strip: TileRecipe['strip']) => {
+      const image = painted(letterMap(rows, { g: flat('#4a9a4a', 5), w: flat('#2f6f9f', 0, { liquid: true, edge: 'straight' }), l: flat('#2f6f9f', 0, { liquid: true }), p: flat('#808080', 3, { strip }) }));
+      const at = Math.floor(rows.length / 2);
+      const counts = Array.from(rows[at], () => 0);
+      for (let y = 0; y < image.height; y++) {
+        for (let x = 0; x < image.width; x++) {
+          const [col, row] = cellOfPixel(image, CELL_SIDE, x, y);
+          if (row === at && isWood(hexOf(colorAt(image, x, y)))) counts[col]++;
+        }
+      }
+      return counts;
+    };
+    const RIVER = ['ggwgg', 'ggwgg', 'ppppp', 'ggwgg', 'ggwgg'];
+    const LAKE = ['gglllgg', 'gglllgg', 'ppppppp', 'gglllgg', 'gglllgg'];
+
+    it('has planks there and nowhere else', () => {
+      const [west, by, over, beyond, east] = planksIn(RIVER, { width: 4, planks: PLANKS });
+      expect([west, by, east]).toEqual([0, 0, 0]);
+      // The river bends into the next cell, and the planks with it.
+      expect(over).toBeGreaterThan(beyond);
+    });
+
+    it('has them all the way over a lake', () => {
+      const [west, , ...rest] = planksIn(LAKE, { width: 4, planks: PLANKS });
+      expect([west, rest[4]]).toEqual([0, 0]);
+      for (const over of rest.slice(0, 3)) expect(over).toBeGreaterThan(CELL_SIDE * 3);
+    });
+
+    it('has them from one bank to the other over a river at a slant', () => {
+      for (const rows of [['gwgggg', 'gwgggg', 'pppppp', 'ggwggg', 'ggwggg'], ['ggwggg', 'ggwggg', 'pppppp', 'gwgggg', 'gwgggg']]) {
+        const counts = planksIn(rows.map(row => row.replaceAll('w', 'l')), { width: 4, planks: PLANKS });
+        const straight = planksIn(['ggwggg', 'ggwggg', 'pppppp', 'ggwggg', 'ggwggg'].map(row => row.replaceAll('w', 'l')), { width: 4, planks: PLANKS });
+        expect(counts.reduce((sum, count) => sum + count, 0)).toBeGreaterThan(straight.reduce((sum, count) => sum + count, 0));
+      }
+    });
+
+    it('has them to its end where that is in the water, and none along a shore', () => {
+      const [, , by, end] = planksIn(['gglllg', 'gglllg', 'ppppll', 'gglllg', 'gglllg'], { width: 4, planks: PLANKS });
+      expect(Math.min(by, end)).toBeGreaterThan(CELL_SIDE * 2);
+      expect(planksIn(['llllll', 'llllll', 'pppppp', 'gggggg', 'gggggg'], { width: 4, planks: PLANKS })).toEqual([0, 0, 0, 0, 0, 0]);
+    });
+
+    it('paints them in parts as at once', () => {
+      const scene = hexScene(letterMap(['gwggll', 'gwggll', 'tttttt', 'ggwgtl', 'ggwggt'], { g: 'grass', w: 'river', l: 'lake', t: 'track' }));
+      // Each piece by a painter of its own, which has looked for no water before.
+      expect(differingPieces(box => scenePainter(scene)(box), piecesOf(wholeBox(scene), () => 700), pictured(scene))).toEqual([]);
+    });
+
+    it('keeps its own ground there without any', () => {
+      expect(planksIn(RIVER, { width: 4 })).toEqual([0, 0, 0, 0, 0]);
+    });
+  });
+
   it('stands props on their terrain, over the next cells too, but not on the marker of a cell', () => {
     const tiles = { a: flat('#224422', 5, { props: [FLOWER] }), b: flat('#112233', 5) };
     const rows = ['bbbbb', 'baaab', 'bbbbb'];

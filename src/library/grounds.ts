@@ -57,7 +57,9 @@ export const stainedYard = ground(4, [{ pattern: 'blotches', size: 6, amount: 2 
 export const strewnRubble = ground(5, [{ pattern: 'blotches', size: 7, amount: 2 }, { pattern: 'grains', size: 3, amount: 1 }]);
 
 export const pavedRoad = ground(3, [{ pattern: 'bricks', size: 3, amount: 5 }], { strip: { width: 3 } });
-export const dirtRoad = ground(3, [{ pattern: 'grains', size: 4, amount: 1 }], { strip: { width: 3 } });
+const beatenEarth = ground(3, [{ pattern: 'grains', size: 4, amount: 1 }]);
+/** A road of earth, which goes over water on `planks`. */
+export const dirtRoad = (colors: Parameters<typeof beatenEarth>[0], planks = '#9f6d3a'): TileRecipe => ({ ...beatenEarth(colors), strip: { width: 3, planks } });
 
 /** The house of a rich household: it stands on the land around it, and `ground` is the garden of one with land of its own or with none around it. */
 export function tendedGrounds(ground: TileRecipe['ground'], houses: readonly TileProp[]): TileRecipe {

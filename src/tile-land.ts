@@ -2,10 +2,11 @@ import { SIDES, cellAt, centerAt, centerOf, hexDistance, mapSpan, neighborsOf, p
 import { UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
 import { cellsIn, farthest, type Box, type Reach } from './tile-box.js';
-import { Bands, RUNS_OUT, outsideOf, spotAmong, type Band } from './tile-bands.js';
+import { Bands, RUNS_OUT, outsideOf, spotAmong, type Band, type Course } from './tile-bands.js';
 import { City } from './tile-city.js';
 import type { GateLook, LookProp } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
+import { alongPlanks, deckOf, offDeck, type Deck } from './tile-planks.js';
 import { CELL_SIDE } from './tile-recipe.js';
 import { MARKER_ROOM, Relief } from './tile-relief.js';
 import type { HexScene } from './hex-scene.js';
@@ -25,6 +26,10 @@ const WARP_FREQUENCY = 2.3;
 const NO_WARP: MapPoint = { x: 0, y: 0 };
 /** Within how far off the middle of a cell the bands that wander do so less, in cells: the middle itself stays on them. */
 const STEADY = 0.35;
+/** How far past the planks of a strip its edges wander as much as ever again, in cells: along them they are even. */
+const EVENED = 0.3;
+/** How far off the ways through a cell the planks fill what is between them where those part, in cells. */
+const PLANK_FILL = 0.25;
 /** Below this many pixels a cell the lines between the cells would cover the ground, so none are drawn. */
 const LEAST_LINED_SIDE = 12;
 
@@ -145,6 +150,8 @@ export interface Border {
   isUnderBridge: boolean;
   /** It is on the line along the middle of the band it is on. */
   onLine: boolean;
+  /** How far along the planks it is on it is, in cells; null off them. */
+  onPlanks: number | null;
 }
 
 /** A prop where it stands: the middle of its foot, in cells. */
@@ -244,7 +251,9 @@ export class Land {
   private readonly pullsOnLobe = new Float64Array(TWO_AWAY.length + 1);
   private readonly gaps = new Float64Array(TWO_AWAY.length + 1);
   private readonly warp = { x: 0, y: 0 };
-  private readonly found: Border = { terrain: UNSEEN, lip: Infinity, inside: Infinity, isUnderBridge: false, onLine: false };
+  private readonly decks = new Map<Course, Deck | null>();
+  private readonly decksNear = new Map<Surroundings, readonly Deck[]>();
+  private readonly found: Border = { terrain: UNSEEN, lip: Infinity, inside: Infinity, isUnderBridge: false, onLine: false, onPlanks: null };
 
   constructor(readonly scene: HexScene) {
     this.relief = Relief.of(scene);
@@ -317,9 +326,13 @@ export class Land {
     const x = (px + 0.5) / side;
     const y = (py + 0.5) / side;
     const sway = wanders ? Math.min(1, lengthOf(this.offsetOf(near, px, py)) / STEADY) : 0;
+    // Before all that goes into `found`: looking for water to lay them over does too.
+    let decks = this.decksNear.get(near);
+    if (!decks) this.decksNear.set(near, decks = bands.flatMap(band => (band.look.planks ? this.decksOf(band) : [])));
+    const offPlanks = decks.reduce((least, deck) => Math.min(least, offDeck(deck, x, y)), Infinity);
     const land = this.landAt(near, px, py, warpX, warpY);
-    const { on, far, edge, isBridge, onLine } = spotAmong(bands, land, x, y, warpX * sway, warpY * sway);
     const beside = found.terrain;
+    const { on, far, edge, isBridge, onLine } = spotAmong(bands, land, x, y, warpX * sway, warpY * sway, clamp(offPlanks / EVENED, 0, 1));
     /** What is spilled over the edges of a band: what lies beside it, over a road. */
     const spillOn = ({ terrain }: Band) => (land > 0 && this.bands?.isWay(terrain) && !looks[terrain].liquid ? this.spills[beside] : null);
     /** How far inside what a band shows of itself a point is that is `deep` in it. */
@@ -327,11 +340,36 @@ export class Land {
     const inside = on < 0 ? -Infinity : shownIn(bands[on], edge);
     const isShown = on >= 0 && (inside > 0 || !spillOn(bands[on]));
     found.onLine = onLine && isShown;
+    found.onPlanks = isShown && offPlanks < PLANK_FILL ? alongPlanks(decks.filter(({ terrain }) => terrain === bands[on].terrain), x, y) : null;
     if (isShown) {
       this.findOnly(bands[on].terrain);
       if (land > 0) this.meet(beside, inside);
     } else if (on >= 0) this.meet(bands[on].terrain, -inside);
     for (let i = 0; i < bands.length; i++) this.meet(bands[i].terrain, isShown ? far[i] : -shownIn(bands[i], -far[i]), isBridge[i]);
+  }
+
+  /** The planks of a band wherever it goes over water. */
+  private decksOf({ terrain, look: { half }, courses }: Band): readonly Deck[] {
+    return courses.flatMap(course => {
+      if (!course.isBridge) return [];
+      let deck = this.decks.get(course);
+      if (deck === undefined) this.decks.set(course, deck = deckOf(course, terrain, half, (x, y) => this.isWaterAt(x, y)));
+      return deck ?? [];
+    });
+  }
+
+  /** Whether there is water at a point, in cells, under what goes over it. */
+  private isWaterAt(x: number, y: number): boolean {
+    const { side, ground, looks, cols, rows } = this.scene;
+    const [px, py] = [Math.floor(x * side), Math.floor(y * side)];
+    const { width, height } = mapSpan({ cols, rows });
+    if (px < 0 || py < 0 || px >= width * side || py >= height * side) return false;
+    const cell = this.cellAt(px, py);
+    if (ground[cell] === UNSEEN) return false;
+    const near = this.around(cell);
+    if (near.solid.some(band => looks[band.terrain].liquid && outsideOf(band, x, y) < 0)) return true;
+    const { x: warpX, y: warpY } = this.warpAt(px, py);
+    return this.landAt(near, px, py, warpX, warpY) > 0 && looks[this.found.terrain].liquid;
   }
 
   /** Notes `terrain` as what the pixel shows, with no border near. */
@@ -458,6 +496,7 @@ export class Land {
     const { kinds, filling, lowest: last, faint } = near;
     found.isUnderBridge = false;
     found.onLine = false;
+    found.onPlanks = null;
     if (filling.length === 0 && !faint) return 0;
     if (filling.length === 1 && !faint) {
       this.findOnly(filling[0]);

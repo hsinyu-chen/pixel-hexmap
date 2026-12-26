@@ -96,6 +96,10 @@
               "$ref": "#/$defs/color",
               "description": "The colour of the markings along its middle, or of a line along the front of a `wall`."
             },
+            "planks": {
+              "$ref": "#/$defs/color",
+              "description": "The colour of the planks it goes over water on; its ground goes on there without it. Not for a `wall`."
+            },
             "wall": {
               "$ref": "#/$defs/wall"
             },
@@ -119,6 +123,10 @@
             "line": {
               "$ref": "#/$defs/color",
               "description": "The colour of the markings along its middle, or of a line along the front of a `wall`."
+            },
+            "planks": {
+              "$ref": "#/$defs/color",
+              "description": "The colour of the planks it goes over water on; its ground goes on there without it. Not for a `wall`."
             },
             "wall": {
               "$ref": "#/$defs/wall"

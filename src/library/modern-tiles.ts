@@ -88,7 +88,7 @@ export const MODERN_TILES = {
     liquid: false,
     ground: { base: '#b0a287', layers: [...mottled('#a4967b', '#bcae94'), { pattern: 'grains', color: '#d2c6ae', size: 2, amount: 2 }] },
     props: [],
-    strip: { width: 3 },
+    strip: { width: 3, planks: '#a97c4c' },
   },
   town: {
     height: 4,

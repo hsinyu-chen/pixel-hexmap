@@ -152,7 +152,7 @@ export const IRONFAITH_TILES = {
     props: [],
     strip: { width: 3 },
   },
-  track: dirtRoad(['#5c554d', '#524b44', '#686158', '#7d7669']),
+  track: dirtRoad(['#5c554d', '#524b44', '#686158', '#7d7669'], '#8a8078'),
   town: troddenEarth(['#6f6a65', '#645f5b', '#7b7671', '#8b8379'], [
     drawn('tenement', 4, { ...IRON, ...BONE, ...LAMP, G: BRASS.G, k: DARK }, [
       '...........oo.',

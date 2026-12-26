@@ -121,6 +121,8 @@ export interface TileFence {
 export interface TileStrip {
   /** The colour of the markings along its middle, or of a line along the front of a `wall`. */
   readonly line?: string;
+  /** The colour of the planks it goes over water on; its ground goes on there without it. Not for a `wall`. */
+  readonly planks?: string;
   readonly wall?: TileWall;
   /** In tenths of a cell, from 2 to 9; from 1 with a `wall`. */
   readonly width: number;
@@ -328,13 +330,14 @@ const PROP: Field<TileProp | PieceProp> = {
 const FENCE = mapping<TileFence>('`fence`', { posts: whole(2, MAX_LEVEL, 6), rails: whole(0, 4, 2) });
 const WALL = mapping<TileWall>('`wall`', { face: optional(color()), edge: optional(color()), tower: optional(TOWER), rises: whole(3, 12, 8), teeth: whole(0, MAX_LEVEL, 0), fence: optional(FENCE) });
 
-const FLAT_STRIP = mapping<TileStrip>('`strip`', { line: optional(color()), wall: optional(named('wall', WALL)), width: whole(MIN_STRIP, MAX_LEVEL, 6) });
+const FLAT_STRIP = mapping<TileStrip>('`strip`', { line: optional(color()), planks: optional(color()), wall: optional(named('wall', WALL)), width: whole(MIN_STRIP, MAX_LEVEL, 6) });
 const WALLED_STRIP = mapping<TileStrip & { readonly wall: TileWall }>('`strip`', { ...FLAT_STRIP.fields, wall: named('wall', WALL), width: whole(1, MAX_LEVEL, 6) });
 const STRIP: Field<TileStrip> = {
   schema: { anyOf: [FLAT_STRIP.schema, WALLED_STRIP.schema] },
   read: (raw, path, report) => {
     const strip = (isRecord(raw) && isRecord(own(raw, 'wall')) ? WALLED_STRIP : FLAT_STRIP).read(raw, path, report);
     if (strip?.wall?.fence && (strip.line !== undefined || strip.wall.teeth > 0)) report(path, 'A `fence` has neither a `line` nor `teeth`, so they do nothing.');
+    if (strip?.wall && strip.planks !== undefined) report(path, 'A `wall` has no `planks`, so they do nothing.');
     return strip;
   },
 };

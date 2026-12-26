@@ -97,7 +97,7 @@ export const SPACE_TILES = {
     liquid: false,
     ground: { base: '#a59cb4', layers: [...mottled('#998fa8', '#b1a9c0'), { pattern: 'grains', color: '#857c95', size: 5, amount: 1 }] },
     props: [],
-    strip: { width: 3 },
+    strip: { width: 3, planks: '#8d97b0' },
   },
   town: {
     height: 4,

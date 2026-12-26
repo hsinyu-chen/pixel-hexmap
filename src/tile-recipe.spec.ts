@@ -127,6 +127,8 @@ describe('readTileRecipe', () => {
       return [recipe.strip, ...problems.map(problem => problem.split(': ')[0])];
     };
     expect(strip({ width: 4, line: '#ffffff' })).toEqual([{ width: 4, line: '#ffffff' }]);
+    expect(strip({ width: 4, planks: '#a0703c' })).toEqual([{ width: 4, planks: '#a0703c' }]);
+    expect(strip({ width: 4, planks: '#a0703c', wall: { rises: 5, teeth: 0 } })).toEqual([{ width: 4, planks: '#a0703c', wall: { rises: 5, teeth: 0 } }, 'strip']);
     expect(strip({})).toEqual([{ width: 6 }]);
     expect(strip({ width: 2 })).toEqual([{ width: 2 }]);
     expect(strip({ width: 1 })).toEqual([{ width: 2 }, 'strip.width']);

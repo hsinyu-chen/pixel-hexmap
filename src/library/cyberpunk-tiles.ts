@@ -98,7 +98,7 @@ export const CYBERPUNK_TILES = {
       ],
     },
     props: [],
-    strip: { width: 3 },
+    strip: { width: 3, planks: '#8f93a8' },
   },
   town: {
     height: 4,

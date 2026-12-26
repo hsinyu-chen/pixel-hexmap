@@ -142,7 +142,7 @@ export const GOTHIC_TILES = {
     liquid: false,
     ground: { base: '#54443c', layers: [...mottled('#4a3b34', '#5f4e45'), { pattern: 'blotches', color: '#3f3f4c', size: 5, amount: 1 }, { pattern: 'grains', color: '#756256', size: 1, amount: 1 }] },
     props: [],
-    strip: { width: 3 },
+    strip: { width: 3, planks: '#6f5646' },
   },
   town: troddenEarth(['#6f6a74', '#65606a', '#7a757f', '#8b8690'], [
     GABLED_HOUSE,
