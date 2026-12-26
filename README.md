@@ -518,7 +518,7 @@ await light();
 
 A page can only ask whether HDR is on, not which kind of screen it is. So give people a way to turn it off, and say what for, as above.
 
-- It takes Chrome or Edge from 131 on, with WebGPU. In Safari and Firefox, and on a screen without HDR, `setHdrLights` resolves to false, its canvas stays empty and the map has the lights it has without.
+- It takes Chrome or Edge from 131 on, with WebGPU, and was measured in Chrome alone. In a browser that has no such canvas, and on a screen without HDR, `setHdrLights` resolves to false, its canvas stays empty and the map has the lights it has without.
 - `brightness` is how many times as much light a lamp gives, 3 without it. The screen cuts off what is too bright for it.
 - The lights go with every map and every filter, and with the screen when that changes. By day nothing is kept for them. What draws them is loaded the first time they are called for on an HDR screen.
 - The canvas must be new: one that gave a 2D context cannot be used. It does nothing for clicks, so give it `pointer-events: none`.

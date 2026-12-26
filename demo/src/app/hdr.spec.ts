@@ -32,6 +32,7 @@ describe('Hdr', () => {
     const next = visit();
     expect([next.isOn(), next.isOffered()]).toEqual([false, true]);
     next.turn(true);
+    expect(next.isOffered()).toBe(true);
     expect(visit().isOn()).toBe(true);
   });
 

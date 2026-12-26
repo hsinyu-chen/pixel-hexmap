@@ -9,13 +9,14 @@ export class Hdr {
   private readonly window = inject(DOCUMENT).defaultView;
   private readonly screen = this.window?.matchMedia('(dynamic-range: high)');
   private readonly isHdrScreen = signal(this.screen?.matches ?? false);
-  private readonly wanted = signal(!this.wasTurnedOff());
+  private readonly isOffAtFirst = this.wasTurnedOff();
+  private readonly wanted = signal(!this.isOffAtFirst);
   readonly isOn = this.wanted.asReadonly();
   /** This browser can show them, as far as the map found out; null until it tried. */
   readonly works = signal<boolean | null>(null);
   readonly isAsked = computed(() => this.isHdrScreen() && this.isOn() && this.works() !== false);
   /** There is something to turn on or off. */
-  readonly isOffered = computed(() => this.isHdrScreen() && (this.works() ?? !this.isOn()));
+  readonly isOffered = computed(() => this.isHdrScreen() && (this.works() ?? this.isOffAtFirst));
 
   constructor() {
     const follow = ({ matches }: MediaQueryListEvent) => this.isHdrScreen.set(matches);

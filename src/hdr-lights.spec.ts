@@ -41,6 +41,8 @@ class FakeGpu {
   /** The most pixels along a side; the mode a canvas is configured in shows in what it says of that only where it `knowsModes`. */
   most = 8192;
   knowsModes = true;
+  /** What throws. */
+  broken: 'configure' | 'copy' | null = null;
   asked = 0;
   drawn = 0;
   brightness = 0;
@@ -65,6 +67,7 @@ class FakeGpu {
     let mode: string | undefined;
     const context = this.contexts.get(canvas) ?? {
       configure: ({ toneMapping }: { toneMapping: { mode: string } }) => {
+        if (this.broken === 'configure') throw new TypeError('format');
         mode = this.knowsModes ? toneMapping.mode : undefined;
         this.configured.add(canvas);
       },
@@ -92,7 +95,10 @@ class FakeGpu {
       },
       createCommandEncoder: () => ({ beginRenderPass: () => ({ setPipeline: () => undefined, setBindGroup: () => undefined, draw: () => this.drawn++, end: () => undefined }), finish: () => ({}) }),
       queue: {
-        copyExternalImageToTexture: ({ source, origin }: { source: HTMLCanvasElement; origin: number[] }, _to: unknown, size: number[]) => { this.copied = { source, origin, size }; },
+        copyExternalImageToTexture: ({ source, origin }: { source: HTMLCanvasElement; origin: number[] }, _to: unknown, size: number[]) => {
+          if (this.broken === 'copy') throw new Error('memory');
+          this.copied = { source, origin, size };
+        },
         writeBuffer: (_buffer: unknown, _at: number, [brightness]: Float32Array) => { this.brightness = brightness; },
         submit: () => undefined,
       },
@@ -230,6 +236,7 @@ describe('setHdrLights', () => {
     expectLights(MAP, night);
     await show(letterMap(['gg', 'gg'], LOOKS));
     expect(isEmpty()).toBe(true);
+    expect([glow.width, glow.height]).toEqual([canvas.width, canvas.height]);
     await show(MEADOW);
     expect(isEmpty()).toBe(true);
   });
@@ -272,6 +279,8 @@ describe('setHdrLights', () => {
     ['with a card that gives no device', () => { gpu.adapter = () => Promise.resolve({ limits: { maxTextureDimension2D: 1 }, requestDevice: () => Promise.reject(new Error('no')) }); }],
     ['that does not know extended tone mapping', () => { gpu.knowsModes = false; }],
     ['whose card takes no picture as large', () => { gpu.most = 50; }],
+    ['that does not take the canvas as it is to be', () => { gpu.broken = 'configure'; }],
+    ['whose card cannot take the lights', () => { gpu.broken = 'copy'; }],
   ])('leaves the canvas empty in a browser %s', async (_case, set) => {
     set();
     await show(MAP);
@@ -280,6 +289,19 @@ describe('setHdrLights', () => {
     expect(isEmpty()).toBe(true);
     await lay(dusk);
     expect(isEmpty()).toBe(true);
+  });
+
+  it('leaves the map and its filters as they are when the graphics card fails later on, until it is called again', async () => {
+    await show(MAP);
+    await lay(night);
+    await hex.setHdrLights(glow);
+    gpu.broken = 'copy';
+    expect(await lay(dusk)).toBe(true);
+    expect(await show(WIDER)).toBe(true);
+    expect(isEmpty()).toBe(true);
+    gpu.broken = null;
+    expect(await hex.setHdrLights(glow)).toBe(true);
+    expectLights(WIDER, dusk);
   });
 
   it('gets another device once when it loses one, and gives up after that until it is called again', async () => {

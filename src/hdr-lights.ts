@@ -19,7 +19,7 @@ export function hdrOf({ isHdrScreen, mostAlong, size: { width, height }, shines 
   return { isOn, isDrawn: isOn && shines };
 }
 
-/** The lights of a map brighter than white, on a canvas over its filters that is empty wherever the screen or the browser cannot show them. */
+/** The lights of a map brighter than white, on a canvas over its filters that is empty wherever the screen or the browser cannot show them. Nothing that goes wrong with the graphics card reaches the map. */
 export class HdrLights {
   /** The canvas they were last asked for on; null for none. */
   canvas: HTMLCanvasElement | null = null;
@@ -55,11 +55,14 @@ export class HdrLights {
   private async start(signal: AbortSignal): Promise<boolean> {
     const { canvas } = this;
     if (canvas && !this.painter && this.screen?.matches) {
-      const { lightPainters } = await import('./gpu-lights.js');
-      const painterOf = await lightPainters();
+      const painterOf = await import('./gpu-lights.js').then(({ lightPainters }) => lightPainters()).catch(() => null);
       if (signal.aborted) return false;
       // The screen can have changed meanwhile, and another call have made it.
-      if (!this.painter && painterOf) this.use(painterOf(canvas));
+      try {
+        if (!this.painter && painterOf) this.use(painterOf(canvas));
+      } catch {
+        return false;
+      }
     }
     return this.draw();
   }
@@ -82,14 +85,21 @@ export class HdrLights {
     const { isOn, isDrawn } = hdrOf({ isHdrScreen: this.screen?.matches ?? false, mostAlong: painter?.mostAlong ?? 0, size: map.picture, shines: filters.shines });
     if (!painter || !isDrawn) {
       this.empty();
+      if (this.canvas) resized(this.canvas, map.picture);
       return isOn;
     }
     const isNew = !this.lights;
     const lights = this.lights ??= emptyLike(map.picture);
     const part = resized(lights, map.picture) || isNew ? undefined : box;
     filters.layLights(lights, part);
-    painter.paint(lights, this.brightness, part);
-    return true;
+    try {
+      painter.paint(lights, this.brightness, part);
+      return true;
+    } catch {
+      this.empty();
+      this.painter = null;
+      return false;
+    }
   }
 
   private empty(): void {

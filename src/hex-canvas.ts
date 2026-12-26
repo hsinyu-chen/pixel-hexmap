@@ -153,11 +153,11 @@ export class HexCanvas {
    * a lamp gives as without. null takes the lights off their canvas. They stay for all maps and filters after that, and are there where a filter has `lights`.
    *
    * Resolves to whether the lights are HDR now, by day too, when there are none: not in a browser without WebGPU or its extended tone mapping, on a screen that has HDR turned off, with a map
-   * too large for the graphics card, for null, once this is called again, nor after {@link dispose}. The canvas is empty then, and the map looks as it does without. It goes by the screen from then on:
+   * too large for the graphics card, for null, once this is called again, nor after {@link dispose}. The canvas is empty then, and the map looks as it does without. Lights that the graphics card loses come back by themselves once. It goes by the screen from then on:
    * `matchMedia('(dynamic-range: high)')` tells a page when that changes, and whether to offer the lights at all. Rejects, with nothing changed, where the canvas or `brightness` is wrong.
    *
    * These are many small bright points on a dark map. A screen whose pixels each shine by themselves, an OLED, shows them best, and a Mini LED one with many zones does well. On an LCD with few zones or
-   * none, a QLED among them, the dark around them turns grey or gets a halo. No browser tells which kind it is, so give people a way to turn the lights off.
+   * none, as many a QLED is, the dark around them turns grey or gets a halo. No browser tells which kind it is, so give people a way to turn the lights off.
    */
   async setHdrLights(canvas: HTMLCanvasElement | null, { brightness = 3 }: { readonly brightness?: number } = {}): Promise<boolean> {
     if (this.isDisposed) return false;

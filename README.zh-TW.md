@@ -518,7 +518,7 @@ await light();
 
 網頁只問得到 HDR 有沒有開,問不到是哪一種螢幕。所以要像上面那樣給使用的人一個開關,並說明什麼時候該關。
 
-- 需要 Chrome 或 Edge 131 以上,並且有 WebGPU。Safari、Firefox,以及沒開 HDR 的螢幕上,`setHdrLights` 的結果是 false,那張 canvas 是空的,地圖就是一般的燈光。
+- 需要 Chrome 或 Edge 131 以上,並且有 WebGPU;只在 Chrome 上量過。瀏覽器做不到,或螢幕沒開 HDR 時,`setHdrLights` 的結果是 false,那張 canvas 是空的,地圖就是一般的燈光。
 - `brightness` 是燈光變成幾倍亮,不寫是 3。超過螢幕能力的部分由螢幕截掉。
 - 之後每次換地圖、換濾鏡都會跟著變;螢幕的 HDR 開關或視窗換了螢幕也會。白天不會為它多留東西。畫它的程式在 HDR 螢幕上第一次用到時才載入。
 - canvas 要是新的,拿過 2D 的不能用。它不處理點選,所以要設 `pointer-events: none`。
