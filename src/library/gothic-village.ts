@@ -4,16 +4,14 @@ import { eachApart, tieredFir, type Village } from './village-parts.js';
 
 const INK = '#15121e';
 const SLATE = { o: INK, h: '#9d95c0', l: '#746c9a', m: '#575078', d: '#3c3656' };
-const WALL = { w: '#b4b0c0', v: '#8b87a0', u: '#625e78', b: '#5a443e', y: '#ffe08a', n: '#f0a83c' };
+const LIT = { y: '#ffe08a', n: '#f0a83c' };
+const WALL = { w: '#b4b0c0', v: '#8b87a0', u: '#625e78', b: '#5a443e', ...LIT };
 const STONE = { o: '#1f1d27', l: '#cdc8d2', m: '#9d97a4', d: '#6b6573' };
 
 /** A village under a pale moon: steep roofs, lit windows, roses with thorns, and railings around the dead. */
 export const GOTHIC_VILLAGE = {
-  ...eachApart(GOTHIC_TILES),
-  town: {
-    ...GOTHIC_TILES.town,
-    layout: 'each',
-    props: [
+  ...eachApart(GOTHIC_TILES, {
+    town: [
       drawn('house with a steep gable', 4, { ...SLATE, ...WALL }, [
         '........o........',
         '........o........',
@@ -57,7 +55,7 @@ export const GOTHIC_VILLAGE = {
         '..owwwwobbbovvvvuuo..',
         '.ooooooooooooooooooo.',
       ]),
-      drawn('crooked house', 2, { o: INK, h: '#b4808e', l: '#8a5262', m: '#6a3c4e', d: '#4a2a3a', w: '#cfc6c8', v: '#a39aa4', b: '#4e3a40', y: '#ffe08a', n: '#f0a83c' }, [
+      drawn('crooked house', 2, { o: INK, h: '#b4808e', l: '#8a5262', m: '#6a3c4e', d: '#4a2a3a', w: '#cfc6c8', v: '#a39aa4', b: '#4e3a40', ...LIT }, [
         '........o.......',
         '.......oho......',
         '.......oho......',
@@ -81,8 +79,8 @@ export const GOTHIC_VILLAGE = {
         '.oooooooooooooo.',
       ]),
     ],
-  },
-  manor: { ...GOTHIC_TILES.manor, layout: 'each', props: GOTHIC_TILES.manor.props.filter(prop => prop.name !== 'crooked house') },
+    manor: GOTHIC_TILES.manor.props.filter(prop => prop.name !== 'crooked house'),
+  }),
   garden: {
     height: 4,
     liquid: false,
@@ -116,7 +114,7 @@ export const GOTHIC_VILLAGE = {
     liquid: false,
     ground: { base: '#7f7b85', layers: [...mottled('#75717b', '#8b8791'), { pattern: 'bricks', color: '#625e69', size: 5, amount: 5 }] },
     props: [
-      drawn('street lamp', 3, { o: INK, m: '#4a455c', y: '#ffe08a', w: '#fffbe0', n: '#f0a83c' }, [
+      drawn('street lamp', 3, { o: INK, m: '#4a455c', w: '#fffbe0', ...LIT }, [
         '...o...',
         '..ooo..',
         '.ooooo.',
@@ -175,7 +173,7 @@ export const GOTHIC_VILLAGE = {
   fence: {
     height: 6,
     liquid: false,
-    ground: { base: '#3a3548', layers: [{ pattern: 'grains', color: '#1c1826', size: 2, amount: 2 }] },
+    ground: { base: '#3a3548', layers: [] },
     props: [],
     strip: { width: 3, wall: { rises: 8, face: '#1c1826', edge: '#4a455c', teeth: 0, fence: { posts: 3, rails: 2 } } },
   },
@@ -199,7 +197,7 @@ export const GOTHIC_VILLAGE = {
         'gollmmmdog',
         'ggoooooogg',
       ]),
-      drawn('leaning gravestone', 4, { ...STONE, y: '#ffe08a', n: '#f0a83c', w: '#e8e0d8', g: '#3f5a44' }, [
+      drawn('leaning gravestone', 4, { ...STONE, ...LIT, w: '#e8e0d8', g: '#3f5a44' }, [
         '..oooo......',
         '.ollmmo.....',
         '.olllmdo....',

@@ -14,11 +14,8 @@ const SCORCHED = { o: '#17110f', h: '#cf9058', l: '#b0703f', m: '#82502f', d: '#
 
 /** Survivors who live in what they found: shacks of tin, a bus, a hut of corrugated iron. */
 export const WASTELAND_VILLAGE = {
-  ...eachApart(WASTELAND_TILES),
-  town: {
-    ...WASTELAND_TILES.town,
-    layout: 'each',
-    props: [
+  ...eachApart(WASTELAND_TILES, {
+    town: [
       drawn('patched shack', 4, { ...OUTLINE, ...TIN, ...RUSTED, ...PLANKS, ...DARK, h: '#f0a878', p: '#dcded6', y: '#ffcb6a' }, [
         '.................oo..',
         '................oddo.',
@@ -71,8 +68,8 @@ export const WASTELAND_VILLAGE = {
         'oooooooooooooooooooooo',
       ]),
     ],
-  },
-  manor: { ...WASTELAND_TILES.manor, layout: 'each', props: [WASTELAND_TILES.manor.props[0], WASTELAND_TILES.manor.props[2]] },
+    manor: [WASTELAND_TILES.manor.props[0], WASTELAND_TILES.manor.props[2]],
+  }),
   forest: {
     ...WASTELAND_TILES.forest,
     props: [
@@ -168,7 +165,7 @@ export const WASTELAND_VILLAGE = {
   fence: {
     height: 6,
     liquid: false,
-    ground: { base: '#6e5034', layers: [{ pattern: 'grains', color: '#8a6a48', size: 2, amount: 2 }] },
+    ground: { base: '#6e5034', layers: [] },
     props: [],
     strip: { width: 3, wall: { rises: 7, face: '#6a4a30', edge: '#c8c0b0', teeth: 0, fence: { posts: 7, rails: 3 } } },
   },

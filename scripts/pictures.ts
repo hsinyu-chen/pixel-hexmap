@@ -97,13 +97,13 @@ function cities(): void {
 
 /** The middle of a village: houses, gardens and stalls around a large building, a field, a wood and a graveyard within its fence. */
 const HAMLET = lettered([
-  'fff.-T..|||.',
-  'ff.T-.T|gg|.',
-  '"".oqqq.|g|f',
-  '""T.qCq--|..',
-  '"..Tqq.oT...',
-  'To.--T....~~',
-  '...-.oT..~~~',
+  'ff.-T.|||',
+  'f.-T.|gg|',
+  '"oqqqT|g|',
+  '"TqCq--|.',
+  '"".qqToT.',
+  'To.-.T..~',
+  '..o-T.~~~',
 ]);
 
 function hamlets(): void {

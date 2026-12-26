@@ -117,7 +117,7 @@ A `city`, a `wall` with its `gate`, a `road` and a `structure`, in every style. 
 
 ## Maps of a village
 
-With `scale: 'village'` a cell holds one house instead of a part of a town. Every style has houses, gardens, squares, fences, graveyards and trees of its own for this; what looks the same from nearer, such as water and roads, stays as it is on any map.
+With `scale: 'village'` a cell holds one house instead of a part of a town. Every style has houses, gardens, squares, fences, graveyards and trees of its own for this; what looks the same from nearer, such as water, stays as it is on any map.
 
 <img src="docs/villages.png" width="948" alt="The middle of a village with houses, gardens, a square, a field and a fenced graveyard, in each of the 14 styles, with their names.">
 

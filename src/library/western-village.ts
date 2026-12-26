@@ -67,7 +67,32 @@ export const WESTERN_VILLAGE = {
       ]),
     ],
   },
-  garden: MEDIEVAL_VILLAGE.garden,
+  garden: {
+    height: 4,
+    liquid: false,
+    ground: { base: '#94673f', layers: [...mottled('#875c37', '#a2744a'), { pattern: 'stripes', color: '#774f2e', size: 6, amount: 4 }] },
+    layout: 'rows',
+    props: [
+      drawn('chillies', 6, { l: '#b6cc6c', m: '#7f9c46', d: '#53702f', r: '#e2452c' }, [
+        '..l.....l..',
+        '.lml...lml.',
+        'lmrml.lmrml',
+        'mrdrm.mrdrm',
+        '.mdm...mdm.',
+        '..d.....d..',
+      ]),
+      drawn('prickly pears', 4, { o: '#2f4a2a', l: '#a4c878', m: '#6f9c54', d: '#4c7440', r: '#e0567a' }, [
+        '..r....r...',
+        '.ooo..ooo..',
+        'olmmoolmmo.',
+        'olmdoolmdo.',
+        '.oolmmooo..',
+        '..olmmdo...',
+        '..olmddo...',
+        '...oooo....',
+      ]),
+    ],
+  },
   forest: {
     ...WESTERN_TILES.forest,
     props: [
@@ -255,7 +280,7 @@ export const WESTERN_VILLAGE = {
   fence: {
     height: 6,
     liquid: false,
-    ground: { base: '#b08e66', layers: [{ pattern: 'grains', color: '#7d5f40', size: 2, amount: 2 }] },
+    ground: { base: '#b08e66', layers: [] },
     props: [],
     strip: { width: 3, wall: { rises: 6, face: '#7d5f40', edge: '#d9bd91', teeth: 0, fence: { posts: 6, rails: 2 } } },
   },

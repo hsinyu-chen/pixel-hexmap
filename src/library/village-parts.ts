@@ -1,4 +1,4 @@
-import type { TileRecipe } from '../tile-recipe.js';
+import type { TileProp, TileRecipe } from '../tile-recipe.js';
 import type { BuiltinTileId, RegionTileId, Style, VillageTileId } from '../tile-sets.js';
 
 /** What a style draws each kind of terrain with where a house has a cell to itself. */
@@ -6,10 +6,14 @@ export type Village = Readonly<Record<VillageTileId, TileRecipe> & Partial<Recor
 
 /** The kinds whose buildings have a cell each where one house does. */
 const APART = ['town', 'structure', 'manor', 'industry', 'ruins'] as const satisfies readonly RegionTileId[];
+type Apart = typeof APART[number];
+/** The least pixels, its width times its height, of a picture that is all a cell has beside houses. */
+const LEAST_ALONE = 70;
 
-/** What `style` builds on any other map, one to a cell. */
-export function eachApart(style: Style & Readonly<Record<typeof APART[number], TileRecipe>>): Readonly<Record<typeof APART[number], TileRecipe>> {
-  return Object.fromEntries(APART.map(kind => [kind, { ...style[kind], layout: 'each' }])) as Readonly<Record<typeof APART[number], TileRecipe>>;
+/** The kinds that have a cell each, with the pictures of `drawn`, else with those of `style` for any other map but the smallest. */
+export function eachApart(style: Style & Readonly<Record<Apart, TileRecipe>>, drawn: Partial<Readonly<Record<Apart, readonly TileProp[]>>>): Readonly<Record<Apart, TileRecipe>> {
+  const recipeOf = (kind: Apart): TileRecipe => ({ ...style[kind], layout: 'each', props: drawn[kind] ?? style[kind].props.filter(({ width, height }) => width * height >= LEAST_ALONE) });
+  return Object.fromEntries(APART.map(kind => [kind, recipeOf(kind)])) as Readonly<Record<Apart, TileRecipe>>;
 }
 
 /** Draws a picture of `width` × `height` letters, a dot for none, by the last of `layers` that has one for a pixel. */

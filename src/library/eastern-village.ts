@@ -10,11 +10,8 @@ const MAPLE = { o: '#4a1a18', h: '#ff9a5a', l: '#e8643c', m: '#c4432e', d: '#8f2
 
 /** A village of the old East: tiled and thatched roofs, tea and beans beside the houses, lanterns in the middle. */
 export const EASTERN_VILLAGE = {
-  ...eachApart(EASTERN_TILES),
-  town: {
-    ...EASTERN_TILES.town,
-    layout: 'each',
-    props: [
+  ...eachApart(EASTERN_TILES, {
+    town: [
       drawn('tiled house', 4, { ...TILED, y: '#ffdf90', s: '#c4bfb4', t: '#928d84' }, [
         '...ooooooooooooooo...',
         '...ohhhhhhhhhhhhho...',
@@ -76,8 +73,8 @@ export const EASTERN_VILLAGE = {
         'ooooooooooooooooooo',
       ]),
     ],
-  },
-  manor: { ...EASTERN_TILES.manor, layout: 'each', props: EASTERN_TILES.manor.props.slice(0, 1) },
+    manor: EASTERN_TILES.manor.props.slice(0, 1),
+  }),
   farmland: {
     ...EASTERN_TILES.farmland,
     ground: { base: '#a3c598', layers: [{ pattern: 'grains', color: '#a8c99d', size: 1, amount: 1 }, { pattern: 'blotches', color: '#b3d4c4', size: 13, amount: 3 }, { pattern: 'plates', color: '#7f9657', size: 16, amount: 5 }] },
@@ -159,7 +156,7 @@ export const EASTERN_VILLAGE = {
   fence: {
     height: 6,
     liquid: false,
-    ground: { base: '#a8994e', layers: [{ pattern: 'grains', color: '#7d7036', size: 2, amount: 2 }] },
+    ground: { base: '#a8994e', layers: [] },
     props: [],
     strip: { width: 3, wall: { rises: 7, face: '#85793a', edge: '#ddd08a', teeth: 0, fence: { posts: 3, rails: 2 } } },
   },

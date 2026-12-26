@@ -9,11 +9,8 @@ const PEACH = { o: '#5c2a48', h: '#fff0f6', l: '#ffc8de', m: '#ffa0c6', d: '#d97
 
 /** Where the servants and pupils of the immortals live: jade tiles, huts on stilts, spirit herbs, and incense in the middle. */
 export const XIANXIA_VILLAGE = {
-  ...eachApart(XIANXIA_TILES),
-  town: {
-    ...XIANXIA_TILES.town,
-    layout: 'each',
-    props: [
+  ...eachApart(XIANXIA_TILES, {
+    town: [
       drawn('house under jade tiles', 4, { ...ROOF, g: '#ffd96a', w: '#ffffff', v: '#d4e4e8', k: '#2c5a64', x: '#7fa8b0', y: '#ffe08a' }, [
         '......gooooog......',
         '......ohhhhho......',
@@ -78,8 +75,8 @@ export const XIANXIA_VILLAGE = {
         'ooooooooooooooooooooo',
       ]),
     ],
-  },
-  manor: { ...XIANXIA_TILES.manor, layout: 'each', props: XIANXIA_TILES.manor.props.slice(0, 1) },
+    manor: XIANXIA_TILES.manor.props.slice(0, 1),
+  }),
   garden: {
     height: 4,
     liquid: false,

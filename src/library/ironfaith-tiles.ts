@@ -5,7 +5,7 @@ import { BONE, BRASS, CLOTH, DARK, FIRE, IRON, LAMP, SHADE, SMOKE } from './iron
 import { estate, fountain } from './manor-parts.js';
 import { drawn, gatehouse, mottled, mountains, pixelPicture, REED_ROWS, rollingHill, standingWall, TUFT_ROWS } from './tile-parts.js';
 
-const DEAD_WOOD = { o: IRON.o, l: '#d8cfb6', d: '#6d665a', m: '#a59b85' };
+export const DEAD_WOOD = { o: IRON.o, l: '#d8cfb6', d: '#6d665a', m: '#a59b85' };
 const DEAD_TREE = drawn('dead tree', 8, DEAD_WOOD, [
   '.....o......',
   '....olo...o.',

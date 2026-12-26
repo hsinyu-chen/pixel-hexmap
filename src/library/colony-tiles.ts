@@ -4,7 +4,7 @@ import { estate } from './manor-parts.js';
 import { SPACE_TILES } from './space-tiles.js';
 import { CRATER_ROWS, drawn, gatehouse, mottled, pixelPicture, ROCK_ROWS, rollingHill, SCRAP_ROWS, SMALL_CRATER_ROWS, SOLAR_FIELD_ROWS, standingWall, TANK_ROWS, TUFT_ROWS } from './tile-parts.js';
 
-const PANEL = { o: '#22262e', l: '#f2f0ea', m: '#cfccc4', d: '#97948e' };
+export const PANEL = { o: '#22262e', l: '#f2f0ea', m: '#cfccc4', d: '#97948e' };
 const MARK = { y: '#f08a2c' };
 const GLASS = { c: '#8fe0f0', k: '#2f3540' };
 const MOON_CRATER = { o: '#55534f', l: '#cfccc6', m: '#a7a49e', d: '#6c6a66', k: '#4a4845' };

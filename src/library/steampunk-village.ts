@@ -37,11 +37,8 @@ const MANSION_ROWS = [
 
 /** Workers' cottages of brick and brass, each with a boiler of its own. */
 export const STEAMPUNK_VILLAGE = {
-  ...eachApart(STEAMPUNK_TILES),
-  town: {
-    ...STEAMPUNK_TILES.town,
-    layout: 'each',
-    props: [
+  ...eachApart(STEAMPUNK_TILES, {
+    town: [
       drawn('brick cottage', 4, { ...BRICK, ...SLATE, ...STEAM, b: '#d8a24c' }, [
         '....ss..............',
         '...sst..............',
@@ -104,15 +101,11 @@ export const STEAMPUNK_VILLAGE = {
         '..oooooooooooooooo..',
       ]),
     ],
-  },
-  manor: {
-    ...STEAMPUNK_TILES.manor,
-    layout: 'each',
-    props: [
+    manor: [
       drawn('mansion with a brass dome', 1, { ...BRICK, ...SLATE, ...BRASS }, MANSION_ROWS),
       drawn('mansion with a copper roof', 1, { ...BRICK, ...COPPER, ...BRASS }, MANSION_ROWS),
     ],
-  },
+  }),
   forest: {
     ...STEAMPUNK_TILES.forest,
     props: [
@@ -121,7 +114,6 @@ export const STEAMPUNK_VILLAGE = {
       drawn('red bush', 2, RED_LEAVES, roundTree(10, 8, 0)),
     ],
   },
-  ruins: { ...STEAMPUNK_TILES.ruins, layout: 'each', props: STEAMPUNK_TILES.ruins.props.slice(0, 2) },
   garden: {
     height: 4,
     liquid: false,
@@ -203,7 +195,7 @@ export const STEAMPUNK_VILLAGE = {
   fence: {
     height: 7,
     liquid: false,
-    ground: { base: '#4c4450', layers: [{ pattern: 'grains', color: '#5f5664', size: 2, amount: 2 }] },
+    ground: { base: '#4c4450', layers: [] },
     props: [],
     strip: { width: 3, wall: { rises: 7, face: '#40384a', edge: '#c9933f', teeth: 0, fence: { posts: 3, rails: 1 } } },
   },

@@ -4,16 +4,14 @@ import { eachApart, roundTree, type Village } from './village-parts.js';
 
 const CONCRETE = { o: '#0c0a1c', h: '#a8a0dc', w: '#7674b4', v: '#4c4a88', u: '#322f60', k: '#181430' };
 const LIGHTS = { c: '#5af0f0', p: '#ff5ac0', y: '#ffe07a' };
+const HOLOGRAM = { a: '#d8ffff', C: '#2a9ab4' };
 const NIGHT_LEAVES = { o: '#081218', h: '#7ed0c4', l: '#4aa09c', m: '#2f7674', d: '#1d4d52', t: '#7a6a94', u: '#4a3e60' };
 const VIOLET_LEAVES = { o: '#120a20', h: '#d49aec', l: '#a468c8', m: '#74449c', d: '#4a2c6c', t: '#7a6a94', u: '#4a3e60' };
 
 /** The edge of the megacity: homes in containers, noodle bars and low blocks under neon. */
 export const CYBERPUNK_VILLAGE = {
-  ...eachApart(CYBERPUNK_TILES),
-  town: {
-    ...CYBERPUNK_TILES.town,
-    layout: 'each',
-    props: [
+  ...eachApart(CYBERPUNK_TILES, {
+    town: [
       drawn('container homes', 4, { o: CONCRETE.o, k: CONCRETE.k, v: '#7c78a8', c: LIGHTS.c, y: LIGHTS.y, A: '#8ce4e0', t: '#3fa0a8', T: '#2a7480', B: '#f49ac8', r: '#c8568e', q: '#8e3a6c' }, [
         '.......c.............',
         '.......o.............',
@@ -76,12 +74,8 @@ export const CYBERPUNK_VILLAGE = {
         'ooooooooooooooo....',
       ]),
     ],
-  },
-  structure: {
-    ...CYBERPUNK_TILES.structure,
-    layout: 'each',
-    props: [
-      drawn('hall under a hologram', 1, { ...CONCRETE, ...LIGHTS, a: '#d8ffff', C: '#2a9ab4' }, [
+    structure: [
+      drawn('hall under a hologram', 1, { ...CONCRETE, ...LIGHTS, ...HOLOGRAM }, [
         '.........aaaaaa.........',
         '........aCCcaCCa........',
         '.......aCCcCCaCCa.......',
@@ -107,8 +101,8 @@ export const CYBERPUNK_VILLAGE = {
         '.oooooooooooooooooooooo.',
       ]),
     ],
-  },
-  manor: { ...CYBERPUNK_TILES.manor, layout: 'each', props: [CYBERPUNK_TILES.manor.props[0], CYBERPUNK_TILES.manor.props[2]] },
+    manor: [CYBERPUNK_TILES.manor.props[0], CYBERPUNK_TILES.manor.props[2]],
+  }),
   forest: {
     ...CYBERPUNK_TILES.forest,
     props: [
@@ -132,7 +126,6 @@ export const CYBERPUNK_VILLAGE = {
       ]),
     ],
   },
-  ruins: { ...CYBERPUNK_TILES.ruins, layout: 'each', props: CYBERPUNK_TILES.ruins.props.slice(0, 2) },
   garden: {
     height: 4,
     liquid: false,
@@ -181,7 +174,7 @@ export const CYBERPUNK_VILLAGE = {
         '.occccccccccco.',
         '.ooooooooooooo.',
       ]),
-      drawn('hologram terminal', 2, { o: CONCRETE.o, w: CONCRETE.w, v: CONCRETE.v, a: '#d8ffff', c: LIGHTS.c, C: '#2a9ab4', p: LIGHTS.p }, [
+      drawn('hologram terminal', 2, { o: CONCRETE.o, w: CONCRETE.w, v: CONCRETE.v, ...HOLOGRAM, c: LIGHTS.c, p: LIGHTS.p }, [
         'aaaaaaaaa',
         'aCCCCCCCa',
         'aCpCcccCa',
@@ -215,7 +208,7 @@ export const CYBERPUNK_VILLAGE = {
   fence: {
     height: 7,
     liquid: false,
-    ground: { base: '#6a72a8', layers: [{ pattern: 'grains', color: '#828ac0', size: 2, amount: 2 }] },
+    ground: { base: '#6a72a8', layers: [] },
     props: [],
     strip: { width: 3, wall: { rises: 7, face: '#8c94cc', edge: '#3cd8dc', teeth: 0, fence: { posts: 8, rails: 2 } } },
   },
@@ -239,7 +232,7 @@ export const CYBERPUNK_VILLAGE = {
         'okpkkyko',
         'oooooooo',
       ]),
-      drawn('projected face', 4, { o: CONCRETE.o, a: '#d8ffff', c: LIGHTS.c, C: '#2a9ab4', v: CONCRETE.v, h: CONCRETE.h }, [
+      drawn('projected face', 4, { o: CONCRETE.o, ...HOLOGRAM, c: LIGHTS.c, v: CONCRETE.v, h: CONCRETE.h }, [
         '..aaaa..',
         '.acccca.',
         '.aCccCa.',

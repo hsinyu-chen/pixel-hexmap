@@ -10,11 +10,8 @@ const BLOOMS = { p: '#f078a8', y: '#ffd84a', g: '#3f7f3a' };
 
 /** A suburb: family houses with lawns, a shop at the corner and a town hall. */
 export const MODERN_VILLAGE = {
-  ...eachApart(MODERN_TILES),
-  town: {
-    ...MODERN_TILES.town,
-    layout: 'each',
-    props: [
+  ...eachApart(MODERN_TILES, {
+    town: [
       drawn('house with a garage', 4, { ...GLASS, o: '#2b2a30', h: '#a4b2c2', l: '#7c8b99', d: '#4c5863', w: '#fffaf0', v: '#d9d6ce', u: '#aeaaa2', k: '#c04a3c', q: '#f0f0ec' }, [
         '......o...............',
         '.....olo..............',
@@ -75,11 +72,7 @@ export const MODERN_VILLAGE = {
         '.oooooooooooooooooo.',
       ]),
     ],
-  },
-  structure: {
-    ...MODERN_TILES.structure,
-    layout: 'each',
-    props: [
+    structure: [
       drawn('town hall', 1, { ...GLASS, o: '#2b2f38', W: '#fbf5e8', w: '#e0d5be', s: '#aa9d86', r: '#c06a54', q: '#984c3e', l: '#8aa2b0', d: '#5c7280', k: '#3a3436', y: '#ffe9a0' }, [
         '...........oo...........',
         '..........oldo..........',
@@ -105,8 +98,8 @@ export const MODERN_VILLAGE = {
         'oooooooossssssssoooooooo',
       ]),
     ],
-  },
-  manor: { ...MODERN_TILES.manor, layout: 'each', props: [MODERN_TILES.manor.props[0], MODERN_TILES.manor.props[2]] },
+    manor: [MODERN_TILES.manor.props[0], MODERN_TILES.manor.props[2]],
+  }),
   forest: {
     ...MEDIEVAL_TILES.forest,
     props: [
@@ -204,7 +197,7 @@ export const MODERN_VILLAGE = {
   fence: {
     height: 5,
     liquid: false,
-    ground: { base: '#f0f0ea', layers: [{ pattern: 'grains', color: '#d8dad6', size: 2, amount: 2 }] },
+    ground: { base: '#f0f0ea', layers: [] },
     props: [],
     strip: { width: 3, wall: { rises: 5, face: '#ffffff', edge: '#c4cac8', teeth: 0, fence: { posts: 2, rails: 2 } } },
   },

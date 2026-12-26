@@ -9,11 +9,8 @@ const OLIVE = { o: '#2f3a20', h: '#c4cc94', l: '#9cae6c', m: '#788c50', d: '#566
 
 /** A village at a spring in the desert: flat roofs and domes of clay under palms, melons beside channels, carpets for sale. */
 export const OASIS_VILLAGE = {
-  ...eachApart(OASIS_TILES),
-  town: {
-    ...OASIS_TILES.town,
-    layout: 'each',
-    props: [
+  ...eachApart(OASIS_TILES, {
+    town: [
       drawn('house with a flat roof', 4, { ...CLAY, r: '#d8573c', c: '#fff6e2', t: '#2f93b0' }, [
         '..........oooooooooo.',
         '..........owwwwwvvvo.',
@@ -74,12 +71,8 @@ export const OASIS_VILLAGE = {
         'ooooooooooooooooooooo',
       ]),
     ],
-  },
-  manor: { ...OASIS_TILES.manor, layout: 'each', props: OASIS_TILES.manor.props.filter(prop => prop.name !== 'house with a wind tower') },
-  industry: {
-    ...OASIS_TILES.industry,
-    layout: 'each',
-    props: [
+    manor: OASIS_TILES.manor.props.filter(prop => prop.name !== 'house with a wind tower'),
+    industry: [
       drawn("potter's kiln", 3, { o: CLAY.o, l: '#e8a878', m: '#c07a50', d: '#8c5234', k: '#3a1c10', f: '#ffb84a', g: '#fff0a0' }, [
         '......oooo........',
         '......olmo........',
@@ -98,7 +91,7 @@ export const OASIS_VILLAGE = {
       ]),
       ...OASIS_TILES.industry.props.slice(0, 2),
     ],
-  },
+  }),
   farmland: {
     ...OASIS_TILES.farmland,
     layout: 'rows',

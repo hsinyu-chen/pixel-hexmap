@@ -152,8 +152,8 @@ describe('a scale', () => {
     expect(villageTile('medieval', 'sea')).toBe(regionTile('medieval', 'sea'));
     for (const set of TILE_SET_IDS) {
       expect(villageTile(set, 'lake')).toBe(regionTile(set, 'lake'));
-      expect((['town', 'structure', 'manor', 'industry', 'ruins'] as const).filter(kind => villageTile(set, kind).layout !== 'each'), set).toEqual([]);
-      if (set !== 'medieval') expect((['square', 'fence', 'graveyard'] as const).filter(kind => villageTile(set, kind) === MEDIEVAL_VILLAGE[kind]), set).toEqual([]);
+      expect((['town', 'structure', 'manor', 'industry', 'ruins'] as const).filter(kind => villageTile(set, kind).layout !== 'each' || villageTile(set, kind).props.some(({ width, height }) => width * height < 70)), set).toEqual([]);
+      if (set !== 'medieval') expect((['town', 'garden', 'square', 'fence', 'graveyard', 'forest'] as const).filter(kind => villageTile(set, kind) === MEDIEVAL_VILLAGE[kind]), set).toEqual([]);
     }
   });
 
