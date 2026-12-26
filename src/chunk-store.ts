@@ -1,0 +1,90 @@
+import { picturesOf, type ChunkPart } from './chunk-painter.js';
+import type { GridSize } from './hex-layout.js';
+import type { PixelBox } from './hex-scene.js';
+import { boxOfChunk, keyOf, type ChunkSpot } from './view-levels.js';
+
+interface Chunk {
+  readonly spot: ChunkSpot;
+  /** By their names, each with the version of the map it shows. */
+  readonly parts: Map<string, { version: number; readonly part: ChunkPart }>;
+  usedAt: number;
+}
+
+/** The chunks that are painted. */
+export class ChunkStore {
+  private readonly chunks = new Map<string, Chunk>();
+  /** Counts up with each {@link trim}. */
+  private now = 0;
+  /** How many pixels all of them hold, of 4 bytes each. */
+  pixels = 0;
+
+  /** The `parts` of a chunk in their order, of whatever version; null while one is not there. */
+  partsOf(spot: ChunkSpot, parts: readonly string[]): readonly ChunkPart[] | null {
+    const known = this.chunks.get(keyOf(spot))?.parts;
+    const found = parts.flatMap(name => known?.get(name)?.part ?? []);
+    return found.length === parts.length ? found : null;
+  }
+
+  /** Those of the `parts` of a chunk that are not there, or not in `version`. */
+  missing(spot: ChunkSpot, parts: readonly string[], version: number): readonly string[] {
+    const known = this.chunks.get(keyOf(spot))?.parts;
+    return parts.filter(name => (known?.get(name)?.version ?? -1) < version);
+  }
+
+  add(spot: ChunkSpot, name: string, part: ChunkPart, version: number): void {
+    const key = keyOf(spot);
+    const chunk = this.chunks.get(key) ?? { spot, parts: new Map(), usedAt: this.now };
+    this.chunks.set(key, chunk);
+    this.drop(chunk, name);
+    chunk.parts.set(name, { version, part });
+    this.pixels += pixelsOf(part);
+  }
+
+  /** Makes all of `version` that are not in the `boxes` of their level, in its pixels, the same in the next; those of a level without any stay behind. */
+  confirm(version: number, boxes: ReadonlyMap<number, readonly PixelBox[]>, size: GridSize): void {
+    for (const { spot, parts } of this.chunks.values()) {
+      const { left, top, right, bottom } = boxOfChunk(spot, size);
+      if (boxes.get(spot.level)?.some(box => box.left < right && left < box.right && box.top < bottom && top < box.bottom) ?? true) continue;
+      for (const part of parts.values()) if (part.version === version) part.version++;
+    }
+  }
+
+  /** Lets go of all parts but those of `names`. */
+  keep(names: readonly string[]): void {
+    for (const [key, chunk] of this.chunks) {
+      for (const name of chunk.parts.keys()) if (!names.includes(name)) this.drop(chunk, name);
+      if (chunk.parts.size === 0) this.chunks.delete(key);
+    }
+  }
+
+  /** Lets go of the chunks longest unused that are not among `used`, until there are at most `most` pixels. */
+  trim(most: number, used: readonly ChunkSpot[]): void {
+    this.now++;
+    for (const spot of used) {
+      const chunk = this.chunks.get(keyOf(spot));
+      if (chunk) chunk.usedAt = this.now;
+    }
+    if (this.pixels <= most) return;
+    for (const [key, chunk] of [...this.chunks].filter(([, { usedAt }]) => usedAt < this.now).sort(([, a], [, b]) => a.usedAt - b.usedAt)) {
+      if (this.pixels <= most) return;
+      for (const name of chunk.parts.keys()) this.drop(chunk, name);
+      this.chunks.delete(key);
+    }
+  }
+
+  clear(): void {
+    this.chunks.clear();
+    this.pixels = 0;
+  }
+
+  private drop({ parts }: Chunk, name: string): void {
+    const known = parts.get(name);
+    if (!known) return;
+    this.pixels -= pixelsOf(known.part);
+    parts.delete(name);
+  }
+}
+
+function pixelsOf(part: ChunkPart): number {
+  return picturesOf(part).reduce((sum, { width, height }) => sum + width * height, 0);
+}

@@ -1,0 +1,171 @@
+import type { HexMap } from './hex-map.js';
+import { litScene, scenesOf, type HexScene, type PixelBox } from './hex-scene.js';
+import type { MapFilter } from './map-filter.js';
+import { pacedPixels, type Pace } from './page-turn.js';
+import { changedBoxes } from './tile-change.js';
+import { regionPainter, type FilterGuides } from './tile-filter.js';
+import { Land } from './tile-land.js';
+import { mapPainter, piecesOf } from './tile-paint.js';
+import { emptyPixels, type Pixels } from './tile-pixels.js';
+import { recalled } from './tile-values.js';
+import { LEVELS, boxOfChunk, type ChunkSpot } from './view-levels.js';
+
+/** The parts of a chunk that show the map, with its patterns in their usual and in their `lit` colours. Any other part is that of a {@link Region}, by its name. */
+export const DAY = 'day';
+export const LIT = 'lit';
+
+/** A filter over some cells. */
+export interface Region {
+  readonly name: string;
+  readonly filter: MapFilter;
+}
+
+/** What is painted for a part of a chunk: of the map its picture and what filters need, of a region its picture alone, null where it is not. */
+export interface ChunkPart extends FilterGuides {
+  readonly picture: Pixels | null;
+}
+
+/** A map as it goes to a worker: what its looks are made ready to is found again by their text. */
+export interface PackedMap extends Pick<HexMap, 'cols' | 'rows' | 'scale' | 'keepClear' | 'gridLines'> {
+  readonly cells: Int16Array;
+  readonly looks: readonly string[];
+  readonly style: string | undefined;
+}
+
+export function packed({ cols, rows, scale, keepClear, gridLines, cells, looks, style }: HexMap): PackedMap {
+  return { cols, rows, scale, keepClear, gridLines, cells: Int16Array.from(cells), looks: looks.map(look => JSON.stringify(look)), style: JSON.stringify(style) };
+}
+
+/** What a {@link ChunkPainter} is told. */
+export type News = { readonly kind: 'map'; readonly version: number; readonly map: PackedMap } | { readonly kind: 'regions'; readonly regions: readonly Region[] };
+
+/** What it is asked: which parts of the pictures of some levels changed with the last map, or for some parts of a chunk. */
+export type Question =
+  | { readonly kind: 'compare'; readonly levels: readonly number[]; readonly isLit: boolean }
+  | { readonly kind: 'paint'; readonly spot: ChunkSpot; readonly parts: readonly string[] };
+
+/** What it answers, of the map of `version`. */
+export type Answer =
+  | { readonly kind: 'changes'; readonly version: number; readonly boxes: ReadonlyMap<number, readonly PixelBox[]> }
+  | { readonly kind: 'chunk'; readonly version: number; readonly spot: ChunkSpot; readonly parts: ReadonlyMap<string, ChunkPart> };
+
+const PICTURES = ['picture', 'lights', 'shining', 'unseen'] as const;
+const NO_GUIDES: FilterGuides = { lights: null, shining: null, unseen: null };
+
+/** How many looks and styles are kept ready. */
+const MOST_READY = 200;
+/** The level somebody looks at and the coarsest. */
+const MOST_LANDS = 2;
+
+/** The lands of a map by level, only those used last: each takes a lot of memory. */
+class Lands {
+  private readonly lands = new Map<string, Land>();
+
+  private sceneAt: ((side: number) => HexScene) | null = null;
+
+  constructor(readonly version: number, private readonly map: HexMap) {}
+
+  at(level: number, isLit: boolean): Land {
+    const key = `${level} ${isLit}`;
+    const scene = () => (this.sceneAt ??= scenesOf(this.map))(LEVELS[level].side);
+    const land = this.lands.get(key) ?? new Land(isLit ? litScene(scene()) : scene());
+    this.lands.delete(key);
+    this.lands.set(key, land);
+    for (const oldest of this.lands.keys()) if (this.lands.size > MOST_LANDS) this.lands.delete(oldest);
+    return land;
+  }
+
+  /** That of a level in whichever colours it is there. */
+  anyAt(level: number): Land {
+    return this.lands.get(`${level} true`) ?? this.at(level, false);
+  }
+
+  boxOf(spot: ChunkSpot): PixelBox {
+    return boxOfChunk(spot, this.map);
+  }
+}
+
+/** Paints the chunks of maps, in a worker or on the page. */
+export class ChunkPainter {
+  private lands: Lands | null = null;
+  /** Those of the map before, until it is asked for something else than what changed. */
+  private before: Lands | null = null;
+  private regions: ReadonlyMap<string, MapFilter> = new Map();
+  private readonly regionPainters = new Map<string, { readonly land: Land; readonly paint: ReturnType<typeof regionPainter> }>();
+  private readonly read = recalled(MOST_READY, (text: string) => JSON.parse(text) as unknown);
+
+  /** With a `pace` it paints piece by piece, taking a step after each. */
+  constructor(private readonly pace: Pace | null = null) {}
+
+  /** Takes it in without any work that can fail: a map that cannot be painted fails each question about it. */
+  hear(news: News): void {
+    if (news.kind === 'regions') {
+      this.regions = new Map(news.regions.map(({ name, filter }) => [name, filter]));
+      for (const name of this.regionPainters.keys()) if (!this.regions.has(name)) this.regionPainters.delete(name);
+      return;
+    }
+    const { version, map: { looks, style, ...rest } } = news;
+    this.before = this.lands;
+    this.lands = new Lands(version, { ...rest, looks: looks.map(this.read) as HexMap['looks'], style: style === undefined ? undefined : this.read(style) as HexMap['style'] });
+  }
+
+  /** Answers `question` a step at a time, for a caller that must not hold up the page. */
+  *answer(question: Question): Generator<void, Answer> {
+    const { lands, before } = this;
+    if (!lands) throw new Error('There is no map to paint.');
+    this.before = null;
+    const { version } = lands;
+    if (question.kind === 'compare') {
+      const boxes = new Map<number, readonly PixelBox[]>();
+      for (const level of question.levels) {
+        const land = lands.at(level, question.isLit);
+        boxes.set(level, before ? yield* changedBoxes(before.at(level, question.isLit), land) : [{ left: 0, top: 0, right: Infinity, bottom: Infinity }]);
+      }
+      return { kind: 'changes', version, boxes };
+    }
+    const { spot } = question;
+    const parts = new Map<string, ChunkPart>();
+    for (const name of question.parts) {
+      const paint = this.painterOf(name, lands, spot.level);
+      if (paint) parts.set(name, yield* this.whole(lands.boxOf(spot), paint));
+    }
+    return { kind: 'chunk', version, spot, parts };
+  }
+
+  /** What paints a part of chunks; null for that of a region that is there no more. */
+  private painterOf(name: string, lands: Lands, level: number): ((box: PixelBox) => ChunkPart) | null {
+    if (name === DAY || name === LIT) return mapPainter(lands.at(level, name === LIT));
+    const filter = this.regions.get(name);
+    if (!filter) return null;
+    const land = lands.anyAt(level);
+    let painter = this.regionPainters.get(name);
+    if (painter?.land !== land) this.regionPainters.set(name, painter = { land, paint: regionPainter(land, filter) });
+    const { paint } = painter;
+    return box => ({ picture: paint(box), ...NO_GUIDES });
+  }
+
+  private *whole(box: PixelBox, paint: (box: PixelBox) => ChunkPart): Generator<void, ChunkPart> {
+    const { pace } = this;
+    if (!pace) return paint(box);
+    const whole: Record<(typeof PICTURES)[number], Pixels | null> = { picture: null, ...NO_GUIDES };
+    const [width, height] = [box.right - box.left, box.bottom - box.top];
+    for (const piece of piecesOf(box, () => pace.pixels)) {
+      const start = performance.now();
+      const part = paint(piece);
+      pace.pixels = pacedPixels((piece.right - piece.left) * (piece.bottom - piece.top), performance.now() - start);
+      for (const name of PICTURES) {
+        const from = part[name];
+        if (!from) continue;
+        const { data } = whole[name] ??= emptyPixels(width, height);
+        for (let y = 0; y < from.height; y++) data.set(from.data.subarray(y * from.width * 4, (y + 1) * from.width * 4), ((piece.top - box.top + y) * width + piece.left - box.left) * 4);
+      }
+      yield;
+    }
+    return whole;
+  }
+}
+
+/** The pictures of a part that are there. */
+export function picturesOf(part: ChunkPart): readonly Pixels[] {
+  return PICTURES.map(name => part[name]).filter(pixels => pixels !== null);
+}

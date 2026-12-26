@@ -1,0 +1,142 @@
+import { ChunkPainter, type Answer, type News, type Question } from './chunk-painter.js';
+import { FIRST_PIECE_PIXELS, pacedSteps, pageTurn } from './page-turn.js';
+import { clamp } from './tile-values.js';
+import { keyOf, type ChunkSpot } from './view-levels.js';
+
+const USUAL_WORKERS = 3;
+/** How many questions a painter has at once, so that it need not wait for the next one, and how many where nobody waits for the answer: it could keep one from being answered that somebody does. */
+const MOST_WAITING = { urgent: 2, other: 1 };
+
+/** Something that paints chunks, and answers questions in their order. */
+interface Painter {
+  /** What it has not answered yet, in order. */
+  readonly waiting: { readonly question: Question; readonly isUrgent: boolean; readonly version: number }[];
+  readonly post: (message: News | Question) => void;
+  readonly end: () => void;
+}
+
+/** Who paints. */
+export interface CrewOptions {
+  /** How many workers paint: 3 without it, and never more than the computer has cores but one. With 0 the page paints by itself, a little at a time. */
+  readonly workers?: number;
+  /** Starts a worker that runs `pixel-hexmap/worker`, where the bundler does not find that by itself. Where it throws or the worker does not start, the page paints by itself. */
+  readonly createWorker?: () => Worker;
+}
+
+/** What a painter answers, or what went wrong. */
+export type Outcome = Answer | { readonly kind: 'failed'; readonly error: unknown };
+
+/** What a painter answers, or what went wrong with the map of `version`. */
+export type Reply = Answer | { readonly kind: 'failed'; readonly error: unknown; readonly version: number };
+
+const usualWorker = () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+
+/** The painters of a view: workers, or the page itself where there are none or none that work. Whatever is asked is answered once, whoever of them is lost. */
+export class ChunkCrew {
+  private painters: Painter[] = [];
+  /** The last of each, for one that comes later. */
+  private map: Extract<News, { readonly kind: 'map' }> | null = null;
+  private regions: News | null = null;
+
+  constructor(private readonly onReply: (reply: Reply) => void, { workers = USUAL_WORKERS, createWorker = usualWorker }: CrewOptions = {}) {
+    const count = clamp(workers, 0, (globalThis.navigator?.hardwareConcurrency ?? 1) - 1);
+    try {
+      while (this.painters.length < count) this.painters.push(this.inWorker(createWorker()));
+    } catch {
+      // Where the page may not have any, those there are do, or the page itself.
+    }
+    if (this.painters.length === 0) this.painters.push(this.onPage());
+  }
+
+  tell(news: News): void {
+    if (news.kind === 'map') this.map = news;
+    else this.regions = news;
+    for (const { post } of this.painters) post(news);
+  }
+
+  /** Has the one that knows most of the last map find what changed. */
+  compare(levels: readonly number[], isLit: boolean): void {
+    this.give(this.painters[0], { question: { kind: 'compare', levels, isLit }, isUrgent: true });
+  }
+
+  /** Whether another chunk can be asked for. */
+  hasRoom(isUrgent: boolean): boolean {
+    const { waiting } = this.freest();
+    if (isUrgent) return waiting.length < MOST_WAITING.urgent;
+    const busy = this.painters.filter(painter => painter.waiting.some(asked => !asked.isUrgent)).length;
+    return waiting.length < MOST_WAITING.other && busy < Math.max(1, this.painters.length - 1);
+  }
+
+  paint(spot: ChunkSpot, parts: readonly string[], isUrgent: boolean): void {
+    this.give(this.freest(), { question: { kind: 'paint', spot, parts }, isUrgent });
+  }
+
+  isPainting(spot: ChunkSpot): boolean {
+    return this.painters.some(({ waiting }) => waiting.some(({ question }) => question.kind === 'paint' && keyOf(question.spot) === keyOf(spot)));
+  }
+
+  end(): void {
+    for (const { end } of this.painters) end();
+    this.painters = [];
+  }
+
+  private freest(): Painter {
+    return this.painters.reduce((best, painter) => (painter.waiting.length < best.waiting.length ? painter : best));
+  }
+
+  private give(painter: Painter, { question, isUrgent }: Omit<Painter['waiting'][number], 'version'>): void {
+    painter.waiting.push({ question, isUrgent, version: this.map?.version ?? 0 });
+    painter.post(question);
+  }
+
+  /** Passes on what `painter` made of the first question that waits. */
+  private take(painter: Painter, outcome: Outcome): void {
+    const version = painter.waiting.shift()?.version ?? 0;
+    this.onReply(outcome.kind === 'failed' ? { ...outcome, version } : outcome);
+  }
+
+  private inWorker(worker: Worker): Painter {
+    const painter: Painter = { waiting: [], post: message => worker.postMessage(message), end: () => worker.terminate() };
+    worker.onmessage = ({ data }: MessageEvent<Outcome>) => this.take(painter, data);
+    // Also comes, later, where its file is not there.
+    worker.onerror = event => {
+      event.preventDefault();
+      this.lose(painter);
+    };
+    worker.onmessageerror = () => this.lose(painter);
+    return painter;
+  }
+
+  private onPage(): Painter {
+    const chunks = new ChunkPainter({ pixels: FIRST_PIECE_PIXELS, showEvery: 0 });
+    const over = new AbortController();
+    const answer = async (question: Question) => {
+      let outcome: Outcome | undefined;
+      try {
+        outcome = (await pacedSteps(chunks.answer(question), over.signal))?.result;
+      } catch (error) {
+        outcome = { kind: 'failed', error };
+      }
+      await pageTurn();
+      if (!over.signal.aborted && outcome) this.take(painter, outcome);
+    };
+    let last = Promise.resolve();
+    const post = (message: News | Question) => {
+      last = last.then(() => (message.kind === 'map' || message.kind === 'regions' ? chunks.hear(message) : answer(message)));
+    };
+    const painter: Painter = { waiting: [], post, end: () => over.abort() };
+    return painter;
+  }
+
+  /** Goes on without `painter`, and has the others answer what it did not. */
+  private lose(painter: Painter): void {
+    if (!this.painters.includes(painter)) return;
+    painter.end();
+    this.painters = this.painters.filter(other => other !== painter);
+    if (this.painters.length === 0) {
+      this.painters.push(this.onPage());
+      for (const news of [this.map, this.regions]) if (news) this.painters[0].post(news);
+    }
+    for (const asked of painter.waiting) this.give(this.freest(), asked);
+  }
+}

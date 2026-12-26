@@ -31,13 +31,16 @@
   "license": "MIT",
   "author": "hsinyu.chen",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/worker.js"
+  ],
   "exports": {
     ".": "./dist/index.js",
     "./draw": "./dist/draw.js",
     "./prompt": "./dist/prompt.js",
     "./random": "./dist/random/index.js",
     "./testing": "./dist/testing/index.js",
+    "./worker": "./dist/worker.js",
     "./package.json": "./package.json",
     "./recipe.schema.json": "./recipe.schema.json"
   },

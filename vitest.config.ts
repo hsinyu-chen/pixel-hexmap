@@ -11,6 +11,7 @@ export default defineConfig({
       { find: 'pixel-hexmap/prompt', replacement: source('prompt.ts') },
       { find: 'pixel-hexmap/random', replacement: source('random/index.ts') },
       { find: 'pixel-hexmap/testing', replacement: source('testing/index.ts') },
+      { find: 'pixel-hexmap/worker', replacement: source('worker.ts') },
     ],
   },
   test: {
