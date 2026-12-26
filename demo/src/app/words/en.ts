@@ -14,7 +14,7 @@ type NamesOf<K extends string> = Record<K, string>;
 
 /** All that the page says in English, where kinds and styles go by the names the package has for them. Text between two backticks is shown as code. */
 export const EN = {
-  title: 'pixel-hexmap: pixel-art hexagon maps from plain data',
+  title: 'pixel-hexmap: LLM-first pixel art hex map generator',
   intro: 'Hexagon maps in pixel art, drawn from plain data. Paint on this one.',
   savePicture: 'Save picture',
   copyLink: 'Copy link',
@@ -141,7 +141,7 @@ export const EN = {
   cancel: 'Cancel',
   loading: 'Loading…',
 
-  choose: 'Choose a block, then paint with it on the map.',
+  choose: 'Choose a block, then paint with it on the map. Hold the right mouse button to drag the map.',
   blocks: 'Block to paint with',
   name: 'Name',
   copy: 'Copy block',

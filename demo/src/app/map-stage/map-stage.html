@@ -1,8 +1,8 @@
 <div #box class="scroll">
   <div #surface class="surface" role="application" tabindex="0" [attr.aria-label]="words().map" aria-describedby="map-keys"
-    [class.exploring]="state.tool() === 'explore'" [style.width.px]="span().width * side() * zoom()" [style.height.px]="span().height * side() * zoom()"
+    [class.exploring]="state.tool() === 'explore'" [class.held]="hold()" [style.width.px]="span().width * side() * zoom()" [style.height.px]="span().height * side() * zoom()"
     (pointerdown)="press($event)" (pointermove)="move($event)" (pointerup)="release()" (pointercancel)="release()" (lostpointercapture)="release()" (pointerleave)="leave()"
-    (click)="tap($event)" (keydown)="key($event)" (focus)="focus($event)">
+    (contextmenu)="$event.preventDefault()" (click)="tap($event)" (keydown)="key($event)" (focus)="focus($event)">
     <app-hex-map-view [map]="state.map()" [waterMoves]="state.waterFlows()" [zoom]="zoom()" />
     <svg class="marks" aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="viewBox()">
       @if (walker(); as at) {

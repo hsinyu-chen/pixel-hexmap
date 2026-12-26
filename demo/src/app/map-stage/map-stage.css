@@ -29,6 +29,10 @@
   cursor: pointer;
 }
 
+.surface.held {
+  cursor: grabbing;
+}
+
 .marks {
   position: absolute;
   inset: 0;

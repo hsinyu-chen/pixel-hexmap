@@ -2,7 +2,7 @@ import type { Words } from './en';
 
 /** All that the page says in the Chinese of Taiwan. */
 export const ZH_TW: Words = {
-  title: 'pixel-hexmap：用一份資料畫出像素風六角格地圖',
+  title: 'pixel-hexmap：LLM 優先的像素風六角格地圖產生器',
   intro: '像素風的六角格地圖，給一份資料就畫得出來。這一張可以直接畫。',
   savePicture: '存成圖片',
   copyLink: '複製連結',
@@ -126,7 +126,7 @@ export const ZH_TW: Words = {
   cancel: '取消',
   loading: '載入中…',
 
-  choose: '選一種圖塊，在地圖上畫。',
+  choose: '選一種圖塊，在地圖上畫。按住滑鼠右鍵可以拖曳地圖。',
   blocks: '要畫的圖塊',
   name: '名稱',
   copy: '複製圖塊',

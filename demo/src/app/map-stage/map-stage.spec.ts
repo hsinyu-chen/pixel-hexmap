@@ -119,6 +119,24 @@ describe('MapStage in a narrow window', () => {
     expect(placeOf(CELL)).toEqual(MIDDLE);
   });
 
+  it('is dragged with the right button, which paints nothing and opens no menu', () => {
+    const where = scrolledTo(300, 200);
+    const surface = box.querySelector<HTMLElement>('.surface')!;
+    surface.setPointerCapture = () => undefined;
+    const at = (type: string, clientX: number, clientY: number, buttons: number, button = -1) => surface.dispatchEvent(new PointerEvent(type, { clientX, clientY, buttons, button, pointerType: 'mouse' }));
+    const cells = state.cells();
+    at('pointerdown', 150, 150, 2, 2);
+    at('pointermove', 100, 180, 2);
+    expect(where()).toEqual([350, 170]);
+    at('pointermove', 160, 140, 2);
+    expect(where()).toEqual([290, 210]);
+    at('pointerup', 160, 140, 0, 2);
+    at('pointermove', 10, 10, 0);
+    expect(where()).toEqual([290, 210]);
+    expect(state.cells()).toBe(cells);
+    expect(surface.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true }))).toBe(false);
+  });
+
   it('stays where it is without fog', async () => {
     const where = scrolledTo(100, 200);
     await show(3);

@@ -56,6 +56,8 @@ export class MapStage {
 
   /** The stroke drawn with the mouse: where it is, and whether it changed anything yet; null while none is. */
   private stroke: { at: Point; hasPainted: boolean } | null = null;
+  /** Where the pointer and the scrolled map were added up when the right button took hold of the map; null while it does not. */
+  protected readonly hold = signal<Point | null>(null);
   /** The last press was not one of the mouse. */
   private isTouched = false;
   /** The point of the map in the middle of what shows, as shares of its width and height; the visitor has not chosen it for a map that `opens`. */
@@ -102,16 +104,22 @@ export class MapStage {
     return this.view().png();
   }
 
-  /** Ends the stroke, and what comes of the mouse until the next press changes nothing. */
+  /** Ends the stroke or lets go of the map, and what comes of the mouse until the next press changes nothing. */
   release(): void {
     this.stroke = null;
+    this.hold.set(null);
   }
 
   protected press(event: PointerEvent): void {
     // A finger or a pen scrolls the map; it paints with a tap, which comes as a click.
     this.isTouched = event.pointerType !== 'mouse';
-    if (this.isTouched || event.button !== 0) return;
+    if (this.isTouched || (event.button !== 0 && event.button !== 2)) return;
     this.surface().nativeElement.setPointerCapture(event.pointerId);
+    if (event.button === 2) {
+      const { scrollLeft, scrollTop } = this.box().nativeElement;
+      this.hold.set({ x: event.clientX + scrollLeft, y: event.clientY + scrollTop });
+      return;
+    }
     const at = this.pointOf(event);
     if (this.state.tool() === 'paint') this.stroke = { at, hasPainted: false };
     this.useAlong(at, at);
@@ -119,8 +127,10 @@ export class MapStage {
 
   protected move(event: PointerEvent): void {
     if (event.pointerType !== 'mouse') return;
+    const hold = this.hold();
     // With another button held, letting go of the first one comes as a move.
-    if ((event.buttons & 1) === 0) this.release();
+    if ((event.buttons & (hold ? 2 : 1)) === 0) this.release();
+    else if (hold) return this.box().nativeElement.scrollTo(hold.x - event.clientX, hold.y - event.clientY);
     const at = this.pointOf(event);
     this.marked.set(this.cellAt(at));
     if (!this.stroke) return;

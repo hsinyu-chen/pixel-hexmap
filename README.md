@@ -4,6 +4,8 @@ English | [繁體中文](README.zh-TW.md)
 
 <img src="docs/hero.png" width="876" alt="An island with mountains, a river, four cities, one of them walled, and a town by the sea, cut into four slices: oasis, xianxia, medieval and cyberpunk.">
 
+**An LLM-first pixel art hex map generator for games, tabletop RPGs and worldbuilding.** Maps, tiles and whole styles are plain data with settings in words, so a language model can write them, a local one too, and so can you.
+
 Give it a hexagon map, one kind of terrain for each cell, and it draws the map as pixel art: borders that blend, mountains that grow into ranges, roads, rivers and walls that run on from cell to cell, houses, moving water, fog. There are no image files and no dependencies, and it works in the browser and in Node.
 
 **[Try it in the browser](https://hsinyu-chen.github.io/pixel-hexmap/)**: paint a map, change its style, make tiles of your own.
