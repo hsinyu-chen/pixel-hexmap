@@ -91,7 +91,7 @@ const { width, height, data } = paintMap(hexScene({
   rows: rows.length,
   cells: [...rows.join('')].map(Number),
   looks: ['sea', 'beach', 'grass', 'forest', 'town'],
-  set: 'eastern',
+  style: 'eastern',
 }));
 
 const png = new PNG({ width, height });
@@ -113,7 +113,7 @@ A `city`, a `wall` with its `gate`, a `road` and a `structure`, in every style. 
 
 <img src="docs/styles.png" width="948" alt="The same coast in each of the 14 styles, with their names.">
 
-`set` picks the style of the map: `hexScene({ …, set: 'gothic' })`.
+`style` picks the style of the map: `hexScene({ …, style: 'gothic' })`.
 
 ## Maps of a village
 
@@ -137,7 +137,7 @@ const scene = hexScene({
     'forest',                                            // a name
     vineyard,                                            // a recipe
     { kind: 'town', density: 'dense', size: 'large' },   // a name with settings
-    { kind: 'forest', set: 'gothic' },                   // a name in a style of its own
+    { kind: 'forest', style: 'gothic' },                 // a name in a style of its own
   ],
 });
 ```
@@ -284,12 +284,12 @@ const scene = hexScene({
   cells: [0, 1, 1, 0, 1, 0],
   looks: ['desert', glass?.recipe ?? 'barren'],
 });
-if (glass) console.log(glass.look);
+if (glass) console.log(glass.description);
 ```
 
 There are two ways. With `parts` the model picks from the ready-made pictures and colours them, which small models can do too. With `shapes` it draws the things itself, which takes a larger one; the list of its shapes has no limit in the schema, so give the request a `max_tokens`. To have a look of parts done anew, give `lookQuestion` the parts it has as `partsNow`, and the model is told to take others.
 
-`lookFromAnswer` takes the parsed answer, whatever is in it; text that is no JSON is for you to catch. `recipe` is the look, and `look` says in the words of the model what one sees there. It leaves out what it cannot read, and of what the model drew itself what could not be made out on its ground, so the `props` of the recipe may come back empty. It is `null` only without a colour for the ground that can be read.
+`lookFromAnswer` takes the parsed answer, whatever is in it; text that is no JSON is for you to catch. `recipe` is the look, and `description` says in the words of the model what one sees there. It leaves out what it cannot read, and of what the model drew itself what could not be made out on its ground, so the `props` of the recipe may come back empty. It is `null` only without a colour for the ground that can be read.
 
 ### A map
 
@@ -307,7 +307,7 @@ if (planned) console.log(planned.plan);
 const winter = planned && hexScene(planned.map);
 ```
 
-The model writes what lies where, and `mapFromAnswer` draws it: land with uneven borders, roads and rivers that go on to what they lead to, a gap in the wall where the river goes through it. `map` has a style of the model's choice in `set`, and `plan` says in its words what lies where. The same answer gives the same map every time, in every browser. Give both functions the same size, and the request a `max_tokens`: the points of a thing have no limit in the schema. An answer that is cut off there is not JSON, and `JSON.parse` throws: catch it and ask again, or allow more.
+The model writes what lies where, and `mapFromAnswer` draws it: land with uneven borders, roads and rivers that go on to what they lead to, a gap in the wall where the river goes through it. `map` has a `style` of the model's choice, and `plan` says in its words what lies where. The same answer gives the same map every time, in every browser. Give both functions the same size, and the request a `max_tokens`: the points of a thing have no limit in the schema. An answer that is cut off there is not JSON, and `JSON.parse` throws: catch it and ask again, or allow more.
 
 What cannot be read is left out here too, and it is `null` only when nothing is left to put on the map, or without a terrain to put it on.
 
@@ -319,7 +319,7 @@ A style is a recipe for each kind of terrain. A kind you leave out is drawn as i
 
 <!-- examples/style.ts#style -->
 ```ts
-import { readTileRecipe, type OwnTileSet, type WrittenRecipe } from 'pixel-hexmap';
+import { readTileRecipe, type OwnStyle, type WrittenRecipe } from 'pixel-hexmap';
 import { hexScene } from 'pixel-hexmap/draw';
 
 function recipe(written: object): WrittenRecipe {
@@ -331,7 +331,7 @@ function recipe(written: object): WrittenRecipe {
 const [paper, ink, faded, red] = ['#e6d3a8', '#5b4028', '#c9ae7c', '#a8432e'];
 const grain = { pattern: 'grains', color: '#dbc594', size: 1, amount: 3 };
 
-const parchment: OwnTileSet = {
+const parchment: OwnStyle = {
   sea: recipe({ height: 0, liquid: true, ground: { base: '#c3b489', layers: [{ pattern: 'waves', color: '#8f7d55', size: 9, amount: 4 }] } }),
   grass: recipe({ height: 3, ground: { base: paper, layers: [grain] }, props: [{ part: 'tuft', color: faded, amount: 2 }] }),
   beach: recipe({ height: 2, ground: { base: '#efe0ba', layers: [grain] } }),
@@ -346,7 +346,7 @@ const parchment: OwnTileSet = {
   town: recipe({ height: 3, land: 'around', ground: { base: paper }, props: [{ part: 'house', color: red, amount: 7 }] }),
 };
 
-const drawnOnPaper = (map: Parameters<typeof hexScene>[0]) => hexScene({ ...map, set: parchment });
+const drawnOnPaper = (map: Parameters<typeof hexScene>[0]) => hexScene({ ...map, style: parchment });
 ```
 
 <img src="docs/own-style.png" width="792" alt="An island drawn as an old map on parchment, in browns with red roofs.">
@@ -361,7 +361,7 @@ import { hexScene } from 'pixel-hexmap/draw';
 import { CLIMATES, randomMap } from 'pixel-hexmap/random';
 
 const { map, towns, rivers, roads } = randomMap({ ...CLIMATES.tropical, land: 'archipelago', seed: 'treasure' });
-const scene = hexScene({ ...map, set: 'medieval' });
+const scene = hexScene({ ...map, style: 'medieval' });
 ```
 
 <img src="docs/climates.png" width="864" alt="The same island in each of the six climates, with their names.">
@@ -406,7 +406,7 @@ In the `looks` of the map the biomes come first, in their order: a cell with a n
 
 ## Day, night and fog
 
-A filter is a colour laid over a map: `share` says how much it hides, from 0 to 1. Without `cells` it lies over the whole map, with them over those cells alone, and fades out into the ones beside them. In a list the first is at the bottom.
+A filter is a colour laid over a map: `opacity` says how much it hides, from 0 to 1. Without `cells` it lies over the whole map, with them over those cells alone, and fades out into the ones beside them. In a list the first is at the bottom.
 
 <img src="docs/filters.png" width="1548" alt="A walled city at dawn, noon, dusk and night, when its windows are lit, then in fog by day and by night, with a red region around it, and at night in the infernal style, where the windows burn.">
 
@@ -433,7 +433,7 @@ const picture = paintMap(scene, [
 
 <img src="docs/fog.png" width="876" alt="A part of the island in fog: bright near where somebody stands, darker where they were before.">
 
-On a page `layFilters` of `HexCanvas` lays them on a second canvas over that of the map. The map stays as it is, and the hour can change ten times a second:
+On a page `setFilters` of `HexCanvas` lays them on a second canvas over that of the map. The map stays as it is, and the hour can change ten times a second:
 
 <!-- examples/filters.ts#filters -->
 ```ts
@@ -449,12 +449,12 @@ document.body.append(frame);
 
 let hour = 17;
 const painter = new HexCanvas(land);
-void painter.layFilters(over, [daylight(hour)]);   // comes with the map
+void painter.setFilters(over, [daylight(hour)]);   // comes with the map
 await painter.show(hexScene(map));
 
 const clock = setInterval(() => {
   hour += 0.05;
-  void painter.layFilters(over, [daylight(hour)]);
+  void painter.setFilters(over, [daylight(hour)]);
 }, 100);
 ```
 
@@ -463,7 +463,7 @@ const clock = setInterval(() => {
 - While the list is empty, by day for example, new maps are painted as if there were no filters, and the next filters wait only for the part that changed.
 - A filter over some cells is painted once and kept for as long as you pass the same `cells` array; make a new array to change it. Until a new one is painted the one before stays in its place.
 - The canvases of [moving water](#moving-water) go between the two, so that the water lies under the filters.
-- `layFilters` resolves to true once all of them lie there, and to false when other filters or `stop` came first, or when there is no map yet.
+- `setFilters` resolves to true once all of them lie there, and to false when other filters or `dispose` came first, or when there is no map yet.
 
 `keepClear` keeps the middle of cells free, for a marker of your own that stays where it is, such as the name of a place. Draw a marker that moves on top of the picture instead, or the houses step aside wherever it goes.
 
@@ -482,7 +482,7 @@ A filter with `lights`, from 0 to 1, lets what shines on the map show through, w
 
 ### From 0.4
 
-`shades` and `SHADES` are gone. Cells that were `faded` get `FILTERS.remembered` once, those that were `old` twice, as `lastSeen` does above. Water now moves in every cell that was seen.
+`shades` and `SHADES` are gone. Cells that were `faded` get `FILTERS.remembered` once, those that were `old` twice, as `lastSeen` does above. Water now moves in every cell that was seen. Many names are others now; the [changelog](CHANGELOG.md) has each of them beside the one it had.
 
 ## Places
 
@@ -498,14 +498,14 @@ A picture is at most 32 pixels wide and 36 high, where a cell is 24. It is not a
 
 <!-- examples/places.ts#places -->
 ```ts
-import { drawnCentre, isPlaceKind } from 'pixel-hexmap';
+import { centreOf, isPlaceKind } from 'pixel-hexmap';
 import { HexCanvas, drawPlace, hexScene, outlined, putPixels, rgbOf, ruinOf, silhouetteOf } from 'pixel-hexmap/draw';
 
-const map = { cols: 6, rows: 4, cells: Array<number>(24).fill(0), looks: ['grass'], set: 'eastern' } as const;
+const map = { cols: 6, rows: 4, cells: Array<number>(24).fill(0), looks: ['grass'], style: 'eastern' } as const;
 const places = [
-  { kind: 'town', col: 1, row: 1 },
-  { kind: 'mill', col: 4, row: 1, burnt: true },
-  { kind: 'bridge', col: 3, row: 3, onlyHeardOf: true },
+  { kind: 'town', cell: 7 },
+  { kind: 'mill', cell: 10, burnt: true },
+  { kind: 'bridge', cell: 21, onlyHeardOf: true },
 ];
 const edge = ['#ffffff', '#1d1626'].map(rgbOf);   // from the inside out
 
@@ -516,14 +516,14 @@ frame.append(land);
 document.body.append(frame);
 await new HexCanvas(land).show(hexScene(map));
 
-for (const { kind, col, row, burnt, onlyHeardOf } of places) {
+for (const { kind, cell, burnt, onlyHeardOf } of places) {
   if (!isPlaceKind(kind)) continue;
-  const whole = drawPlace(kind, map.set);
+  const whole = drawPlace(kind, map.style);
   const { pixels, rim } = outlined(onlyHeardOf ? silhouetteOf(whole) : burnt ? ruinOf(whole) : whole, ...edge);
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [pixels.width, pixels.height];
   putPixels(canvas, pixels, 0, 0);
-  const { x, y } = drawnCentre(col, row);   // in cells, of 24 pixels each
+  const { x, y } = centreOf(map, cell);   // in cells, of 24 pixels each
   canvas.style.cssText = `position: absolute; left: ${Math.round(x * 24 - pixels.width / 2)}px; top: ${Math.round((y + 0.4) * 24) - pixels.height + rim}px`;
   frame.append(canvas);
 }
@@ -533,7 +533,7 @@ for (const { kind, col, row, burnt, onlyHeardOf } of places) {
 
 ## Moving water
 
-`HexCanvas` tells you which part of the picture has water that can move. `moveWater` then paints the later frames, each on a canvas of its own, and a few lines of CSS show them in turn.
+Once a map is painted to its end, `HexCanvas` tells `onWater` which part of the picture has water that can move, null for none. `paintWater` then paints the later frames, each on a canvas of its own, and a few lines of CSS show them in turn. When the map changes, `HexCanvas` empties these canvases itself and tells `onWater` again at the end, so they can stay on the page.
 
 <!-- examples/moving-water.ts#water -->
 ```ts
@@ -542,20 +542,21 @@ import { HexCanvas, WATER_CANVASES, hexScene } from 'pixel-hexmap/draw';
 const frame = document.createElement('div');
 frame.className = 'hexmap';
 const canvas = document.createElement('canvas');
-frame.append(canvas);
-document.body.append(frame);
 
 const waves = Array.from({ length: WATER_CANVASES }, (_, i) => {
   const wave = document.createElement('canvas');
   wave.className = `wave wave-${i + 1}`;
   return wave;
 });
+frame.append(canvas, ...waves);
+document.body.append(frame);
 
-const painter = new HexCanvas(canvas, async box => {
-  for (const wave of waves) wave.remove();
-  if (!box) return;
-  for (const { style } of waves) [style.left, style.top] = [`${box.left}px`, `${box.top}px`];
-  if (await painter.moveWater(waves)) frame.append(...waves);
+const painter = new HexCanvas(canvas, {
+  onWater(box) {
+    if (!box) return;   // none of the water can move, and the waves are empty
+    for (const { style } of waves) [style.left, style.top] = [`${box.left}px`, `${box.top}px`];
+    void painter.paintWater(waves);
+  },
 });
 await painter.show(hexScene(map));
 ```
@@ -592,51 +593,51 @@ await painter.show(hexScene(map));
 }
 ```
 
-If you show the picture at another size than its own, set the place and size of the waves in percent of it.
+If you show the picture at another size than its own, set the place and size of the waves in percent of it. `clearWater` empties the waves when the water is to stand still.
 
 ## Clicks and changes
 
-`drawnCellAt` says which cell a point is in. After a change call `show` again with a new scene: it finds what differs and paints only that, piece by piece, so that the page stays responsive. A newer `show` ends the one before. This goes on from the example above.
+`cellAt` says which cell a point is in, and `centreOf` where the middle of a cell is, both in cells. After a change call `show` again with a new scene: it finds what differs and paints only that, piece by piece, so that the page stays responsive. A newer `show` ends the one before. This goes on from the example above.
 
 <!-- examples/moving-water.ts#click -->
 ```ts
-import { drawnCellAt, sheetSpan } from 'pixel-hexmap';
+import { cellAt, mapSpan } from 'pixel-hexmap';
 
 const cells = [...map.cells];
 canvas.addEventListener('click', ({ offsetX, offsetY }) => {
-  const { width, height } = sheetSpan(map);
-  const cell = drawnCellAt(map, { x: offsetX / canvas.clientWidth * width, y: offsetY / canvas.clientHeight * height });
+  const { width, height } = mapSpan(map);
+  const cell = cellAt(map, { x: offsetX / canvas.clientWidth * width, y: offsetY / canvas.clientHeight * height });
   if (cell === null) return;
   cells[cell] = map.looks.indexOf('forest');
   void painter.show(hexScene({ ...map, cells }));
 });
 ```
 
-`stop()` ends all painting, when you take the canvas away for one. To show the same map again after it, make a new `HexCanvas`.
+`dispose()` ends all painting and gives back the memory of what `HexCanvas` keeps beside the picture. Call it when you are done with the map, before the canvas leaves the page for one. The map and its filters stay as they are on their canvases, and to paint on them again takes a new `HexCanvas`.
 
 ## Pictures kept for later
 
-A map somebody comes back to need not be painted again. `pictureKey` gives a text for a scene: the same text means the same picture, moving water included, and any change that shows gives another. `copy` keeps the map that is on the canvas, and where filters were laid its lights and its dark for them, and `showKept` puts it back at once and goes on from there: the next `show` paints only what differs, the water moves as after `show`, and the filters lie over it. It leaves what you kept as it is, and resolves as `show` does, once the filters over some of the cells are painted too, and the lights of a map kept without them. Here `canvas` is one of the page.
+A map somebody comes back to need not be painted again. `pictureKey` gives a text for a scene: the same text means the same picture, moving water included, and any change that shows gives another. `snapshot` copies the map that is on the canvas, and where filters were laid its lights and its dark for them, and `restore` puts it back at once and goes on from there: the next `show` paints only what differs, the water moves as after `show`, and the filters lie over it. It leaves the snapshot as it is, and resolves as `show` does, once the filters over some of the cells are painted too, and the lights where the snapshot has none. Here `canvas` is one of the page.
 
-<!-- examples/kept.ts#kept -->
+<!-- examples/snapshots.ts#snapshots -->
 ```ts
 import type { HexMap } from 'pixel-hexmap';
-import { HexCanvas, hexScene, pictureKey, type KeptMap } from 'pixel-hexmap/draw';
+import { HexCanvas, hexScene, pictureKey, type MapSnapshot } from 'pixel-hexmap/draw';
 
-const keptMaps = new Map<string, KeptMap>();
+const snapshots = new Map<string, MapSnapshot>();
 const painter = new HexCanvas(canvas);
 
 async function show(map: HexMap): Promise<void> {
   const scene = hexScene(map);
   const key = pictureKey(scene);
-  const kept = keptMaps.get(key);
-  if (kept) await painter.showKept(scene, kept);
+  const snapshot = snapshots.get(key);
+  if (snapshot) await painter.restore(scene, snapshot);
   // Only a part of it is painted when a newer map comes.
-  else if (await painter.show(scene)) keptMaps.set(key, painter.copy());
+  else if (await painter.show(scene)) snapshots.set(key, painter.snapshot());
 }
 ```
 
-How many you keep, and when you let go of one, is up to you: `pixels` says how many pixels one holds, each of 4 bytes: as many as the picture has, and up to four times that where filters were laid. Call `letGo` on one you are done with, or Safari holds on to its memory. A key is good for one version of the package only.
+How many you keep, and when you let go of one, is up to you: `pixelCount` says how many pixels one holds, each of 4 bytes: as many as the picture has, and up to four times that where filters were laid. Call `dispose` on one you are done with, or Safari holds on to its memory. A key is good for one version of the package only.
 
 ## In another engine
 
@@ -667,11 +668,15 @@ const land = ground.addChild(new Sprite(sharp(canvas)));
 const waves = Array.from({ length: WATER_CANVASES }, () => document.createElement('canvas'));
 let water: Sprite[] = [];
 
-const painter = new HexCanvas(canvas, async box => {
-  for (const wave of water) wave.destroy({ texture: true, textureSource: true });
-  water = [];
-  if (!box || !await painter.moveWater(waves)) return;
-  water = waves.map(wave => ground.addChild(new Sprite({ texture: sharp(wave), x: box.left, y: box.top })));
+const painter = new HexCanvas(canvas, {
+  async onWater(box) {
+    // The water of the map before stays until that of this one is painted.
+    if (box && !await painter.paintWater(waves)) return;
+    for (const wave of water) wave.destroy({ texture: true, textureSource: true });
+    water = box ? waves.map(wave => ground.addChild(new Sprite({ texture: sharp(wave), x: box.left, y: box.top, zIndex: 1 }))) : [];
+    // At once: before a wave is shown for the first time its canvas can be empty again.
+    for (const { texture } of water) app.renderer.texture.initSource(texture.source);
+  },
 });
 app.ticker.add(() => {
   const frame = Math.floor(performance.now() / 450) % (WATER_CANVASES + 1);
@@ -688,8 +693,9 @@ await show(map);
 [`examples/engines/phaser.ts`](examples/engines/phaser.ts) does the same with Phaser 3 and 4. In every engine:
 
 - Tell the engine after each `show` that what is on the canvas has changed.
-- Before the picture changes, `HexCanvas` empties the canvases of the water and tells `onWater` null: take them off the map. Once the picture is done it tells `onWater` where water moves now, and you call `moveWater` again.
-- Scale by whole numbers and turn smoothing off, or the pixels blur.
+- The engine has a copy of the water, which it can go on showing while the map changes. Change it when `onWater` is told the next time: after `paintWater` for a box, at once for null, which is the only time to take it away.
+- Scale so that a pixel of the picture is a whole number of pixels of the screen, those of the device, and turn smoothing off, or the pixels blur.
+- A texture has a largest size, `gl.getParameter(gl.MAX_TEXTURE_SIZE)` a side; `pictureSize(scene)` says how large the picture gets.
 
 | Engine | A canvas as a texture | After `show` | Sharp | Let go |
 |---|---|---|---|---|
@@ -699,9 +705,17 @@ await show(map);
 | Konva | `new Konva.Image({ image: canvas })` | `layer.batchDraw()` | `imageSmoothingEnabled: false` for the layer | `image.destroy()` |
 | Excalibur | `ImageSource.fromHtmlCanvasElement(canvas, { filtering: ImageFiltering.Pixel })`, a copy that is there once `ready` resolves | make a new one | `filtering`, as before | `unload()` |
 
-The examples were run with PixiJS 8.24 and Phaser 3.90 and 4.3. The rows of three.js 0.188, Konva 10.14 and Excalibur 1.0 come from reading their code; they were not run, and neither was the part with the filters.
+The examples were run with PixiJS 8.24 and Phaser 3.90 and 4.3, their filters too. The rows of three.js 0.188, Konva 10.14 and Excalibur 1.0 come from reading their code; they were not run.
 
-[Filters](#day-night-and-fog) are a second texture, above the map and its water. This goes on from the example above:
+[Filters](#day-night-and-fog) are one more texture. From the bottom up the order is:
+
+1. the map,
+2. its water,
+3. your characters and what stands in front of them, sorted by where their feet are,
+4. the filters,
+5. your markers.
+
+What is under the filters gets dark with the map, and the light of a window falls on somebody who stands in front of it; what is above them stays bright. This goes on from the example above, and that for Phaser has the same:
 
 <!-- examples/engines/pixi.ts#filters -->
 ```ts
@@ -709,16 +723,18 @@ import { daylight } from 'pixel-hexmap';
 
 const over = document.createElement('canvas');
 const layer = ground.addChild(new Sprite(sharp(over)));
-layer.zIndex = 1;   // above the water
+layer.zIndex = 3;   // the water has 1, what walks on the map 2
 
 async function setHour(hour: number) {
-  await painter.layFilters(over, [daylight(hour)]);
+  await painter.setFilters(over, [daylight(hour)]);
   layer.texture.source.update();
 }
 await setHour(20);
 ```
 
-Tell the engine that it changed each time `layFilters` resolves, and after each `show` as well: the filters change with the map.
+Tell the engine that it changed each time `setFilters` resolves, and after each `show` as well: the filters change with the map.
+
+The first night over a map that is there already waits until its lights are painted. To have them painted with every map, lay a filter that hides nothing, `{ color: '#000000', opacity: 0 }`, before the first `show` and keep it in the list by day. It costs the memory of a few more canvases as large as the map, all the time.
 
 An engine has a table of textures of its own, and `pictureKey` gives the keys for it:
 
@@ -749,9 +765,9 @@ A cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2
 
 ## Limits
 
-- Pass recipes and names from elsewhere through `readTileRecipe` or `readTerrainTile` first. `hexScene` throws for a map that does not hold together, but does not check recipes.
+- Pass recipes and names from elsewhere through `readTileRecipe` or `readLook` first. `hexScene` throws for a map that does not hold together, but does not check recipes.
 - A recipe is made ready once. To change one of your own, make a new object of it.
-- `moveWater` takes exactly `WATER_CANVASES` canvases.
+- `paintWater` takes exactly `WATER_CANVASES` canvases.
 - What `hexScene` returns is only for the other functions; its fields may change.
 - Until 1.0 a minor version may change the format; the [changelog](CHANGELOG.md) says so.
 

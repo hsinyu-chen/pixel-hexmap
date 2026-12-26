@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { besides, type GridSize } from './hex-layout.js';
+import { neighboursOf, type GridSize } from './hex-layout.js';
+import { hexScene } from './hex-scene.js';
 import { mapFromAnswer, type PlannedMap } from './map-answer.js';
+import { TERRAIN_KINDS } from './styles.js';
 import { CASTLE_ANSWER, RIVER_ANSWER, WALL_ANSWER } from './testing/map-answers.js';
 import { hash } from './tile-noise.js';
-import { hexScene } from './tile-scene.js';
-import { BUILTIN_TILE_IDS } from './tile-sets.js';
 
 const SIZE = { cols: 32, rows: 20 };
 
@@ -19,10 +19,10 @@ const cellsOf = ({ cells, looks }: PlannedMap['map'], ...kinds: readonly string[
 /** Whether a way over cells of `kinds` leads from one beside or among `from` to one beside or among `to`. */
 function joins(map: PlannedMap['map'], kinds: readonly string[], from: readonly number[], to: readonly number[]): boolean {
   const open = new Set(cellsOf(map, ...kinds));
-  const near = (cell: number, goals: readonly number[]) => goals.includes(cell) || besides(map, cell).some(beside => goals.includes(beside));
+  const near = (cell: number, goals: readonly number[]) => goals.includes(cell) || neighboursOf(map, cell).some(beside => goals.includes(beside));
   const reached = [...open].filter(cell => near(cell, from));
   for (const cell of reached) open.delete(cell);
-  for (const cell of reached) for (const beside of besides(map, cell)) if (open.delete(beside)) reached.push(beside);
+  for (const cell of reached) for (const beside of neighboursOf(map, cell)) if (open.delete(beside)) reached.push(beside);
   return reached.some(cell => near(cell, to));
 }
 
@@ -35,7 +35,7 @@ describe('mapFromAnswer', () => {
     expect(joins(map, ['river'], cellsOf(map, 'mountain'), cellsOf(map, 'sea'))).toBe(true);
     expect(joins(map, ['river'], cellsOf(map, 'forest'), cellsOf(map, 'town'))).toBe(true);
     expect(cellsOf(map, 'gate')).toHaveLength(1);
-    expect(cellsOf(map, 'gate').flatMap(gate => besides(map, gate)).filter(cell => cellsOf(map, 'wall').includes(cell)).length).toBeGreaterThan(0);
+    expect(cellsOf(map, 'gate').flatMap(gate => neighboursOf(map, gate)).filter(cell => cellsOf(map, 'wall').includes(cell)).length).toBeGreaterThan(0);
   });
 
   it('joins one castle and a town by a road', () => {
@@ -55,7 +55,7 @@ describe('mapFromAnswer', () => {
 
   it('is the same for the same answer, today as when this was written', () => {
     const maps = [RIVER_ANSWER, CASTLE_ANSWER, WALL_ANSWER].flatMap(given => [SIZE, { cols: 60, rows: 40 }].map(size => mapOf(given, size)));
-    const kinds = BUILTIN_TILE_IDS.filter(kind => kind !== 'city' && kind !== 'manor');
+    const kinds = TERRAIN_KINDS.filter(kind => kind !== 'city' && kind !== 'manor');
     const letters = maps.flatMap(({ cells, looks }) => cells.map(look => kinds.findIndex(kind => kind === looks[look])));
     expect(letters.reduce((sum, letter) => hash(letter, 1, sum) * 4294967296, 0).toString(16)).toBe('8fcc3c15');
   });
@@ -63,12 +63,12 @@ describe('mapFromAnswer', () => {
   it('gives the map in the style of the answer, with the kinds that are on it, and the plan', () => {
     const { map, plan } = mapFromAnswer(answer, SIZE)!;
     expect(plan).toBe('A wood in a meadow.');
-    expect(map).toMatchObject({ ...SIZE, looks: ['grass', 'forest'], set: 'eastern' });
+    expect(map).toMatchObject({ ...SIZE, looks: ['grass', 'forest'], style: 'eastern' });
     expect(map.cells).toHaveLength(640);
   });
 
   it('has no style where the answer names none that was offered, and an empty plan where it has none', () => {
-    for (const style of [undefined, 7, 'baroque', 'toString']) expect(mapOf({ ...answer, style }), String(style)).not.toHaveProperty('set');
+    for (const style of [undefined, 7, 'baroque', 'toString']) expect(mapOf({ ...answer, style }), String(style)).not.toHaveProperty('style');
     for (const plan of [undefined, 7, ' ']) expect(mapFromAnswer({ ...answer, plan }, SIZE)?.plan).toBe('');
   });
 
@@ -128,9 +128,9 @@ describe('mapFromAnswer', () => {
       const read = mapFromAnswer({
         plan: one(['plan', null]),
         style: one(['medieval', 'western', 'baroque', 3]),
-        base: one([...BUILTIN_TILE_IDS, 'lava', null]),
+        base: one([...TERRAIN_KINDS, 'lava', null]),
         things: many(28, () => one([null, {
-          terrain: one([...BUILTIN_TILE_IDS, 'lava', null]), shape: one(['area', 'path', 'ring', 'spot', 'circle']), points: many(10, () => one([null, { x: place(), y: place() }, { x: place(), y: place() }])),
+          terrain: one([...TERRAIN_KINDS, 'lava', null]), shape: one(['area', 'path', 'ring', 'spot', 'circle']), points: many(10, () => one([null, { x: place(), y: place() }, { x: place(), y: place() }])),
         }])),
       }, size);
       if (!read) continue;

@@ -6,7 +6,7 @@ export interface PageTurns {
   waiting: number;
 }
 
-/** Counts the turns `pageTurn` asks for; `vi.unstubAllGlobals` ends it. */
+/** Counts the turns that painting piece by piece leaves the page; `vi.unstubAllGlobals` ends it. */
 export function countPageTurns(): PageTurns {
   const turns: PageTurns = { asked: 0, waiting: 0 };
   const Channel = MessageChannel;

@@ -2,20 +2,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HexCanvas } from './hex-canvas.js';
 import type { HexMap } from './hex-map.js';
-import type { KeptMap } from './map-canvases.js';
+import { hexScene } from './hex-scene.js';
+import type { MapSnapshot } from './map-canvases.js';
 import { FILTERS, daylight, type MapFilter } from './map-filter.js';
 import { pageTurn } from './page-turn.js';
-import { fakeCanvas, type CanvasPut } from './testing/fake-canvas.js';
 import { letterMap } from './testing/letter-map.js';
+import { mockCanvases, type CanvasPut } from './testing/mock-canvases.js';
 import { joinedPicture } from './testing/picture-compare.js';
 import { paintMap } from './tile-paint.js';
 import type { Pixels } from './tile-pixels.js';
-import { hexScene } from './tile-scene.js';
 
 const { night, dusk, remembered } = FILTERS;
 const COLS = 12;
 const ROWS = ['ggggffff????', 'gggcccff????', 'ggcccgll????', 'gttggllg????', 'gtgglllg????', 'ggggglgg????', 'gggggggg????', 'gggggggg????'];
-const LOOKS = { g: 'grass', f: 'forest', t: 'town', c: { kind: 'city', set: 'cyberpunk' }, l: { kind: 'river', set: 'infernal' } } as const;
+const LOOKS = { g: 'grass', f: 'forest', t: 'town', c: { kind: 'city', style: 'cyberpunk' }, l: { kind: 'river', style: 'infernal' } } as const;
 const MAP = letterMap(ROWS, LOOKS);
 /** {@link MAP} with two more columns seen, a lake of fire in them. */
 const WIDER = letterMap(ROWS.map((row, r) => row.slice(0, 8) + (r > 2 ? 'll' : 'gg') + '??'), LOOKS);
@@ -35,14 +35,14 @@ function mostApart(map: Pixels, layer: Pixels, goal: Pixels): number {
   return most;
 }
 
-describe('layFilters', () => {
+describe('setFilters', () => {
   let puts: CanvasPut[];
   let canvas: HTMLCanvasElement;
   let over: HTMLCanvasElement;
   let hex: HexCanvas;
 
   beforeEach(() => {
-    puts = fakeCanvas();
+    puts = mockCanvases();
     [canvas, over] = [document.createElement('canvas'), document.createElement('canvas')];
     hex = new HexCanvas(canvas);
   });
@@ -50,7 +50,7 @@ describe('layFilters', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const show = (map: HexMap) => hex.show(hexScene(map));
-  const lay = (...filters: readonly (MapFilter | null)[]) => hex.layFilters(over, filters);
+  const lay = (...filters: readonly (MapFilter | null)[]) => hex.setFilters(over, filters);
   /** What a canvas shows after all that was put on it since it got its size. */
   const shownOn = (of: HTMLCanvasElement) => joinedPicture(of, puts.filter(put => put.canvas === of && put.left + put.width <= of.width && put.top + put.height <= of.height));
   const expectLaid = (map: HexMap, ...filters: readonly (MapFilter | null)[]) => expect(mostApart(shownOn(canvas), shownOn(over), paintMap(hexScene(map), filters))).toBeLessThan(2.5);
@@ -71,7 +71,7 @@ describe('layFilters', () => {
     ['the night', [night]],
     ['dusk with a part of the map long out of sight', [dusk, veil(cellsOf(0, 4)), veil(cellsOf(0, 2))]],
     ['a filter over some cells below the night', [null, veil(cellsOf(3, 9)), { ...night, lights: 0.5 }]],
-    ['two over the whole map', [{ color: '#ff0000', share: 0.3 }, night]],
+    ['two over the whole map', [{ color: '#ff0000', opacity: 0.3 }, night]],
   ])('looks over the map as the two painted at once: %s', async (_case, filters) => {
     await show(MAP);
     expect(await lay(...filters)).toBe(true);
@@ -130,10 +130,10 @@ describe('layFilters', () => {
     void lay(...filters);
     await show(MAP);
     expectLaid(MAP, ...filters);
-    const picture = hex.copy();
+    const picture = hex.snapshot();
     await show(changed);
     expectLaid(changed, ...filters);
-    await hex.showKept(hexScene(MAP), picture);
+    await hex.restore(hexScene(MAP), picture);
     await show(changed);
     expectLaid(changed, ...filters);
   });
@@ -176,12 +176,12 @@ describe('layFilters', () => {
     const cells = cellsOf(1, 7);
     const all: Promise<boolean>[] = [];
     for (let i = 0; i < 6; i++) {
-      all.push(lay({ ...night, share: i / 10 }, veil(i < 3 ? cellsOf(0, i + 1) : cells)));
+      all.push(lay({ ...night, opacity: i / 10 }, veil(i < 3 ? cellsOf(0, i + 1) : cells)));
       await pageTurn();
       await pageTurn();
     }
     expect(await Promise.all(all)).toEqual([false, false, false, false, false, true]);
-    expectLaid(MAP, { ...night, share: 0.5 }, veil(cells));
+    expectLaid(MAP, { ...night, opacity: 0.5 }, veil(cells));
   });
 
   it('takes others while the map is painted, and ends with those', async () => {
@@ -194,23 +194,13 @@ describe('layFilters', () => {
     expectLaid(MAP, night, veil(cellsOf(3, 6)));
   });
 
-  it('is stopped with all painting, and comes to its end with the next map', async () => {
-    await show(MAP);
-    tickingClock(30);
-    const laying = lay(night, veil(cellsOf(0, 6)));
-    hex.stop();
-    expect(await laying).toBe(false);
-    expect(await show(MAP)).toBe(true);
-    expectLaid(MAP, night, veil(cellsOf(0, 6)));
-  });
-
   it('says what is wrong with a filter, and leaves those that lie there', async () => {
     await show(MAP);
     await lay(night);
     const from = puts.length;
     await expect(lay(veil([-1]))).rejects.toThrow('has -1');
-    await expect(lay({ ...night, share: 2 })).rejects.toThrow('`share` of filter 0 is 2');
-    await expect(hex.layFilters(canvas, [night])).rejects.toThrow('another canvas');
+    await expect(lay({ ...night, opacity: 2 })).rejects.toThrow('`opacity` of filter 0 is 2');
+    await expect(hex.setFilters(canvas, [night])).rejects.toThrow('another canvas');
     expect(puts).toHaveLength(from);
     expectLaid(MAP, night);
   });
@@ -282,13 +272,13 @@ describe('layFilters', () => {
       tickingClock(30);
       const all: Promise<boolean>[] = [];
       for (let i = 0; i < 1000 && isEmpty(over); i++) {
-        all.push(lay({ ...night, share: 0.5 + i % 2 / 10 }));
+        all.push(lay({ ...night, opacity: 0.5 + i % 2 / 10 }));
         await pageTurn();
       }
-      const share = all.length % 2 ? 0.5 : 0.6;
+      const opacity = all.length % 2 ? 0.5 : 0.6;
       expect(all.length).toBeGreaterThan(5);
       expect((await Promise.all(all)).lastIndexOf(false)).toBeLessThan(all.length - 1);
-      expectLaid(MAP, { ...night, share });
+      expectLaid(MAP, { ...night, opacity });
     });
 
     it.each([['changes', WIDER], ['has another size', LARGER]])('comes with the next map that %s before it lies there', async (_case, map) => {
@@ -301,19 +291,29 @@ describe('layFilters', () => {
       expectLaid(map, night, veil(cellsOf(2, 10)));
     });
 
-    it('is stopped with all painting, and goes on from there with the next map', async () => {
+    it('goes on from where it was when the same map is shown again', async () => {
       await show(MAP);
       const from = puts.length;
       tickingClock(30);
       const laying = lay(night);
       await until(() => unseenPuts(from).some(({ top }) => top > canvas.height / 2));
-      hex.stop();
-      expect(await laying).toBe(false);
       expect(isEmpty(over)).toBe(true);
-      const stopped = puts.length;
-      expect(await show(MAP)).toBe(true);
+      const again = puts.length;
+      expect(await Promise.all([laying, show(MAP)])).toEqual([true, true]);
       expectLaid(MAP, night);
-      expect(Math.min(...unseenPuts(stopped).map(({ top }) => top))).toBeGreaterThan(canvas.height / 4);
+      expect(Math.min(...unseenPuts(again).map(({ top }) => top))).toBeGreaterThan(canvas.height / 4);
+    });
+
+    it('lies there at once where one that hides nothing came with the map and stays among them', async () => {
+      const clear = { color: '#000000', opacity: 0 };
+      void lay(clear);
+      await show(MAP);
+      expect(isEmpty(over)).toBe(true);
+      await show(WIDER);
+      const from = puts.length;
+      void lay(clear, night);
+      expect(unseenPuts(from)).toEqual([]);
+      expectLaid(WIDER, night);
     });
 
     it('leaves a map to be painted without them while there are none, and then waits for what changed alone', async () => {
@@ -341,71 +341,71 @@ describe('layFilters', () => {
     });
   });
 
-  describe('over a kept map', () => {
-    async function kept(map: HexMap, ...filters: readonly MapFilter[]): Promise<KeptMap> {
+  describe('over a restored map', () => {
+    async function snapshotOf(map: HexMap, ...filters: readonly MapFilter[]): Promise<MapSnapshot> {
       const other = new HexCanvas(document.createElement('canvas'));
-      void other.layFilters(document.createElement('canvas'), filters);
+      void other.setFilters(document.createElement('canvas'), filters);
       await other.show(hexScene(map));
-      return other.copy();
+      return other.snapshot();
     }
 
     it('holds the lights and the dark too, and lies over it at once', async () => {
-      const [picture, plain] = [await kept(WIDER, night), await kept(letterMap(['ggg', 'ggg'], LOOKS), night)];
+      const [picture, plain] = [await snapshotOf(WIDER, night), await snapshotOf(letterMap(['ggg', 'ggg'], LOOKS), night)];
       const { width, height } = paintMap(hexScene(WIDER));
-      expect(picture.pixels).toBe(4 * width * height);
-      expect(plain.pixels).toBe(paintMap(hexScene(letterMap(['ggg', 'ggg'], LOOKS))).data.length / 4);
+      expect(picture.pixelCount).toBe(4 * width * height);
+      expect(plain.pixelCount).toBe(paintMap(hexScene(letterMap(['ggg', 'ggg'], LOOKS))).data.length / 4);
       await show(MAP);
       await lay(night);
-      const showing = hex.showKept(hexScene(WIDER), picture);
+      const showing = hex.restore(hexScene(WIDER), picture);
       expectLaid(WIDER, night);
       expect(await showing).toBe(true);
     });
 
-    it('has what shines painted where it was kept without, under the night all the while', async () => {
-      const picture = await kept(WIDER);
+    it('has what shines painted where the snapshot is without, under the night all the while', async () => {
+      const picture = await snapshotOf(WIDER);
       const { width, height } = paintMap(hexScene(WIDER));
-      expect(picture.pixels).toBe(width * height);
+      expect(picture.pixelCount).toBe(width * height);
       await show(MAP);
       await lay(night);
       tickingClock(30);
-      const showing = hex.showKept(hexScene(WIDER), picture);
+      const showing = hex.restore(hexScene(WIDER), picture);
       const [map, layer] = [canvas, over].map(shownOn);
       expect(map.data.every((alpha, i) => i % 4 !== 3 || (alpha > 0) === (layer.data[i] > 0))).toBe(true);
       expect(await showing).toBe(true);
       expectLaid(WIDER, night);
-      expect(picture.pixels).toBe(width * height);
-      expect(hex.copy().pixels).toBe(4 * width * height);
+      expect(picture.pixelCount).toBe(width * height);
+      expect(hex.snapshot().pixelCount).toBe(4 * width * height);
     });
 
-    it('goes on from what shines on one kept before all of that was painted', async () => {
+    it('goes on from what shines on a snapshot taken before all of that was painted', async () => {
       await show(MAP);
       const from = puts.length;
       tickingClock(30);
       const laying = lay(night);
       await until(() => puts.slice(from).some(({ top }) => top > canvas.height / 2));
-      const picture = hex.copy();
+      const picture = hex.snapshot();
       expect(await laying).toBe(true);
       await show(WIDER);
-      expect(await hex.showKept(hexScene(MAP), picture)).toBe(true);
+      expect(await hex.restore(hexScene(MAP), picture)).toBe(true);
       expectLaid(MAP, night);
     });
 
     it('has the filters over some cells painted anew for it', async () => {
-      const picture = await kept(WIDER, night);
+      const picture = await snapshotOf(WIDER, night);
       const filters = [night, veil(cellsOf(4, 11))];
       await show(MAP);
       await lay(...filters);
-      expect(await hex.showKept(hexScene(WIDER), picture)).toBe(true);
+      expect(await hex.restore(hexScene(WIDER), picture)).toBe(true);
       expectLaid(WIDER, ...filters);
       await show(MAP);
       expectLaid(MAP, ...filters);
     });
 
     it('is ended by the next map', async () => {
-      const picture = await kept(WIDER);
+      const picture = await snapshotOf(WIDER);
       await lay(night, veil(cellsOf(4, 11)));
       tickingClock(30);
-      const showing = hex.showKept(hexScene(WIDER), picture);
+      const showing = hex.restore(hexScene(WIDER), picture);
       const next = show(MAP);
       expect(await Promise.all([showing, next])).toEqual([false, true]);
       expectLaid(MAP, night, veil(cellsOf(4, 11)));

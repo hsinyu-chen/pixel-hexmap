@@ -1,10 +1,10 @@
 import { JSON_ONLY, allOf, oneOf, text, whole } from './answer-schema.js';
 import type { GridSize } from './hex-layout.js';
-import type { RegionTileId, TileSetId } from './tile-sets.js';
+import type { RegionKind, StyleId } from './styles.js';
 import { assertWhole } from './tile-values.js';
 
 /** The kinds of terrain a model lays a map out of: all of a region but the track, which `road` stands for, and the city and the manor, of which models are not told. */
-export type MapKind = Exclude<RegionTileId, 'track' | 'city' | 'manor'>;
+export type MapKind = Exclude<RegionKind, 'track' | 'city' | 'manor'>;
 
 /** What a model calls a kind of terrain. It would put mere `snow` wherever there are mountains with snow on them, so that goes by a name without the word. */
 type KindName = Exclude<MapKind, 'snow'> | 'tundra';
@@ -40,7 +40,7 @@ export const KIND_SUBJECTS: Readonly<Record<KindName, string>> = {
 };
 
 /** What each style looks like. */
-export const STYLE_SUBJECTS: Readonly<Record<TileSetId, string>> = {
+export const STYLE_SUBJECTS: Readonly<Record<StyleId, string>> = {
   medieval: 'medieval fantasy: stone castles, timbered houses',
   eastern: 'old East Asia: curved tiled roofs, pagodas',
   xianxia: 'realm of the immortals: jade palaces above the clouds',

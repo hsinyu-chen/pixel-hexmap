@@ -1,6 +1,6 @@
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { readFileSync } from 'node:fs';
-import { BUILTIN_TILE_IDS, TILE_SCALES, TILE_SET_IDS, readTileRecipe } from 'pixel-hexmap';
+import { MAP_SCALES, STYLE_IDS, TERRAIN_KINDS, readTileRecipe } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { describe, expect, it } from 'vitest';
 import { withWords } from '../scripts/schema-words.js';
@@ -74,7 +74,7 @@ describe('recipe.schema.json', () => {
   });
 
   it('takes every built-in look and the recipes here', () => {
-    const builtIn = TILE_SET_IDS.flatMap(set => TILE_SCALES.flatMap(scale => BUILTIN_TILE_IDS.map(kind => recipeOf(kind, { set, scale }))));
+    const builtIn = STYLE_IDS.flatMap(style => MAP_SCALES.flatMap(scale => TERRAIN_KINDS.map(kind => recipeOf(kind, { style, scale }))));
     for (const recipe of [...builtIn, ...RECIPES]) expect(validate(recipe), JSON.stringify([recipe, validate.errors])).toBe(true);
   });
 

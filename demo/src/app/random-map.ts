@@ -28,10 +28,10 @@ export function freshSeed(): string {
 export const FRESH_SEED = new InjectionToken<() => string>('FRESH_SEED', { factory: () => freshSeed });
 
 /** The random map of `settings`, walked from its first town, or from a cell of land where it has none. */
-export function randomMapOf({ land, temperature, moisture, mountains, towns: most, seed }: RandomSettings): NewMap {
-  const { map, towns } = randomMap({ ...MAP_SIZE, land, temperature, moisture, mountains, towns: most, seed });
-  const dry = map.cells.flatMap((look, cell) => (look < DEFAULT_BIOMES.length ? [cell] : []));
-  return { ...map, walked: [towns[0] ?? dry[Math.floor(dry.length / 2)]] };
+export function randomMapOf({ land, temperature, moisture, mountains, towns: most, seed }: RandomSettings): Omit<NewMap, 'style'> {
+  const { map: { cols, rows, cells, looks }, towns } = randomMap({ ...MAP_SIZE, land, temperature, moisture, mountains, towns: most, seed });
+  const dry = cells.flatMap((look, cell) => (look < DEFAULT_BIOMES.length ? [cell] : []));
+  return { cols, rows, cells, looks, walked: [towns[0] ?? dry[Math.floor(dry.length / 2)]] };
 }
 
 /** The code that makes the map of {@link randomMapOf}. */

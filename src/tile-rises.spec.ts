@@ -7,7 +7,7 @@ import { landPainter, waterPainter } from './tile-paint.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
 import { TILE_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
 import { RISES } from './tile-rises.js';
-import { hexScene, wholeBox, type TileScene } from './tile-scene.js';
+import { hexScene, wholeBox, type HexScene } from './hex-scene.js';
 import { drawSprite, type Sprite } from './tile-sprite.js';
 import { SHADOW } from './tile-summits.js';
 import { letterMap } from './testing/letter-map.js';
@@ -23,7 +23,7 @@ const BLUE_MOUNTAINS = readable({ height: 8, ground: { base: '#707070' }, props:
 const BLUE_WALL = readable({ height: 8, ground: { base: '#2020c0' }, strip: { width: 3, wall: { rises: 9, face: '#1010a0', edge: '#3030e0' } } });
 
 /** The scene with nothing drawn of what grows by a rule that `isBare` holds for, everything else where it was. */
-const without = (scene: TileScene, isBare: (rule: unknown) => boolean): TileScene => ({ ...scene, looks: scene.looks.map(look => ({ ...look, growing: look.growing.map(prop => (isBare(prop.rule) ? { ...prop, parts: [] } : prop)) })) });
+const without = (scene: HexScene, isBare: (rule: unknown) => boolean): HexScene => ({ ...scene, looks: scene.looks.map(look => ({ ...look, growing: look.growing.map(prop => (isBare(prop.rule) ? { ...prop, parts: [] } : prop)) })) });
 const eachPixel = ({ width, data }: Pixels, visit: (at: number, x: number, y: number) => void) => {
   for (let at = 0; at < data.length / 4; at++) visit(at, at % width, Math.floor(at / width));
 };

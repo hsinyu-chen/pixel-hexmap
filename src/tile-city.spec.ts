@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { besides, centreOfCell } from './hex-layout.js';
-import { UNSEEN, type TerrainLook } from './hex-map.js';
+import { centreOf, neighboursOf } from './hex-layout.js';
+import { UNSEEN } from './hex-map.js';
+import type { TerrainLook } from './looks.js';
 import { letterMap, type At } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, firstDifference, pixelWords, wholePicture } from './testing/picture-compare.js';
 import { LanePlan, planOf, type LaneRule } from './tile-lanes.js';
@@ -10,7 +11,7 @@ import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { usefulParams } from './tile-params.js';
 import { rgbOf } from './tile-pixels.js';
 import { TILE_PARAMS, TILE_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
-import { hexScene, wholeBox } from './tile-scene.js';
+import { hexScene, wholeBox } from './hex-scene.js';
 
 const paved = (base: string): TileRecipe['ground'] => ({ base, layers: [{ pattern: 'blotches', color: '#777066', size: 5, amount: 3 }] });
 
@@ -258,8 +259,8 @@ describe('City', () => {
       const { scene } = land;
       const built = new Set(housesOf(land).map(({ plot: { x, width }, foot }) => land.cellAt(x + (width >> 1), foot * TILE_SIDE - 1)));
       // The foot of one can be on what the ground of the city takes of the cell beside it.
-      const near = (cell: number) => [cell, ...besides(scene, cell)].some(at => built.has(at));
-      const bare = Array.from(scene.terrain.keys()).filter(cell => scene.looks[scene.terrain[cell]].city && !near(cell) && !besides(scene, cell).some(at => scene.terrain[at] === scene.terrain[cell]));
+      const near = (cell: number) => [cell, ...neighboursOf(scene, cell)].some(at => built.has(at));
+      const bare = Array.from(scene.terrain.keys()).filter(cell => scene.looks[scene.terrain[cell]].city && !near(cell) && !neighboursOf(scene, cell).some(at => scene.terrain[at] === scene.terrain[cell]));
       expect(bare).toEqual([]);
     }
   });
@@ -290,7 +291,7 @@ describe('City', () => {
       const kept = at.flatMap(col => {
         const cell = north * cols + col;
         if (row[col] === 'k') return land.propsOf(cell).map(({ x, foot, prop: { height } }) => ({ x, y: foot - height / 2 }));
-        return [centreOfCell(land.scene, cell)];
+        return [centreOf(land.scene, cell)];
       });
       for (const house of housesOf(land)) {
         const { pixels, left, top } = land.city!.pieceOf(house);
@@ -364,7 +365,7 @@ describe('City.takeOver', () => {
     ['beside a road that sees the city come', ['gwr', 'wrr', 'cww', 'rww', 'wrr'], [0, 0], 'c'],
     ['whose streets run on past what changed', ['ssccccccckssc', 'sscccsccckkkc', 'ccssssssskkkk', 'ccsssscsskkkk', 'ccssskcccckkk', 'cckscccccsskk', 'sskcckksssskk', 'sckckkscccckk'], [3, 4], 'k'],
   ] as const)('finds the houses of a city %s', (_case, rows, at, to) => {
-    const land = (lines: readonly string[]) => new Land(hexScene({ ...letterMap(lines, modern), set: 'modern' }));
+    const land = (lines: readonly string[]) => new Land(hexScene({ ...letterMap(lines, modern), style: 'modern' }));
     expectSameHouses(() => land(rows), () => land(changed(rows, at, to)));
   });
 

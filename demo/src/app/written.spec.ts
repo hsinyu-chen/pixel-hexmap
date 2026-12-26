@@ -1,13 +1,13 @@
-import { BUILTIN_TILE_IDS, TILE_SET_IDS } from 'pixel-hexmap';
+import { STYLE_IDS, TERRAIN_KINDS } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { describe, expect, it } from 'vitest';
 import { written } from './written';
 
 describe('written', () => {
   it('is JSON of the same recipe', () => {
-    for (const set of TILE_SET_IDS) {
-      for (const kind of BUILTIN_TILE_IDS) {
-        const recipe = recipeOf(kind, { set });
+    for (const style of STYLE_IDS) {
+      for (const kind of TERRAIN_KINDS) {
+        const recipe = recipeOf(kind, { style });
         expect(JSON.parse(written(recipe))).toEqual(JSON.parse(JSON.stringify(recipe)));
       }
     }

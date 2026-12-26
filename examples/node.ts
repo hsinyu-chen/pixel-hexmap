@@ -18,7 +18,7 @@ const { width, height, data } = paintMap(hexScene({
   rows: rows.length,
   cells: [...rows.join('')].map(Number),
   looks: ['sea', 'beach', 'grass', 'forest', 'town'],
-  set: 'eastern',
+  style: 'eastern',
 }));
 
 const png = new PNG({ width, height });

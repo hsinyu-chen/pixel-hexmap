@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import type { HexCanvas, KeptMap } from 'pixel-hexmap/draw';
+import type { HexCanvas, MapSnapshot } from 'pixel-hexmap/draw';
 
 /** The most pixels kept, of 4 bytes each: every style of the picker and about fifteen maps of the usual size, or a few of those with their lights. */
 export const MOST_KEPT = 8_000_000;
@@ -7,10 +7,10 @@ export const MOST_KEPT = 8_000_000;
 /** Pictures of maps that were painted once, by their `pictureKey`, for as long as the page is open; the one longest unused goes first. */
 @Injectable({ providedIn: 'root' })
 export class KeptPictures {
-  private readonly pictures = new Map<string, KeptMap>();
+  private readonly pictures = new Map<string, MapSnapshot>();
   private pixels = 0;
 
-  find(key: string): KeptMap | undefined {
+  find(key: string): MapSnapshot | undefined {
     const picture = this.pictures.get(key);
     if (!picture) return undefined;
     // A map goes by the order things were put in.
@@ -19,17 +19,17 @@ export class KeptPictures {
     return picture;
   }
 
-  /** Keeps a copy of what `painter` has on its canvas now, which is all of a map. */
-  keep(key: string, painter: Pick<HexCanvas, 'copy'>): void {
+  /** Keeps a snapshot of what `painter` has on its canvas now, which is all of a map. */
+  keep(key: string, painter: Pick<HexCanvas, 'snapshot'>): void {
     if (this.find(key)) return;
-    const picture = painter.copy();
+    const picture = painter.snapshot();
     this.pictures.set(key, picture);
-    this.pixels += picture.pixels;
+    this.pixels += picture.pixelCount;
     for (const [oldest, unused] of this.pictures) {
       if (this.pixels <= MOST_KEPT) return;
-      this.pixels -= unused.pixels;
+      this.pixels -= unused.pixelCount;
       this.pictures.delete(oldest);
-      unused.letGo();
+      unused.dispose();
     }
   }
 }

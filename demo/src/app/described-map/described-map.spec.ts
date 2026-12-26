@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { LLMHttpError } from '@hcs/llm-core';
-import { BUILTIN_TILE_IDS, UNSEEN } from 'pixel-hexmap';
+import { TERRAIN_KINDS, UNSEEN } from 'pixel-hexmap';
 import { mapPrompt } from 'pixel-hexmap/prompt';
 import { describe, expect, it, vi } from 'vitest';
 import { CASTLE_ANSWER, RIVER_ANSWER, WALL_ANSWER } from '../../../../src/testing/map-answers';
@@ -65,7 +65,7 @@ describe('DescribedMap', () => {
 
   it('draws the kinds as the visitor set them', async () => {
     await connected();
-    page.state.take(BUILTIN_TILE_IDS.indexOf('forest'));
+    page.state.take(TERRAIN_KINDS.indexOf('forest'));
     page.state.set('density', 'dense');
     await type('A river');
     await draw();
@@ -98,7 +98,7 @@ describe('DescribedMap', () => {
   });
 
   it.each<[string, () => void]>([
-    ['painted', () => { page.state.take(BUILTIN_TILE_IDS.indexOf('void')); page.state.paint([0], true); }],
+    ['painted', () => { page.state.take(TERRAIN_KINDS.indexOf('void')); page.state.paint([0], true); }],
     ['took another map', () => page.state.another()],
   ])('leaves the map to somebody who %s meanwhile, until they ask for the new one', async (_, act) => {
     await connected();
@@ -124,7 +124,7 @@ describe('DescribedMap', () => {
 
   it.each<[string, () => void]>([
     ['undone', () => page.state.undo()],
-    ['painted over', () => { page.state.take(BUILTIN_TILE_IDS.indexOf('void')); page.state.paint([0], true); }],
+    ['painted over', () => { page.state.take(TERRAIN_KINDS.indexOf('void')); page.state.paint([0], true); }],
     ['another one', () => page.state.another()],
   ])('offers the map again where the one on the page is %s, and only there', async (_, act) => {
     await connected();
@@ -194,9 +194,9 @@ describe('DescribedMap', () => {
   });
 
   it.each<[string, () => void]>([
-    ['took another block', () => page.state.take(BUILTIN_TILE_IDS.indexOf('swamp'))],
+    ['took another block', () => page.state.take(TERRAIN_KINDS.indexOf('swamp'))],
     ['walked', () => { page.state.fog.set(true); page.state.walk(9); }],
-    ['painted and undid that', () => { page.state.take(BUILTIN_TILE_IDS.indexOf('void')); page.state.paint([0], true); page.state.undo(); }],
+    ['painted and undid that', () => { page.state.take(TERRAIN_KINDS.indexOf('void')); page.state.paint([0], true); page.state.undo(); }],
   ])('puts it in place for somebody who only %s meanwhile', async (_, act) => {
     await connected();
     await type('A river');

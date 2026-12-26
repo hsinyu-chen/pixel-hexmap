@@ -1,6 +1,6 @@
 import { lettered } from './maps.ts';
 // #region style
-import { readTileRecipe, type OwnTileSet, type WrittenRecipe } from 'pixel-hexmap';
+import { readTileRecipe, type OwnStyle, type WrittenRecipe } from 'pixel-hexmap';
 import { hexScene } from 'pixel-hexmap/draw';
 
 function recipe(written: object): WrittenRecipe {
@@ -12,7 +12,7 @@ function recipe(written: object): WrittenRecipe {
 const [paper, ink, faded, red] = ['#e6d3a8', '#5b4028', '#c9ae7c', '#a8432e'];
 const grain = { pattern: 'grains', color: '#dbc594', size: 1, amount: 3 };
 
-const parchment: OwnTileSet = {
+const parchment: OwnStyle = {
   sea: recipe({ height: 0, liquid: true, ground: { base: '#c3b489', layers: [{ pattern: 'waves', color: '#8f7d55', size: 9, amount: 4 }] } }),
   grass: recipe({ height: 3, ground: { base: paper, layers: [grain] }, props: [{ part: 'tuft', color: faded, amount: 2 }] }),
   beach: recipe({ height: 2, ground: { base: '#efe0ba', layers: [grain] } }),
@@ -27,7 +27,7 @@ const parchment: OwnTileSet = {
   town: recipe({ height: 3, land: 'around', ground: { base: paper }, props: [{ part: 'house', color: red, amount: 7 }] }),
 };
 
-const drawnOnPaper = (map: Parameters<typeof hexScene>[0]) => hexScene({ ...map, set: parchment });
+const drawnOnPaper = (map: Parameters<typeof hexScene>[0]) => hexScene({ ...map, style: parchment });
 // #endregion
 
 export const scene = drawnOnPaper(lettered([

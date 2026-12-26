@@ -1,7 +1,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import axe from 'axe-core';
-import { BUILTIN_TILE_IDS, drawnCentre, sheetSpan, type BuiltinTileId } from 'pixel-hexmap';
-import { fakeCanvas, type CanvasPut } from 'pixel-hexmap/testing';
+import { TERRAIN_KINDS, centreOf, mapSpan, type TerrainKind } from 'pixel-hexmap';
+import { mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { MOST_ADDED } from './blocks';
@@ -16,7 +16,7 @@ describe('App', () => {
   let state: MapState;
 
   beforeEach(async () => {
-    puts = fakeCanvas();
+    puts = mockCanvases();
     await visit();
   });
 
@@ -55,7 +55,7 @@ describe('App', () => {
     await fixture.whenStable();
   }
   const surface = () => host.querySelector<HTMLElement>('.surface')!;
-  const placeOf = (kind: BuiltinTileId) => BUILTIN_TILE_IDS.indexOf(kind);
+  const placeOf = (kind: TerrainKind) => TERRAIN_KINDS.indexOf(kind);
   const names = () => all('.blocks .name').map(({ textContent }) => textContent);
   const status = () => host.querySelector('[role=status]')!.textContent;
 
@@ -79,11 +79,11 @@ describe('App', () => {
   });
 
   it('paints where the pointer goes, without a gap, and takes the whole stroke back', async () => {
-    const span = sheetSpan(state.size());
+    const span = mapSpan(state.size());
     vi.spyOn(surface(), 'getBoundingClientRect').mockReturnValue({ left: 10, top: 20, width: span.width * 10, height: span.height * 10 } as DOMRect);
     surface().setPointerCapture = () => undefined;
     const at = (type: string, col: number, row: number, { pointerType = 'mouse', buttons = 1 } = {}) => {
-      const { x, y } = drawnCentre(col, row);
+      const { x, y } = centreOf(state.size(), row * state.size().cols + col);
       surface().dispatchEvent(new PointerEvent(type, { clientX: 10 + x * 10, clientY: 20 + y * 10, button: 0, buttons, pointerType }));
     };
     const before = state.cells();

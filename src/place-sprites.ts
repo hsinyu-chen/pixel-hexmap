@@ -14,15 +14,15 @@ import { WASTELAND_PLACES } from './library/wasteland-places.js';
 import { WESTERN_PLACES } from './library/western-places.js';
 import { XIANXIA_PLACES } from './library/xianxia-places.js';
 import { PLACE_KINDS, isPlaceKind, type PlaceKind } from './place-kinds.js';
+import { UNKNOWN_STYLE, isStyleId, type StyleId } from './styles.js';
 import { hash, noise } from './tile-noise.js';
 import { BLACK, emptyPixels, lightness, mixed, padded, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE } from './tile-recipe.js';
-import { UNKNOWN_TILE_SET, isTileSetId, type TileSetId } from './tile-sets.js';
 import { SHADOW_ALPHA, drawSprite, type Sprite } from './tile-sprite.js';
 import { SHADOW } from './tile-summits.js';
 
 /** What each style draws places with; a kind it leaves out has the shared picture, which is how `medieval` draws all of them. */
-const PLACES: Readonly<Record<TileSetId, Places>> = {
+const PLACES: Readonly<Record<StyleId, Places>> = {
   medieval: {},
   eastern: EASTERN_PLACES,
   xianxia: XIANXIA_PLACES,
@@ -40,9 +40,9 @@ const PLACES: Readonly<Record<TileSetId, Places>> = {
 };
 
 /** The small picture of a place on a map of `style`: at most 32 pixels wide and 36 high where a cell is 24, in the middle over its lower edge. */
-export function drawPlace(kind: PlaceKind, style: TileSetId): Sprite {
+export function drawPlace(kind: PlaceKind, style: StyleId): Sprite {
   if (!isPlaceKind(kind)) throw new Error(`"${String(kind)}": No kind of place has this name; there are ${PLACE_KINDS.join(', ')}.`);
-  if (!isTileSetId(style)) throw new Error(`"${String(style)}": ${UNKNOWN_TILE_SET}`);
+  if (!isStyleId(style)) throw new Error(`"${String(style)}": ${UNKNOWN_STYLE}`);
   return drawSprite(PLACES[style][kind] ?? SHARED_PLACES[kind], BLACK, TILE_SIDE);
 }
 
@@ -71,7 +71,7 @@ function solidOf({ pixels: { width, height, data } }: Sprite) {
 }
 
 /** The pixels beside one along the rows and columns. */
-const besides = ({ x, y }: Point): Point[] => [{ x: x - 1, y }, { x: x + 1, y }, { x, y: y - 1 }, { x, y: y + 1 }];
+const neighboursOf = ({ x, y }: Point): Point[] => [{ x: x - 1, y }, { x: x + 1, y }, { x, y: y - 1 }, { x, y: y + 1 }];
 
 /** One with all that touch it, at a corner too. */
 const around = ({ x, y }: Point): Point[] => [-1, 0, 1].flatMap(down => [-1, 0, 1].map(across => ({ x: x + across, y: y + down })));
@@ -105,10 +105,10 @@ function canvasLike({ pixels: { width, height } }: Sprite, room = 0) {
 export function ringsAround(sprite: Sprite, count: number): Point[][] {
   const { pixels: { width, height } } = sprite;
   const { isSolid } = solidOf(sprite);
-  const gaps = connected(gridOf(width, height, count).filter(at => !isSolid(at)), besides).map(gap => {
+  const gaps = connected(gridOf(width, height, count).filter(at => !isSolid(at)), neighboursOf).map(gap => {
     let [rest, isBefore] = [gap, isSolid];
     const rings = Array.from({ length: count }, () => {
-      const ring = rest.filter(at => besides(at).some(isBefore));
+      const ring = rest.filter(at => neighboursOf(at).some(isBefore));
       const taken = new Set(ring.map(keyOf));
       rest = rest.filter(at => !taken.has(keyOf(at)));
       isBefore = at => taken.has(keyOf(at));

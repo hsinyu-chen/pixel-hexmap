@@ -1,12 +1,12 @@
-import { besides, drawnCentre, type GridSize, type SheetPoint } from '../hex-layout.js';
+import { centreAt, neighboursOf, type GridSize, type MapPoint } from '../hex-layout.js';
 
 /** The cells of a map by their numbers, with where each is and what is beside it. */
 export interface Grid extends GridSize {
   readonly count: number;
   /** The shorter side of the map, in cells: what the size of things on it goes by. */
   readonly span: number;
-  readonly centres: readonly SheetPoint[];
-  readonly besides: readonly (readonly number[])[];
+  readonly centres: readonly MapPoint[];
+  readonly neighbours: readonly (readonly number[])[];
 }
 
 export function gridOf({ cols, rows }: GridSize): Grid {
@@ -17,8 +17,8 @@ export function gridOf({ cols, rows }: GridSize): Grid {
     rows,
     count,
     span: Math.min(cols, rows),
-    centres: each(cell => drawnCentre(cell % cols, Math.floor(cell / cols))),
-    besides: each(cell => besides({ cols, rows }, cell)),
+    centres: each(cell => centreAt(cell % cols, Math.floor(cell / cols))),
+    neighbours: each(cell => neighboursOf({ cols, rows }, cell)),
   };
 }
 

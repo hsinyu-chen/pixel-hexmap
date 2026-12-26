@@ -12,12 +12,13 @@ const scene = await new Promise<Phaser.Scene>(resolve => {
 });
 const ground = scene.add.container().setScale(2);
 
-function imageOf(key: string, canvas: HTMLCanvasElement, x = 0, y = 0) {
+function imageOf(key: string, canvas: HTMLCanvasElement, depth: number, x = 0, y = 0) {
   // A texture keeps the size it began with.
   if (scene.textures.exists(key)) scene.textures.remove(key);
   scene.textures.addCanvas(key, canvas);
-  const image = scene.add.image(x, y, key).setOrigin(0);
+  const image = scene.add.image(x, y, key).setOrigin(0).setDepth(depth);
   ground.add(image);
+  ground.sort('depth');
   return image;
 }
 
@@ -26,10 +27,13 @@ const waves = Array.from({ length: WATER_CANVASES }, () => document.createElemen
 let land: Phaser.GameObjects.Image | undefined;
 let water: Phaser.GameObjects.Image[] = [];
 
-const painter = new HexCanvas(canvas, async box => {
-  for (const wave of water) wave.destroy();
-  water = [];
-  if (box && await painter.moveWater(waves)) water = waves.map((wave, i) => imageOf(`wave ${i}`, wave, box.left, box.top));
+const painter = new HexCanvas(canvas, {
+  async onWater(box) {
+    // The water of the map before stays until that of this one is painted.
+    if (box && !await painter.paintWater(waves)) return;
+    for (const wave of water) wave.destroy();
+    water = box ? waves.map((wave, i) => imageOf(`wave ${i}`, wave, 1, box.left, box.top)) : [];
+  },
 });
 scene.events.on('update', () => {
   const frame = Math.floor(performance.now() / 450) % (WATER_CANVASES + 1);
@@ -39,10 +43,23 @@ scene.events.on('update', () => {
 async function show(map: HexMap) {
   await painter.show(hexScene(map));
   land?.destroy();
-  land = imageOf('land', canvas);
-  ground.sendToBack(land);
+  land = imageOf('land', canvas, 0);
 }
 await show(map);
+// #endregion
+
+// #region filters
+import { daylight } from 'pixel-hexmap';
+
+const over = document.createElement('canvas');
+let layer: Phaser.GameObjects.Image | undefined;
+
+async function setHour(hour: number) {
+  await painter.setFilters(over, [daylight(hour)]);
+  layer?.destroy();
+  layer = imageOf('filters', over, 3);   // the water has 1, what walks on the map 2
+}
+await setHour(20);
 // #endregion
 
 // #region kept
@@ -62,4 +79,4 @@ async function textureOf(map: HexMap): Promise<string> {
 }
 // #endregion
 
-export { ground, map, scene, show, textureOf };
+export { ground, map, scene, setHour, show, textureOf };

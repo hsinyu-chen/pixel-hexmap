@@ -37,19 +37,19 @@ function pondsOf(grid: Grid, isLand: Uint8Array): Uint8Array {
 }
 
 /** The deepest cells of the hollows, off the sea and not alone. */
-function hollowsOf({ count, besides }: Grid, isLand: Uint8Array, heights: Float64Array, { order, before }: Reach): number[] {
+function hollowsOf({ count, neighbours }: Grid, isLand: Uint8Array, heights: Float64Array, { order, before }: Reach): number[] {
   const levels = new Float64Array(count).fill(-Infinity);
   const land = order.filter(cell => isLand[cell]);
   for (const cell of land) levels[cell] = Math.max(heights[cell], before[cell] < 0 ? -Infinity : levels[before[cell]]);
   const depthOf = (cell: number) => levels[cell] - heights[cell];
   const depths = land.map(depthOf).sort((a, b) => b - a);
   const least = Math.max(LEAST_DEPTH, depths[Math.floor(land.length * MOST_LAKES)] ?? 0);
-  const isDeep = (cell: number) => isLand[cell] && depthOf(cell) > least && besides[cell].every(beside => isLand[beside]);
-  return land.filter(cell => isDeep(cell) && besides[cell].filter(isDeep).length > 1);
+  const isDeep = (cell: number) => isLand[cell] && depthOf(cell) > least && neighbours[cell].every(beside => isLand[beside]);
+  return land.filter(cell => isDeep(cell) && neighbours[cell].filter(isDeep).length > 1);
 }
 
 /** At most `many` rivers along `flow`, the longest first; one that comes beside another goes into it. */
-function riversOf({ count, span, besides }: Grid, isLand: Uint8Array, isLake: Uint8Array, { order, before }: Reach, many: number): number[][] {
+function riversOf({ count, span, neighbours }: Grid, isLand: Uint8Array, isLake: Uint8Array, { order, before }: Reach, many: number): number[][] {
   const land = order.filter(cell => isLand[cell]);
   const place = new Int32Array(count);
   order.forEach((cell, i) => {
@@ -59,7 +59,7 @@ function riversOf({ count, span, besides }: Grid, isLand: Uint8Array, isLake: Ui
   const isBeside = new Uint8Array(count);
   const next = before.slice();
   /** The cell of another river that one in this cell goes on in, the nearest to the mouth; -1 for none. */
-  const joinedBy = (cell: number) => besides[cell].reduce((best, beside) => (isRiver[beside] && (best < 0 || place[beside] < place[best]) ? beside : best), -1);
+  const joinedBy = (cell: number) => neighbours[cell].reduce((best, beside) => (isRiver[beside] && (best < 0 || place[beside] < place[best]) ? beside : best), -1);
   const leastLength = Math.max(3, Math.round(span / 8));
 
   const longestSpring = (): number => {
@@ -89,7 +89,7 @@ function riversOf({ count, span, besides }: Grid, isLand: Uint8Array, isLake: Ui
     }
     for (const cell of river) {
       isRiver[cell] = 1;
-      for (const beside of besides[cell]) isBeside[beside] = 1;
+      for (const beside of neighbours[cell]) isBeside[beside] = 1;
     }
     rivers.push(river);
   }

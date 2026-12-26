@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ashen } from './library/ironfaith-ashes.js';
 import { PLACE_KINDS, type PlaceKind } from './place-kinds.js';
 import { drawPlace, outlined, ringsAround, ruinOf, silhouetteOf } from './place-sprites.js';
+import { STYLE_IDS, type StyleId } from './styles.js';
 import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
 import { firstDifference, pixelWords } from './testing/picture-compare.js';
 import { filterSprite } from './tile-filter.js';
 import { lightness, rgbOf, type Rgb } from './tile-pixels.js';
 import { TILE_LIMITS, type TilePicture } from './tile-recipe.js';
-import { TILE_SET_IDS, type TileSetId } from './tile-sets.js';
 import { SHADOW_ALPHA, drawSprite, type Sprite } from './tile-sprite.js';
 
 const MOST = { width: 32, height: 36 };
@@ -21,7 +21,7 @@ const OWN = (() => {
     medieval: [], modern: some, eastern: most, xianxia: most, oasis: most, wasteland: most, gothic: most,
     steampunk: all, western: all, cyberpunk: all, space: all, colony: all, infernal: all,
     ironfaith: PLACE_KINDS,
-  } satisfies Record<TileSetId, readonly PlaceKind[]>;
+  } satisfies Record<StyleId, readonly PlaceKind[]>;
 })();
 
 /** The colours of the pixels of `sprite` that are drawn, not its shadow, each with where it is on the canvas inside the rim. */
@@ -59,10 +59,10 @@ const wall = (width: number, height: number) => Array<string>(height).fill('x'.r
 const frame = (width: number, height = width) => block([...wall(width + 4, 2), ...Array<string>(height).fill(`xx${'.'.repeat(width)}xx`), ...wall(width + 4, 2)]);
 const differs = (a: Sprite, b: Sprite) => firstDifference(a.pixels, b.pixels) !== null;
 
-describe.each(TILE_SET_IDS)('drawPlace in %s', set => {
+describe.each(STYLE_IDS)('drawPlace in %s', style => {
   it('has a picture of every kind, within its size, in the middle and on its lower edge', () => {
     for (const kind of PLACE_KINDS) {
-      const { width, height, left, right, top, bottom } = marginsOf(drawPlace(kind, set));
+      const { width, height, left, right, top, bottom } = marginsOf(drawPlace(kind, style));
       expect(width, kind).toBeLessThanOrEqual(MOST.width);
       expect(height, kind).toBeLessThanOrEqual(MOST.height);
       expect(Math.min(left, top), kind).toBeGreaterThanOrEqual(0);
@@ -72,15 +72,15 @@ describe.each(TILE_SET_IDS)('drawPlace in %s', set => {
   });
 
   it('shows every kind by another picture', () => {
-    const pictures = PLACE_KINDS.map(kind => pixelWords(drawPlace(kind, set).pixels).join());
+    const pictures = PLACE_KINDS.map(kind => pixelWords(drawPlace(kind, style).pixels).join());
     expect(new Set(pictures).size).toBe(PLACE_KINDS.length);
   });
 });
 
 describe('drawPlace', () => {
-  it.each(TILE_SET_IDS)('draws in %s the kinds that go by the style as it builds, and the others alike in all', set => {
-    const own = PLACE_KINDS.filter(kind => differs(drawPlace(kind, set), drawPlace(kind, 'medieval')));
-    expect([...own].sort()).toEqual([...OWN[set]].sort());
+  it.each(STYLE_IDS)('draws in %s the kinds that go by the style as it builds, and the others alike in all', style => {
+    const own = PLACE_KINDS.filter(kind => differs(drawPlace(kind, style), drawPlace(kind, 'medieval')));
+    expect([...own].sort()).toEqual([...OWN[style]].sort());
   });
 
   it('keeps the hues of the shared pictures apart in the colours of ironfaith, all but gold duller than they were', () => {
@@ -101,27 +101,27 @@ describe('drawPlace', () => {
 
   it('says which word it does not know', () => {
     expect(() => drawPlace('toString' as PlaceKind, 'medieval')).toThrow(/^"toString": No kind of place has this name; there are town, /);
-    expect(() => drawPlace('town', 'toString' as TileSetId)).toThrow(/^"toString": No style has this name; there are medieval, /);
+    expect(() => drawPlace('town', 'toString' as StyleId)).toThrow(/^"toString": No style has this name; there are medieval, /);
   });
 
   it('has a town of its own in every style, higher than anything that stands on a terrain', () => {
-    const towns = TILE_SET_IDS.map(set => drawPlace('town', set));
-    expect(new Set(towns.map(({ pixels }) => pixelWords(pixels).join())).size).toBe(TILE_SET_IDS.length);
+    const towns = STYLE_IDS.map(style => drawPlace('town', style));
+    expect(new Set(towns.map(({ pixels }) => pixelWords(pixels).join())).size).toBe(STYLE_IDS.length);
     for (const town of towns) expect(marginsOf(town).height).toBeGreaterThan(TILE_LIMITS.side + 6);
   });
 });
 
 describe.each([['ruinOf', ruinOf, 0], ['silhouetteOf', silhouetteOf, 1]] as const)('%s', (_, change, rim) => {
   it('gives another picture of the same size each time the same, and leaves the one it is given', () => {
-    for (const set of TILE_SET_IDS) {
+    for (const style of STYLE_IDS) {
       for (const kind of PLACE_KINDS) {
-        const sprite = drawPlace(kind, set);
-        const [once, again] = [change(sprite), change(drawPlace(kind, set))];
+        const sprite = drawPlace(kind, style);
+        const [once, again] = [change(sprite), change(drawPlace(kind, style))];
         expect(once.rim).toBe(sprite.rim);
-        expect([once.pixels.width, once.pixels.height], `${set} ${kind}`).toEqual([sprite.pixels.width, sprite.pixels.height]);
-        expect(firstDifference(once.pixels, again.pixels), `${set} ${kind}`).toBeNull();
-        expect(firstDifference(sprite.pixels, drawPlace(kind, set).pixels), `${set} ${kind}`).toBeNull();
-        expect(differs(once, sprite), `${set} ${kind}`).toBe(true);
+        expect([once.pixels.width, once.pixels.height], `${style} ${kind}`).toEqual([sprite.pixels.width, sprite.pixels.height]);
+        expect(firstDifference(once.pixels, again.pixels), `${style} ${kind}`).toBeNull();
+        expect(firstDifference(sprite.pixels, drawPlace(kind, style).pixels), `${style} ${kind}`).toBeNull();
+        expect(differs(once, sprite), `${style} ${kind}`).toBe(true);
       }
     }
   });
@@ -199,17 +199,17 @@ describe('ruinOf', () => {
   });
 
   it('breaks a picture along the top, darkens it and keeps it on its lower edge', () => {
-    for (const set of TILE_SET_IDS) {
+    for (const style of STYLE_IDS) {
       for (const kind of OWN.infernal) {
-        const [whole, ruin] = [drawPlace(kind, set), ruinOf(drawPlace(kind, set))];
+        const [whole, ruin] = [drawPlace(kind, style), ruinOf(drawPlace(kind, style))];
         const { height } = marginsOf(whole);
         const upper = (sprite: Sprite) => drawnOf(sprite).filter(({ y }) => y < height / 2);
         const stillThere = new Set(upper(ruin).map(({ x, y }) => `${x},${y}`));
         const light = (points: ReturnType<typeof drawnOf>) => mean(points.map(({ color: [r, g, b] }) => lightness([r, g, b])));
-        expect(stillThere.size, `${set} ${kind}`).toBeLessThan(upper(whole).length);
-        expect(light(upper(ruin)), `${set} ${kind}`).toBeLessThan(light(upper(whole).filter(({ x, y }) => stillThere.has(`${x},${y}`))));
-        expect(drawnOf(ruin).length, `${set} ${kind}`).toBeGreaterThan(drawnOf(whole).length * 0.6);
-        expect(marginsOf(ruin).bottom, `${set} ${kind}`).toBe(0);
+        expect(stillThere.size, `${style} ${kind}`).toBeLessThan(upper(whole).length);
+        expect(light(upper(ruin)), `${style} ${kind}`).toBeLessThan(light(upper(whole).filter(({ x, y }) => stillThere.has(`${x},${y}`))));
+        expect(drawnOf(ruin).length, `${style} ${kind}`).toBeGreaterThan(drawnOf(whole).length * 0.6);
+        expect(marginsOf(ruin).bottom, `${style} ${kind}`).toBe(0);
       }
     }
   });
@@ -249,9 +249,9 @@ describe('ringsAround', () => {
   });
 
   it('always goes around the outside, however many rings there are', () => {
-    for (const set of TILE_SET_IDS) {
+    for (const style of STYLE_IDS) {
       for (const kind of PLACE_KINDS) {
-        const sprite = drawPlace(kind, set);
+        const sprite = drawPlace(kind, style);
         const solid = drawnOf(sprite).map(({ x, y }) => ({ x: x + sprite.rim, y: y + sprite.rim }));
         const [top, left] = [Math.min(...solid.map(({ y }) => y)), Math.min(...solid.map(({ x }) => x))];
         for (const count of [3, 4]) {
@@ -261,7 +261,7 @@ describe('ringsAround', () => {
             ...solid.filter(({ y }) => y === top).map(({ x }) => `${x},${top - i - 1}`),
             ...solid.filter(({ x }) => x === left).map(({ y }) => `${left - i - 1},${y}`),
           ].filter(at => !ring.has(at)));
-          expect(missing, `${set} ${kind}, ${count} rings`).toEqual([]);
+          expect(missing, `${style} ${kind}, ${count} rings`).toEqual([]);
         }
       }
     }
@@ -278,29 +278,29 @@ describe('outlined', () => {
   const colorAt = ({ pixels: { width, data } }: Sprite, x: number, y: number) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
 
   it('lays the colours around every picture from the inside out, and leaves what is solid in it', () => {
-    for (const set of TILE_SET_IDS) {
+    for (const style of STYLE_IDS) {
       for (const kind of PLACE_KINDS) {
-        const sprite = drawPlace(kind, set);
+        const sprite = drawPlace(kind, style);
         const edged = outlined(sprite, INNER, OUTER);
-        expect([edged.pixels.width, edged.pixels.height, edged.rim], `${set} ${kind}`).toEqual([sprite.pixels.width + 4, sprite.pixels.height + 4, sprite.rim + 2]);
+        expect([edged.pixels.width, edged.pixels.height, edged.rim], `${style} ${kind}`).toEqual([sprite.pixels.width + 4, sprite.pixels.height + 4, sprite.rim + 2]);
         const changed = drawnOf(sprite).filter(({ x, y, color }) => String(colorAt(edged, x + edged.rim, y + edged.rim)) !== String(color));
-        expect(changed, `${set} ${kind}`).toEqual([]);
+        expect(changed, `${style} ${kind}`).toEqual([]);
         const [inner, outer] = [INNER, OUTER].map(rgb => drawnOf(edged).filter(({ color }) => String(color) === String([...rgb, 255])).map(({ x, y }) => `${x},${y}`));
         const expected = ringsAround(sprite, 2).map(ring => ring.map(({ x, y }) => `${x - sprite.rim},${y - sprite.rim}`));
-        expect([inner.sort(), outer.sort()], `${set} ${kind}`).toEqual(expected.map(ring => ring.sort()));
-        expect(firstDifference(sprite.pixels, drawPlace(kind, set).pixels), `${set} ${kind}`).toBeNull();
+        expect([inner.sort(), outer.sort()], `${style} ${kind}`).toEqual(expected.map(ring => ring.sort()));
+        expect(firstDifference(sprite.pixels, drawPlace(kind, style).pixels), `${style} ${kind}`).toBeNull();
       }
     }
   });
 
   it('leaves the gaps of a lattice open', () => {
-    for (const set of ['colony', 'wasteland'] as const) {
-      const tower = drawPlace('tower', set);
+    for (const style of ['colony', 'wasteland'] as const) {
+      const tower = drawPlace('tower', style);
       const edged = outlined(tower, INNER, INNER, OUTER);
       const { width, height } = marginsOf(tower);
       const inner = drawnOf(edged).filter(({ color }) => String(color) === String([...INNER, 255]));
       const middle = inner.filter(({ x, y }) => x > width * 0.35 && x < width * 0.65 && y > height * 0.6 && y < height * 0.8);
-      expect(middle, set).toEqual([]);
+      expect(middle, style).toEqual([]);
     }
   });
 
@@ -313,7 +313,7 @@ describe('outlined', () => {
 
 describe('what shines on a picture', () => {
   const lamp = drawSprite({ width: 7, height: 7, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: [...wall(7, 3), 'xxxyxxx', ...wall(7, 3)], palette: { x: '#5a2020', y: '#404040' }, shines: { y: '#ffd060' } }] }, GRASS, 24);
-  const night = [{ color: '#000000', share: 1, lights: 1 }];
+  const night = [{ color: '#000000', opacity: 1, lights: 1 }];
 
   it('stays in its place inside an edge, which keeps its colour once it is put around afterwards', () => {
     const colorsAt = (sprite: Sprite, x: number, y: number) => [...sprite.pixels.data.subarray(((y + sprite.rim) * sprite.pixels.width + x + sprite.rim) * 4, ((y + sprite.rim) * sprite.pixels.width + x + sprite.rim) * 4 + 4)];

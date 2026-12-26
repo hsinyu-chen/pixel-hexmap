@@ -1,5 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { drawnCentre, sheetSpan, type GridSize } from 'pixel-hexmap';
+import { centreOf, mapSpan, type GridSize } from 'pixel-hexmap';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapState } from '../map-state';
 import { MapStage } from './map-stage';
@@ -23,7 +23,7 @@ describe('MapStage in a narrow window', () => {
     const measures = (element: Element, sizes: Record<string, () => number>) => {
       for (const [key, get] of Object.entries(sizes)) Object.defineProperty(element, key, { get });
     };
-    measures(box, { clientWidth: () => VIEW, clientHeight: () => VIEW, scrollWidth: () => sheetSpan(state.size()).width * SIDE, scrollHeight: () => sheetSpan(state.size()).height * SIDE });
+    measures(box, { clientWidth: () => VIEW, clientHeight: () => VIEW, scrollWidth: () => mapSpan(state.size()).width * SIDE, scrollHeight: () => mapSpan(state.size()).height * SIDE });
     measures(surface, { offsetLeft: () => 0, offsetTop: () => 0, offsetWidth: () => box.scrollWidth, offsetHeight: () => box.scrollHeight });
     await fixture.whenStable();
   });
@@ -34,9 +34,9 @@ describe('MapStage in a narrow window', () => {
     state.show({ cols, rows, cells: Array<number>(cols * rows).fill(0), looks: ['grass'], walked: [cell] });
     await fixture.whenStable();
   };
-  /** Where `cell` of a map with `cols` columns lies in what shows, from its top left corner. */
-  const placeOf = (cell: number, cols = SIZE.cols) => {
-    const { x, y } = drawnCentre(cell % cols, Math.floor(cell / cols));
+  /** Where `cell` of a map of `size` lies in what shows, from its top left corner. */
+  const placeOf = (cell: number, size: GridSize = SIZE) => {
+    const { x, y } = centreOf(size, cell);
     return [x * SIDE - box.scrollLeft, y * SIDE - box.scrollTop].map(Math.round);
   };
   const MIDDLE = [VIEW / 2, VIEW / 2];
@@ -75,7 +75,7 @@ describe('MapStage in a narrow window', () => {
 
     it('does so for a map of another size, and for a random one', async () => {
       await show(14 * 40 + 8, { cols: 40, rows: 25 });
-      expect(placeOf(14 * 40 + 8, 40)).toEqual(MIDDLE);
+      expect(placeOf(14 * 40 + 8, state.size())).toEqual(MIDDLE);
       state.makeRandom({ seed: 'abcd' });
       await fixture.whenStable();
       const [x, y] = placeOf(state.here());

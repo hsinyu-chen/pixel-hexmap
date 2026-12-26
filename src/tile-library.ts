@@ -28,12 +28,12 @@ import { XIANXIA_TILES } from './library/xianxia-tiles.js';
 import { XIANXIA_VILLAGE } from './library/xianxia-village.js';
 import type { Village } from './library/village-parts.js';
 import { withPictures } from './library/piece-pictures.js';
-import { isBuiltinLook, type BuiltinTile, type TerrainTile } from './terrain-tile.js';
+import { isBuiltinLook, type BuiltinLook, type TerrainLook } from './looks.js';
 import type { TileParams, TileRecipe } from './tile-recipe.js';
-import { DEFAULT_TILE_SET, REGION_STAND_INS, TILE_SET_IDS, VILLAGE_STAND_INS, isVillageKind, type BuiltinTileId, type Style, type TileScale, type TileSetId, type TileStyle } from './tile-sets.js';
+import { DEFAULT_STYLE, REGION_STAND_INS, STYLE_IDS, VILLAGE_STAND_INS, isVillageKind, type MapScale, type Style, type StyleAndScale, type StyleId, type TerrainKind } from './styles.js';
 
 /** How what lies loose or runs out spills over the land beside it, in every style that does not say otherwise. */
-const SPILLS: Readonly<Partial<Record<BuiltinTileId, TileParams>>> = {
+const SPILLS: Readonly<Partial<Record<TerrainKind, TileParams>>> = {
   snow: { spill: 'far', splash: 'much' },
   beach: { spill: 'wide', splash: 'some' },
   desert: { spill: 'wide', splash: 'some' },
@@ -57,10 +57,10 @@ const STYLES = Object.fromEntries(Object.entries({
   gothic: GOTHIC_TILES,
   infernal: INFERNAL_TILES,
   ironfaith: IRONFAITH_TILES,
-} satisfies Record<TileSetId, Style>).map(([set, style]): [string, Style] => [set, withSpills(style)])) as Readonly<Record<TileSetId, Style>>;
+} satisfies Record<StyleId, Style>).map(([id, style]): [string, Style] => [id, withSpills(style)])) as Readonly<Record<StyleId, Style>>;
 
 function withSpills<S extends Style | Village>(style: S): S {
-  return Object.fromEntries(Object.entries(style).map(([kind, recipe]) => [kind, kind in SPILLS ? { ...SPILLS[kind as BuiltinTileId], ...recipe } : recipe])) as S;
+  return Object.fromEntries(Object.entries(style).map(([kind, recipe]) => [kind, kind in SPILLS ? { ...SPILLS[kind as TerrainKind], ...recipe } : recipe])) as S;
 }
 
 /** What each style draws a kind of terrain with where a map shows single houses; one it leaves out is drawn as on any other map. */
@@ -79,23 +79,25 @@ const VILLAGES = Object.fromEntries(Object.entries({
   gothic: GOTHIC_VILLAGE,
   infernal: INFERNAL_VILLAGE,
   ironfaith: IRONFAITH_VILLAGE,
-} satisfies Record<TileSetId, Village>).map(([set, village]): [string, Village] => [set, withSpills(village)])) as Readonly<Record<TileSetId, Village>>;
+} satisfies Record<StyleId, Village>).map(([id, village]): [string, Village] => [id, withSpills(village)])) as Readonly<Record<StyleId, Village>>;
 
 /** What a map in a style draws a terrain of `kind` with. */
-export function tileIn({ set = DEFAULT_TILE_SET, scale = 'region' }: TileStyle, kind: BuiltinTileId): TileRecipe {
+export function recipeIn({ style = DEFAULT_STYLE, scale = 'region' }: StyleAndScale, kind: TerrainKind): TileRecipe {
   const larger = scale === 'village' ? VILLAGE_STAND_INS[kind] : undefined;
-  if (larger) return tileIn({ set, scale }, larger);
+  if (larger) return recipeIn({ style, scale }, larger);
   const drawn = isVillageKind(kind) ? REGION_STAND_INS[kind] : kind;
-  if (typeof set === 'object') {
-    const own = set[kind] ?? (scale === 'region' ? set[drawn] : undefined);
-    return own ? withPictures(own) : tileIn({ scale }, kind);
+  if (typeof style === 'object') {
+    const own = style[kind] ?? (scale === 'region' ? style[drawn] : undefined);
+    return own ? withPictures(own) : recipeIn({ scale }, kind);
   }
-  const inVillage = scale === 'village' ? VILLAGES[set][kind] : undefined;
+  const inVillage = scale === 'village' ? VILLAGES[style][kind] : undefined;
   if (inVillage) return inVillage;
-  return STYLES[set][drawn] ?? STYLES[DEFAULT_TILE_SET][drawn]!;
+  return STYLES[style][drawn] ?? STYLES[DEFAULT_STYLE][drawn]!;
 }
 
-/** Whether `tile` is a look that another style draws with another picture on a map of `scale`. */
-export function variesByStyle(tile: TerrainTile | undefined, scale: TileScale): tile is BuiltinTile {
-  return isBuiltinLook(tile) && new Set(TILE_SET_IDS.map(set => tileIn({ set, scale }, tile.kind))).size > 1;
+/** Whether `look` is one that another style draws with another picture on a map of `scale`. */
+export function variesByStyle(look: TerrainLook, scale: MapScale): look is BuiltinLook {
+  if (!isBuiltinLook(look)) return false;
+  const kind = typeof look === 'string' ? look : look.kind;
+  return new Set(STYLE_IDS.map(style => recipeIn({ style, scale }, kind))).size > 1;
 }

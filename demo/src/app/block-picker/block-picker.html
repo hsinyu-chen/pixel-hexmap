@@ -38,13 +38,13 @@
   @for (choice of settings().choices; track choice.key) {
     <app-choice [label]="words().settings[choice.key]" [options]="choice.options" [names]="words().values[choice.key]" [value]="choice.value" (valueChange)="set(choice.key, $event)" />
   }
-  @if (settings().set !== null) {
+  @if (settings().style !== null) {
     <label class="field">
-      <span>{{ words().settings.set }}</span>
-      <select #chosenSet (change)="set('set', chosenSet.value)">
-        <option value="" [selected]="settings().set === ''">{{ words().asTheMap }}</option>
+      <span>{{ words().settings.style }}</span>
+      <select #chosenStyle (change)="set('style', chosenStyle.value)">
+        <option value="" [selected]="settings().style === ''">{{ words().asTheMap }}</option>
         @for (style of styles; track style) {
-          <option [value]="style" [selected]="style === settings().set">{{ words().styles[style] }}</option>
+          <option [value]="style" [selected]="style === settings().style">{{ words().styles[style] }}</option>
         }
       </select>
     </label>

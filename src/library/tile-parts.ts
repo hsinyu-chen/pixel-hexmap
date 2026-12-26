@@ -120,7 +120,7 @@ export function gatehouse(
   };
 }
 
-/** The rows here are drawn by ready-made pieces too, which recipes name: a tile that is to look another way brings rows of its own. */
+/** The rows here are drawn by ready-made pieces too, which recipes name: a look that is to be another brings rows of its own. */
 export const LEAF_TREE_ROWS = [
   '..ooooo..',
   '.ollmmmo.',

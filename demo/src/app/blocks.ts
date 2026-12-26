@@ -1,12 +1,13 @@
-import { BUILTIN_TILE_IDS, TILE_SET_IDS, isBuiltinLook, isOwnLook, readTerrainTile, type BuiltinTile, type HexMap, type TileParamValues, type WrittenRecipe } from 'pixel-hexmap';
+import { STYLE_IDS, TERRAIN_KINDS, isBuiltinLook, isOwnLook, readLook, type BuiltinLook, type HexMap, type TileParamValues, type WrittenRecipe } from 'pixel-hexmap';
 import { paramsOf, recipeOf } from 'pixel-hexmap/draw';
 import { vineyard } from '../../../examples/looks';
 
 /** What a block can come from, in the order of the list: a kind of terrain, the vineyard of the examples, or a recipe that somebody wrote. */
-export const ORIGINS = [...BUILTIN_TILE_IDS, 'vineyard', 'recipe'] as const;
+export const ORIGINS = [...TERRAIN_KINDS, 'vineyard', 'recipe'] as const;
 export type Origin = typeof ORIGINS[number];
 
-export type BlockLook = BuiltinTile | WrittenRecipe;
+/** A kind is written as a mapping here, never as its mere name. */
+export type BlockLook = Exclude<BuiltinLook, string> | WrittenRecipe;
 
 /** Something to paint with. No two have the same `from` and `number`. */
 export interface Block {
@@ -16,12 +17,12 @@ export interface Block {
   readonly number: number;
   /** The name somebody gave it; without one it goes by `from` and `number`. */
   readonly name?: string;
-  /** As {@link readLook} gives it. */
+  /** As {@link readBlockLook} gives it. */
   readonly look: BlockLook;
 }
 
 /** The blocks that are always there, first in every list and each at the place of its kind. */
-export const BUILTIN_BLOCKS: readonly Block[] = BUILTIN_TILE_IDS.map(kind => ({ from: kind, number: 1, look: { kind } }));
+export const BUILTIN_BLOCKS: readonly Block[] = TERRAIN_KINDS.map(kind => ({ from: kind, number: 1, look: { kind } }));
 /** The most blocks beside {@link BUILTIN_BLOCKS}. */
 export const MOST_ADDED = 60;
 export const MOST_BLOCKS = BUILTIN_BLOCKS.length + MOST_ADDED;
@@ -30,23 +31,23 @@ export const LONGEST_NAME = 40;
 const MOST_NUMBER = 9999;
 
 /** The look that `raw`, plain data, describes, written in one way whatever says the same; null where it describes none but the plain colour. */
-export function readLook(raw: unknown): BlockLook | null {
-  const { tile } = readTerrainTile(raw);
-  if (!tile || !(isOwnLook(tile) || isBuiltinLook(tile))) return null;
-  return Object.fromEntries(Object.entries(tile).filter(([key, value]) => value !== 'normal' || !isNormalAnyway(tile, key as keyof TileParamValues))) as unknown as BlockLook;
+export function readBlockLook(raw: unknown): BlockLook | null {
+  const { look } = readLook(raw);
+  if (!look || !(isOwnLook(look) || isBuiltinLook(look))) return null;
+  return Object.fromEntries(Object.entries(look).filter(([key, value]) => value !== 'normal' || !isNormalAnyway(look, key as keyof TileParamValues))) as unknown as BlockLook;
 }
 
 /** Whether `look` has the setting `key` at normal in every style where it does not name it. */
 function isNormalAnyway(look: BlockLook, key: keyof TileParamValues): boolean {
-  return isOwnLook(look) || TILE_SET_IDS.every(set => paramsOf(recipeOf(look.kind, { set }))[key] === 'normal');
+  return isOwnLook(look) || STYLE_IDS.every(style => paramsOf(recipeOf(look.kind, { style }))[key] === 'normal');
 }
 
-/** Whether both, as {@link readLook} gives them, are drawn the same. */
+/** Whether both, as {@link readBlockLook} gives them, are drawn the same. */
 export function isSameLook(a: BlockLook, b: BlockLook): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
-const VINEYARD = readLook(vineyard)!;
+const VINEYARD = readBlockLook(vineyard)!;
 /** The blocks of a page that was just opened, one of them with a look written with the package. */
 export const FIRST_BLOCKS: readonly Block[] = [...BUILTIN_BLOCKS, { from: 'vineyard', number: 1, look: VINEYARD }];
 
@@ -104,9 +105,9 @@ export function placedOn(blocks: readonly Block[], { cells, looks }: Pick<HexMap
   const places = new Map<number, number>();
   for (const index of [...new Set(Array.from(cells))].sort((a, b) => a - b)) {
     // A plain one has a colour by its index, which is another one in this list.
-    const look = readLook(looks[index]) ?? readLook(recipeOf(readTerrainTile(looks[index]).tile, {}, index))!;
+    const look = readBlockLook(looks[index]) ?? readBlockLook(recipeOf(readLook(looks[index]).look, {}, index))!;
     const isBare = 'kind' in look && Object.keys(look).length === 1;
-    let place = isBare ? BUILTIN_TILE_IDS.indexOf(look.kind) : all.findIndex(block => isSameLook(block.look, look));
+    let place = isBare ? TERRAIN_KINDS.indexOf(look.kind) : all.findIndex(block => isSameLook(block.look, look));
     if (place < 0) {
       const from = 'kind' in look ? look.kind : isSameLook(look, VINEYARD) ? 'vineyard' : 'recipe';
       place = all.push({ from, number: nextNumber(all, from), look }) - 1;
@@ -118,7 +119,7 @@ export function placedOn(blocks: readonly Block[], { cells, looks }: Pick<HexMap
 
 /** The place in every list of what stands in for `look` once its block is gone. */
 export function standIn(look: BlockLook): number {
-  return BUILTIN_TILE_IDS.indexOf('kind' in look ? look.kind : 'grass');
+  return TERRAIN_KINDS.indexOf('kind' in look ? look.kind : 'grass');
 }
 
 /** `cells` and `blocks` without the added block at `gone`, whose cells take its {@link standIn}. */
@@ -135,7 +136,7 @@ export function readBlocks(raw: unknown): readonly Block[] | null {
   if (!Array.isArray(raw) || raw.length < BUILTIN_BLOCKS.length || raw.length > MOST_BLOCKS) return null;
   return raw.reduce<readonly Block[]>((blocks, item: unknown, place) => {
     const given = (typeof item === 'object' && item !== null ? item : {}) as Readonly<Record<string, unknown>>;
-    const [name, read] = [readName(given['name']), readLook(given['look'])];
+    const [name, read] = [readName(given['name']), readBlockLook(given['look'])];
     const builtin = BUILTIN_BLOCKS.at(place);
     if (builtin) return [...blocks, { ...builtin, name, look: read && 'kind' in read && read.kind === builtin.from ? read : builtin.look }];
     const look = read ?? { kind: 'grass' };

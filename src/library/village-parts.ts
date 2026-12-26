@@ -1,11 +1,11 @@
+import type { RegionKind, Style, TerrainKind, VillageKind } from '../styles.js';
 import type { TileProp, TileRecipe } from '../tile-recipe.js';
-import type { BuiltinTileId, RegionTileId, Style, VillageTileId } from '../tile-sets.js';
 
 /** What a style draws each kind of terrain with where a house has a cell to itself. */
-export type Village = Readonly<Record<VillageTileId, TileRecipe> & Partial<Record<BuiltinTileId, TileRecipe>>>;
+export type Village = Readonly<Record<VillageKind, TileRecipe> & Partial<Record<TerrainKind, TileRecipe>>>;
 
 /** The kinds whose buildings have a cell each where one house does. */
-const APART = ['town', 'structure', 'manor', 'industry', 'ruins'] as const satisfies readonly RegionTileId[];
+const APART = ['town', 'structure', 'manor', 'industry', 'ruins'] as const satisfies readonly RegionKind[];
 type Apart = typeof APART[number];
 /** The least pixels, its width times its height, of a picture that is all a cell has beside houses. */
 const LEAST_ALONE = 70;

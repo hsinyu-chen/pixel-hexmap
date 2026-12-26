@@ -4,7 +4,7 @@ import { hexScene } from 'pixel-hexmap/draw';
 import { CLIMATES, randomMap } from 'pixel-hexmap/random';
 
 const { map, towns, rivers, roads } = randomMap({ ...CLIMATES.tropical, land: 'archipelago', seed: 'treasure' });
-const scene = hexScene({ ...map, set: 'medieval' });
+const scene = hexScene({ ...map, style: 'medieval' });
 // #endregion
 
 // #region biomes

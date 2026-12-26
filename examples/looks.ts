@@ -54,7 +54,7 @@ const scene = hexScene({
     'forest',                                            // a name
     vineyard,                                            // a recipe
     { kind: 'town', density: 'dense', size: 'large' },   // a name with settings
-    { kind: 'forest', set: 'gothic' },                   // a name in a style of its own
+    { kind: 'forest', style: 'gothic' },                 // a name in a style of its own
   ],
 });
 // #endregion

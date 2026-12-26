@@ -1,9 +1,9 @@
 import { UNSEEN } from './hex-map.js';
+import type { PixelBox } from './hex-scene.js';
 import { shownFilters, type MapFilter } from './map-filter.js';
 import { CORNER_SHARE, type Land } from './tile-land.js';
 import { noise } from './tile-noise.js';
 import { emptyPixels, layOver, padded, rgbOf, type Pixels } from './tile-pixels.js';
-import type { PixelBox } from './tile-scene.js';
 import type { Sprite } from './tile-sprite.js';
 import { clamp, remembered } from './tile-values.js';
 
@@ -44,7 +44,7 @@ export interface FilterGuides {
  * Paints parts of the picture of a filter over some cells of `land`: its colour, as strong as it is there; null for a part it is not in. Any two parts agree
  * where they meet. It fades out into the cells beside its own, but neither into the dark nor off the map; cells the map does not have do not count.
  */
-export function regionPainter(land: Land, { color, share, cells = [] }: MapFilter): (box: PixelBox) => Pixels | null {
+export function regionPainter(land: Land, { color, opacity, cells = [] }: MapFilter): (box: PixelBox) => Pixels | null {
   const { side, terrain } = land.scene;
   const own = new Set(cells);
   const rgb = rgbOf(color);
@@ -69,27 +69,27 @@ export function regionPainter(land: Land, { color, share, cells = [] }: MapFilte
       if (strength === 0) continue;
       region ??= emptyPixels(width, bottom - top);
       for (let k = 0; k < 3; k++) region.data[at * 4 + k] = rgb[k];
-      region.data[at * 4 + 3] = strength * share * 255;
+      region.data[at * 4 + 3] = strength * opacity * 255;
     }
     return region;
   };
 }
 
 /** Lays `filters` over `picture`, in its own pixels, the first at the bottom; `regionOf` gives the picture of one over some cells. The dark of the cells never seen lies over all of them. */
-export function layFilters({ data }: Pixels, { lights, shining, unseen }: FilterGuides, filters: readonly MapFilter[], regionOf: (filter: MapFilter) => Pixels | null): void {
+export function applyFilters({ data }: Pixels, { lights, shining, unseen }: FilterGuides, filters: readonly MapFilter[], regionOf: (filter: MapFilter) => Pixels | null): void {
   if (filters.length === 0) return;
-  const steps = filters.map(filter => ({ share: filter.share, lights: filter.lights ?? 0, rgb: rgbOf(filter.color), region: filter.cells ? regionOf(filter) : null, isWhole: !filter.cells }));
+  const steps = filters.map(filter => ({ opacity: filter.opacity, lights: filter.lights ?? 0, rgb: rgbOf(filter.color), region: filter.cells ? regionOf(filter) : null, isWhole: !filter.cells }));
   // The colour laid over a pixel so far, times how much of that it hides, which comes last.
   const layer = new Float64Array(4);
-  const lay = (from: ArrayLike<number>, at: number, share: number) => {
-    for (let k = 0; k < 4; k++) layer[k] = layer[k] * (1 - share) + (k < 3 ? from[at + k] : 1) * share;
+  const lay = (from: ArrayLike<number>, at: number, strength: number) => {
+    for (let k = 0; k < 4; k++) layer[k] = layer[k] * (1 - strength) + (k < 3 ? from[at + k] : 1) * strength;
   };
   for (let at = 0; at < data.length; at += 4) {
     layer.fill(0);
-    for (const { share, lights: strength, rgb, region, isWhole } of steps) {
+    for (const { opacity, lights: strength, rgb, region, isWhole } of steps) {
       if (region) lay(region.data, at, region.data[at + 3] / 255);
       if (!isWhole) continue;
-      lay(rgb, 0, share);
+      lay(rgb, 0, opacity);
       if (shining) for (let k = 0; k < 4; k++) layer[k] *= 1 - strength * shining.data[at + 3] / 255;
       if (lights) lay(lights.data, at, strength * lights.data[at + 3] / 255);
     }
@@ -112,10 +112,10 @@ export function filterSprite(sprite: Sprite, filters: readonly (MapFilter | null
   const lit = light && shown.some(({ lights }) => lights) ? light : null;
   const room = lit ? (lit.width - pixels.width) / 2 : 0;
   const out = padded(pixels, room);
-  for (const { color, share, lights = 0 } of shown) {
+  for (const { color, opacity, lights = 0 } of shown) {
     const rgb = rgbOf(color);
     for (let at = 0; at < out.width * out.height; at++) {
-      if (out.data[at * 4 + 3] > 0) for (let k = 0; k < 3; k++) out.data[at * 4 + k] += (rgb[k] - out.data[at * 4 + k]) * share;
+      if (out.data[at * 4 + 3] > 0) for (let k = 0; k < 3; k++) out.data[at * 4 + k] += (rgb[k] - out.data[at * 4 + k]) * opacity;
       if (lit) layOver(out, at, lit.data, lights * lit.data[at * 4 + 3] / 255, at * 4);
     }
   }

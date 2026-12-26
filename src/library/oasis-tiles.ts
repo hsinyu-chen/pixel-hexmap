@@ -1,4 +1,4 @@
-import type { Style } from '../tile-sets.js';
+import type { Style } from '../styles.js';
 import { builtOver, dirtRoad, flaggedCourt, forestFloor, hillside, mountainside, openSea, pavedRoad, runningWater, stainedYard, stillWater, strewnRubble, tendedGrounds, troddenEarth } from './grounds.js';
 import { estate, pool } from './manor-parts.js';
 import { CROP_ROWS, drawn, FIRELIGHT, gatehouse, mottled, mountains, pixelPicture, ROCK_ROWS, rollingHill, RUBBLE_ROWS, standingWall, TUFT_ROWS } from './tile-parts.js';

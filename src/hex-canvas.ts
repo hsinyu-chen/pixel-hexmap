@@ -1,15 +1,15 @@
 import { FilterCanvas } from './filter-canvas.js';
-import { MapCanvases, putPixels, type KeptMap } from './map-canvases.js';
+import { insideOf, joinedBox, pictureSize, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import { MapCanvases, putPixels, type MapSnapshot } from './map-canvases.js';
 import { shownFilters, type MapFilter } from './map-filter.js';
 import { FIRST_PIECE_PIXELS, pacedPixels, pacedSteps, pageTurn, type Pace } from './page-turn.js';
 import { changedBox, movingBox } from './tile-change.js';
 import { Land } from './tile-land.js';
 import { piecesOf, waterPainter } from './tile-paint.js';
 import { TILE_SIDE } from './tile-recipe.js';
-import { insideOf, joinedBox, pictureSize, wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
 import { WATER_FRAMES } from './tile-water.js';
 
-/** How many canvases {@link HexCanvas.moveWater} takes, one for each frame of the water after the one in the picture. */
+/** How many canvases {@link HexCanvas.paintWater} takes, one for each frame of the water after the one in the picture. */
 export const WATER_CANVASES = WATER_FRAMES - 1;
 
 /** How long painted pieces wait for the next ones: after any change of a canvas the browser hands all of it to the screen anew. */
@@ -21,8 +21,9 @@ const CALM_MS = 300;
  * Paints maps on a canvas, whose size in pixels it sets. A map is painted piece by piece, each as large as the time the last
  * one took allows, giving the page a turn after each, and only where it differs from what is painted already.
  *
- * `onWater` is told the part of the picture that water moves in, in pixels, as the last piece or a kept picture shows,
- * null when there is none or its cells are too small for waves; and null before the picture changes, which stops the water.
+ * `onWater` is told once for each map, when all of it is there: the part of the picture that water can move in, in pixels, or null for none, also where the cells are
+ * too small for waves. It is not told of a map that ends before that, nor of one with the same picture, over which the water goes on. As soon as the picture changes
+ * the water of the one before is taken off its canvases.
  */
 export class HexCanvas {
   /** The land on the canvas, but for the part still {@link unpainted}. */
@@ -42,18 +43,22 @@ export class HexCanvas {
   private water: { readonly land: Land; readonly box: PixelBox } | null = null;
   private waves: readonly HTMLCanvasElement[] = [];
   private flowing = new AbortController();
+  private readonly onWater: (box: PixelBox | null) => void;
+  private isDisposed = false;
 
-  constructor(canvas: HTMLCanvasElement, private readonly onWater: (box: PixelBox | null) => void = () => undefined) {
+  constructor(canvas: HTMLCanvasElement, { onWater = () => undefined }: { readonly onWater?: (box: PixelBox | null) => void } = {}) {
     this.map = new MapCanvases(canvas);
     this.filters = new FilterCanvas(this.map);
+    this.onWater = onWater;
   }
 
   /**
-   * Paints `scene`, and stops what is painted of the one before. The filters of {@link layFilters} go on lying over it, and change on their canvas together with
-   * each piece of the map. Resolves to whether all of it is on the canvas, and the filters on theirs: not once it is stopped. Rejects when it could not be painted,
+   * Paints `scene`, and ends the painting of the one before. The filters of {@link setFilters} go on lying over it, and change on their canvas together with
+   * each piece of the map. Resolves to whether all of it is on the canvas, and the filters on theirs: not once another map ends it. Rejects when it could not be painted,
    * and the next one is then painted all of it.
    */
-  show(scene: TileScene): Promise<boolean> {
+  show(scene: HexScene): Promise<boolean> {
+    if (this.isDisposed) return Promise.resolve(false);
     return this.paintNext(scene, async signal => {
       // Whoever changes the map faster than it is painted sees it change all the same.
       this.showWaiting();
@@ -62,35 +67,37 @@ export class HexCanvas {
   }
 
   /**
-   * Puts `kept`, the {@link copy} of a canvas with `scene` on it, on this one at once in place of what is painted there, and goes on from it as {@link show} does.
+   * Puts `snapshot`, the {@link snapshot} of a canvas with `scene` on it, on this one at once in place of what is painted there, and goes on from it as {@link show} does.
    * It is only read. The filters over the whole map lie over it at once, those over some of its cells as soon as they are painted, and so does what shines through them
-   * where it was kept without; it resolves then as `show` does. Throws, with nothing changed, where `kept` has not the size of the picture of `scene`; whether it is
-   * that one is not looked at.
+   * where the snapshot has none of that; it resolves then as `show` does. Throws, with nothing changed, where `snapshot` has not the size of the picture of `scene`;
+   * whether it is that one is not looked at.
    */
-  showKept(scene: TileScene, kept: KeptMap): Promise<boolean> {
-    if (!(kept instanceof MapCanvases)) throw new Error('What is shown again has to be what `copy` gave.');
-    const [size, { width, height }] = [pictureSize(scene), kept.picture];
-    if (width !== size.width || height !== size.height) throw new Error(`The kept picture is ${width} × ${height} pixels, that of the scene ${size.width} × ${size.height}.`);
+  restore(scene: HexScene, snapshot: MapSnapshot): Promise<boolean> {
+    if (this.isDisposed) return Promise.resolve(false);
+    if (!(snapshot instanceof MapCanvases)) throw new Error('Only what `snapshot` gave can be restored.');
+    const [size, { width, height }] = [pictureSize(scene), snapshot.picture];
+    if (width !== size.width || height !== size.height) throw new Error(`The snapshot is ${width} × ${height} pixels, the picture of the scene ${size.width} × ${size.height}.`);
     this.painting.abort();
     // What waits is of the map before.
     this.showWaiting = () => undefined;
-    this.setWater(null);
+    this.dropWater();
     this.shown = null;
-    this.map.take(kept);
+    this.map.take(snapshot);
     this.filters.startOver(size);
     this.shown = new Land(scene);
     this.unpainted = null;
-    this.setWater(this.shown);
+    this.tellWater(this.shown);
     return this.goOn(this.shown);
   }
 
   /**
-   * What is on the canvas, to be shown again with {@link showKept}, with as much of what filters need as is painted: nothing where none were laid. Throws while not all
-   * of a map is there: wait until {@link show} resolves to true.
+   * A copy of what is on the canvas, to be shown again with {@link restore}, with as much of what filters need as is painted: nothing where none were laid. Throws while
+   * not all of a map is there: wait until {@link show} resolves to true. Throws after {@link dispose}, too.
    */
-  copy(): KeptMap {
-    if (!this.shown || this.unpainted) throw new Error('Only a map that is painted to its end can be kept.');
-    return this.map.copy();
+  snapshot(): MapSnapshot {
+    if (this.isDisposed) throw new Error('A `HexCanvas` gives no snapshot once it is disposed of.');
+    if (!this.shown || this.unpainted) throw new Error('Only a map that is painted to its end has a snapshot.');
+    return this.map.snapshot();
   }
 
   /**
@@ -99,16 +106,17 @@ export class HexCanvas {
    *
    * The first filters over a map that is there already lie there once what shines on it is painted, piece by piece, which takes about as long as the map did. From then on a
    * change of a filter over the whole map lies there at once and costs next to nothing, ten times a second too. One over some `cells` is painted first, unless there was
-   * one with the same array, colour and share before; until all of them are painted those before stay in their place. While the list is empty maps are painted as if there
+   * one with the same array, colour and opacity before; until all of them are painted those before stay in their place. While the list is empty maps are painted as if there
    * never were filters, but what shines is kept, and the next filters wait only for the part of the map that changed since.
    *
    * The filters stay for every map that is shown after them, and a new part of it is never there without them. Called before the first map they come with it; called
    * while one is painted, what has to be painted for them comes once that is done. Cells that the map does not have count for nothing.
    *
-   * Resolves to whether all of them lie there: not without a map, once other filters came, or once it is stopped; what is left then comes with the next map. Rejects,
+   * Resolves to whether all of them lie there: not without a map or once other filters came, and what is left then comes with the next map; nor after {@link dispose}. Rejects,
    * with nothing changed, where a filter is wrong. The canvas changes only until this or {@link show} has resolved.
    */
-  async layFilters(canvas: HTMLCanvasElement, filters: readonly (MapFilter | null)[]): Promise<boolean> {
+  async setFilters(canvas: HTMLCanvasElement, filters: readonly (MapFilter | null)[]): Promise<boolean> {
+    if (this.isDisposed) return false;
     const shown = shownFilters(filters);
     if (canvas === this.map.picture) throw new Error('The filters take another canvas than the map.');
     this.laying.abort();
@@ -127,11 +135,11 @@ export class HexCanvas {
 
   /**
    * Paints the later frames of the water, each on one of `canvases`, which get the size of the box `onWater` was told, once
-   * the map has stayed as it is for a moment.
-   * Resolves to whether all of them are painted: not without water, before the picture is done, or once it is stopped.
+   * the map has stayed as it is for a moment. To show them in turn, and so make the water move, is left to you.
+   * Resolves to whether all of them are painted: not without water, before the picture is done, or once that changes or the water is cleared.
    */
-  async moveWater(canvases: readonly HTMLCanvasElement[]): Promise<boolean> {
-    this.stopWater();
+  async paintWater(canvases: readonly HTMLCanvasElement[]): Promise<boolean> {
+    this.clearWater();
     if (!this.water) return false;
     const { land, box } = this.water;
     const { signal } = this.flowing = new AbortController();
@@ -150,19 +158,26 @@ export class HexCanvas {
     return !signal.aborted;
   }
 
-  /** Stops the painting of the water and lets the pixels of its canvases go; the picture stays. */
-  stopWater(): void {
+  /** Stops the painting of the water and empties its canvases, whose width is 0 then; the picture stays. */
+  clearWater(): void {
     this.flowing.abort();
     // Safari holds on to the pixels of a canvas that is gone from the page until it has none.
     for (const canvas of this.waves) canvas.width = 0;
     this.waves = [];
   }
 
-  /** Stops all painting. */
-  stop(): void {
+  /**
+   * Stops all painting for good, and gives the memory back that it holds beside the picture, and with it the frames of the water. What is on the canvases of the map and of
+   * its filters stays there. The promises of {@link show}, {@link restore}, {@link setFilters} and {@link paintWater} that are still open resolve to false, as does every later one.
+   */
+  dispose(): void {
+    this.isDisposed = true;
     this.painting.abort();
     this.laying.abort();
-    this.stopWater();
+    this.dropWater();
+    this.filters.dispose();
+    this.map.guides.drop();
+    this.shown = null;
   }
 
   /** Paints what the filters over `land` still need, which is on the canvas. */
@@ -171,7 +186,7 @@ export class HexCanvas {
   }
 
   /** Paints `scene` by `paint` in place of what is painted, then what the filters over it still need. */
-  private paintNext(scene: TileScene, paint: (stop: AbortSignal) => Promise<void>): Promise<boolean> {
+  private paintNext(scene: HexScene, paint: (stop: AbortSignal) => Promise<void>): Promise<boolean> {
     this.painting.abort();
     const { signal } = this.painting = new AbortController();
     const painted = async () => {
@@ -201,7 +216,7 @@ export class HexCanvas {
     return true;
   }
 
-  private async paint(scene: TileScene, stop: AbortSignal): Promise<void> {
+  private async paint(scene: HexScene, stop: AbortSignal): Promise<void> {
     const land = new Land(scene);
     const changed = this.shown ? await pacedSteps(changedBox(this.shown, land), stop) : { result: wholeBox(scene) };
     // Stopped before it knew what to paint, it leaves the canvas and what is noted of it as they were.
@@ -211,7 +226,7 @@ export class HexCanvas {
     this.unpainted = box;
     this.shown = land;
     if (!box) return;
-    this.setWater(null);
+    this.dropWater();
     const size = pictureSize(scene);
     const isEmpty = this.map.fit(size) || isFirst;
     const along = this.filters.follow(scene, size, box, isEmpty);
@@ -229,17 +244,22 @@ export class HexCanvas {
       for (const part of along) part.left = left;
       if (shown) this.filters.lay(shown);
       shown = null;
-      if (!left) this.setWater(land);
+      if (!left) this.tellWater(land);
     }, showWaiting => {
       this.showWaiting = showWaiting;
     });
   }
 
-  /** Notes and tells the water of `land`, whose picture is done; null while the picture changes. */
-  private setWater(land: Land | null): void {
-    this.stopWater();
-    const box = land && land.scene.side === TILE_SIDE ? movingBox(land) : null;
-    this.water = land && box ? { land, box } : null;
+  /** Takes the water of the picture there is away, before that changes. */
+  private dropWater(): void {
+    this.clearWater();
+    this.water = null;
+  }
+
+  /** Notes and tells the water of `land`, whose picture is done. */
+  private tellWater(land: Land): void {
+    const box = land.scene.side === TILE_SIDE ? movingBox(land) : null;
+    this.water = box && { land, box };
     this.onWater(box);
   }
 

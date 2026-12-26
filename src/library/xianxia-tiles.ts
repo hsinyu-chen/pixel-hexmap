@@ -1,4 +1,4 @@
-import type { Style } from '../tile-sets.js';
+import type { Style } from '../styles.js';
 import { FEW_RIBBONS, RIBBONS } from './above-looks.js';
 import { EASTERN_TILES } from './eastern-tiles.js';
 import { builtOver, crackedEarth, forestFloor, meadow, openSea, pavedRoad, runningWater, stillWater, tendedGrounds, tilledSoil } from './grounds.js';

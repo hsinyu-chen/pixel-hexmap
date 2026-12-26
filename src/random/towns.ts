@@ -12,8 +12,8 @@ export function townsOf(grid: Grid, sites: readonly number[], groundOf: (cell: n
   const roll = chance.rolls();
   const worthOf = (cell: number) => {
     const { height, temperature, moisture } = groundOf(cell);
-    const dry = grid.besides[cell].filter(beside => !isWater(beside)).length;
-    return dry / 6 + (dry < grid.besides[cell].length ? 0.35 : 0) - height * 0.7 - Math.abs(temperature - 0.5) * 0.6 - Math.abs(moisture - 0.5) * 0.4 + roll(cell) * 0.6;
+    const dry = grid.neighbours[cell].filter(beside => !isWater(beside)).length;
+    return dry / 6 + (dry < grid.neighbours[cell].length ? 0.35 : 0) - height * 0.7 - Math.abs(temperature - 0.5) * 0.6 - Math.abs(moisture - 0.5) * 0.4 + roll(cell) * 0.6;
   };
   const worth = new Map(sites.map(cell => [cell, worthOf(cell)]));
   const least = Math.max(LEAST_APART, sites.length / many * OWN_LAND);
@@ -26,14 +26,14 @@ export function townsOf(grid: Grid, sites: readonly number[], groundOf: (cell: n
 }
 
 /** What stands around `towns`: houses beside each, and fields where the land is good for them, two cells far at most. */
-export function outskirtsOf({ besides }: Grid, towns: readonly number[], groundOf: (cell: number) => Ground, isFree: (cell: number) => boolean, chance: Chance): { readonly houses: ReadonlySet<number>; readonly fields: ReadonlySet<number> } {
+export function outskirtsOf({ neighbours }: Grid, towns: readonly number[], groundOf: (cell: number) => Ground, isFree: (cell: number) => boolean, chance: Chance): { readonly houses: ReadonlySet<number>; readonly fields: ReadonlySet<number> } {
   const roll = chance.rolls();
   const isGood = (cell: number) => {
     const { height, temperature, moisture, isCoast } = groundOf(cell);
     return !isCoast && height < 0.72 && temperature > 0.25 && moisture > 0.2;
   };
-  const near = towns.flatMap(town => besides[town]).filter(isFree);
+  const near = towns.flatMap(town => neighbours[town]).filter(isFree);
   const houses = new Set(near.filter(cell => roll(cell) < 0.7 || !isGood(cell)));
-  const beyond = near.flatMap(cell => besides[cell]).filter(cell => isFree(cell) && roll(cell) < 0.3);
+  const beyond = near.flatMap(cell => neighbours[cell]).filter(cell => isFree(cell) && roll(cell) < 0.3);
   return { houses, fields: new Set([...near, ...beyond].filter(cell => !houses.has(cell) && isGood(cell))) };
 }

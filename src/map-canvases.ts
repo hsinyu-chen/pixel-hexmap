@@ -1,9 +1,9 @@
+import type { PixelBox } from './hex-scene.js';
 import { FIRST_PIECE_PIXELS, type Pace } from './page-turn.js';
 import type { FilterGuides } from './tile-filter.js';
 import type { Land } from './tile-land.js';
 import { landPainter, mapPainter } from './tile-paint.js';
 import type { Pixels } from './tile-pixels.js';
-import type { PixelBox } from './tile-scene.js';
 
 /** The size of a picture in pixels. */
 export interface PictureSize {
@@ -11,12 +11,12 @@ export interface PictureSize {
   readonly height: number;
 }
 
-/** The picture of a map with what the filters over it need, as {@link HexCanvas.copy} gives it, to be put back with {@link HexCanvas.showKept}. */
-export interface KeptMap {
+/** The picture of a map with what the filters over it need, as `snapshot` of {@link HexCanvas} gives it, to be put back with `restore`. */
+export interface MapSnapshot {
   /** How many pixels it holds, each of 4 bytes: those of the picture, and where filters were laid as many for each thing they need, such as lights. */
-  readonly pixels: number;
-  /** Gives the memory back at once, which Safari does not do by itself. It cannot be shown any more. */
-  letGo(): void;
+  readonly pixelCount: number;
+  /** Gives the memory back at once, which Safari does not do by itself. It cannot be restored any more. */
+  dispose(): void;
 }
 
 /** Puts `pixels` on `canvas` with their top left corner at `left`, `top`; nothing on a canvas that gives no 2D context. */
@@ -94,8 +94,8 @@ export class GuideCanvases extends FilterPart {
   take(from: GuideCanvases): void {
     this.drop();
     for (const name of GUIDES) {
-      const kept = from[name];
-      if (kept) (this[name] = emptyLike(this.picture)).getContext('2d')?.drawImage(kept, 0, 0);
+      const canvas = from[name];
+      if (canvas) (this[name] = emptyLike(this.picture)).getContext('2d')?.drawImage(canvas, 0, 0);
     }
     this.left = from.left;
   }
@@ -108,14 +108,14 @@ export class GuideCanvases extends FilterPart {
 }
 
 /** The canvas with the picture of a map, and those of what filters need beside it. */
-export class MapCanvases implements KeptMap {
+export class MapCanvases implements MapSnapshot {
   readonly guides: GuideCanvases;
 
   constructor(readonly picture: HTMLCanvasElement) {
     this.guides = new GuideCanvases(picture);
   }
 
-  get pixels(): number {
+  get pixelCount(): number {
     return this.all().reduce((sum, { width, height }) => sum + width * height, 0);
   }
 
@@ -153,13 +153,13 @@ export class MapCanvases implements KeptMap {
     this.guides.take(from.guides);
   }
 
-  copy(): MapCanvases {
+  snapshot(): MapCanvases {
     const copy = new MapCanvases(emptyLike(this.picture));
     copy.take(this);
     return copy;
   }
 
-  letGo(): void {
+  dispose(): void {
     for (const canvas of this.all()) canvas.width = 0;
   }
 

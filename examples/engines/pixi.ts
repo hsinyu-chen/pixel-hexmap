@@ -26,11 +26,15 @@ const land = ground.addChild(new Sprite(sharp(canvas)));
 const waves = Array.from({ length: WATER_CANVASES }, () => document.createElement('canvas'));
 let water: Sprite[] = [];
 
-const painter = new HexCanvas(canvas, async box => {
-  for (const wave of water) wave.destroy({ texture: true, textureSource: true });
-  water = [];
-  if (!box || !await painter.moveWater(waves)) return;
-  water = waves.map(wave => ground.addChild(new Sprite({ texture: sharp(wave), x: box.left, y: box.top })));
+const painter = new HexCanvas(canvas, {
+  async onWater(box) {
+    // The water of the map before stays until that of this one is painted.
+    if (box && !await painter.paintWater(waves)) return;
+    for (const wave of water) wave.destroy({ texture: true, textureSource: true });
+    water = box ? waves.map(wave => ground.addChild(new Sprite({ texture: sharp(wave), x: box.left, y: box.top, zIndex: 1 }))) : [];
+    // At once: before a wave is shown for the first time its canvas can be empty again.
+    for (const { texture } of water) app.renderer.texture.initSource(texture.source);
+  },
 });
 app.ticker.add(() => {
   const frame = Math.floor(performance.now() / 450) % (WATER_CANVASES + 1);
@@ -49,10 +53,10 @@ import { daylight } from 'pixel-hexmap';
 
 const over = document.createElement('canvas');
 const layer = ground.addChild(new Sprite(sharp(over)));
-layer.zIndex = 1;   // above the water
+layer.zIndex = 3;   // the water has 1, what walks on the map 2
 
 async function setHour(hour: number) {
-  await painter.layFilters(over, [daylight(hour)]);
+  await painter.setFilters(over, [daylight(hour)]);
   layer.texture.source.update();
 }
 await setHour(20);

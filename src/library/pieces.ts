@@ -21,7 +21,7 @@ const LIGHT_AT_NIGHT = { g: '#7cf6ff', c: '#7cf6ff', h: '#38b8cc' };
 const ICE_AT_NIGHT = { l: '#a8ecff' };
 const ICE = { o: '#2d5a78', l: '#ffffff', m: '#a5dcf0', d: '#5fa9cc' };
 
-/** The pictures of the ready-made pieces, for recipes and the built-in tiles alike. */
+/** The pictures of the ready-made pieces, for recipes and the built-in looks alike. */
 export const PIECE_PICTURES: Readonly<Record<TilePiece, PiecePicture>> = {
   tree: { body: SHADES, palette: { o: '#1b3d20', d: '#2b6233', m: '#40854a', l: '#74b267', t: '#4a2f1d' }, rows: LEAF_TREE_ROWS },
   pine: { body: SHADES, palette: { o: '#17351d', d: '#23512b', m: '#357440', l: '#5d9d57', t: '#4a2f1d' }, rows: PINE_ROWS },

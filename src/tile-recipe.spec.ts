@@ -52,8 +52,8 @@ describe('readTileRecipe', () => {
     });
   });
 
-  it('reads each built-in tile unchanged, without a problem', () => {
-    for (const [name, tile] of BUILT_IN_LOOKS) expect(readTileRecipe(tile), name).toEqual({ recipe: tile, problems: [] });
+  it('reads each built-in look unchanged, without a problem', () => {
+    for (const [name, look] of BUILT_IN_LOOKS) expect(readTileRecipe(look), name).toEqual({ recipe: look, problems: [] });
   });
 
   it.each([

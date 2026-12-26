@@ -3,7 +3,7 @@ import type { Land } from 'pixel-hexmap/random';
 import type { LookWay } from 'pixel-hexmap/prompt';
 import type { Origin } from '../blocks';
 import type { SliderKey } from '../map-maker/map-maker';
-import type { StyleId, Tool } from '../map-state';
+import type { PageStyleId, Tool } from '../map-state';
 import type { DownloadFailure } from '../models/built-in';
 import type { Made } from '../models/asking';
 import type { FailureKind } from '../models/failure';
@@ -154,7 +154,7 @@ export const EN = {
   removed: (block: string, instead: string) => `“${block}” is removed. Its cells are “${instead}” now.`,
   everyOne: (block: string) => `Every “${block}” on the map`,
   reset: 'Reset',
-  settings: { set: 'Style', density: 'Density', size: 'Size', layout: 'Layout', land: 'Ground', tone: 'Colours', edge: 'Edges', width: 'Width', material: 'Material', markings: 'Markings', spill: 'Spill', splash: 'Splash', fringe: 'Spilled edge', above: 'Above' } satisfies NamesOf<TileParam | 'set'>,
+  settings: { style: 'Style', density: 'Density', size: 'Size', layout: 'Layout', land: 'Ground', tone: 'Colours', edge: 'Edges', width: 'Width', material: 'Material', markings: 'Markings', spill: 'Spill', splash: 'Splash', fringe: 'Spilled edge', above: 'Above' } satisfies NamesOf<TileParam | 'style'>,
   values: {
     density: { sparse: 'Sparse', normal: 'Normal', dense: 'Dense' },
     size: { small: 'Small', normal: 'Normal', large: 'Large' },
@@ -197,7 +197,7 @@ export const EN = {
   styles: {
     medieval: 'Medieval', eastern: 'Eastern', xianxia: 'Xianxia', oasis: 'Oasis', steampunk: 'Steampunk', western: 'Western', modern: 'Modern',
     cyberpunk: 'Cyberpunk', space: 'Space', colony: 'Colony', wasteland: 'Wasteland', gothic: 'Gothic', infernal: 'Infernal', ironfaith: 'Iron faith', parchment: 'Parchment',
-  } satisfies NamesOf<StyleId>,
+  } satisfies NamesOf<PageStyleId>,
   parchmentNote: '“Parchment” does not come with the package: it is the example in the README of a style that you write yourself.',
 
   recipeOf: (block: string) => `Recipe of “${block}”`,

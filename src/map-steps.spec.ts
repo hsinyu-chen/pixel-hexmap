@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { besides, type GridSize } from './hex-layout.js';
+import { neighboursOf, type GridSize } from './hex-layout.js';
 import type { MapKind, MapShape } from './map-prompts.js';
 import { cellsOf, type MapStep } from './map-steps.js';
 
@@ -23,14 +23,14 @@ function piecesOf(cells: readonly number[], size: GridSize = SIZE): number[][] {
   return cells.flatMap(start => {
     if (!left.delete(start)) return [];
     const piece = [start];
-    for (const cell of piece) for (const beside of besides(size, cell)) if (left.delete(beside)) piece.push(beside);
+    for (const cell of piece) for (const beside of neighboursOf(size, cell)) if (left.delete(beside)) piece.push(beside);
     return [piece];
   });
 }
 
 const colOf = (cell: number, { cols }: GridSize = SIZE) => cell % cols;
 const rowOf = (cell: number, { cols }: GridSize = SIZE) => Math.floor(cell / cols);
-const touch = (some: readonly number[], others: readonly number[]) => some.some(cell => besides(SIZE, cell).some(beside => others.includes(beside)));
+const touch = (some: readonly number[], others: readonly number[]) => some.some(cell => neighboursOf(SIZE, cell).some(beside => others.includes(beside)));
 
 describe('an area', () => {
   it('has an uneven border, and no gap to the one beside it', () => {
@@ -98,7 +98,7 @@ describe('an area', () => {
   it('is a strip one cell wide where its corners are in one row or one column', () => {
     const inland = laid([put('sea', 'area', [4, 9], [27, 9])])('sea');
     expect(piecesOf(inland)).toHaveLength(1);
-    expect(inland.filter(cell => besides(SIZE, cell).filter(beside => inland.includes(beside)).length > 2)).toEqual([]);
+    expect(inland.filter(cell => neighboursOf(SIZE, cell).filter(beside => inland.includes(beside)).length > 2)).toEqual([]);
     expect(laid([put('sea', 'area', [0, 19], [31, 19], [31, 19], [0, 19])])('sea')).toEqual(Array.from({ length: 32 }, (_, x) => 19 * 32 + x));
     const down = laid([put('sea', 'area', [0, 0], [0, 19])])('sea');
     expect(down).toEqual(Array.from({ length: 20 }, (_, y) => y * 32));
@@ -124,11 +124,11 @@ describe('a line', () => {
       const [right, bottom] = [size.cols - 1, size.rows - 1];
       for (const [from, to] of [[[0, 0], [right, bottom]], [[right, 0], [0, bottom]], [[0, bottom >> 1], [right, bottom >> 1]], [[right >> 1, 0], [right >> 2, bottom]]] as const) {
         const road = laid([put('road', 'path', from, to)], { size })('road');
-        const besideOf = (cell: number) => besides(size, cell).filter(beside => road.includes(beside)).length;
+        const besideOf = (cell: number) => neighboursOf(size, cell).filter(beside => road.includes(beside)).length;
         expect(piecesOf(road, size), `${size.cols} × ${size.rows}`).toHaveLength(1);
         expect(road.filter(cell => besideOf(cell) > 2)).toEqual([]);
         // Both ends are on the edge of the map, as was asked.
-        expect(road.filter(cell => besideOf(cell) === 1 && besides(size, cell).length < 6)).toHaveLength(2);
+        expect(road.filter(cell => besideOf(cell) === 1 && neighboursOf(size, cell).length < 6)).toHaveLength(2);
       }
     }
   });
@@ -141,7 +141,7 @@ describe('a line', () => {
   it('is closed as a ring, also where it began', () => {
     for (const [x, y] of [[3, 3], [12, 8], [20, 4], [9, 11]] as const) {
       const wall = laid([put('wall', 'ring', [x, y], [x + 6, y + 5])])('wall');
-      expect(wall.map(cell => besides(SIZE, cell).filter(beside => wall.includes(beside)).length)).toEqual(wall.map(() => 2));
+      expect(wall.map(cell => neighboursOf(SIZE, cell).filter(beside => wall.includes(beside)).length)).toEqual(wall.map(() => 2));
       expect(piecesOf(wall)).toHaveLength(1);
     }
   });
@@ -312,7 +312,7 @@ describe('a river', () => {
             expect(cells('wall'), where).toEqual(whole);
             expect(wet, where).toEqual(maps[0]('river'));
             expect(piecesOf(wet), where).toHaveLength(1);
-            expect(wet.filter(cell => besides(SIZE, cell).filter(beside => wet.includes(beside)).length > 2), where).toEqual([]);
+            expect(wet.filter(cell => neighboursOf(SIZE, cell).filter(beside => wet.includes(beside)).length > 2), where).toEqual([]);
           }
         }
       }
@@ -338,7 +338,7 @@ describe('a river', () => {
               const where = `${width} × ${height} at ${left}, ${top} on ${row}: ${points.join(' ')}`;
               const wet = cells('river');
               expect(piecesOf(wet), where).toHaveLength(1);
-              expect(wet.filter(cell => besides(SIZE, cell).length < 6), where).toEqual(alone.filter(cell => besides(SIZE, cell).length < 6));
+              expect(wet.filter(cell => neighboursOf(SIZE, cell).length < 6), where).toEqual(alone.filter(cell => neighboursOf(SIZE, cell).length < 6));
               // It does not go all the way round, and has every gap to itself.
               expect(wet.length, where).toBeLessThan(alone.length + 12);
               expect(cells('wall'), where).toEqual(standing.filter(cell => !wet.includes(cell)));

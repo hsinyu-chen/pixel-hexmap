@@ -1,7 +1,7 @@
-import { BUILTIN_TILE_IDS, type BuiltinTileId, type HexMap, type WrittenRecipe } from 'pixel-hexmap';
+import { TERRAIN_KINDS, type HexMap, type TerrainKind, type WrittenRecipe } from 'pixel-hexmap';
 
 /** The kind of terrain each letter of a map drawn with letters stands for. */
-export const LETTERS: Readonly<Record<string, BuiltinTileId>> = {
+export const LETTERS: Readonly<Record<string, TerrainKind>> = {
   '~': 'sea', l: 'lake', r: 'river', b: 'beach', '.': 'grass', '"': 'farmland', o: 'garden', f: 'forest', h: 'hills', '^': 'mountain', '*': 'snow', s: 'swamp',
   d: 'desert', x: 'barren', '=': 'road', '-': 'track', q: 'square', T: 'town', c: 'city', C: 'structure', M: 'manor', '#': 'wall', G: 'gate', '|': 'fence', g: 'graveyard', I: 'industry', R: 'ruins',
   ' ': 'void',
@@ -10,8 +10,8 @@ export const LETTERS: Readonly<Record<string, BuiltinTileId>> = {
 /** The map whose rows are `rows`, a letter a cell, with a look for every kind of terrain and those of `own`, by letters of their own. */
 export function lettered(rows: readonly string[], own: Readonly<Record<string, WrittenRecipe | null>> = {}): HexMap & { readonly cells: readonly number[] } {
   const ownLetters = Object.keys(own);
-  const lookOf = (letter: string) => (letter in own ? BUILTIN_TILE_IDS.length + ownLetters.indexOf(letter) : BUILTIN_TILE_IDS.indexOf(LETTERS[letter]));
-  return { cols: rows[0].length, rows: rows.length, looks: [...BUILTIN_TILE_IDS, ...Object.values(own)], cells: [...rows.join('')].map(lookOf) };
+  const lookOf = (letter: string) => (letter in own ? TERRAIN_KINDS.length + ownLetters.indexOf(letter) : TERRAIN_KINDS.indexOf(LETTERS[letter]));
+  return { cols: rows[0].length, rows: rows.length, looks: [...TERRAIN_KINDS, ...Object.values(own)], cells: [...rows.join('')].map(lookOf) };
 }
 
 export const ISLAND = lettered([

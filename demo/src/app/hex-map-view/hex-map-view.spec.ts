@@ -1,20 +1,20 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FILTERS, type HexMap } from 'pixel-hexmap';
-import { hexScene, paintMap } from 'pixel-hexmap/draw';
-import { fakeCanvas, firstDifference, joinedPicture, type CanvasPut } from 'pixel-hexmap/testing';
+import { HexCanvas, hexScene, paintMap } from 'pixel-hexmap/draw';
+import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeptPictures } from '../kept-pictures';
 import { HexMapView } from './hex-map-view';
 
 const MAP: HexMap = { cols: 5, rows: 4, cells: Array.from({ length: 20 }, (_, cell) => cell % 3), looks: ['grass', 'forest', 'sea'] };
-const GOTHIC: HexMap = { ...MAP, set: 'gothic' };
+const GOTHIC: HexMap = { ...MAP, style: 'gothic' };
 const painted = (cell: number, map = MAP): HexMap => ({ ...map, cells: Array.from(map.cells, (look, at) => (at === cell ? 1 : look)) });
 
 describe('HexMapView', () => {
   let puts: CanvasPut[];
 
   beforeEach(() => {
-    puts = fakeCanvas();
+    puts = mockCanvases();
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -46,6 +46,42 @@ describe('HexMapView', () => {
     expect(putsOn(again)).toHaveLength(1);
     await show(painted(0), again);
     expect(putsOn(again)[1].width * putsOn(again)[1].height).toBeLessThan(canvasOf(again).width * canvasOf(again).height);
+  });
+
+  it('gives its painter back when it goes, once the picture is kept', async () => {
+    const view = await show(MAP);
+    const [kept, disposed] = [vi.spyOn(HexCanvas.prototype, 'snapshot'), vi.spyOn(HexCanvas.prototype, 'dispose')];
+    view.destroy();
+    expect(kept.mock.results.map(({ type }) => type)).toEqual(['return']);
+    expect(disposed).toHaveBeenCalledOnce();
+    expect(kept.mock.invocationCallOrder[0]).toBeLessThan(disposed.mock.invocationCallOrder[0]);
+  });
+
+  it('gives the painter of a PNG file back as well', async () => {
+    const view = await show(MAP);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(null));
+    const disposed = vi.spyOn(HexCanvas.prototype, 'dispose');
+    await view.componentInstance.png();
+    expect(disposed).toHaveBeenCalledOnce();
+  });
+
+  it('paints the water anew after each change of the map, and has none over a map without water', async () => {
+    const view = TestBed.createComponent(HexMapView);
+    view.componentRef.setInput('waterMoves', true);
+    const waves = () => [...(view.nativeElement as HTMLElement).querySelectorAll<HTMLCanvasElement>('.wave')];
+    const flows = () => vi.waitFor(() => {
+      view.detectChanges();
+      expect(waves().map(({ className, width }) => /wave-\d/.test(className) && width > 0)).toEqual([true, true, true]);
+    }, { timeout: 5000 });
+    await show(MAP, view);
+    await flows();
+    const before = puts.length;
+    await show(painted(0), view);
+    await flows();
+    expect(waves().every(wave => puts.slice(before).some(put => put.canvas === wave))).toBe(true);
+    await show({ ...MAP, looks: ['grass', 'forest', 'hills'] }, view);
+    view.detectChanges();
+    expect(waves()).toEqual([]);
   });
 
   it('comes back in one go to the style it had', async () => {

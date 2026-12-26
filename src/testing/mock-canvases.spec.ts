@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeCanvas, type CanvasPut } from './fake-canvas.js';
+import { mockCanvases, type CanvasPut } from './mock-canvases.js';
 
-describe('fakeCanvas', () => {
+describe('mockCanvases', () => {
   let puts: CanvasPut[];
 
   beforeEach(() => {
-    puts = fakeCanvas();
+    puts = mockCanvases();
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -104,11 +104,11 @@ describe('fakeCanvas', () => {
   });
 
   it('takes the size of a canvas when it is called again with the one before still there', () => {
-    const again = fakeCanvas();
+    const again = mockCanvases();
     filled(3, 5);
     expect(again.map(({ width }) => width)).toEqual([3]);
     vi.resetAllMocks();
-    fakeCanvas();
+    mockCanvases();
     expect(filled(4, 5).canvas.width).toBe(4);
   });
 

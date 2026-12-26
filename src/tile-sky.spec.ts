@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawnCentre } from './hex-layout.js';
+import { centreAt } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { changedBetween, differencesOutside, differingPieces, wholePicture } from './testing/picture-compare.js';
 import { letterMap, seenAs, seenBut, type At } from './testing/letter-map.js';
@@ -8,8 +8,8 @@ import { Land } from './tile-land.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
 import { ABOVE_WORDS, TILE_PARAMS, TILE_SIDE, readTileRecipe, type AboveKind, type TileAbove, type WrittenRecipe } from './tile-recipe.js';
-import { hexScene, recipeOf, wholeBox } from './tile-scene.js';
-import { BUILTIN_TILE_IDS, TILE_SET_IDS, type TileStyle } from './tile-sets.js';
+import { hexScene, recipeOf, wholeBox } from './hex-scene.js';
+import { STYLE_IDS, TERRAIN_KINDS, type StyleAndScale, type StyleId } from './styles.js';
 import { boxOfFloating, type Floating } from './tile-sky.js';
 
 const KINDS = Object.keys(ABOVE) as AboveKind[];
@@ -96,7 +96,7 @@ describe('what floats over a terrain', () => {
     const rows = Array<string>(9).fill('m'.repeat(9));
     const marked: At = [4, 4];
     const [picture, bare] = [above('ribbons'), undefined].map(over => wholePicture(landOf(mapOf(rows, over, [marked]))));
-    const { x, y } = drawnCentre(...marked);
+    const { x, y } = centreAt(...marked);
     const near = (at: number) => Math.hypot(at % picture.width + 0.5 - x * TILE_SIDE, Math.floor(at / picture.width) + 0.5 - y * TILE_SIDE);
     const changed = changedPixels(picture, bare);
     expect(changed.filter(at => near(at) < 4)).toEqual([]);
@@ -111,7 +111,7 @@ describe('what floats over a terrain', () => {
     };
     expect(pictureOf('m').data).toEqual(pictureOf('g').data);
     const bare = wholePicture(landOf(seenAs(mapOf(ROWS), seenBut(ROWS, ...hidden))));
-    const { x, y } = drawnCentre(3, 5);
+    const { x, y } = centreAt(3, 5);
     const at = (Math.floor(y * TILE_SIDE) * bare.width + Math.floor(x * TILE_SIDE)) * 4;
     expect(pictureOf('m').data.slice(at, at + 4)).toEqual(bare.data.slice(at, at + 4));
   });
@@ -167,37 +167,37 @@ describe('`above` of a look', () => {
     const own = { ...looks('clouds').m };
     expect(recipeOf(own).above).toEqual(recipeOf({ kind: 'grass', above: 'clouds' }).above);
     expect(recipeOf(own)).toBe(recipeOf(own));
-    expect(recipeOf('grass', { set: { grass: own } })).toBe(recipeOf(own));
+    expect(recipeOf('grass', { style: { grass: own } })).toBe(recipeOf(own));
     expect(recipeOf(looks('none').m).above).toBeUndefined();
   });
 
-  it('is changed by the word of a tile, but keeps what it is where that is the word for it', () => {
-    const set = { grass: looks(above('puffs', 2)).m };
-    expect(recipeOf({ kind: 'grass', above: 'clouds' }, { set })).toBe(recipeOf('grass', { set }));
-    expect(recipeOf({ kind: 'grass', above: 'rain' }, { set }).above?.kind).toBe('rain');
-    expect(recipeOf({ kind: 'grass', above: 'none' }, { set }).above).toBeUndefined();
+  it('is changed by the word of a look, but keeps what it is where that is the word for it', () => {
+    const style = { grass: looks(above('puffs', 2)).m };
+    expect(recipeOf({ kind: 'grass', above: 'clouds' }, { style })).toBe(recipeOf('grass', { style }));
+    expect(recipeOf({ kind: 'grass', above: 'rain' }, { style }).above?.kind).toBe('rain');
+    expect(recipeOf({ kind: 'grass', above: 'none' }, { style }).above).toBeUndefined();
   });
 
-  it.each(TILE_SET_IDS)('has a drawing for every word in every style, which goes by that word: %s', set => {
+  it.each(STYLE_IDS)('has a drawing for every word in every style, which goes by that word: %s', style => {
     const words = TILE_PARAMS.above.filter(word => word !== 'none');
-    expect(words.map(word => ABOVE_WORDS[recipeOf({ kind: 'grass', above: word }, { set }).above!.kind])).toEqual(words);
+    expect(words.map(word => ABOVE_WORDS[recipeOf({ kind: 'grass', above: word }, { style }).above!.kind])).toEqual(words);
   });
 
-  it('is drawn as the style of the map has it, of the tile before that, and in a style of its own as in the medieval one', () => {
-    const cloudsIn = (style?: TileStyle['set'], set?: TileStyle['set']) => recipeOf({ kind: 'grass', above: 'clouds', ...(typeof set === 'string' && { set }) }, { set: style }).above;
+  it('is drawn as the style of the map has it, of the look before that, and in a style of its own as in the medieval one', () => {
+    const cloudsIn = (style: StyleAndScale['style'], own?: StyleId) => recipeOf({ kind: 'grass', above: 'clouds', style: own }, { style }).above;
     expect(cloudsIn('xianxia')).toMatchObject({ kind: 'ribbons' });
     expect(cloudsIn('cyberpunk', 'xianxia')).toBe(cloudsIn('xianxia'));
     expect(cloudsIn({ grass: looks().m })).toBe(cloudsIn('medieval'));
-    expect(recipeOf(looks('clouds').m, { set: 'xianxia' }).above).toBe(cloudsIn('xianxia'));
-    expect(recipeOf(looks('clouds').m, { set: 'gothic' }).above).toBe(cloudsIn('gothic'));
-    const scenes = (['xianxia', 'gothic'] as const).map(set => landOf({ ...mapOf(ROWS, 'clouds'), set }));
+    expect(recipeOf(looks('clouds').m, { style: 'xianxia' }).above).toBe(cloudsIn('xianxia'));
+    expect(recipeOf(looks('clouds').m, { style: 'gothic' }).above).toBe(cloudsIn('gothic'));
+    const scenes = (['xianxia', 'gothic'] as const).map(style => landOf({ ...mapOf(ROWS, 'clouds'), style }));
     expect(changedBetween(scenes[0], scenes[1])).not.toBeNull();
   });
 
-  it('is there from the start for a few tiles of a few styles, and can be taken away', () => {
-    const [found, taken] = [undefined, 'none' as const].map(word => TILE_SET_IDS.flatMap(set => BUILTIN_TILE_IDS.flatMap(kind => {
-      const over = recipeOf({ kind, above: word }, { set, scale: 'village' }).above;
-      return over ? [`${set} ${kind}: ${over.kind} ${over.amount}`] : [];
+  it('is there from the start for a few looks of a few styles, and can be taken away', () => {
+    const [found, taken] = [undefined, 'none' as const].map(word => STYLE_IDS.flatMap(style => TERRAIN_KINDS.flatMap(kind => {
+      const over = recipeOf({ kind, above: word }, { style, scale: 'village' }).above;
+      return over ? [`${style} ${kind}: ${over.kind} ${over.amount}`] : [];
     })));
     expect(found).toEqual(['xianxia mountain: ribbons 9', 'xianxia structure: ribbons 4', 'cyberpunk structure: drones 6', 'gothic ruins: ribbons 4', 'gothic swamp: ribbons 4', 'infernal mountain: lights 7', 'ironfaith industry: smoke 3', 'ironfaith swamp: ribbons 4']);
     expect(taken).toEqual([]);

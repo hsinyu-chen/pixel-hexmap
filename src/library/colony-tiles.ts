@@ -1,4 +1,4 @@
-import type { Style } from '../tile-sets.js';
+import type { Style } from '../styles.js';
 import { builtOver, dunes, forestFloor, hillside, openSea, runningWater, stainedYard, stillWater, strewnRubble, tendedGrounds, tilledSoil, troddenEarth } from './grounds.js';
 import { estate } from './manor-parts.js';
 import { SPACE_TILES } from './space-tiles.js';

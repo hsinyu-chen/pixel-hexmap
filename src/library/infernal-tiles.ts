@@ -1,4 +1,4 @@
-import type { Style } from '../tile-sets.js';
+import type { Style } from '../styles.js';
 import { EMBERS } from './above-looks.js';
 import { builtOver, dirtRoad, dunes, fiery, fineSand, forestFloor, hillside, meadow, pavedRoad, stillWater, strewnRubble, tendedGrounds, tilledSoil } from './grounds.js';
 import { estate, pond } from './manor-parts.js';

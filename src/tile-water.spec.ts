@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { drawnCellAt } from './hex-layout.js';
-import type { TerrainLook } from './hex-map.js';
+import { cellAt } from './hex-layout.js';
+import type { TerrainLook } from './looks.js';
 import { movingBox } from './tile-change.js';
 import { Land } from './tile-land.js';
-import { tileIn } from './tile-library.js';
+import { recipeIn } from './tile-library.js';
 import { lookOf } from './tile-look.js';
 import { landPainter, piecesOf, waterPainter } from './tile-paint.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import type { Pixels } from './tile-pixels.js';
 import { TILE_SIDE, type TileRecipe } from './tile-recipe.js';
-import { hexScene, wholeBox, type PixelBox } from './tile-scene.js';
+import { hexScene, wholeBox, type PixelBox } from './hex-scene.js';
 import { WATER_FRAMES } from './tile-water.js';
 import { atNumber, letterMap, seenAs, type At, type Seen } from './testing/letter-map.js';
 import { firstDifference, joinedPicture, pixelWords, wholePicture } from './testing/picture-compare.js';
@@ -29,7 +29,7 @@ function drawnAt(frames: readonly Pixels[]): number[] {
   }
   return [...drawn];
 }
-const cellAt = ({ width, height }: Pixels, at: number) => drawnCellAt({ cols: width / TILE_SIDE - 0.5, rows: height / TILE_SIDE - 0.5 }, { x: (at % width + 0.5) / TILE_SIDE, y: (Math.floor(at / width) + 0.5) / TILE_SIDE })!;
+const cellOf = ({ width, height }: Pixels, at: number) => cellAt({ cols: width / TILE_SIDE - 0.5, rows: height / TILE_SIDE - 0.5 }, { x: (at % width + 0.5) / TILE_SIDE, y: (Math.floor(at / width) + 0.5) / TILE_SIDE })!;
 const colorAt = ({ data }: Pixels, at: number) => data.subarray(at * 4, at * 4 + 3).join();
 
 /** The ground of `recipe` over 8 × 8 cells in `frame`. */
@@ -41,9 +41,9 @@ function groundOf(recipe: TileRecipe, frame: number): string {
 
 describe('the waves of a terrain', () => {
   it.each(['sea', 'lake', 'river'] as const)('differ in each of the four frames of a %s, and after the last start over', kind => {
-    const frames = [0, 1, 2, 3].map(frame => groundOf(tileIn({}, kind), frame));
+    const frames = [0, 1, 2, 3].map(frame => groundOf(recipeIn({}, kind), frame));
     expect(new Set(frames).size).toBe(4);
-    expect(groundOf(tileIn({}, kind), WATER_FRAMES) === frames[0]).toBe(true);
+    expect(groundOf(recipeIn({}, kind), WATER_FRAMES) === frames[0]).toBe(true);
   });
 
   it.each([1, 2, 3, 6])('are about as many in every frame at size %i, the closest together included', size => {
@@ -53,7 +53,7 @@ describe('the waves of a terrain', () => {
   });
 
   it.each(['desert', 'snow'] as const)('stand still on %s, which is no liquid', kind => {
-    for (const frame of [1, 2, 3]) expect(groundOf(tileIn({}, kind), frame) === groundOf(tileIn({}, kind), 0)).toBe(true);
+    for (const frame of [1, 2, 3]) expect(groundOf(recipeIn({}, kind), frame) === groundOf(recipeIn({}, kind), 0)).toBe(true);
   });
 });
 
@@ -89,8 +89,8 @@ describe('waterPainter', () => {
 
   it('changes nothing where a mountain stands before the water', () => {
     const rows = Array.from({ length: 10 }, (_, r) => (r < 3 ? 's' : 'm').repeat(9));
-    const sea = tileIn({}, 'sea');
-    const mountain: TileRecipe = { ...tileIn({}, 'mountain'), size: 'large' };
+    const sea = recipeIn({}, 'sea');
+    const mountain: TileRecipe = { ...recipeIn({}, 'mountain'), size: 'large' };
     const bare = { ...mountain, props: [] };
     const red = { ...sea, ground: { base: '#aa2020', layers: [] } };
     const lands = [{ s: sea, m: mountain }, { s: red, m: mountain }, { s: sea, m: bare }].map(tiles => landOf(rows, tiles));
@@ -110,7 +110,7 @@ describe('waterPainter', () => {
     const rows = Array.from({ length: 9 }, (_, r) => 'l'.repeat(9).split('').map((lava, c) => (r === 4 && c === 4 ? 'g' : lava)).join(''));
     const land = landOf(rows, { l: lava, g: 'grass' });
     const moved = movedIn(land);
-    const cells = drawnAt(moved).map(at => cellAt(moved[0], at));
+    const cells = drawnAt(moved).map(at => cellOf(moved[0], at));
     expect(cells.length).toBeGreaterThan(30);
     expect(cells.filter(cell => Math.abs(cell % 9 - 4) > 1 || Math.abs(Math.floor(cell / 9) - 4) > 1)).toEqual([]);
     expect(movingBox(landOf(rows.map(row => row.replace('g', 'l')), { l: lava }))).toBeNull();
@@ -125,7 +125,7 @@ describe('waterPainter', () => {
 
     it('moves the water of the cells ever seen alone', () => {
       const moved = movedIn(landOf(rowsWith('s'), tiles, sight, true));
-      const cells = new Set(drawnAt(moved).map(pixel => cellAt(moved[0], pixel)));
+      const cells = new Set(drawnAt(moved).map(pixel => cellOf(moved[0], pixel)));
       expect(cells.size).toBeGreaterThan(8);
       expect([...cells].filter(cell => !sight.has(cell))).toEqual([]);
     });

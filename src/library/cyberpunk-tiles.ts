@@ -1,4 +1,4 @@
-import type { Style } from '../tile-sets.js';
+import type { Style } from '../styles.js';
 import { DRONES } from './above-looks.js';
 import { builtOver, dunes, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, tendedGrounds } from './grounds.js';
 import { estate, fountain } from './manor-parts.js';

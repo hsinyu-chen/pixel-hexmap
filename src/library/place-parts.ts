@@ -7,10 +7,10 @@ import { pixelPicture } from './tile-parts.js';
 /** The pictures a style has of its own for kinds of place, each at most 32 pixels wide and 36 high. */
 export type Places = Readonly<Partial<Record<PlaceKind, TilePicture>>>;
 
-/** What stands on `tile` by the name `name`. */
-export function standing(tile: TileRecipe, name: string): TilePicture {
-  const prop = tile.props.find(prop => prop.name === name);
-  if (!prop) throw new Error(`"${name}": Nothing of this name stands on the tile; there are ${tile.props.map(prop => prop.name).join(', ')}.`);
+/** What stands on the ground of `recipe` by the name `name`. */
+export function standing(recipe: TileRecipe, name: string): TilePicture {
+  const prop = recipe.props.find(prop => prop.name === name);
+  if (!prop) throw new Error(`"${name}": Nothing of this name stands there; there are ${recipe.props.map(prop => prop.name).join(', ')}.`);
   return prop;
 }
 

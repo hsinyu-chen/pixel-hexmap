@@ -26,7 +26,7 @@ export function roadsOf(grid: Grid, towns: readonly number[], { isOpen, isRiver,
   const net = reach(grid, towns, (far, next, cell) => (isOpen(next) ? far + costOf(next) + wetCost(cell, next) : Infinity));
 
   const townOf = net.startOf;
-  const links = net.order.flatMap(one => grid.besides[one]
+  const links = net.order.flatMap(one => grid.neighbours[one]
     .filter(other => other > one && townOf[other] >= 0 && townOf[other] !== townOf[one])
     .map(other => ({ one, other, cost: net.far[one] + net.far[other] + (isRiver(one) ? wetCost(one, other) : 0) })));
   links.sort((a, b) => a.cost - b.cost || a.one - b.one || a.other - b.other);

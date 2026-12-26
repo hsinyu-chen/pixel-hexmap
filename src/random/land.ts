@@ -65,11 +65,11 @@ function islandsOf(grid: Grid, count: number, chance: Chance): Uint8Array {
 
 /** `many` islands, each grown from the middle of a part of the map of its own with a strait around it. */
 function laidOut(grid: Grid, count: number, many: number, chance: Chance): number[][] {
-  const { besides } = grid;
+  const { neighbours } = grid;
   const lie = chance.field(grid, Math.max(3, grid.span / 3), 0.5);
   const middles = middlesOf(grid, many, chance.rolls());
   const partOf = reach(grid, middles, far => far + 1).startOf;
-  const isStrait = (cell: number) => besides[cell].some(beside => partOf[beside] < partOf[cell]);
+  const isStrait = (cell: number) => neighbours[cell].some(beside => partOf[beside] < partOf[cell]);
 
   const roll = chance.rolls();
   const sizes = middles.map(middle => 0.35 + roll(middle));

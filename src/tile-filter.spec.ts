@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { drawnCentre } from './hex-layout.js';
-import type { HexMap, TerrainLook } from './hex-map.js';
+import { centreAt } from './hex-layout.js';
+import type { HexMap } from './hex-map.js';
+import { hexScene, wholeBox, type PixelBox } from './hex-scene.js';
+import type { TerrainLook } from './looks.js';
 import { FILTERS, type MapFilter } from './map-filter.js';
 import { atNumber, letterMap, numberOf, seenAs, type At } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, firstDifference } from './testing/picture-compare.js';
@@ -10,7 +12,6 @@ import { hash } from './tile-noise.js';
 import { mapPainter, paintMap, piecesOf } from './tile-paint.js';
 import { emptyPixels, rgbOf, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
-import { hexScene, wholeBox, type PixelBox } from './tile-scene.js';
 import { drawSprite } from './tile-sprite.js';
 
 const { night, remembered } = FILTERS;
@@ -20,7 +21,7 @@ const square = (letter: string, size = 5) => Array.from({ length: size }, () => 
 const colorAt = ({ width, data }: Pixels, x: number, y: number) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)];
 /** The pixel in the middle of a cell. */
 const middleOf = ([col, row]: At) => {
-  const { x, y } = drawnCentre(col, row);
+  const { x, y } = centreAt(col, row);
   return [Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)] as const;
 };
 const over = (under: readonly number[], color: readonly number[], share: number) => under.map((value, k) => value + (color[k] - value) * share);
@@ -43,7 +44,7 @@ describe('paintMap with filters', () => {
   });
 
   it('lays each filter over those before it', () => {
-    const [red, blue]: MapFilter[] = [{ color: '#ff0000', share: 0.5 }, { color: '#0000ff', share: 0.25 }];
+    const [red, blue]: MapFilter[] = [{ color: '#ff0000', opacity: 0.5 }, { color: '#0000ff', opacity: 0.25 }];
     const [first, second] = [[red, blue], [blue, red]].map(filters => colorAt(paintMap(scene, filters), 60, 60));
     const ground = rgbOf('#80a060');
     expect(apart(first, over(over(ground, [255, 0, 0], 0.5), [0, 0, 255], 0.25))).toBeLessThanOrEqual(1);
@@ -55,7 +56,7 @@ describe('paintMap with filters', () => {
     const [col, row] = [2, 2];
     const cells = [numberOf(5, [col, row])];
     const [x, y] = middleOf([col, row]);
-    const veil: MapFilter = { color: '#000000', share: 0.5, cells };
+    const veil: MapFilter = { color: '#000000', opacity: 0.5, cells };
     expect(apart(colorAt(paintMap(fire, [night]), x, y), rgbOf('#ff8020'))).toBeLessThanOrEqual(1);
     expect(apart(colorAt(paintMap(fire, [night, veil]), x, y), over(rgbOf('#ff8020'), [0, 0, 0], 0.5))).toBeLessThanOrEqual(1);
     expect(apart(colorAt(paintMap(fire, [veil, night]), x, y), rgbOf('#ff8020'))).toBeLessThanOrEqual(1);
@@ -68,7 +69,7 @@ describe('paintMap with filters', () => {
   describe('beside cells never seen', () => {
     const seen = new Set([...Array(25).keys()].filter(cell => cell % 5 < 3));
     const lands = [false, true].map(gridLines => ({ gridLines, foggy: hexScene({ ...seenAs(meadow, seen), gridLines }), clear: hexScene({ ...meadow, gridLines }) }));
-    const whole: MapFilter = { color: '#ffffff', share: 1 };
+    const whole: MapFilter = { color: '#ffffff', opacity: 1 };
 
     it.each<[string, readonly MapFilter[]]>([
       ['the night', [night]],
@@ -100,7 +101,7 @@ describe('paintMap with filters', () => {
   it('tells nothing of what a cell never seen has in it, its lights included', () => {
     const rows = ['ggggg', 'gg?gg', 'g???g', 'gg?gg', 'ggggg'];
     const sight = new Set([...rows.join('')].flatMap((letter, cell) => (letter === '?' ? [] : [cell])));
-    const pictures = ['g', 'c', 'l', 't'].map(hidden => paintMap(hexScene({ ...seenAs(letterMap(rows.map(row => row.replaceAll('?', hidden)), { g: 'grass', c: { kind: 'city', set: 'cyberpunk' }, l: { kind: 'sea', set: 'infernal' }, t: 'town' }), sight) }), [night]));
+    const pictures = ['g', 'c', 'l', 't'].map(hidden => paintMap(hexScene({ ...seenAs(letterMap(rows.map(row => row.replaceAll('?', hidden)), { g: 'grass', c: { kind: 'city', style: 'cyberpunk' }, l: { kind: 'sea', style: 'infernal' }, t: 'town' }), sight) }), [night]));
     for (const picture of pictures.slice(1)) expect(firstDifference(picture, pictures[0])).toBeNull();
   });
 });
@@ -112,7 +113,7 @@ describe('a filter over some cells', () => {
     const [x, y] = middleOf(cell);
     return picture ? picture.data[(y * picture.width + x) * 4 + 3] : 0;
   };
-  const paint = (cells: readonly number[], on = land) => regionPainter(on, { color: '#000000', share: 1, cells })(wholeBox(on.scene));
+  const paint = (cells: readonly number[], on = land) => regionPainter(on, { color: '#000000', opacity: 1, cells })(wholeBox(on.scene));
   const cells = [[2, 2], [3, 2], [2, 3]].map(cell => numberOf(COLS, cell as unknown as At));
 
   it('is whole in its cells, whichever are given twice and in any order, and fades out into those beside them', () => {
@@ -147,14 +148,14 @@ describe('a filter over some cells', () => {
   it('paints the same in pieces as at once', () => {
     const region = paint(cells)!;
     const pieces = piecesOf(wholeBox(land.scene), () => 1_300);
-    const painter = regionPainter(land, { color: '#000000', share: 1, cells });
+    const painter = regionPainter(land, { color: '#000000', opacity: 1, cells });
     expect(differingPieces(box => painter(box) ?? emptyPixels(box.right - box.left, box.bottom - box.top), pieces, region)).toEqual([]);
   });
 });
 
 describe('what shines at night', () => {
   const YELLOW = '#ffe080';
-  const nightOver = (color: string) => over(rgbOf(color), rgbOf(night.color), night.share);
+  const nightOver = (color: string) => over(rgbOf(color), rgbOf(night.color), night.opacity);
   /** A lamp of one lit pixel in the middle of a dark square, one to a cell with a marker. */
   const lamp = (more: Partial<TileRecipe['props'][number]> = {}): TileRecipe['props'][number] => ({ name: 'lamp', amount: 1, width: 9, height: 9, grows: false, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkklkkkk', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk', 'kkkkkkkkk'], palette: { k: '#303030', l: '#608090' }, shines: { l: YELLOW } }], ...more });
 
@@ -183,19 +184,19 @@ describe('what shines at night', () => {
       const goal = over(nightOver('#608090'), rgbOf(YELLOW), lights);
       expect(apart(colorAt(paintMap(scene, [{ ...night, lights }]), x, y), goal)).toBeLessThanOrEqual(1);
     }
-    const dull = { color: night.color, share: night.share };
+    const dull = { color: night.color, opacity: night.opacity };
     expect(firstDifference(paintMap(scene, [dull]), paintMap(scene, [{ ...night, lights: 0 }]))).toBeNull();
   });
 
-  it('takes the tone of its tile', () => {
+  it('takes the tone of its look', () => {
     const grey = hexScene(letterMap(square('a', 4), { a: flat('#80a060', 5, { props: [lamp()], tone: 'dark' }) }));
     expect(near(paintMap(grey, [night]), rgbOf(YELLOW))).toEqual([]);
   });
 
   it('is hidden by what stands before it, wholly or by half', () => {
-    const cover = (share: number) => {
+    const cover = (opacity: number) => {
       const light = flat('#202020', 5, { ground: { base: '#202020', layers: [], shines: true }, props: [{ name: 'wall', amount: 9, width: 20, height: 20, grows: false, shapes: [{ kind: 'rect', x: 0, y: 0, w: 20, h: 20, color: '#404040', glow: false }] }] });
-      return paintMap(hexScene(letterMap(square('a', 4), { a: light })), [{ ...night, share }]);
+      return paintMap(hexScene(letterMap(square('a', 4), { a: light })), [{ ...night, opacity }]);
     };
     const picture = cover(1);
     // Behind a wall no light comes through; beside it the ground is as bright as by day.
@@ -217,15 +218,15 @@ describe('what shines at night', () => {
   });
 
   it.each<[string, TerrainLook]>([
-    ['the towers of a city', { kind: 'city', set: 'cyberpunk' }],
-    ['the windows of one', { kind: 'city', set: 'gothic' }],
+    ['the towers of a city', { kind: 'city', style: 'cyberpunk' }],
+    ['the windows of one', { kind: 'city', style: 'gothic' }],
     ['the houses of a town', 'town'],
     ['a castle', 'structure'],
-    ['a river of fire', { kind: 'river', set: 'infernal' }],
+    ['a river of fire', { kind: 'river', style: 'infernal' }],
     ['fireflies', { kind: 'grass', above: 'lights' }],
   ])('is brighter at night than what is around it: %s', (_name, look) => {
     const scene = hexScene(letterMap(['ggggg', 'gxxxg', 'gxxxg', 'ggggg'], { g: 'grass', x: look }));
-    const dull = { color: night.color, share: night.share };
+    const dull = { color: night.color, opacity: night.opacity };
     const [lit, dark] = [night, dull].map(filter => paintMap(scene, [filter]));
     const brighter = lit.data.filter((value, i) => value > dark.data[i] + 40).length;
     expect(brighter).toBeGreaterThan(20);
@@ -235,7 +236,7 @@ describe('what shines at night', () => {
 describe('the layers of a map', () => {
   const kinds: readonly TerrainLook[] = [
     'grass', 'forest', 'town', 'structure', 'mountain',
-    { kind: 'city', set: 'cyberpunk' }, { kind: 'city', set: 'gothic' }, { kind: 'river', set: 'infernal' }, { kind: 'sea', set: 'infernal' }, { kind: 'mountain', set: 'infernal' },
+    { kind: 'city', style: 'cyberpunk' }, { kind: 'city', style: 'gothic' }, { kind: 'river', style: 'infernal' }, { kind: 'sea', style: 'infernal' }, { kind: 'mountain', style: 'infernal' },
     { kind: 'forest', above: 'lights' }, { kind: 'grass', above: 'smoke' }, 'road', 'wall',
     readTileRecipe({ ground: { base: '#404860' }, props: [{ width: 14, height: 16, grows: true, amount: 5, shapes: [{ kind: 'triangle', w: 14, h: 16, color: '#607080', shines: '#80ffe0' }] }] }).recipe as TileRecipe,
   ];
@@ -292,7 +293,7 @@ describe('filterSprite', () => {
   it('keeps its size under filters without lights and without any, and is itself not changed', () => {
     const before = sprite.pixels.data.slice();
     expect(firstDifference(filterSprite(sprite, []).pixels, sprite.pixels)).toBeNull();
-    const dull = filterSprite(sprite, [{ color: '#000000', share: 1 }, null]);
+    const dull = filterSprite(sprite, [{ color: '#000000', opacity: 1 }, null]);
     expect([dull.rim, dull.pixels.width]).toEqual([sprite.rim, sprite.pixels.width]);
     expect(dull.pixels.data.filter((_, i) => i % 4 === 3)).toEqual(sprite.pixels.data.filter((_, i) => i % 4 === 3));
     expect(sprite.pixels.data).toEqual(before);
@@ -303,7 +304,7 @@ describe('filterSprite', () => {
     const plain = drawSprite({ width: 2, height: 2, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['yy', 'yy'], palette: { y: '#506070' } }] }, [0, 0, 0], TILE_SIDE);
     const { pixels, rim } = filterSprite(plain, [FILTERS.dusk, night]);
     const at = (rim * pixels.width + rim) * 4;
-    const goal = [FILTERS.dusk, night].reduce<readonly number[]>((under, filter) => over(under, rgbOf(filter.color), filter.share), color);
+    const goal = [FILTERS.dusk, night].reduce<readonly number[]>((under, filter) => over(under, rgbOf(filter.color), filter.opacity), color);
     expect(apart([...pixels.data.subarray(at, at + 3)], goal)).toBeLessThanOrEqual(1);
   });
 

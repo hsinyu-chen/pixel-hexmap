@@ -1,11 +1,11 @@
-import { TILE_SCALES, type GridSize, type TileScale } from 'pixel-hexmap';
+import { MAP_SCALES, type GridSize, type MapScale } from 'pixel-hexmap';
 import { readBlocks, type Placed } from './blocks';
-import { isStyleId, type StyleId } from './map-state';
+import { isPageStyleId, type PageStyleId } from './map-state';
 
 /** A map with all that decides how it looks, as a link carries it. */
 export interface SharedMap extends GridSize, Placed {
-  readonly style: StyleId;
-  readonly scale: TileScale;
+  readonly style: PageStyleId;
+  readonly scale: MapScale;
   readonly gridLines: boolean;
   readonly fog: boolean;
   /** The cells somebody walked over, the last one where they are. */
@@ -57,14 +57,14 @@ async function through(bytes: Uint8Array<ArrayBuffer>, change: CompressionStream
 export function readShared(raw: unknown): SharedMap | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { v, cols, rows, cells, blocks: list, style, scale, gridLines, fog, walked } = raw as Readonly<Record<string, unknown>>;
-  if (v !== VERSION || !isCount(cols) || !isCount(rows) || cols * rows > MOST_CELLS || !isStyleId(style)) return null;
+  if (v !== VERSION || !isCount(cols) || !isCount(rows) || cols * rows > MOST_CELLS || !isPageStyleId(style)) return null;
   const blocks = readBlocks(list);
   const isBelow = (count: number) => (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < count;
   if (!blocks || !Array.isArray(cells) || cells.length !== cols * rows || !cells.every(isBelow(blocks.length))) return null;
   const steps = Array.isArray(walked) ? walked.filter(isBelow(cells.length)).slice(-200) : [];
   return {
     cols, rows, cells, blocks, style,
-    scale: TILE_SCALES.find(known => known === scale) ?? 'region',
+    scale: MAP_SCALES.find(known => known === scale) ?? 'region',
     gridLines: gridLines === true,
     fog: fog === true,
     walked: steps.length > 0 ? steps : [0],

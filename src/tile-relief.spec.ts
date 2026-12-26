@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { drawnCellAt, drawnCentre, hexDistance } from './hex-layout.js';
+import { cellAt, centreAt, hexDistance } from './hex-layout.js';
 import { TILE_SIDE, readTileRecipe } from './tile-recipe.js';
 import { Relief, boxOf, type Grown } from './tile-relief.js';
-import { hexScene } from './tile-scene.js';
+import { hexScene } from './hex-scene.js';
 import { summitsOf } from './tile-summits.js';
 import { atNumber, letterMap, numberOf, seenAs, type At, type Seen } from './testing/letter-map.js';
 
@@ -31,7 +31,7 @@ function distanceFromEdge(rows: readonly string[], x: number, y: number, isLand:
   for (let row = -1; row <= rows.length; row++) {
     for (let col = -1; col <= rows[0].length; col++) {
       if (isLand(col, row)) continue;
-      const centre = drawnCentre(col, row);
+      const centre = centreAt(col, row);
       nearest = Math.min(nearest, hexDistance(x - centre.x, y - centre.y));
     }
   }
@@ -59,9 +59,9 @@ describe('Relief', () => {
   it.each([['mountains', BLOB], ['mushrooms', BLOB.map(row => row.replaceAll('m', 's'))]])('leaves the edge of %s bare, and lets the ones further in be larger', (_case, rows) => {
     const isLand = (col: number, row: number) => (rows[row]?.[col] ?? 'g') !== 'g';
     const standing = allOf(reliefOf(rows), rows).map(({ x, foot, height }) => {
-      const [col, row] = atNumber(rows[0].length, drawnCellAt({ cols: rows[0].length, rows: rows.length }, { x, y: foot })!);
+      const [col, row] = atNumber(rows[0].length, cellAt({ cols: rows[0].length, rows: rows.length }, { x, y: foot })!);
       const around = Array.from({ length: 49 }, (_, i): At => [col - 3 + i % 7, row - 3 + Math.floor(i / 7)]).filter(([c, r]) => isLand(c, r) && (c - col) ** 2 + (r - row) ** 2 <= 10);
-      const deepest = Math.max(...around.map(cell => distanceFromEdge(rows, drawnCentre(...cell).x, drawnCentre(...cell).y, isLand)));
+      const deepest = Math.max(...around.map(cell => distanceFromEdge(rows, centreAt(...cell).x, centreAt(...cell).y, isLand)));
       return { height, inside: distanceFromEdge(rows, x, foot, isLand) / Math.min(3, deepest) };
     });
     expect(standing.length).toBeGreaterThan(50);
@@ -103,7 +103,7 @@ describe('Relief', () => {
       for (let step = first; step <= last; step++) {
         const [col, row] = walk[step - 1];
         const now = standingAfter(step);
-        const at = drawnCentre(col, row);
+        const at = centreAt(col, row);
         const ids = new Set(now.map(idOf));
         for (const grown of before.filter(({ x, foot, height }) => height >= 12 && Math.hypot(x - at.x, foot - at.y) > 8)) {
           far++;
@@ -125,7 +125,7 @@ describe('Relief', () => {
       const standing = cells.map(cell => relief.standingOn(numberOf(side, cell)));
       expect(standing.filter(all => all.length === 0)).toEqual([]);
       const overMiddle = standing.filter((all, i) => all.some(grown => {
-        const { x, y } = drawnCentre(...cells[i]);
+        const { x, y } = centreAt(...cells[i]);
         const box = boxOf(grown, TILE_SIDE);
         return x > box.left && x < box.right && y > box.top && y < box.bottom;
       }));
@@ -137,7 +137,7 @@ describe('Relief', () => {
     const rows = wide(16, 16);
     const places: At[] = [[7, 7], [2, 11], [12, 2]];
     const covering = (standing: readonly Grown[]) => standing.filter(grown => places.some(place => {
-      const { x, y } = drawnCentre(...place);
+      const { x, y } = centreAt(...place);
       const box = boxOf(grown, TILE_SIDE);
       return x > box.left && x < box.right && y > box.top && y < box.bottom;
     }));
@@ -161,7 +161,7 @@ describe('Relief', () => {
         expect(summits.length).toBeGreaterThan(0);
         for (const summit of summits) {
           for (let up = 0; up <= summit.height; up++) {
-            const at = drawnCellAt({ cols, rows: cols }, { x: x + summit.x / TILE_SIDE, y: foot + (summit.foot - up) / TILE_SIDE });
+            const at = cellAt({ cols, rows: cols }, { x: x + summit.x / TILE_SIDE, y: foot + (summit.foot - up) / TILE_SIDE });
             const isClear = at !== null && seen(at);
             if (!isClear) covered.push(`${x},${foot} ${up} of ${summit.height}`);
           }

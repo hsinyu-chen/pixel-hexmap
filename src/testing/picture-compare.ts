@@ -1,8 +1,8 @@
+import { wholeBox, type PixelBox } from '../hex-scene.js';
 import { changedBox } from '../tile-change.js';
 import type { Land } from '../tile-land.js';
 import { landPainter } from '../tile-paint.js';
 import { emptyPixels, type Pixels } from '../tile-pixels.js';
-import { wholeBox, type PixelBox } from '../tile-scene.js';
 
 /** The box {@link changedBox} finds between two lands, all of its steps taken at once. */
 export function changedBetween(before: Land, next: Land): PixelBox | null {

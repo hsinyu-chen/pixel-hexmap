@@ -1,6 +1,6 @@
 // Draws the pictures of the READMEs and the logo and icon of the demo page, with the built package: `npm run pictures`.
 import { writeFileSync } from 'node:fs';
-import { BUILTIN_TILE_IDS, DEFAULT_TILE_SET, FILTERS, PLACE_KINDS, TILE_PARAMS, TILE_PIECES, TILE_SET_IDS, UNSEEN, daylight, drawnCentre, halfHeightAt, type BuiltinTileId, type HexMap, type KindTile, type MapFilter, type PlaceKind, type TileKind, type TileSetId } from 'pixel-hexmap';
+import { DEFAULT_STYLE, FILTERS, PLACE_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centreOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type StyleId, type TerrainKind } from 'pixel-hexmap';
 import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
 import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
@@ -12,8 +12,8 @@ const picture = (map: HexMap, ...filters: readonly (MapFilter | null)[]) => pain
 
 /** The island in slanted slices, each in another style. */
 function hero(): void {
-  const slices: readonly TileSetId[] = ['oasis', 'xianxia', 'medieval', 'cyberpunk'];
-  const pictures = slices.map(set => picture({ ...ISLAND, set }));
+  const slices: readonly StyleId[] = ['oasis', 'xianxia', 'medieval', 'cyberpunk'];
+  const pictures = slices.map(style => picture({ ...ISLAND, style }));
   const { width, height } = pictures[0];
   const sheet = new Sheet(width, height);
   const slant = 0.3;
@@ -39,7 +39,7 @@ const PATCH = { cols: 5, rows: 4 };
 const PATCH_SIZE = { width: 132, height: 108 };
 /** The cells of a patch that lie in the kind it shows, by how that runs. */
 const FILLED = ['.###.', '####.', '#####', '.###.'];
-const RUNS: Readonly<Partial<Record<BuiltinTileId, readonly string[]>>> = {
+const RUNS: Readonly<Partial<Record<TerrainKind, readonly string[]>>> = {
   road: ['...#.', '...#.', '.###.', '#....'],
   track: ['...#.', '...#.', '.###.', '#....'],
   river: ['.#...', '.##..', '...#.', '...##'],
@@ -52,12 +52,12 @@ const RUNS: Readonly<Partial<Record<BuiltinTileId, readonly string[]>>> = {
 };
 
 /** A patch of grass with `kind` in it. */
-function patch(kind: TileKind, look: Omit<KindTile, 'kind'> = {}, rows: readonly string[] = RUNS[kind as BuiltinTileId] ?? FILLED, map: Partial<HexMap> = {}): HexMap {
+function patch(kind: LookKind, look: Omit<KindLook, 'kind'> = {}, rows: readonly string[] = RUNS[kind as TerrainKind] ?? FILLED, map: Partial<HexMap> = {}): HexMap {
   return { ...PATCH, cells: [...rows.join('')].map(letter => '.#G'.indexOf(letter)), looks: ['grass', kind === 'gate' ? 'wall' : { kind, ...look }, 'gate'], ...map };
 }
 
 function looks(): void {
-  gallery('docs/looks.png', BUILTIN_TILE_IDS, 6, PATCH_SIZE, kind => [kind], (sheet, kind, left, top) => {
+  gallery('docs/looks.png', TERRAIN_KINDS, 6, PATCH_SIZE, kind => [kind], (sheet, kind, left, top) => {
     const isVillage = ['garden', 'square', 'fence', 'graveyard'].includes(kind);
     sheet.lay(picture(patch(kind, {}, undefined, isVillage ? { scale: 'village' } : {})), left, top);
   });
@@ -77,7 +77,7 @@ const CORNER = lettered([
 
 function styles(): void {
   const { width, height } = picture(CORNER);
-  gallery('docs/styles.png', TILE_SET_IDS, 3, { width, height }, set => [set], (sheet, set, left, top) => sheet.lay(picture({ ...CORNER, set }), left, top));
+  gallery('docs/styles.png', STYLE_IDS, 3, { width, height }, style => [style], (sheet, style, left, top) => sheet.lay(picture({ ...CORNER, style }), left, top));
 }
 
 /** A part of a city within its wall, and the way through the gate to its large building. */
@@ -92,7 +92,7 @@ const CITY = lettered([
 
 function cities(): void {
   const { width, height } = picture(CITY);
-  gallery('docs/cities.png', TILE_SET_IDS, 2, { width: width * 2, height: height * 2 }, set => [set], (sheet, set, left, top) => sheet.lay(picture({ ...CITY, set }), left, top, 2));
+  gallery('docs/cities.png', STYLE_IDS, 2, { width: width * 2, height: height * 2 }, style => [style], (sheet, style, left, top) => sheet.lay(picture({ ...CITY, style }), left, top, 2));
 }
 
 /** The middle of a village: houses, gardens and stalls around a large building, a field, a wood and a graveyard within its fence. */
@@ -108,7 +108,7 @@ const HAMLET = lettered([
 
 function hamlets(): void {
   const { width, height } = picture(HAMLET);
-  gallery('docs/villages.png', TILE_SET_IDS, 2, { width: width * 2, height: height * 2 }, set => [set], (sheet, set, left, top) => sheet.lay(picture({ ...HAMLET, set, scale: 'village' }), left, top, 2));
+  gallery('docs/villages.png', STYLE_IDS, 2, { width: width * 2, height: height * 2 }, style => [style], (sheet, style, left, top) => sheet.lay(picture({ ...HAMLET, style, scale: 'village' }), left, top, 2));
 }
 
 function pieces(): void {
@@ -124,26 +124,26 @@ function pieces(): void {
 /** Every kind of place, a town in the other styles, and one place as a ruin, as somebody knows it who only heard of it and with an edge. */
 function places(): void {
   const box = { width: 120, height: 88 };
-  const as = (kind: PlaceKind, lines: readonly string[], set: TileSetId = DEFAULT_TILE_SET, change = (sprite: Sprite) => sprite) => ({ lines, set, sprite: change(drawPlace(kind, set)) });
+  const as = (kind: PlaceKind, lines: readonly string[], style: StyleId = DEFAULT_STYLE, change = (sprite: Sprite) => sprite) => ({ lines, style, sprite: change(drawPlace(kind, style)) });
   const items = [
     ...PLACE_KINDS.map(kind => as(kind, [kind])),
-    ...TILE_SET_IDS.filter(set => set !== DEFAULT_TILE_SET).map(set => as('town', ['town', set], set)),
-    as('lighthouse', ['ruined'], DEFAULT_TILE_SET, ruinOf),
-    as('lighthouse', ['heard of'], DEFAULT_TILE_SET, silhouetteOf),
-    as('lighthouse', ['outlined'], DEFAULT_TILE_SET, sprite => outlined(sprite, ...['#ffffff', '#ffffff', '#1d1626'].map(rgbOf))),
+    ...STYLE_IDS.filter(style => style !== DEFAULT_STYLE).map(style => as('town', ['town', style], style)),
+    as('lighthouse', ['ruined'], DEFAULT_STYLE, ruinOf),
+    as('lighthouse', ['heard of'], DEFAULT_STYLE, silhouetteOf),
+    as('lighthouse', ['outlined'], DEFAULT_STYLE, sprite => outlined(sprite, ...['#ffffff', '#ffffff', '#1d1626'].map(rgbOf))),
   ];
-  const ground = (set: TileSetId) => picture({ cols: 5, rows: 4, cells: Array<number>(20).fill(0), looks: ['grass'], set, keepClear: [...Array(20).keys()] });
-  gallery('docs/places.png', items, 7, box, ({ lines }) => lines, (sheet, { set, sprite: { pixels, rim } }, left, top) => {
-    sheet.lay(ground(set), left, top, 1, (x, y) => x < box.width && y < box.height);
+  const ground = (style: StyleId) => picture({ cols: 5, rows: 4, cells: Array<number>(20).fill(0), looks: ['grass'], style, keepClear: [...Array(20).keys()] });
+  gallery('docs/places.png', items, 7, box, ({ lines }) => lines, (sheet, { style, sprite: { pixels, rim } }, left, top) => {
+    sheet.lay(ground(style), left, top, 1, (x, y) => x < box.width && y < box.height);
     sheet.lay(pixels, left + box.width / 2 - pixels.width, top + box.height - 4 - (pixels.height - rim) * 2, 2);
   });
 }
 
 /** Each setting in all its values, on the kind that shows it best. */
 function settings(): void {
-  const shown: Record<keyof typeof TILE_PARAMS, KindTile> = {
+  const shown: Record<keyof typeof TILE_PARAMS, KindLook> = {
     density: { kind: 'forest' }, size: { kind: 'town' }, layout: { kind: 'town' }, land: { kind: 'town' }, tone: { kind: 'forest' }, edge: { kind: 'sea' }, width: { kind: 'road' }, material: { kind: 'wall' },
-    markings: { kind: 'road', set: 'modern' }, spill: { kind: 'snow' }, splash: { kind: 'snow' }, fringe: { kind: 'snow' }, above: { kind: 'mountain' },
+    markings: { kind: 'road', style: 'modern' }, spill: { kind: 'snow' }, splash: { kind: 'snow' }, fringe: { kind: 'snow' }, above: { kind: 'mountain' },
   };
   const items = Object.entries(shown).flatMap(([param, look]) => TILE_PARAMS[param as keyof typeof TILE_PARAMS].map(value => ({ param, look, value })));
   gallery('docs/settings.png', items, 6, PATCH_SIZE, ({ param, value }) => [param, value], (sheet, { param, look: { kind, ...look }, value }, left, top) => {
@@ -193,10 +193,10 @@ function climates(): void {
 
 /** What somebody has seen of the island who looked around the city before going west. */
 function fog(): void {
-  const way = [[27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]].map(([col, row]) => drawnCentre(col, row));
+  const way = [[27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]].map(([col, row]) => centreOf(ISLAND, row * ISLAND.cols + col));
   const here = way[way.length - 1];
   const cells = ISLAND.cells.map((look, cell) => {
-    const { x, y } = drawnCentre(cell % ISLAND.cols, Math.floor(cell / ISLAND.cols));
+    const { x, y } = centreOf(ISLAND, cell);
     const far = (at: { readonly x: number; readonly y: number }) => Math.hypot(at.x - x, at.y - y);
     const near = Math.min(...way.map(far));
     return { look: near < 5 ? look : UNSEEN, ago: far(here) < 4 ? 0 : near < 3.4 ? 1 : 2 };
@@ -229,8 +229,8 @@ function filters(): void {
     ['dawn', map, daylight(6.5)], ['noon', map, daylight(12)], ['dusk', map, daylight(18.5)], ['night', map, daylight(0)],
     ['fog of war', foggy, outOfSight],
     ['night with fog', foggy, daylight(0), outOfSight],
-    ['a region', map, { color: '#c02030', share: 0.4, cells: numbersOf(cells, (_look, cell) => isBeside(cell, 8, 5, 2.4)) }],
-    ['a night of lava', { ...map, set: 'infernal' }, daylight(0)],
+    ['a region', map, { color: '#c02030', opacity: 0.4, cells: numbersOf(cells, (_look, cell) => isBeside(cell, 8, 5, 2.4)) }],
+    ['a night of lava', { ...map, style: 'infernal' }, daylight(0)],
   ];
   gallery('docs/filters.png', drawn, 4, picture(map), ([name]) => [name], (sheet, [, of, ...over], x, y) => sheet.lay(picture(of, ...over), x, y));
 }
@@ -244,7 +244,7 @@ function logo(): void {
   console.log(path);
 
   const map = lettered(['f^^~~', 'ff^~~', '.ff~~', '..fb~', '...b~']);
-  const middle = drawnCentre(2, 2);
+  const middle = centreOf(map, 2 * map.cols + 2);
   const [side, scale] = [24, 2.6];
   const pixels = picture(map);
   const [width, height] = [Math.ceil(side * scale), Math.ceil(halfHeightAt(0) * 2 * side * scale)];

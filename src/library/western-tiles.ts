@@ -1,4 +1,4 @@
-import type { Style } from '../tile-sets.js';
+import type { Style } from '../styles.js';
 import { builtOver, dirtRoad, dunes, mownLawn, runningWater, stainedYard, strewnRubble, troddenEarth } from './grounds.js';
 import { estate } from './manor-parts.js';
 import { MEDIEVAL_TILES } from './medieval-tiles.js';

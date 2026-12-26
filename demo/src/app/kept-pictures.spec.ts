@@ -11,16 +11,16 @@ describe('KeptPictures', () => {
 
   /** One whose map has `share` of all the pixels that are kept. */
   function painterOf(share: number) {
-    const letGo = vi.fn();
-    return { letGo, copy: vi.fn(() => ({ pixels: MOST_KEPT * share, letGo })) };
+    const dispose = vi.fn();
+    return { dispose, snapshot: vi.fn(() => ({ pixelCount: MOST_KEPT * share, dispose })) };
   }
 
-  it('keeps a copy, made once for a key', () => {
+  it('keeps a snapshot, made once for a key', () => {
     const [first, second] = [painterOf(0.001), painterOf(0.002)];
     pictures.keep('a', first);
     pictures.keep('a', second);
-    expect(pictures.find('a')).toBe(first.copy.mock.results[0].value);
-    expect(second.copy).not.toHaveBeenCalled();
+    expect(pictures.find('a')).toBe(first.snapshot.mock.results[0].value);
+    expect(second.snapshot).not.toHaveBeenCalled();
     expect(pictures.find('b')).toBeUndefined();
   });
 
@@ -33,6 +33,6 @@ describe('KeptPictures', () => {
     for (const key of ['b', 'c', 'd', 'a']) pictures.find(key);
     pictures.keep('e', painterOf(0.5));
     expect(['a', 'b', 'c', 'd', 'e'].map(key => pictures.find(key) !== undefined)).toEqual([true, false, false, true, true]);
-    expect(painters.map(({ letGo }) => letGo.mock.calls.length)).toEqual([0, 1, 1, 0]);
+    expect(painters.map(({ dispose }) => dispose.mock.calls.length)).toEqual([0, 1, 1, 0]);
   });
 });

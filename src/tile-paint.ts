@@ -1,8 +1,9 @@
-import { drawnCentre, type SheetPoint } from './hex-layout.js';
+import { centreAt, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
+import { wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { shownFilters, type MapFilter } from './map-filter.js';
 import { cellsReaching, farthest, meet, type Box } from './tile-box.js';
-import { faded, layFilters, regionPainter, waverAt, type FilterGuides } from './tile-filter.js';
+import { applyFilters, faded, regionPainter, waverAt, type FilterGuides } from './tile-filter.js';
 import { CORNER_SHARE, Land, type Standing } from './tile-land.js';
 import { glowAt, hideLight } from './tile-lights.js';
 import { lookOf, type TileLook } from './tile-look.js';
@@ -11,7 +12,6 @@ import { BLACK, emptyPixels, layOver, mixed, type Pixels, type Rgb } from './til
 import { TILE_SIDE, type TileRecipe } from './tile-recipe.js';
 import { drawnBoxOf, type Grown } from './tile-relief.js';
 import { RISES } from './tile-rises.js';
-import { wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
 import type { Picture } from './tile-sprite.js';
 import { summitsOf, type Pen, type Summit } from './tile-summits.js';
 import { cornerOf } from './tile-wall.js';
@@ -51,13 +51,13 @@ const WALL = -2;
 const SALT = { foam: 8, wash: 77 } as const;
 
 /** The whole picture of `scene` under `filters`, the first at the bottom; a null among them is passed over. Throws where one of them is wrong. */
-export function paintMap(scene: TileScene, filters: readonly (MapFilter | null)[] = []): Pixels {
+export function paintMap(scene: HexScene, filters: readonly (MapFilter | null)[] = []): Pixels {
   const shown = shownFilters(filters, scene.terrain.length);
   const land = new Land(scene);
   const whole = wholeBox(scene);
   if (shown.length === 0) return landPainter(land)(whole);
   const { picture, ...guides } = mapPainter(land)(whole);
-  layFilters(picture, guides, shown, filter => regionPainter(land, filter)(whole));
+  applyFilters(picture, guides, shown, filter => regionPainter(land, filter)(whole));
   return picture;
 }
 
@@ -122,7 +122,7 @@ export function paintSample(look: TileRecipe): Pixels {
   ]).flat();
   const margin = (across + 1) / 2;
   const inner = standing.filter(({ x, y }) => Math.min(x, y) > margin && Math.max(x, y) < SAMPLE_CELLS - margin);
-  let shown: SheetPoint = { x: SAMPLE_CELLS / 2, y: SAMPLE_CELLS / 2 };
+  let shown: MapPoint = { x: SAMPLE_CELLS / 2, y: SAMPLE_CELLS / 2 };
   let most = 0;
   for (const prop of inner) {
     const { x, y } = prop;
@@ -149,7 +149,7 @@ function paintWallEnd(recipe: TileRecipe): Pixels {
   const end = cols + 1;
   const land = sampleLand([UNDER_WALL, recipe], TILE_SIDE, { cols, terrain: Int16Array.of(0, 0, 0, 1, 1, 0, 0, 0, 0) });
   const [tower] = land.towersOf(end);
-  const { x, y } = drawnCentre(end % cols, 1);
+  const { x, y } = centreAt(end % cols, 1);
   const right = Math.round((tower ? tower.x + tower.prop.width / 2 : x + 0.5) * TILE_SIDE) + 2;
   const bottom = Math.round((tower ? tower.foot : y + 0.3) * TILE_SIDE) + 2;
   return landPainter(land)({ left: right - TILE_SIDE, top: bottom - TILE_SIDE, right, bottom });
@@ -183,12 +183,12 @@ interface Corner {
 
 class Painter {
   private readonly out: Pixels;
-  private readonly scene: TileScene;
+  private readonly scene: HexScene;
   private readonly width: number;
   private readonly height: number;
   /** By pixel: the row-major index of the cell it is in, or -1 off the grid. */
   private readonly cells: Int32Array;
-  /** By pixel: the land of the cell of the last thing drawn there, one of {@link TileScene.land}, or {@link NOBODY}, or {@link WALL}. */
+  /** By pixel: the land of the cell of the last thing drawn there, one of {@link HexScene.land}, or {@link NOBODY}, or {@link WALL}. */
   private readonly standers: Int16Array;
   /** Pixels at {@link TILE_SIDE} a cell to one pixel of the picture. */
   private readonly scale: number;

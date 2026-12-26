@@ -1,16 +1,13 @@
 import type { GridSize } from './hex-layout.js';
-import type { TerrainTile, TileKind } from './terrain-tile.js';
-import type { TileStyle } from './tile-sets.js';
+import type { TerrainLook } from './looks.js';
+import type { StyleAndScale } from './styles.js';
 import { assertWhole } from './tile-values.js';
 
 /** In {@link HexMap.cells}: a cell never seen, of which the picture tells nothing. */
 export const UNSEEN = -1;
 
-/** How a terrain is drawn: by the name of a look, by the name with what is changed of it, or by a recipe; without any it is one plain colour. */
-export type TerrainLook = TileKind | TerrainTile | undefined;
-
 /** A map to draw. Its cells go by their number, `row * cols + col`, both counted from 0. */
-export interface HexMap extends GridSize, TileStyle {
+export interface HexMap extends GridSize, StyleAndScale {
   /** For each cell the index of its terrain in {@link looks}, or {@link UNSEEN}. */
   readonly cells: ArrayLike<number>;
   readonly looks: readonly TerrainLook[];

@@ -1,4 +1,4 @@
-import { CELL_REACH, HALF_HEIGHT, SIDES, centreOfCell, drawnCentre } from './hex-layout.js';
+import { CELL_REACH, HALF_HEIGHT, SIDES, centreAt, centreOf } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { farthest, type Reach } from './tile-box.js';
 import { TOWER_FOOT, alongEdge, outsideOf, type Band } from './tile-bands.js';
@@ -7,7 +7,7 @@ import { hideLight, type Light } from './tile-lights.js';
 import type { TileLook, WallLook } from './tile-look.js';
 import { BLACK, emptyPixels, layOver, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type TileFence } from './tile-recipe.js';
-import { pictureSize } from './tile-scene.js';
+import { pictureSize } from './hex-scene.js';
 import type { Picture } from './tile-sprite.js';
 import { remembered } from './tile-values.js';
 
@@ -31,7 +31,7 @@ export interface WallPiece extends Picture {
 /** The farthest off the middle of its cell a tower stands, across the map and down it, in cells. */
 const FARTHEST_TOWER = 1.45;
 /** How far {@link CELL_REACH} goes on at least from the middle of a cell, across and down, in cells. */
-const LEAST_REACH = { aside: 0.5, down: CELL_REACH.south - drawnCentre(0, 0).y } as const;
+const LEAST_REACH = { aside: 0.5, down: CELL_REACH.south - centreAt(0, 0).y } as const;
 
 /** How far the walls of `looks` are drawn past {@link CELL_REACH} of the cell they are in, in cells. */
 export function wallReach(looks: readonly TileLook[]): Reach {
@@ -144,7 +144,7 @@ export class Mason {
   private boundsOf(cell: number): { readonly west: number; readonly east: number; readonly north: number; readonly south: number } {
     const { land, rises, land: { scene: { side, cols, rows, terrain } } } = this;
     const [col, row] = [cell % cols, Math.floor(cell / cols)];
-    const { x, y } = centreOfCell(land.scene, cell);
+    const { x, y } = centreOf(land.scene, cell);
     // The gaps between the hexagons and the edge of the map count to the cells there.
     const isAtEdge = col === 0 || row === 0 || col === cols - 1 || row === rows - 1;
     const [west, east] = isAtEdge ? [col + CELL_REACH.west, col + CELL_REACH.east] : [x - 0.5, x + 0.5];

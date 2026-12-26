@@ -1,25 +1,25 @@
 import { DOCUMENT, Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import {
-  BUILTIN_TILE_IDS, FILTERS, UNSEEN, drawnCentre, isTileSetId, readTileRecipe,
-  type GridSize, type HexMap, type MapFilter, type TileParam, type TileProblem, type TileScale, type TileSetId, type TileStyle, type WrittenRecipe,
+  FILTERS, TERRAIN_KINDS, UNSEEN, centreOf, isStyleId, readTileRecipe,
+  type GridSize, type HexMap, type MapFilter, type MapScale, type StyleAndScale, type StyleId, type TileParam, type TileProblem, type WrittenRecipe,
 } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { parchment } from '../../../examples/style';
-import { BUILTIN_BLOCKS, FIRST_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, newBlock, placedOn, readLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
+import { BUILTIN_BLOCKS, FIRST_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, newBlock, placedOn, readBlockLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
 import { Day } from './day';
 import { FIRST_RANDOM, FRESH_SEED, randomMapOf, type RandomSettings } from './random-map';
 import type { SharedMap } from './share';
 import { written } from './written';
 
 /** The styles of the page: the built-in ones, and one that is written with the package. */
-export type StyleId = TileSetId | 'parchment';
+export type PageStyleId = StyleId | 'parchment';
 export type Tool = 'paint' | 'explore';
 
 /** A map with looks of its own, every cell of it seen, and the cells somebody walked over, the last one where they are. */
 export interface NewMap extends Pick<HexMap, 'cols' | 'rows' | 'cells' | 'looks' | 'scale'> {
   readonly walked?: readonly number[];
   /** The one it is to be seen in; in the one there is without it. */
-  readonly style?: StyleId;
+  readonly style?: PageStyleId;
 }
 
 /** The text of a recipe as somebody types it, the look that could last be read from it, and the block it is of. */
@@ -33,7 +33,7 @@ type Before = Partial<SharedMap> & { readonly random?: RandomSettings; readonly 
 /** How far somebody sees, and how far they remember well and at all, in cells. */
 const SIGHT = { now: 3, faded: 3.5, old: 4.5 };
 const MOST_UNDO = 100;
-const FIRST_CHOSEN = BUILTIN_TILE_IDS.indexOf('forest');
+const FIRST_CHOSEN = TERRAIN_KINDS.indexOf('forest');
 
 /** What is on the page, and what can be done to it. */
 @Injectable({ providedIn: 'root' })
@@ -41,8 +41,8 @@ export class MapState {
   readonly size = signal<GridSize>({ cols: 1, rows: 1 }, { equal: (a, b) => a.cols === b.cols && a.rows === b.rows });
   /** For each cell the place of its block in {@link blocks}. */
   readonly cells = signal<readonly number[]>([0]);
-  readonly styleId = signal<StyleId>('medieval');
-  readonly scale = signal<TileScale>('region');
+  readonly styleId = signal<PageStyleId>('medieval');
+  readonly scale = signal<MapScale>('region');
   readonly blocks = signal<readonly Block[]>(FIRST_BLOCKS);
   /** The place of the block to paint with, whose settings and recipe show. */
   readonly chosen = linkedSignal<readonly Block[], number>({
@@ -86,7 +86,7 @@ export class MapState {
   /** The map there is is the one of {@link random}, with nothing painted over. */
   readonly isRandom = computed(() => this.hasCells(this.made()));
 
-  readonly style = computed<TileStyle>(() => styleOf(this.styleId(), this.scale()));
+  readonly style = computed<StyleAndScale>(() => styleOf(this.styleId(), this.scale()));
 
   private readonly draft = signal<Draft | null>(null);
   /** The recipe of the chosen block as text; null for a block with a built-in picture. */
@@ -105,8 +105,8 @@ export class MapState {
 
   /** Which cells were ever seen, and what lies over those that are out of sight, twice where they are half forgotten. The same while somebody paints. */
   private readonly sight = computed(() => {
-    const { cols, rows } = this.size();
-    const centres = Array.from({ length: cols * rows }, (_, cell) => drawnCentre(cell % cols, Math.floor(cell / cols)));
+    const size = this.size();
+    const centres = Array.from({ length: size.cols * size.rows }, (_, cell) => centreOf(size, cell));
     const farFrom = (walked: readonly number[]) => centres.map(({ x, y }) => Math.min(...walked.map(at => Math.hypot(centres[at].x - x, centres[at].y - y))));
     const [near, far] = [farFrom(this.walked()), farFrom([this.here()])];
     const over = (least: number): MapFilter => ({ ...FILTERS.remembered, cells: [...near.keys()].filter(cell => far[cell] > SIGHT.now && near[cell] > least && near[cell] <= SIGHT.old) });
@@ -135,7 +135,7 @@ export class MapState {
 
   /** Adds a block with the recipe that the chosen one is drawn with in the style of the map, and takes it. */
   copyAsRecipe(): void {
-    this.addCopy(readLook(recipeOf(this.block().look, this.style()))!);
+    this.addCopy(readBlockLook(recipeOf(this.block().look, this.style()))!);
   }
 
   private addCopy(look: BlockLook): void {
@@ -176,9 +176,9 @@ export class MapState {
     this.replace({ name: read });
   }
 
-  /** Changes a setting of the chosen block, in the place of a recipe half written; the style of the map counts without a `value` for `set`. */
-  set(key: TileParam | 'set', value: string | undefined): void {
-    this.changeLook(readLook({ ...this.block().look, [key]: value })!);
+  /** Changes a setting of the chosen block, in the place of a recipe half written; the style of the map counts without a `value` for `style`. */
+  set(key: TileParam | 'style', value: string | undefined): void {
+    this.changeLook(readBlockLook({ ...this.block().look, [key]: value })!);
   }
 
   /** Takes every setting of the chosen block back, if it has a built-in picture. */
@@ -192,7 +192,7 @@ export class MapState {
     const [{ from, number, look }, place] = [this.block(), this.chosen()];
     if ('kind' in look) return;
     if (this.before().at(-1)?.writes !== place) this.note({ blocks: this.blocks(), draft: this.draft(), writes: place });
-    const read = readLook(readRecipeText(text).recipe) ?? look;
+    const read = readBlockLook(readRecipeText(text).recipe) ?? look;
     if (read !== look) this.replace({ look: read });
     this.draft.set({ from, number, look: read, text });
   }
@@ -315,12 +315,12 @@ export class MapState {
   }
 }
 
-export function isStyleId(value: unknown): value is StyleId {
-  return value === 'parchment' || isTileSetId(value);
+export function isPageStyleId(value: unknown): value is PageStyleId {
+  return value === 'parchment' || isStyleId(value);
 }
 
-export function styleOf(id: StyleId, scale: TileScale): TileStyle {
-  return { set: id === 'parchment' ? parchment : id, scale };
+export function styleOf(id: PageStyleId, scale: MapScale): StyleAndScale {
+  return { style: id === 'parchment' ? parchment : id, scale };
 }
 
 /** What `text` holds: a recipe with what is wrong in it, or what keeps it from being JSON. */

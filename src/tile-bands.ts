@@ -1,8 +1,8 @@
-import { HALF_HEIGHT, SIDES, drawnCentre, pastSide } from './hex-layout.js';
+import { HALF_HEIGHT, SIDES, centreAt, pastSide } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
+import type { HexScene } from './hex-scene.js';
 import type { BandLook, GateLie } from './tile-look.js';
 import { MIN_STRIP, TILE_SIDE } from './tile-recipe.js';
-import type { TileScene } from './tile-scene.js';
 import { clamp } from './tile-values.js';
 
 export type Point = readonly [x: number, y: number];
@@ -117,11 +117,11 @@ interface Stretch {
  */
 export class Bands {
   /** The bands of `scene`; null when none of its terrains lies in one. */
-  static of(scene: TileScene): Bands | null {
+  static of(scene: HexScene): Bands | null {
     return scene.looks.some(look => look.band) ? new Bands(scene) : null;
   }
 
-  private constructor(private readonly scene: TileScene) {}
+  private constructor(private readonly scene: HexScene) {}
 
   /** The bands of those of `terrains` that lie in one around the cell with this row-major index, in the same order. */
   near(cell: number, terrains: readonly number[]): readonly Band[] {
@@ -831,7 +831,7 @@ function beside({ col, row }: At, side: number): At {
 }
 
 function centreOf({ col, row }: At): Point {
-  const { x, y } = drawnCentre(col, row);
+  const { x, y } = centreAt(col, row);
   return [x, y];
 }
 

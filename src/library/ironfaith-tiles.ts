@@ -1,4 +1,4 @@
-import type { Style } from '../tile-sets.js';
+import type { Style } from '../styles.js';
 import { FURNACE_SMOKE, GREY_MIST } from './above-looks.js';
 import { builtOver, crackedEarth, dirtRoad, driftedSnow, dunes, fineSand, flaggedCourt, forestFloor, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, strewnRubble, tendedGrounds, tilledSoil, troddenEarth } from './grounds.js';
 import { BONE, BRASS, CLOTH, DARK, FIRE, FIRELIGHT, IRON, LAMP, LAMPLIGHT, ROSELIGHT, SHADE, SMOKE } from './ironfaith-paint.js';

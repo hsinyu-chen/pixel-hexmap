@@ -19,7 +19,7 @@ function hourAfter(ms: number): number {
   return (to + (next + (next < to ? 24 : 0) - to) * (passed - STAYS) / (1 - STAYS)) % 24;
 }
 
-const isSame = (a: MapFilter | null, b: MapFilter | null) => a?.color === b?.color && a?.share === b?.share && a?.lights === b?.lights;
+const isSame = (a: MapFilter | null, b: MapFilter | null) => a?.color === b?.color && a?.opacity === b?.opacity && a?.lights === b?.lights;
 
 /** The time of day on the map, which passes while the page shows. */
 @Injectable({ providedIn: 'root' })

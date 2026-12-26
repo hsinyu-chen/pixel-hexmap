@@ -1,4 +1,4 @@
-import type { Style } from '../tile-sets.js';
+import type { Style } from '../styles.js';
 import { GREY_MIST } from './above-looks.js';
 import { builtOver, crackedEarth, driftedSnow, dunes, fineSand, flaggedCourt, hillside, meadow, mountainside, openSea, runningWater, stainedYard, stillWater, tendedGrounds, tilledSoil, troddenEarth } from './grounds.js';
 import { estate } from './manor-parts.js';

@@ -1,5 +1,6 @@
-import type { HexMap, TerrainLook } from '../hex-map.js';
-import type { BuiltinTileId } from '../tile-sets.js';
+import type { HexMap } from '../hex-map.js';
+import type { TerrainLook } from '../looks.js';
+import type { TerrainKind } from '../styles.js';
 import { biomeAt, type Ground } from './biomes.js';
 import { Chance, sharesOf } from './chance.js';
 import { cellsWhere, gridOf, type Grid } from './grid.js';
@@ -26,7 +27,7 @@ export interface RandomMap {
 }
 
 /** What comes after the biomes in the `looks`. */
-const BUILT = ['sea', 'lake', 'river', 'road', 'town', 'structure', 'farmland'] as const satisfies readonly BuiltinTileId[];
+const BUILT = ['sea', 'lake', 'river', 'road', 'town', 'structure', 'farmland'] as const satisfies readonly TerrainKind[];
 
 /** How much colder the north is than the south, against the hills of the field, which go from -1 to 1. */
 const NORTH = 1.7;
@@ -34,7 +35,7 @@ const NORTH = 1.7;
 export function randomMap(settings: RandomMapSettings = {}): RandomMap {
   const { cols, rows, seed, land, temperature, moisture, mountains, towns: mostTowns, rivers: mostRivers, biomes } = completed(settings);
   const grid = gridOf({ cols, rows });
-  const { count, span, besides } = grid;
+  const { count, span, neighbours } = grid;
   const chance = new Chance(seed);
 
   const isLand = landOf(grid, land, chance);
@@ -51,7 +52,7 @@ export function randomMap(settings: RandomMapSettings = {}): RandomMap {
   };
   const isSea = (cell: number) => !isLand[cell] && !isLake[cell];
   const groundOf = (cell: number): Ground => ({
-    height: shares.height[cell], temperature: shares.temperature[cell], moisture: shares.moisture[cell], isCoast: besides[cell].some(isSea),
+    height: shares.height[cell], temperature: shares.temperature[cell], moisture: shares.moisture[cell], isCoast: neighbours[cell].some(isSea),
   });
 
   const isRiver = new Set(rivers.flat());
@@ -60,7 +61,7 @@ export function randomMap(settings: RandomMapSettings = {}): RandomMap {
   const roads = roadsOf(grid, towns, {
     isOpen: cell => isLand[cell] === 1 && !isLake[cell],
     isRiver: cell => isRiver.has(cell),
-    isShore: cell => besides[cell].some(isSea),
+    isShore: cell => neighbours[cell].some(isSea),
     heightOf: cell => shares.height[cell],
     roughOf: cell => (rough[cell] + 1) / 2,
   });

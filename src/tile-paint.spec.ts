@@ -1,26 +1,26 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { drawnCellAt, drawnCentre, hexDistance } from './hex-layout.js';
+import { cellAt, centreAt, hexDistance } from './hex-layout.js';
 import { UNSEEN, type HexMap } from './hex-map.js';
-import type { KindTile } from './terrain-tile.js';
+import type { KindLook } from './looks.js';
 import { Land } from './tile-land.js';
-import { tileIn } from './tile-library.js';
+import { recipeIn } from './tile-library.js';
 import { lookOf } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { lightness, rgbOf, type Pixels } from './tile-pixels.js';
 import { TILE_PATTERNS, TILE_SIDE, readTileRecipe, type TileRecipe } from './tile-recipe.js';
-import { TERRAIN_PALETTE, pictureSize, pixelsPerCell, recipeOf, hexScene, wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
-import { TILE_SCALES, TILE_SET_IDS, kindsAt } from './tile-sets.js';
+import { TERRAIN_PALETTE, hexScene, pictureSize, pixelsPerCell, recipeOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import { MAP_SCALES, STYLE_IDS, kindsAt } from './styles.js';
 import { atNumber, letterMap, numberOf, seenAs, type At, type Seen } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, firstDifference, joinedPicture, paintedOnce, pixelWords, wholePicture } from './testing/picture-compare.js';
 
-const scenePainter = (scene: TileScene) => landPainter(new Land(scene));
-const boxBetween = (before: TileScene, next: TileScene): PixelBox | null => changedBetween(new Land(before), new Land(next));
+const scenePainter = (scene: HexScene) => landPainter(new Land(scene));
+const boxBetween = (before: HexScene, next: HexScene): PixelBox | null => changedBetween(new Land(before), new Land(next));
 /** `scene` with cells of `side` pixels, as a map with too many of them for larger ones has. */
-const atSide = (scene: TileScene, recipes: readonly TileRecipe[], side: number): TileScene => ({ ...scene, side, looks: recipes.map(recipe => lookOf(recipe, side)) });
+const atSide = (scene: HexScene, recipes: readonly TileRecipe[], side: number): HexScene => ({ ...scene, side, looks: recipes.map(recipe => lookOf(recipe, side)) });
 const lined = (map: HexMap, seen: Seen | null = null) => hexScene({ ...seenAs(map, seen), gridLines: true });
 
-const pictured = (scene: TileScene): Pixels => wholePicture(new Land(scene));
+const pictured = (scene: HexScene): Pixels => wholePicture(new Land(scene));
 /** The picture of `map` with the lines between its cells. */
 const painted = (map: HexMap, seen: Seen | null = null): Pixels => pictured(lined(map, seen));
 
@@ -30,7 +30,7 @@ const colorAt = ({ width, data }: Pixels, x: number, y: number) => [...data.suba
 /** The cell of a pixel of the whole picture of a map, by the layout rather than by the painter. */
 const cellOfPixel = ({ width, height }: Pixels, side: number, x: number, y: number): At => {
   const cols = width / side - 0.5;
-  return atNumber(cols, drawnCellAt({ cols, rows: height / side - 0.5 }, { x: (x + 0.5) / side, y: (y + 0.5) / side })!);
+  return atNumber(cols, cellAt({ cols, rows: height / side - 0.5 }, { x: (x + 0.5) / side, y: (y + 0.5) / side })!);
 };
 
 /** A flat colour at `height`. */
@@ -103,14 +103,14 @@ describe('scenePainter', () => {
     const SIZE = 26;
     const grown = (shapes: readonly object[], width: number, height: number) => readTileRecipe({ ground: { base: '#777777' }, props: [{ width, height, grows: true, amount: 9, shapes }] }).recipe as TileRecipe;
     const recipes: Readonly<Record<string, TileRecipe>> = {
-      mountain: tileIn({}, 'mountain'),
-      hills: tileIn({}, 'hills'),
+      mountain: recipeIn({}, 'mountain'),
+      hills: recipeIn({}, 'hills'),
       'off its middle': grown([{ kind: 'peak', x: 12, w: 12, h: 15, color: '#884444' }], 24, 15),
       flat: grown([{ kind: 'dome', w: 24, h: 3, color: '#884444' }], 24, 3),
       glowing: grown([{ kind: 'ellipse', w: 14, h: 16, color: '#ffaa00', glow: true }], 14, 16),
     };
     const rows = (hole: At | null, size: number) => Array.from({ length: size }, (_, r) => Array.from({ length: size }, (_, c) => (hole?.[0] === c && hole[1] === r ? 'g' : 'm')).join(''));
-    const sceneOf = (recipe: TileRecipe, hole: At | null, size = SIZE) => atSide(hexScene(letterMap(rows(hole, size), { m: recipe, g: 'grass' })), [recipe, tileIn({}, 'grass')], side);
+    const sceneOf = (recipe: TileRecipe, hole: At | null, size = SIZE) => atSide(hexScene(letterMap(rows(hole, size), { m: recipe, g: 'grass' })), [recipe, recipeIn({}, 'grass')], side);
 
     const withHole = paintedOnce(name => new Land(sceneOf(recipes[name], [9, 11], 16)));
     const withoutHole = paintedOnce(name => new Land(sceneOf(recipes[name], null)));
@@ -204,7 +204,7 @@ describe('scenePainter', () => {
       const sight = new Set([5, 14]);
       const image = pictured(hexScene(seenAs(map, sight)));
       const brightness = (x: number, y: number) => colorAt(image, x, y)[0];
-      const [west, east] = [drawnCentre(0, 1), drawnCentre(4, 2)].map(({ x, y }) => [Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)]);
+      const [west, east] = [centreAt(0, 1), centreAt(4, 2)].map(({ x, y }) => [Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)]);
       for (const past of [15, 18, 21]) {
         expect(brightness(west[0] - past, west[1])).toBeLessThanOrEqual(brightness(west[0] - 9, west[1]));
         expect(brightness(east[0] + past, east[1])).toBeLessThanOrEqual(brightness(east[0] + 9, east[1]));
@@ -286,7 +286,7 @@ describe('scenePainter', () => {
       for (let x = 0; x < image.width; x++) {
         const cell = cellOfPixel(image, TILE_SIDE, x, y);
         if (Math.min(...cell) < 1 || Math.max(...cell) > 10) continue;
-        const centre = drawnCentre(...cell);
+        const centre = centreAt(...cell);
         const share = hexDistance((x + 0.5) / TILE_SIDE - centre.x, (y + 0.5) / TILE_SIDE - centre.y) > -0.17 ? border : middle;
         share.all++;
         if (hexOf(colorAt(image, x, y)) === '#ff00ff') share.pink++;
@@ -434,7 +434,7 @@ describe('changedBox', () => {
   const wideSight = new Set(Array(WIDE * WIDE).keys());
   const all = new Set(Array(SIDE * SIDE).keys());
   /** Wide mountains, at half the pixels a cell to paint all of their many cells in a quarter of the time. */
-  const mountains = (map: HexMap, seen: Seen | null = null) => atSide(lined(map, seen), Object.values(tiles).map(id => tileIn({}, id)), TILE_SIDE / 2);
+  const mountains = (map: HexMap, seen: Seen | null = null) => atSide(lined(map, seen), Object.values(tiles).map(id => recipeIn({}, id)), TILE_SIDE / 2);
 
   it.each([
     ['a terrain', () => [lined(letterMap(rows, tiles)), lined(letterMap(changedRows([8, 8], rows[8][8] === 'g' ? 'm' : 'g'), tiles))] as const],
@@ -502,7 +502,7 @@ describe('changedBox', () => {
     const densities = ['sparse', 'normal', 'dense'] as const;
     const kinds = ['grass', 'forest', 'mountain', 'town', 'river', 'road', 'wall', 'farmland', 'snow'] as const;
     const first = numbers(6).map(i => ({ kind: pick(i < 2 ? kinds.slice(0, 3) : kinds), density: pick(densities) }));
-    const looks: readonly KindTile[] = [...first, { ...first[0], density: pick(densities) }, { ...first[1], density: pick(densities) }];
+    const looks: readonly KindLook[] = [...first, { ...first[0], density: pick(densities) }, { ...first[1], density: pick(densities) }];
     const cells = numbers(cols * 10);
     const middles = numbers(12).map(() => ({ cell: pick(cells), look: pick(numbers(count)) }));
     const farOff = (a: number, b: number) => Math.hypot(a % cols - b % cols, Math.floor(a / cols) - Math.floor(b / cols));
@@ -516,7 +516,7 @@ describe('changedBox', () => {
     };
     const [at, look] = [pick(cells), pick(numbers(count))];
     const change = pick([{ density: pick(densities) }, { tone: 'dark' }, { size: 'large' }] as const);
-    const changed: HexMap = seed % 2 ? { ...map, cells: Array.from(map.cells, (of, cell) => (cell === at ? look : of)) } : { ...map, looks: looks.map((tile, i) => (i === look ? { ...tile, ...change } : tile)) };
+    const changed: HexMap = seed % 2 ? { ...map, cells: Array.from(map.cells, (of, cell) => (cell === at ? look : of)) } : { ...map, looks: looks.map((same, i) => (i === look ? { ...same, ...change } : same)) };
     const [before, next] = [map, changed].map(one => new Land(hexScene(one)));
     const box = changedBetween(before, next) ?? { left: 0, top: 0, right: 0, bottom: 0 };
     expect(differencesOutside(box, wholePicture(before), wholePicture(next)).outside).toEqual([]);
@@ -577,9 +577,9 @@ describe('recipeOf', () => {
     const drawn = recipeOf(own);
     expect(drawn).toEqual(own);
     expect(recipeOf(own)).toBe(drawn);
-    expect(recipeOf({ kind: 'forest' })).toBe(tileIn({}, 'forest'));
-    for (const tile of [undefined, null, { kind: 'plain' }] as const) {
-      const plain = recipeOf(tile, {}, TERRAIN_PALETTE.length + 1);
+    expect(recipeOf({ kind: 'forest' })).toBe(recipeIn({}, 'forest'));
+    for (const look of [undefined, null, { kind: 'plain' }] as const) {
+      const plain = recipeOf(look, {}, TERRAIN_PALETTE.length + 1);
       expect(plain.ground.base).toBe(TERRAIN_PALETTE[1]);
       expect(plain.props).toEqual([]);
     }
@@ -589,14 +589,14 @@ describe('recipeOf', () => {
     const own = { ...flat('#010203', 3, { tone: 'dark' }), props: [FLOWER, { name: 'coral', amount: 3, part: 'bare_tree' }] } as const;
     const { props, ...rest } = recipeOf(own);
     expect(rest).toEqual({ height: 3, liquid: false, ground: { base: '#010203', layers: [] }, tone: 'dark' });
-    expect(props).toEqual([FLOWER, { ...tileIn({ set: 'gothic' }, 'grass').props[1], name: 'coral', amount: 3 }]);
+    expect(props).toEqual([FLOWER, { ...recipeIn({ style: 'gothic' }, 'grass').props[1], name: 'coral', amount: 3 }]);
   });
 
   it('lays what is changed of a look over it, and leaves the look itself as it is', () => {
-    const tile = { kind: 'forest', density: 'dense', size: 'normal', tone: 'dark' } as const;
-    expect(recipeOf(tile)).toEqual({ ...tileIn({}, 'forest'), density: 'dense', tone: 'dark' });
-    expect(tileIn({}, 'forest')).not.toHaveProperty('density');
-    expect(recipeOf({ kind: 'forest', density: 'normal', tone: 'normal' })).toBe(tileIn({}, 'forest'));
+    const look = { kind: 'forest', density: 'dense', size: 'normal', tone: 'dark' } as const;
+    expect(recipeOf(look)).toEqual({ ...recipeIn({}, 'forest'), density: 'dense', tone: 'dark' });
+    expect(recipeIn({}, 'forest')).not.toHaveProperty('density');
+    expect(recipeOf({ kind: 'forest', density: 'normal', tone: 'normal' })).toBe(recipeIn({}, 'forest'));
     expect(recipeOf({ kind: 'plain', tone: 'dark' }, {}, 1)).toMatchObject({ ground: { base: TERRAIN_PALETTE[1] }, props: [], tone: 'dark' });
   });
 });
@@ -609,9 +609,9 @@ describe('TERRAIN_PALETTE', () => {
 });
 
 describe('paintSample', () => {
-  it.each(TILE_SCALES.flatMap(scale => TILE_SET_IDS.map(set => [set, scale] as const)))('draws a full square that tells one look of the %s style from another on the map of a %s', (set, scale) => {
+  it.each(MAP_SCALES.flatMap(scale => STYLE_IDS.map(style => [style, scale] as const)))('draws a full square that tells one look of the %s style from another on the map of a %s', (style, scale) => {
     const kinds = kindsAt(scale);
-    const samples = kinds.map(id => paintSample(tileIn({ set, scale }, id)));
+    const samples = kinds.map(id => paintSample(recipeIn({ style, scale }, id)));
     for (const { width, height, data } of samples) {
       expect([width, height]).toEqual([TILE_SIDE, TILE_SIDE]);
       expect(data.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);

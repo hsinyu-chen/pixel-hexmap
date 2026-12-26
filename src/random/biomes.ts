@@ -1,4 +1,4 @@
-import type { TerrainLook } from '../hex-map.js';
+import type { TerrainLook } from '../looks.js';
 
 /** From one value to another, both in it, each from 0 to 1. */
 export type BiomeRange = readonly [from: number, to: number];

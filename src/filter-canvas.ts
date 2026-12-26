@@ -1,8 +1,8 @@
+import { joinedBox, type HexScene, type PixelBox } from './hex-scene.js';
 import type { MapFilter } from './map-filter.js';
 import { ALL, FilterPart, emptyLike, putPixels, resized, type MapCanvases, type PictureSize, type PiecePainter } from './map-canvases.js';
 import { regionPainter } from './tile-filter.js';
 import type { Land } from './tile-land.js';
-import { joinedBox, type PixelBox, type TileScene } from './tile-scene.js';
 
 /** The picture of a filter over some cells. */
 class Region extends FilterPart {
@@ -11,8 +11,8 @@ class Region extends FilterPart {
   }
 
   /** Whether it is the picture of `filter` too. */
-  isOf({ cells, color, share }: MapFilter): boolean {
-    return this.filter.cells === cells && this.filter.color === color && this.filter.share === share;
+  isOf({ cells, color, opacity }: MapFilter): boolean {
+    return this.filter.cells === cells && this.filter.color === color && this.filter.opacity === opacity;
   }
 
   painter(land: Land): PiecePainter {
@@ -81,7 +81,7 @@ export class FilterCanvas {
    * Readies the parts of the filters for a map that differs from the one before in `box`. Gives those to be painted along with it there: all that are wanted but the
    * ones that more is left of than that. On an empty canvas they show as they are painted.
    */
-  follow(scene: TileScene, size: PictureSize, box: PixelBox, isEmpty: boolean): readonly FilterPart[] {
+  follow(scene: HexScene, size: PictureSize, box: PixelBox, isEmpty: boolean): readonly FilterPart[] {
     if (isEmpty) {
       this.change(this.wanted, this.wanted);
       // What lay over the map before would show over nothing.
@@ -112,10 +112,10 @@ export class FilterCanvas {
     const { left, top, right, bottom } = box ?? { left: 0, top: 0, right: canvas.width, bottom: canvas.height };
     const [width, height] = [right - left, bottom - top];
     if (width === 0 || height === 0) return;
-    const draw = (from: HTMLCanvasElement | null, how: GlobalCompositeOperation, share: number) => {
-      if (!from || share === 0) return;
+    const draw = (from: HTMLCanvasElement | null, how: GlobalCompositeOperation, opacity: number) => {
+      if (!from || opacity === 0) return;
       context.globalCompositeOperation = how;
-      context.globalAlpha = share;
+      context.globalAlpha = opacity;
       context.drawImage(from, left, top, width, height, left, top, width, height);
     };
     context.save();
@@ -126,13 +126,13 @@ export class FilterCanvas {
     context.clearRect(left, top, width, height);
     const { filters } = this.laid;
     const regions = this.laid.regions.values();
-    for (const { color, share, lights = 0, cells } of filters) {
+    for (const { color, opacity, lights = 0, cells } of filters) {
       if (cells) {
         draw(regions.next().value?.canvas ?? null, 'source-over', 1);
         continue;
       }
       context.globalCompositeOperation = 'source-over';
-      context.globalAlpha = share;
+      context.globalAlpha = opacity;
       context.fillStyle = color;
       context.fillRect(left, top, width, height);
       draw(map.guides.shining, 'destination-out', lights);
@@ -144,6 +144,12 @@ export class FilterCanvas {
       draw(map.picture, 'destination-in', 1);
     }
     context.restore();
+  }
+
+  /** Lets the pictures of all regions go; what lies on the canvas stays. */
+  dispose(): void {
+    this.change(NOTHING, NOTHING);
+    this.canvas = null;
   }
 
   /** All that is painted for `layers`. */

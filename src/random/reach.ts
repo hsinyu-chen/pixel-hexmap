@@ -15,7 +15,7 @@ export interface Reach {
  * Goes out from `starts` over the grid, always on to the nearest cell not reached yet. `farOf` says how far `next` is when it is reached from
  * `cell`, itself `far`; infinite where there is no way.
  */
-export function reach({ count, besides }: Grid, starts: readonly number[], farOf: (far: number, next: number, cell: number) => number, startAt: (start: number) => number = () => 0): Reach {
+export function reach({ count, neighbours }: Grid, starts: readonly number[], farOf: (far: number, next: number, cell: number) => number, startAt: (start: number) => number = () => 0): Reach {
   const far = new Float64Array(count).fill(Infinity);
   const before = new Int32Array(count).fill(-1);
   const startOf = new Int32Array(count).fill(-1);
@@ -28,7 +28,7 @@ export function reach({ count, besides }: Grid, starts: readonly number[], farOf
     isDone[cell] = 1;
     order.push(cell);
     startOf[cell] = before[cell] < 0 ? cell : startOf[before[cell]];
-    for (const next of besides[cell]) {
+    for (const next of neighbours[cell]) {
       if (isDone[next]) continue;
       const at = farOf(far[cell], next, cell);
       if (at >= far[next]) continue;

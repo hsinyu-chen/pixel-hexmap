@@ -1,22 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { centreOfCell } from './hex-layout.js';
-import { UNSEEN, type TerrainLook } from './hex-map.js';
-import type { TerrainTile } from './terrain-tile.js';
+import { centreOf } from './hex-layout.js';
+import { UNSEEN } from './hex-map.js';
+import type { TerrainLook } from './looks.js';
+import type { Look } from './looks.js';
 import { Land } from './tile-land.js';
 import { lookOf } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { landPainter, piecesOf } from './tile-paint.js';
 import { paramsOf } from './tile-params.js';
 import { TILE_PARAMS, TILE_SIDE, type TileParams } from './tile-recipe.js';
-import { hexScene, pictureSize, recipeOf, wholeBox } from './tile-scene.js';
-import { TILE_SCALES, TILE_SET_IDS } from './tile-sets.js';
+import { hexScene, pictureSize, recipeOf, wholeBox } from './hex-scene.js';
+import { MAP_SCALES, STYLE_IDS } from './styles.js';
 import { letterMap, seenAs, seenBut, type At, type Seen } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, firstDifference, wholePicture } from './testing/picture-compare.js';
 
 const SPILLING = TILE_PARAMS.spill.filter(spill => spill !== 'none');
 const WAYS = SPILLING.flatMap(spill => TILE_PARAMS.splash.flatMap(splash => TILE_PARAMS.fringe.map(fringe => ({ spill, splash, fringe }))));
 const SPILLS_BY_ITSELF = ['snow', 'beach', 'desert', 'barren', 'swamp'] as const;
-const OTHERS: Readonly<Record<string, TerrainTile>> = { g: { kind: 'grass' }, f: { kind: 'forest' }, m: { kind: 'mountain' }, w: { kind: 'sea' }, r: { kind: 'road' }, d: { kind: 'desert', spill: 'none' } };
+const OTHERS: Readonly<Record<string, Look>> = { g: { kind: 'grass' }, f: { kind: 'forest' }, m: { kind: 'mountain' }, w: { kind: 'sea' }, r: { kind: 'road' }, d: { kind: 'desert', spill: 'none' } };
 const [COLS, ROWS] = [9, 7];
 
 const landOf = (rows: readonly string[], looks: Readonly<Record<string, TerrainLook>>, sight: Seen | null = null) => new Land(hexScene(seenAs(letterMap(rows, looks), sight)));
@@ -52,7 +53,7 @@ describe.each(WAYS)('land that spills $spill, with $splash splash and a $fringe 
       const least = spotsOf(withSnow(rows, { spill: 'slight' }));
       expect(spots.filter(({ shows }, at) => (shows === 'w') !== (least[at].shows === 'w'))).toEqual([]);
       [...rows.join('')].forEach((letter, cell) => {
-        const { x, y } = centreOfCell(land.scene, cell);
+        const { x, y } = centreOf(land.scene, cell);
         expect(spots[Math.floor(y * TILE_SIDE) * width + Math.floor(x * TILE_SIDE)].shows, `cell ${cell}`).toBe(letter);
       });
       const isFar = (cell: number) => cell >= 0 && !land.around(cell).kinds.includes(0);
@@ -136,8 +137,8 @@ describe('spill', () => {
     expect(both({ spill: 'none' }, { spill: 'wide' })).toBeLessThan(both({ spill: 'none' }, { spill: 'none' }));
   });
 
-  it.each(TILE_SCALES)('is what loose land has in every style on a map of a %s', scale => {
-    for (const set of TILE_SET_IDS) for (const kind of SPILLS_BY_ITSELF) expect(paramsOf(recipeOf(kind, { set, scale })).spill, `${kind} of ${set}`).not.toBe('none');
+  it.each(MAP_SCALES)('is what loose land has in every style on a map of a %s', scale => {
+    for (const style of STYLE_IDS) for (const kind of SPILLS_BY_ITSELF) expect(paramsOf(recipeOf(kind, { style, scale })).spill, `${kind} of ${style}`).not.toBe('none');
   });
 
   it('is painted the same in pieces beside water with straight edges', () => {

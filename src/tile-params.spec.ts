@@ -1,16 +1,16 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FILTERS, type MapFilter } from './map-filter.js';
-import type { TerrainTile } from './terrain-tile.js';
+import type { Look, TerrainLook } from './looks.js';
 import { Land } from './tile-land.js';
-import { tileIn } from './tile-library.js';
+import { recipeIn } from './tile-library.js';
 import { lookOf } from './tile-look.js';
-import { layFilters, type FilterGuides } from './tile-filter.js';
+import { applyFilters, type FilterGuides } from './tile-filter.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { paramsOf, usefulParams } from './tile-params.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
 import { TILE_PARAMS, TILE_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
-import { recipeOf, hexScene, wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
-import { BUILTIN_TILE_IDS, TILE_SCALES, TILE_SET_IDS } from './tile-sets.js';
+import { hexScene, recipeOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import { MAP_SCALES, STYLE_IDS, TERRAIN_KINDS } from './styles.js';
 import { drawScaled } from './tile-sprite.js';
 import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
 import { letterMap, seenAs, type At, type Seen } from './testing/letter-map.js';
@@ -23,20 +23,20 @@ const BLOCK = readable({ ground: { base: '#806040' }, props: [{ amount: 7, shape
 /** Darker than any ground of the library. */
 const DARKEST = readable({ height: 1, ground: { base: '#1c1828', layers: [{ pattern: 'blotches', color: '#262038', size: 6, amount: 3 }, { pattern: 'dots', color: '#8d86b8', size: 5, amount: 1 }] } });
 
-function sceneOf(rows: readonly string[], tiles: Readonly<Record<string, TerrainTile>>, side = TILE_SIDE, sight: Seen | null = null): TileScene {
-  const looks = Object.values(tiles).map((tile, i) => lookOf(recipeOf(tile, {}, i), side));
-  return { ...hexScene(seenAs(letterMap(rows, tiles), sight)), side, looks };
+function sceneOf(rows: readonly string[], looks: Readonly<Record<string, TerrainLook>>, side = TILE_SIDE, sight: Seen | null = null): HexScene {
+  const made = Object.values(looks).map((look, i) => lookOf(recipeOf(look, {}, i), side));
+  return { ...hexScene(seenAs(letterMap(rows, looks), sight)), side, looks: made };
 }
 
-function painted(scene: TileScene, box: PixelBox = wholeBox(scene)): Pixels {
+function painted(scene: HexScene, box: PixelBox = wholeBox(scene)): Pixels {
   return landPainter(new Land(scene))(box);
 }
 
 const square = (size: number) => Array.from({ length: size }, () => 'a'.repeat(size));
 
-/** How many props stand on 14 × 14 cells of `tile`, the large ones of those that grow alone. */
-function standing(tile: TerrainTile): number {
-  const land = new Land(sceneOf(square(14), { a: tile }));
+/** How many props stand on 14 × 14 cells of `look`, the large ones of those that grow alone. */
+function standing(look: TerrainLook): number {
+  const land = new Land(sceneOf(square(14), { a: look }));
   return Array.from({ length: 14 * 14 }, (_, cell) => land.propsOf(cell).length + (land.relief?.standingOn(cell).filter(({ prop, height }) => height > prop.tallest / 4).length ?? 0)).reduce((sum, count) => sum + count, 0);
 }
 
@@ -58,26 +58,26 @@ function meanColor({ data }: Pixels): number[] {
 }
 
 it('takes a parameter that is undefined as one that is left out', () => {
-  const recipe = tileIn({ set: 'medieval' }, 'road');
+  const recipe = recipeIn({ style: 'medieval' }, 'road');
   expect(paramsOf({ ...recipe, ...Object.fromEntries(Object.keys(TILE_PARAMS).map(key => [key, undefined])) })).toEqual(paramsOf({}));
 });
 
 describe('a setting that a look names', () => {
-  it.each(TILE_SCALES)('is what it is drawn with in every style on a map of a %s, whatever the style has', scale => {
-    for (const set of TILE_SET_IDS) for (const kind of BUILTIN_TILE_IDS) {
-      for (const key of usefulParams(recipeOf(kind, { set, scale }))) for (const value of TILE_PARAMS[key]) {
-        expect(paramsOf(recipeOf({ kind, [key]: value } as TerrainTile, { set, scale }))[key], `${key} of ${kind} in ${set}`).toBe(value);
+  it.each(MAP_SCALES)('is what it is drawn with in every style on a map of a %s, whatever the style has', scale => {
+    for (const style of STYLE_IDS) for (const kind of TERRAIN_KINDS) {
+      for (const key of usefulParams(recipeOf(kind, { style, scale }))) for (const value of TILE_PARAMS[key]) {
+        expect(paramsOf(recipeOf({ kind, [key]: value } as Look, { style, scale }))[key], `${key} of ${kind} in ${style}`).toBe(value);
       }
     }
   });
 
   it('is as good as left out where it is null, as plain data can have it', () => {
-    expect(recipeOf(JSON.parse('{ "kind": "forest", "density": null }') as TerrainTile)).toBe(recipeOf('forest'));
+    expect(recipeOf(JSON.parse('{ "kind": "forest", "density": null }') as Look)).toBe(recipeOf('forest'));
   });
 
   it('leaves the recipe as it is where the style has the same', () => {
     expect(recipeOf({ kind: 'town', density: 'normal', land: 'around', above: 'none' })).toBe(recipeOf('town'));
-    expect(recipeOf({ kind: 'city', density: 'sparse' }, { set: 'western' })).toBe(recipeOf('city', { set: 'western' }));
+    expect(recipeOf({ kind: 'city', density: 'sparse' }, { style: 'western' })).toBe(recipeOf('city', { style: 'western' }));
   });
 });
 
@@ -125,8 +125,8 @@ describe('the size of the props of a terrain', () => {
   const propsOf = (recipe: TileRecipe) => lookOf(recipe, TILE_SIDE).props.map(({ width, height }) => [width * TILE_SIDE, height * TILE_SIDE].map(Math.round));
 
   it('draws pixels and shapes three quarters and one and a half times as large', () => {
-    expect(propsOf({ ...tileIn({}, 'town'), size: 'small' })).toEqual([[7, 7]]);
-    expect(propsOf({ ...tileIn({}, 'town'), size: 'large' })).toEqual([[14, 14]]);
+    expect(propsOf({ ...recipeIn({}, 'town'), size: 'small' })).toEqual([[7, 7]]);
+    expect(propsOf({ ...recipeIn({}, 'town'), size: 'large' })).toEqual([[14, 14]]);
     expect(propsOf({ ...BLOCK, size: 'large' })).toEqual([[36, 36]]);
     const red = (size: TileParams['size']) => {
       const { pixels: { data } } = lookOf({ ...BLOCK, size }, TILE_SIDE).props[0].sprite;
@@ -137,8 +137,8 @@ describe('the size of the props of a terrain', () => {
   });
 
   it('leaves a prop too small to lose a row as it is, but draws it larger', () => {
-    expect(propsOf({ ...tileIn({}, 'grass'), size: 'small' })).toEqual([[5, 3], [7, 7]]);
-    expect(propsOf({ ...tileIn({}, 'grass'), size: 'large' })[0]).toEqual([8, 5]);
+    expect(propsOf({ ...recipeIn({}, 'grass'), size: 'small' })).toEqual([[5, 3], [7, 7]]);
+    expect(propsOf({ ...recipeIn({}, 'grass'), size: 'large' })[0]).toEqual([8, 5]);
   });
 
   it('keeps the shape of a prop of several shapes: a row shorter than the others, a line drawn backwards', () => {
@@ -192,15 +192,15 @@ describe('the tone of a terrain', () => {
   });
 
   it('colours the line of a strip', () => {
-    const lineIn = (tone: TileParams['tone']) => lookOf({ ...tileIn({}, 'road'), strip: { width: 6, line: '#c08040' }, markings: 'drawn', tone }, TILE_SIDE).band!.line;
+    const lineIn = (tone: TileParams['tone']) => lookOf({ ...recipeIn({}, 'road'), strip: { width: 6, line: '#c08040' }, markings: 'drawn', tone }, TILE_SIDE).band!.line;
     expect(lineIn('normal')).toEqual([0xc0, 0x80, 0x40]);
     expect(lineIn('cold')).toEqual([0x9b, 0x86, 0x7a]);
   });
 
   it('is all there is to change of a wall but for its material and what floats over it, and colours its front, its edges, its line and its tower', () => {
-    expect(usefulParams(tileIn({ set: 'colony' }, 'wall'))).toEqual(['tone', 'material', 'above']);
+    expect(usefulParams(recipeIn({ style: 'colony' }, 'wall'))).toEqual(['tone', 'material', 'above']);
     const wall = { rises: 9, teeth: 3, face: '#c08040', edge: '#c08040', tower: { width: 3, height: 3, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['o'], palette: { o: '#c08040' } }] } } as const;
-    const { band } = lookOf({ ...tileIn({ set: 'colony' }, 'wall'), strip: { width: 3, line: '#c08040', wall }, tone: 'cold' }, TILE_SIDE);
+    const { band } = lookOf({ ...recipeIn({ style: 'colony' }, 'wall'), strip: { width: 3, line: '#c08040', wall }, tone: 'cold' }, TILE_SIDE);
     expect([band?.line, band?.wall?.face, band?.wall?.edge, band?.wall?.line]).toEqual([null, [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a], [0x9b, 0x86, 0x7a]]);
     const { pixels, rim } = band!.wall!.tower!.sprite;
     expect([...pixels.data.slice((rim * pixels.width + rim) * 4, (rim * pixels.width + rim) * 4 + 3)]).toEqual([0x9b, 0x86, 0x7a]);
@@ -221,7 +221,7 @@ describe('the tone of a terrain', () => {
     const [seen, unseen] = [null, new Set<number>()].map(sight => painted(sceneOf(square(6), { a: { ...recipe, tone: 'dark' } }, TILE_SIDE, sight), box));
     const [once, twice] = [1, 2].map(times => {
       const picture = { ...seen, data: seen.data.slice() };
-      layFilters(picture, NO_GUIDES, Array<MapFilter>(times).fill(FILTERS.remembered), () => null);
+      applyFilters(picture, NO_GUIDES, Array<MapFilter>(times).fill(FILTERS.remembered), () => null);
       return lightness(picture);
     });
     expect(lightness(seen)).toBeGreaterThan(once * 1.15);
@@ -232,7 +232,7 @@ describe('the tone of a terrain', () => {
 
 describe('the width of a strip', () => {
   const widthOf = (recipe: TileRecipe, width?: TileParams['width']) => Math.round(lookOf({ ...recipe, ...(width && { width }) }, TILE_SIDE).band!.half * 20);
-  const road = (width: number): TileRecipe => ({ ...tileIn({}, 'road'), strip: { width } });
+  const road = (width: number): TileRecipe => ({ ...recipeIn({}, 'road'), strip: { width } });
 
   it.each([[2, [2, 2, 3, 5]], [3, [2, 3, 5, 7]], [4, [3, 4, 6, 9]], [6, [4, 6, 9, 9]], [9, [6, 9, 9, 9]]] as const)('is two thirds, all, one and a half or seven thirds of the %i its recipe has, in the range of a strip', (width, widths) => {
     expect(TILE_PARAMS.width.map(word => widthOf(road(width), word))).toEqual(widths);
@@ -240,14 +240,14 @@ describe('the width of a strip', () => {
   });
 
   it('leaves a wall and what is no strip as they are', () => {
-    expect(TILE_PARAMS.width.map(word => widthOf(tileIn({}, 'wall'), word))).toEqual([3, 3, 3, 3]);
-    expect(lookOf({ ...tileIn({}, 'sea'), width: 'wide' }, TILE_SIDE).band).toBeNull();
+    expect(TILE_PARAMS.width.map(word => widthOf(recipeIn({}, 'wall'), word))).toEqual([3, 3, 3, 3]);
+    expect(lookOf({ ...recipeIn({}, 'sea'), width: 'wide' }, TILE_SIDE).band).toBeNull();
   });
 
-  it.each(TILE_SET_IDS)('is the same for the road and the track of every style, and more for the street of a village that has its own: %s', set => {
-    const widths = (scale: 'region' | 'village') => (['road', 'track'] as const).map(kind => widthOf(tileIn({ set, scale }, kind)));
+  it.each(STYLE_IDS)('is the same for the road and the track of every style, and more for the street of a village that has its own: %s', style => {
+    const widths = (scale: 'region' | 'village') => (['road', 'track'] as const).map(kind => widthOf(recipeIn({ style, scale }, kind)));
     expect(widths('region')).toEqual([3, 3]);
-    expect(widths('village')).toEqual([tileIn({ set, scale: 'village' }, 'road') === tileIn({ set, scale: 'region' }, 'road') ? 3 : 4, 3]);
+    expect(widths('village')).toEqual([recipeIn({ style, scale: 'village' }, 'road') === recipeIn({ style, scale: 'region' }, 'road') ? 3 : 4, 3]);
   });
 
   it('is repainted wherever it changes', () => {
@@ -261,7 +261,7 @@ describe('the width of a strip', () => {
 });
 
 describe('the markings of a road', () => {
-  const asphalt = tileIn({ set: 'modern' }, 'road');
+  const asphalt = recipeIn({ style: 'modern' }, 'road');
   const lineOf = (params: Omit<TileParams, 'above'>, side = TILE_SIDE, recipe: TileRecipe = asphalt) => lookOf({ ...recipe, ...params }, side).band!;
 
   it('show where its edges are straight, and where it says so whatever they are', () => {
@@ -273,9 +273,9 @@ describe('the markings of a road', () => {
 
   it('are of no use to one without a colour for them, nor to a wall, whose line stays', () => {
     expect(usefulParams(asphalt)).toEqual(['tone', 'edge', 'width', 'markings', 'above']);
-    expect(usefulParams(tileIn({}, 'road'))).not.toContain('markings');
-    expect(lineOf({ markings: 'drawn' }, TILE_SIDE, tileIn({}, 'road')).line).toBeNull();
-    expect(lineOf({ markings: 'none' }, TILE_SIDE, tileIn({ set: 'colony' }, 'wall')).wall!.line).not.toBeNull();
+    expect(usefulParams(recipeIn({}, 'road'))).not.toContain('markings');
+    expect(lineOf({ markings: 'drawn' }, TILE_SIDE, recipeIn({}, 'road')).line).toBeNull();
+    expect(lineOf({ markings: 'none' }, TILE_SIDE, recipeIn({ style: 'colony' }, 'wall')).wall!.line).not.toBeNull();
   });
 
   it('part four lanes on a straight one at least seven tenths of a cell wide, where a cell has room for them', () => {
@@ -321,7 +321,7 @@ describe('the layout of a terrain', () => {
 
 describe('what stands on the land around it', () => {
   const rows = ['ggggggg', 'gggtggg', 'ggttttg', 'gggttgg', 'ggggggg'];
-  const mapOf = (tile: TerrainTile) => new Land(sceneOf(rows, { g: { kind: 'grass' }, t: tile }));
+  const mapOf = (look: Look) => new Land(sceneOf(rows, { g: { kind: 'grass' }, t: look }));
   const cells = (land: Land, id: number) => [...land.scene.terrain].flatMap((terrain, cell) => (terrain === id ? [cell] : []));
 
   it('leaves the land as it is without the terrain, but for what stands there', () => {
@@ -331,18 +331,18 @@ describe('what stands on the land around it', () => {
     expect(cells(around, 1).every(cell => around.propsOf(cell).length > 0)).toBe(true);
   });
 
-  const groundOf = (tile: TerrainTile, beside: TerrainTile) => {
-    const { ground, land } = sceneOf(['bbb', 'btb', 'bbb'], { b: beside, t: tile });
+  const groundOf = (look: Look, beside: Look) => {
+    const { ground, land } = sceneOf(['bbb', 'btb', 'bbb'], { b: beside, t: look });
     return ground[4] === land[4] ? 'own' : 'around';
   };
 
-  it.each(TILE_SET_IDS)('is a settlement, a large building or a manor of the %s style', set => {
-    expect((['town', 'structure', 'manor'] as const).map(kind => paramsOf(tileIn({ set, scale: 'region' }, kind)).land)).toEqual(['around', 'around', 'around']);
+  it.each(STYLE_IDS)('is a settlement, a large building or a manor of the %s style', style => {
+    expect((['town', 'structure', 'manor'] as const).map(kind => paramsOf(recipeIn({ style, scale: 'region' }, kind)).land)).toEqual(['around', 'around', 'around']);
   });
 
   it('stands on land, in a city and on a look of its own, but not on water, what else is built or what runs in a band', () => {
     const town = { kind: 'town' } as const;
-    const kindsOf = (ground: 'around' | 'own') => BUILTIN_TILE_IDS.filter(kind => kind !== 'town' && groundOf(town, { kind }) === ground);
+    const kindsOf = (ground: 'around' | 'own') => TERRAIN_KINDS.filter(kind => kind !== 'town' && groundOf(town, { kind }) === ground);
     expect(kindsOf('around')).toEqual(['grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'city', 'graveyard', 'beach', 'desert', 'snow', 'swamp', 'barren']);
     expect(kindsOf('own')).toEqual(['road', 'track', 'square', 'structure', 'manor', 'wall', 'gate', 'fence', 'industry', 'ruins', 'sea', 'lake', 'river', 'void']);
     expect([groundOf(town, { kind: 'plain' }), groundOf(town, BLOCK)]).toEqual(['around', 'around']);
@@ -372,25 +372,25 @@ describe('what stands on the land around it', () => {
 
 describe('usefulParams', () => {
   it('leaves out how what is not there stands, and what does not change what is', () => {
-    expect(usefulParams(tileIn({}, 'sea'))).toEqual(['tone', 'edge', 'above']);
-    expect(usefulParams(tileIn({}, 'mountain'))).toEqual(['density', 'size', 'tone', 'edge', 'spill', 'above']);
-    expect(usefulParams({ ...tileIn({}, 'ruins'), liquid: true })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'above']);
-    expect(usefulParams({ ...tileIn({}, 'ruins'), strip: { width: 5 } })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'width', 'above']);
-    expect(usefulParams(tileIn({}, 'road'))).toEqual(['tone', 'edge', 'width', 'above']);
+    expect(usefulParams(recipeIn({}, 'sea'))).toEqual(['tone', 'edge', 'above']);
+    expect(usefulParams(recipeIn({}, 'mountain'))).toEqual(['density', 'size', 'tone', 'edge', 'spill', 'above']);
+    expect(usefulParams({ ...recipeIn({}, 'ruins'), liquid: true })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'above']);
+    expect(usefulParams({ ...recipeIn({}, 'ruins'), strip: { width: 5 } })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'width', 'above']);
+    expect(usefulParams(recipeIn({}, 'road'))).toEqual(['tone', 'edge', 'width', 'above']);
   });
 
   it('leaves out how densely things stand of which each cell has one', () => {
-    expect(usefulParams({ ...tileIn({}, 'town'), layout: 'each' })).toEqual(['size', 'layout', 'land', 'tone', 'above']);
+    expect(usefulParams({ ...recipeIn({}, 'town'), layout: 'each' })).toEqual(['size', 'layout', 'land', 'tone', 'above']);
   });
 
   it('has edges for what stands on its own ground alone', () => {
-    expect(usefulParams({ ...tileIn({}, 'town'), land: 'own' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'spill', 'above']);
-    expect(usefulParams({ ...tileIn({}, 'town'), land: 'around' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'above']);
-    expect(usefulParams({ ...tileIn({}, 'mountain'), land: 'around' })).toContain('edge');
+    expect(usefulParams({ ...recipeIn({}, 'town'), land: 'own' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'spill', 'above']);
+    expect(usefulParams({ ...recipeIn({}, 'town'), land: 'around' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'above']);
+    expect(usefulParams({ ...recipeIn({}, 'mountain'), land: 'around' })).toContain('edge');
   });
 
   it('has how it spills for land that fills its cells, and the rest of that only where it does', () => {
-    const snow = tileIn({}, 'snow');
+    const snow = recipeIn({}, 'snow');
     expect(usefulParams({ ...snow, spill: 'none' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'spill', 'above']);
     expect(usefulParams({ ...snow, spill: 'slight' })).toEqual(['density', 'size', 'layout', 'land', 'tone', 'edge', 'spill', 'splash', 'fringe', 'above']);
     for (const other of [{ edge: 'straight' }, { land: 'around' }, { liquid: true }, { strip: { width: 5 } }] as const) {
@@ -401,7 +401,7 @@ describe('usefulParams', () => {
 
 describe.each([24, 8, 4, 2])('a map of changed looks with cells of %i pixels', side => {
   const SIZE = side === TILE_SIDE ? 16 : 24;
-  const looks: Readonly<Record<string, TerrainTile>> = {
+  const looks: Readonly<Record<string, Look>> = {
     'large thick mountains': { kind: 'mountain', density: 'dense', size: 'large' },
     'small sparse mountains': { kind: 'mountain', density: 'sparse', size: 'small' },
     'a large thick forest': { kind: 'forest', density: 'dense', size: 'large', tone: 'dark' },
@@ -414,7 +414,7 @@ describe.each([24, 8, 4, 2])('a map of changed looks with cells of %i pixels', s
     'large pieces': { ...BLOCK, props: [{ name: '', amount: 7, part: 'bamboo', color: '#ff7f50' }], size: 'large' },
   };
   const rows = (hole: At | null) => Array.from({ length: SIZE }, (_, r) => Array.from({ length: SIZE }, (_, c) => ((hole?.[0] === c && hole[1] === r) || (c * 7 + r * 5) % 43 === 0 ? 'g' : 'a')).join(''));
-  const mapOf = (tile: TerrainTile, hole: At | null) => sceneOf(rows(hole), { a: tile, g: { kind: 'grass' } }, side);
+  const mapOf = (look: Look, hole: At | null) => sceneOf(rows(hole), { a: look, g: { kind: 'grass' } }, side);
   const withoutHole = paintedOnce(name => new Land(mapOf(looks[name], null)));
   beforeAll(() => Object.keys(looks).forEach(withoutHole));
 

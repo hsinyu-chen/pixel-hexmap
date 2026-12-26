@@ -1,10 +1,10 @@
-import { drawnCentre, type GridSize, type SheetPoint } from './hex-layout.js';
+import { centreAt, type GridSize, type MapPoint } from './hex-layout.js';
 import type { MapKind, MapShape } from './map-prompts.js';
 import { Chance } from './random/chance.js';
 import { apart, cellsWhere, gridOf, offEdge, type Grid } from './random/grid.js';
 import { reach, wayBack } from './random/reach.js';
 
-type Points = readonly SheetPoint[];
+type Points = readonly MapPoint[];
 
 /** One thing to put on a map. Its points are columns and rows, counted from 0. A `spot` stands at each of them, but a `structure`, of any shape but a line, is one building in their middle. */
 export interface MapStep {
@@ -50,7 +50,7 @@ export function cellsOf(size: GridSize, base: MapKind, steps: readonly MapStep[]
   const cells = tops.map(area => area?.terrain ?? base);
   // Where two areas leave a row for a wall between them, the land may bend so that it is two cells wide: what the wall does not take of it goes to the area beside it.
   for (const { points } of steps.filter(({ terrain, shape }) => terrain === 'wall' && shape === 'path')) {
-    for (const cell of land.bed(points)) cells[cell] = (tops[cell] ?? tops[grid.besides[cell].find(beside => tops[beside]) ?? cell])?.terrain ?? base;
+    for (const cell of land.bed(points)) cells[cell] = (tops[cell] ?? tops[grid.neighbours[cell].find(beside => tops[beside]) ?? cell])?.terrain ?? base;
   }
   const put = (terrain: MapKind, where: readonly number[]) => {
     for (const cell of where) cells[cell] = terrain;
@@ -105,11 +105,11 @@ function layerOf({ terrain, shape }: MapStep): number {
  * By cell the area that shows there: the smallest, of two alike the later one. A corner of it is cut, and shows what lies under it, but not where another
  * area lies beside it: between areas that meet there would be a hole.
  */
-function laidOver<T extends Area>({ besides, centres }: Grid, areas: readonly T[]): (T | undefined)[] {
+function laidOver<T extends Area>({ neighbours, centres }: Grid, areas: readonly T[]): (T | undefined)[] {
   const upper = [...areas].sort((a, b) => b.cells.size - a.cells.size).reverse();
   const tops = centres.map((_, cell) => upper.find(({ cells }) => cells.has(cell)));
   return tops.map((top, cell) => {
-    const others = besides[cell].map(beside => tops[beside]).filter(other => other !== top);
+    const others = neighbours[cell].map(beside => tops[beside]).filter(other => other !== top);
     // Where the land bends together at a corner, one cell of it may have only its own area around it.
     const isOpen = top?.corners.has(cell) && others.length > 0 && others.every(other => !other || other.cells.has(cell));
     return isOpen ? upper.find(area => area !== top && area.cells.has(cell)) : top;
@@ -155,13 +155,13 @@ class Barriers {
   }
 
   private roundOne(river: readonly number[], bars: ReadonlySet<number>): number[] {
-    const { besides } = this.grid;
+    const { neighbours } = this.grid;
     const way: number[] = [];
     let done = 0;
     let isRound = false;
     const goOn = (cell: number) => {
       // Where it would turn back on the way round it has gone, or run beside it, it goes straight on.
-      while (isRound && way.length > 1 && [cell, ...besides[cell]].includes(way[way.length - 2])) way.pop();
+      while (isRound && way.length > 1 && [cell, ...neighbours[cell]].includes(way[way.length - 2])) way.pop();
       way.push(cell);
     };
     for (const { from, to, along } of this.stretchesOf(river, bars)) {
@@ -187,22 +187,22 @@ class Barriers {
 
   /** The parts of `river` that lie in the wall `bars`. */
   private stretchesOf(river: readonly number[], bars: ReadonlySet<number>): Stretch[] {
-    const { grid: { besides }, isOpenWater } = this;
+    const { grid: { neighbours }, isOpenWater } = this;
     // Beside a bend of the wall the river may leave it for a single cell. It runs along it there too, so the cell of the wall next to it counts in its place.
     const line = river.map((cell, i) => (bars.has(cell) || !bars.has(river[i - 1]) || !bars.has(river[i + 1]) ? cell
-      : besides[cell].find(beside => bars.has(beside) && [river[i - 1], river[i + 1]].every(end => besides[beside].includes(end))) ?? cell));
+      : neighbours[cell].find(beside => bars.has(beside) && [river[i - 1], river[i + 1]].every(end => neighbours[beside].includes(end))) ?? cell));
     const stretches: Stretch[] = [];
     for (let from = 0; from < line.length; from++) {
       if (!bars.has(line[from])) continue;
       let to = from;
       while (bars.has(line[to + 1])) to++;
       // The wall goes on at both ends of the stretch, so that the cells around it fall into those on one side and those on the other.
-      const around = new Set(line.slice(from, to + 1).flatMap(cell => besides[cell]).filter(cell => !bars.has(cell)));
+      const around = new Set(line.slice(from, to + 1).flatMap(cell => neighbours[cell]).filter(cell => !bars.has(cell)));
       // One that begins or ends on the wall goes on into the sea or the lake beside it.
-      const next = (cell: number | undefined, end: number) => (cell === undefined ? besides[end].filter(isOpenWater) : [cell]).filter(beside => around.has(beside));
+      const next = (cell: number | undefined, end: number) => (cell === undefined ? neighbours[end].filter(isOpenWater) : [cell]).filter(beside => around.has(beside));
       const [starts, goals] = [next(line[from - 1], line[from]), next(line[to + 1], line[to])];
       const [along] = starts.flatMap(start => {
-        const side = pieceOf(besides, around, start);
+        const side = pieceOf(neighbours, around, start);
         return goals.filter(goal => side.has(goal)).map(goal => [start, goal] as const);
       });
       stretches.push({ from, to, along, isPassing: starts.length > 0 && goals.length > 0 });
@@ -213,9 +213,9 @@ class Barriers {
 }
 
 /** Those of `cells` that can be got to from `start` by way of others of them. */
-function pieceOf(besides: Grid['besides'], cells: ReadonlySet<number>, start: number): ReadonlySet<number> {
+function pieceOf(neighbours: Grid['neighbours'], cells: ReadonlySet<number>, start: number): ReadonlySet<number> {
   const piece = new Set([start]);
-  for (const cell of piece) for (const beside of besides[cell]) if (cells.has(beside)) piece.add(beside);
+  for (const cell of piece) for (const beside of neighbours[cell]) if (cells.has(beside)) piece.add(beside);
   return piece;
 }
 
@@ -223,7 +223,7 @@ function pieceOf(besides: Grid['besides'], cells: ReadonlySet<number>, start: nu
 function beyond(grid: Grid, way: readonly number[]): number[] {
   if (way.length < 2) return [];
   return [[way[0], way[1]], [way[way.length - 1], way[way.length - 2]]]
-    .flatMap(([end, before]) => (offEdge(grid, end) === 0 ? [] : [leastOf(grid.besides[end], cell => -apart(grid, cell, before))!]));
+    .flatMap(([end, before]) => (offEdge(grid, end) === 0 ? [] : [leastOf(grid.neighbours[end], cell => -apart(grid, cell, before))!]));
 }
 
 /** How far the land bends off its place at most, about, and how far one bend is from the next, as shares of the shorter side of the map; and how much finer bends count. */
@@ -289,7 +289,7 @@ class BentLand {
     const outline = withCutCorners(cornersOf(points)).map(placeOf);
     const [first, ...rest] = this.along([...outline, outline[0]]);
     // It comes back to the cell it began in, which is one too many where those before and after it touch.
-    return rest.length > 2 && this.grid.besides[rest[0]].includes(rest[rest.length - 2]) ? rest.slice(0, -1) : [first, ...rest.slice(0, -1)];
+    return rest.length > 2 && this.grid.neighbours[rest[0]].includes(rest[rest.length - 2]) ? rest.slice(0, -1) : [first, ...rest.slice(0, -1)];
   }
 
   /** The cells of a line through `points`, and at both ends on to the nearest of `goals` where it stops short of that. */
@@ -304,14 +304,14 @@ class BentLand {
   }
 
   /** The place that a line which ends at `end` goes on to; none where it leaves the map there, is there already or has too far to go. */
-  private onFrom(end: SheetPoint, goals: readonly Goal[]): Points {
+  private onFrom(end: MapPoint, goals: readonly Goal[]): Points {
     const cell = this.cellAt(end);
     const goal = leastOf(goals, ({ near }) => apart(this.grid, cell, near));
-    if (!goal || offEdge(this.grid, cell) === 0 || this.grid.besides[cell].includes(goal.to) || Math.sqrt(apart(this.grid, cell, goal.near)) > MOST_SHORT) return [];
+    if (!goal || offEdge(this.grid, cell) === 0 || this.grid.neighbours[cell].includes(goal.to) || Math.sqrt(apart(this.grid, cell, goal.near)) > MOST_SHORT) return [];
     return [this.places[goal.to]];
   }
 
-  private cellAt(place: SheetPoint): number {
+  private cellAt(place: MapPoint): number {
     return leastOf(this.places.keys(), cell => squared(this.places[cell], place))!;
   }
 
@@ -324,8 +324,8 @@ class BentLand {
       for (let cell = way[way.length - 1]; cell !== end;) {
         const far = apart(grid, cell, end);
         // Only cells that are nearer to the end, or it might never get there.
-        const next = leastOf(grid.besides[cell].filter(beside => apart(grid, beside, end) < far), beside => offSide(this.places[beside], places[i - 1], places[i]))!;
-        while (way.length > 1 && grid.besides[way[way.length - 2]].includes(next)) way.pop();
+        const next = leastOf(grid.neighbours[cell].filter(beside => apart(grid, beside, end) < far), beside => offSide(this.places[beside], places[i - 1], places[i]))!;
+        while (way.length > 1 && grid.neighbours[way[way.length - 2]].includes(next)) way.pop();
         way.push(cell = next);
       }
     }
@@ -334,8 +334,8 @@ class BentLand {
 }
 
 /** Where a column and a row are on the drawn map: halfway between where even and odd rows have the column. */
-function placeOf({ x, y }: SheetPoint): SheetPoint {
-  const [even, odd] = [drawnCentre(0, 0), drawnCentre(0, 1)];
+function placeOf({ x, y }: MapPoint): MapPoint {
+  const [even, odd] = [centreAt(0, 0), centreAt(0, 1)];
   return { x: x + (even.x + odd.x) / 2, y: y + even.y };
 }
 
@@ -365,7 +365,7 @@ function withCutCorners(corners: Points): Points {
 }
 
 /** Whether a place is inside an outline or on its rim. */
-function isWithin(place: SheetPoint, outline: Points): boolean {
+function isWithin(place: MapPoint, outline: Points): boolean {
   let isInside = false;
   for (let i = 0; i < outline.length; i++) {
     const [a, b] = [outline[i], outline[(i + 1) % outline.length]];
@@ -376,16 +376,16 @@ function isWithin(place: SheetPoint, outline: Points): boolean {
 }
 
 /** The square of how far a place is from the line between `a` and `b`, which may be the same. */
-function offSide(place: SheetPoint, a: SheetPoint, b: SheetPoint): number {
+function offSide(place: MapPoint, a: MapPoint, b: MapPoint): number {
   const share = ((place.x - a.x) * (b.x - a.x) + (place.y - a.y) * (b.y - a.y)) / (squared(a, b) || 1);
   return squared(place, between(a, b, Math.max(0, Math.min(1, share))));
 }
 
-function squared(a: SheetPoint, b: SheetPoint): number {
+function squared(a: MapPoint, b: MapPoint): number {
   return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
 }
 
-function between(a: SheetPoint, b: SheetPoint, share: number): SheetPoint {
+function between(a: MapPoint, b: MapPoint, share: number): MapPoint {
   return { x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share };
 }
 

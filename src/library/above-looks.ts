@@ -1,5 +1,5 @@
+import { DEFAULT_STYLE, type StyleAndScale, type StyleId } from '../styles.js';
 import type { AboveKind, AboveWord, TileAbove } from '../tile-recipe.js';
-import { DEFAULT_TILE_SET, type TileSetId, type TileStyle } from '../tile-sets.js';
 
 const above = (kind: AboveKind, amount: number, ...colors: string[]): TileAbove => ({ kind, amount, colors });
 
@@ -24,7 +24,7 @@ const USUAL: Words = {
 };
 
 /** What a style draws another way than the others do. */
-const OF_STYLES: Readonly<Partial<Record<TileSetId, Partial<Words>>>> = {
+const OF_STYLES: Readonly<Partial<Record<StyleId, Partial<Words>>>> = {
   xianxia: { clouds: RIBBONS },
   eastern: { clouds: RIBBONS },
   steampunk: { clouds: above('puffs', 5, '#cbb89a', '#a08c74', '#6f5f52') },
@@ -40,8 +40,8 @@ const OF_STYLES: Readonly<Partial<Record<TileSetId, Partial<Words>>>> = {
   },
 };
 
-/** What `word` is on a map in the style `set`, in one of its own as in {@link DEFAULT_TILE_SET}; undefined for none. The same object each time. */
-export function aboveIn(word: AboveWord, set: TileStyle['set'] = DEFAULT_TILE_SET): TileAbove | undefined {
+/** What `word` is on a map in `style`, in one of its own as in {@link DEFAULT_STYLE}; undefined for none. The same object each time. */
+export function aboveIn(word: AboveWord, style: StyleAndScale['style'] = DEFAULT_STYLE): TileAbove | undefined {
   if (word === 'none') return undefined;
-  return (typeof set === 'string' && OF_STYLES[set]?.[word]) || USUAL[word];
+  return (typeof style === 'string' && OF_STYLES[style]?.[word]) || USUAL[word];
 }

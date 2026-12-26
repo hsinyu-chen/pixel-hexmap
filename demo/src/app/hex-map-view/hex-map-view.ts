@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { Component, DOCUMENT, ElementRef, afterRenderEffect, computed, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import type { HexMap, MapFilter } from 'pixel-hexmap';
 import { HexCanvas, WATER_CANVASES, hexScene, pictureKey, type PixelBox } from 'pixel-hexmap/draw';
 import { KeptPictures } from '../kept-pictures';
@@ -6,7 +6,7 @@ import { Language } from '../language';
 
 /** Whether `next` is `map` painted on, walked over or with a recipe somebody writes: nobody comes back to the picture of a single step. */
 function isTouchedUp(map: HexMap, next: HexMap): boolean {
-  return map.cols === next.cols && map.rows === next.rows && map.set === next.set && map.scale === next.scale && map.gridLines === next.gridLines;
+  return map.cols === next.cols && map.rows === next.rows && map.style === next.style && map.scale === next.scale && map.gridLines === next.gridLines;
 }
 
 /** The picture of a map, with the later frames of its water and its filters over it. */
@@ -35,8 +35,8 @@ export class HexMapView {
   private readonly pictures = inject(KeptPictures);
   /** The picture on the canvas; it `isWhole` once nothing of it is left to paint. */
   private picture: { readonly key: string; readonly map: HexMap; isWhole: boolean } | null = null;
-  private readonly painter = computed(() => new HexCanvas(this.canvas().nativeElement, box => this.waterBox.set(box)));
-  /** Where water can move on the picture; null while that is being painted, too. */
+  private readonly painter = computed(() => new HexCanvas(this.canvas().nativeElement, { onWater: box => this.waterBox.set(box) }));
+  /** Where water can move on the last map that was painted to its end; null for nowhere. */
   private readonly waterBox = signal<PixelBox | null>(null);
   protected readonly movingBox = computed(() => (this.waterMoves() ? this.waterBox() : null));
   /** All frames of the water are painted. */
@@ -47,7 +47,7 @@ export class HexMapView {
     // Before the effect that paints the map, so that the filters come with it.
     afterRenderEffect({
       write: () => {
-        this.painter().layFilters(this.filterCanvas().nativeElement, this.filters()).catch((e: unknown) => console.error('The filters could not be laid.', e));
+        this.painter().setFilters(this.filterCanvas().nativeElement, this.filters()).catch((e: unknown) => console.error('The filters could not be laid.', e));
       },
     });
     afterRenderEffect({
@@ -56,7 +56,6 @@ export class HexMapView {
         untracked(() => this.paint(painter, key));
       },
     });
-    inject(DestroyRef).onDestroy(() => this.keep());
     afterRenderEffect({
       write: onCleanup => {
         const box = this.movingBox();
@@ -64,8 +63,8 @@ export class HexMapView {
         this.flows.set(false);
         if (!box || canvases.length < WATER_CANVASES) return;
         const painter = this.painter();
-        onCleanup(() => painter.stopWater());
-        painter.moveWater(canvases).then(done => {
+        onCleanup(() => painter.clearWater());
+        painter.paintWater(canvases).then(done => {
           if (done) this.flows.set(true);
         }, (e: unknown) => console.error('The water could not be painted.', e));
       },
@@ -73,17 +72,21 @@ export class HexMapView {
     afterRenderEffect({
       write: onCleanup => {
         const painter = this.painter();
-        onCleanup(() => painter.stop());
+        onCleanup(() => {
+          // Once it is disposed of there is no picture to keep.
+          this.keep(painter);
+          painter.dispose();
+        });
       },
     });
   }
 
   private paint(painter: HexCanvas, key: string): void {
     const [map, scene] = [this.map(), this.scene()];
-    if (this.picture && !isTouchedUp(this.picture.map, map)) this.keep();
+    if (this.picture && !isTouchedUp(this.picture.map, map)) this.keep(painter);
     const kept = this.pictures.find(key);
     const picture = this.picture = { key, map, isWhole: kept !== undefined };
-    const showing = kept ? painter.showKept(scene, kept) : painter.show(scene);
+    const showing = kept ? painter.restore(scene, kept) : painter.show(scene);
     showing.then(isWhole => {
       picture.isWhole ||= isWhole;
       this.failure.set(false);
@@ -93,16 +96,20 @@ export class HexMapView {
     });
   }
 
-  private keep(): void {
-    if (this.picture?.isWhole) this.pictures.keep(this.picture.key, this.painter());
+  private keep(painter: HexCanvas): void {
+    if (this.picture?.isWhole) this.pictures.keep(this.picture.key, painter);
   }
 
   /** The picture as a PNG file, as the map is now, with what lies over it. */
   async png(): Promise<Blob | null> {
     const [canvas, over] = [this.document.createElement('canvas'), this.document.createElement('canvas')];
     const painter = new HexCanvas(canvas);
-    await painter.layFilters(over, this.filters());
-    await painter.show(this.scene());
+    try {
+      await painter.setFilters(over, this.filters());
+      await painter.show(this.scene());
+    } finally {
+      painter.dispose();
+    }
     canvas.getContext('2d')?.drawImage(over, 0, 0);
     return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   }

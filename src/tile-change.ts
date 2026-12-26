@@ -1,10 +1,10 @@
 import type { GridSize } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
+import { insideOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { around, boxOfCells, cellsIn, widened, type Box, type CellRect } from './tile-box.js';
 import type { House } from './tile-city.js';
 import type { Land } from './tile-land.js';
 import { drawnBoxOf, type Grown, type Relief } from './tile-relief.js';
-import { insideOf, wholeBox, type PixelBox, type TileScene } from './tile-scene.js';
 import { boxOfFloating, type Floating } from './tile-sky.js';
 
 /** How far past its row and its column, counted from 0, a cell changes the ground, in cells: its border blends into the cells around it. */
@@ -58,7 +58,7 @@ function keyOfBands(land: Land, cell: number): string {
 }
 
 /** The pixels of the picture of `scene` that `box` reaches over. */
-function pixelBoxOf({ left, top, right, bottom }: Box, scene: TileScene): PixelBox {
+function pixelBoxOf({ left, top, right, bottom }: Box, scene: HexScene): PixelBox {
   const { side } = scene;
   return insideOf({ left: Math.floor(left * side), top: Math.floor(top * side), right: Math.ceil(right * side), bottom: Math.ceil(bottom * side) }, scene);
 }
@@ -155,7 +155,7 @@ function differencesIn(cell: number, before: Land, next: Land): Box[] {
 }
 
 /** Those of the `thingsOf` two maps that the other has none the same as, by what `keyOf` tells of one. */
-function unlike<T>(lands: readonly Land[], thingsOf: (land: Land) => readonly T[] | undefined, keyOf: (thing: T, scene: TileScene) => readonly unknown[]): T[] {
+function unlike<T>(lands: readonly Land[], thingsOf: (land: Land) => readonly T[] | undefined, keyOf: (thing: T, scene: HexScene) => readonly unknown[]): T[] {
   const [old, now] = lands.map(land => new Map(thingsOf(land)?.map(thing => [JSON.stringify(keyOf(thing, land.scene)), thing])));
   return [[old, now], [now, old]].flatMap(([some, others]) => [...some].flatMap(([key, thing]) => (others.has(key) ? [] : [thing])));
 }
@@ -164,7 +164,7 @@ function keyOfGrown({ x, foot, height, form: { kind, blunt, seed } }: Grown): re
   return [x, foot, height, kind, blunt, seed];
 }
 
-function keyOfHouse({ of, plot, prop }: House, { groundKeys }: TileScene): readonly unknown[] {
+function keyOfHouse({ of, plot, prop }: House, { groundKeys }: HexScene): readonly unknown[] {
   return [groundKeys[of], plot, prop && [prop.x, prop.prop.width, prop.prop.height]];
 }
 

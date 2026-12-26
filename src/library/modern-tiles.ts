@@ -1,4 +1,4 @@
-import type { Style } from '../tile-sets.js';
+import type { Style } from '../styles.js';
 import { builtOver, flaggedCourt, meadow, mownLawn, stainedYard } from './grounds.js';
 import { estate, pool } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';

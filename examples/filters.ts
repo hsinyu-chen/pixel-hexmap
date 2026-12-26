@@ -12,12 +12,12 @@ document.body.append(frame);
 
 let hour = 17;
 const painter = new HexCanvas(land);
-void painter.layFilters(over, [daylight(hour)]);   // comes with the map
+void painter.setFilters(over, [daylight(hour)]);   // comes with the map
 await painter.show(hexScene(map));
 
 const clock = setInterval(() => {
   hour += 0.05;
-  void painter.layFilters(over, [daylight(hour)]);
+  void painter.setFilters(over, [daylight(hour)]);
 }, 100);
 // #endregion
 

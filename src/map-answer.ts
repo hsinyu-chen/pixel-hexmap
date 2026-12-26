@@ -1,4 +1,4 @@
-import type { GridSize, SheetPoint } from './hex-layout.js';
+import type { GridSize, MapPoint } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { KIND_SUBJECTS, MOST_THINGS, SHAPE_RULES, STYLE_SUBJECTS, kindNamed } from './map-prompts.js';
 import { cellsOf, type MapStep } from './map-steps.js';
@@ -31,7 +31,7 @@ export function mapFromAnswer(answer: unknown, { cols, rows }: GridSize): Planne
   const kinds = cellsOf({ cols, rows }, kindNamed(base), steps);
   const looks = [...new Set(kinds)];
   return {
-    map: { cols, rows, cells: kinds.map(kind => looks.indexOf(kind)), looks, ...(isKeyOf(STYLE_SUBJECTS, style) && { set: style }) },
+    map: { cols, rows, cells: kinds.map(kind => looks.indexOf(kind)), looks, ...(isKeyOf(STYLE_SUBJECTS, style) && { style: style }) },
     plan: typeof plan === 'string' ? plan.trim() : '',
   };
 }
@@ -44,7 +44,7 @@ function stepOf(thing: unknown, size: GridSize): MapStep[] {
   return isKeyOf(KIND_SUBJECTS, terrain) && isKeyOf(SHAPE_RULES, shape) && read.length > 0 ? [{ terrain: kindNamed(terrain), shape, points: read }] : [];
 }
 
-function pointOf(point: unknown, { cols, rows }: GridSize): SheetPoint[] {
+function pointOf(point: unknown, { cols, rows }: GridSize): MapPoint[] {
   if (!isRecord(point)) return [];
   const { x, y } = point;
   if (typeof x !== 'number' || typeof y !== 'number' || Number.isNaN(x + y)) return [];

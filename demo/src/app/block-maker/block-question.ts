@@ -1,6 +1,6 @@
 import type { TilePiece } from 'pixel-hexmap';
 import { LOOK_PROMPTS, lookFromAnswer, lookQuestion, type LookWay } from 'pixel-hexmap/prompt';
-import { readLook, type BlockLook } from '../blocks';
+import { readBlockLook, type BlockLook } from '../blocks';
 import type { Question } from '../models/asking';
 
 /** A look that a model made. */
@@ -21,11 +21,11 @@ export function blockQuestion(sentence: string, way: LookWay, partsNow: readonly
     text: lookQuestion({ name: sentence, partsNow }),
     read: answer => {
       const planned = lookFromAnswer(answer, way);
-      const look = readLook(planned?.recipe);
+      const look = readBlockLook(planned?.recipe);
       if (!planned || !look) return null;
       return {
         look,
-        says: planned.look.slice(0, LONGEST_SAID),
+        says: planned.description.slice(0, LONGEST_SAID),
         parts: planned.recipe.props.flatMap(prop => ('part' in prop ? [prop.part] : [])),
       };
     },

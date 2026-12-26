@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { besides } from '../hex-layout.js';
+import { neighboursOf } from '../hex-layout.js';
+import { hexScene } from '../hex-scene.js';
 import { hash } from '../tile-noise.js';
-import { hexScene } from '../tile-scene.js';
 import { CLIMATES, DEFAULT_BIOMES, LANDS, randomMap, type Biome, type RandomMap, type RandomMapSettings } from './index.js';
 
 const SEEDS = Array.from({ length: 12 }, (_, seed) => seed);
@@ -14,7 +14,7 @@ const lookAt = ({ map }: RandomMap, cell: number) => map.looks[map.cells[cell]];
 const cellsOf = ({ map }: RandomMap, ...looks: readonly string[]) => map.cells.flatMap((look, cell) => (looks.includes(map.looks[look] as string) ? [cell] : []));
 const isAtEdge = ({ map: { cols, rows } }: RandomMap, cell: number) => cell % cols === 0 || cell % cols === cols - 1 || cell < cols || cell >= cols * (rows - 1);
 /** Whether each cell of `way` lies beside the one before. */
-const hasNoGap = ({ map }: RandomMap, way: readonly number[]) => way.every((cell, i) => i === 0 || besides(map, way[i - 1]).includes(cell));
+const hasNoGap = ({ map }: RandomMap, way: readonly number[]) => way.every((cell, i) => i === 0 || neighboursOf(map, way[i - 1]).includes(cell));
 
 /** The cells of the pieces of land of `made`, lakes and all. */
 function islandsOf(made: RandomMap): number[][] {
@@ -25,7 +25,7 @@ function islandsOf(made: RandomMap): number[][] {
     const island = [start];
     found.add(start);
     for (const cell of island) {
-      for (const beside of besides(made.map, cell)) {
+      for (const beside of neighboursOf(made.map, cell)) {
         if (sea.has(beside) || found.has(beside)) continue;
         found.add(beside);
         island.push(beside);
@@ -91,7 +91,7 @@ describe('randomMap', () => {
         expect(new Set(river).size).toBe(river.length);
         expect(hasNoGap(made, river)).toBe(true);
         expect(river.filter(cell => !water.has(cell))).toEqual([]);
-        expect(isAtEdge(made, mouth) || besides(made.map, mouth).some(cell => sea.has(cell) || lakes.has(cell))).toBe(true);
+        expect(isAtEdge(made, mouth) || neighboursOf(made.map, mouth).some(cell => sea.has(cell) || lakes.has(cell))).toBe(true);
       }
       expect(new Set(made.rivers.map(([spring]) => spring)).size).toBe(made.rivers.length);
       expect(cellsOf(made, 'river').filter(cell => !made.rivers.some(river => river.includes(cell)))).toEqual([]);
@@ -118,7 +118,7 @@ describe('randomMap', () => {
         if (pieces.has(start)) continue;
         const piece = [start];
         pieces.set(start, start);
-        for (const cell of piece) for (const beside of besides(made.map, cell)) {
+        for (const cell of piece) for (const beside of neighboursOf(made.map, cell)) {
           if (!isOpen(beside) || pieces.has(beside)) continue;
           pieces.set(beside, start);
           piece.push(beside);
@@ -171,7 +171,7 @@ describe('randomMap', () => {
       map.cells.forEach((of, cell) => {
         if (of >= biomes.length) return;
         count[of]++;
-        expect(of === 0).toBe(besides(map, cell).some(beside => map.cells[beside] === sea));
+        expect(of === 0).toBe(neighboursOf(map, cell).some(beside => map.cells[beside] === sea));
       });
       expect(Math.min(...count), count.join()).toBeGreaterThan(20);
       expect(() => hexScene(map)).not.toThrow();

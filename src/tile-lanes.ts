@@ -1,4 +1,4 @@
-import type { SheetPoint } from './hex-layout.js';
+import type { MapPoint } from './hex-layout.js';
 import { hash, noise } from './tile-noise.js';
 import { TILE_SIDE } from './tile-recipe.js';
 import { recalled } from './tile-values.js';
@@ -132,7 +132,7 @@ interface Layout {
   /** The piece whose upper left pixel is `left`, `top`. */
   readonly draw: (left: number, top: number) => LanePiece;
   /** About where a quarter is. */
-  readonly middleOf: (quarter: number) => SheetPoint;
+  readonly middleOf: (quarter: number) => MapPoint;
 }
 
 /** Draws a piece by asking for the quarter of each pixel, and whether that is on a lane. */
@@ -150,19 +150,19 @@ function drawn(left: number, top: number, at: (x: number, y: number) => { readon
   return { quarters, of, lane };
 }
 
-interface Site extends SheetPoint {
+interface Site extends MapPoint {
   readonly quarter: number;
 }
 
 /** Each pixel belongs to the nearest of the uneven middles, and the lanes run where two are as near. */
 class Net implements Layout {
-  private readonly place: SheetPoint;
+  private readonly place: MapPoint;
 
   constructor(private readonly rule: NetRule) {
     this.place = { x: rule.quarter, y: rule.quarter * FLATNESS };
   }
 
-  middleOf(quarter: number): SheetPoint {
+  middleOf(quarter: number): MapPoint {
     return this.siteIn(...placeOf(quarter));
   }
 
@@ -225,7 +225,7 @@ class Net implements Layout {
 class Streets implements Layout {
   constructor(private readonly rule: StreetRule) {}
 
-  middleOf(quarter: number): SheetPoint {
+  middleOf(quarter: number): MapPoint {
     const { block, street, row: high } = this.rule;
     const [col, row] = placeOf(quarter);
     return { x: this.streetAt(col) + street + block / 4, y: (row + 0.5) * high };

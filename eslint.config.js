@@ -4,7 +4,7 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 /** The files behind the light entry, `src/index.ts`. */
-const LIGHT_FILES = ['hex-layout', 'hex-map', 'map-filter', 'place-kinds', 'terrain-tile', 'tile-fields', 'tile-pieces', 'tile-recipe', 'tile-sets', 'tile-terms', 'tile-values'];
+const LIGHT_FILES = ['hex-layout', 'hex-map', 'looks', 'map-filter', 'place-kinds', 'styles', 'tile-fields', 'tile-pieces', 'tile-recipe', 'tile-terms', 'tile-values'];
 
 /** What else is behind `src/prompt.ts` for a look, of whose answer it draws single things, and for places. */
 const PROMPT_FILES = ['look-answer', 'look-prompts', 'place-subjects', 'tile-mound', 'tile-lights', 'tile-noise', 'tile-peak', 'tile-pixels', 'tile-rises', 'tile-sprite', 'tile-summits'];

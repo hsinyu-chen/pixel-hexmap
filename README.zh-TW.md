@@ -91,7 +91,7 @@ const { width, height, data } = paintMap(hexScene({
   rows: rows.length,
   cells: [...rows.join('')].map(Number),
   looks: ['sea', 'beach', 'grass', 'forest', 'town'],
-  set: 'eastern',
+  style: 'eastern',
 }));
 
 const png = new PNG({ width, height });
@@ -113,7 +113,7 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 <img src="docs/styles.png" width="948" alt="同一段海岸用 14 種風格各畫一次,附名稱。">
 
-整張地圖的風格由 `set` 決定:`hexScene({ …, set: 'gothic' })`。
+整張地圖的風格由 `style` 決定:`hexScene({ …, style: 'gothic' })`。
 
 ## 畫一座村子
 
@@ -137,7 +137,7 @@ const scene = hexScene({
     'forest',                                            // a name
     vineyard,                                            // a recipe
     { kind: 'town', density: 'dense', size: 'large' },   // a name with settings
-    { kind: 'forest', set: 'gothic' },                   // a name in a style of its own
+    { kind: 'forest', style: 'gothic' },                 // a name in a style of its own
   ],
 });
 ```
@@ -284,12 +284,12 @@ const scene = hexScene({
   cells: [0, 1, 1, 0, 1, 0],
   looks: ['desert', glass?.recipe ?? 'barren'],
 });
-if (glass) console.log(glass.look);
+if (glass) console.log(glass.description);
 ```
 
 做法有兩種。`parts` 是從現成的小圖裡挑、再換顏色,小模型也做得到。`shapes` 是模型自己把東西畫出來,需要大一點的模型;schema 沒有限制形狀的數量,請求要設 `max_tokens`。用 `parts` 做的圖樣想重做一份時,把它現在用的零件寫進 `lookQuestion` 的 `partsNow`,模型就會被要求換別的。
 
-`lookFromAnswer` 收的是解析過的回答,裡面寫了什麼都可以;不是 JSON 的文字要自己接住。`recipe` 是圖樣,`look` 是模型用自己的話說明看起來如何。讀不懂的會略過,模型自己畫的東西在地面上看不清楚也會略過,所以配方的 `props` 可能是空的。只有讀不到地面顏色時才會是 `null`。
+`lookFromAnswer` 收的是解析過的回答,裡面寫了什麼都可以;不是 JSON 的文字要自己接住。`recipe` 是圖樣,`description` 是模型用自己的話說明看起來如何。讀不懂的會略過,模型自己畫的東西在地面上看不清楚也會略過,所以配方的 `props` 可能是空的。只有讀不到地面顏色時才會是 `null`。
 
 ### 地圖
 
@@ -307,7 +307,7 @@ if (planned) console.log(planned.plan);
 const winter = planned && hexScene(planned.map);
 ```
 
-模型寫的是哪裡有什麼,`mapFromAnswer` 把它畫成格子:地形的邊界不會是直線,路與河會接到要去的地方,城牆在河穿過的地方會留缺口。`map` 的 `set` 是模型挑的風格,`plan` 是模型用自己的話說明哪裡有什麼。同一份回答每次、在每種瀏覽器都畫出同一張。兩個函式要給同樣的大小;schema 沒有限制每樣東西有幾個點,請求要設 `max_tokens`。回答寫到上限被截斷就不是 JSON,`JSON.parse` 會丟出錯誤,要自己接住,再問一次或把上限調高。
+模型寫的是哪裡有什麼,`mapFromAnswer` 把它畫成格子:地形的邊界不會是直線,路與河會接到要去的地方,城牆在河穿過的地方會留缺口。`map` 的 `style` 是模型挑的風格,`plan` 是模型用自己的話說明哪裡有什麼。同一份回答每次、在每種瀏覽器都畫出同一張。兩個函式要給同樣的大小;schema 沒有限制每樣東西有幾個點,請求要設 `max_tokens`。回答寫到上限被截斷就不是 JSON,`JSON.parse` 會丟出錯誤,要自己接住,再問一次或把上限調高。
 
 讀不懂的一樣會略過;沒有剩下任何東西可以放,或是讀不到整張地圖的底色地形時,才會是 `null`。
 
@@ -319,7 +319,7 @@ const winter = planned && hexScene(planned.map);
 
 <!-- examples/style.ts#style -->
 ```ts
-import { readTileRecipe, type OwnTileSet, type WrittenRecipe } from 'pixel-hexmap';
+import { readTileRecipe, type OwnStyle, type WrittenRecipe } from 'pixel-hexmap';
 import { hexScene } from 'pixel-hexmap/draw';
 
 function recipe(written: object): WrittenRecipe {
@@ -331,7 +331,7 @@ function recipe(written: object): WrittenRecipe {
 const [paper, ink, faded, red] = ['#e6d3a8', '#5b4028', '#c9ae7c', '#a8432e'];
 const grain = { pattern: 'grains', color: '#dbc594', size: 1, amount: 3 };
 
-const parchment: OwnTileSet = {
+const parchment: OwnStyle = {
   sea: recipe({ height: 0, liquid: true, ground: { base: '#c3b489', layers: [{ pattern: 'waves', color: '#8f7d55', size: 9, amount: 4 }] } }),
   grass: recipe({ height: 3, ground: { base: paper, layers: [grain] }, props: [{ part: 'tuft', color: faded, amount: 2 }] }),
   beach: recipe({ height: 2, ground: { base: '#efe0ba', layers: [grain] } }),
@@ -346,7 +346,7 @@ const parchment: OwnTileSet = {
   town: recipe({ height: 3, land: 'around', ground: { base: paper }, props: [{ part: 'house', color: red, amount: 7 }] }),
 };
 
-const drawnOnPaper = (map: Parameters<typeof hexScene>[0]) => hexScene({ ...map, set: parchment });
+const drawnOnPaper = (map: Parameters<typeof hexScene>[0]) => hexScene({ ...map, style: parchment });
 ```
 
 <img src="docs/own-style.png" width="792" alt="畫成羊皮紙舊地圖的島,褐色調,紅屋頂。">
@@ -361,7 +361,7 @@ import { hexScene } from 'pixel-hexmap/draw';
 import { CLIMATES, randomMap } from 'pixel-hexmap/random';
 
 const { map, towns, rivers, roads } = randomMap({ ...CLIMATES.tropical, land: 'archipelago', seed: 'treasure' });
-const scene = hexScene({ ...map, set: 'medieval' });
+const scene = hexScene({ ...map, style: 'medieval' });
 ```
 
 <img src="docs/climates.png" width="864" alt="同一座島在六種氣候下的樣子,附名稱。">
@@ -406,7 +406,7 @@ const foodAt = (cell: number) => {
 
 ## 日夜與迷霧
 
-濾鏡是蓋在地圖上的一層顏色,`share` 是遮住多少,0 到 1。不寫 `cells` 就蓋住整張地圖;寫了就只蓋那些格子,並往旁邊的格子淡出。一串濾鏡裡,第一個在最下面。
+濾鏡是蓋在地圖上的一層顏色,`opacity` 是遮住多少,0 到 1。不寫 `cells` 就蓋住整張地圖;寫了就只蓋那些格子,並往旁邊的格子淡出。一串濾鏡裡,第一個在最下面。
 
 <img src="docs/filters.png" width="1548" alt="一座有城牆的城市:清晨、中午、黃昏,和窗戶亮起來的夜晚;接著是白天與夜裡的迷霧、周圍標成紅色的區域,最後是 infernal 風格的夜晚,窗戶像在燃燒。">
 
@@ -433,7 +433,7 @@ const picture = paintMap(scene, [
 
 <img src="docs/fog.png" width="876" alt="島的一部分在霧裡:有人站著的附近是亮的,走過的地方比較暗。">
 
-在頁面上,`HexCanvas` 的 `layFilters` 把濾鏡畫在另一張 canvas,疊在地圖上面。地圖維持原樣,時刻一秒換十次也可以:
+在頁面上,`HexCanvas` 的 `setFilters` 把濾鏡畫在另一張 canvas,疊在地圖上面。地圖維持原樣,時刻一秒換十次也可以:
 
 <!-- examples/filters.ts#filters -->
 ```ts
@@ -449,12 +449,12 @@ document.body.append(frame);
 
 let hour = 17;
 const painter = new HexCanvas(land);
-void painter.layFilters(over, [daylight(hour)]);   // comes with the map
+void painter.setFilters(over, [daylight(hour)]);   // comes with the map
 await painter.show(hexScene(map));
 
 const clock = setInterval(() => {
   hour += 0.05;
-  void painter.layFilters(over, [daylight(hour)]);
+  void painter.setFilters(over, [daylight(hour)]);
 }, 100);
 ```
 
@@ -463,7 +463,7 @@ const clock = setInterval(() => {
 - 清單是空的時候(例如白天),新的地圖和沒有濾鏡時一樣畫;下一批濾鏡只需要等這段時間變過的部分。
 - 只蓋某些格子的濾鏡畫一次就留著,只要你傳的是同一個 `cells` 陣列;要改就給新的陣列。新的畫好之前,原來那個會留在原位。
 - [會動的水](#會動的水)那幾張 canvas 要放在兩者之間,水才會在濾鏡底下。
-- 濾鏡全部蓋好時,`layFilters` 的結果是 true;先來了別的濾鏡或 `stop`,或是還沒有地圖,就是 false。
+- 濾鏡全部蓋好時,`setFilters` 的結果是 true;先來了別的濾鏡或 `dispose`,或是還沒有地圖,就是 false。
 
 `keepClear` 讓格子的中間空著,留給你自己畫、不會移動的標記,例如地點的名字;會走動的標記直接畫在上面,不然走到哪裡,哪裡的房子就會讓開。
 
@@ -482,7 +482,7 @@ const clock = setInterval(() => {
 
 ### 從 0.4 升級
 
-`shades` 和 `SHADES` 拿掉了。原本是 `faded` 的格子蓋一次 `FILTERS.remembered`,`old` 的蓋兩次,上面的 `lastSeen` 就是這樣做。現在只要看過的格子,水都會動。
+`shades` 和 `SHADES` 拿掉了。原本是 `faded` 的格子蓋一次 `FILTERS.remembered`,`old` 的蓋兩次,上面的 `lastSeen` 就是這樣做。現在只要看過的格子,水都會動。很多名稱也換了,[更新紀錄](CHANGELOG.md)有新舊對照。
 
 ## 地點
 
@@ -498,14 +498,14 @@ const clock = setInterval(() => {
 
 <!-- examples/places.ts#places -->
 ```ts
-import { drawnCentre, isPlaceKind } from 'pixel-hexmap';
+import { centreOf, isPlaceKind } from 'pixel-hexmap';
 import { HexCanvas, drawPlace, hexScene, outlined, putPixels, rgbOf, ruinOf, silhouetteOf } from 'pixel-hexmap/draw';
 
-const map = { cols: 6, rows: 4, cells: Array<number>(24).fill(0), looks: ['grass'], set: 'eastern' } as const;
+const map = { cols: 6, rows: 4, cells: Array<number>(24).fill(0), looks: ['grass'], style: 'eastern' } as const;
 const places = [
-  { kind: 'town', col: 1, row: 1 },
-  { kind: 'mill', col: 4, row: 1, burnt: true },
-  { kind: 'bridge', col: 3, row: 3, onlyHeardOf: true },
+  { kind: 'town', cell: 7 },
+  { kind: 'mill', cell: 10, burnt: true },
+  { kind: 'bridge', cell: 21, onlyHeardOf: true },
 ];
 const edge = ['#ffffff', '#1d1626'].map(rgbOf);   // from the inside out
 
@@ -516,14 +516,14 @@ frame.append(land);
 document.body.append(frame);
 await new HexCanvas(land).show(hexScene(map));
 
-for (const { kind, col, row, burnt, onlyHeardOf } of places) {
+for (const { kind, cell, burnt, onlyHeardOf } of places) {
   if (!isPlaceKind(kind)) continue;
-  const whole = drawPlace(kind, map.set);
+  const whole = drawPlace(kind, map.style);
   const { pixels, rim } = outlined(onlyHeardOf ? silhouetteOf(whole) : burnt ? ruinOf(whole) : whole, ...edge);
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [pixels.width, pixels.height];
   putPixels(canvas, pixels, 0, 0);
-  const { x, y } = drawnCentre(col, row);   // in cells, of 24 pixels each
+  const { x, y } = centreOf(map, cell);   // in cells, of 24 pixels each
   canvas.style.cssText = `position: absolute; left: ${Math.round(x * 24 - pixels.width / 2)}px; top: ${Math.round((y + 0.4) * 24) - pixels.height + rim}px`;
   frame.append(canvas);
 }
@@ -533,7 +533,7 @@ for (const { kind, col, row, burnt, onlyHeardOf } of places) {
 
 ## 會動的水
 
-`HexCanvas` 會告訴你圖上哪個範圍有會動的水。`moveWater` 接著畫出後面幾個影格,一張 canvas 一個,再用幾行 CSS 輪流顯示。
+地圖整張畫好時,`HexCanvas` 會告訴 `onWater` 圖上哪個範圍有會動的水,沒有就是 null。`paintWater` 接著畫出後面幾個影格,一張 canvas 一個,再用幾行 CSS 輪流顯示。地圖改變時,`HexCanvas` 會自己清空這幾張 canvas,畫好後再通知一次 `onWater`,所以它們可以一直留在頁面上。
 
 <!-- examples/moving-water.ts#water -->
 ```ts
@@ -542,20 +542,21 @@ import { HexCanvas, WATER_CANVASES, hexScene } from 'pixel-hexmap/draw';
 const frame = document.createElement('div');
 frame.className = 'hexmap';
 const canvas = document.createElement('canvas');
-frame.append(canvas);
-document.body.append(frame);
 
 const waves = Array.from({ length: WATER_CANVASES }, (_, i) => {
   const wave = document.createElement('canvas');
   wave.className = `wave wave-${i + 1}`;
   return wave;
 });
+frame.append(canvas, ...waves);
+document.body.append(frame);
 
-const painter = new HexCanvas(canvas, async box => {
-  for (const wave of waves) wave.remove();
-  if (!box) return;
-  for (const { style } of waves) [style.left, style.top] = [`${box.left}px`, `${box.top}px`];
-  if (await painter.moveWater(waves)) frame.append(...waves);
+const painter = new HexCanvas(canvas, {
+  onWater(box) {
+    if (!box) return;   // none of the water can move, and the waves are empty
+    for (const { style } of waves) [style.left, style.top] = [`${box.left}px`, `${box.top}px`];
+    void painter.paintWater(waves);
+  },
 });
 await painter.show(hexScene(map));
 ```
@@ -592,51 +593,51 @@ await painter.show(hexScene(map));
 }
 ```
 
-圖不照原尺寸顯示時,水的位置與大小改用圖的百分比。
+圖不照原尺寸顯示時,水的位置與大小改用圖的百分比。不想讓水動時,`clearWater` 會清空這幾張 canvas。
 
 ## 點選與修改
 
-`drawnCellAt` 告訴你一個點在哪一格。改了地圖之後,用新的場景再呼叫一次 `show`:它會找出不同的地方,只重畫那裡,而且分段畫,頁面不會卡住。新的 `show` 會停下前一次。這段接在上面的例子後面。
+`cellAt` 告訴你一個點在哪一格,`centreOf` 告訴你一格的中心在哪裡,單位都是格。改了地圖之後,用新的場景再呼叫一次 `show`:它會找出不同的地方,只重畫那裡,而且分段畫,頁面不會卡住。新的 `show` 會停下前一次。這段接在上面的例子後面。
 
 <!-- examples/moving-water.ts#click -->
 ```ts
-import { drawnCellAt, sheetSpan } from 'pixel-hexmap';
+import { cellAt, mapSpan } from 'pixel-hexmap';
 
 const cells = [...map.cells];
 canvas.addEventListener('click', ({ offsetX, offsetY }) => {
-  const { width, height } = sheetSpan(map);
-  const cell = drawnCellAt(map, { x: offsetX / canvas.clientWidth * width, y: offsetY / canvas.clientHeight * height });
+  const { width, height } = mapSpan(map);
+  const cell = cellAt(map, { x: offsetX / canvas.clientWidth * width, y: offsetY / canvas.clientHeight * height });
   if (cell === null) return;
   cells[cell] = map.looks.indexOf('forest');
   void painter.show(hexScene({ ...map, cells }));
 });
 ```
 
-`stop()` 停下所有的繪圖,例如 canvas 要從頁面拿掉的時候。之後要再顯示同一張地圖,就建一個新的 `HexCanvas`。
+`dispose()` 停下所有的繪圖,並放掉 `HexCanvas` 在圖以外佔的記憶體。用完地圖時呼叫,例如 canvas 要從頁面拿掉之前。地圖與濾鏡的 canvas 維持原樣;之後要再畫,就建一個新的 `HexCanvas`。
 
 ## 留著畫過的圖
 
-之後還會再看的地圖,不必重畫一次。`pictureKey` 給一個場景一串文字:文字相同,圖就相同,會動的水也是;只要看得出不同,文字就不同。`copy` 把 canvas 上的地圖留下來,蓋過濾鏡的話,濾鏡要用的燈光與黑暗也一起留;`showKept` 把它一次放回去,再從那裡接著做:下一次 `show` 只畫不同的地方,水和 `show` 之後一樣會動,濾鏡也蓋在上面。留著的那份不會被改到。它的結果和 `show` 一樣,只蓋某些格子的濾鏡,以及當初沒有一起留下的燈光,都畫好了才算完成。這裡的 `canvas` 是頁面上的一張。
+之後還會再看的地圖,不必重畫一次。`pictureKey` 給一個場景一串文字:文字相同,圖就相同,會動的水也是;只要看得出不同,文字就不同。`snapshot` 把 canvas 上的地圖複製一份,蓋過濾鏡的話,濾鏡要用的燈光與黑暗也一起留;`restore` 把它一次放回去,再從那裡接著做:下一次 `show` 只畫不同的地方,水和 `show` 之後一樣會動,濾鏡也蓋在上面。那一份不會被改到。它的結果和 `show` 一樣,只蓋某些格子的濾鏡,以及那一份裡沒有的燈光,都畫好了才算完成。這裡的 `canvas` 是頁面上的一張。
 
-<!-- examples/kept.ts#kept -->
+<!-- examples/snapshots.ts#snapshots -->
 ```ts
 import type { HexMap } from 'pixel-hexmap';
-import { HexCanvas, hexScene, pictureKey, type KeptMap } from 'pixel-hexmap/draw';
+import { HexCanvas, hexScene, pictureKey, type MapSnapshot } from 'pixel-hexmap/draw';
 
-const keptMaps = new Map<string, KeptMap>();
+const snapshots = new Map<string, MapSnapshot>();
 const painter = new HexCanvas(canvas);
 
 async function show(map: HexMap): Promise<void> {
   const scene = hexScene(map);
   const key = pictureKey(scene);
-  const kept = keptMaps.get(key);
-  if (kept) await painter.showKept(scene, kept);
+  const snapshot = snapshots.get(key);
+  if (snapshot) await painter.restore(scene, snapshot);
   // Only a part of it is painted when a newer map comes.
-  else if (await painter.show(scene)) keptMaps.set(key, painter.copy());
+  else if (await painter.show(scene)) snapshots.set(key, painter.snapshot());
 }
 ```
 
-要留幾張、什麼時候丟掉,由你決定:`pixels` 是一份佔多少像素,每個 4 位元組:和圖本身一樣多,蓋過濾鏡的最多四倍。不要的那份呼叫 `letGo`,不然 Safari 不會放掉它的記憶體。這串文字只在套件的同一個版本裡有效。
+要留幾張、什麼時候丟掉,由你決定:`pixelCount` 是一份佔多少像素,每個 4 位元組:和圖本身一樣多,蓋過濾鏡的最多四倍。不要的那份呼叫 `dispose`,不然 Safari 不會放掉它的記憶體。這串文字只在套件的同一個版本裡有效。
 
 ## 放進別的引擎
 
@@ -667,11 +668,15 @@ const land = ground.addChild(new Sprite(sharp(canvas)));
 const waves = Array.from({ length: WATER_CANVASES }, () => document.createElement('canvas'));
 let water: Sprite[] = [];
 
-const painter = new HexCanvas(canvas, async box => {
-  for (const wave of water) wave.destroy({ texture: true, textureSource: true });
-  water = [];
-  if (!box || !await painter.moveWater(waves)) return;
-  water = waves.map(wave => ground.addChild(new Sprite({ texture: sharp(wave), x: box.left, y: box.top })));
+const painter = new HexCanvas(canvas, {
+  async onWater(box) {
+    // The water of the map before stays until that of this one is painted.
+    if (box && !await painter.paintWater(waves)) return;
+    for (const wave of water) wave.destroy({ texture: true, textureSource: true });
+    water = box ? waves.map(wave => ground.addChild(new Sprite({ texture: sharp(wave), x: box.left, y: box.top, zIndex: 1 }))) : [];
+    // At once: before a wave is shown for the first time its canvas can be empty again.
+    for (const { texture } of water) app.renderer.texture.initSource(texture.source);
+  },
 });
 app.ticker.add(() => {
   const frame = Math.floor(performance.now() / 450) % (WATER_CANVASES + 1);
@@ -688,8 +693,9 @@ await show(map);
 [`examples/engines/phaser.ts`](examples/engines/phaser.ts) 用 Phaser 3 和 4 做同一件事。不管哪個引擎:
 
 - 每次 `show` 之後,要告訴引擎 canvas 已經變了。
-- 圖要改變之前,`HexCanvas` 會清空水的 canvas,並用 null 通知 `onWater`,這時把它們從地圖上拿掉。圖畫好之後,它再告訴 `onWater` 現在哪裡有會動的水,你要再呼叫一次 `moveWater`。
-- 放大用整數倍,並關掉平滑,不然像素會糊掉。
+- 引擎手上的水是一份副本,地圖改變時可以繼續顯示。等下一次 `onWater` 通知再換:給了範圍,就等 `paintWater` 畫好再換上;給 null 才是拿掉的時候。
+- 放大的倍數要讓圖上的一個像素剛好是螢幕上整數個像素(指裝置的像素),並關掉平滑,不然像素會糊掉。
+- 貼圖的邊長有上限,`gl.getParameter(gl.MAX_TEXTURE_SIZE)` 會告訴你;圖有多大,`pictureSize(scene)` 會告訴你。
 
 | 引擎 | 把 canvas 當貼圖 | `show` 之後 | 保持清晰 | 放掉 |
 |---|---|---|---|---|
@@ -699,9 +705,17 @@ await show(map);
 | Konva | `new Konva.Image({ image: canvas })` | `layer.batchDraw()` | 圖層設定 `imageSmoothingEnabled: false` | `image.destroy()` |
 | Excalibur | `ImageSource.fromHtmlCanvasElement(canvas, { filtering: ImageFiltering.Pixel })`,是一份副本,等 `ready` 完成才能用 | 做一個新的 | 同左邊的 `filtering` | `unload()` |
 
-範例用 PixiJS 8.24、Phaser 3.90 和 4.3 實際跑過。three.js 0.188、Konva 10.14 和 Excalibur 1.0 這三列是讀它們的程式碼寫的,沒有跑過;濾鏡那一段也還沒跑過。
+範例用 PixiJS 8.24、Phaser 3.90 和 4.3 實際跑過,濾鏡也是。three.js 0.188、Konva 10.14 和 Excalibur 1.0 這三列是讀它們的程式碼寫的,沒有跑過。
 
-[濾鏡](#日夜與迷霧)是第二張貼圖,放在地圖和水的上面。這段接在上面的例子後面:
+[濾鏡](#日夜與迷霧)是另一張貼圖。由下往上的順序是:
+
+1. 地圖
+2. 地圖的水
+3. 角色,以及站在角色前面的東西,照腳的位置排
+4. 濾鏡
+5. 標記
+
+在濾鏡底下的會跟著地圖一起變暗,站在亮著的窗前時光也會照到身上;在濾鏡上面的維持明亮。這段接在上面的例子後面,Phaser 的範例裡也有:
 
 <!-- examples/engines/pixi.ts#filters -->
 ```ts
@@ -709,16 +723,18 @@ import { daylight } from 'pixel-hexmap';
 
 const over = document.createElement('canvas');
 const layer = ground.addChild(new Sprite(sharp(over)));
-layer.zIndex = 1;   // above the water
+layer.zIndex = 3;   // the water has 1, what walks on the map 2
 
 async function setHour(hour: number) {
-  await painter.layFilters(over, [daylight(hour)]);
+  await painter.setFilters(over, [daylight(hour)]);
   layer.texture.source.update();
 }
 await setHour(20);
 ```
 
-每次 `layFilters` 完成,都要告訴引擎這張貼圖變了;每次 `show` 之後也要,濾鏡會跟著地圖改變。
+每次 `setFilters` 完成,都要告訴引擎這張貼圖變了;每次 `show` 之後也要,濾鏡會跟著地圖改變。
+
+地圖已經在畫面上時,第一次天黑要先等燈光畫好。想讓燈光每次都跟著地圖一起畫,就在第一次 `show` 之前先蓋一個什麼都不遮的濾鏡 `{ color: '#000000', opacity: 0 }`,白天也留在清單裡。代價是一直多佔幾張和地圖一樣大的 canvas 的記憶體。
 
 引擎有自己的貼圖表,`pictureKey` 正好當它的鍵:
 
@@ -749,9 +765,9 @@ async function textureOf(map: HexMap): Promise<Texture> {
 
 ## 限制
 
-- 外面來的配方與名稱先用 `readTileRecipe` 或 `readTerrainTile` 讀過。地圖本身有問題時 `hexScene` 會丟出錯誤,但它不檢查配方。
+- 外面來的配方與名稱先用 `readTileRecipe` 或 `readLook` 讀過。地圖本身有問題時 `hexScene` 會丟出錯誤,但它不檢查配方。
 - 一份配方只準備一次。要改自己的配方,就做一個新的物件。
-- `moveWater` 要剛好 `WATER_CANVASES` 張 canvas。
+- `paintWater` 要剛好 `WATER_CANVASES` 張 canvas。
 - `hexScene` 回傳的東西只給其他函式用,裡面的欄位可能會變。
 - 1.0 以前,次版本更新可能會改格式,[更新紀錄](CHANGELOG.md)會寫明。
 

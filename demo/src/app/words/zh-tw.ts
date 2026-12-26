@@ -139,7 +139,7 @@ export const ZH_TW: Words = {
   removed: (block, instead) => `刪掉了「${block}」，用到它的格子改成「${instead}」。`,
   everyOne: block => `地圖上所有的「${block}」`,
   reset: '還原預設',
-  settings: { set: '風格', density: '疏密', size: '大小', layout: '排列', land: '地面', tone: '色調', edge: '邊線', width: '寬度', material: '材質', markings: '標線', spill: '漫出', splash: '濺開', fringe: '漫出的邊', above: '上面' },
+  settings: { style: '風格', density: '疏密', size: '大小', layout: '排列', land: '地面', tone: '色調', edge: '邊線', width: '寬度', material: '材質', markings: '標線', spill: '漫出', splash: '濺開', fringe: '漫出的邊', above: '上面' },
   values: {
     density: { sparse: '疏', normal: '普通', dense: '密' },
     size: { small: '小', normal: '普通', large: '大' },

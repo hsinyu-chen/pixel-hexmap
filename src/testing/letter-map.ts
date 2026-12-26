@@ -1,4 +1,5 @@
-import { UNSEEN, type HexMap, type TerrainLook } from '../hex-map.js';
+import { UNSEEN, type HexMap } from '../hex-map.js';
+import type { TerrainLook } from '../looks.js';
 
 /** A cell by its column and its row, both counted from 0. */
 export type At = readonly [col: number, row: number];

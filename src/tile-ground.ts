@@ -1,4 +1,4 @@
-import { besides, type GridSize } from './hex-layout.js';
+import { neighboursOf, type GridSize } from './hex-layout.js';
 
 /** What a terrain has under it: ground of its own, on which one that stands on the land around it can stand or, on `built` ground and water, not; or that land. */
 export type Footing = 'land' | 'built' | 'around';
@@ -23,18 +23,18 @@ export function shownGround(terrain: Int16Array, size: GridSize, terrains: reado
 
   const isSettled = (at: number) => !isOpen[at] && (footingOf(at) === 'around' || footingOf(at) === 'land');
   const mostAround = (at: number) => {
-    const around = besides(size, at).filter(isSettled).map(near => ground[near]);
+    const around = neighboursOf(size, at).filter(isSettled).map(near => ground[near]);
     const count = (index: number) => around.filter(other => other === index).length;
     return around.reduce((best, index) => (count(index) - count(best) || terrains[best].height - terrains[index].height || best - index) > 0 ? index : best);
   };
-  let edge = isOpen.flatMap((open, at) => (open && besides(size, at).some(isSettled) ? [at] : []));
+  let edge = isOpen.flatMap((open, at) => (open && neighboursOf(size, at).some(isSettled) ? [at] : []));
   while (edge.length > 0) {
     const found = edge.map(mostAround);
     edge.forEach((at, i) => {
       ground[at] = found[i];
       isOpen[at] = false;
     });
-    edge = [...new Set(edge.flatMap(at => besides(size, at)))].filter(at => isOpen[at]);
+    edge = [...new Set(edge.flatMap(at => neighboursOf(size, at)))].filter(at => isOpen[at]);
   }
   return ground;
 }

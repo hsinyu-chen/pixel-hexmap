@@ -1,16 +1,16 @@
-import { sheetSpan, type GridSize } from './hex-layout.js';
-import { UNSEEN, assertHexMap, type HexMap, type TerrainLook } from './hex-map.js';
+import { mapSpan, type GridSize } from './hex-layout.js';
+import { UNSEEN, assertHexMap, type HexMap } from './hex-map.js';
 import { aboveIn } from './library/above-looks.js';
 import { withPictures } from './library/piece-pictures.js';
-import { UNKNOWN_TILE_KIND, isBuiltinLook, isOwnLook, isTileKind, styleOf, type TerrainTile } from './terrain-tile.js';
+import { UNKNOWN_LOOK, isBuiltinLook, isLookKind, isOwnLook, styleOf, type LookKind, type TerrainLook } from './looks.js';
+import { assertStyle, isLandKind, type StyleAndScale } from './styles.js';
 import { around, type Box } from './tile-box.js';
 import { shownGround, type FootedTerrain, type Footing } from './tile-ground.js';
-import { tileIn } from './tile-library.js';
+import { recipeIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hasStraightEdges, inkOf, paramsOf, spillOf, standsAround, stripOf } from './tile-params.js';
 import { colorOf, rgbOf } from './tile-pixels.js';
 import { TILE_SIDE, namedParams, type TileParam, type TileParamValues, type TileRecipe } from './tile-recipe.js';
-import { assertTileStyle, isLandKind, type TileStyle } from './tile-sets.js';
 import { isRecord, remembered } from './tile-values.js';
 import { builtOf } from './wall-materials.js';
 
@@ -38,7 +38,7 @@ const MOST_ALONG = 16_384;
 const MIN_SIDE = 2;
 
 /** What the picture of a map is painted from. Of a cell never seen it holds nothing but that. */
-export interface TileScene {
+export interface HexScene {
   readonly cols: number;
   readonly rows: number;
   /** The side of a cell in pixels, even, so that the picture's edges lie on whole pixels. */
@@ -67,24 +67,25 @@ export interface TileScene {
 export type PixelBox = Box;
 
 /**
- * What `look` is drawn with on a map in `style`: its own recipe, or the one the style has for its name with what it changes of that. A plain one, and
+ * What `look` is drawn with on a map in the style and the scale of `map`: its own recipe, or the one the style has for its name with what it changes of that. A plain one, and
  * one that could not be read, has the colour of the palette at `index`, with a little grain. The same object each time where nothing is changed.
  */
-export function recipeOf(look: TerrainLook, style: TileStyle = {}, index = 0): TileRecipe {
-  const tile = tileOf(look);
+export function recipeOf(look: TerrainLook, map: StyleAndScale = {}, index = 0): TileRecipe {
+  const read = writtenOut(look);
   const plain = () => plainRecipe(TERRAIN_PALETTE[index % TERRAIN_PALETTE.length]);
-  if (isOwnLook(tile)) return tile ? withPictures(tile, style.set) : plain();
-  if (tile && !isTileKind(tile.kind)) throw new Error(`"${String(tile.kind)}": ${UNKNOWN_TILE_KIND}`);
-  const drawnIn = tile ? styleOf(tile, style) : style;
-  assertTileStyle(drawnIn);
-  const recipe = isBuiltinLook(tile) ? tileIn(drawnIn, tile.kind) : plain();
+  if (isOwnLook(read)) return read ? withPictures(read, map.style) : plain();
+  if (read && !isLookKind(read.kind)) throw new Error(`"${String(read.kind)}": ${UNKNOWN_LOOK}`);
+  const drawnIn = read ? styleOf(read, map) : map;
+  assertStyle(drawnIn);
+  const recipe = isBuiltinLook(read) ? recipeIn(drawnIn, read.kind) : plain();
   const now = paramsOf(recipe);
   // Markings go by the edges until somebody names them, so naming those it has says something too.
-  const changes = Object.entries(namedParams(tile ?? {})).filter(([key, value]) => key === 'markings' || value !== now[key as TileParam]);
-  return changes.length > 0 ? builtOf({ ...recipe, ...Object.fromEntries(changes.map(([key, value]) => [key, key === 'above' ? aboveIn(value as TileParamValues['above'], drawnIn.set) : value])) }) : recipe;
+  const changes = Object.entries(namedParams(read ?? {})).filter(([key, value]) => key === 'markings' || value !== now[key as TileParam]);
+  return changes.length > 0 ? builtOf({ ...recipe, ...Object.fromEntries(changes.map(([key, value]) => [key, key === 'above' ? aboveIn(value as TileParamValues['above'], drawnIn.style) : value])) }) : recipe;
 }
 
-function tileOf(look: TerrainLook): TerrainTile | undefined {
+/** `look` with a name as a mapping too, as `readLook` gives it. */
+function writtenOut(look: TerrainLook): Exclude<TerrainLook, LookKind> {
   return typeof look === 'string' ? { kind: look } : look;
 }
 
@@ -105,23 +106,23 @@ function tinted(color: string, by: number): string {
 
 /** The pixels a cell of a map of `cols` × `rows` takes along its side: {@link TILE_SIDE}, or fewer for a map too large for that. */
 export function pixelsPerCell({ cols, rows }: GridSize): number {
-  const { width, height } = sheetSpan({ cols, rows });
+  const { width, height } = mapSpan({ cols, rows });
   const most = Math.min(TILE_SIDE, Math.sqrt(MOST_PIXELS / (width * height)), MOST_ALONG / width, MOST_ALONG / height);
   return Math.max(MIN_SIDE, Math.floor(most / 2) * 2);
 }
 
 /** What the picture of `map` is painted from; throws where the map does not hold together or names what does not exist. */
-export function hexScene(map: HexMap): TileScene {
+export function hexScene(map: HexMap): HexScene {
   assertHexMap(map);
-  assertTileStyle(map);
+  assertStyle(map);
   const { cols, rows, keepClear = [], gridLines = false } = map;
   const side = pixelsPerCell(map);
   const recipes = map.looks.map((look, i) => recipeOf(look, map, i));
-  const tiles = map.looks.map(tileOf);
-  const groundKeys = recipes.map((recipe, i) => (recipe.gate || hasPaletteColor(tiles[i]) ? `${i} ${groundKey(recipe)}` : groundKey(recipe)));
+  const written = map.looks.map(writtenOut);
+  const groundKeys = recipes.map((recipe, i) => (recipe.gate || hasPaletteColor(map.looks[i]) ? `${i} ${groundKey(recipe)}` : groundKey(recipe)));
   const terrain = Int16Array.from(map.cells);
   const land = terrain.map(of => (of === UNSEEN ? UNSEEN : groundKeys.indexOf(groundKeys[of])));
-  const footed = recipes.map((recipe, i) => ({ footing: footingOf(tiles[i], recipe), height: recipe.height }));
+  const footed = recipes.map((recipe, i) => ({ footing: footingOf(written[i], recipe), height: recipe.height }));
   const ground = shownGround(terrain, map, footed, land);
   const looks = recipes.map(recipe => lookAt(recipe, side));
   const under = looks.some(({ band }) => band?.covers === false) ? groundUnder(ground, looks, map, terrain, footed, land) : ground;
@@ -155,7 +156,7 @@ function groundUnder(ground: Int16Array, looks: readonly TileLook[], size: GridS
  * What tells the picture of `scene` from others, to keep pictures by. Scenes with the same key have the same picture, its moving water and its lights too, and scenes of equal
  * maps the same key; a difference that happens not to show, such as the name of a prop, can still make another key. It holds within one version of the package.
  */
-export function pictureKey({ cols, rows, side, keys, terrain, land, ground, under, marked, gridLines }: TileScene): string {
+export function pictureKey({ cols, rows, side, keys, terrain, land, ground, under, marked, gridLines }: HexScene): string {
   const shown = new Set([...terrain, ...land, ...ground]);
   const cells = [terrain, land, ground, ...(under === ground ? [] : [under])].map(list => list.join());
   return JSON.stringify([cols, rows, side, gridLines, keys.filter((_, i) => shown.has(i)), ...cells, [...marked].sort((a, b) => a - b).join()]);
@@ -170,9 +171,9 @@ function lookAt(recipe: TileRecipe, side: number): TileLook {
   return known(side);
 }
 
-/** Whether `tile` is drawn in the colour of the palette at its place in the looks, there to tell it from the terrains beside it. */
-function hasPaletteColor(tile: TerrainTile | undefined): boolean {
-  return !tile || (!isOwnLook(tile) && !isBuiltinLook(tile));
+/** Whether `look` is drawn in the colour of the palette at its place in the looks, there to tell it from the terrains beside it. */
+function hasPaletteColor(look: TerrainLook): boolean {
+  return !look || (!isOwnLook(look) && !isBuiltinLook(look));
 }
 
 /** All that shows of `recipe` but for what stands on it. Of that only whether any grows, which the ground darkens under, and of a city everything: the houses of two never mix. */
@@ -190,30 +191,30 @@ function groundKey(recipe: TileRecipe): string {
   });
 }
 
-function footingOf(tile: TerrainTile | undefined, recipe: TileRecipe): Footing {
+function footingOf(look: Exclude<TerrainLook, LookKind>, recipe: TileRecipe): Footing {
   if (standsAround(recipe)) return 'around';
   if (recipe.liquid || recipe.strip || recipe.gate || hasStraightEdges(recipe)) return 'built';
-  return isOwnLook(tile) || !tile || isLandKind(tile.kind) ? 'land' : 'built';
+  return isOwnLook(look) || !look || isLandKind(look.kind) ? 'land' : 'built';
 }
 
-export function pictureSize({ cols, rows, side }: TileScene): { readonly width: number; readonly height: number } {
-  const { width, height } = sheetSpan({ cols, rows });
+export function pictureSize({ cols, rows, side }: HexScene): { readonly width: number; readonly height: number } {
+  const { width, height } = mapSpan({ cols, rows });
   return { width: width * side, height: height * side };
 }
 
-export function wholeBox(scene: TileScene): PixelBox {
+export function wholeBox(scene: HexScene): PixelBox {
   const { width, height } = pictureSize(scene);
   return { left: 0, top: 0, right: width, bottom: height };
 }
 
 /** The smallest box around `a` and `b` inside the picture of `scene`; null when both are. */
-export function joinedBox(a: PixelBox | null, b: PixelBox | null, scene: TileScene): PixelBox | null {
+export function joinedBox(a: PixelBox | null, b: PixelBox | null, scene: HexScene): PixelBox | null {
   if (!a || !b) return a ?? b;
   return insideOf(around([a, b]), scene);
 }
 
 /** The part of `box`, in pixels, that is in the picture of `scene`. */
-export function insideOf({ left, top, right, bottom }: PixelBox, scene: TileScene): PixelBox {
+export function insideOf({ left, top, right, bottom }: PixelBox, scene: HexScene): PixelBox {
   const { width, height } = pictureSize(scene);
   return { left: Math.max(0, left), top: Math.max(0, top), right: Math.min(width, right), bottom: Math.min(height, bottom) };
 }

@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { drawnCentre } from './hex-layout.js';
+import { centreAt } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
-import type { TerrainTile } from './terrain-tile.js';
+import type { Look, TerrainLook } from './looks.js';
 import { Land } from './tile-land.js';
 import { TILE_PARAMS, readTileRecipe, type TileParamValues } from './tile-recipe.js';
-import { TERRAIN_PALETTE, hexScene, recipeOf } from './tile-scene.js';
-import { BUILTIN_TILE_IDS } from './tile-sets.js';
+import { TERRAIN_PALETTE, hexScene, recipeOf } from './hex-scene.js';
+import { TERRAIN_KINDS } from './styles.js';
 import { isRecord } from './tile-values.js';
 import { letterMap, numberOf, seenAs, type At, type Seen } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, firstDifference, wholePicture } from './testing/picture-compare.js';
 
 /** A palace as wide as a cell, so few of them that most cells have none by their even spread. */
 const PALACE = readTileRecipe({ ground: { base: '#806040' }, land: 'around', props: [{ amount: 1, shapes: [{ kind: 'rect', w: 24, h: 22, color: '#c04040' }] }] }).recipe!;
-const TILES: Readonly<Record<string, TerrainTile>> = { g: { kind: 'grass' }, w: { kind: 'sea' }, p: PALACE };
+const TILES: Readonly<Record<string, Look>> = { g: { kind: 'grass' }, w: { kind: 'sea' }, p: PALACE };
 const COLS = 12;
 
 const landOf = (rows: readonly string[], places: readonly At[] = [], sight: Seen | null = null) => new Land(hexScene(seenAs(letterMap(rows, TILES, places), sight)));
@@ -33,15 +33,15 @@ describe('what stands on a piece of land', () => {
     for (const cell of cells) {
       const [{ x, foot }, ...others] = standingAt(land, cell);
       expect(others).toEqual([]);
-      expect(x).toBe(drawnCentre(...cell).x);
-      expect(foot).toBeLessThan(drawnCentre(...cell).y - 0.1);
-      expect(foot).toBeGreaterThan(drawnCentre(...cell).y - 0.25);
+      expect(x).toBe(centreAt(...cell).x);
+      expect(foot).toBeLessThan(centreAt(...cell).y - 0.1);
+      expect(foot).toBeGreaterThan(centreAt(...cell).y - 0.25);
     }
   });
 
   it('is under the marker where it has no land to stand on above it', () => {
     const land = landOf(['wwwww', 'ggpgg', 'ggggg'], [[2, 1]]);
-    expect(standingAt(land, [2, 1]).map(({ x, foot }) => [x, foot > drawnCentre(2, 1).y])).toEqual([[drawnCentre(2, 1).x, true]]);
+    expect(standingAt(land, [2, 1]).map(({ x, foot }) => [x, foot > centreAt(2, 1).y])).toEqual([[centreAt(2, 1).x, true]]);
   });
 
   it('is one thing in the first cell where a piece would be bare all over, and tells nothing of the cells never seen', () => {
@@ -70,11 +70,11 @@ describe('what stands on a piece of land', () => {
 
 describe('terrains whose ground is the same', () => {
   const [sparse, normal, dense] = TILE_PARAMS.density;
-  const mapOf = (rows: readonly string[], tiles: Readonly<Record<string, TerrainTile>>, places: readonly At[] = []) => new Land(hexScene(letterMap(rows, tiles, places)));
+  const mapOf = (rows: readonly string[], tiles: Readonly<Record<string, Look>>, places: readonly At[] = []) => new Land(hexScene(letterMap(rows, tiles, places)));
   /** `rows` with every cell of `letters` of the first of them. */
   const asOne = (rows: readonly string[], letters: string) => rows.map(row => [...row].map(letter => (letters.includes(letter) ? letters[0] : letter)).join(''));
-  /** For each of `tiles` the one that stands for it, on a map of them all. */
-  const landsOf = (tiles: readonly (TerrainTile | undefined)[]) => [...hexScene({ cols: tiles.length, rows: 1, cells: tiles.map((_, i) => i), looks: tiles }).land];
+  /** For each of `looks` the one that stands for it, on a map of them all. */
+  const landsOf = (looks: readonly TerrainLook[]) => [...hexScene({ cols: looks.length, rows: 1, cells: looks.map((_, i) => i), looks }).land];
 
   it('are one piece of land without a line in it, as thick with things as each says', () => {
     const rows = ['ggggggggggggg', 'gaaaabbbbcccc', 'gaaabbbbccccg', 'gaaaabbbbcccc', 'gaaabbbbccccg', 'ggggggggggggg'];
@@ -93,7 +93,7 @@ describe('terrains whose ground is the same', () => {
     const others = { ...TILES, t: { kind: 'town' } } as const;
     const [range, one] = [mapOf(rows, { ...others, m: mountain(sparse), n: mountain(dense) }), mapOf(asOne(rows, 'mn'), { ...others, m: mountain(normal) })];
     const depths = (land: Land) => rows.flatMap((row, r) => [...row].map((_, c) => {
-      const [cell, { x, y }, { side, ground }] = [numberOf(row.length, [c, r]), drawnCentre(c, r), land.scene];
+      const [cell, { x, y }, { side, ground }] = [numberOf(row.length, [c, r]), centreAt(c, r), land.scene];
       return [land.relief!.depthOf(cell), land.depthAt(cell, ground[cell], Math.floor(x * side), Math.floor(y * side))];
     }));
     expect(depths(range)).toEqual(depths(one));
@@ -108,8 +108,8 @@ describe('terrains whose ground is the same', () => {
     ['a field with straight edges', { kind: 'farmland', edge: 'straight' }, ['ggggggggg', 'gxxyygggg', 'gxyxyggxg', 'ggyxxgggy', 'ggggggggg'], ''],
     ['mountains, their edge of the one and their middle of the other', { kind: 'mountain' }, ['ggggggggggg', 'gxxxxxxxxxg', 'gxxyyyyyxxg', 'gxyyyyyyyxg', 'gxyyyyyyyxg', 'gxyyyyyyyxg', 'gxxyyyyyxxg', 'gxxxxxxxxxg', 'ggggggggggg'], ''],
     ['mountains of two cells, a marker in each', { kind: 'mountain' }, Array.from({ length: 16 }, (_, r) => (r % 2 ? 'gxy' : 'ggg').repeat(7)), 'xy'],
-  ] as const)('go on into a copy pixel for pixel as into themselves: %s', (_case, tile, rows, marked) => {
-    const tiles = { ...TILES, x: tile, y: { ...tile, density: normal } };
+  ] as const)('go on into a copy pixel for pixel as into themselves: %s', (_case, look, rows, marked) => {
+    const tiles = { ...TILES, x: look, y: { ...look, density: normal } };
     const places = cellsOf(rows, marked);
     expect(firstDifference(wholePicture(mapOf(rows, tiles, places)), wholePicture(mapOf(asOne(rows, 'xy'), tiles, places)))).toBeNull();
   });
@@ -130,22 +130,22 @@ describe('terrains whose ground is the same', () => {
     const road = (markings: TileParamValues['markings']) => ({ ...recipeOf('road'), strip: { width: 3, line: '#ff00ff' }, edge: 'straight', markings }) as const;
     const { width, height, data } = wholePicture(mapOf(['gggggggg', 'xxxxyyyy', 'gggggggg'], { ...TILES, x: road(west), y: road(east) }));
     const lined = Array.from({ length: width * height }, (_, at) => at).filter(at => data[at * 4] === 255 && data[at * 4 + 1] === 0 && data[at * 4 + 2] === 255).map(at => at % width);
-    const middle = drawnCentre(4, 1).x * 24 - 12;
+    const middle = centreAt(4, 1).x * 24 - 12;
     expect([lined.some(x => x < middle), lined.some(x => x > middle)]).toEqual([west === 'drawn', east === 'drawn']);
   });
 
   it('are those that differ in nothing but their density, size and layout and what stands there, with fields in any order', () => {
     const forest = recipeOf('forest');
     expect(landsOf([{ kind: 'forest' }, { kind: 'forest', density: sparse, size: 'large', layout: 'rows' }, { ...forest, props: [] }])).toEqual([0, 0, 0]);
-    const others: readonly TerrainTile[] = [
+    const others: readonly Look[] = [
       { kind: 'forest' }, { kind: 'forest', tone: 'dark' }, { kind: 'forest', edge: 'straight' }, { ...forest, height: 9 }, { ...forest, liquid: true },
       { ...forest, strip: { width: 5 } }, { ...forest, strip: { width: 6 } }, { ...forest, ground: { ...forest.ground, layers: [] } },
     ];
     expect(landsOf(others)).toEqual(others.map((_, i) => i));
 
     const backwards = (value: unknown): unknown => (Array.isArray(value) ? value.map(backwards) : isRecord(value) ? Object.fromEntries(Object.entries(value).reverse().map(([key, field]) => [key, backwards(field)])) : value);
-    for (const kind of BUILTIN_TILE_IDS.filter(id => id !== 'gate')) {
-      expect(landsOf([{ kind }, readTileRecipe(recipeOf(kind)).recipe, backwards(recipeOf(kind)) as TerrainTile]), kind).toEqual([0, 0, 0]);
+    for (const kind of TERRAIN_KINDS.filter(id => id !== 'gate')) {
+      expect(landsOf([{ kind }, readTileRecipe(recipeOf(kind)).recipe, backwards(recipeOf(kind)) as Look]), kind).toEqual([0, 0, 0]);
     }
   });
 

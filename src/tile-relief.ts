@@ -1,5 +1,6 @@
-import { besides, centreOfCell, drawnCellAt, drawnCentre, halfHeightAt, hexDistance, sheetSpan, type SheetPoint } from './hex-layout.js';
+import { cellAt, centreAt, centreOf, halfHeightAt, hexDistance, mapSpan, neighboursOf, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
+import type { HexScene } from './hex-scene.js';
 import { pointsAround } from './tile-around.js';
 import { farthest, widened, type Box, type Reach } from './tile-box.js';
 import { Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
@@ -8,7 +9,6 @@ import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { TILE_SIDE } from './tile-recipe.js';
 import { RISES } from './tile-rises.js';
-import type { TileScene } from './tile-scene.js';
 import { RIM } from './tile-sprite.js';
 import { FORM_KINDS, TALLEST, summitsOf, type Form, type RiseRule } from './tile-summits.js';
 import { chosen, clamp } from './tile-values.js';
@@ -83,7 +83,7 @@ export class Relief {
 
   /** How far to either side of its foot the slopes of the largest prop hide a small one, in cells. */
   private readonly slopes: number;
-  private readonly marks: readonly SheetPoint[];
+  private readonly marks: readonly MapPoint[];
   private readonly depth: Depth;
   private readonly high: Scatter;
   private readonly low: Scatter;
@@ -92,18 +92,18 @@ export class Relief {
   private readonly standing: (readonly Grown[])[] = [];
 
   /** The relief of `scene`; null when none of its terrains has a growing prop. */
-  static of(scene: TileScene): Relief | null {
+  static of(scene: HexScene): Relief | null {
     return scene.looks.some(({ growing }) => growing.length > 0) ? new Relief(scene) : null;
   }
 
-  private constructor(private readonly scene: TileScene) {
+  private constructor(private readonly scene: HexScene) {
     const props = scene.looks.flatMap(({ growing }) => growing);
     const largest = props.flatMap(prop => FORM_KINDS.map(kind => drawnBoxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt: bluntness(1) } }, scene.side)));
     this.reach = farthest(largest.map(({ left, top, right, bottom }) => ({ side: Math.max(-left, right), up: -top, down: bottom })));
     this.depth = new Depth(scene, scene.land);
     this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / TILE_SIDE + 0.1;
-    this.marks = [...scene.marked].map(cell => centreOfCell(scene, cell));
-    const span = sheetSpan(scene);
+    this.marks = [...scene.marked].map(cell => centreOf(scene, cell));
+    const span = mapSpan(scene);
     this.high = new Scatter({ step: 7, salts: SALT.high, room: { x: 0.39, y: 0.44 }, highest: () => 1 }, span, props, spot => this.highAt(spot));
     this.low = new Scatter({ step: 6, salts: SALT.low, room: { x: 0.525, y: 0.54 }, highest: ({ low }) => low.least + LOW_HEIGHT.chance + LOW_HEIGHT.inside }, span, props, spot => this.lowAt(spot));
     // Two feet are up to a cell and a half further apart than the columns of their cells are, and a cell and a third than the rows.
@@ -121,13 +121,13 @@ export class Relief {
   }
 
   private allOn(cell: number): readonly Grown[] {
-    const spread = [...this.largeOn(cell), ...this.low.standingAround(centreOfCell(this.scene, cell))];
+    const spread = [...this.largeOn(cell), ...this.low.standingAround(centreOf(this.scene, cell))];
     return spread.length === 0 && this.isAlone(cell) ? this.underMarkerOf(cell) : spread;
   }
 
   private underMarkerOf(cell: number): readonly Grown[] {
     const { terrain, looks } = this.scene;
-    const { x, y } = centreOfCell(this.scene, cell);
+    const { x, y } = centreOf(this.scene, cell);
     return UNDER_MARKER.map((off, i) => {
       const prop = chosen(looks[terrain[cell]].growing, hash(cell, i, SALT.low.prop));
       return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: FORM_KINDS[i], seed: seedOf(cell, i, SALT.low.seed), blunt: 1 } };
@@ -137,11 +137,11 @@ export class Relief {
   /** Whether no cell beside `cell` is of its land. */
   private isAlone(cell: number): boolean {
     const { scene, scene: { land } } = this;
-    return besides(scene, cell).every(at => land[at] !== land[cell]);
+    return neighboursOf(scene, cell).every(at => land[at] !== land[cell]);
   }
 
   private largeOn(cell: number): readonly Grown[] {
-    return this.large[cell] ??= this.grows(cell) ? this.high.standingAround(centreOfCell(this.scene, cell)) : [];
+    return this.large[cell] ??= this.grows(cell) ? this.high.standingAround(centreOf(this.scene, cell)) : [];
   }
 
   /** Whether `cell` is seen as a terrain with growing props. */
@@ -181,7 +181,7 @@ export class Relief {
   /** How far inside its land a point is, from 0 where the bare edge ends to 1 in the middle, and how deep that is around it; null for none that grows and on the bare edge. */
   private insideAt(x: number, y: number): { readonly terrain: number; readonly inside: number; readonly most: number } | null {
     const { scene, scene: { terrain, land } } = this;
-    const cell = drawnCellAt(scene, { x, y });
+    const cell = cellAt(scene, { x, y });
     if (cell === null || !this.grows(cell)) return null;
     const depth = this.depth.ofCell(cell) >= MOST_DEEP + HALF_CELL ? MOST_DEEP : this.depth.at(land[cell], { x, y }, MOST_DEEP);
     const most = Math.max(depth, this.depth.deepestAround(cell));
@@ -208,7 +208,7 @@ export class Relief {
     const fitting: Grown = { ...grown, height, form: cut ? { ...form, kind: 'horn' } : form };
     if (this.marks.length === 0) return fitting;
     const box = boxOf(fitting, this.scene.side);
-    const covers = ({ x: atX, y: atY }: SheetPoint) => atX > box.left - MARKER_ROOM && atX < box.right + MARKER_ROOM && atY > box.top - MARKER_ROOM && atY < box.bottom + MARKER_ROOM;
+    const covers = ({ x: atX, y: atY }: MapPoint) => atX > box.left - MARKER_ROOM && atX < box.right + MARKER_ROOM && atY > box.top - MARKER_ROOM && atY < box.bottom + MARKER_ROOM;
     return this.marks.some(covers) ? null : fitting;
   }
 
@@ -221,7 +221,7 @@ export class Relief {
     for (let row = Math.floor(y - most / TILE_SIDE) - 1; row <= y; row++) {
       for (let col = Math.floor(west) - 1; col <= east; col++) {
         if (row >= 0 && col >= 0 && row < rows && col < cols && terrain[row * cols + col] !== UNSEEN) continue;
-        const centre = drawnCentre(col, row);
+        const centre = centreAt(col, row);
         const half = halfHeightAt(clamp(centre.x, west, east) - centre.x);
         if (centre.y - half < y) clear = Math.min(clear, (y - centre.y - half) * TILE_SIDE - 1);
       }
@@ -313,7 +313,7 @@ class Scatter {
   }
 
   /** What stands in the cell whose middle is at `centre`. */
-  standingAround(centre: SheetPoint): readonly Grown[] {
+  standingAround(centre: MapPoint): readonly Grown[] {
     const step = this.rule.step / TILE_SIDE;
     return pointsAround(centre, [step, step], (i, j) => this.spotAt(i, j))
       .filter(({ i, j, x, y }) => i >= 0 && j >= 0 && i < this.across && j < this.down && hexDistance(x - centre.x, y - centre.y) < 0)

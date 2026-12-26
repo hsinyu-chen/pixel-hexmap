@@ -1,14 +1,14 @@
-import { drawnCentre } from 'pixel-hexmap';
+import { centreOf } from 'pixel-hexmap';
 import { vineyard } from '../../../examples/looks';
 import { ISLAND, VILLAGE } from '../../../examples/maps';
 import type { NewMap } from './map-state';
 
 /** `map` with a vineyard in place of the fields around `at`, so that a look written with the package shows from the start. */
-function withVineyard({ cols, rows, cells, looks }: typeof ISLAND, [atCol, atRow]: readonly [col: number, row: number]): NewMap {
+function withVineyard({ cols, rows, cells, looks }: typeof ISLAND, [col, row]: readonly [col: number, row: number]): NewMap {
   const farmland = looks.indexOf('farmland');
-  const at = drawnCentre(atCol, atRow);
+  const at = centreOf({ cols, rows }, row * cols + col);
   const isNear = (cell: number) => {
-    const { x, y } = drawnCentre(cell % cols, Math.floor(cell / cols));
+    const { x, y } = centreOf({ cols, rows }, cell);
     return Math.hypot(x - at.x, y - at.y) < 4;
   };
   return { cols, rows, cells: cells.map((look, cell) => (look === farmland && isNear(cell) ? looks.length : look)), looks: [...looks, vineyard] };

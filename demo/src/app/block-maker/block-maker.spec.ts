@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { LLMHttpError } from '@hcs/llm-core';
-import { BUILTIN_TILE_IDS } from 'pixel-hexmap';
+import { TERRAIN_KINDS } from 'pixel-hexmap';
 import { LOOK_PROMPTS } from 'pixel-hexmap/prompt';
 import { describe, expect, it, vi } from 'vitest';
 import { askerPage } from '../asker/asker-page';
@@ -60,9 +60,9 @@ describe('BlockMaker', () => {
   });
 
   it.each<[string, () => void]>([
-    ['took another block', () => page.state.take(BUILTIN_TILE_IDS.indexOf('swamp'))],
+    ['took another block', () => page.state.take(TERRAIN_KINDS.indexOf('swamp'))],
     ['took another block and the first again', () => { const was = page.state.chosen(); page.state.take(was + 1); page.state.take(was); }],
-    ['painted', () => { page.state.take(BUILTIN_TILE_IDS.indexOf('void')); page.state.paint([0], true); }],
+    ['painted', () => { page.state.take(TERRAIN_KINDS.indexOf('void')); page.state.paint([0], true); }],
     ['changed the block', () => page.state.set('density', 'dense')],
     ['walked in the fog', () => { page.state.fog.set(true); page.state.walk(3); }],
   ])('leaves the chosen block alone when somebody %s meanwhile', async (_, act) => {

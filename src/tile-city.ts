@@ -1,5 +1,5 @@
 import { TALLEST_BUILDING, type Building } from './building-forms.js';
-import { centreOfCell, sheetSpan, type SheetPoint } from './hex-layout.js';
+import { centreOf, mapSpan, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { cellsIn, meet, widened, type Box, type Reach } from './tile-box.js';
 import { Depth } from './tile-depth.js';
@@ -105,7 +105,7 @@ export class City {
 
   private constructor(private readonly land: Land, looks: readonly CityLook[]) {
     const { scene } = land;
-    const span = sheetSpan(scene);
+    const span = mapSpan(scene);
     [this.width, this.height] = [span.width * TILE_SIDE, span.height * TILE_SIDE];
     // A city goes on in the dark, off the map and past a strip.
     this.depth = new Depth(scene, scene.ground, at => at === undefined || at === UNSEEN || scene.looks[at].band?.isStrip === true);
@@ -224,7 +224,7 @@ export class City {
       const beside = cellsIn(scene, { west: col - 1, north: row - 1, east: col + 1, south: row + 1 });
       if (beside.some(at => this.spreadOn(at).some(house => house.of === of && patch.has(this.cellOf(house))))) return [];
     }
-    const centre = centreOfCell(scene, cell);
+    const centre = centreOf(scene, cell);
     const [x, foot] = [Math.round(centre.x * TILE_SIDE), Math.round(centre.y * TILE_SIDE + LEAST.deep / 2)];
     const prop = city.isEach ? propAt(city, x, foot) : null;
     const tries: [width: number, picture: LookProp | null][] = [[Math.round(city.width), null], [LEAST.width, null]];
@@ -414,7 +414,7 @@ export class City {
     const { side, terrain, marked } = land.scene;
     const [left, top] = [col * TILE_SIDE, row * TILE_SIDE];
     const scale = side / TILE_SIDE;
-    const keep = (from: SheetPoint, wide: number, high: number, isSolid: (i: number, j: number) => boolean) => {
+    const keep = (from: MapPoint, wide: number, high: number, isSolid: (i: number, j: number) => boolean) => {
       for (let y = Math.max(top, from.y); y < Math.min(top + TILE_SIDE, from.y + high); y++) {
         for (let x = Math.max(left, from.x); x < Math.min(left + TILE_SIDE, from.x + wide); x++) {
           const at = (y - top) * TILE_SIDE + x - left;
@@ -426,7 +426,7 @@ export class City {
     for (const cell of cellsIn(land.scene, { west: col - 3, north: row - 2, east: col + 2, south: row + 3 })) {
       if (terrain[cell] === UNSEEN) continue;
       if (marked.has(cell)) {
-        const { x, y } = centreOfCell(land.scene, cell);
+        const { x, y } = centreOf(land.scene, cell);
         keep({ x: Math.round(x * TILE_SIDE) - MARKER, y: Math.round(y * TILE_SIDE) - MARKER }, 2 * MARKER, 2 * MARKER, () => true);
       }
       for (const standing of [...land.propsOf(cell), ...land.towersOf(cell)]) {

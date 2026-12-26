@@ -28,7 +28,7 @@ export interface PlannedLook {
   /** `props` may be empty: nothing on it could be read, or made out on its ground. */
   readonly recipe: WrittenRecipe;
   /** What one sees there, in the words of the model; empty where it wrote none. */
-  readonly look: string;
+  readonly description: string;
 }
 
 /**
@@ -54,7 +54,7 @@ export function lookFromAnswer(answer: unknown, way: LookWay): PlannedLook | nul
       // The ready-made parts are shaded and outlined to stand out.
       props: recipe.props.filter(prop => 'part' in prop || standsOut(prop, rgbOf(base))),
     },
-    look: typeof look === 'string' ? look.trim() : '',
+    description: typeof look === 'string' ? look.trim() : '',
   };
 }
 

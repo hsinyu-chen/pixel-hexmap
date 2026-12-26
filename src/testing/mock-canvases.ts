@@ -45,7 +45,7 @@ function isIn({ left, top, width, height }: Place, x: number, y: number): boolea
  * written `#rrggbb`, `globalAlpha`, `clip` to a single rectangle, and of the ways of `globalCompositeOperation` by `source-over`, `source-atop`, `destination-out` and `destination-in`, which as in a
  * browser changes all of the canvas that is not clipped away; it reckons more exactly than a browser, which rounds after each step. Lists in order what each call left in its place on the canvas; `vi.restoreAllMocks` takes it away. Setting the size of a canvas empties it, but takes nothing off the list.
  */
-export function fakeCanvas(): CanvasPut[] {
+export function mockCanvases(): CanvasPut[] {
   const puts: CanvasPut[] = [];
   /** By canvas: its pixels since it was empty, their colours multiplied by their alpha, from 0 to 1, and its context. */
   const shown = new WeakMap<HTMLCanvasElement, Float32Array>();
@@ -73,7 +73,7 @@ export function fakeCanvas(): CanvasPut[] {
     const saved: (() => void)[] = [];
     /** Changes the pixels of a place that are in `within`, each by the index in the place, and lists what is there then. */
     const change = ({ left, top, width, height }: Place, within: Place | null, paint: (pixels: Float32Array, at: number, from: number) => void) => {
-      if (![left, top, width, height].every(Number.isInteger)) throw new Error('The fake canvas only draws on whole pixels.');
+      if (![left, top, width, height].every(Number.isInteger)) throw new Error('The mock canvas only draws on whole pixels.');
       const pixels = pixelsOf(canvas);
       const part = new Float32Array(width * height * 4);
       for (let from = 0; from < width * height; from++) {
@@ -110,22 +110,22 @@ export function fakeCanvas(): CanvasPut[] {
         path = null;
       },
       rect: (left: number, top: number, width: number, height: number) => {
-        if (path) throw new Error('The fake canvas only knows a path of one rectangle.');
+        if (path) throw new Error('The mock canvas only knows a path of one rectangle.');
         path = { left, top, width, height };
       },
       clip: () => {
-        if (!path || clipped) throw new Error('The fake canvas only clips once, to a rectangle.');
+        if (!path || clipped) throw new Error('The mock canvas only clips once, to a rectangle.');
         clipped = path;
       },
       fillRect: (left: number, top: number, width: number, height: number) => {
-        if (!/^#[0-9a-f]{6}$/i.test(context.fillStyle)) throw new Error(`The fake canvas only fills with a colour written "#rrggbb", not with ${context.fillStyle}.`);
+        if (!/^#[0-9a-f]{6}$/i.test(context.fillStyle)) throw new Error(`The mock canvas only fills with a colour written "#rrggbb", not with ${context.fillStyle}.`);
         const color = Float32Array.of(...[1, 3, 5].map(at => parseInt(context.fillStyle.slice(at, at + 2), 16) / 255), 1);
         lay({ left, top, width, height }, () => [color, 0]);
       },
       drawImage: (from: HTMLCanvasElement, ...places: readonly number[]) => {
         const isWhole = places.length === 2;
         const [fromLeft, fromTop, width, height, left, top, toWidth, toHeight] = isWhole ? [0, 0, from.width, from.height, ...places, from.width, from.height] : places;
-        if (!(from instanceof HTMLCanvasElement) || width !== toWidth || height !== toHeight) throw new Error('The fake canvas only draws another canvas, in its own size.');
+        if (!(from instanceof HTMLCanvasElement) || width !== toWidth || height !== toHeight) throw new Error('The mock canvas only draws another canvas, in its own size.');
         if (from.width === 0 || from.height === 0) throw new Error('A canvas without a pixel cannot be drawn.');
         const pixels = pixelsOf(from);
         lay({ left, top, width, height }, (x, y) => (fromLeft + x < from.width && fromTop + y < from.height ? [pixels, ((fromTop + y) * from.width + fromLeft + x) * 4] : [NOTHING, 0]));
@@ -134,7 +134,7 @@ export function fakeCanvas(): CanvasPut[] {
     /** Draws what `drawnAt` gives for each pixel of a box: some pixels, and where in them it is. */
     const lay = (box: Place, drawnAt: (x: number, y: number) => readonly [pixels: Float32Array, at: number]) => {
       const composite = COMPOSITE[context.globalCompositeOperation];
-      if (!composite) throw new Error(`The fake canvas does not know "${context.globalCompositeOperation}".`);
+      if (!composite) throw new Error(`The mock canvas does not know "${context.globalCompositeOperation}".`);
       const { globalAlpha } = context;
       const place = EVERYWHERE.has(context.globalCompositeOperation) ? clipped ?? { left: 0, top: 0, width: canvas.width, height: canvas.height } : box;
       change(place, clipped, (pixels, at, from) => {

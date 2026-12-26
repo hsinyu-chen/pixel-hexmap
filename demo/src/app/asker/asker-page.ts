@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { BrowserIndexedDBStorage, type LLMContent, type LLMStreamChunk } from '@hcs/llm-core';
 import axe from 'axe-core';
-import { fakeCanvas } from 'pixel-hexmap/testing';
+import { mockCanvases } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { App } from '../app';
 import { MapState } from '../map-state';
@@ -50,7 +50,7 @@ export function askerPage(tab: number, selector: string, usual: object) {
 
   beforeEach(async () => {
     for (const { id } of await storage.getAll()) await storage.delete(id);
-    fakeCanvas();
+    mockCanvases();
     asked = [];
     await open();
   });

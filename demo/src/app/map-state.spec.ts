@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { BUILTIN_TILE_IDS, UNSEEN, type BuiltinTileId, type TerrainLook, type WrittenRecipe } from 'pixel-hexmap';
+import { TERRAIN_KINDS, UNSEEN, type TerrainKind, type TerrainLook, type WrittenRecipe } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BUILTIN_BLOCKS, MOST_ADDED, MOST_BLOCKS, type Block } from './blocks';
@@ -24,16 +24,16 @@ describe('MapState', () => {
     one.forget();
     return one;
   };
-  const placeOf = (kind: BuiltinTileId) => BUILTIN_TILE_IDS.indexOf(kind);
-  const VINEYARD = BUILTIN_TILE_IDS.length;
+  const placeOf = (kind: TerrainKind) => TERRAIN_KINDS.indexOf(kind);
+  const VINEYARD = TERRAIN_KINDS.length;
   const called = ({ from, number, name }: Block) => name ?? `${from} ${number}`;
-  const added = (one: MapState) => one.blocks().slice(BUILTIN_TILE_IDS.length).map(called);
+  const added = (one: MapState) => one.blocks().slice(TERRAIN_KINDS.length).map(called);
   const base = ({ look }: Block) => (look as WrittenRecipe).ground.base;
   const cellsOf = (one: MapState, place: number) => one.cells().flatMap((at, cell) => (at === place ? [cell] : []));
 
   it('starts with every kind of terrain, the vineyard, the forest to paint with, and a random map that is no step to undo', () => {
     const one = state();
-    expect(one.blocks().slice(0, VINEYARD).map(({ look }) => look)).toEqual(BUILTIN_TILE_IDS.map(kind => ({ kind })));
+    expect(one.blocks().slice(0, VINEYARD).map(({ look }) => look)).toEqual(TERRAIN_KINDS.map(kind => ({ kind })));
     expect(added(one)).toEqual(['vineyard 1']);
     expect(called(one.block())).toBe('forest 1');
     expect(one.random()).toEqual({ ...FIRST_RANDOM, seed: 'seed1' });
@@ -101,7 +101,7 @@ describe('MapState', () => {
       one.another();
       expect(one.blocks()).toEqual(blocks);
       expect(one.cells()).toContain(placeOf('forest'));
-      expect(Math.max(...one.cells())).toBeLessThan(BUILTIN_TILE_IDS.length);
+      expect(Math.max(...one.cells())).toBeLessThan(TERRAIN_KINDS.length);
       expect(one.scale()).toBe('region');
     });
 
@@ -149,8 +149,8 @@ describe('MapState', () => {
       expect(one.blocks()[one.cells()[0]].look).toEqual({ kind: 'forest', density: 'dense' });
       expect(one.blocks()[one.cells()[2]].look).toEqual({ kind: 'forest' });
       one.take(one.cells()[0]);
-      one.set('set', 'gothic');
-      expect(one.map().looks[one.cells()[1]]).toEqual({ kind: 'forest', set: 'gothic', density: 'dense' });
+      one.set('style', 'gothic');
+      expect(one.map().looks[one.cells()[1]]).toEqual({ kind: 'forest', style: 'gothic', density: 'dense' });
       one.reset();
       expect(one.block().look).toEqual({ kind: 'forest' });
     });
@@ -173,7 +173,7 @@ describe('MapState', () => {
 
     it('keeps a setting at normal where the look has another without it', () => {
       const one = state();
-      one.take(BUILTIN_TILE_IDS.indexOf('city'));
+      one.take(TERRAIN_KINDS.indexOf('city'));
       one.set('density', 'normal');
       expect(one.block().look).toEqual({ kind: 'city', density: 'normal' });
     });

@@ -85,7 +85,7 @@ describe('lookFromAnswer', () => {
   });
 
   it.each([['  Black trees over ash. ', 'Black trees over ash.'], ['', ''], [undefined, ''], [7, '']])('says what the model saw: %j', (look, said) => {
-    expect(lookFromAnswer({ ...PARTS_ANSWER, look }, 'parts')!.look).toBe(said);
+    expect(lookFromAnswer({ ...PARTS_ANSWER, look }, 'parts')!.description).toBe(said);
   });
 
   it('leaves out a part there is not and keeps the others', () => {

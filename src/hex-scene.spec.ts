@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { UNSEEN, type HexMap, type TerrainLook } from './hex-map.js';
+import { UNSEEN, type HexMap } from './hex-map.js';
+import { hexScene, pictureKey, recipeOf } from './hex-scene.js';
+import type { TerrainLook } from './looks.js';
 import { firstDifference } from './testing/picture-compare.js';
 import { paintMap } from './tile-paint.js';
-import { hexScene, pictureKey, recipeOf } from './tile-scene.js';
 
 describe('hexScene', () => {
   const looksOf = (cols: number, ...looks: TerrainLook[]) => hexScene({ cols, rows: 1, cells: Array<number>(cols).fill(0), looks }).looks;
@@ -48,7 +49,7 @@ describe('pictureKey', () => {
   }
 
   it.each<[string, HexMap, HexMap]>([
-    ['the style', MAP, { ...MAP, set: 'gothic' }],
+    ['the style', MAP, { ...MAP, style: 'gothic' }],
     ['the scale', MAP, { ...MAP, scale: 'village' }],
     ['the columns and the rows, with the same cells', MAP, { ...MAP, cols: 4, rows: 6 }],
     ['the pixels of a cell', { cols: 160, rows: 100, looks: ['sea'], cells: Array(16_000).fill(0) }, { cols: 100, rows: 160, looks: ['sea'], cells: Array(16_000).fill(0) }],
@@ -57,7 +58,7 @@ describe('pictureKey', () => {
     ['a cell that is no longer seen', MAP, { ...MAP, cells: at(MAP.cells, 0, UNSEEN) }],
     ['a cell to keep clear', MAP, { ...MAP, keepClear: [2, 3] }],
     ['a setting of a look', MAP, { ...MAP, ...withLook(FOREST, { kind: 'forest', density: 'sparse' }) }],
-    ['the style of a look', MAP, { ...MAP, ...withLook(FOREST, { kind: 'forest', set: 'gothic' }) }],
+    ['the style of a look', MAP, { ...MAP, ...withLook(FOREST, { kind: 'forest', style: 'gothic' }) }],
     ['what floats over a look', { ...MAP, ...withLook(GRASS, { kind: 'grass', above: 'clouds' }) }, { ...MAP, ...withLook(GRASS, { kind: 'grass', above: 'birds' }) }],
     ['which of two looks as high lies over the other', striped(plain, moss), { ...striped(moss, plain), cells: Array.from(striped(moss, plain).cells, look => 1 - look) }],
     ['a border between a terrain without a look and a recipe that is the same', striped(undefined, plain), striped(plain, plain)],

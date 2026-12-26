@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { drawnCentre } from './hex-layout.js';
-import type { TerrainLook } from './hex-map.js';
+import { centreAt } from './hex-layout.js';
+import type { TerrainLook } from './looks.js';
 import { Land } from './tile-land.js';
-import { tileIn } from './tile-library.js';
+import { recipeIn } from './tile-library.js';
 import { usefulParams } from './tile-params.js';
 import { landPainter, piecesOf } from './tile-paint.js';
 import { rgbOf } from './tile-pixels.js';
 import { TILE_SIDE, readTileRecipe, type TileRecipe, type WrittenRecipe } from './tile-recipe.js';
-import { hexScene, wholeBox } from './tile-scene.js';
+import { hexScene, wholeBox } from './hex-scene.js';
 import { atNumber, letterMap, numberOf, seenAs, seenBut, type At, type Seen } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, wholePicture } from './testing/picture-compare.js';
 
@@ -28,7 +28,7 @@ const TILES = {
 const [ROAD, WALL, WATER, HOUSE] = ['r', 'w', 'c', 'j'].map(key => Object.keys(TILES).indexOf(key));
 const landOf = (rows: readonly string[], sight: Seen | null = null, places: readonly At[] = [], tiles: Partial<Record<keyof typeof TILES, TerrainLook>> = {}) => new Land(hexScene(seenAs(letterMap(rows, { ...TILES, ...tiles }, places), sight)));
 const terrainAt = (land: Land, cell: At, dx: number, dy: number) => {
-  const { x, y } = drawnCentre(...cell);
+  const { x, y } = centreAt(...cell);
   return Object.keys(TILES)[land.terrainAt(Math.floor((x + dx) * TILE_SIDE), Math.floor((y + dy) * TILE_SIDE))];
 };
 
@@ -39,7 +39,7 @@ describe('a gate', () => {
     const land = landOf(GATE);
     expect([...land.scene.terrain.keys()].flatMap(cell => land.towersOf(cell))).toEqual([]);
     const reached = (terrain: number) => land.bands!.near(numberOf(7, [3, 2]), [terrain])[0].courses.filter(({ points }) => points.some(([x, y]) => {
-      const middle = drawnCentre(3, 2);
+      const middle = centreAt(3, 2);
       return Math.hypot(x - middle.x, y - middle.y) < 0.3;
     }));
     expect(reached(Object.keys(TILES).indexOf('w')).length).toBeGreaterThan(0);
@@ -49,7 +49,7 @@ describe('a gate', () => {
   it('has the road come straight to its door from above and from below', () => {
     const land = landOf(GATE);
     for (const dy of [-0.56, 0.5]) expect(terrainAt(land, [3, 2], 0, dy), String(dy)).toBe('r');
-    const middle = drawnCentre(3, 2);
+    const middle = centreAt(3, 2);
     const points = land.bands!.near(numberOf(7, [3, 2]), [ROAD])[0].courses.flatMap(course => course.points);
     const atEdge = points.filter(([x, y]) => Math.abs(x - middle.x) < 0.4 && Math.abs(Math.abs(y - middle.y) - 0.55) < 0.06).map(([x]) => Math.abs(x - middle.x));
     expect(atEdge.length).toBeGreaterThan(1);
@@ -83,7 +83,7 @@ describe('a gate', () => {
       const land = landOf(rows);
       for (const cell of land.scene.terrain.keys()) {
         const own = land.bands!.near(cell, [HOUSE])[0].courses.flatMap(({ points }) => points);
-        const houses = [...land.scene.terrain.keys()].filter(at => land.scene.terrain[at] === HOUSE).map(at => drawnCentre(...atNumber(7, at)));
+        const houses = [...land.scene.terrain.keys()].filter(at => land.scene.terrain[at] === HOUSE).map(at => centreAt(...atNumber(7, at)));
         expect(own.filter(([x, y]) => houses.every(house => Math.hypot(x - house.x, y - house.y) > 0.62)), rows.join()).toEqual([]);
       }
     }
@@ -91,7 +91,7 @@ describe('a gate', () => {
 
   it('has the road of the last cell before the edge of the map go on over that', () => {
     const [road] = landOf(['gggrggg', 'gggjggg', 'gggrggg']).bands!.near(numberOf(7, [3, 0]), [ROAD]);
-    expect(Math.min(...road.courses.flatMap(({ points }) => points.map(([, y]) => y)))).toBeLessThan(drawnCentre(3, 0).y - 0.4);
+    expect(Math.min(...road.courses.flatMap(({ points }) => points.map(([, y]) => y)))).toBeLessThan(centreAt(3, 0).y - 0.4);
   });
 
   it('is part of the bridge its road is on', () => {
@@ -103,7 +103,7 @@ describe('a gate', () => {
     for (const rows of [['ggwgggg', 'gggwggg', 'wwwjrrr', 'gggwggg', 'ggwgggg'], ['ggggwgg', 'gggwggg', 'rrrjwww', 'gggwggg', 'ggggwgg']]) {
       const land = landOf(rows);
       const [{ x }] = land.propsOf(numberOf(7, [3, 2]));
-      const reached = land.bands!.near(numberOf(7, [3, 2]), [WALL])[0].courses.some(({ points }) => points.some(at => Math.hypot(at[0] - x, at[1] - drawnCentre(3, 2).y) < 0.05));
+      const reached = land.bands!.near(numberOf(7, [3, 2]), [WALL])[0].courses.some(({ points }) => points.some(at => Math.hypot(at[0] - x, at[1] - centreAt(3, 2).y) < 0.05));
       expect(reached, rows[2]).toBe(true);
     }
   });
@@ -155,7 +155,7 @@ describe('a gate', () => {
   });
 
   it('stands where the wall comes in and leaves, on the side of the middle that is', () => {
-    const middle = drawnCentre(3, 2).x;
+    const middle = centreAt(3, 2).x;
     const standing = (rows: readonly string[]) => landOf(rows).propsOf(numberOf(7, [3, 2]))[0].x - middle;
     expect([GATE, ['ggggggg', 'gggwggg', 'rrrjrrr', 'gggwggg', 'ggggggg'], ['ggggggg', 'ggwgggg', 'rrrjrrr', 'ggwgggg', 'ggggggg'], ['ggggggg', 'gggwggg', 'rrrjrrr', 'ggwgggg', 'ggggggg']].map(standing)).toEqual([0, 0.25, -0.25, 0]);
     expect(standing(['ggwwwgg', 'ggwwwgg', 'rrjjjrr', 'ggwwwgg', 'ggwwwgg'])).toBe(0);
@@ -164,7 +164,7 @@ describe('a gate', () => {
   it('has its foot as far before the middle of its wall as that is wide, and as far as the ones in a row with it', () => {
     const feet = (rows: readonly string[], wall = TILES.w) => {
       const land = landOf(rows, null, [], { w: wall });
-      return [...rows.join('')].flatMap((letter, cell) => (letter === 'j' ? land.propsOf(cell).map(({ foot }) => foot - drawnCentre(...atNumber(7, cell)).y) : []));
+      return [...rows.join('')].flatMap((letter, cell) => (letter === 'j' ? land.propsOf(cell).map(({ foot }) => foot - centreAt(...atNumber(7, cell)).y) : []));
     };
     const [thin] = feet(GATE);
     const [thick] = feet(GATE, { ...TILES.w, strip: { ...TILES.w.strip!, width: 9 } });
@@ -173,7 +173,7 @@ describe('a gate', () => {
   });
 
   it('has only its size, its tone, its material and what floats over it to set', () => {
-    expect(usefulParams(tileIn({}, 'gate'))).toEqual(['size', 'tone', 'material', 'above']);
+    expect(usefulParams(recipeIn({}, 'gate'))).toEqual(['size', 'tone', 'material', 'above']);
     const heightOf = (size: 'normal' | 'large') => landOf(GATE, null, [], { j: { ...TILES.j, size } }).propsOf(numberOf(7, [3, 2]))[0].prop.height;
     expect(heightOf('large')).toBeGreaterThan(heightOf('normal'));
   });
@@ -182,7 +182,7 @@ describe('a gate', () => {
     const left = { land: 'own', edge: 'straight', layout: 'rows', density: 'dense' } as const;
     const pictureOf = (tile: object) => wholePicture(landOf(GATE, null, [], { j: tile as TileRecipe })).data;
     expect(pictureOf({ ...TILES.j, ...left })).toEqual(pictureOf(TILES.j));
-    expect(usefulParams({ ...tileIn({}, 'gate'), ...left })).toEqual(['size', 'tone', 'material', 'above']);
+    expect(usefulParams({ ...recipeIn({}, 'gate'), ...left })).toEqual(['size', 'tone', 'material', 'above']);
   });
 
   const RANDOM = Array.from({ length: 24 }, (_, n) => {

@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { BUILTIN_TILE_IDS, TILE_SET_IDS } from 'pixel-hexmap';
+import { STYLE_IDS, TERRAIN_KINDS } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BUILTIN_BLOCKS, MOST_ADDED, readLook } from './blocks';
+import { BUILTIN_BLOCKS, MOST_ADDED, readBlockLook } from './blocks';
 import { MapState } from './map-state';
 import { FRESH_SEED } from './random-map';
 import { packed, readShared, unpacked, type SharedMap } from './share';
@@ -11,14 +11,14 @@ import { START_MAPS } from './start-maps';
 describe('a link', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [{ provide: FRESH_SEED, useValue: () => 'k7f3' }] }));
   const state = () => TestBed.inject(MapState);
-  const VINEYARD = BUILTIN_TILE_IDS.length;
+  const VINEYARD = TERRAIN_KINDS.length;
 
   it('carries the map with all that decides how it looks', async () => {
     const one = state();
     one.styleId.set('parchment');
     one.set('density', 'dense');
     one.copy();
-    one.set('set', 'gothic');
+    one.set('style', 'gothic');
     one.rename('黑森林 🌲');
     one.copyAsRecipe();
     one.paint([3], true);
@@ -40,11 +40,11 @@ describe('a link', () => {
   });
 
   it('carries every built-in picture as a recipe unchanged', () => {
-    for (const set of TILE_SET_IDS) {
-      for (const kind of BUILTIN_TILE_IDS) {
-        const look = readLook(recipeOf(kind, { set }))!;
-        expect(recipeOf(look)).toEqual(recipeOf(kind, { set }));
-        expect(readLook(JSON.parse(JSON.stringify(look)))).toEqual(look);
+    for (const style of STYLE_IDS) {
+      for (const kind of TERRAIN_KINDS) {
+        const look = readBlockLook(recipeOf(kind, { style }))!;
+        expect(recipeOf(look)).toEqual(recipeOf(kind, { style }));
+        expect(readBlockLook(JSON.parse(JSON.stringify(look)))).toEqual(look);
       }
     }
   });

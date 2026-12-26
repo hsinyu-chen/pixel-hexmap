@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mapPrompt } from './map-prompts.js';
-import { TILE_SET_IDS, kindsAt } from './tile-sets.js';
+import { STYLE_IDS, kindsAt } from './styles.js';
 
 interface Answer {
   readonly required: readonly string[];
@@ -12,7 +12,7 @@ const { system, schema } = mapPrompt({ cols: 32, rows: 20 });
 describe('mapPrompt', () => {
   it('lists every style and every kind of terrain of a region but the track, the city and the manor, once and with what it is, and snow as tundra', () => {
     const lines = system.split('\n');
-    for (const name of [...TILE_SET_IDS, ...kindsAt('region'), 'tundra']) {
+    for (const name of [...STYLE_IDS, ...kindsAt('region'), 'tundra']) {
       expect(lines.filter(line => line.startsWith(`  ${name}: `) && line.length > name.length + 4), name).toHaveLength(['track', 'city', 'manor', 'snow'].includes(name) ? 0 : 1);
     }
   });

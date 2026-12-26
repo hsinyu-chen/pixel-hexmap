@@ -1,5 +1,5 @@
 import { Component, ElementRef, afterRenderEffect, computed, inject, signal, untracked, viewChild } from '@angular/core';
-import { drawnCellAt, drawnCentre, halfHeightAt, sheetSpan } from 'pixel-hexmap';
+import { cellAt, centreOf, halfHeightAt, mapSpan } from 'pixel-hexmap';
 import { pixelsPerCell } from 'pixel-hexmap/draw';
 import { HexMapView } from '../hex-map-view/hex-map-view';
 import { Language } from '../language';
@@ -35,7 +35,7 @@ export class MapStage {
   /** Opens the same in every window, whatever of the map shows in it. */
   protected readonly zoom = signal(2);
   protected readonly corners = CORNERS;
-  protected readonly span = computed(() => sheetSpan(this.state.size()));
+  protected readonly span = computed(() => mapSpan(this.state.size()));
   protected readonly side = computed(() => pixelsPerCell(this.state.size()));
   protected readonly viewBox = computed(() => `0 0 ${this.span().width} ${this.span().height}`);
 
@@ -179,12 +179,11 @@ export class MapStage {
   }
 
   private centreOf(cell: number): Point {
-    const { cols } = this.state.size();
-    return drawnCentre(cell % cols, Math.floor(cell / cols));
+    return centreOf(this.state.size(), cell);
   }
 
   private cellAt(point: Point): number | null {
-    return drawnCellAt(this.state.size(), point);
+    return cellAt(this.state.size(), point);
   }
 
   private pointOf({ clientX, clientY }: MouseEvent): Point {

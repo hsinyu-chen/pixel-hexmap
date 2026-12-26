@@ -1,6 +1,6 @@
+import type { HexScene } from './hex-scene.js';
 import { hash, noise } from './tile-noise.js';
 import type { TileParamValues } from './tile-recipe.js';
-import type { TileScene } from './tile-scene.js';
 import { clamp, remembered } from './tile-values.js';
 
 /** How a terrain spills over the land beside it. */
@@ -51,7 +51,7 @@ export class Spill {
   private readonly across: number;
   private readonly step: number;
 
-  constructor(private readonly look: SpillLook, { cols, side }: Pick<TileScene, 'cols' | 'side'>, private readonly farAt: (x: number, y: number) => number) {
+  constructor(private readonly look: SpillLook, { cols, side }: Pick<HexScene, 'cols' | 'side'>, private readonly farAt: (x: number, y: number) => number) {
     this.step = 1 / side;
     this.across = Math.ceil((cols + 1) / LOBE.apart) + 4;
     this.lobes = remembered(index => {

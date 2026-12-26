@@ -5,7 +5,7 @@ export interface MapFilter {
   /** `#rrggbb`. */
   readonly color: string;
   /** How much of what is under it the colour hides, from 0 to 1. */
-  readonly share: number;
+  readonly opacity: number;
   /** How bright what shines on the map is under it, from 0, as everything else, to 1. Only for a filter over the whole map. */
   readonly lights?: number;
   /** The numbers of the cells it lies over, `row * cols + col`; it fades out into the cells beside them. The whole map without it. Keep the array to have the filter painted only once, and make a new one to change it. */
@@ -14,10 +14,10 @@ export interface MapFilter {
 
 /** Filters to begin with. `remembered` is for the cells of a map that were seen but are not in sight. */
 export const FILTERS = {
-  dawn: { color: '#ffaa96', share: 0.2, lights: 0.3 },
-  dusk: { color: '#d65434', share: 0.27, lights: 0.55 },
-  night: { color: '#0e1648', share: 0.58, lights: 1 },
-  remembered: { color: '#080a10', share: 0.36 },
+  dawn: { color: '#ffaa96', opacity: 0.2, lights: 0.3 },
+  dusk: { color: '#d65434', opacity: 0.27, lights: 0.55 },
+  night: { color: '#0e1648', opacity: 0.58, lights: 1 },
+  remembered: { color: '#080a10', opacity: 0.36 },
 } as const satisfies Record<string, MapFilter>;
 
 /** What a time of day looks like, from its first hour to its last; between two of them the light changes evenly. */
@@ -39,14 +39,14 @@ export function daylight(hour: number): MapFilter | null {
   const { to, filter: before } = DAY[next - 1];
   const t = (now - to) / (from - to);
   const between = (a: number, b: number) => a + (b - a) * t;
-  const [was, will] = [before ?? { share: 0, lights: 0 }, after ?? { share: 0, lights: 0 }];
-  const share = between(was.share, will.share);
+  const [was, will] = [before ?? { opacity: 0, lights: 0 }, after ?? { opacity: 0, lights: 0 }];
+  const opacity = between(was.opacity, will.opacity);
   // Each colour counts by how much of it there is, so that what is seen through the filter changes evenly.
   const parts = [1, 3, 5].map(at => {
-    const [a, b] = [before, after].map(filter => (filter ? parseInt(filter.color.slice(at, at + 2), 16) * filter.share : 0));
-    return Math.round(clamp(between(a, b) / share, 0, 255)).toString(16).padStart(2, '0');
+    const [a, b] = [before, after].map(filter => (filter ? parseInt(filter.color.slice(at, at + 2), 16) * filter.opacity : 0));
+    return Math.round(clamp(between(a, b) / opacity, 0, 255)).toString(16).padStart(2, '0');
   });
-  return { color: `#${parts.join('')}`, share, lights: between(was.lights, will.lights) };
+  return { color: `#${parts.join('')}`, opacity, lights: between(was.lights, will.lights) };
 }
 
 /** Those of `filters` that show something. Throws where one of them is wrong, saying how; cells off the map only with `count`, how many cells that has. */
@@ -57,10 +57,10 @@ export function shownFilters(filters: readonly (MapFilter | null)[], count: numb
   return filters.filter(filter => filter !== null).filter(({ cells }) => cells?.length !== 0);
 }
 
-function assertFilter({ color, share, lights = 0, cells }: MapFilter, at: number, count: number | null): void {
+function assertFilter({ color, opacity, lights = 0, cells }: MapFilter, at: number, count: number | null): void {
   const name = (field: keyof MapFilter) => `\`${field}\` of filter ${at}`;
   if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`${name('color')} is ${String(color)}; it takes a colour written "#rrggbb".`);
-  for (const [field, value] of [['share', share], ['lights', lights]] as const) {
+  for (const [field, value] of [['opacity', opacity], ['lights', lights]] as const) {
     if (!(value >= 0 && value <= 1)) throw new Error(`${name(field)} is ${String(value)}; it takes a number from 0 to 1.`);
   }
   if (!cells) return;

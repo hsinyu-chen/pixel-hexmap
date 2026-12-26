@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { drawnCentre } from './hex-layout.js';
+import { centreAt } from './hex-layout.js';
 import { outsideOf } from './tile-bands.js';
 import { Land } from './tile-land.js';
 import { lookOf } from './tile-look.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
 import { TILE_SIDE, readTileRecipe, type TileRecipe, type WrittenRecipe } from './tile-recipe.js';
-import { hexScene, wholeBox } from './tile-scene.js';
+import { hexScene, wholeBox } from './hex-scene.js';
 import { atNumber, letterMap, numberOf, seenAs, seenBut, type At, type Seen } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, wholePicture } from './testing/picture-compare.js';
 
@@ -39,7 +39,7 @@ function towersOf(rows: readonly string[], sight: Seen | null = null, places: re
 const isColor = ({ data, width }: Pixels, x: number, y: number, color: string) => rgbOf(color).every((part, k) => data[(y * width + x) * 4 + k] === part);
 const countOf = (pixels: Pixels, color: string) => Array.from({ length: pixels.width * pixels.height }, (_, at) => isColor(pixels, at % pixels.width, Math.floor(at / pixels.width), color)).filter(Boolean).length;
 const pixelOf = (cell: At) => {
-  const { x, y } = drawnCentre(...cell);
+  const { x, y } = centreAt(...cell);
   return [Math.floor(x * TILE_SIDE), Math.floor(y * TILE_SIDE)] as const;
 };
 
@@ -166,7 +166,7 @@ describe('a wall', () => {
     const { terrain } = land.scene;
     const fork = numberOf(5, [2, 2]);
     const [wall] = land.bands!.near(fork, [terrain[fork]]);
-    const { x, y } = drawnCentre(2, 2);
+    const { x, y } = centreAt(2, 2);
     expect(outsideOf(wall, x + 0.4, y)).toBeLessThan(0);
     expect(outsideOf(wall, x - 0.6, y)).toBeGreaterThan(0.2);
   });
@@ -256,7 +256,7 @@ describe('a wall narrower than the gap between three of its cells', () => {
   it('fills them where they meet', () => {
     const thin = { ...TILES, b: wallOf({}, 1) };
     const pixels = wholePicture(new Land(hexScene(letterMap(['ggggg', 'gbbgg', 'ggbgg', 'ggggg'], thin))));
-    const corners = ([[1, 1], [2, 1], [2, 2]] as readonly At[]).map(at => drawnCentre(...at));
+    const corners = ([[1, 1], [2, 1], [2, 2]] as readonly At[]).map(at => centreAt(...at));
     const [x, y] = (['x', 'y'] as const).map(axis => Math.floor(corners.reduce((sum, corner) => sum + corner[axis], 0) / 3 * TILE_SIDE));
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) expect(isColor(pixels, x + dx, y + dy - 8, COLORS.top), `${dx},${dy}`).toBe(true);
   });

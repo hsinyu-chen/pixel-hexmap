@@ -1,4 +1,4 @@
-import type { Style } from '../tile-sets.js';
+import type { Style } from '../styles.js';
 import { builtOver, driftedSnow, dunes, hillside, mountainside, openSea, runningWater, stillWater, strewnRubble, tendedGrounds, troddenEarth } from './grounds.js';
 import { estate } from './manor-parts.js';
 import { pieceProp } from './piece-pictures.js';
