@@ -2,8 +2,9 @@ import { UNSEEN } from './hex-map.js';
 import type { PixelBox } from './hex-scene.js';
 import { shownFilters, type MapFilter } from './map-filter.js';
 import { CORNER_SHARE, type Land } from './tile-land.js';
+import { LIGHT_CLEARS } from './tile-lights.js';
 import { noise } from './tile-noise.js';
-import { emptyPixels, layOver, padded, rgbOf, type Pixels } from './tile-pixels.js';
+import { emptyPixels, padded, rgbOf, type Pixels, type Rgb } from './tile-pixels.js';
 import type { Sprite } from './tile-sprite.js';
 import { clamp, remembered } from './tile-values.js';
 
@@ -75,23 +76,50 @@ export function regionPainter(land: Land, { color, opacity, cells = [] }: MapFil
   };
 }
 
+/** What is laid over a pixel: the parts of its colour times how much of the pixel it hides, which comes last. */
+type Layer = Float64Array;
+
+/** Hides `strength` of `layer` under the colour that `from` has from the index `at` on. */
+function lay(layer: Layer, from: ArrayLike<number>, at: number, strength: number): void {
+  for (let k = 0; k < 4; k++) layer[k] = layer[k] * (1 - strength) + (k < 3 ? from[at + k] : 1) * strength;
+}
+
+/** Takes `share` of `layer` away. */
+function clear(layer: Layer, share: number): void {
+  for (let k = 0; k < 4; k++) layer[k] *= 1 - share;
+}
+
+/** A filter over the whole map, ready to be laid. */
+interface WholeFilter {
+  readonly rgb: Rgb;
+  readonly opacity: number;
+  readonly lights: number;
+}
+
+const wholeOf = ({ color, opacity, lights = 0 }: MapFilter): WholeFilter => ({ rgb: rgbOf(color), opacity, lights });
+
+/** Lays a filter over the pixel whose data begins at `at`. What shines there clears it, and all that lies under it, away; the light around that does as well, and lies over what is left. */
+function layWhole(layer: Layer, { rgb, opacity, lights: strength }: WholeFilter, at: number, { lights, shining }: Pick<FilterGuides, 'lights' | 'shining'>): void {
+  lay(layer, rgb, 0, opacity);
+  if (shining) clear(layer, strength * shining.data[at + 3] / 255);
+  if (!lights) return;
+  const light = strength * lights.data[at + 3] / 255;
+  if (light === 0) return;
+  for (let i = 0; i < LIGHT_CLEARS; i++) clear(layer, light);
+  lay(layer, lights.data, at, light);
+}
+
 /** Lays `filters` over `picture`, in its own pixels, the first at the bottom; `regionOf` gives the picture of one over some cells. The dark of the cells never seen lies over all of them. */
-export function applyFilters({ data }: Pixels, { lights, shining, unseen }: FilterGuides, filters: readonly MapFilter[], regionOf: (filter: MapFilter) => Pixels | null): void {
+export function applyFilters({ data }: Pixels, guides: FilterGuides, filters: readonly MapFilter[], regionOf: (filter: MapFilter) => Pixels | null): void {
   if (filters.length === 0) return;
-  const steps = filters.map(filter => ({ opacity: filter.opacity, lights: filter.lights ?? 0, rgb: rgbOf(filter.color), region: filter.cells ? regionOf(filter) : null, isWhole: !filter.cells }));
-  // The colour laid over a pixel so far, times how much of that it hides, which comes last.
-  const layer = new Float64Array(4);
-  const lay = (from: ArrayLike<number>, at: number, strength: number) => {
-    for (let k = 0; k < 4; k++) layer[k] = layer[k] * (1 - strength) + (k < 3 ? from[at + k] : 1) * strength;
-  };
+  const { unseen } = guides;
+  const steps = filters.map(filter => ({ whole: filter.cells ? null : wholeOf(filter), region: filter.cells ? regionOf(filter) : null }));
+  const layer: Layer = new Float64Array(4);
   for (let at = 0; at < data.length; at += 4) {
     layer.fill(0);
-    for (const { opacity, lights: strength, rgb, region, isWhole } of steps) {
-      if (region) lay(region.data, at, region.data[at + 3] / 255);
-      if (!isWhole) continue;
-      lay(rgb, 0, opacity);
-      if (shining) for (let k = 0; k < 4; k++) layer[k] *= 1 - strength * shining.data[at + 3] / 255;
-      if (lights) lay(lights.data, at, strength * lights.data[at + 3] / 255);
+    for (const { whole, region } of steps) {
+      if (whole) layWhole(layer, whole, at, guides);
+      else if (region) lay(layer, region.data, at, region.data[at + 3] / 255);
     }
     const dark = unseen ? unseen.data[at + 3] / 255 : 0;
     for (let k = 0; k < 3; k++) {
@@ -112,12 +140,24 @@ export function filterSprite(sprite: Sprite, filters: readonly (MapFilter | null
   const lit = light && shown.some(({ lights }) => lights) ? light : null;
   const room = lit ? (lit.width - pixels.width) / 2 : 0;
   const out = padded(pixels, room);
-  for (const { color, opacity, lights = 0 } of shown) {
-    const rgb = rgbOf(color);
-    for (let at = 0; at < out.width * out.height; at++) {
-      if (out.data[at * 4 + 3] > 0) for (let k = 0; k < 3; k++) out.data[at * 4 + k] += (rgb[k] - out.data[at * 4 + k]) * opacity;
-      if (lit) layOver(out, at, lit.data, lights * lit.data[at * 4 + 3] / 255, at * 4);
+  const { data } = out;
+  const whole = shown.map(wholeOf);
+  const [layer, glow]: [Layer, Layer] = [new Float64Array(4), new Float64Array(4)];
+  for (let at = 0; at < data.length; at += 4) {
+    const own = data[at + 3] / 255;
+    layer.fill(0);
+    glow.fill(0);
+    for (const filter of whole) {
+      if (own > 0) layWhole(layer, filter, at, { lights: lit, shining: null });
+      if (!lit || own === 1) continue;
+      for (let k = 0; k < 3; k++) glow[k] += (filter.rgb[k] * glow[3] - glow[k]) * filter.opacity;
+      lay(glow, lit.data, at, filter.lights * lit.data[at + 3] / 255);
     }
+    // Where the picture is empty, or only a shadow, nothing but the glow is laid on what the page has under it.
+    const alpha = own + glow[3] * (1 - own);
+    if (alpha === 0) continue;
+    for (let k = 0; k < 3; k++) data[at + k] = ((data[at + k] * (1 - layer[3]) + layer[k]) * own + glow[k] * (1 - own)) / alpha;
+    data[at + 3] = alpha * 255;
   }
   return { pixels: out, rim: rim + room };
 }

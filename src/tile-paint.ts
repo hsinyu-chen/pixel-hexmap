@@ -8,7 +8,7 @@ import { CORNER_SHARE, Land, type Standing } from './tile-land.js';
 import { glowAt, hideLight } from './tile-lights.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hash } from './tile-noise.js';
-import { BLACK, emptyPixels, layOver, mixed, type Pixels, type Rgb } from './tile-pixels.js';
+import { BLACK, emptyPixels, layUpTo, mixed, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type TileRecipe } from './tile-recipe.js';
 import { drawnBoxOf, type Grown } from './tile-relief.js';
 import { RISES } from './tile-rises.js';
@@ -409,7 +409,7 @@ class Painter {
     if (!light) return;
     const room = (light.width - pixels.width) / 2;
     this.eachSeen(light, { left: corner.left - room, top: corner.top - room }, share, (at, from, alpha) => {
-      layOver(this.lights ??= emptyPixels(this.width, this.height), at, light.data, alpha, from);
+      layUpTo(this.lights ??= emptyPixels(this.width, this.height), at, light.data, alpha, from);
     });
   }
 

@@ -462,6 +462,7 @@ const clock = setInterval(() => {
 - Without filters nothing is painted or kept for them. Called before `show`, as here, the first ones come with the map. Over a map that is there already they lie once what shines on it is painted, piece by piece, which takes about as long as the map did. Every later change of a filter over the whole map is there at once.
 - While the list is empty, by day for example, new maps are painted as if there were no filters, and the next filters wait only for the part that changed.
 - A filter over some cells is painted once and kept for as long as you pass the same `cells` array; make a new array to change it. Until a new one is painted the one before stays in its place.
+- Lights clear away all that comes before them in the list: put fog and regions after the night, as above.
 - The canvases of [moving water](#moving-water) go between the two, so that the water lies under the filters.
 - `setFilters` resolves to true once all of them lie there, and to false when other filters or `dispose` came first, or when there is no map yet.
 
@@ -469,7 +470,7 @@ const clock = setInterval(() => {
 
 ### What shines at night
 
-A filter with `lights`, from 0 to 1, lets what shines on the map show through, with a glow around it: the night has 1, dusk about half. The windows of cities, their signs, lava and fireflies shine from the start. In a recipe `shines` says what does; by day it changes nothing.
+A filter with `lights`, from 0 to 1, lets what shines on the map show through. Around it the filter gives way, so that the walls and the ground nearby have their own colours again in the light of the lamp: the night has 1, dusk about half. The windows of cities, their signs, lava and fireflies shine from the start. In a recipe `shines` says what does; by day it changes nothing.
 
 | Field | |
 |---|---|

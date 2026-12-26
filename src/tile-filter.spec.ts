@@ -181,11 +181,33 @@ describe('what shines at night', () => {
     const scene = hexScene(letterMap(square('a', 4), { a: flat('#80a060', 5, { props: [lamp()] }) }));
     const [[x, y]] = near(paintMap(scene, [night]), rgbOf(YELLOW));
     for (const lights of [0, 0.5]) {
-      const goal = over(nightOver('#608090'), rgbOf(YELLOW), lights);
+      const goal = over(over(rgbOf('#608090'), rgbOf(night.color), night.opacity * (1 - lights) ** 3), rgbOf(YELLOW), lights);
       expect(apart(colorAt(paintMap(scene, [{ ...night, lights }]), x, y), goal)).toBeLessThanOrEqual(1);
     }
     const dull = { color: night.color, opacity: night.opacity };
     expect(firstDifference(paintMap(scene, [dull]), paintMap(scene, [{ ...night, lights: 0 }]))).toBeNull();
+  });
+
+  it('brings the colours around it back from under the night, and does not add up where lights are close', () => {
+    const scene = hexScene(letterMap(square('a', 4), { a: flat('#80a060', 5, { props: [lamp({ amount: 9, width: 5, height: 5, shapes: [{ kind: 'pixels', x: 0, y: 0, rows: ['l....', '.....', '.....', '.....', '....l'], palette: { l: '#608090' }, shines: { l: YELLOW } }] })] }) }));
+    const [day, dark] = [paintMap(scene), paintMap(scene, [night])];
+    const { lights } = mapPainter(new Land(scene))(wholeBox(scene));
+    const glows = [...near(dark, rgbOf(YELLOW), 0)].map(([x, y]) => [x + 2, y] as const).filter(([x, y]) => lights!.data[(y * lights!.width + x) * 4 + 3] < 100);
+    expect(glows.length).toBeGreaterThan(20);
+    for (const [x, y] of glows) {
+      const alpha = lights!.data[(y * lights!.width + x) * 4 + 3] / 255;
+      expect(alpha).toBeLessThanOrEqual(0.31);
+      expect(apart(colorAt(dark, x, y), over(over(colorAt(day, x, y), rgbOf(night.color), night.opacity * (1 - alpha) ** 3), rgbOf(YELLOW), alpha))).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('clears the fog that lies under the night away around it, and not the fog over the night', () => {
+    const scene = hexScene(letterMap(square('a', 4), { a: flat('#80a060', 5, { props: [lamp()] }) }));
+    const [[x, y]] = near(paintMap(scene, [night]), rgbOf(YELLOW));
+    const fog: MapFilter = { color: '#ffffff', opacity: 0.5, cells: [...Array(16).keys()] };
+    const [clear, under, above] = [[night], [fog, night], [night, fog]].map(filters => colorAt(paintMap(scene, filters), x + 1, y));
+    expect(apart(under, clear)).toBeLessThan(30);
+    expect(apart(above, over(clear, [255, 255, 255], 0.5))).toBeLessThanOrEqual(1);
   });
 
   it('takes the tone of its look', () => {
@@ -281,8 +303,8 @@ describe('filterSprite', () => {
   it('darkens the picture, lights its windows with a glow around it, and leaves the rest empty', () => {
     const { pixels, rim } = filterSprite(sprite, [night]);
     const room = rim - sprite.rim;
-    expect(room).toBe(4);
-    expect([pixels.width, pixels.height]).toEqual([sprite.pixels.width + 8, sprite.pixels.height + 8]);
+    expect(room).toBe(8);
+    expect([pixels.width, pixels.height]).toEqual([sprite.pixels.width + 16, sprite.pixels.height + 16]);
     const at = (x: number, y: number) => [...pixels.data.subarray(((y + rim) * pixels.width + x + rim) * 4, ((y + rim) * pixels.width + x + rim) * 4 + 4)];
     expect(apart(at(2, 2).slice(0, 3), rgbOf('#ffd060'))).toBeLessThanOrEqual(1);
     expect(at(-3, 2)[3]).toBeGreaterThan(0);
@@ -306,6 +328,17 @@ describe('filterSprite', () => {
     const at = (rim * pixels.width + rim) * 4;
     const goal = [FILTERS.dusk, night].reduce<readonly number[]>((under, filter) => over(under, rgbOf(filter.color), filter.opacity), color);
     expect(apart([...pixels.data.subarray(at, at + 3)], goal)).toBeLessThanOrEqual(1);
+  });
+
+  it.each<[string, readonly MapFilter[]]>([['the night', [night]], ['dusk', [FILTERS.dusk]], ['two filters', [FILTERS.dusk, { ...night, lights: 0.4 }]]])('is lit as it is on a map: %s', (_name, filters) => {
+    const scene = hexScene(letterMap(square('a', 5), { a: flat('#80a060', 5, { props: [{ name: 'lantern', amount: 1, grows: false, ...lantern }] }) }));
+    const alone = drawSprite(lantern, rgbOf('#80a060'), TILE_SIDE);
+    const [day, dark] = [paintMap(scene), paintMap(scene, filters)];
+    const { pixels, rim } = filterSprite(alone, filters);
+    // Where its first window is on the map.
+    const at = Array.from({ length: day.width * day.height }, (_, i) => i).find(i => apart(colorAt(day, i % day.width, Math.floor(i / day.width)), rgbOf('#506070')) === 0)!;
+    const [left, top] = [at % day.width - 1, Math.floor(at / day.width) - 1];
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) expect(apart(colorAt(dark, left + x, top + y), colorAt(pixels, x + rim, y + rim)), `${x},${y}`).toBeLessThanOrEqual(1);
   });
 
   it('takes no filter over some cells', () => {

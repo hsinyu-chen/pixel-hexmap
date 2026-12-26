@@ -6,7 +6,7 @@ export interface MapFilter {
   readonly color: string;
   /** How much of what is under it the colour hides, from 0 to 1. */
   readonly opacity: number;
-  /** How bright what shines on the map is under it, from 0, as everything else, to 1. Only for a filter over the whole map. */
+  /** How bright what shines on the map is under it, from 0, as everything else, to 1. Around that it gives way, and so do the filters that come before it. Only for a filter over the whole map. */
   readonly lights?: number;
   /** The numbers of the cells it lies over, `row * cols + col`; it fades out into the cells beside them. The whole map without it. Keep the array to have the filter painted only once, and make a new one to change it. */
   readonly cells?: readonly number[];

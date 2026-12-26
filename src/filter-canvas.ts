@@ -3,6 +3,7 @@ import type { MapFilter } from './map-filter.js';
 import { ALL, FilterPart, emptyLike, putPixels, resized, type MapCanvases, type PictureSize, type PiecePainter } from './map-canvases.js';
 import { regionPainter } from './tile-filter.js';
 import type { Land } from './tile-land.js';
+import { LIGHT_CLEARS } from './tile-lights.js';
 
 /** The picture of a filter over some cells. */
 class Region extends FilterPart {
@@ -136,6 +137,7 @@ export class FilterCanvas {
       context.fillStyle = color;
       context.fillRect(left, top, width, height);
       draw(map.guides.shining, 'destination-out', lights);
+      for (let i = 0; i < LIGHT_CLEARS; i++) draw(map.guides.lights, 'destination-out', lights);
       draw(map.guides.lights, 'source-over', lights);
     }
     if (filters.length > 0) {

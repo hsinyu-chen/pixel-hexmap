@@ -319,7 +319,7 @@ describe('what shines on a picture', () => {
     const colorsAt = (sprite: Sprite, x: number, y: number) => [...sprite.pixels.data.subarray(((y + sprite.rim) * sprite.pixels.width + x + sprite.rim) * 4, ((y + sprite.rim) * sprite.pixels.width + x + sprite.rim) * 4 + 4)];
     const [before, after] = [filterSprite(outlined(lamp, [255, 255, 255]), night), outlined(filterSprite(lamp, night), [255, 255, 255])];
     for (const sprite of [before, after]) expect(colorsAt(sprite, 3, 3)).toEqual([255, 208, 96, 255]);
-    expect(colorsAt(before, 3, -2).slice(0, 3)).toEqual([0, 0, 0]);
+    expect(colorsAt(before, 3, -1)).toEqual([0, 0, 0, 255]);
     expect(drawnOf(after).filter(({ color }) => color[0] === 255 && color[2] === 255).length).toBeGreaterThan(20);
   });
 

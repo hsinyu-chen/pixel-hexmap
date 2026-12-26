@@ -43,6 +43,12 @@ export function layOver({ data }: Pixels, at: number, color: ArrayLike<number>, 
   data[at * 4 + 3] = alpha * 255;
 }
 
+/** Lays the colour that `color` has from its index `from` on over the pixel at index `at` until `share` of it is hidden: only by what is not hidden yet, so that two never hide more than the stronger one. */
+export function layUpTo(pixels: Pixels, at: number, color: ArrayLike<number>, share: number, from = 0): void {
+  const hidden = pixels.data[at * 4 + 3] / 255;
+  if (share > hidden) layOver(pixels, at, color, share === 1 ? 1 : (share - hidden) / (1 - hidden), from);
+}
+
 export function emptyPixels(width: number, height: number): Pixels {
   return { width, height, data: new Uint8ClampedArray(width * height * 4) };
 }

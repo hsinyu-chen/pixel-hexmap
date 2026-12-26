@@ -3,7 +3,10 @@ import { TILE_SIDE } from './tile-terms.js';
 import { remembered } from './tile-values.js';
 
 /** How far the glow around what shines reaches, in pixels at {@link TILE_SIDE} a cell, and how strong it is right at the light. */
-const GLOW = { reach: 4, strongest: 0.42 } as const;
+const GLOW = { reach: 8, strongest: 0.3 } as const;
+
+/** How many times over a light takes its share off the filter laid over it, before it is laid on what is left: around a lamp that brings back more of the walls than it hides of them. */
+export const LIGHT_CLEARS = 3;
 
 /** What a pixel shines in, and how strongly, from 0 to 1. */
 export interface Light {
@@ -27,19 +30,17 @@ const glowsWith = remembered(side => {
   const around = Array.from({ length: across * across }, (_, i) => ({ x: i % across - room, y: Math.floor(i / across) - room }))
     .map(at => ({ ...at, share: glowAt(Math.hypot(at.x, at.y) * scale) }))
     .filter(({ x, y, share }) => share > 0 && (x !== 0 || y !== 0));
-  return { room, around };
+  // By which of the pixels to its left, its right, above and below shine as strongly, as the bits of a number: each of them is nearer to all on its own side.
+  const open = Array.from({ length: 16 }, (_, beside) => around.filter(({ x, y }) => [x < 0, x > 0, y < 0, y > 0].every((isThere, i) => !isThere || (beside >> i & 1) === 0)))
+    .map(those => ({ xs: Int32Array.from(those, ({ x }) => x), ys: Int32Array.from(those, ({ y }) => y), shares: Float32Array.from(those, ({ share }) => share) }));
+  return { room, open };
 });
-
-/** A light whose neighbours are all this strong beside it adds nothing to the glow of those: from any pixel around, one of them is nearer. */
-const OUTSHONE = 0.85;
 
 /** The light of a picture whose shining pixels are `lit`, with `side` pixels a cell: those with their glow around them, so much larger on every side as that reaches. */
 export function lightOf({ width, height, data }: Pixels, side: number): Pixels {
-  const { room, around } = glowsWith(side);
+  const { room, open } = glowsWith(side);
   const light = emptyPixels(width + 2 * room, height + 2 * room);
   const across = light.width;
-  const steps = Int32Array.from(around, ({ x, y }) => y * across + x);
-  const shares = Float32Array.from(around, ({ share }) => share);
   const count = across * light.height;
   const own = new Uint8Array(count);
   const strengths = new Float32Array(count);
@@ -56,11 +57,11 @@ export function lightOf({ width, height, data }: Pixels, side: number): Pixels {
   }
   for (const at of lit) {
     const strength = own[at];
-    const least = strength * OUTSHONE;
-    if (own[at - 1] >= least && own[at + 1] >= least && own[at - across] >= least && own[at + across] >= least) continue;
-    for (let i = 0; i < steps.length; i++) {
+    const isAsStrong = (beside: number) => (own[beside] >= strength ? 1 : 0);
+    const { xs, ys, shares } = open[isAsStrong(at - 1) | isAsStrong(at + 1) << 1 | isAsStrong(at - across) << 2 | isAsStrong(at + across) << 3];
+    for (let i = 0; i < shares.length; i++) {
       const glow = strength * shares[i];
-      const to = at + steps[i];
+      const to = at + ys[i] * across + xs[i];
       if (glow <= strengths[to]) continue;
       strengths[to] = glow;
       nearest[to] = at;
