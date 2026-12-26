@@ -15,6 +15,7 @@
 - 自己的圖樣和整套風格都是一份資料,有 47 個現成的小圖可以拿來組。
 - 用種子做出隨機地圖,氣候與生態系可以自己訂。
 - 語言模型(本地的也可以)能照一句話寫出圖樣,或排出整張地圖。
+- 大地圖可以無接縫地捲動和縮放,300 × 300 格以上也行,拉遠之後換一種畫法。
 - 同一張地圖每次畫出來都一樣。
 
 ## 安裝
@@ -33,6 +34,7 @@ npm install pixel-hexmap
 | `pixel-hexmap/draw` | 負責畫圖,包含內建圖樣與地點的小圖。 |
 | `pixel-hexmap/prompt` | 請語言模型寫圖樣或排整張地圖用的提示,以及讀取它的回答;還有每種地點的一句說明。 |
 | `pixel-hexmap/gestures` | 回報滾輪、滑鼠、觸控筆與手指的[拖曳與縮放](#拖曳與縮放)。非常小,不畫圖。 |
+| `pixel-hexmap/worker` | [`HexView`](#大地圖) 的 Worker 執行的程式,多數打包工具會自己找到。 |
 | `pixel-hexmap/random` | 用種子做出[隨機地圖](#隨機地圖),也很小。 |
 | `pixel-hexmap/testing` | 幫忙測試會畫地圖的頁面,需要 `vitest`。 |
 
@@ -308,7 +310,7 @@ if (planned) console.log(planned.plan);
 const winter = planned && hexScene(planned.map);
 ```
 
-模型寫的是哪裡有什麼,`mapFromAnswer` 把它畫成格子:地形的邊界不會是直線,路與河會接到要去的地方,城牆在河穿過的地方會留缺口。`map` 的 `style` 是模型挑的風格,`plan` 是模型用自己的話說明哪裡有什麼。同一份回答每次、在每種瀏覽器都畫出同一張。兩個函式要給同樣的大小;schema 沒有限制每樣東西有幾個點,請求要設 `max_tokens`。回答寫到上限被截斷就不是 JSON,`JSON.parse` 會丟出錯誤,要自己接住,再問一次或把上限調高。
+模型寫的是哪裡有什麼,`mapFromAnswer` 把它畫成格子:地形的邊界不會是直線,路與河會接到要去的地方,城牆在河穿過的地方會留缺口。`map` 的 `style` 是模型挑的風格,`plan` 是模型用自己的話說明哪裡有什麼,`things` 列出它放上去的每樣東西、名稱,以及看得到它的格子(最中間的排最前面),可以拿來標名字,或放你遊戲裡的地點。同一份回答每次、在每種瀏覽器都畫出同一張。兩個函式要給同樣的大小;schema 沒有限制每樣東西有幾個點,請求要設 `max_tokens`。回答寫到上限被截斷就不是 JSON,`JSON.parse` 會丟出錯誤,要自己接住,再問一次或把上限調高。
 
 讀不懂的一樣會略過;沒有剩下任何東西可以放,或是讀不到整張地圖的底色地形時,才會是 `null`。
 
@@ -931,7 +933,41 @@ async function textureOf(map: HexMap): Promise<Texture> {
 
 ## 大地圖
 
-一格寬 24 像素。地圖太大時格子會縮小,最小 2 像素,讓一張圖不超過 400 萬像素、單邊不超過 16,384 像素,這是各家瀏覽器都畫得出來的大小;`pixelsPerCell` 會告訴你一格是幾像素。小於 24 時水不會動。大約從一百萬格、或單邊八千格起,就算每格 2 像素也會超過上限。
+`HexView` 可以顯示任何大小的地圖:給它一個和地圖一樣大的元素,放在網頁上會捲動的地方。它只畫看得到的部分和周圍一些,在 Worker 裡畫,並且先畫好要捲過去的那一邊。要縮放,就改元素的大小;什麼時候該縮放,由 [`MapGestures`](#拖曳與縮放)告訴你。這裡的 `map` 有 300 × 300 格:
+
+<!-- examples/large-map.ts#view -->
+```ts
+import { daylight, mapSpan } from 'pixel-hexmap';
+import { HexView } from 'pixel-hexmap/draw';
+
+const [box, sheet] = [document.createElement('div'), document.createElement('div')];
+box.style.cssText = 'width: 60rem; height: 40rem; overflow: auto';
+box.append(sheet);   // as large as the map: the box scrolls over it
+document.body.append(box);
+
+/** Shows the map with cells `side` pixels wide. */
+function zoomTo(side: number): void {
+  const { width, height } = mapSpan(map);
+  sheet.style.width = `${width * side}px`;
+  sheet.style.height = `${height * side}px`;
+}
+
+zoomTo(24);
+const view = new HexView(sheet);
+view.setFilters([daylight(21)]);
+view.moveWater(true);
+await view.show(map);
+```
+
+- 拉遠之後換一種畫法,有一格 24、12、6、4、2 像素五級:樹、房子和山變少、變大,河、路和城牆變寬,每座城鎮上面多一張小圖。看得出街區的大城不放小圖。每樣東西的位置都不變。
+- `show` 收的是地圖本身,不是 scene,而且只畫和上一張不同的地方。看得到的部分都畫好時,結果是 true。
+- `setFilters` 和 `setHdrLights` 的作用和 `HexCanvas` 的一樣,但不用給 canvas。水也不用,`moveWater` 讓它在一格 12 像素以上時流動。
+- 一格在元素裡的位置用 `cellAt` 和 `centerOf` 算,換算成 `mapSpan` 的比例。你放進這個元素的東西會疊在地圖上面。
+- `new HexView(sheet, { workers, mostPixels })`:不寫的話用 3 個 Worker,畫好的部分最多留 1,600 萬像素,每個 4 位元組。留少一點比較省記憶體,但捲回來時要重畫的比較多。
+- Vite 和 webpack 會自己找到 Worker 的程式。Angular 不會處理套件裡的 Worker:在你自己的 worker 檔裡 import `pixel-hexmap/worker`,再傳入 `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`。Worker 開不起來時,由網頁自己一點一點畫。
+- `dispose()` 會停掉 Worker,並把地圖從網頁上拿掉。
+
+`HexCanvas` 和 `paintMap` 畫的是一整張圖,一格寬 24 像素。地圖太大時格子會縮小,最小 2 像素,讓一張圖不超過 400 萬像素、單邊不超過 16,384 像素,這是各家瀏覽器都畫得出來的大小;`pixelsPerCell` 會告訴你一格是幾像素。小於 24 時水不會動。大約從一百萬格、或單邊八千格起,就算每格 2 像素也會超過上限。
 
 ## 限制
 

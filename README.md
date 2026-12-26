@@ -15,6 +15,7 @@ Give it a hexagon map, one kind of terrain for each cell, and it draws the map a
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
 - Random maps from a seed, with climates and biomes of your own.
 - A language model, a local one too, can write a look or lay out a whole map from a sentence.
+- Large maps that scroll and zoom without a gap: 300 × 300 cells and more, drawn another way from far away.
 - The same map gives the same picture, every time.
 
 ## Install
@@ -33,6 +34,7 @@ The package is ESM with types, for any current browser and Node 22 or later.
 | `pixel-hexmap/draw` | What draws, with the built-in looks and the pictures of places. |
 | `pixel-hexmap/prompt` | What to ask a language model for a look or a whole map with, and the reading of its answer; what each kind of place is, in a few words. |
 | `pixel-hexmap/gestures` | Tells of [dragging and zooming](#dragging-and-zooming) with the wheel, a mouse, a pen and fingers. Tiny, and draws nothing. |
+| `pixel-hexmap/worker` | What a worker of [`HexView`](#large-maps) runs. Most bundlers find it by themselves. |
 | `pixel-hexmap/random` | Makes [random maps](#random-maps) from a seed. Small as well. |
 | `pixel-hexmap/testing` | Helps to test a page that draws maps. Needs `vitest`. |
 
@@ -931,7 +933,41 @@ To let go of one, `Cache.remove(key)` and then `texture.destroy(true)`; in Phase
 
 ## Large maps
 
-A cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2 pixels, so that a picture has at most 4 million pixels and no side over 16,384, which every browser can draw; `pixelsPerCell` says how many a cell has. Below 24 the water stands still. From about a million cells, or 8,000 along one side, even 2 pixels are more than these limits.
+`HexView` shows a map of any size in an element as large as the map is to look, in whatever scrolls on the page. It paints only what is in sight and some of what is around it, in workers, and ahead of where somebody scrolls to. To zoom, give the element another size; [`MapGestures`](#dragging-and-zooming) tells when. Here `map` has 300 × 300 cells:
+
+<!-- examples/large-map.ts#view -->
+```ts
+import { daylight, mapSpan } from 'pixel-hexmap';
+import { HexView } from 'pixel-hexmap/draw';
+
+const [box, sheet] = [document.createElement('div'), document.createElement('div')];
+box.style.cssText = 'width: 60rem; height: 40rem; overflow: auto';
+box.append(sheet);   // as large as the map: the box scrolls over it
+document.body.append(box);
+
+/** Shows the map with cells `side` pixels wide. */
+function zoomTo(side: number): void {
+  const { width, height } = mapSpan(map);
+  sheet.style.width = `${width * side}px`;
+  sheet.style.height = `${height * side}px`;
+}
+
+zoomTo(24);
+const view = new HexView(sheet);
+view.setFilters([daylight(21)]);
+view.moveWater(true);
+await view.show(map);
+```
+
+- From far away a map is drawn another way, at 24, 12, 6, 4 and 2 pixels a cell: trees, houses and mountains are fewer and larger, rivers, roads and walls wider, and each town has a small picture over it. A city that is seen by itself has none. Nothing changes its place.
+- `show` takes the map itself, not a scene, and paints only what differs from the one before. It resolves to true once all in sight is there.
+- `setFilters` and `setHdrLights` do what those of `HexCanvas` do, and need no canvas for it. Nor does the water, which `moveWater` sets going from 12 pixels a cell on.
+- `cellAt` and `centerOf` tell where a cell is in the element, as shares of what `mapSpan` gives. What you put into the element lies over the map.
+- `new HexView(sheet, { workers, mostPixels })`: 3 workers without a word, and 16 million pixels that are kept of what was painted, at 4 bytes each. Fewer take less memory, and more is painted again when somebody comes back.
+- Vite and webpack find the worker by themselves. Angular does not for a package: import `pixel-hexmap/worker` in a worker file of your own, and give `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`. Where no worker starts, the page paints by itself, a little at a time.
+- `dispose()` stops the workers and takes the map off the page.
+
+What `HexCanvas` and `paintMap` draw is one picture. In it a cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2 pixels, so that a picture has at most 4 million pixels and no side over 16,384, which every browser can draw; `pixelsPerCell` says how many a cell has. Below 24 the water stands still. From about a million cells, or 8,000 along one side, even 2 pixels are more than these limits.
 
 ## Limits
 
