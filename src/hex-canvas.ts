@@ -5,7 +5,7 @@ import { shownFilters, type MapFilter } from './map-filter.js';
 import { FIRST_PIECE_PIXELS, pacedPixels, pacedSteps, pageTurn, type Pace } from './page-turn.js';
 import { changedBox, movingBox } from './tile-change.js';
 import { Land } from './tile-land.js';
-import { piecesOf, waterPainter } from './tile-paint.js';
+import { frontPainter, piecesOf, waterPainter } from './tile-paint.js';
 import { TILE_SIDE } from './tile-recipe.js';
 import { WATER_FRAMES } from './tile-water.js';
 
@@ -158,6 +158,32 @@ export class HexCanvas {
       return frames && (() => frames.forEach((pixels, i) => putPixels(canvases[i], pixels, piece.left - box.left, piece.top - box.top)));
     });
     return !signal.aborted;
+  }
+
+  /**
+   * Puts on `canvas` what of the map in `box` is in front of somebody whose feet are at the height `feet`, for you to show in the same place right above their picture: the
+   * trees, mountains, houses and walls with their foot further south, with their shadows, and what floats above all of these. The rest is empty. Both are in pixels of the picture, `box` in whole ones; `canvas`
+   * gets the size of `box`. Returns whether there is anything, which need not hide them.
+   *
+   * It is of the map that is there now: call it again once they moved, and once {@link show} or {@link restore} resolves. While a map is painted it is wrong where that is not there yet. Before the first map and after {@link dispose} there is nothing.
+   * Throws where `box` has no whole pixels, or `feet` is no number.
+   */
+  paintInFront(canvas: HTMLCanvasElement, box: PixelBox, feet: number): boolean {
+    const { left, top, right, bottom } = box;
+    if (![left, top, right, bottom].every(Number.isInteger) || right <= left || bottom <= top) throw new Error(`A box is in whole pixels and has at least one, not ${JSON.stringify(box)}.`);
+    if (!Number.isFinite(feet)) throw new Error(`The height of the feet is a number of pixels, not ${feet}.`);
+    if (canvas === this.map.picture) throw new Error('What is in front takes another canvas than the map.');
+    [canvas.width, canvas.height] = [right - left, bottom - top];
+    const hidden = this.shown && frontPainter(this.shown)(box, feet);
+    if (!hidden) return false;
+    putPixels(canvas, hidden, 0, 0);
+    const context = canvas.getContext('2d');
+    if (context) {
+      context.globalCompositeOperation = 'source-in';
+      context.drawImage(this.map.picture, -left, -top);
+      context.globalCompositeOperation = 'source-over';
+    }
+    return true;
   }
 
   /** Stops the painting of the water and empties its canvases, whose width is 0 then; the picture stays. */

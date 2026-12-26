@@ -435,6 +435,75 @@ describe('HexCanvas', () => {
     });
   });
 
+  describe('what is in front of somebody', () => {
+    /** A bit of everything that stands or floats, with a cell kept clear and some never seen. */
+    const crowded = seenAs(letterMap(['mmhhffff', 'mmhfffcc', 'gwggtccc', 'gwwkwwwc', 'ffgrgwss', 'ffgrgwss'], {
+      m: 'mountain', h: 'hills', f: 'forest', g: 'grass', c: 'city', t: 'town', w: 'wall', k: 'gate', r: 'road', s: 'snow',
+    }, [[5, 0], [4, 2]]), new Set(Array.from({ length: 46 }, (_, i) => i)));
+    let front: HTMLCanvasElement;
+
+    beforeEach(() => {
+      front = document.createElement('canvas');
+    });
+
+    /** What `paintInFront` left on the canvas; null where it says that nothing is there. */
+    const frontOf = (box: PixelBox, feet: number) => (hex.paintInFront(front, box, feet) ? puts.at(-1)! : null);
+
+    it('cannot be told from the map it is laid back over, wherever it is, over the edge too', async () => {
+      await show(crowded);
+      const map = shown(onCanvas());
+      let covered = 0;
+      for (const box of [{ left: -9, top: -7, right: 60, bottom: 50 }, { left: 40, top: 20, right: 88, bottom: 84 }, { left: 100, top: 60, right: 220, bottom: 170 }]) {
+        for (const feet of [-1000, box.top + 20.5, box.bottom]) {
+          const { data, width } = frontOf(box, feet) ?? { data: [], width: 0 };
+          for (let at = 0; at < data.length; at += 4) {
+            if (data[at + 3] === 0) continue;
+            covered++;
+            const from = ((box.top + Math.floor(at / 4 / width)) * map.width + box.left + at / 4 % width) * 4;
+            const share = data[at + 3] / 255;
+            for (let k = 0; k < 3; k++) expect(Math.abs(data[at + k] * share + map.data[from + k] * (1 - share) - map.data[from + k])).toBeLessThanOrEqual(2);
+          }
+        }
+      }
+      expect(covered).toBeGreaterThan(5000);
+    });
+
+    it('is of the map that is there now, a restored one too, and gives its canvas the size of the box', async () => {
+      const box = { left: 30, top: 30, right: 46, bottom: 54 };
+      expect(frontOf(box, 0)).toBeNull();
+      expect({ width: front.width, height: front.height }).toEqual({ width: 16, height: 24 });
+      await show(mountains());
+      const before = frontOf(box, 0)!.data;
+      expect(before.some(part => part > 0)).toBe(true);
+      expect(front.getContext('2d')!.globalCompositeOperation).toBe('source-over');
+      const snapshot = hex.snapshot();
+      await show(letterMap(Array<string>(10).fill('w'.repeat(10)), { w: 'lake' }));
+      expect(frontOf(box, 0)).toBeNull();
+      void hex.restore(hexScene(mountains()), snapshot);
+      expect(frontOf(box, 0)!.data).toEqual(before);
+      hex.dispose();
+      expect(frontOf(box, 0)).toBeNull();
+    });
+
+    it('is empty where the map is not painted yet', async () => {
+      tickingClock(200);
+      const painting = hex.show(hexScene(mountains()));
+      await until(() => onCanvas().length > 0);
+      const { height } = canvas;
+      expect(frontOf({ left: 0, top: height - 40, right: 200, bottom: height }, 0)!.data.some(part => part > 0)).toBe(false);
+      await painting;
+    });
+
+    it('is asked for in whole pixels, and on a canvas of its own', async () => {
+      await show(mountains());
+      const box = { left: 0, top: 0, right: 16, bottom: 24 };
+      for (const wrong of [{ ...box, left: 0.5 }, { ...box, right: 0 }, { ...box, top: 24 }, { ...box, bottom: NaN }]) expect(() => hex.paintInFront(front, wrong, 24)).toThrow('whole pixels');
+      for (const feet of [NaN, Infinity]) expect(() => hex.paintInFront(front, box, feet)).toThrow('feet');
+      expect(() => hex.paintInFront(canvas, box, 24)).toThrow('another canvas');
+      expect(canvas.width).toBe(pictureSize(hexScene(mountains())).width);
+    });
+  });
+
   describe('the moving water', () => {
     const waves = () => Array.from({ length: WATER_CANVASES }, () => document.createElement('canvas'));
 

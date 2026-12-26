@@ -17,13 +17,14 @@ export interface CanvasPut extends Place {
 /** How much of what is drawn and of what is there stays, by the alpha of both. */
 const COMPOSITE: Readonly<Record<string, (drawn: number, there: number) => readonly [drawn: number, there: number]>> = {
   'source-over': drawn => [1, 1 - drawn],
+  'source-in': (drawn, there) => [there, 0],
   'source-atop': (drawn, there) => [there, 1 - drawn],
   'destination-out': drawn => [0, 1 - drawn],
   'destination-in': drawn => [0, drawn],
 };
 
 /** The ways of composing that also change the pixels nothing is drawn on, as if nothing were drawn there. */
-const EVERYWHERE: ReadonlySet<string> = new Set(['destination-in']);
+const EVERYWHERE: ReadonlySet<string> = new Set(['source-in', 'destination-in']);
 
 /** The bytes of pixels whose colours are multiplied by their alpha, all from 0 to 1. */
 function bytesOf(pixels: Float32Array): Uint8ClampedArray {
@@ -42,8 +43,8 @@ function isIn({ left, top, width, height }: Place, x: number, y: number): boolea
 
 /**
  * Gives every canvas a 2D context that takes pixels, clears and fills rectangles, and draws other canvases or a part of them in their own size, on whole pixels. It goes by `fillStyle`,
- * written `#rrggbb`, `globalAlpha`, `clip` to a single rectangle, and of the ways of `globalCompositeOperation` by `source-over`, `source-atop`, `destination-out` and `destination-in`, which as in a
- * browser changes all of the canvas that is not clipped away; it reckons more exactly than a browser, which rounds after each step. Lists in order what each call left in its place on the canvas; `vi.restoreAllMocks` takes it away. Setting the size of a canvas empties it, but takes nothing off the list.
+ * written `#rrggbb`, `globalAlpha`, `clip` to a single rectangle, and of the ways of `globalCompositeOperation` by `source-over`, `source-atop`, `destination-out`, and `source-in` and `destination-in`, which as in a
+ * browser change all of the canvas that is not clipped away; it reckons more exactly than a browser, which rounds after each step. Lists in order what each call left in its place on the canvas; `vi.restoreAllMocks` takes it away. Setting the size of a canvas empties it, but takes nothing off the list.
  */
 export function mockCanvases(): CanvasPut[] {
   const puts: CanvasPut[] = [];

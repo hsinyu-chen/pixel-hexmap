@@ -62,6 +62,7 @@ describe('mockCanvases', () => {
   it.each([
     ['destination-out', [100, 100, 100, 128], 0],
     ['destination-in', [100, 100, 100, 128], 0],
+    ['source-in', [0, 0, 0, 128], 0],
     ['source-atop', [50, 50, 50, 255], 0],
     ['source-over', [50, 50, 50, 255], 128],
   ] as const)('composes with "%s", on an empty canvas too', (how, over, onNothing) => {

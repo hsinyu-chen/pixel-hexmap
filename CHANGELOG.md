@@ -7,6 +7,7 @@ Until 1.0 the format of looks and the functions may change in any minor version;
 Many names are others, so that one word means one thing: a kind is a sort of terrain, a look is how it is drawn, a recipe is a look written out, and a style is the way all of a map is drawn. [The table](#names-since-040) has all of them.
 
 - Filters, colours laid over a painted map: `daylight` gives the one for an hour of the day, `FILTERS` has some to begin with, and one with `cells` lies over those alone, for fog of war or a region. `paintMap` takes them after the scene, `setFilters` of `HexCanvas` lays them on a canvas of their own over the map as it is, where a map without filters costs no more than before, and `filterSprite` puts them over a single picture.
+- `paintInFront` of `HexCanvas` gives what of the map stands in front of a character of yours, so that trees, mountains, houses and walls hide them in an engine or on a page. The [examples for PixiJS and Phaser](README.md#behind-trees-and-houses) show it.
 - What is lit at night: `shines` in a recipe says which pixels, shapes, grounds and windows shine under a filter with `lights`, with a glow around them. Cities with lit windows, signs, drones and fireflies do so from the start.
 - `HexMap.shades` and `SHADES` are gone: lay `FILTERS.remembered` over the cells that were `faded`, and twice over those that were `old`. Water moves in every cell ever seen.
 - `restore` of `HexCanvas`, `showKept` until now, takes what the new `snapshot` gives, a `MapSnapshot`, in place of a canvas, and returns a promise as `show` does. `pictureKey` tells maps apart that differ only in what shines.
@@ -14,7 +15,7 @@ Many names are others, so that one word means one thing: a kind is a sort of ter
 - `dispose` of `HexCanvas`, `stop` until now, gives back the memory that is held beside the picture as well. The canvases of the map and of its filters stay as they are. After it `show`, `restore`, `setFilters` and `paintWater` resolve to false, and `snapshot` throws.
 - `centreOf` takes the map and the number of a cell, as `neighboursOf` does and `cellAt` gives it, in place of a column and a row. It throws for a cell that the map does not have.
 - `isOwnLook` and `isBuiltinLook` take all that `looks` of a map can have, a mere name too.
-- `mockCanvases` fills and clears rectangles, draws a part of a canvas, clips to a rectangle, goes by `globalAlpha` and by three more ways of composing, and lays what is half transparent over what is there; its list has what each call left on the canvas.
+- `mockCanvases` fills and clears rectangles, draws a part of a canvas, clips to a rectangle, goes by `globalAlpha` and by four more ways of composing, and lays what is half transparent over what is there; its list has what each call left on the canvas.
 - A look can spill over the land and the edges of the roads beside it: `spill` says how far, `splash` how much of that breaks off into pieces, and `fringe` whether the edge is natural, round or angular.
 - Snow, beaches, deserts, barren land and swamps spill from the start, so maps with them look different; `spill: 'none'` draws them as before.
 - The dark line between two terrains and the shadow under it are lighter, so every map looks a little softer.
