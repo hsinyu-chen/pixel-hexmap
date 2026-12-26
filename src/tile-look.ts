@@ -201,7 +201,7 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
   const strip = stripOf(recipe);
   const spill = spillOf(recipe);
   const ink = inkOf(recipe);
-  const { grows, widens } = view;
+  const { grows, rises, widens } = view;
   const crowding = DENSITY_SCALES[density];
   const base = ink(ground.base);
   const picture = (drawn: TilePicture, scale: number) => drawSized(drawn, base, side, ink, scale);
@@ -252,7 +252,7 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
     layout,
     gate: gate ? gateOf(gate, drawn => picture(drawn, SIZE_SCALES[size] * widens)) : null,
     city,
-    growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size] * grows, crowding),
+    growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size] * rises, crowding),
     deep: mixed(base, DEEP, 0.4),
     above: above && view.floats ? aboveLook(above, ink, side) : null,
     // Made only once somebody has it get dark. V8 looks every field of an object with a getter up by its name, and the looks are read for each pixel.
