@@ -63,25 +63,44 @@ const MOST_READY = 200;
 /** How many chunks are painted of a land before it is made anew: it keeps what stands in every cell it was asked for. */
 const CHUNKS_OF_LAND = 100;
 
-/** The lands of a map. Only that of the level somebody looks at is kept, which takes a lot of memory; the coarsest has as many cells in a chunk as all chunks of that together, and is painted once. */
+interface KeptLand {
+  readonly level: number;
+  readonly isLit: boolean;
+  readonly land: Land;
+  /** How often it was asked for. */
+  count: number;
+}
+
+/** The lands of a map. Only that of the level somebody looks at is kept from one question to the next, which takes a lot of memory; the coarsest has as many cells in a chunk as all chunks of that together, and is painted once. */
 class Lands {
-  private kept: { readonly level: number; readonly isLit: boolean; readonly land: Land; chunks: number } | null = null;
+  private kept: KeptLand | null = null;
+  private coarsest: KeptLand | null = null;
   private sceneAt: ((side: number) => HexScene) | null = null;
 
   constructor(readonly version: number, readonly map: HexMap) {}
 
   at(level: number, isLit: boolean): Land {
-    const { kept } = this;
-    if (kept?.level === level && kept.isLit === isLit && kept.chunks++ < CHUNKS_OF_LAND) return kept.land;
+    const kept = this.keptAt(level);
+    if (kept?.isLit === isLit && kept.count++ < CHUNKS_OF_LAND) return kept.land;
     const scene = (this.sceneAt ??= scenesOf(this.map))(LEVELS[level].side);
     const land = new Land(isLit ? litScene(scene) : scene);
-    if (level !== COARSEST) this.kept = { level, isLit, land, chunks: 1 };
+    this[level === COARSEST ? 'coarsest' : 'kept'] = { level, isLit, land, count: 1 };
     return land;
   }
 
   /** That of a level in whichever colours it is there. */
   anyAt(level: number): Land {
-    return this.at(level, this.kept?.level === level && this.kept.isLit);
+    return this.at(level, this.keptAt(level)?.isLit ?? false);
+  }
+
+  /** Forgets that of the coarsest level. */
+  dropCoarsest(): void {
+    this.coarsest = null;
+  }
+
+  private keptAt(level: number): KeptLand | null {
+    const kept = level === COARSEST ? this.coarsest : this.kept;
+    return kept?.level === level ? kept : null;
   }
 
   boxOf(spot: ChunkSpot): PixelBox {
@@ -118,6 +137,14 @@ export class ChunkPainter {
     const { lands, before } = this;
     if (!lands) throw new Error('There is no map to paint.');
     this.before = null;
+    try {
+      return yield* this.answerOf(question, lands, before);
+    } finally {
+      lands.dropCoarsest();
+    }
+  }
+
+  private *answerOf(question: Question, lands: Lands, before: Lands | null): Generator<void, Answer> {
     const { version } = lands;
     if (question.kind === 'compare') {
       const boxes = new Map<number, readonly PixelBox[]>();

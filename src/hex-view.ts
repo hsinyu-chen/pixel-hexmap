@@ -318,10 +318,11 @@ export class HexView {
   }
 
   private ask(): void {
-    const { isCalm } = this;
+    // Water painted for this map would not fit a picture that is still that of the one before.
+    const hasTime = this.isCalm && !this.isComparing;
     for (const { spot, why } of this.wanted) {
       const isUrgent = why === 'near';
-      if (!this.crew.hasRoom(isUrgent) || (!isUrgent && !isCalm) || (why === 'ahead' && this.store.pixels >= this.mostPixels)) return;
+      if (!this.crew.hasRoom(isUrgent) || (!isUrgent && !hasTime) || (why === 'ahead' && this.store.pixels >= this.mostPixels)) return;
       const parts = why === 'water' ? [waterOf(mapOf(this.nextLook))] : partsOf(this.nextLook);
       // What is there of the map before can turn out to be the same.
       const missing = this.store.missing(spot, parts, this.isComparing ? 0 : this.version);

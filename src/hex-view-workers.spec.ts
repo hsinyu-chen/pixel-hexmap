@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Answer } from './chunk-painter.js';
 import { FILTERS } from './map-filter.js';
 import { WorkerHere } from './testing/scrolled-page.js';
-import { BROKEN, MAP, ViewBench, cellAt, changedAt, eventually, veil } from './testing/view-bench.js';
+import { BROKEN, MAP, SEA, ViewBench, cellAt, changedAt, eventually, veil } from './testing/view-bench.js';
 
 describe('HexView in workers', () => {
   let bench: ViewBench;
@@ -75,6 +76,30 @@ describe('HexView in workers', () => {
     expect(await showing).toBe(true);
     expect(workers.map(({ isEnded }) => isEnded)).toEqual([true, false, false]);
     bench.expectShown(map);
+  });
+
+  it('has the water move all over where that is asked for while two maps take long to compare', async () => {
+    bench.setWindow(500, 300);
+    bench.open({ createWorker: () => {
+      const worker = new WorkerHere();
+      let hear: ((event: MessageEvent<Answer>) => void) | null = null;
+      Object.defineProperty(worker, 'onmessage', {
+        get: () => (event: MessageEvent<Answer>) => void setTimeout(() => hear?.(event), event.data.kind === 'changes' ? 1000 : 0),
+        set: next => { hear = next; },
+      });
+      return worker as unknown as Worker;
+    } }, 24, SEA);
+    await bench.view.show(SEA);
+    await bench.untilStill();
+    const map = changedAt(SEA, 2 * SEA.cols + 2);
+    const showing = bench.view.show(map);
+    bench.view.moveWater(true);
+    await showing;
+    await eventually(() => expect(bench.waves).toHaveLength(3));
+    await bench.untilStill();
+    const { data, width } = bench.page.shownOn(bench.waves[0]);
+    const moves = (from: number, to: number) => data.some((value, i) => i % 4 === 3 && value > 0 && (i >> 2) % width >= from && (i >> 2) % width < to);
+    expect([moves(0, 256), moves(256, 500)]).toEqual([true, true]);
   });
 
   it('paints the next map after one that all of them fail at, whenever they say so', async () => {
