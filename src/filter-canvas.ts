@@ -46,6 +46,10 @@ export class FilterCanvas {
 
   constructor(private readonly map: MapCanvases) {}
 
+  get size(): PictureSize {
+    return this.map.picture;
+  }
+
   /** Whether patterns have their `lit` colours under what lies there. */
   get areLit(): boolean {
     return areLitBy(this.laid.filters);

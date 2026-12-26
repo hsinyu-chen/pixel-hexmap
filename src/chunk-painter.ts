@@ -3,16 +3,17 @@ import { litScene, scenesOf, type HexScene, type PixelBox } from './hex-scene.js
 import type { MapFilter } from './map-filter.js';
 import { pacedPixels, type Pace } from './page-turn.js';
 import { changedBoxes } from './tile-change.js';
-import { regionPainter, type FilterGuides } from './tile-filter.js';
+import { regionPainter } from './tile-filter.js';
 import { Land } from './tile-land.js';
-import { mapPainter, piecesOf } from './tile-paint.js';
+import { mapPainter, piecesOf, waterPainter } from './tile-paint.js';
 import { emptyPixels, type Pixels } from './tile-pixels.js';
 import { recalled } from './tile-values.js';
 import { COARSEST, LEVELS, boxOfChunk, type ChunkSpot } from './view-levels.js';
 
-/** The parts of a chunk that show the map, with its patterns in their usual and in their `lit` colours. Any other part is that of a {@link Region}, by its name. */
+/** The parts of a chunk that show the map, with its patterns in their usual and in their `lit` colours, and those with how its water then moves. Any other part is that of a {@link Region}, by its name. */
 export const DAY = 'day';
 export const LIT = 'lit';
+export const waterOf = (map: typeof DAY | typeof LIT) => `${map} water` as const;
 
 /** A filter over some cells. */
 export interface Region {
@@ -20,10 +21,12 @@ export interface Region {
   readonly filter: MapFilter;
 }
 
-/** What is painted for a part of a chunk: of the map its picture and what filters need, of a region its picture alone, null where it is not. */
-export interface ChunkPart extends FilterGuides {
-  readonly picture: Pixels | null;
-}
+export const WAVES = ['wave1', 'wave2', 'wave3'] as const;
+const PICTURES = ['picture', 'lights', 'shining', 'unseen', ...WAVES] as const;
+
+/** What is painted for a part of a chunk, each null where nothing of it is there: of the map its picture and what filters need, of a region its picture, of water what differs from the map in each of its later frames. */
+export type ChunkPart = Readonly<Record<typeof PICTURES[number], Pixels | null>>;
+const NOTHING: ChunkPart = { picture: null, lights: null, shining: null, unseen: null, wave1: null, wave2: null, wave3: null };
 
 /** A map as it goes to a worker: what its looks are made ready to is found again by their text. */
 export interface PackedMap extends Pick<HexMap, 'cols' | 'rows' | 'scale' | 'keepClear' | 'gridLines'> {
@@ -48,9 +51,6 @@ export type Question =
 export type Answer =
   | { readonly kind: 'changes'; readonly version: number; readonly boxes: ReadonlyMap<number, readonly PixelBox[]> }
   | { readonly kind: 'chunk'; readonly version: number; readonly spot: ChunkSpot; readonly parts: ReadonlyMap<string, ChunkPart> };
-
-const PICTURES = ['picture', 'lights', 'shining', 'unseen'] as const;
-const NO_GUIDES: FilterGuides = { lights: null, shining: null, unseen: null };
 
 /** How many looks and styles are kept ready. */
 const MOST_READY = 200;
@@ -132,20 +132,30 @@ export class ChunkPainter {
 
   /** What paints a part of chunks; null for that of a region that is there no more. */
   private painterOf(name: string, lands: Lands, level: number): ((box: PixelBox) => ChunkPart) | null {
-    if (name === DAY || name === LIT) return mapPainter(lands.at(level, name === LIT));
+    if (name === DAY || name === LIT) {
+      const paint = mapPainter(lands.at(level, name === LIT));
+      return box => ({ ...NOTHING, ...paint(box) });
+    }
+    if (name === waterOf(DAY) || name === waterOf(LIT)) {
+      const paint = waterPainter(lands.at(level, name === waterOf(LIT)));
+      return box => {
+        const [wave1 = null, wave2 = null, wave3 = null] = paint(box) ?? [];
+        return { ...NOTHING, wave1, wave2, wave3 };
+      };
+    }
     const filter = this.regions.get(name);
     if (!filter) return null;
     const land = lands.anyAt(level);
     const painters = this.regionPainters.get(land) ?? new Map<MapFilter, ReturnType<typeof regionPainter>>();
     const paint = painters.get(filter) ?? regionPainter(land, filter);
     this.regionPainters.set(land, painters.set(filter, paint));
-    return box => ({ picture: paint(box), ...NO_GUIDES });
+    return box => ({ ...NOTHING, picture: paint(box) });
   }
 
   private *whole(box: PixelBox, paint: (box: PixelBox) => ChunkPart): Generator<void, ChunkPart> {
     const { pace } = this;
     if (!pace) return paint(box);
-    const whole: Record<(typeof PICTURES)[number], Pixels | null> = { picture: null, ...NO_GUIDES };
+    const whole: Record<(typeof PICTURES)[number], Pixels | null> = { ...NOTHING };
     const [width, height] = [box.right - box.left, box.bottom - box.top];
     for (const piece of piecesOf(box, () => pace.pixels)) {
       const start = performance.now();

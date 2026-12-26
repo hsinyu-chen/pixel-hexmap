@@ -12,6 +12,8 @@ export interface ViewLevel {
 /** From close by to the farthest. */
 export const LEVELS: readonly ViewLevel[] = [{ side: CELL_SIDE }, { side: 12 }, { side: 6 }, { side: 4 }, { side: 2 }];
 export const COARSEST = LEVELS.length - 1;
+/** The least side of a cell at which somebody can see water move. */
+const MOVING_SIDE = CELL_SIDE / 2;
 
 /** The side of a chunk, a square piece of the picture of a level, in pixels; those at the east and the south end of it are smaller. */
 export const CHUNK_SIDE = 256;
@@ -31,6 +33,11 @@ export function keyOf({ level, x, y }: ChunkSpot): string {
 /** Whether no pixel of a level is smaller than one of the screen where a cell is `side` of those wide. Browsers round the size of an element. */
 export function isSharpAt(level: number, side: number): boolean {
   return LEVELS[level].side <= side * 1.01;
+}
+
+/** Whether water moves on a level. */
+export function hasWaves(level: number): boolean {
+  return LEVELS[level].side >= MOVING_SIDE;
 }
 
 /** The level for a map whose cells are `side` pixels of the screen wide: the closest that {@link isSharpAt} it, or the coarsest. */

@@ -18,12 +18,26 @@ describe('chunksWanted', () => {
   it('has what is in sight first, then what is right around that, then the coarsest level', () => {
     const wanted = chunksWanted(still, 0, SIZE);
     const isSeen = ({ x, y }: { x: number; y: number }) => x >= 10 && x <= 14 && y >= 10 && y <= 13;
-    expect(wanted.slice(0, 20).every(({ spot, isNear }) => isSeen(spot) && isNear)).toBe(true);
-    const others = wanted.slice(20).findIndex(({ isNear }) => !isNear) + 20;
+    expect(wanted.slice(0, 20).every(({ spot, why }) => isSeen(spot) && why === 'near')).toBe(true);
+    const others = wanted.slice(20).findIndex(({ why }) => why !== 'near') + 20;
     expect(wanted.slice(20, others).every(({ spot }) => spot.level === 0 && !isSeen(spot))).toBe(true);
     expect(wanted.slice(others, others + 6).map(({ spot }) => spot.level)).toEqual(Array(6).fill(COARSEST));
     expect(wanted.length).toBeGreaterThan(others + 6);
     expect(new Set(wanted.map(({ spot }) => keyOf(spot))).size).toBe(wanted.length);
+  });
+
+  it('has the water near what is in sight after the coarsest level, where the cells are large enough to see it', () => {
+    const flows = [0, 1, 2].map(level => {
+      const [wanted, dry] = [true, false].map(isMoving => chunksWanted(still, level, SIZE, isMoving));
+      expect(wanted.filter(({ why }) => why !== 'water')).toEqual(dry);
+      const water = wanted.filter(({ why }) => why === 'water').map(({ spot }) => keyOf(spot));
+      if (water.length > 0) {
+        expect(new Set(water)).toEqual(new Set(wanted.filter(({ why }) => why === 'near').map(({ spot }) => keyOf(spot))));
+        expect(wanted[wanted.findIndex(({ why }) => why === 'water') - 1].why).toBe('coarse');
+      }
+      return water.length > 0;
+    });
+    expect(flows).toEqual([true, true, false]);
   });
 
   it('goes ahead the way that is scrolled, and leaves what lies behind', () => {

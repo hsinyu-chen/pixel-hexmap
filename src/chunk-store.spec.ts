@@ -4,7 +4,7 @@ import { ChunkStore } from './chunk-store.js';
 import { emptyPixels } from './tile-pixels.js';
 
 const SIZE = { cols: 100, rows: 100 };
-const partOf = (width: number, light = 0): ChunkPart => ({ picture: emptyPixels(width, 1), lights: light > 0 ? emptyPixels(light, 1) : null, shining: null, unseen: null });
+const partOf = (width: number, light = 0): ChunkPart => ({ picture: emptyPixels(width, 1), lights: light > 0 ? emptyPixels(light, 1) : null, shining: null, unseen: null, wave1: null, wave2: null, wave3: null });
 const at = (x: number, y = 0, level = 0) => ({ level, x, y });
 
 describe('ChunkStore', () => {

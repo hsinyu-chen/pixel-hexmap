@@ -1,5 +1,6 @@
-import type { ChunkPart } from './chunk-painter.js';
-import { layFilters, layersOf } from './filter-layers.js';
+import { WAVES, type ChunkPart } from './chunk-painter.js';
+import { layFilters, layLights, layersOf, type FilterLayer } from './filter-layers.js';
+import type { LitPicture } from './hdr-lights.js';
 import type { GridSize } from './hex-layout.js';
 import type { PixelBox } from './hex-scene.js';
 import { MapCanvases, emptyLike, putPiece, type PictureSize } from './map-canvases.js';
@@ -9,26 +10,38 @@ import { boxOfChunk, chunksIn, levelSize, wholeChunks, type ChunkSpot } from './
 /** Far too little to see. Without it a screen at 125% or 150% has the middle of some of its pixels right between two of the picture, and takes now the one, now the other. */
 const SHIFT = 0.03;
 
-/** A part of the picture of a level on the page, with its filters: two canvases that lie in `frame` over what is there already. What was put on them stays until something else is put there. */
-export class ChunkSheet {
+/** What shows of a chunk: its part of the map, those of the filters over some cells, and that of its water where it moves. */
+export interface ShownChunk {
+  readonly parts: readonly ChunkPart[];
+  readonly water: ChunkPart | null;
+}
+
+/** A part of the picture of a level, with its water and its filters: {@link canvases} for the page. What was put on them stays until something else is put there. */
+export class ChunkSheet implements LitPicture {
   private readonly map: MapCanvases;
   private readonly over: HTMLCanvasElement;
+  /** The later frames of the water, each made once there is something for it; between the picture and the filters. */
+  private readonly waves: (HTMLCanvasElement | undefined)[] = [];
+  private frame = 0;
+  private filters: readonly MapFilter[] = [];
   /** The pictures of the filters over some cells, in their order. */
   private regions: HTMLCanvasElement[] = [];
   /** Where in the picture of the level it is. */
   private box: PixelBox = { left: 0, top: 0, right: 0, bottom: 0 };
 
-  constructor(frame: HTMLElement, readonly level: number, private readonly size: GridSize) {
-    const [picture, over] = [0, 1].map(() => frame.ownerDocument.createElement('canvas'));
-    for (const { style } of [picture, over]) Object.assign(style, { position: 'absolute', left: '0', top: '0', transformOrigin: '0 0' });
-    frame.append(picture, over);
+  constructor(document: Document, readonly level: number, private readonly grid: GridSize) {
+    const [picture, over] = [canvasOn(document), canvasOn(document)];
     this.map = new MapCanvases(picture);
     this.over = over;
   }
 
-  /** Its pixels show as squares, or run into each other. */
-  set isSharp(isSharp: boolean) {
-    for (const { style } of [this.map.picture, this.over]) style.imageRendering = isSharp ? 'pixelated' : 'auto';
+  get canvases(): readonly HTMLCanvasElement[] {
+    return [this.map.picture, ...this.waves.filter(wave => wave !== undefined), this.over];
+  }
+
+  /** Its size on the page in pixels of its own. */
+  get size(): PictureSize {
+    return this.map.picture;
   }
 
   /** The chunks it has room for. */
@@ -37,7 +50,7 @@ export class ChunkSheet {
   }
 
   has(spot: ChunkSpot): boolean {
-    return this.covers(boxOfChunk(spot, this.size));
+    return this.covers(boxOfChunk(spot, this.grid));
   }
 
   covers({ left, top, right, bottom }: PixelBox): boolean {
@@ -47,50 +60,120 @@ export class ChunkSheet {
 
   /** Moves it to where it has all chunks that `box` has a part of, which empties it. */
   place(box: PixelBox): void {
-    this.box = wholeChunks(box, this.level, this.size);
+    this.box = wholeChunks(box, this.level, this.grid);
     const { left, top, right, bottom } = this.box;
     for (const canvas of [this.map.picture, ...this.map.guides.canvases, ...this.regions]) [canvas.width, canvas.height] = [right - left, bottom - top];
   }
 
-  /** Lies in its place in a frame of the size `frame`. */
-  fit(frame: PictureSize): void {
-    const { width, height } = levelSize(this.size, this.level);
+  /** Lies in its place in a frame of the size `frame`, its pixels squares, or run into each other unless `isSharp`. */
+  fit(frame: PictureSize, isSharp: boolean): void {
+    const { width, height } = levelSize(this.grid, this.level);
     const [x, y] = [frame.width / width, frame.height / height];
     // A browser rounds places and sizes to pixels of the screen but not transforms, so that with one no pixel of the map falls on others of the screen after the sheet moved on.
-    const transform = `translate(${this.box.left * x + SHIFT}px, ${this.box.top * y + SHIFT}px) scale(${x}, ${y})`;
-    for (const { style } of [this.map.picture, this.over]) style.transform = transform;
+    this.map.picture.style.transform = `translate(${this.box.left * x + SHIFT}px, ${this.box.top * y + SHIFT}px) scale(${x}, ${y})`;
+    this.map.picture.style.imageRendering = isSharp ? 'pixelated' : 'auto';
+    for (const canvas of this.canvases) this.layLike(canvas);
   }
 
-  /** Puts a chunk in its place: its part of the map, and those of the filters over some cells. What filters need is left out without `isGuided`. */
-  put(spot: ChunkSpot, [map, ...regions]: readonly ChunkPart[], isGuided: boolean): void {
+  /** Has `canvas`, which is as large, lie where this does. */
+  layLike({ style }: HTMLCanvasElement): void {
+    const { transform, imageRendering } = this.map.picture.style;
+    Object.assign(style, { transform, imageRendering });
+  }
+
+  /** Puts a chunk in its place. What filters need is left out while there are none. */
+  put(spot: ChunkSpot, { parts: [map, ...regions], water }: ShownChunk): void {
     const piece = this.pieceOf(spot);
     putPiece(this.map.picture, map.picture, piece);
-    if (!isGuided) return;
+    WAVES.forEach((name, i) => {
+      const pixels = water?.[name] ?? null;
+      const wave = pixels ? this.waves[i] ??= this.newWave() : this.waves[i];
+      if (wave) putPiece(wave, pixels, piece);
+    });
+    this.showWave(this.frame);
+    if (this.filters.length === 0) return;
     this.map.guides.put(map, piece);
     regions.forEach(({ picture }, i) => putPiece(this.regions[i] ??= emptyLike(this.map.picture), picture, piece));
     this.keepRegions(regions.length);
   }
 
-  /** Lays `filters` over what is there, over one chunk alone or everywhere; those over some cells by the pictures there are, in their order. */
-  lay(filters: readonly MapFilter[], spot?: ChunkSpot): void {
-    if (filters.length > 0) return layFilters(this.over, this.map, layersOf(filters, this.regions), spot && this.pieceOf(spot));
+  /** Whether there is water that moves. */
+  get flows(): boolean {
+    return this.waves.length > 0;
+  }
+
+  /** Shows a frame of the water, of which 0 is the picture itself. */
+  showWave(frame: number): void {
+    this.frame = frame;
+    this.waves.forEach((wave, i) => {
+      if (wave) wave.style.visibility = i + 1 === frame ? 'visible' : 'hidden';
+    });
+  }
+
+  dropWaves(): void {
+    for (const wave of this.waves.splice(0)) if (wave) drop(wave);
+  }
+
+  /** Takes `filters` for all that is put there from now on, and lays them over what is there; those over some cells by the pictures there are, in their order. */
+  take(filters: readonly MapFilter[]): void {
+    this.filters = filters;
+    this.lay();
+  }
+
+  /** Lays the filters anew, in `box` alone or everywhere. */
+  lay(box?: PixelBox): void {
+    if (this.filters.length > 0) return layFilters(this.over, this.map, this.layers(), box);
     this.map.guides.drop();
     this.keepRegions(0);
     this.over.width = 0;
   }
 
+  get shines(): boolean {
+    const { lights, shining } = this.map.guides;
+    return (lights ?? shining) !== null && this.filters.some(filter => (filter.lights ?? 0) > 0);
+  }
+
+  layLights(canvas: HTMLCanvasElement, box?: PixelBox): void {
+    layLights(canvas, this.map.guides, this.layers(), box);
+  }
+
   dispose(): void {
-    this.lay([]);
-    this.map.dispose();
-    for (const canvas of [this.map.picture, this.over]) canvas.remove();
+    this.take([]);
+    this.dropWaves();
+    for (const canvas of this.canvases) drop(canvas);
+  }
+
+  private layers(): readonly FilterLayer[] {
+    return layersOf(this.filters, this.regions);
+  }
+
+  private newWave(): HTMLCanvasElement {
+    const wave = canvasOn(this.over.ownerDocument);
+    [wave.width, wave.height] = [this.map.picture.width, this.map.picture.height];
+    this.layLike(wave);
+    this.over.before(wave);
+    return wave;
   }
 
   private keepRegions(count: number): void {
     for (const canvas of this.regions.splice(count)) canvas.width = 0;
   }
 
-  private pieceOf(spot: ChunkSpot): PixelBox {
-    const { left, top, right, bottom } = boxOfChunk(spot, this.size);
+  /** Where a chunk lies on its canvases. */
+  pieceOf(spot: ChunkSpot): PixelBox {
+    const { left, top, right, bottom } = boxOfChunk(spot, this.grid);
     return { left: left - this.box.left, top: top - this.box.top, right: right - this.box.left, bottom: bottom - this.box.top };
   }
+}
+
+function canvasOn(document: Document): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas.style, { position: 'absolute', left: '0', top: '0', transformOrigin: '0 0' });
+  return canvas;
+}
+
+/** Takes a canvas off the page, and gives its memory back at once, which Safari does not do by itself. */
+function drop(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.remove();
 }

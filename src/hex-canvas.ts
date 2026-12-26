@@ -1,5 +1,5 @@
 import { FilterCanvas } from './filter-canvas.js';
-import { HdrLights } from './hdr-lights.js';
+import { HdrLights, assertBrightness } from './hdr-lights.js';
 import { insideOf, joinedBox, litScene, pictureSize, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { MapCanvases, putPixels, type FilterPart, type MapSnapshot } from './map-canvases.js';
 import { shownFilters, type MapFilter } from './map-filter.js';
@@ -53,7 +53,8 @@ export class HexCanvas {
   constructor(canvas: HTMLCanvasElement, { onWater = () => undefined }: { readonly onWater?: (box: PixelBox | null) => void } = {}) {
     this.map = new MapCanvases(canvas);
     this.filters = new FilterCanvas(this.map);
-    this.hdr = new HdrLights(this.map, this.filters);
+    this.hdr = new HdrLights(this.filters);
+    this.filters.onLaid = box => void this.hdr.draw(box);
     this.onWater = onWater;
   }
 
@@ -159,7 +160,7 @@ export class HexCanvas {
    */
   async setHdrLights(canvas: HTMLCanvasElement | null, { brightness = 3 }: { readonly brightness?: number } = {}): Promise<boolean> {
     if (this.isDisposed) return false;
-    if (!Number.isFinite(brightness) || brightness < 1) throw new Error(`\`brightness\` is ${String(brightness)}; it takes a number from 1.`);
+    assertBrightness(brightness);
     if (canvas && (canvas === this.map.picture || canvas === this.filters.canvas)) throw new Error('The HDR lights take another canvas than the map and its filters.');
     return this.hdr.take(canvas, brightness);
   }

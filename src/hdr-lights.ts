@@ -1,7 +1,6 @@
-import type { FilterCanvas } from './filter-canvas.js';
 import type { LightPainter } from './gpu-lights.js';
 import type { PixelBox } from './hex-scene.js';
-import { emptyLike, resized, type MapCanvases, type PictureSize } from './map-canvases.js';
+import { resized, type PictureSize } from './map-canvases.js';
 
 /** Matches while the window is on a screen with HDR turned on. */
 const HDR_SCREEN = '(dynamic-range: high)';
@@ -19,6 +18,20 @@ export function hdrOf({ isHdrScreen, mostAlong, size: { width, height }, shines 
   return { isOn, isDrawn: isOn && shines };
 }
 
+/** Throws where `brightness` is not how many times as bright something can be. */
+export function assertBrightness(brightness: number): void {
+  if (!Number.isFinite(brightness) || brightness < 1) throw new Error(`\`brightness\` is ${String(brightness)}; it takes a number from 1.`);
+}
+
+/** A picture with filters over it. */
+export interface LitPicture {
+  readonly size: PictureSize;
+  /** Something shines through the filters. */
+  readonly shines: boolean;
+  /** Lays on `canvas`, as large as the picture, what shines through them in its own colours, in `box` alone or everywhere. */
+  layLights(canvas: HTMLCanvasElement, box?: PixelBox): void;
+}
+
 /** The lights of a map brighter than white, on a canvas over its filters that is empty wherever the screen or the browser cannot show them. Nothing that goes wrong with the graphics card reaches the map. */
 export class HdrLights {
   /** The canvas they were last asked for on; null for none. */
@@ -31,9 +44,8 @@ export class HdrLights {
   /** What shines through the filters, in its own colours; null while nothing is drawn. */
   private lights: HTMLCanvasElement | null = null;
 
-  constructor(private readonly map: MapCanvases, private readonly filters: FilterCanvas) {
-    filters.onLaid = box => void this.draw(box);
-  }
+  /** Whoever changes `picture` or its filters calls {@link draw}. */
+  constructor(private readonly picture: LitPicture) {}
 
   /** Draws them on `canvas` from now on, on none for null. Resolves to whether they are HDR there: not once it is called again. Rejects where the canvas is another kind of picture already. */
   async take(canvas: HTMLCanvasElement | null, brightness: number): Promise<boolean> {
@@ -80,18 +92,19 @@ export class HdrLights {
   }
 
   /** Draws what there is, or what of it changed in `box`, or empties the canvas; returns whether the lights are HDR. */
-  private draw(box?: PixelBox): boolean {
-    const { painter, map, filters } = this;
-    const { isOn, isDrawn } = hdrOf({ isHdrScreen: this.screen?.matches ?? false, mostAlong: painter?.mostAlong ?? 0, size: map.picture, shines: filters.shines });
-    if (!painter || !isDrawn) {
+  draw(box?: PixelBox): boolean {
+    const { painter, canvas, picture } = this;
+    const { size } = picture;
+    const { isOn, isDrawn } = hdrOf({ isHdrScreen: this.screen?.matches ?? false, mostAlong: painter?.mostAlong ?? 0, size, shines: picture.shines });
+    if (!painter || !canvas || !isDrawn) {
       this.empty();
-      if (this.canvas) resized(this.canvas, map.picture);
+      if (canvas) resized(canvas, size);
       return isOn;
     }
     const isNew = !this.lights;
-    const lights = this.lights ??= emptyLike(map.picture);
-    const part = resized(lights, map.picture) || isNew ? undefined : box;
-    filters.layLights(lights, part);
+    const lights = this.lights ??= canvas.ownerDocument.createElement('canvas');
+    const part = resized(lights, size) || isNew ? undefined : box;
+    picture.layLights(lights, part);
     try {
       painter.paint(lights, this.brightness, part);
       return true;

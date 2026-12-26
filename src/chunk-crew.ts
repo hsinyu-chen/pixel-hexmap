@@ -71,8 +71,9 @@ export class ChunkCrew {
     this.give(this.freest(), { question: { kind: 'paint', spot, parts }, isUrgent });
   }
 
-  isPainting(spot: ChunkSpot): boolean {
-    return this.painters.some(({ waiting }) => waiting.some(({ question }) => question.kind === 'paint' && keyOf(question.spot) === keyOf(spot)));
+  /** Whether any of the `parts` of a chunk is asked for already. */
+  isPainting(spot: ChunkSpot, parts: readonly string[]): boolean {
+    return this.painters.some(({ waiting }) => waiting.some(({ question }) => question.kind === 'paint' && keyOf(question.spot) === keyOf(spot) && question.parts.some(name => parts.includes(name))));
   }
 
   end(): void {

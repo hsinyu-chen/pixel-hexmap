@@ -1,12 +1,14 @@
 import { ChunkCrew, type CrewOptions, type Reply } from './chunk-crew.js';
-import { DAY, LIT, packed, type Answer, type PackedMap, type Region } from './chunk-painter.js';
+import { DAY, LIT, packed, waterOf, type Answer, type PackedMap, type Region } from './chunk-painter.js';
+import type { ShownChunk } from './chunk-sheet.js';
 import { ChunkStore } from './chunk-store.js';
+import { assertBrightness } from './hdr-lights.js';
 import { mapSpan, type GridSize } from './hex-layout.js';
 import { assertHexMap, type HexMap } from './hex-map.js';
 import { recipeOf } from './hex-scene.js';
 import { areLitBy, shownFilters, type MapFilter } from './map-filter.js';
 import { assertStyle } from './styles.js';
-import { COARSEST, chunksIn, isSharpAt, levelFor, type ChunkSpot } from './view-levels.js';
+import { COARSEST, chunksIn, levelFor, type ChunkSpot } from './view-levels.js';
 import { boxAround, chunksWanted, type Course, type Wanted } from './view-plan.js';
 import { SightWatcher } from './view-sight.js';
 import { ViewStage } from './view-stage.js';
@@ -27,7 +29,8 @@ interface Look {
   readonly regions: readonly Region[];
 }
 
-const partsOf = ({ isLit, regions }: Look) => [isLit ? LIT : DAY, ...regions.map(({ name }) => name)];
+const mapOf = ({ isLit }: Look) => (isLit ? LIT : DAY);
+const partsOf = (look: Look) => [mapOf(look), ...look.regions.map(({ name }) => name)];
 
 /**
  * Shows a map of any size in `box`, an element as large as the map is to look, in whatever scrolls on the page. Give the box another width and height to zoom, and scroll as on any page: only what is in sight is
@@ -59,6 +62,9 @@ export class HexView {
   private look: Look = { isLit: false, regions: [] };
   private nextLook = this.look;
   private regionCount = 0;
+  private movesWater = false;
+  private readonly lessMotion: MediaQueryList | undefined;
+  private readonly over = new AbortController();
 
   private seen: readonly ChunkSpot[] = [];
   private wanted: readonly Wanted[] = [];
@@ -72,7 +78,9 @@ export class HexView {
     this.frame = box.ownerDocument.createElement('div');
     this.frame.style.cssText = 'position: absolute; inset: 0; overflow: clip; pointer-events: none';
     box.prepend(this.frame);
-    this.stage = new ViewStage(this.frame, spot => this.store.partsOf(spot, partsOf(this.look)));
+    this.stage = new ViewStage(this.frame, spot => this.shownOf(spot));
+    this.lessMotion = box.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
+    this.lessMotion?.addEventListener('change', () => this.followWater(), { signal: this.over.signal });
     this.crew = new ChunkCrew(reply => this.hear(reply), options);
     this.sight = new SightWatcher(this.frame, () => this.watch());
   }
@@ -102,8 +110,28 @@ export class HexView {
     this.filters = shownFilters(filters);
     if (this.isDisposed) return;
     this.takeFilters();
-    this.stage.lay(this.filters);
+    this.stage.take(this.filters);
     this.goOn();
+  }
+
+  /**
+   * Has the water move or stand still, as it does without this. It moves where a cell is at least 12 pixels wide, once it is painted, which begins when the map has stayed as it is for a moment; where the map
+   * changes it stands still until that is painted anew. It never moves for somebody whose system asks for less motion.
+   */
+  moveWater(isMoving: boolean): void {
+    this.movesWater = isMoving;
+    if (!this.isDisposed) this.followWater();
+  }
+
+  /**
+   * Makes what shines on the map brighter than white, as far as the screen can, or no more: lit windows, neon, lava. `brightness`, from 1, is how many times as much light a lamp gives as without. The lights stay for all
+   * maps and filters after that, and are there where a filter has `lights`. Resolves to whether they are HDR now, and goes by the screen from then on, both as `setHdrLights` of {@link HexCanvas} does, which also tells whom to offer them.
+   * Rejects, with nothing changed, where `brightness` is wrong.
+   */
+  async setHdrLights(isOn: boolean, { brightness = 3 }: { readonly brightness?: number } = {}): Promise<boolean> {
+    if (this.isDisposed) return false;
+    assertBrightness(brightness);
+    return this.stage.light(isOn, brightness);
   }
 
   /** Takes the map off the page for good, stops the workers and gives all memory back. A {@link show} that is still open resolves to false, as does every later one. */
@@ -112,7 +140,9 @@ export class HexView {
     clearTimeout(this.waking);
     this.sight.end();
     this.crew.end();
+    this.over.abort();
     this.clear();
+    this.stage.dispose();
     this.frame.remove();
     this.size = this.asked = null;
     this.finish(false);
@@ -122,6 +152,24 @@ export class HexView {
     this.stage.clear();
     this.store.clear();
     this.seen = this.wanted = [];
+  }
+
+  private get flows(): boolean {
+    return this.movesWater && !this.lessMotion?.matches;
+  }
+
+  private followWater(): void {
+    if (!this.flows) this.store.keep([...partsOf(this.look), ...partsOf(this.nextLook)]);
+    this.stage.fill();
+    this.watch();
+  }
+
+  private shownOf(spot: ChunkSpot): ShownChunk | null {
+    const { look, store } = this;
+    const [map, water] = [mapOf(look), waterOf(mapOf(look))];
+    const parts = store.partsOf(spot, partsOf(look));
+    // Of another version of the map it would not fit the picture.
+    return parts && { parts, water: store.versionOf(spot, water) === store.versionOf(spot, map) ? store.partsOf(spot, [water])![0] : null };
   }
 
   private finish(isShown: boolean): void {
@@ -194,7 +242,7 @@ export class HexView {
   }
 
   private keep({ spot, parts, version }: Extract<Answer, { readonly kind: 'chunk' }>): void {
-    const known = [...partsOf(this.look), ...partsOf(this.nextLook)];
+    const known = [this.look, this.nextLook].flatMap(look => [...partsOf(look), ...(this.flows ? [waterOf(mapOf(look))] : [])]);
     for (const [name, part] of parts) if (known.includes(name) && this.store.missing(spot, [name], version).length > 0) this.store.add(spot, name, part, version);
     this.stage.put(spot);
     this.store.trim(this.mostPixels, this.wanted.map(wanted => wanted.spot));
@@ -211,10 +259,13 @@ export class HexView {
       const side = width / mapSpan(size).width;
       const level = levelFor(side);
       this.course = this.courseTo(part);
-      this.stage.show(size, level, { part, frame, isSharp: isSharpAt(level, side), isWhole });
+      this.stage.show(size, level, { part, frame, side, isWhole });
       this.seen = chunksIn(boxAround(part, level, size, 0), level);
-      this.wanted = chunksWanted(this.course, level, size);
-    } else this.seen = this.wanted = [];
+      this.wanted = chunksWanted(this.course, level, size, this.flows);
+    } else {
+      this.stage.rest();
+      this.seen = this.wanted = [];
+    }
     this.goOn();
     clearTimeout(this.waking);
     if (!this.isStill || !this.isCalm) this.waking = setTimeout(() => this.watch(), STILL_MS);
@@ -248,7 +299,7 @@ export class HexView {
   /** Whether the next look is there for all in sight, and for what shows right around that, which can be scrolled into sight at once. */
   private get isReady(): boolean {
     const [shown, next] = [this.look, this.nextLook].map(partsOf);
-    return this.hasAll(this.nextLook) && this.wanted.every(({ spot, isNear }) => !isNear || !this.store.partsOf(spot, shown) || this.store.partsOf(spot, next));
+    return this.hasAll(this.nextLook) && this.wanted.every(({ spot, why }) => why !== 'near' || !this.store.partsOf(spot, shown) || this.store.partsOf(spot, next));
   }
 
   /** Shows what is there now, and has the next chunks painted. */
@@ -256,7 +307,7 @@ export class HexView {
     if (this.nextLook !== this.look && this.isReady) {
       this.look = this.nextLook;
       this.stage.fill();
-      this.store.keep(partsOf(this.look));
+      this.store.keep([...partsOf(this.look), waterOf(mapOf(this.look))]);
       this.takeFilters();
     }
     if (this.hasAll(this.look)) this.stage.settle();
@@ -268,12 +319,13 @@ export class HexView {
 
   private ask(): void {
     const { isCalm } = this;
-    const parts = partsOf(this.nextLook);
-    for (const { spot, isNear } of this.wanted) {
-      if (!this.crew.hasRoom(isNear) || (!isNear && (!isCalm || (spot.level !== COARSEST && this.store.pixels >= this.mostPixels)))) return;
+    for (const { spot, why } of this.wanted) {
+      const isUrgent = why === 'near';
+      if (!this.crew.hasRoom(isUrgent) || (!isUrgent && !isCalm) || (why === 'ahead' && this.store.pixels >= this.mostPixels)) return;
+      const parts = why === 'water' ? [waterOf(mapOf(this.nextLook))] : partsOf(this.nextLook);
       // What is there of the map before can turn out to be the same.
       const missing = this.store.missing(spot, parts, this.isComparing ? 0 : this.version);
-      if (missing.length > 0 && !this.crew.isPainting(spot)) this.crew.paint(spot, missing, isNear);
+      if (missing.length > 0 && !this.crew.isPainting(spot, missing)) this.crew.paint(spot, missing, isUrgent);
     }
   }
 }

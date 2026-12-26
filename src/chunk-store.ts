@@ -25,10 +25,14 @@ export class ChunkStore {
     return found.length === parts.length ? found : null;
   }
 
+  /** The version of the map that a part of a chunk shows; -1 while it is not there. */
+  versionOf(spot: ChunkSpot, name: string): number {
+    return this.chunks.get(keyOf(spot))?.parts.get(name)?.version ?? -1;
+  }
+
   /** Those of the `parts` of a chunk that are not there, or not in `version`. */
   missing(spot: ChunkSpot, parts: readonly string[], version: number): readonly string[] {
-    const known = this.chunks.get(keyOf(spot))?.parts;
-    return parts.filter(name => (known?.get(name)?.version ?? -1) < version);
+    return parts.filter(name => this.versionOf(spot, name) < version);
   }
 
   add(spot: ChunkSpot, name: string, part: ChunkPart, version: number): void {
