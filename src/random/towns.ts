@@ -26,15 +26,19 @@ export function townsOf(grid: Grid, sites: readonly number[], groundOf: (cell: n
   return towns;
 }
 
-/** What stands around `towns`: houses beside each, and fields where the land is good for them, two cells far at most. */
+/** What stands around `towns`: houses beside each, on one cell at least where any is free, and fields where the land is good for them, two cells far at most. */
 export function outskirtsOf({ neighbours }: Grid, towns: readonly number[], groundOf: (cell: number) => Ground, isFree: (cell: number) => boolean, chance: Chance): { readonly houses: ReadonlySet<number>; readonly fields: ReadonlySet<number> } {
   const roll = chance.rolls();
   const isGood = (cell: number) => {
     const { height, temperature, moisture, isCoast } = groundOf(cell);
     return !isCoast && height < 0.72 && temperature > 0.25 && moisture > 0.2;
   };
-  const near = towns.flatMap(town => neighbours[town]).filter(isFree);
-  const houses = new Set(near.filter(cell => roll(cell) < 0.7 || !isGood(cell)));
+  const beside = towns.map(town => neighbours[town].filter(isFree));
+  const houses = new Set(beside.flatMap(free => {
+    const built = free.filter(cell => roll(cell) < 0.7 || !isGood(cell));
+    return built.length > 0 ? built : free.slice(0, 1);
+  }));
+  const near = beside.flat();
   const beyond = near.flatMap(cell => neighbours[cell]).filter(cell => isFree(cell) && roll(cell) < 0.3);
   return { houses, fields: new Set([...near, ...beyond].filter(cell => !houses.has(cell) && isGood(cell))) };
 }

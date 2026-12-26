@@ -129,6 +129,14 @@ describe('randomMap', () => {
     expect(count).toBeGreaterThan(150);
   });
 
+  it('has a house beside every town, where fields would take all there is around it too', () => {
+    for (const seed of ['k20', 'k22', 'k38']) {
+      const made = randomMap({ cols: 100, rows: 100, land: 'continent', towns: 12, seed });
+      const houses = new Set(cellsOf(made, 'town'));
+      for (const town of made.towns) expect(neighborsOf(made.map, town).some(cell => houses.has(cell)), `town ${town} of ${seed}`).toBe(true);
+    }
+  });
+
   it('takes any size', () => {
     for (const land of LANDS) {
       for (const [cols, rows] of [[1, 1], [1, 2], [2, 1], [1, 9], [9, 1], [2, 2], [3, 3], [4, 4], [5, 5], [8, 6], [5, 40], [40, 5], [60, 40]]) {

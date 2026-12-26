@@ -7,6 +7,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 - `HexView` goes along when its box is put into another window, such as one for picture-in-picture, and back. It heard of what scrolls only in the window it was made in, and of the size of the box and the time for the next frame of the water only while that one was in use.
 - `HexView` goes by the size the box is laid out in, not by a `transform` it is under. In a dialog that grows as it opens it could stay at the pictures for a smaller map until somebody scrolled.
 - `HexView` shows the map in a panel that slides into sight. It stayed empty there until somebody scrolled.
+- `randomMap` puts a house beside every town where there is room. On large continents about one town in 150 had fields and roads alone around its castle, and so no picture over it from far away. All other maps stay as they were.
 
 ## 1.1.0
 
