@@ -1,10 +1,9 @@
-import { Component, ElementRef, afterRenderEffect, computed, inject, signal, untracked, viewChild } from '@angular/core';
-import { cellAt, centerOf, halfHeightAt, mapSpan } from 'pixel-hexmap';
-import { pixelsPerCell } from 'pixel-hexmap/draw';
-import { Hdr } from '../hdr';
-import { HexMapView } from '../hex-map-view/hex-map-view';
+import { Component, DOCUMENT, ElementRef, afterRenderEffect, computed, inject, signal, untracked, viewChild } from '@angular/core';
+import { CELL_SIDE, cellAt, centerOf, halfHeightAt, mapSpan } from 'pixel-hexmap';
 import { Language } from '../language';
+import { pngOf } from '../map-png';
 import { MapState } from '../map-state';
+import { ScrolledMap } from '../scrolled-map/scrolled-map';
 
 /** The corners of a hexagon around its centre, in cells. */
 const CORNERS = [[0, -1], [0.5, -1], [0.5, 1], [0, 1], [-0.5, 1], [-0.5, -1]].map(([x, side]) => `${x},${side * halfHeightAt(x)}`).join(' ');
@@ -21,16 +20,15 @@ interface Point {
 /** The map with a mark on the cell under the pointer or the one the arrow keys went to, painted on or walked over. */
 @Component({
   selector: 'app-map-stage',
-  imports: [HexMapView],
+  imports: [ScrolledMap],
   templateUrl: './map-stage.html',
   styleUrl: './map-stage.css',
 })
 export class MapStage {
   protected readonly state = inject(MapState);
-  protected readonly hdr = inject(Hdr);
   private readonly language = inject(Language);
   protected readonly words = this.language.words;
-  private readonly view = viewChild.required(HexMapView);
+  private readonly document = inject(DOCUMENT);
   private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
 
@@ -38,7 +36,8 @@ export class MapStage {
   protected readonly zoom = signal(2);
   protected readonly corners = CORNERS;
   protected readonly span = computed(() => mapSpan(this.state.size()));
-  protected readonly side = computed(() => pixelsPerCell(this.state.size()));
+  /** How many pixels of the page a cell is wide. */
+  protected readonly side = computed(() => CELL_SIDE * this.zoom());
   protected readonly viewBox = computed(() => `0 0 ${this.span().width} ${this.span().height}`);
 
   /** The cell with the mark; null for none. */
@@ -100,7 +99,7 @@ export class MapStage {
   }
 
   png(): Promise<Blob | null> {
-    return this.view().png();
+    return pngOf(this.document, this.state.map(), this.state.filters());
   }
 
   /** Ends the stroke or lets go of the map, and what comes of the mouse until the next press changes nothing. */
@@ -203,7 +202,7 @@ export class MapStage {
   private showWalker(): void {
     const at = this.walker();
     if (!at) return;
-    const { left, top } = this.wayTo(at, this.side() * this.zoom() / 2);
+    const { left, top } = this.wayTo(at, this.side() / 2);
     if (left === 0 && top === 0) return;
     const box = this.box().nativeElement;
     const { x, y } = this.placeOf(at);

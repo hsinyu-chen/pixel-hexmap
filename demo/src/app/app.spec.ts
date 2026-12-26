@@ -1,8 +1,8 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import axe from 'axe-core';
 import { FILTERS, TERRAIN_KINDS, centerOf, mapSpan, type TerrainKind } from 'pixel-hexmap';
-import { HexCanvas } from 'pixel-hexmap/draw';
-import { mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
+import { HexView } from 'pixel-hexmap/draw';
+import { mockCanvases } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { MOST_ADDED } from './blocks';
@@ -13,13 +13,12 @@ import { FRESH_SEED } from './random-map';
 import { packed, unpacked } from './share';
 
 describe('App', () => {
-  let puts: CanvasPut[];
   let fixture: ComponentFixture<App>;
   let host: HTMLElement;
   let state: MapState;
 
   beforeEach(async () => {
-    puts = mockCanvases();
+    mockCanvases();
     await visit();
   });
 
@@ -85,14 +84,9 @@ describe('App', () => {
     fixture.destroy();
     TestBed.resetTestingModule();
     await visit();
-    // There is no WebGPU here.
-    await vi.waitFor(() => expect(TestBed.inject(Hdr).works()).toBe(false));
-    await fixture.whenStable();
-    expect([box(), host.querySelector('.glow')]).toEqual([null, null]);
+    expect(box()).toBeNull();
 
     TestBed.inject(Hdr).works.set(true);
-    // What the map finds out again is that it does not work.
-    vi.spyOn(HexCanvas.prototype, 'setHdrLights').mockResolvedValue(true);
     await fixture.whenStable();
     const warning = () => host.querySelector<HTMLElement>('#hdr-warning')!;
     expect([box()!.checked, warning().hidden, warning().textContent.includes('OLED')]).toEqual([true, false, true]);
@@ -100,7 +94,7 @@ describe('App', () => {
     expect(violations.map(({ id }) => id)).toEqual([]);
     box()!.click();
     await fixture.whenStable();
-    expect([box()!.checked, warning().hidden, host.querySelector('.glow')]).toEqual([false, true, null]);
+    expect([box()!.checked, warning().hidden]).toEqual([false, true]);
     hdrScreen.matches = false;
     hdrScreen.dispatchEvent(Object.assign(new Event('change'), { matches: false }));
     await fixture.whenStable();
@@ -113,9 +107,14 @@ describe('App', () => {
     expect([...host.querySelectorAll<HTMLInputElement>('.bar input[type=radio]:checked')].map(({ value }) => value)).toEqual(['night']);
   });
 
-  it('paints the map', async () => {
-    const canvas = surface().querySelector('canvas')!;
-    await vi.waitFor(() => expect(puts.some(put => put.canvas === canvas)).toBe(true), { timeout: 4000 });
+  it('paints the map with the filters of the hour', async () => {
+    const [shown, filtered] = [vi.spyOn(HexView.prototype, 'show'), vi.spyOn(HexView.prototype, 'setFilters')];
+    await click('.bar input[value=night]');
+    expect(filtered).toHaveBeenLastCalledWith(state.filters());
+    expect(state.filters()).toContain(FILTERS.night);
+    state.another();
+    await fixture.whenStable();
+    expect(shown).toHaveBeenLastCalledWith(state.map());
   });
 
   it('paints where the pointer goes, without a gap, and takes the whole stroke back', async () => {

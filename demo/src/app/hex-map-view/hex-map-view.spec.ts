@@ -1,5 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { FILTERS, type HexMap } from 'pixel-hexmap';
+import type { HexMap } from 'pixel-hexmap';
 import { HexCanvas, hexScene, paintMap } from 'pixel-hexmap/draw';
 import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,55 +57,12 @@ describe('HexMapView', () => {
     expect(kept.mock.invocationCallOrder[0]).toBeLessThan(disposed.mock.invocationCallOrder[0]);
   });
 
-  it('gives the painter of a PNG file back as well', async () => {
-    const view = await show(MAP);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(null));
-    const disposed = vi.spyOn(HexCanvas.prototype, 'dispose');
-    await view.componentInstance.png();
-    expect(disposed).toHaveBeenCalledOnce();
-  });
-
-  it('paints the water anew after each change of the map, and has none over a map without water', async () => {
-    const view = TestBed.createComponent(HexMapView);
-    view.componentRef.setInput('waterMoves', true);
-    const waves = () => [...(view.nativeElement as HTMLElement).querySelectorAll<HTMLCanvasElement>('.wave')];
-    const flows = () => vi.waitFor(() => {
-      view.detectChanges();
-      expect(waves().map(({ className, width }) => /wave-\d/.test(className) && width > 0)).toEqual([true, true, true]);
-    }, { timeout: 5000 });
-    await show(MAP, view);
-    await flows();
-    const before = puts.length;
-    await show(painted(0), view);
-    await flows();
-    expect(waves().every(wave => puts.slice(before).some(put => put.canvas === wave))).toBe(true);
-    await show({ ...MAP, looks: ['grass', 'forest', 'hills'] }, view);
-    view.detectChanges();
-    expect(waves()).toEqual([]);
-  });
-
   it('comes back in one go to the style it had', async () => {
     const view = await show(MAP);
     await show(GOTHIC, view);
     const count = putsOn(view).length;
     await show(MAP, view);
     expect(putsOn(view)).toHaveLength(count + 1);
-  });
-
-  it('lays the filters over the map and its water, and takes them away again without painting it anew', async () => {
-    const view = TestBed.createComponent(HexMapView);
-    const filters = [FILTERS.night, { ...FILTERS.remembered, cells: [0, 1] }];
-    view.componentRef.setInput('filters', filters);
-    await show(MAP, view);
-    const canvases = [...(view.nativeElement as HTMLElement).querySelectorAll('canvas')];
-    const over = canvases[canvases.length - 1];
-    const overMap = () => joinedPicture(over, puts.filter(put => put.canvas === over));
-    await vi.waitFor(() => expect(overMap().data.some(value => value > 0)).toBe(true));
-    const count = putsOn(view).length;
-    view.componentRef.setInput('filters', [null]);
-    await view.whenStable();
-    expect(overMap().data.some(value => value > 0)).toBe(false);
-    expect(putsOn(view)).toHaveLength(count);
   });
 
   it('keeps no picture for each step of somebody who paints, only the last one', async () => {
@@ -128,33 +85,7 @@ describe('HexMapView', () => {
     })).toBe(0);
   });
 
-  it('goes on to the next style while the sea of one takes on its colours of the night, and can go then', async () => {
-    const neon: HexMap = { cols: 14, rows: 10, cells: Array<number>(140).fill(0), looks: ['sea'], style: 'cyberpunk' };
-    const view = TestBed.createComponent(HexMapView);
-    const beginNight = async () => {
-      view.componentRef.setInput('filters', [FILTERS.dawn]);
-      await show(neon, view);
-      let now = performance.now();
-      const clock = vi.spyOn(performance, 'now').mockImplementation(() => now += 30);
-      const count = putsOn(view).length;
-      view.componentRef.setInput('filters', [FILTERS.night]);
-      view.detectChanges();
-      await vi.waitFor(() => expect(putsOn(view).length).toBeGreaterThan(count), { timeout: 5000, interval: 1 });
-      return clock;
-    };
-    const clock = await beginNight();
-    view.componentRef.setInput('map', { ...neon, style: 'gothic' });
-    view.detectChanges();
-    clock.mockRestore();
-    await show({ ...neon, style: 'gothic' }, view);
-
-    await beginNight();
-    const disposed = vi.spyOn(HexCanvas.prototype, 'dispose');
-    view.destroy();
-    expect(disposed).toHaveBeenCalledOnce();
-  });
-
-  it('leaves the canvas and the water alone for a map with the same picture', async () => {
+  it('leaves the canvas alone for a map with the same picture', async () => {
     const view = await show(MAP);
     const count = puts.length;
     view.componentRef.setInput('map', { ...MAP, looks: [...MAP.looks, 'mountain'] });

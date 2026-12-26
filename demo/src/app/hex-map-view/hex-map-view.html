@@ -1,15 +1,4 @@
-<div class="hexmap" [style.zoom]="zoom()">
-  <canvas #canvas></canvas>
-  @if (movingBox(); as box) {
-    @for (frame of frames; track frame) {
-      <canvas #wave class="wave" [class]="flows() ? 'wave-' + frame : ''" [style.left.px]="box.left" [style.top.px]="box.top"></canvas>
-    }
-  }
-  <canvas #filter class="filter"></canvas>
-  @if (hdrLights()) {
-    <canvas #glow class="glow"></canvas>
-  }
-</div>
+<canvas #canvas [style.zoom]="zoom()"></canvas>
 @if (failure()) {
   <p>{{ words().notPainted }}</p>
 }
