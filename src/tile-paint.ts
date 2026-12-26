@@ -8,7 +8,7 @@ import { CORNER_SHARE, Land, type Standing } from './tile-land.js';
 import { glowAt, hideLight } from './tile-lights.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { hash } from './tile-noise.js';
-import { BLACK, emptyPixels, layUpTo, mixed, type Pixels, type Rgb } from './tile-pixels.js';
+import { BLACK, emptyPixels, layOver, layUpTo, mixed, type Pixels, type Rgb } from './tile-pixels.js';
 import { TILE_SIDE, type TileRecipe } from './tile-recipe.js';
 import { drawnBoxOf, type Grown } from './tile-relief.js';
 import { RISES } from './tile-rises.js';
@@ -85,6 +85,14 @@ export function landPainter(land: Land): (box: PixelBox) => Pixels {
  */
 export function waterPainter(land: Land): (box: PixelBox) => readonly Pixels[] | null {
   return box => new Painter(land, box, false).water();
+}
+
+/**
+ * Paints how much of each pixel of a part of the picture of `land` is hidden by what stands there with its foot south of `feet`, in pixels of the picture, or floats above it: as the
+ * alpha of black pixels; null where nothing is. Any two parts agree where they meet.
+ */
+export function frontPainter(land: Land): (box: PixelBox, feet: number) => Pixels | null {
+  return (box, feet) => new Painter(land, box, false).front(feet);
 }
 
 /** The side of the uniform land a sample is cut from, in cells, and of a sample with props that grow, which only show together. */
@@ -196,6 +204,8 @@ class Painter {
   private lights: Pixels | null = null;
   private shining: Pixels | null = null;
   private unseen: Pixels | null = null;
+  /** What {@link front} gives, null until something is drawn that counts for it. */
+  private hidden: Pixels | null = null;
 
   constructor(private readonly land: Land, private readonly box: PixelBox, private readonly isGuided: boolean) {
     const { scene } = land;
@@ -217,6 +227,11 @@ class Painter {
     this.cover();
     const { out: picture, lights, shining, unseen } = this;
     return { picture, lights, shining, unseen };
+  }
+
+  front(feet: number): Pixels | null {
+    this.props(feet);
+    return this.hidden?.data.some(part => part > 0) ? this.hidden : null;
   }
 
   water(): readonly Pixels[] | null {
@@ -277,10 +292,11 @@ class Painter {
     data[at * 4 + 3] = share * 255;
   }
 
-  /** Hides `share` of what shines at a pixel. */
+  /** Hides `share` of what shines at a pixel, and notes it as hidden for {@link front}. */
   private hideLights(at: number, share: number): void {
     if (this.lights) hideLight(this.lights, at, share);
     if (this.shining) hideLight(this.shining, at, share);
+    if (this.hidden) layOver(this.hidden, at, BLACK, share);
   }
 
   /** Draws what lies over the ground. */
@@ -322,7 +338,8 @@ class Painter {
     return inside < RIM ? look.rim : color;
   }
 
-  private props(): void {
+  /** Draws what stands on the ground and floats over it, from north to south; what has its foot south of `feet`, in pixels, counts for {@link front}. */
+  private props(feet = Infinity): void {
     const { scene, scene: { side, terrain, land: lands }, box, land } = this;
     const { relief, city, sky, propReach: { drawn } } = land;
     const part = partOf(box, side);
@@ -343,7 +360,10 @@ class Painter {
       for (const floating of sky?.over(cell) ?? []) standing.push({ foot: floating.foot + (floating.isBehind ? -OFF_GROUND : OFF_GROUND), draw: () => this.prop(floating, NOBODY, floating.share) });
     }
     this.standers.fill(NOBODY);
-    for (const { draw } of standing.sort((a, b) => a.foot - b.foot)) draw();
+    for (const { foot, draw } of standing.sort((a, b) => a.foot - b.foot)) {
+      if (Math.round(foot * side) > feet) this.hidden ??= emptyPixels(this.width, this.height);
+      draw();
+    }
   }
 
   /** Draws a prop of the land `of` where it stands, as {@link stamp} does. */

@@ -63,6 +63,25 @@ async function setHour(hour: number) {
 await setHour(20);
 // #endregion
 
+// #region front
+/** Puts somebody who looks like `body` on the map; returns what moves their feet to a pixel of it. */
+function walker(body: HTMLCanvasElement): (x: number, y: number) => void {
+  const front = document.createElement('canvas');
+  [front.width, front.height] = [body.width, body.height];
+  const cover = new Sprite(sharp(front));
+  const walker = ground.addChild(new Container());
+  walker.addChild(new Sprite(sharp(body)), cover);
+  return (x, y) => {
+    const left = Math.round(x) - (body.width >> 1);
+    const top = Math.round(y) - body.height;
+    cover.visible = painter.paintInFront(front, { left, top, right: left + body.width, bottom: top + body.height }, y);
+    if (cover.visible) cover.texture.source.update();
+    walker.position.set(left, top);
+    walker.zIndex = 2 + y / (canvas.height + 1);   // from 2 to 3: whoever is further south is in front
+  };
+}
+// #endregion
+
 // #region kept
 import { Cache } from 'pixi.js';
 import { pictureKey } from 'pixel-hexmap/draw';
@@ -81,4 +100,4 @@ async function textureOf(map: HexMap): Promise<Texture> {
 }
 // #endregion
 
-export { app, ground, map, setHour, show, textureOf };
+export { app, ground, map, setHour, show, textureOf, walker };

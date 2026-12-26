@@ -10,13 +10,14 @@ Many names are others, so that one word means one thing: a kind is a sort of ter
 - What is lit at night: `shines` in a recipe says which pixels, shapes, grounds and windows shine under a filter with `lights`. Around them the filter gives way to a glow, in which the walls and the ground have their own colours again; it clears away the filters that come before that one too, so fog and regions go after the night. Cities with lit windows, signs, drones and fireflies do so from the start.
 - `setHdrLights` of `HexCanvas` makes what shines at night brighter than white on a screen with HDR, in Chrome and Edge from 131 on; elsewhere the lights stay as they are. It is meant for OLED screens.
 - `lit` of a layer of the ground is the colour that its pattern has at night. The sea and the lakes of `cyberpunk` have their magenta waves only then, and by day a greyish blue.
+- `paintInFront` of `HexCanvas` gives what of the map stands in front of a character of yours, so that trees, mountains, houses and walls hide them in an engine or on a page. The [examples for PixiJS and Phaser](README.md#behind-trees-and-houses) show it.
 - `HexMap.shades` and `SHADES` are gone: lay `FILTERS.remembered` over the cells that were `faded`, and twice over those that were `old`. Water moves in every cell ever seen.
 - `restore` of `HexCanvas`, `showKept` until now, takes what the new `snapshot` gives, a `MapSnapshot`, in place of a canvas, and returns a promise as `show` does. `pictureKey` tells maps apart that differ only in what shines.
 - `onWater` is told once for each map, when all of it is painted, and null means that none of its water can move. A map with a pattern that is `lit` is told of again when it gets dark or light. It is no longer told null when a map begins to change: the canvases of the water are emptied then, and a page can leave them where they are. It is a field of the second argument now, `new HexCanvas(canvas, { onWater })`.
 - `dispose` of `HexCanvas`, `stop` until now, gives back the memory that is held beside the picture as well. The canvases of the map and of its filters stay as they are. After it `show`, `restore`, `setFilters` and `paintWater` resolve to false, and `snapshot` throws.
 - `centreOf` takes the map and the number of a cell, as `neighboursOf` does and `cellAt` gives it, in place of a column and a row. It throws for a cell that the map does not have.
 - `isOwnLook` and `isBuiltinLook` take all that `looks` of a map can have, a mere name too.
-- `mockCanvases` fills and clears rectangles, draws a part of a canvas, clips to a rectangle, goes by `globalAlpha` and by three more ways of composing, and lays what is half transparent over what is there; its list has what each call left on the canvas.
+- `mockCanvases` fills and clears rectangles, draws a part of a canvas, clips to a rectangle, goes by `globalAlpha` and by four more ways of composing, and lays what is half transparent over what is there; its list has what each call left on the canvas.
 - A look can spill over the land and the edges of the roads beside it: `spill` says how far, `splash` how much of that breaks off into pieces, and `fringe` whether the edge is natural, round or angular.
 - Snow, beaches, deserts, barren land and swamps spill from the start, so maps with them look different; `spill: 'none'` draws them as before.
 - The dark line between two terrains and the shadow under it are lighter, so every map looks a little softer.
@@ -34,7 +35,7 @@ Many names are others, so that one word means one thing: a kind is a sort of ter
 
 | 0.4.0 | 1.0 |
 |---|---|
-| the field `set` of a map and of a look | `style` |
+| the field `set` of a map and of a look | `style`; in maps that you keep as JSON change it too, or they are drawn in the default style |
 | `TILE_SET_IDS`, `TileSetId`, `isTileSetId`, `DEFAULT_TILE_SET` | `STYLE_IDS`, `StyleId`, `isStyleId`, `DEFAULT_STYLE` |
 | `OwnTileSet` | `OwnStyle` |
 | `TileStyle` | `StyleAndScale` |
@@ -46,6 +47,7 @@ Many names are others, so that one word means one thing: a kind is a sort of ter
 | `look` of a `PlannedLook` | `description` |
 | `TileScene` | `HexScene` |
 | `besides` | `neighboursOf` |
+| `changingParams` | `namedParams` |
 | `drawnCellAt`, `drawnCentre`, `sheetSpan`, `SheetPoint` | `cellAt`, `centreOf`, `mapSpan`, `MapPoint` |
 | `moveWater`, `stopWater` of `HexCanvas` | `paintWater`, `clearWater` |
 | `showKept`, `stop` of `HexCanvas` | `restore`, `dispose` |
