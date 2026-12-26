@@ -32,7 +32,8 @@ export class MapStage {
   private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
 
-  protected readonly zoom = signal(1);
+  /** Opens the same in every window, whatever of the map shows in it. */
+  protected readonly zoom = signal(2);
   protected readonly corners = CORNERS;
   protected readonly span = computed(() => sheetSpan(this.state.size()));
   protected readonly side = computed(() => pixelsPerCell(this.state.size()));
@@ -64,7 +65,7 @@ export class MapStage {
   private readonly middle = signal<Point & { readonly opens: boolean }>({ x: 0.5, y: 0.5, opens: true });
 
   constructor() {
-    // Comes before the effect that sets the zoom, so that it runs again once the map has its new size.
+    // Comes before the effect that sets the middle, so that it runs again once the map has its new size.
     afterRenderEffect({
       read: () => {
         this.zoom();
@@ -76,11 +77,7 @@ export class MapStage {
     });
     afterRenderEffect({
       read: () => {
-        const side = this.side();
-        const box = this.box().nativeElement;
-        const { width, height } = this.span();
-        const fits = Math.min(box.clientWidth / (width * side), box.clientHeight / (height * side));
-        this.zoom.set(Math.max(...ZOOMS.filter(zoom => zoom <= Math.max(1, fits))));
+        this.span();
         this.middle.set({ x: 0.5, y: 0.5, opens: true });
       },
     });

@@ -183,8 +183,6 @@ export const ZH_TW: Words = {
     cyberpunk: '賽博龐克', space: '科幻太空', colony: '殖民星球', wasteland: '末日廢土', gothic: '哥德暗黑', infernal: '魔界', ironfaith: '鋼鐵信仰', parchment: '羊皮紙',
   },
   parchmentNote: '「羊皮紙」不是內建的，是 README 裡自己寫一套風格的範例。',
-  cellIs: '一格是',
-  scales: { region: '一片土地', village: '一棟房子' },
 
   recipeOf: block => `「${block}」的配方`,
   recipeHelp: '配方是一份 JSON，寫圖塊長什麼樣子：地面，加上最多三種站在上面的東西。一邊改，地圖就一邊跟著變。要改別塊，先到「畫地圖」選它。',
