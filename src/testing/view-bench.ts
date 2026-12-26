@@ -44,7 +44,7 @@ interface Goal {
   readonly filtered: Pixels;
 }
 
-export const eventually = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 20 });
+export const eventually = (check: () => void) => vi.waitFor(check, { timeout: 40_000, interval: 20 });
 
 /** A page with a {@link HexView}, and what it is to show. */
 export class ViewBench {

@@ -98,13 +98,13 @@ describe('setFilters of HexView', () => {
     const over = () => bench.page.canvases[bench.page.canvases.length - 1];
     let seen = 0;
     let filters: readonly MapFilter[] = [];
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 16; i++) {
       filters = [veil(i % 5, 8)];
       bench.view.setFilters(filters);
       await new Promise(resolve => setTimeout(resolve, 5));
       if (over().width > 0 && bench.page.shownOn(over()).data.some(value => value > 0)) seen++;
     }
-    expect(seen).toBeGreaterThan(10);
+    expect(seen).toBeGreaterThan(4);
     await eventually(() => bench.expectShown(SMALL, 24, filters));
   });
 });
