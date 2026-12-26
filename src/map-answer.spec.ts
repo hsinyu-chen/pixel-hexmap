@@ -84,6 +84,11 @@ describe('mapFromAnswer', () => {
     expect(things[0].cells.concat(things[1].cells).sort((a, b) => a - b)).toEqual(cellsOf(map, 'forest'));
   });
 
+  it('has the kinds of all things by the names a map has for them', () => {
+    const { map, things } = mapFromAnswer({ ...answer, things: [{ ...area, terrain: 'tundra' }] }, SIZE)!;
+    expect([things[0].terrain, map.looks]).toEqual(['snow', ['grass', 'snow']]);
+  });
+
   it('lists the cells of a thing from its middle outwards', () => {
     const { things: [{ cells }] } = mapFromAnswer(answer, SIZE)!;
     const middle = centerOf(SIZE, 7 * SIZE.cols + 8);

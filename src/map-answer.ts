@@ -15,8 +15,9 @@ const MOST_POINTS = 50;
 export interface PlannedThing {
   /** What it is, in the words of the model; empty where it wrote none. */
   readonly what: string;
+  /** By the name that a map has for it, as in its `looks`: `snow` where the model wrote `tundra`. */
   readonly terrain: MapKind;
-  /** The cells it shows on, from its middle outwards; none where all of it lies under other things. */
+  /** The cells it shows on, from its middle outwards, each of which no other thing has; none where all of it lies under others. */
   readonly cells: readonly number[];
 }
 
