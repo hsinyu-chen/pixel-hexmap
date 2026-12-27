@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { cellAt, centerAt, hexDistance } from './hex-layout.js';
 import { CELL_SIDE, readTileRecipe } from './tile-recipe.js';
 import { Relief, boxOf, type Grown } from './tile-relief.js';
-import { hexScene } from './hex-scene.js';
+import { hexScene, scenesOf } from './hex-scene.js';
 import { summitsOf } from './tile-summits.js';
+import { Bands } from './tile-bands.js';
+import { Climbs } from './tile-climb.js';
 import { atNumber, letterMap, numberOf, seenAs, type At, type Seen } from './testing/letter-map.js';
+import { MOUNTAIN_LOOKS, climbsOf, overlap, wildMountains } from './testing/mountain-ways.js';
 
 const SHROOM = readTileRecipe({ ground: { base: '#000000' }, props: [{ width: 12, height: 14, grows: true, shapes: [{ kind: 'dome', w: 12, h: 8, color: '#ff0000' }] }] }).recipe;
 /** A mountain on either side of the middle, and a tall one far off it with a low one. */
@@ -169,5 +172,68 @@ describe('Relief', () => {
       }
       expect(covered).toEqual([]);
     }
+  });
+});
+
+describe('the mountains by ways and waters that climb', () => {
+  const [cols, rows] = [36, 30];
+  const wild = (seed: number) => {
+    const scene = scenesOf(wildMountains(seed, cols, rows))(seed % 2 === 0 ? 24 : 12);
+    const climbs = Climbs.of(scene, Bands.of(scene))!;
+    return { scene, climbs, relief: Relief.of(climbs.risen, climbs)!, ...climbsOf(scene) };
+  };
+
+  it('come first in their cell, and have all others stand off what climbs and low enough to hide none of it', () => {
+    let [byThem, others, cut] = [0, 0, 0];
+    for (const seed of [31, 32, 33, 34]) {
+      const { scene, climbs, relief, ways, mountains } = wild(seed);
+      scene.terrain.forEach((_, cell) => {
+        const standing = relief.standingOn(cell);
+        const hosts = climbs.climbs(cell) ? mountains.hostsOf(cell) : [];
+        for (const [i, grown] of standing.entries()) {
+          const { prop, x, foot, height, order } = grown;
+          const host = hosts.find(each => each.x === x && each.foot === foot);
+          if (host) {
+            expect([i < hosts.length, order]).toEqual([true, host.order]);
+            byThem++;
+            if (grown.cut) cut++;
+            continue;
+          }
+          others++;
+          expect([order, grown.cut, mountains.isTaken({ x, y: foot })]).toEqual([foot, null, false]);
+          for (const { stops } of ways.linesNear({ west: x - 6, north: foot - 6, east: x + 5, south: foot })) {
+            const over = Math.max(...stops.filter((_, at) => at % 2 === 0).map(stop => overlap(x, foot, height, prop.width / prop.height / 2, stop)));
+            expect(over, `${cell} of ${seed}`).toBeLessThan(1e-9);
+          }
+        }
+      });
+    }
+    expect([byThem > 200, others > 1000, cut > 20]).toEqual([true, true, true]);
+  });
+
+  it('are drawn no further off the cell that has them than it says', () => {
+    for (const seed of [35, 36, 37, 38]) {
+      const { scene: { side, terrain }, relief } = wild(seed);
+      const { side: aside, up, down } = relief.reach;
+      terrain.forEach((_, cell) => {
+        const [col, row] = atNumber(cols, cell);
+        for (const grown of relief.standingOn(cell)) {
+          const { left, top, right, bottom } = boxOf(grown, side);
+          const { x, y } = centerAt(col, row);
+          expect([left > x - 0.5 - aside, right < x + 0.5 + aside, top > y - 0.75 - up, bottom < y + 0.75 + down], `${cell} of ${seed}`).toEqual([true, true, true, true]);
+        }
+      });
+    }
+  });
+
+  it('are in the cells of a way through them, where a flat one has none, and leave those far from it where they are', () => {
+    const letters = Array.from({ length: 24 }, (_, row) => (row === 3 ? 'r' : 'm').repeat(20));
+    const [scene, level] = [letters, letters.map(line => line.replaceAll('r', 's'))].map(each => scenesOf(letterMap(each, MOUNTAIN_LOOKS))(24));
+    const climbs = Climbs.of(scene, Bands.of(scene))!;
+    const [near, flat] = [Relief.of(climbs.risen, climbs)!, Relief.of(level)!];
+    const row = (relief: Relief, at: number) => Array.from({ length: 20 }, (_, col) => relief.standingOn(at * 20 + col)).flat();
+    expect(row(near, 3).some(({ cut }) => cut)).toBe(true);
+    expect(row(flat, 3)).toEqual([]);
+    expect(row(near, 22).map(({ x, foot }) => [x, foot])).toEqual(row(flat, 22).map(({ x, foot }) => [x, foot]));
   });
 });

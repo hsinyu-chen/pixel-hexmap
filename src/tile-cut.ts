@@ -23,6 +23,12 @@ export interface WaySpot {
   readonly half: number;
 }
 
+/** How deep the step of a way `half` as wide to either side is, and how far to a side what is past it stands: in pixels of a picture with `side` pixels a cell, as `half` is. */
+export function stepOf(half: number, side: number): { readonly depth: number; readonly aside: number } {
+  const depth = Math.max(2, Math.round(half * 2 * (side < CELL_SIDE ? DEPTH.far : DEPTH.near)));
+  return { depth, aside: Math.max(1, Math.round(depth * DEPTH.aside)) };
+}
+
 /**
  * The step a way is cut into the mountain that carries it: what of that is past the way stands back by the depth of the step,
  * so that its outline, its ridge and its light and shade are broken off along the way and go on beside where they were.
@@ -69,10 +75,15 @@ export class Cut {
         this.halves[i] = isEnded ? 0 : wide * Math.hypot(1, Math.min(2, Math.abs(slope)));
       }
     }
-    const depth = Math.max(2, Math.round(at.half * 2 * (this.unit < 1 ? DEPTH.far : DEPTH.near)));
-    const aside = Math.max(1, Math.round(depth * DEPTH.aside));
+    const { depth, aside } = stepOf(at.half, side);
     this.shift = isUp ? { x: hash(seed, 0, SALT.side) < 0.5 ? -aside : aside, y: -depth } : { x: rise * depth, y: -aside };
     this.notch = Math.max(1, NOTCH * this.unit);
+  }
+
+  /** What tells it from others. */
+  get key(): readonly unknown[] {
+    const { rise, from, shift: { x, y }, middles, halves } = this;
+    return [rise, from, x, y, ...middles, ...halves];
   }
 
   /** How far past the way a pixel is, up the mountain, or below 0 down it; 0 on the way. */

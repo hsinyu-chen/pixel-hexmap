@@ -1,23 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { MOUNTAINS_ROOM, type Host } from './climb-mountains.js';
-import type { Stop } from './climb-ways.js';
 import { cellIn, centerIn } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { scenesOf, type HexScene } from './hex-scene.js';
 import { letterMap } from './testing/letter-map.js';
-import { MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains } from './testing/mountain-ways.js';
+import { MOUNTAIN_LOOKS, climbsOf, overlap, partAround, wildMountains } from './testing/mountain-ways.js';
 import { hash } from './tile-noise.js';
 import { CELL_SIDE } from './tile-recipe.js';
 
 const sceneOf = (rows: readonly string[]): HexScene => scenesOf(letterMap(rows, MOUNTAIN_LOOKS))(24);
 const wildScene = (seed: number, cols = 40, rows = 34) => scenesOf(wildMountains(seed, cols, rows))(seed % 2 === 0 ? 24 : 12);
 const cellsIn = (scene: HexScene) => Array.from(scene.terrain, (_, cell) => cell);
-
-/** How far something with its foot at `x`, `foot`, `high` pixels high and `half` as wide to either side, reaches over a stop, in cells to the side; below 0 where that is beside it or over its top. */
-function overlap(x: number, foot: number, high: number, half: number, stop: Stop): number {
-  const up = high / CELL_SIDE - (foot - stop.y);
-  return up > 0 && foot > stop.y ? half * up - Math.abs(x - stop.x) : -Infinity;
-}
 
 describe('the mountains by what climbs', () => {
   it('carry a way across the map at every other turn, cut along it, and stand before it at most of the rest', () => {

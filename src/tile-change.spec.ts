@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { FAR_VIEWS } from './far-view.js';
+import type { HexMap } from './hex-map.js';
 import { scenesOf, type HexScene, type PixelBox } from './hex-scene.js';
-import { letterMap } from './testing/letter-map.js';
+import { letterMap, seenAs } from './testing/letter-map.js';
+import { MOUNTAIN_LOOKS, wildMountains } from './testing/mountain-ways.js';
 import { pixelWords, wholePicture } from './testing/picture-compare.js';
 import { partOf } from './scene-part.js';
 import { changedBoxes, isSamePart } from './tile-change.js';
@@ -26,6 +28,15 @@ function boxesBetween(before: HexScene, next: HexScene): readonly PixelBox[] {
   return step.value;
 }
 
+/** The pixels that differ between the whole pictures of two scenes, and those of them that are in none of the boxes. */
+function differing(before: HexScene, next: HexScene): { readonly count: number; readonly outside: readonly (readonly [x: number, y: number])[] } {
+  const boxes = boxesBetween(before, next);
+  const [was, now] = [before, next].map(scene => wholePicture(new Land(scene)));
+  const [old, words] = [was, now].map(pixelWords);
+  const differ = [...words.keys()].filter(at => old[at] !== words[at]).map(at => [at % now.width, Math.floor(at / now.width)] as const);
+  return { count: differ.length, outside: differ.filter(([x, y]) => boxes.every(({ left, top, right, bottom }) => x < left || x >= right || y < top || y >= bottom)) };
+}
+
 const areaOf = (boxes: readonly PixelBox[]) => boxes.reduce((sum, { left, top, right, bottom }) => sum + (right - left) * (bottom - top), 0);
 
 describe('changedBoxes', () => {
@@ -34,12 +45,15 @@ describe('changedBoxes', () => {
     const changed = Array.from({ length: 4 }, (_, i) => Math.floor(hash(i, seed, 4) * COLS * ROWS));
     const after = rows.map((row, y) => [...row].map((letter, x) => (changed.includes(y * COLS + x) ? LETTERS[(LETTERS.indexOf(letter) + 1 + seed % 3) % LETTERS.length] : letter)).join(''));
     const [before, next] = [rows, after].map(each => scenesOf(letterMap(each, LOOKS))(side));
-    const boxes = boxesBetween(before, next);
-    const [was, now] = [before, next].map(scene => wholePicture(new Land(scene)));
-    const [old, words] = [was, now].map(pixelWords);
-    const outside = [...words.keys()].filter(at => old[at] !== words[at]).map(at => [at % now.width, Math.floor(at / now.width)])
-      .filter(([x, y]) => boxes.every(({ left, top, right, bottom }) => x < left || x >= right || y < top || y >= bottom));
-    expect(outside).toEqual([]);
+    expect(differing(before, next).outside).toEqual([]);
+  });
+
+  it('has them where cells of a road come into sight in two places near each other', () => {
+    const map = letterMap(['ggggggggg', 'ggggggggg', 'rrrrrrrrr', 'ggggggggg', 'ggggggggg'], { g: 'grass', r: 'road' });
+    const dark = [2 * 9 + 1, 2 * 9 + 2, 3 * 9 + 6, 2 * 9 + 6];
+    const [before, next] = [[0, 1, 2, 3], [1, 2]].map(which => scenesOf(seenAs(map, new Set(Array.from(map.cells, (_, cell) => cell).filter(cell => !which.some(i => dark[i] === cell)))))(12));
+    const { count, outside } = differing(before, next);
+    expect([count > 0, outside]).toEqual([true, []]);
   });
 
   const scenes = (...changes: readonly (readonly [x: number, y: number])[]) => {
@@ -59,6 +73,61 @@ describe('changedBoxes', () => {
     expect(boxesBetween(...scenes() as [HexScene, HexScene])).toEqual([]);
     const all = Array.from({ length: 49 }, (_, i) => [i % 7 * 8 + 4, Math.floor(i / 7) * 8 + 4] as const);
     expect(boxesBetween(...scenes(...all) as [HexScene, HexScene])).toHaveLength(1);
+  });
+});
+
+describe('changedBoxes of a map with ways and waters that climb', () => {
+  const [cols, rows] = [30, 26];
+  /** `map` with other terrains in some cells. */
+  const withCells = (map: HexMap, changed: ReadonlyMap<number, number>): HexMap => ({ ...map, cells: Array.from(map.cells, (terrain, cell) => changed.get(cell) ?? terrain) });
+  const between = (side: number, ...maps: readonly HexMap[]) => {
+    const [before, next] = maps.map(map => scenesOf(map)(side));
+    return differing(before, next);
+  };
+
+  it.each([[24, 21], [12, 22], [12, 23]])('have every pixel that differs once a cell becomes another, at %i pixels a cell: %i', (side, seed) => {
+    const map = wildMountains(seed, cols, rows);
+    const cell = 13 * cols + 15;
+    for (const terrain of side === 24 ? [4] : [0, 3, 7]) expect(between(side, map, withCells(map, new Map([[cell, terrain]]))).outside).toEqual([]);
+  });
+
+  it('have it for each cell that comes into sight after another, along a road into the mountains and a river out of them', () => {
+    const map = wildMountains(25, cols, rows);
+    const letters = Object.keys(MOUNTAIN_LOOKS);
+    const whole = withCells(map, new Map([...Array.from({ length: cols }, (_, col) => [13 * cols + col, letters.indexOf('r')] as const), ...Array.from({ length: rows }, (_, row) => [row * cols + 17, letters.indexOf('w')] as const)]));
+    const seenFrom = (at: number) => seenAs(whole, new Set(Array.from(whole.cells, (_, cell) => cell).filter(cell => Math.max(Math.abs(cell % cols - at), Math.abs(Math.floor(cell / cols) - 13)) <= 4 || cell % cols < at)));
+    for (let at = 9; at < 17; at++) {
+      const { count, outside } = between(12, seenFrom(at), seenFrom(at + 1));
+      expect([count > 0, outside]).toEqual([true, []]);
+    }
+  });
+
+  it('have it where there are only rivers, and what changes is a mountain beside one', () => {
+    const letters = Object.keys(MOUNTAIN_LOOKS);
+    const map = letterMap(Array.from({ length: 20 }, (_, row) => (row === 10 ? 'w'.repeat(24) : 'm'.repeat(24))), MOUNTAIN_LOOKS);
+    const [grass, high] = ['g', 'M'].map(letter => letters.indexOf(letter));
+    const flat = withCells(map, new Map([[9 * 24 + 11, grass], [9 * 24 + 12, grass], [11 * 24 + 11, grass], [11 * 24 + 12, grass]]));
+    const [climbs, level] = [map, flat].map(each => new Land(scenesOf(each)(12)).climbs!);
+    expect([climbs, level].map(each => each.climbs(10 * 24 + 11))).toEqual([true, false]);
+    for (const next of [flat, withCells(map, new Map([[11 * 24 + 12, high]])), withCells(map, new Map([[9 * 24 + 11, grass]]))]) {
+      const { count, outside } = between(12, map, next);
+      expect([count > 0, outside]).toEqual([true, []]);
+    }
+  });
+
+  it('have the mountains that are lower or gone for a road that now runs behind them', () => {
+    const letters = Object.keys(MOUNTAIN_LOOKS);
+    const map = letterMap(Array.from({ length: 20 }, () => 'M'.repeat(24)), MOUNTAIN_LOOKS);
+    const roads = withCells(map, new Map(Array.from({ length: 24 }, (_, col) => [10 * 24 + col, letters.indexOf('r')] as const)));
+    const longer = withCells(map, new Map(Array.from({ length: 14 }, (_, col) => [10 * 24 + col, letters.indexOf('r')] as const)));
+    for (const [before, next] of [[map, roads], [longer, roads]]) {
+      const { count, outside } = between(12, before, next);
+      expect([count > 500, outside]).toEqual([true, []]);
+      const [was, now] = [before, next].map(each => new Land(scenesOf(each)(12)).relief!);
+      const southOf = [11, 12].flatMap(row => Array.from({ length: 10 }, (_, col) => row * 24 + col + 14));
+      const highest = (relief: typeof was) => Math.max(...southOf.flatMap(cell => relief.standingOn(cell)).map(({ height }) => height));
+      expect(highest(now)).toBeLessThan(highest(was) * 0.8);
+    }
   });
 });
 

@@ -1,8 +1,12 @@
+import { CLIMB_ROOM, isMountain, mayClimb } from './climb-cells.js';
+import { MOUNTAINS_ROOM, OTHERS_ROOM, PAST_WAYS, hostReach, type Host } from './climb-mountains.js';
 import { besideIn, cellIn, cellsIn, centerAt, centerIn, colIn, halfHeightAt, hexDistance, numberIn, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import { pointsAround } from './tile-around.js';
 import { boxOfPart, farthest, farthestAlong, widened, type Box, type Reach } from './tile-box.js';
+import type { Climbs } from './tile-climb.js';
+import type { Cut } from './tile-cut.js';
 import { DEPTH_ROOM, Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
 import { LIGHT_REACH } from './tile-lights.js';
 import type { GrowingProp } from './tile-look.js';
@@ -11,7 +15,7 @@ import { PAGE_PLACES, Pages, indexInPage } from './tile-pages.js';
 import { CELL_SIDE } from './tile-recipe.js';
 import { RISES } from './tile-rises.js';
 import { RIM } from './tile-sprite.js';
-import { FORM_KINDS, TALLEST, summitsOf, type Form, type RiseRule } from './tile-summits.js';
+import { FORM_KINDS, TALLEST, summitsOf, type Form, type FormKind, type RiseRule } from './tile-summits.js';
 import { chosen, clamp } from './tile-values.js';
 
 /** The part of the way in from the edge where nothing stands. */
@@ -31,6 +35,12 @@ export const MARKER_ROOM = 0.12;
 /** Where the two smallest stand in a cell of its own that a marker leaves none in, off its centre: south of the marker, one to either side, their tips up to its edge. */
 const UNDER_MARKER = [{ x: -0.2, y: 0.46 }, { x: 0.2, y: 0.5 }] as const;
 
+/** The outlines of the mountains along what climbs, but for the slender ones before it, and how blunt those are. */
+const HOST_KINDS = ['horn', 'left shoulder', 'right shoulder'] as const;
+const HOST_BLUNT = { least: 0.15, chance: 0.2 } as const;
+/** How far a lesser summit reaches to either side, as a share of its width. */
+const LESSER_HALF = 0.6;
+
 const SALT = {
   high: { x: 90, y: 91, order: 92, stands: 93, kind: 94, seed: 95, prop: 86 },
   low: { x: 96, y: 97, order: 87, stands: 98, height: 99, kind: 88, blunt: 89, seed: 85, prop: 84, kept: 777 },
@@ -43,10 +53,14 @@ export interface Grown {
   readonly foot: number;
   readonly height: number;
   readonly form: Form;
+  /** Where in the order from north to south it is drawn, in cells: by its foot, but for some along what climbs. */
+  readonly order: number;
+  /** The step of the way that it carries; null for most. */
+  readonly cut: Cut | null;
 }
 
 /** The part of the picture `grown` is drawn in at `side` pixels a cell, but for its light. */
-export function boxOf({ prop, x, foot, height, form }: Grown, side: number): Box {
+export function boxOf({ prop, x, foot, height, form, cut }: Grown, side: number): Box {
   const scale = height / prop.height;
   const box = { left: x, right: x, top: foot, bottom: foot };
   const cover = (middle: number, half: number, aside: number, above: number, below: number) => {
@@ -57,13 +71,16 @@ export function boxOf({ prop, x, foot, height, form }: Grown, side: number): Box
   };
   // Its height and the middle of its foot are rounded to whole pixels, and that of a sprite's canvas up to a whole one more.
   for (const part of prop.parts) {
-    if ('drawnAt' in part) cover(0, prop.width * scale / 2, RIM + prop.width / prop.height / 2 + 1, RIM + 1.5, RIM + 0.5);
+    if ('drawnAt' in part) cover(0, part.width * scale / 2, RIM + part.width / prop.height / 2 + 1, RIM + 1.5, RIM + 0.5);
     else {
       const { halfSpan, aside } = RISES[part.shape.kind];
       for (const summit of summitsOf(part.shape, prop, scale, form)) cover(summit.x, halfSpan(summit), aside, 1.5, 1.5);
     }
   }
-  return box;
+  if (!cut) return box;
+  // What is past the way stands further back.
+  const { x: aside, y: back } = cut.shift;
+  return { left: box.left + Math.min(0, aside) / side, right: box.right + Math.max(0, aside) / side, top: box.top + back / side, bottom: box.bottom };
 }
 
 /** {@link boxOf} with its light. */
@@ -77,7 +94,7 @@ export function drawnBoxOf(grown: Grown, side: number): Box {
  * so that a change far away moves none of them.
  */
 export class Relief {
-  /** How far from its foot anything grown reaches at most, to either side, up and down, in cells. */
+  /** How far past the reach of the cell it is asked for by anything grown is drawn at most, to either side, up and down, in cells. */
   readonly reach: Reach;
   /** How many cells away from a cell that changes, or from a prop that does, the next one that changes for it can be. */
   readonly influence: number;
@@ -95,16 +112,17 @@ export class Relief {
   private readonly large: (readonly Grown[])[] = [];
   private readonly standing: (readonly Grown[])[] = [];
 
-  /** The relief of `scene`; null when none of its terrains has a growing prop. */
-  static of(scene: HexScene): Relief | null {
-    return scene.looks.some(({ growing }) => growing.length > 0) ? new Relief(scene) : null;
+  /** The relief of `scene`, with the mountains beside them in the cells of `climbs`; null when none of its terrains has a growing prop. */
+  static of(scene: HexScene, climbs: Climbs | null = null): Relief | null {
+    return scene.looks.some(({ growing }) => growing.length > 0) ? new Relief(scene, climbs) : null;
   }
 
-  private constructor(private readonly scene: HexScene) {
+  private constructor(private readonly scene: HexScene, private readonly climbs: Climbs | null) {
     this.part = placeOf(scene);
     const props = scene.looks.flatMap(({ growing }) => growing);
-    const largest = props.flatMap(prop => FORM_KINDS.map(kind => drawnBoxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt: bluntness(1) } }, scene.side)));
-    this.reach = farthest(largest.map(({ left, top, right, bottom }) => ({ side: Math.max(-left, right), up: -top, down: bottom })));
+    const strewn = reachOf(props, FORM_KINDS, bluntness(1), scene.side);
+    const hosts = mayClimb(scene) ? hostsReach(scene) : null;
+    this.reach = climbs && hosts ? farthest([strewn, hosts]) : strewn;
     this.depth = new Depth(this.part, scene.land);
     this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / CELL_SIDE + 0.1;
     this.marks = [...scene.marked].map(cell => centerIn(this.part, cell));
@@ -113,8 +131,10 @@ export class Relief {
     this.high = new Scatter({ step: 7 * rises, salts: SALT.high, room: { x: 0.39, y: 0.44 }, highest: () => 1 }, picture, props, spot => this.highAt(spot));
     this.low = new Scatter({ step: 6 * rises, salts: SALT.low, room: { x: 0.525, y: 0.54 }, highest: ({ low }) => low.least + LOW_HEIGHT.chance + LOW_HEIGHT.inside }, picture, props, spot => this.lowAt(spot));
     // Two feet are up to a cell and a half further apart than the columns of their cells are, and a cell and a third than the rows.
-    this.influence = Math.floor(Math.max(this.reach.side + 1.5, this.high.reach.x + 1.5, this.reach.up + 1.34, this.high.reach.y + 1.34));
-    this.room = farthestAlong(this.reach) + CHAIN * Math.max(this.high.reach.x, this.high.reach.y) + Math.max(DEPTH_ROOM, this.reach.up + 1);
+    const influence = Math.floor(Math.max(strewn.side + 1.5, this.high.reach.x + 1.5, strewn.up + 1.34, this.high.reach.y + 1.34));
+    this.influence = climbs ? Math.max(influence, PAST_WAYS) : influence;
+    const spotRoom = Math.max(strewn.up + 1, hosts ? Math.max(DEPTH_ROOM + CLIMB_ROOM, OTHERS_ROOM) : DEPTH_ROOM);
+    this.room = Math.max(farthestAlong(strewn) + CHAIN * Math.max(this.high.reach.x, this.high.reach.y) + spotRoom, hosts ? farthestAlong(hosts) + MOUNTAINS_ROOM : 0);
   }
 
   /** How deep the middle of `cell` lies inside its land, in cells, at most {@link MOST_DEEP}; 0 where nothing grows. */
@@ -128,8 +148,20 @@ export class Relief {
   }
 
   private allOn(cell: number): readonly Grown[] {
-    const spread = [...this.largeOn(cell), ...this.low.standingAround(centerIn(this.part, cell))];
-    return spread.length === 0 && this.isAlone(cell) ? this.underMarkerOf(cell) : spread;
+    const strewn = [...this.largeOn(cell), ...this.low.standingAround(centerIn(this.part, cell))];
+    if (this.climbs?.climbs(cell)) return [...this.climbs.hostsOf(cell).flatMap(host => this.hostOn(cell, host) ?? []), ...strewn];
+    return strewn.length === 0 && this.isAlone(cell) ? this.underMarkerOf(cell) : strewn;
+  }
+
+  /** A mountain that what climbs through `cell` goes along. */
+  private hostOn(cell: number, { x, foot, height, steep, isSpur, order, cut }: Host): Grown | null {
+    const { part, scene: { terrain, looks } } = this;
+    const [col, row] = [colIn(part, cell), rowIn(part, cell)];
+    const prop = steepened(chosen(looks[terrain[cell]].growing, hash(col, row, SALT.high.prop)), steep);
+    const kind = isSpur ? 'horn' : HOST_KINDS[Math.floor(hash(col, row, SALT.high.kind) * HOST_KINDS.length)];
+    const blunt = isSpur ? 0.05 : HOST_BLUNT.least + HOST_BLUNT.chance * hash(col, row, SALT.low.blunt);
+    const grown: Grown = { prop, x, foot, order, cut, height: Math.max(prop.tallest * SMALLEST, height), form: { kind, seed: seedOf(col, row, SALT.high.seed), blunt } };
+    return this.asHighAs(this.inSight(grown), grown);
   }
 
   private underMarkerOf(cell: number): readonly Grown[] {
@@ -139,7 +171,7 @@ export class Relief {
     return UNDER_MARKER.map((off, i) => {
       const at = UNDER_MARKER.length * colIn(this.part, cell) + i;
       const prop = chosen(looks[terrain[cell]].growing, hash(at, row, SALT.low.prop));
-      return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: FORM_KINDS[i], seed: seedOf(at, row, SALT.low.seed), blunt: 1 } };
+      return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: FORM_KINDS[i], seed: seedOf(at, row, SALT.low.seed), blunt: 1 }, order: y + off.y, cut: null };
     });
   }
 
@@ -170,7 +202,7 @@ export class Relief {
     const size = weight * (SIZE.least + order * SIZE.chance);
     const share = Math.max(SMALLEST, Math.min(1, high.least + found.most * high.perCell) * Math.min(1, size));
     const kind = FORM_KINDS[Math.floor(hash(i, j, SALT.high.kind) * FORM_KINDS.length)];
-    return this.fitted({ prop, x, foot: y, height: prop.tallest * share, form: { kind, seed: seedOf(i, j, SALT.high.seed), blunt: bluntness(size) } });
+    return this.fitted({ prop, x, foot: y, height: prop.tallest * share, form: { kind, seed: seedOf(i, j, SALT.high.seed), blunt: bluntness(size) }, order: y, cut: null });
   }
 
   /** The small prop that would stand at `spot` if no other small one did: between the large ones, not on the slope of one. */
@@ -183,7 +215,7 @@ export class Relief {
     const share = low.least + hash(i, j, SALT.low.height) * LOW_HEIGHT.chance + Math.min(1, found.inside * 1.4) * LOW_HEIGHT.inside;
     const kind = FORM_KINDS[Math.floor(hash(i, j, SALT.low.kind) * (FORM_KINDS.length - 1))];
     const blunt = 0.75 + hash(i, j, SALT.low.blunt) * 0.25;
-    const grown = this.fitted({ prop, x, foot: y, height: prop.tallest * share, form: { kind, seed: seedOf(i, j, SALT.low.seed), blunt } });
+    const grown = this.fitted({ prop, x, foot: y, height: prop.tallest * share, form: { kind, seed: seedOf(i, j, SALT.low.seed), blunt }, order: y, cut: null });
     return grown && !this.onSlope(grown) ? grown : null;
   }
 
@@ -191,30 +223,42 @@ export class Relief {
   private insideAt(x: number, y: number): { readonly terrain: number; readonly inside: number; readonly most: number } | null {
     const { part, scene: { terrain, land } } = this;
     const cell = cellIn(part, { x, y });
-    if (cell < 0 || !this.grows(cell)) return null;
+    if (cell < 0 || !this.grows(cell) || this.climbs?.isTaken({ x, y })) return null;
     const depth = this.depth.ofCell(cell) >= MOST_DEEP + HALF_CELL ? MOST_DEEP : this.depth.at(land[cell], { x, y }, MOST_DEEP);
     const most = Math.max(depth, this.depth.deepestAround(cell));
     const inside = (depth / most - BARE) / (1 - BARE);
     return inside > 0 ? { terrain: terrain[cell], inside, most } : null;
   }
 
-  /** `grown` as high as the land seen north of each main summit allows, a lesser one that is too high for it left out; null when that is too low, or when it reaches over a marker. */
+  /** One of the strewn props, as high as {@link inSight} allows and as hides nothing that climbs; null as {@link asHighAs} has it. */
   private fitted(grown: Grown): Grown | null {
     const { prop, x, foot, form } = grown;
-    const summits = (scale: number) => prop.parts.map(part => ('shape' in part ? summitsOf(part.shape, prop, scale, form) : []));
-    let height = Math.min(grown.height, this.clearNorthOf(x, x, foot, grown.height));
-    for (const main of summits(grown.height / prop.height).map(all => all.at(-1))) {
+    const height = this.inSight(grown);
+    return this.asHighAs(this.climbs?.highestAt({ x, y: foot }, prop.width / prop.height * halfOf(form), height) ?? height, grown);
+  }
+
+  /** As high as the land seen north of each main summit of `grown` allows it to be. */
+  private inSight({ prop, x, foot, form, height: most }: Grown): number {
+    let height = Math.min(most, this.clearNorthOf(x, x, foot, most));
+    for (const main of prop.parts.map(part => ('shape' in part ? summitsOf(part.shape, prop, most / prop.height, form).at(-1) : null))) {
       if (!main) continue;
       const top = main.height - main.foot;
       // A lower prop has this summit nearer to its middle, so all the way there has to be clear.
-      height = Math.min(height, grown.height * this.clearNorthOf(x, x + main.x / CELL_SIDE, foot, top) / top);
+      height = Math.min(height, most * this.clearNorthOf(x, x + main.x / CELL_SIDE, foot, top) / top);
     }
+    return height;
+  }
+
+  /** `grown` with this `height`, a lesser summit that is too high for the land seen north of it or for what climbs left out; null where that is too low, or where it reaches over a marker. */
+  private asHighAs(height: number, grown: Grown): Grown | null {
+    const { climbs } = this;
+    const { prop, x, foot, form } = grown;
     if (height < prop.tallest * SMALLEST) return null;
-    const cut = summits(height / prop.height).flatMap(all => all.slice(0, -1)).some(lesser => {
+    const isLeftOut = prop.parts.flatMap(part => ('shape' in part ? summitsOf(part.shape, prop, height / prop.height, form).slice(0, -1) : [])).some(lesser => {
       const [top, at] = [lesser.height - lesser.foot, x + lesser.x / CELL_SIDE];
-      return this.clearNorthOf(at, at, foot, top) < top;
+      return this.clearNorthOf(at, at, foot, top) < top || (climbs !== null && climbs.highestAt({ x: at, y: foot }, lesser.width / lesser.height * LESSER_HALF, top) < top);
     });
-    const fitting: Grown = { ...grown, height, form: cut ? { ...form, kind: 'horn' } : form };
+    const fitting: Grown = { ...grown, height, form: isLeftOut ? { ...form, kind: 'horn' } : form };
     if (this.marks.length === 0) return fitting;
     const box = boxOf(fitting, this.scene.side);
     const covers = ({ x: atX, y: atY }: MapPoint) => atX > box.left - MARKER_ROOM && atX < box.right + MARKER_ROOM && atY > box.top - MARKER_ROOM && atY < box.bottom + MARKER_ROOM;
@@ -243,6 +287,37 @@ export class Relief {
     const { part, slopes, reach: { up } } = this;
     return cellsIn(part, { west: x - slopes - 1.5, north: foot - 2, east: x + slopes, south: foot + up }).some(cell => this.largeOn(cell).some(peak => isOnSlope(peak, x, foot)));
   }
+}
+
+/** How far `props` are drawn off their foot at most, each as high as it gets. */
+function reachOf(props: readonly GrowingProp[], kinds: readonly FormKind[], blunt: number, side: number): Reach {
+  return farthest(props.flatMap(prop => kinds.map((kind): Reach => {
+    const { left, top, right, bottom } = drawnBoxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt }, order: 0, cut: null }, side);
+    return { side: Math.max(-left, right), up: -top, down: bottom };
+  })));
+}
+
+/** How far past the cells that climb on a map with the looks and the size of `scene` the mountains along that are drawn at most. */
+function hostsReach(scene: Pick<HexScene, 'looks' | 'side'>): Reach {
+  const props = scene.looks.filter(isMountain).flatMap(({ growing }) => growing);
+  const reaches = props.map(prop => {
+    const { feet, steep } = hostReach(scene, prop.tallest / CELL_SIDE);
+    const { side, up, down } = reachOf([steepened(prop, steep)], HOST_KINDS, HOST_BLUNT.least + HOST_BLUNT.chance, scene.side);
+    return { side: side + feet.side - 0.5, up: up + feet.up - 0.75, down: down + feet.down - 0.75 };
+  });
+  return farthest(reaches);
+}
+
+/** `prop` with what rises of it as wide to either side at its foot as `steep` of its height. */
+function steepened(prop: GrowingProp, steep: number): GrowingProp {
+  const width = 2 * steep * prop.height;
+  const by = width / prop.width;
+  return { ...prop, width, parts: prop.parts.map(part => ('shape' in part ? { ...part, shape: { ...part.shape, x: part.shape.x * by, w: part.shape.w * by } } : part)) };
+}
+
+/** How far a prop reaches to either side, as a share of its width: with its lesser summit, and where it leans or bulges. */
+function halfOf({ kind, blunt }: Form): number {
+  return 0.5 * (1 + blunt) * (kind === 'horn' ? 1.06 : kind === 'leaning' ? 1.35 : 1.25);
 }
 
 /** How blunt a prop of `size` is: the smaller for its place, the blunter. */

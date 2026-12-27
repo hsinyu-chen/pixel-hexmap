@@ -197,6 +197,7 @@ interface Corner {
 
 class Painter {
   private readonly out: Pixels;
+  /** {@link Land.risen}. */
   private readonly scene: HexScene;
   private readonly width: number;
   private readonly height: number;
@@ -214,7 +215,7 @@ class Painter {
   private hidden: Pixels | null = null;
 
   constructor(private readonly land: Land, private readonly box: PixelBox, private readonly isGuided: boolean) {
-    const { scene } = land;
+    const scene = land.risen;
     this.scene = scene;
     this.width = box.right - box.left;
     this.height = box.bottom - box.top;
@@ -358,9 +359,9 @@ class Painter {
     const { scene, scene: { side, terrain, land: lands }, box, land } = this;
     const { relief, city, sky, propReach: { drawn } } = land;
     const part = partOf(box, side);
-    const standing: { readonly foot: number; readonly draw: () => void }[] = [];
+    const standing: { readonly order: number; readonly draw: () => void }[] = [];
     const stand = <T extends { readonly foot: number }>(things: readonly T[], draw: (thing: T) => void) => {
-      for (const thing of things) standing.push({ foot: thing.foot, draw: () => draw(thing) });
+      for (const thing of things) standing.push({ order: thing.foot, draw: () => draw(thing) });
     };
     for (const cell of cellsReaching(scene, part, farthest([drawn, ...[relief, city, sky].flatMap(of => (of ? [of.reach] : []))]))) {
       stand(city?.housesOf(cell).filter(house => meet(city.boxOf(house), part)) ?? [], house => {
@@ -369,14 +370,14 @@ class Painter {
       });
       if (terrain[cell] === UNSEEN) continue;
       stand(land.propsOf(cell), prop => this.prop(prop, lands[cell]));
-      stand(relief?.standingOn(cell) ?? [], grown => this.grown(grown, lands[cell]));
+      for (const grown of relief?.standingOn(cell) ?? []) standing.push({ order: grown.order, draw: () => this.grown(grown, lands[cell]) });
       stand(land.wallsOf(cell), piece => this.stamp(piece, piece, WALL));
       stand(land.towersOf(cell), tower => this.prop(tower, WALL));
-      for (const floating of sky?.over(cell) ?? []) standing.push({ foot: floating.foot + (floating.isBehind ? -OFF_GROUND : OFF_GROUND), draw: () => this.prop(floating, NOBODY, floating.share) });
+      for (const floating of sky?.over(cell) ?? []) standing.push({ order: floating.foot + (floating.isBehind ? -OFF_GROUND : OFF_GROUND), draw: () => this.prop(floating, NOBODY, floating.share) });
     }
     this.standers.fill(NOBODY);
-    for (const { foot, draw } of standing.sort((a, b) => a.foot - b.foot)) {
-      if (Math.round(foot * side) > feet) this.hidden ??= emptyPixels(this.width, this.height);
+    for (const { order, draw } of standing.sort((a, b) => a.order - b.order)) {
+      if (Math.round(order * side) > feet) this.hidden ??= emptyPixels(this.width, this.height);
       draw();
     }
   }

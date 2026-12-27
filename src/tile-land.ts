@@ -1,9 +1,12 @@
+import { mayClimb } from './climb-cells.js';
+import { WAYS_ROOM } from './climb-ways.js';
 import { SIDES, besideIn, cellIn, cellsIn, centerAt, centerIn, colIn, hexDistance, numberIn, pastSide, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
 import { farthest, farthestAlong, type Box, type Reach } from './tile-box.js';
 import { BAND_REACH, Bands, RUNS_OUT, outsideOf, spotAmong, type Band, type Course } from './tile-bands.js';
 import { City } from './tile-city.js';
+import { Climbs } from './tile-climb.js';
 import type { GateLook, LookProp } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
 import { alongPlanks, deckOf, offDeck, type Deck } from './tile-planks.js';
@@ -99,6 +102,8 @@ function nearestHexagons(x: number, y: number): { readonly nearest: NearHexagon;
 
 /** What is around one cell. The lists go by {@link SIDES}. */
 export interface Surroundings {
+  /** The scene that it is so in. */
+  readonly on: HexScene;
   /** The middle of the cell. */
   readonly centre: MapPoint;
   /** The row-major index of the cell; -1 off the grid. */
@@ -229,6 +234,10 @@ function propReaches({ looks, side, view, marked }: HexScene): { readonly drawn:
  * piece of land, and where their props stand. A cell never seen counts as none of them.
  */
 export class Land {
+  /** The ways and waters that climb; null without any. */
+  readonly climbs: Climbs | null;
+  /** The scene as its ground and its mountains have it, with those in the cells of what climbs. All else goes by {@link scene}. */
+  readonly risen: HexScene;
   /** Where the props that grow stand; null without any. */
   readonly relief: Relief | null;
   /** How far the evenly spread props and the walls are drawn, and change. */
@@ -248,6 +257,8 @@ export class Land {
   private readonly surroundings: Surroundings[] = [];
   /** By terrain: what shows in each of its cells that has nothing else around it. */
   private readonly alike: Shown[] = [];
+  /** The {@link around} of a cell as it is on the map. */
+  private readonly aroundOnMap: (cell: number) => Surroundings;
   private readonly props: (readonly Standing[])[] = [];
   private readonly towers: (readonly Tower[])[] = [];
   private readonly walls: (readonly WallPiece[])[] = [];
@@ -267,8 +278,11 @@ export class Land {
   constructor(readonly scene: HexScene) {
     this.part = placeOf(scene);
     this.picture = wholeBox(scene);
-    this.relief = Relief.of(scene);
     this.bands = Bands.of(scene);
+    this.climbs = Climbs.of(scene, this.bands);
+    this.risen = this.climbs?.risen ?? scene;
+    this.aroundOnMap = this.climbs ? remembered(cell => this.surroundingsOf(cell, scene, [])) : cell => this.around(cell);
+    this.relief = Relief.of(this.risen, this.climbs);
     this.sky = skyOf(scene);
     this.propReach = propReaches(scene);
     this.masons = scene.looks.map((_, terrain) => Mason.of(this, terrain));
@@ -281,7 +295,8 @@ export class Land {
   /** How many cells around a part of the map its picture goes by at most. */
   get room(): number {
     const { propReach: { changed }, relief, city, sky } = this;
-    return Math.ceil(Math.max(farthestAlong(changed) + BAND_REACH + GROUND_ROOM, relief?.room ?? 0, city?.room ?? 0, sky?.room ?? 0));
+    const lines = mayClimb(this.scene) ? WAYS_ROOM : 0;
+    return Math.ceil(Math.max(farthestAlong(changed) + Math.max(BAND_REACH, lines) + GROUND_ROOM, relief?.room ?? 0, city ? city.room + lines : 0, sky?.room ?? 0));
   }
 
   /** The row-major index of the cell whose centre is nearest to a pixel, or -1 off the map. */
@@ -320,7 +335,7 @@ export class Land {
     const { solid, wanders, filling } = near;
     const { x: warpX, y: warpY } = wanders || filling.length > 1 ? this.warpAt(px, py) : NO_WARP;
     if (solid.length > 0) this.meetBands(near, px, py, warpX, warpY);
-    else if (this.landAt(near, px, py, warpX, warpY) === 0) this.findOnly(this.scene.under[cell]);
+    else if (this.landAt(near, px, py, warpX, warpY) === 0) this.findOnly(this.risen.under[cell]);
     return this.found;
   }
 
@@ -378,7 +393,7 @@ export class Land {
     const [px, py] = [Math.floor(x * side), Math.floor(y * side)];
     const cell = this.cellAt(px, py);
     if (cell < 0 || ground[cell] === UNSEEN) return false;
-    const near = this.around(cell);
+    const near = this.aroundOnMap(cell);
     if (near.solid.some(band => looks[band.terrain].liquid && outsideOf(band, x, y) < 0)) return true;
     const { x: warpX, y: warpY } = this.warpAt(px, py);
     return this.landAt(near, px, py, warpX, warpY) > 0 && looks[this.found.terrain].liquid;
@@ -467,7 +482,7 @@ export class Land {
 
   /** How far a point, in cells, is from `terrain`: {@link farIn} for one anywhere. */
   private farFrom(terrain: number, x: number, y: number): number {
-    const { picture: { left, top, right, bottom }, scene: { side, ground } } = this;
+    const { picture: { left, top, right, bottom }, risen: { side, ground } } = this;
     const [px, py] = [clamp(Math.floor(x * side), left, right - 1), clamp(Math.floor(y * side), top, bottom - 1)];
     const cell = this.cellAt(px, py);
     if (ground[cell] === UNSEEN) return Infinity;
@@ -530,7 +545,7 @@ export class Land {
       reach = Math.min(1, (FAINT_PULL - Math.sqrt(nearest)) / RUNS_OUT);
     }
     if (rest === 0) {
-      if (faint) return reach > 0 ? Math.min(reach, this.landOffGrid((px + 0.5) / this.scene.side, (py + 0.5) / this.scene.side)) : 0;
+      if (faint) return reach > 0 ? Math.min(reach, this.landOffGrid(near.on, (px + 0.5) / this.scene.side, (py + 0.5) / this.scene.side)) : 0;
       this.findOnly(filling[filling.length - 1]);
       return 1;
     }
@@ -553,9 +568,9 @@ export class Land {
     return reach;
   }
 
-  /** Finds the border at a point off the grid that no land on it reaches between the two lands nearest to it, and gives how much they count there. */
-  private landOffGrid(x: number, y: number): number {
-    const { part, scene: { ground, looks } } = this;
+  /** Finds the border at a point off the grid that no land on it reaches between the two lands of a scene nearest to it, and gives how much they count there. */
+  private landOffGrid({ ground, looks }: HexScene, x: number, y: number): number {
+    const { part } = this;
     let [land, near, other, next] = [UNSEEN, Infinity, UNSEEN, Infinity];
     for (const at of cellsIn(part, { west: x - OFF_GRID_PULL - 1, north: y - OFF_GRID_PULL, east: x + OFF_GRID_PULL, south: y + OFF_GRID_PULL })) {
       if (ground[at] === UNSEEN || looks[ground[at]].band) continue;
@@ -593,7 +608,7 @@ export class Land {
   depthAt(cell: number, terrain: number, px: number, py: number): number {
     const near = this.around(cell);
     const { beside, evenDepth } = near;
-    const { land } = this.scene;
+    const { land } = this.risen;
     if (evenDepth !== null && land[cell] === terrain) return evenDepth;
     const { x: dx, y: dy } = this.offsetOf(near, px, py);
     let [pulled, deep] = [0, 0];
@@ -639,7 +654,7 @@ export class Land {
   }
 
   around(cell: number): Surroundings {
-    return this.surroundings[cell] ??= this.surroundingsOf(cell);
+    return this.surroundings[cell] ??= this.surroundingsOf(cell, this.risen, this.alike);
   }
 
   /** How far a pixel of `cell` is from its centre, in cells. */
@@ -664,10 +679,16 @@ export class Land {
     return (py % (2 * side)) * side + px % side;
   }
 
-  /** The terrain whose ground a pixel shows; {@link UNSEEN} in the dark and off the grid. */
+  /** The terrain whose ground a pixel shows, a mountain's where a way or a water climbs; {@link UNSEEN} in the dark and off the grid. */
   terrainAt(px: number, py: number): number {
     const cell = this.cellAt(px, py);
     return cell < 0 || this.scene.terrain[cell] === UNSEEN ? UNSEEN : this.shownIn(cell, px, py);
+  }
+
+  /** Whether a way that climbs runs over a pixel. */
+  isOnClimb(px: number, py: number): boolean {
+    const { climbs, scene: { side } } = this;
+    return climbs !== null && climbs.isWayAt({ x: (px + 0.5) / side, y: (py + 0.5) / side });
   }
 
   /** Whether a fence runs over a pixel or right beside it. */
@@ -681,12 +702,12 @@ export class Land {
 
   /** The terrain whose ground a pixel of `cell`, one ever seen, shows. */
   shownIn(cell: number, px: number, py: number): number {
-    return this.around(cell).isPlain ? this.scene.ground[cell] : this.borderAt(cell, px, py).terrain;
+    return this.around(cell).isPlain ? this.risen.ground[cell] : this.borderAt(cell, px, py).terrain;
   }
 
   /** Whether what a cell has all to itself stands there. Far away it takes the room of several cells: of those of one look in a square as large the one nearest to its middle has it. */
   hasOwn(cell: number): boolean {
-    const { part, scene: { terrain, view: { grows } } } = this;
+    const { part, risen: { terrain, view: { grows } } } = this;
     if (grows < LEAST_APART) return true;
     const squareOf = ({ x, y }: MapPoint) => [Math.floor(x / grows), Math.floor(y / grows)];
     const [col, row] = squareOf(centerIn(part, cell));
@@ -700,9 +721,17 @@ export class Land {
   }
 
   private standingOn(cell: number): readonly Standing[] {
-    const { looks, terrain } = this.scene;
-    const { props, layout, gate } = looks[terrain[cell]];
-    if (gate && this.bands) return [this.gateIn(cell, gate, this.bands)];
+    const { climbs, bands, risen: { looks, terrain } } = this;
+    const { gate } = looks[terrain[cell]];
+    if (gate && bands) return [this.gateIn(cell, gate, bands)];
+    const standing = this.standingByGround(cell);
+    return climbs ? standing.filter(({ x, foot }) => !climbs.covers({ x, y: foot })) : standing;
+  }
+
+  /** The props of a cell by the ground there alone. */
+  private standingByGround(cell: number): readonly Standing[] {
+    const { looks, terrain } = this.risen;
+    const { props, layout } = looks[terrain[cell]];
     if (layout === 'each' && props.length > 0) return this.hasOwn(cell) ? [this.putAbove(cell)] : [];
     const spread = this.spreadOn(cell);
     if (spread.length > 0 || props.length === 0) return spread;
@@ -726,13 +755,13 @@ export class Land {
 
   /** A prop put where it is just above the marker in `cell`, there or not. */
   private putAbove(cell: number): Standing {
-    const { part, scene: { looks, terrain } } = this;
+    const { part, risen: { looks, terrain } } = this;
     const { x, y } = centerIn(part, cell);
     return { prop: propAt(looks[terrain[cell]].props, colIn(part, cell), rowIn(part, cell)), x, foot: y - OVER_MARKER };
   }
 
   private spreadOn(cell: number): readonly Standing[] {
-    const { scene: { side, looks, terrain, marked } } = this;
+    const { risen: { side, looks, terrain, marked } } = this;
     const { spacing, props, layout } = looks[terrain[cell]];
     const inRows = layout === 'rows';
     if (props.length === 0) return [];
@@ -753,7 +782,7 @@ export class Land {
   private fits(standing: Standing, cell: number): boolean {
     if (this.coversMarker(standing, cell)) return false;
     const { prop: { width, height }, x, foot } = standing;
-    const { side, ground } = this.scene;
+    const { side, ground } = this.risen;
     const middle = foot - height / 2;
     const on = (atX: number, atY: number) => this.terrainAt(Math.floor(atX * side), Math.floor(atY * side)) === ground[cell];
     const half = width / 2 * FOOTING;
@@ -775,54 +804,57 @@ export class Land {
   }
 
   /** The cells up to two away from the one in a column and a row that are filled with their terrain, and those just off the grid that no strip goes on in, of none: how far off its middle theirs is. */
-  private filledAround(col: number, row: number): { readonly x: number; readonly y: number; readonly terrain: number | null }[] {
+  private filledAround(scene: HexScene, col: number, row: number): { readonly x: number; readonly y: number; readonly terrain: number | null }[] {
     return TWO_AWAY.flatMap((steps): { x: number; y: number; terrain: number | null }[] => {
       const [c, r] = steps.reduce(([atCol, atRow], side) => pastSide(atCol, atRow, side), [col, row] as readonly [number, number]);
       const [x, y] = [0, 1].map(axis => steps.reduce((sum, side) => sum + SIDES[side][axis], 0));
       const cell = numberIn(this.part, c, r);
       if (cell < 0) return this.bands?.isBareOffGrid(c, r) ? [{ x, y, terrain: null }] : [];
-      const terrain = this.fillingOf(cell);
+      const terrain = this.fillingOf(scene, cell);
       return terrain === UNSEEN ? [] : [{ x, y, terrain }];
     });
   }
 
   /** The terrain that fills a cell: its own, or what goes on under one of a fence with no land beside it, which would go on up to its line; {@link UNSEEN} where that lies in a band, for a cell never seen and off the grid. */
-  private fillingOf(cell: number): number {
-    const { ground, under, looks } = this.scene;
+  private fillingOf({ ground, under, looks }: HexScene, cell: number): number {
     const isFilled = (at: number) => ground[at] !== UNSEEN && !looks[ground[at]].band;
     if (cell < 0 || ground[cell] === UNSEEN) return UNSEEN;
     if (isFilled(cell)) return ground[cell];
     return under[cell] === ground[cell] || besideIn(this.part, cell).some(at => at >= 0 && isFilled(at)) ? UNSEEN : under[cell];
   }
 
-  private surroundingsOf(cell: number): Surroundings {
-    const { part, scene: { ground, looks } } = this;
+  /** The {@link around} of a cell of `on`; `alike` has what is known of others there. */
+  private surroundingsOf(cell: number, on: HexScene, alike: Shown[]): Surroundings {
+    const { part } = this;
+    const { ground, looks } = on;
     const beside = besideIn(part, cell);
     const terrain = ground[cell];
-    const isAlike = !looks[terrain]?.band && this.fillingOf(cell) === terrain && beside.every(at => at >= 0 && ground[at] === terrain && this.fillingOf(at) === terrain);
-    const shown = isAlike ? this.alike[terrain] ??= this.shownAround(cell, beside) : this.shownAround(cell, beside);
+    const isAlike = !looks[terrain]?.band && this.fillingOf(on, cell) === terrain && beside.every(at => at >= 0 && ground[at] === terrain && this.fillingOf(on, at) === terrain);
+    const shown = isAlike ? alike[terrain] ??= this.shownAround(on, cell, beside) : this.shownAround(on, cell, beside);
     const depth = this.depthOf(cell);
     return { centre: centerIn(part, cell), beside, evenDepth: beside.every(at => ground[at] !== terrain || this.depthOf(at) === depth) ? depth : null, ...shown };
   }
 
-  /** What shows in a cell for the terrains of it and of those `beside` it. */
-  private shownAround(cell: number, beside: readonly number[]): Shown {
-    const { part, scene: { ground: terrain, looks } } = this;
+  /** What shows in a cell of `on` for the terrains of it and of those `beside` it. */
+  private shownAround(on: HexScene, cell: number, beside: readonly number[]): Shown {
+    const { part } = this;
+    const { ground: terrain, looks } = on;
     const terrains = beside.map(at => (at < 0 ? UNSEEN : terrain[at]));
     const highestFirst = (some: readonly number[]) => [...new Set(some)].sort((a, b) => looks[b].rank - looks[a].rank || b - a);
-    const fillings = [cell, ...beside].map(at => this.fillingOf(at));
+    const fillings = [cell, ...beside].map(at => this.fillingOf(on, at));
     const shown = highestFirst([terrain[cell], ...terrains.filter(other => other !== UNSEEN)]);
     const near = highestFirst([...shown, ...fillings.filter(other => other !== UNSEEN)]);
     const dark = beside.map((at, i) => (at < 0 ? -1 : terrains[i] === UNSEEN ? 1 : 0));
     const bands = this.bands?.near(cell, shown) ?? [];
     const isSolid = terrains.every(other => other === terrain[cell]);
     const isByStrip = !isSolid && looks[terrain[cell]]?.band && bands.some(({ look }) => look.isStrip);
-    const faint = isByStrip ? this.filledAround(colIn(part, cell), rowIn(part, cell)) : null;
+    const faint = isByStrip ? this.filledAround(on, colIn(part, cell), rowIn(part, cell)) : null;
     const kinds = faint ? highestFirst([...near, ...faint.flatMap(({ terrain: other }) => other ?? [])]) : near;
     const filling = kinds.filter(kind => !looks[kind].band || fillings.includes(kind) || faint?.some(({ terrain: other }) => other === kind));
     const [own, ...kindOf] = fillings.map(other => (other === UNSEEN ? -1 : kinds.indexOf(other)));
     const isBanked = (at: number) => kinds.slice(0, at).some(higher => !looks[higher].liquid);
     return {
+      on,
       kinds,
       own,
       kindOf,

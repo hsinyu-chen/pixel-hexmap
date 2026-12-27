@@ -1,6 +1,6 @@
 import { ClimbCells } from '../climb-cells.js';
 import { ClimbMountains } from '../climb-mountains.js';
-import { ClimbWays } from '../climb-ways.js';
+import { ClimbWays, type Stop } from '../climb-ways.js';
 import { colIn, numberIn, rowIn } from '../hex-layout.js';
 import type { HexMap } from '../hex-map.js';
 import type { HexScene } from '../hex-scene.js';
@@ -8,6 +8,7 @@ import type { Look } from '../looks.js';
 import { partOf } from '../scene-part.js';
 import { Bands } from '../tile-bands.js';
 import { hash, noise } from '../tile-noise.js';
+import { CELL_SIDE } from '../tile-recipe.js';
 import { letterMap } from './letter-map.js';
 
 /** Mountains, and higher ones; hills as high as they get; ways, waters and what they meet, `s` and `l` flat ones with the ground of `r` and `n`; a way with peaks of its own. */
@@ -36,6 +37,12 @@ export function wildMountains(seed: number, cols: number, rows: number): HexMap 
     return hash(cell, 3, seed) < 0.78 ? 'mM'[Math.floor(hash(cell, 4, seed) * 2)] : 'gh.'[Math.floor(hash(cell, 5, seed) * 3)];
   };
   return letterMap(Array.from({ length: rows }, (_, row) => Array.from({ length: cols }, (_, col) => letterAt(row * cols + col)).join('')), MOUNTAIN_LOOKS);
+}
+
+/** How far something with its foot at `x`, `foot`, `high` pixels high and `half` as wide to either side, reaches over a stop, in cells to the side; below 0 where that is beside it or over its top. */
+export function overlap(x: number, foot: number, high: number, half: number, stop: Stop): number {
+  const up = high / CELL_SIDE - (foot - stop.y);
+  return up > 0 && foot > stop.y ? half * up - Math.abs(x - stop.x) : -Infinity;
 }
 
 /** The part of `scene` around a cell with `room` cells to each side of it, and the number that the cell has there. */

@@ -1,15 +1,23 @@
 import { isMountain, tallestIn, type ClimbCells } from './climb-cells.js';
-import { ACROSS, BELOW, DOWN, WAYS_ROOM, WAY_ORDER, runsAcross, turnAt, turnFrom, turnsIn, type Along, type ClimbWays, type Line, type Stop, type Turn } from './climb-ways.js';
+import { ACROSS, BELOW, DOWN, WAYS_ROOM, WAY_ORDER, runsAcross, turnAt, turnFrom, turnsIn, wideOf, type Along, type ClimbWays, type Line, type Stop, type Turn } from './climb-ways.js';
 import { cellIn, cellsIn, centerIn, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
-import { Cut, type Rise } from './tile-cut.js';
+import type { Reach } from './tile-box.js';
+import { Cut, stepOf, type Rise } from './tile-cut.js';
 import { hash } from './tile-noise.js';
 import { CELL_SIDE } from './tile-recipe.js';
 import { remembered } from './tile-values.js';
 
-/** How many cells around another its mountains go by at most: the highest, with its tip over the next turn of the widest way, keeps off what runs through cells nine further on. */
-export const MOUNTAINS_ROOM = WAYS_ROOM + 9;
+/** How many cells further on the lines are at most that the mountains of a cell go by: the highest, with its tip over the next turn of the widest way, keeps off those. */
+export const PAST_WAYS = 9;
+/** How many cells around another its mountains go by at most. */
+export const MOUNTAINS_ROOM = WAYS_ROOM + PAST_WAYS;
+/** How many cells around a point {@link ClimbMountains.isTaken} and {@link ClimbMountains.highestAt} go by at most: the mountains that can cover it are of cells up to so far off, and what a mountain can hide is nearer than what those go by. */
+export const OTHERS_ROOM = MOUNTAINS_ROOM + 3.6;
+
+/** How far the foot of a mountain is off the middle of its cell at most, in cells: to the side by a turn that is as far aside as a way can be followed from the one before. */
+const FEET: Reach = { side: 3.35, up: 1.45, down: 1.8 };
 
 const SALT = { size: 153, spur: 154, rib: 159 } as const;
 
@@ -30,6 +38,8 @@ const CUT_REACH = 2.6;
 const ALONG = { way: 0.8, apart: 1, water: 0.5 } as const;
 /** The least height of one that carries a way, in pixels at {@link CELL_SIDE} a cell. */
 const LEAST = 8;
+/** How far one reaches to either side at its foot at most, as a share of its height, or in cells where it is low. */
+const STEEPEST = { share: 0.7, low: 1.2 } as const;
 
 /** A mountain beside a way or a water: where its foot is, in cells, how high it is at most, in pixels at {@link CELL_SIDE} a cell and below 0 where there is no room by a water, and how far it reaches to either side at its foot, as a share of that. */
 export interface Host {
@@ -43,6 +53,12 @@ export interface Host {
   readonly order: number;
   /** The step of the way it carries. */
   readonly cut: Cut | null;
+}
+
+/** How far the feet of the mountains by what climbs on a map of the looks and the size of `scene`, with what of them is past the way, are off the middle of their cell at most, and how far a mountain `tallest` cells high reaches from there to either side, as a share of its height. */
+export function hostReach({ looks, side }: Pick<HexScene, 'looks' | 'side'>, tallest: number): { readonly feet: Reach; readonly steep: number } {
+  const steps = looks.map(({ climbs, band }) => (climbs && band ? stepOf(wideOf(band, side) * side, side).depth / side : 0));
+  return { feet: { ...FEET, side: FEET.side + Math.max(...steps) }, steep: Math.max(STEEPEST.share, STEEPEST.low / tallest) };
 }
 
 /** A mountain as it would stand with nothing in its way: `high` in cells, and the stop of a way or a water that it may cover. */
@@ -84,15 +100,13 @@ export class ClimbMountains {
   }
 
   /** Whether the foot of something at `x`, `y` would show on what climbs, in the rock right below a way, or on a mountain of {@link hostsOf}. */
-  isTaken({ x, y }: MapPoint): boolean {
-    const isOn = (stop: Stop, below: number) => Math.abs(stop.x - x) < stop.half + 0.1 && y - stop.y > -stop.half - 0.02 && y - stop.y < stop.half + below;
+  isTaken(point: MapPoint): boolean {
+    const { x, y } = point;
     const isOnHost = ({ x: atX, foot, height, steep }: Host) => {
       const behind = (foot - y) * CELL_SIDE;
       return behind > -2 && behind < height && Math.abs(atX - x) * CELL_SIDE < steep * (height - behind) * 0.95;
     };
-    const { scene, ways } = this;
-    return cellsIn(scene, { west: x - 1.8, north: y - 2, east: x + 0.6, south: y + 1 }).some(cell => ways.linesIn(cell).some(line => line.stops.some((stop, i) => i % 3 === 0 && isOn(stop, this.isWater(line) ? 0.04 : 0.36))))
-      || cellsIn(scene, { west: x - 2.6, north: y - 1, east: x + 1.6, south: y + 2.6 }).some(cell => this.hostsOf(cell).some(isOnHost));
+    return this.ways.covers(point) || cellsIn(this.scene, { west: x - 2.6, north: y - 1, east: x + 1.6, south: y + 2.6 }).some(cell => this.hostsOf(cell).some(isOnHost));
   }
 
   /** At a turn of a way across the map in a cell with its middle at `middle`: the mountain that the way goes round, or one before it. */

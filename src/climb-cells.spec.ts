@@ -161,14 +161,14 @@ describe('a part of a map', () => {
     expect(climbed).toBeGreaterThan(80);
   });
 
-  it('needs more than five cells around one where two bridges and a gap in a river follow each other', () => {
-    const whole = sceneOf(letterMap(['mmmmmmmmm', 'mmmmmmmmm', 'mmmwmmmmm', 'mmwrmmmmm', 'mmmmwmmmm', 'mmmmwmmmm', 'mmmmrwmmm', 'mmmwrmmmm', 'mmmmmwmmm', 'mmmmmmmmm'], LOOKS));
+  it('needs all of those cells where bridges and gaps follow each other', () => {
+    const rows = ['mmmmmmmmmmmm', 'mmmmmwmmmmmm', 'mmmmmmwrmmmm', 'mmmmmgrmmmmm', 'mmmmmwwrmmmm', 'mmmmmwmrwwmm', 'mmmmmmwwgmmm', 'mmmmmm.wmmmm', 'mmmmmmmmwmmm', 'mmmmmmmwwmmm', 'mmmmmmmmrmmm', 'mmmmmmmmwmmm', 'mmmmmmmmmmmm'];
+    const whole = sceneOf(letterMap(rows, LOOKS));
     const climbsWith = (room: number) => {
-      const [part, cell] = partAround(whole, 2 * 9 + 3, room);
+      const [part, cell] = partAround(whole, 2 * 12 + 6, room);
       return cellsOf(part).climbs(cell);
     };
-    const climbs = cellsOf(whole).climbs(2 * 9 + 3);
-    expect([climbsWith(5), climbsWith(CLIMB_ROOM)]).toEqual([!climbs, climbs]);
+    expect([cellsOf(whole).climbs(2 * 12 + 6), climbsWith(CLIMB_ROOM), climbsWith(CLIMB_ROOM - 1)]).toEqual([false, false, true]);
   });
 });
 

@@ -158,8 +158,8 @@ export interface GrowingProp {
 
 export type GrowingPart =
   | { readonly shape: RiseShape; readonly draw: ReturnType<RiseRule['drawer']> }
-  /** The shapes between two that rise, `scale` times as large as in the recipe. */
-  | { readonly drawnAt: (scale: number) => Sprite };
+  /** The shapes between two that rise, `scale` times as large as in the recipe, where their canvas is `width` wide. */
+  | { readonly drawnAt: (scale: number) => Sprite; readonly width: number };
 
 /** The amount at which growing props stand 1 {@link GrowingProp.gap} apart, and how many steps of it double or halve that. */
 const EVEN_AMOUNT = 6;
@@ -402,7 +402,7 @@ function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; r
   const parts: GrowingPart[] = [];
   let boxes: BoxShape[] = [];
   const close = () => {
-    if (boxes.length > 0) parts.push({ drawnAt: drawnOnce(boxes, canvas, ground, ink, side) });
+    if (boxes.length > 0) parts.push({ drawnAt: drawnOnce(boxes, canvas, ground, ink, side), width: canvas.width });
     boxes = [];
   };
   for (const shape of shapes) {

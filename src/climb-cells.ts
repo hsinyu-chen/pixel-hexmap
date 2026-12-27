@@ -16,7 +16,7 @@ const INSIDE = { from: 0.35, to: 1.75 } as const;
 export class ClimbCells {
   /** Those of `scene`, whose ways run as `bands` has them; null where by its looks alone none can climb. */
   static of(scene: HexScene, bands: Bands | null): ClimbCells | null {
-    return scene.looks.some(look => look.climbs) && scene.looks.some(isMountain) ? new ClimbCells(scene, bands) : null;
+    return mayClimb(scene) ? new ClimbCells(scene, bands) : null;
   }
 
   private overMountains: HexScene | null = null;
@@ -144,6 +144,11 @@ export class ClimbCells {
     const of = this.scene.terrain[cell];
     return of === UNSEEN ? null : this.scene.looks[of];
   }
+}
+
+/** Whether anything on a map of the looks of `scene` can climb, whatever its cells are. */
+export function mayClimb({ looks }: Pick<HexScene, 'looks'>): boolean {
+  return looks.some(look => look.climbs) && looks.some(isMountain);
 }
 
 /** Whether what rises on a terrain are mountains, not hills. */

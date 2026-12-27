@@ -77,13 +77,32 @@ export class ClimbWays {
     return near.reduce<Stop | null>((best, stop) => (Math.abs(stop.y - y) < 0.1 && Math.abs(stop.x - x) < (best ? Math.abs(best.x - x) : 1.7) ? stop : best), null);
   }
 
+  /** Whether a way, not a water, runs over a point. */
+  isWayAt(point: MapPoint): boolean {
+    return this.linesAt(point).some(({ of, stops }) => !this.scene.looks[of].liquid && stops.some(({ x, y, half }) => Math.hypot(x - point.x, y - point.y) < half));
+  }
+
+  /** Whether the foot of something at a point would show on what climbs, or in the rock right below a way. */
+  covers(point: MapPoint): boolean {
+    const { x, y } = point;
+    return this.linesAt(point).some(({ of, stops }) => {
+      const below = this.scene.looks[of].liquid ? 0.04 : 0.36;
+      return stops.some((stop, i) => i % 3 === 0 && Math.abs(stop.x - x) < stop.half + 0.1 && y - stop.y > -stop.half - 0.02 && y - stop.y < stop.half + below);
+    });
+  }
+
+  /** The lines that can be at a point. */
+  private linesAt({ x, y }: MapPoint): readonly Line[] {
+    return this.linesNear({ west: x - 1.8, north: y - 2, east: x + 0.6, south: y + 1 });
+  }
+
   /** The ways through a cell that climbs. */
   private waysIn(cell: number): readonly Line[] {
     const { scene, scene: { ground } } = this;
     const middle = centerIn(scene, cell);
     const beside = besideIn(scene, cell);
     return (this.bands?.waysIn(cell) ?? []).flatMap(({ terrain, look, isBridge, ends }) => {
-      const wide = look.half * (scene.side < CELL_SIDE ? WIDE.far : WIDE.near);
+      const wide = wideOf(look, scene.side);
       // In a cell of another way none is left out, which the cells beside it do not see as one of three.
       const own = ground[cell] === terrain ? ends.map(({ side }) => side).filter(side => ground[beside[side]] === terrain) : [];
       const out = ends.filter(({ side }) => !isThird(side, own)).map(({ side, at: [x, y] }): Spot => (
@@ -148,6 +167,11 @@ function linesOf(middle: Spot, out: readonly Spot[], orderAt: (at: MapPoint) => 
 function between(a: Spot, middle: Spot, b: Spot, t: number): Spot {
   const mix = (p: number, q: number, r: number) => (1 - t) ** 2 * p + 2 * t * (1 - t) * q + t * t * r;
   return { at: { x: mix(a.at.x, middle.at.x, b.at.x), y: mix(a.at.y, middle.at.y, b.at.y) }, weight: mix(a.weight, middle.weight, b.weight), half: mix(a.half, middle.half, b.half) };
+}
+
+/** Half how wide a way that is `half` as wide to either side on flat land is where it climbs, on a map of `side` pixels a cell. */
+export function wideOf({ half }: { readonly half: number }, side: number): number {
+  return half * (side < CELL_SIDE ? WIDE.far : WIDE.near);
 }
 
 /** Whether what goes from `a` to `b` runs rather across the map than down it. */
