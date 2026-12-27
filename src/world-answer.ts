@@ -59,6 +59,8 @@ export interface ToldLand extends ToldLake {
   readonly height: keyof typeof HEIGHTS;
   readonly cover: keyof typeof COVERS;
   readonly island: boolean;
+  /** What the setting says of it. */
+  readonly about: string;
 }
 /** A river by the names of what it goes through, and of the water it ends in, or `sea` or `edge`. */
 export interface ToldRiver {
@@ -166,7 +168,7 @@ export function toldFromAnswer(answer: unknown, scope: WorldScope): ToldWorld | 
   const solid = new Set([...given('lands'), ...given('places'), ...given('lakes')].map(({ name }) => textOf(name)));
   const lands = given('lands').flatMap((land): ToldLand[] => {
     const thing = thingOf('land', land, scope, solid, report);
-    return thing && isKeyOf(HEIGHTS, land['height']) && isKeyOf(COVERS, land['cover']) ? [{ ...thing, height: land['height'], cover: land['cover'], island: land['island'] === true }] : [];
+    return thing && isKeyOf(HEIGHTS, land['height']) && isKeyOf(COVERS, land['cover']) ? [{ ...thing, height: land['height'], cover: land['cover'], island: land['island'] === true, about: textOf(land['land']) }] : [];
   });
   const places = given('places').flatMap((place): ToldPlace[] => {
     const thing = thingOf('place', place, scope, solid, report);

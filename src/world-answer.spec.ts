@@ -111,7 +111,8 @@ describe('toldFromAnswer', () => {
   const told = toldFromAnswer(ANSWER, scope)!;
 
   it('has of each thing by what it is placed, in the unit of the scope and in the words of the prompt', () => {
-    expect(told.lands[1]).toEqual({ name: 'The Teeth', where: [{ from: 'Harrowgate', direction: 'east', distance: 100, words: {} }], radius: 40, height: 'mountains', cover: 'bare_rock', island: false });
+    expect(told.lands[1]).toEqual({ name: 'The Teeth', where: [{ from: 'Harrowgate', direction: 'east', distance: 100, words: {} }], radius: 40, height: 'mountains', cover: 'bare_rock', island: false, about: '' });
+    expect(toldFromAnswer({ ...ANSWER, lands: [{ ...ANSWER.lands[0], land: 'Low green hills with sheep.' }] }, scope)!.lands[0].about).toBe('Low green hills with sheep.');
     expect(told.places[0]).toEqual({ name: 'Harrowgate', where: [{ from: 'Harrowgate', direction: 'here', distance: 0, words: {} }], kind: 'walled_city', by: 'river', about: 'The seat of the duke.' });
     expect(told.lakes).toEqual([{ name: 'Mirror', where: [{ from: 'Harrowgate', direction: 'north', distance: 60, words: {} }], radius: 12 }]);
     expect(told.rivers).toEqual(ANSWER.rivers);
