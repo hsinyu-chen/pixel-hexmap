@@ -154,7 +154,7 @@ export function paintSample(look: TileRecipe): Pixels {
 /** A map seen all over of the terrains that look like `recipes`, by their indexes in the cells of `terrain`, row by row. */
 function sampleLand(recipes: readonly TileRecipe[], side: number, { cols, terrain }: { readonly cols: number; readonly terrain: Int16Array }): Land {
   const looks = recipes.map(recipe => lookOf({ ...recipe, above: undefined }, side));
-  return new Land({ ...wholeOf({ cols, rows: terrain.length / cols }), side, view: CLOSE, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), towns: looks.map(() => null), terrain, land: terrain, ground: terrain, under: terrain, marked: new Set(), gridLines: false });
+  return new Land({ ...wholeOf({ cols, rows: terrain.length / cols }), side, view: CLOSE, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), towns: looks.map(() => null), terrain, land: terrain, ground: terrain, under: terrain, marked: new Set(), marks: [], gridLines: false });
 }
 
 /** The end of a wall that looks like `recipe` and comes from the west, with its tower. */
@@ -312,8 +312,8 @@ class Painter {
 
   /** Draws the pictures over the towns, whole also where a cell never seen is under one. */
   private marks(): void {
-    const { land, box, scene: { side } } = this;
-    for (const mark of land.marks) {
+    const { box, scene: { side, marks } } = this;
+    for (const mark of marks) {
       if (meet(mark.box, partOf(box, side))) this.stamp(mark.prop.sprite, cornerOf(mark, side), NOBODY, undefined, true);
     }
   }

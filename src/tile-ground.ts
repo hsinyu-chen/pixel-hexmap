@@ -18,8 +18,8 @@ export interface FootedTerrain {
 export function shownGround(terrain: Int16Array, size: GridSize, terrains: readonly FootedTerrain[], land = terrain): Int16Array {
   const ground = land.slice();
   const footingOf = (at: number) => terrains[terrain[at]]?.footing;
-  const isOpen = Array.from(terrain, (_, at) => footingOf(at) === 'around');
-  if (!isOpen.includes(true)) return ground;
+  const isOpen = terrain.map(look => (terrains[look]?.footing === 'around' ? 1 : 0));
+  if (!isOpen.includes(1)) return ground;
 
   const isSettled = (at: number) => !isOpen[at] && (footingOf(at) === 'around' || footingOf(at) === 'land');
   const mostAround = (at: number) => {
@@ -27,12 +27,15 @@ export function shownGround(terrain: Int16Array, size: GridSize, terrains: reado
     const count = (index: number) => around.filter(other => other === index).length;
     return around.reduce((best, index) => (count(index) - count(best) || terrains[best].height - terrains[index].height || best - index) > 0 ? index : best);
   };
-  let edge = isOpen.flatMap((open, at) => (open && neighborsOf(size, at).some(isSettled) ? [at] : []));
+  let edge: number[] = [];
+  isOpen.forEach((open, at) => {
+    if (open && neighborsOf(size, at).some(isSettled)) edge.push(at);
+  });
   while (edge.length > 0) {
     const found = edge.map(mostAround);
     edge.forEach((at, i) => {
       ground[at] = found[i];
-      isOpen[at] = false;
+      isOpen[at] = 0;
     });
     edge = [...new Set(edge.flatMap(at => neighborsOf(size, at)))].filter(at => isOpen[at]);
   }

@@ -2,6 +2,7 @@ import { cellsIn, colIn, extentOf, numberIn, rowIn, type CellRect, type MapPart 
 import { UNSEEN } from './hex-map.js';
 import { insideOf, joinedBox, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { around, boxOfCells, widened, type Box } from './tile-box.js';
+import { BAND_REACH } from './tile-bands.js';
 import type { House } from './tile-city.js';
 import type { Land } from './tile-land.js';
 import { drawnBoxOf, type Grown, type Relief } from './tile-relief.js';
@@ -9,8 +10,6 @@ import { boxOfFloating, type Floating } from './tile-sky.js';
 
 /** How far past its row and its column, counted from 0, a cell changes the ground, in cells: its border blends into the cells around it. */
 const GROUND_REACH = { before: 1, after: 2.5 };
-/** How many cells off a cell that is another terrain than it was changes how a band runs, on a map that has any: where it goes under another, where it ends and which way it bends each go by the cells one further along. */
-const BAND_REACH = 6;
 
 /** How near each other changed cells are looked at together, in cells, and the most places they are looked at in: past that all together. */
 const TOGETHER = 6;
@@ -164,7 +163,7 @@ function* changedSky(before: Land, next: Land, moved: CellRect): Generator<reado
 
 /** Where the pictures over the towns differ: one is in the middle of all the cells of its town, however far that is from one that changed, and there is none over a recipe that looks the same. */
 function changedMarks(before: Land, next: Land): Box[] {
-  return unlike([before, next], ({ marks }) => marks, ({ key, box }) => [key, box]).map(({ box }) => box);
+  return unlike([before, next], ({ scene: { marks } }) => marks, ({ key, box }) => [key, box]).map(({ box }) => box);
 }
 
 /** What `differencesOf` finds in the cells around `rect`, ring by ring, until `influence` rings have none: over so many a difference can reach. */

@@ -3,7 +3,7 @@ import { FIRST_PIECE_PIXELS, type Pace } from './page-turn.js';
 import type { FilterGuides } from './tile-filter.js';
 import type { Land } from './tile-land.js';
 import { landPainter, mapPainter } from './tile-paint.js';
-import type { Pixels } from './tile-pixels.js';
+import { letGo, type Pixels } from './tile-pixels.js';
 
 /** The size of a picture in pixels. */
 export interface PictureSize {
@@ -26,6 +26,7 @@ export function putPixels(canvas: HTMLCanvasElement, { width, height, data }: Pi
   const image = context.createImageData(width, height);
   image.data.set(data);
   context.putImageData(image, left, top);
+  letGo(image);
 }
 
 /** Puts `pixels` on `canvas` in their place `piece`, or empties it for null. */

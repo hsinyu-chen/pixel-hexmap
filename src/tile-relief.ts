@@ -1,9 +1,9 @@
-import { besideIn, cellIn, cellsIn, centerAt, centerIn, halfHeightAt, hexDistance, numberIn, placeOf, type MapPart, type MapPoint } from './hex-layout.js';
+import { besideIn, cellIn, cellsIn, centerAt, centerIn, colIn, halfHeightAt, hexDistance, numberIn, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import { pointsAround } from './tile-around.js';
-import { boxOfPart, farthest, widened, type Box, type Reach } from './tile-box.js';
-import { Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
+import { boxOfPart, farthest, farthestAlong, widened, type Box, type Reach } from './tile-box.js';
+import { DEPTH_ROOM, Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
 import { LIGHT_REACH } from './tile-lights.js';
 import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
@@ -81,6 +81,8 @@ export class Relief {
   readonly reach: Reach;
   /** How many cells away from a cell that changes, or from a prop that does, the next one that changes for it can be. */
   readonly influence: number;
+  /** How many cells around a part of the map the props that are drawn there go by at most. */
+  readonly room: number;
 
   /** How far to either side of its foot the slopes of the largest prop hide a small one, in cells. */
   private readonly slopes: number;
@@ -112,6 +114,7 @@ export class Relief {
     this.low = new Scatter({ step: 6 * rises, salts: SALT.low, room: { x: 0.525, y: 0.54 }, highest: ({ low }) => low.least + LOW_HEIGHT.chance + LOW_HEIGHT.inside }, picture, props, spot => this.lowAt(spot));
     // Two feet are up to a cell and a half further apart than the columns of their cells are, and a cell and a third than the rows.
     this.influence = Math.floor(Math.max(this.reach.side + 1.5, this.high.reach.x + 1.5, this.reach.up + 1.34, this.high.reach.y + 1.34));
+    this.room = farthestAlong(this.reach) + CHAIN * Math.max(this.high.reach.x, this.high.reach.y) + Math.max(DEPTH_ROOM, this.reach.up + 1);
   }
 
   /** How deep the middle of `cell` lies inside its land, in cells, at most {@link MOST_DEEP}; 0 where nothing grows. */
@@ -132,9 +135,11 @@ export class Relief {
   private underMarkerOf(cell: number): readonly Grown[] {
     const { terrain, looks } = this.scene;
     const { x, y } = centerIn(this.part, cell);
+    const row = rowIn(this.part, cell);
     return UNDER_MARKER.map((off, i) => {
-      const prop = chosen(looks[terrain[cell]].growing, hash(cell, i, SALT.low.prop));
-      return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: FORM_KINDS[i], seed: seedOf(cell, i, SALT.low.seed), blunt: 1 } };
+      const at = UNDER_MARKER.length * colIn(this.part, cell) + i;
+      const prop = chosen(looks[terrain[cell]].growing, hash(at, row, SALT.low.prop));
+      return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: FORM_KINDS[i], seed: seedOf(at, row, SALT.low.seed), blunt: 1 } };
     });
   }
 
@@ -277,6 +282,12 @@ interface ScatterRule {
   readonly highest: (rule: RiseRule) => number;
 }
 
+/**
+ * How many times as far as two that keep off each other at most the spots lie that decide in turn whether something stands at one: each goes by those before it in the order.
+ * No rule says how far that goes; it is the farthest found on large maps of mountains and hills of all kinds, and a tenth more.
+ */
+const CHAIN = 12.5;
+
 const UNKNOWN = 0;
 const STANDS = 1;
 const LEFT_OUT = 2;
@@ -319,8 +330,8 @@ class Scatter {
   /** What stands in the cell whose middle is at `centre`. */
   standingAround(centre: MapPoint): readonly Grown[] {
     const step = this.rule.step / CELL_SIDE;
-    return pointsAround(centre, [step, step], (i, j) => this.spotAt(i, j))
-      .filter(({ i, j, x, y }) => numberIn(this.spots, i, j) >= 0 && hexDistance(x - centre.x, y - centre.y) < 0)
+    return pointsAround(centre, [step, step], (i, j) => (numberIn(this.spots, i, j) < 0 || this.pages.at(i, j).states[indexInPage(i, j)] === LEFT_OUT ? null : this.spotAt(i, j)))
+      .filter(({ x, y }) => hexDistance(x - centre.x, y - centre.y) < 0)
       .flatMap(spot => (this.stands(spot) ? this.candidateAt(spot) ?? [] : []));
   }
 

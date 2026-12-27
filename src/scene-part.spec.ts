@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { FAR_VIEWS } from './far-view.js';
-import { cellsIn, extentOf, numberIn, type CellRect } from './hex-layout.js';
+import { extentOf, numberIn, type CellRect } from './hex-layout.js';
 import { UNSEEN, type HexMap } from './hex-map.js';
-import { insideOf, pictureKey, scenesOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import { insideOf, pictureKey, scenesOf, wholeBox, type PixelBox } from './hex-scene.js';
+import type { TerrainLook } from './looks.js';
 import { FILTERS } from './map-filter.js';
-import { firstDifference } from './testing/picture-compare.js';
+import { changedBetween, firstDifference } from './testing/picture-compare.js';
+import { partOf, roomOf } from './scene-part.js';
+import { around } from './tile-box.js';
 import { changedBoxes, movingBox } from './tile-change.js';
 import { regionPainter } from './tile-filter.js';
 import { Land } from './tile-land.js';
-import { hash } from './tile-noise.js';
+import { hash, noise } from './tile-noise.js';
 import { frontPainter, mapPainter, waterPainter } from './tile-paint.js';
 import type { Pixels } from './tile-pixels.js';
 
 const [COLS, ROWS] = [150, 142];
-/** How many cells of a part lie around those that are painted from it. */
-const RING = 60;
 const PATCHES = [
   'mountain', 'mountain', 'hills', 'city', 'city', 'town', 'lake', { kind: 'forest', above: 'clouds' }, { kind: 'snow', spill: 'far', fringe: 'round' }, { kind: 'swamp', spill: 'far', fringe: 'angular' }, { kind: 'farmland', layout: 'rows' }, 'structure', { kind: 'forest', layout: 'each' },
 ] as const;
@@ -60,18 +61,6 @@ function patchwork(seed: number, spots: readonly CellRect[]): HexMap {
   };
 }
 
-/** The cells of `scene` in `rect` as a scene of their own. */
-function cutOut(scene: HexScene, rect: CellRect): HexScene {
-  const { west, north, east, south } = rect;
-  const cells = cellsIn(scene, rect);
-  const of = (all: Int16Array) => Int16Array.from(cells, cell => all[cell]);
-  const { terrain, land, ground, under, marked } = scene;
-  return {
-    ...scene, west, north, cols: east - west + 1, rows: south - north + 1,
-    terrain: of(terrain), land: of(land), ground: of(ground), under: of(under), marked: new Set(cells.flatMap((cell, at) => (marked.has(cell) ? [at] : []))),
-  };
-}
-
 const lastOf = <T>(steps: Generator<void, T>): T => {
   let step = steps.next();
   while (!step.done) step = steps.next();
@@ -98,20 +87,21 @@ function differences(some: ReturnType<typeof picturesOf>, others: ReturnType<typ
 }
 
 describe('a part of a map', () => {
-  /** The rows that the cut begins at are even for the first and odd for the second; the last is in the corner of the map. */
+  /** The rows that the part begins at are even for the first and odd for the second; the last is in the corner of the map. */
   const SPOTS = [['from an even row on', { west: 72, north: 66, east: 83, south: 74 }], ['from an odd row on', { west: 77, north: 65, east: 86, south: 73 }], ['with the corner of the map', { west: 138, north: 133, east: 149, south: 141 }]] as const;
   const MAPS = SPOTS.map(([, spot], i) => patchwork(3 + i, [spot]));
 
-  /** What the ring and the cells of `spot` lie in, on the map. */
-  const withRing = ({ west, north, east, south }: CellRect): CellRect => ({ west: Math.max(0, west - RING), north: Math.max(0, north - RING), east: Math.min(COLS - 1, east + RING), south: Math.min(ROWS - 1, south + RING) });
+  /** The cells of `spot` with `room` around them, off the map too. */
+  const withRoom = ({ west, north, east, south }: CellRect, room: number): CellRect => ({ west: west - room, north: north - room, east: east + room, south: south + room });
 
   const cases = SPOTS.flatMap(([where, spot], i) => [24, 6].map(side => [where, side, spot, i] as const));
 
   it.each(cases)('cut out %s, is painted as on the whole map at %i pixels a cell', (_where, side, spot, i) => {
     const { view } = FAR_VIEWS.find(far => far.side === side)!;
     const whole = scenesOf(MAPS[i])(side, view);
-    const part = cutOut(whole, withRing(spot));
-    expect([part.north % 2, part.west > 0]).toEqual([i === 0 ? 0 : 1, true]);
+    const room = roomOf(whole);
+    const part = partOf(whole, withRoom(spot, room + Math.abs(spot.north - room - i) % 2));
+    expect([part.north % 2, part.west > 0]).toEqual([i % 2, true]);
     const box = insideOf({ left: spot.west * side, top: spot.north * side, right: (spot.east + 2) * side, bottom: (spot.south + 2) * side }, whole);
     const isIn = (col: number, row: number) => (col >> 2) + (row >> 2) & 1;
     const [own, all] = [part, whole].map(scene => picturesOf(new Land(scene), box, (col, row) => isIn(col, row) === 1));
@@ -119,20 +109,28 @@ describe('a part of a map', () => {
     expect(differences(own, all)).toEqual([]);
   });
 
-  it.each(cases)('cut out %s, has the same changes in it as the whole map at %i pixels a cell', (_where, side, spot, i) => {
+  it.each(cases)('cut out %s, is all that a change there takes to find what differs on the whole map at %i pixels a cell', (_where, side, spot, i) => {
     const { view } = FAR_VIEWS.find(far => far.side === side)!;
     const at = spot.north * COLS + spot.west + 1;
     const map = MAPS[i];
     const [before, next] = [map, { ...map, cells: Array.from(map.cells, (look, cell) => (cell === at ? (look + 4) % PATCHES.length : look)) }].map(each => scenesOf(each)(side, view));
-    const changesOf = (cut: (scene: HexScene) => HexScene) => lastOf(changedBoxes(new Land(cut(before)), new Land(cut(next))));
-    const all = changesOf(scene => scene);
-    expect(all.length).toBeGreaterThan(0);
-    expect(changesOf(scene => cutOut(scene, withRing(spot)))).toEqual(all);
+    const boxes = lastOf(changedBoxes(new Land(before), new Land(next)));
+    expect(boxes.length).toBeGreaterThan(0);
+    expect(around(boxes)).toEqual(changedBetween(new Land(before), new Land(next)));
+  });
+
+  it('takes as many cells around it as all of the map does, with a marker on that or none', () => {
+    for (const keepClear of [[], [70 * COLS + 80]]) {
+      for (const { side, view } of FAR_VIEWS) {
+        const whole = scenesOf({ cols: COLS, rows: ROWS, cells: Array(COLS * ROWS).fill(0), looks: ['forest', 'swamp'], keepClear })(side, view);
+        expect(roomOf(whole)).toBe(new Land(whole).room);
+      }
+    }
   });
 
   it('is another than one as large somewhere else', () => {
     const whole = scenesOf({ cols: COLS, rows: ROWS, cells: Array(COLS * ROWS).fill(0), looks: ['grass'] })(6);
-    const [one, east, south] = [[20, 20], [21, 20], [20, 21]].map(([west, north]) => cutOut(whole, { west, north, east: west + 9, south: north + 9 }));
+    const [one, east, south] = [[20, 20], [21, 20], [20, 21]].map(([west, north]) => partOf(whole, { west, north, east: west + 9, south: north + 9 }));
     for (const other of [east, south]) {
       expect(pictureKey(other)).not.toBe(pictureKey(one));
       expect(lastOf(changedBoxes(new Land(one), new Land(other)))).toEqual([wholeBox(other)]);
@@ -140,11 +138,27 @@ describe('a part of a map', () => {
     expect(lastOf(changedBoxes(new Land(one), new Land(one)))).toEqual([]);
   });
 
+  it('is painted otherwise where it has fewer cells around it than its widest mountains take', () => {
+    const range: TerrainLook = { ground: { base: '#777777', layers: [] }, height: 6, liquid: false, size: 'large', density: 'sparse', props: [{ name: 'ridge', amount: 1, grows: true, width: 24, height: 12, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 12, color: '#888888' }] }] };
+    const [side, size] = [12, 420];
+    const { view } = FAR_VIEWS.find(far => far.side === side)!;
+    const cells = Array.from({ length: size * size }, (_, cell) => (noise(cell % size / 15, Math.floor(cell / size) / 15, 3) > 0.36 ? 0 : 1));
+    const whole = scenesOf({ cols: size, rows: size, cells, looks: [range, 'grass'] })(side, view);
+    const land = new Land(whole);
+    const spots = Array.from({ length: 12 }, (_, i): CellRect => ({ west: 150 + 30 * (i % 4), north: 160 + 30 * (i >> 2), east: 171 + 30 * (i % 4), south: 181 + 30 * (i >> 2) }));
+    const isOtherWith = (room: number) => (spot: CellRect) => {
+      const box = { left: spot.west * side, top: spot.north * side, right: spot.east * side, bottom: spot.south * side };
+      return firstDifference(mapPainter(new Land(partOf(whole, withRoom(spot, room))))(box).picture, mapPainter(land)(box).picture) !== null;
+    };
+    expect(spots.filter(isOtherWith(24))).not.toEqual([]);
+    expect(spots.filter(isOtherWith(roomOf(whole)))).toEqual([]);
+  });
+
   it('has its moving water where it is on the map', () => {
     const cells = Array.from({ length: COLS * ROWS }, (_, cell) => (cell === 70 * COLS + 80 ? 1 : 0));
     const whole = scenesOf({ cols: COLS, rows: ROWS, cells, looks: ['grass', 'lake'] })(24);
     const box = movingBox(new Land(whole));
     expect(box).not.toBeNull();
-    expect(movingBox(new Land(cutOut(whole, { west: 71, north: 63, east: 90, south: 78 })))).toEqual(box);
+    expect(movingBox(new Land(partOf(whole, { west: 71, north: 63, east: 90, south: 78 })))).toEqual(box);
   });
 });

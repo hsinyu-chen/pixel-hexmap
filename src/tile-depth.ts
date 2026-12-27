@@ -1,10 +1,13 @@
-import { cellsIn, centerIn, colIn, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
+import { centerIn, colIn, numberIn, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { distanceTo } from './tile-around.js';
 
 /** How deep inside its land counts as deepest, in cells, and how far around a cell the deepest one is looked for. */
 export const MOST_DEEP = 3;
 /** How much further than {@link MOST_DEEP} the middle of a cell is from any other land when all of the cell is that deep. */
 export const HALF_CELL = 0.56;
+
+/** How many cells around a point how deep it lies goes by at most, and how deep the land around it. */
+export const DEPTH_ROOM = 2 * MOST_DEEP + 1;
 
 /** How far inside a piece of land a point or a cell is, whose cells `lands` numbers alike; `beyond` tells what else counts to any of them, off the map too, where there is no cell. */
 export class Depth {
@@ -40,9 +43,11 @@ export class Depth {
       const { part, lands } = this;
       const [col, row] = [colIn(part, cell), rowIn(part, cell)];
       let most = 0;
-      for (const at of cellsIn(part, { west: col - MOST_DEEP, north: row - MOST_DEEP, east: col + MOST_DEEP, south: row + MOST_DEEP })) {
-        if (most >= MOST_DEEP) break;
-        if (lands[at] === lands[cell] && (rowIn(part, at) - row) ** 2 + (colIn(part, at) - col) ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, Math.min(MOST_DEEP, this.ofCell(at)));
+      for (let down = -MOST_DEEP; down <= MOST_DEEP && most < MOST_DEEP; down++) {
+        for (let east = -MOST_DEEP; east <= MOST_DEEP && most < MOST_DEEP; east++) {
+          const at = numberIn(part, col + east, row + down);
+          if (lands[at] === lands[cell] && down ** 2 + east ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, Math.min(MOST_DEEP, this.ofCell(at)));
+        }
       }
       this.deepest[cell] = most;
     }

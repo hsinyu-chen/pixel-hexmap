@@ -1,8 +1,8 @@
 import { SIDES, besideIn, cellIn, cellsIn, centerAt, centerIn, colIn, hexDistance, numberIn, pastSide, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
-import { farthest, type Box, type Reach } from './tile-box.js';
-import { Bands, RUNS_OUT, outsideOf, spotAmong, type Band, type Course } from './tile-bands.js';
+import { farthest, farthestAlong, type Box, type Reach } from './tile-box.js';
+import { BAND_REACH, Bands, RUNS_OUT, outsideOf, spotAmong, type Band, type Course } from './tile-bands.js';
 import { City } from './tile-city.js';
 import type { GateLook, LookProp } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
@@ -11,7 +11,6 @@ import { CELL_SIDE } from './tile-recipe.js';
 import { MARKER_ROOM, Relief } from './tile-relief.js';
 import { wholeBox, type HexScene } from './hex-scene.js';
 import { skyOf, type Sky } from './tile-sky.js';
-import { marksOf, type Mark } from './tile-marks.js';
 import { Spill } from './tile-spill.js';
 import { RIM as SPRITE_RIM, lightReach, type PropSprite } from './tile-sprite.js';
 import { chosen, clamp, remembered } from './tile-values.js';
@@ -23,6 +22,8 @@ const LINE_WIDTH = 0.035;
 /** How far a border wanders, in cells, and how often it turns in one. */
 const WARP = 0.26;
 const WARP_FREQUENCY = 2.3;
+/** How far around a point the ground there goes by the cells, past how the bands run in them. */
+const GROUND_ROOM = 3;
 const NO_WARP: MapPoint = { x: 0, y: 0 };
 /** Within how far off the middle of a cell the bands that wander do so less, in cells: the middle itself stays on them. */
 const STEADY = 0.35;
@@ -131,6 +132,9 @@ export interface Surroundings {
   readonly flows: boolean;
 }
 
+/** What is the same in all cells of one terrain that has no band and is all around them. */
+type Shown = Omit<Surroundings, 'centre' | 'beside' | 'evenDepth'>;
+
 /** A cell up to two away from another: how far off that its middle is, in cells, and the index of its terrain in `kinds`; -1 off the grid, where the land goes on. */
 interface FaintCell {
   readonly x: number;
@@ -235,8 +239,6 @@ export class Land {
   readonly sky: Sky | null;
   /** The houses of the cities; null without any. */
   readonly city: City | null;
-  /** The pictures over the towns. */
-  readonly marks: readonly Mark[];
   private readonly table: HexTable;
   private readonly hasFence: boolean;
   /** Which part of the map it is of. */
@@ -244,6 +246,8 @@ export class Land {
   /** What its picture lies in, in pixels. */
   readonly picture: Box;
   private readonly surroundings: Surroundings[] = [];
+  /** By terrain: what shows in each of its cells that has nothing else around it. */
+  private readonly alike: Shown[] = [];
   private readonly props: (readonly Standing[])[] = [];
   private readonly towers: (readonly Tower[])[] = [];
   private readonly walls: (readonly WallPiece[])[] = [];
@@ -272,7 +276,12 @@ export class Land {
     this.table = hexTable(scene.side);
     this.hasFence = scene.looks.some(({ band }) => band?.wall?.fence);
     this.city = City.of(this);
-    this.marks = marksOf(scene);
+  }
+
+  /** How many cells around a part of the map its picture goes by at most. */
+  get room(): number {
+    const { propReach: { changed }, relief, city, sky } = this;
+    return Math.ceil(Math.max(farthestAlong(changed) + BAND_REACH + GROUND_ROOM, relief?.room ?? 0, city?.room ?? 0, sky?.room ?? 0));
   }
 
   /** The row-major index of the cell whose centre is nearest to a pixel, or -1 off the map. */
@@ -787,8 +796,18 @@ export class Land {
   }
 
   private surroundingsOf(cell: number): Surroundings {
-    const { part, scene: { ground: terrain, looks } } = this;
+    const { part, scene: { ground, looks } } = this;
     const beside = besideIn(part, cell);
+    const terrain = ground[cell];
+    const isAlike = !looks[terrain]?.band && this.fillingOf(cell) === terrain && beside.every(at => at >= 0 && ground[at] === terrain && this.fillingOf(at) === terrain);
+    const shown = isAlike ? this.alike[terrain] ??= this.shownAround(cell, beside) : this.shownAround(cell, beside);
+    const depth = this.depthOf(cell);
+    return { centre: centerIn(part, cell), beside, evenDepth: beside.every(at => ground[at] !== terrain || this.depthOf(at) === depth) ? depth : null, ...shown };
+  }
+
+  /** What shows in a cell for the terrains of it and of those `beside` it. */
+  private shownAround(cell: number, beside: readonly number[]): Shown {
+    const { part, scene: { ground: terrain, looks } } = this;
     const terrains = beside.map(at => (at < 0 ? UNSEEN : terrain[at]));
     const highestFirst = (some: readonly number[]) => [...new Set(some)].sort((a, b) => looks[b].rank - looks[a].rank || b - a);
     const fillings = [cell, ...beside].map(at => this.fillingOf(at));
@@ -804,14 +823,11 @@ export class Land {
     const [own, ...kindOf] = fillings.map(other => (other === UNSEEN ? -1 : kinds.indexOf(other)));
     const isBanked = (at: number) => kinds.slice(0, at).some(higher => !looks[higher].liquid);
     return {
-      centre: centerIn(part, cell),
-      beside,
       kinds,
       own,
       kindOf,
       dark,
       isByDark: dark.includes(1),
-      evenDepth: beside.every((at, i) => terrains[i] !== terrain[cell] || this.depthOf(at) === this.depthOf(cell)) ? this.depthOf(cell) : null,
       bands,
       solid: bands.filter(({ look }) => look.covers),
       wanders: bands.some(({ look }) => look.wanders),

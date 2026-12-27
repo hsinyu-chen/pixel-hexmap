@@ -628,6 +628,9 @@ export function alongEdge(band: Band, x: number, y: number): number {
   return (offX * y - offY * x) / off;
 }
 
+/** How many cells off a cell that is another terrain than it was changes how a band runs, on a map that has any: where it goes under another, where it ends and which way it bends each go by the cells one further along. */
+export const BAND_REACH = 6;
+
 /** Over how much of the end of its reach the land beside a band runs out, in cells. */
 export const RUNS_OUT = 0.3;
 /** The most room there is between two bands in a cell, in cells. */

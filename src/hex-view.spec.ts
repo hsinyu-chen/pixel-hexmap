@@ -135,7 +135,7 @@ describe('HexView', () => {
       await bench.view.show(map);
       bench.expectShown(map, 4);
     }
-    expect(new Land(seenAt(town, 4)).marks).toHaveLength(1);
+    expect(seenAt(town, 4).marks).toHaveLength(1);
   });
 
   it('paints a look that no cell had until now', async () => {

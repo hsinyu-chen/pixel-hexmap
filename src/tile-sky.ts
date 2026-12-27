@@ -2,7 +2,7 @@ import { cellIn, centerIn, placeOf, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { one, type AboveLook } from './tile-above.js';
 import { distanceTo, pointsAround } from './tile-around.js';
-import { widened, type Box, type Reach } from './tile-box.js';
+import { farthestAlong, widened, type Box, type Reach } from './tile-box.js';
 import type { Standing } from './tile-land.js';
 import { hash } from './tile-noise.js';
 import { lightReach } from './tile-sprite.js';
@@ -25,6 +25,8 @@ export interface Sky {
   readonly reach: Reach;
   /** How many cells off one that changes the last are that something else floats over then. */
   readonly influence: number;
+  /** How many cells around a part of the map what floats there goes by at most. */
+  readonly room: number;
   /** What has its middle in a cell. */
   readonly over: (cell: number) => readonly Floating[];
 }
@@ -56,10 +58,13 @@ export function skyOf(scene: HexScene): Sky | null {
   };
 
   const farthest = (length: 'width' | 'height') => Math.max(...layers.map(({ pictures }) => pictures[0][length])) / 2 + 1 / side + lightReach(layers.flatMap(({ pictures }) => pictures));
+  // The place of a picture is rounded to whole pixels.
+  const reach: Reach = { side: farthest('width'), up: farthest('height'), down: farthest('height') };
+  const influence = Math.ceil(Math.max(...layers.map(({ rule }) => rule.spreads)) * 1.2) + 1;
   return {
-    // The place of a picture is rounded to whole pixels.
-    reach: { side: farthest('width'), up: farthest('height'), down: farthest('height') },
-    influence: Math.ceil(Math.max(...layers.map(({ rule }) => rule.spreads)) * 1.2) + 1,
+    reach,
+    influence,
+    room: farthestAlong(reach) + influence + 1,
     over: remembered(cell => (terrain[cell] === UNSEEN ? [] : layers.flatMap(layer => layerOver(cell, layer)))),
   };
 }

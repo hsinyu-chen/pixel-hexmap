@@ -5,13 +5,16 @@ export const REACH = { aside: 1, up: centerAt(0, 0).y - CELL_REACH.north };
 
 /**
  * The points of a grid, its lines `across` and `down` cells apart, that can lie in the cell whose middle is `centre`, row by row. `pointAt` gives the
- * one of a column and a row, from a quarter of a step before where these cross to less than a whole one after it.
+ * one of a column and a row, from a quarter of a step before where these cross to less than a whole one after it; null leaves it out.
  */
-export function pointsAround<P extends MapPoint>(centre: MapPoint, [across, down]: readonly [across: number, down: number], pointAt: (i: number, j: number) => P): P[] {
+export function pointsAround<P extends MapPoint>(centre: MapPoint, [across, down]: readonly [across: number, down: number], pointAt: (i: number, j: number) => P | null): P[] {
   const { aside, up } = REACH;
   const points: P[] = [];
   for (let j = Math.floor((centre.y - up) / down) - 1; j <= (centre.y + up) / down + 0.25; j++) {
-    for (let i = Math.floor((centre.x - aside) / across) - 1; i <= (centre.x + aside) / across + 0.25; i++) points.push(pointAt(i, j));
+    for (let i = Math.floor((centre.x - aside) / across) - 1; i <= (centre.x + aside) / across + 0.25; i++) {
+      const point = pointAt(i, j);
+      if (point) points.push(point);
+    }
   }
   return points;
 }

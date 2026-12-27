@@ -1,7 +1,7 @@
 import { ChunkPainter, type Answer, type News, type Question } from './chunk-painter.js';
 import { FIRST_PIECE_PIXELS, pacedSteps, pageTurn } from './page-turn.js';
 import { clamp } from './tile-values.js';
-import { keyOf, type ChunkSpot } from './view-levels.js';
+import { blockOf, keyOf, type ChunkSpot } from './view-levels.js';
 
 const USUAL_WORKERS = 3;
 /** How many questions a painter has at once, so that it need not wait for the next one, and how many where nobody waits for the answer: it could keep one from being answered that somebody does. */
@@ -11,8 +11,16 @@ const MOST_WAITING = { urgent: 2, other: 1 };
 interface Painter {
   /** What it has not answered yet, in order. */
   readonly waiting: { readonly question: Question; readonly isUrgent: boolean; readonly version: number }[];
+  /** The {@link blockOf} each land it has kept, as far as is known. */
+  blocks: readonly string[];
   readonly post: (message: News | Question) => void;
   readonly end: () => void;
+}
+
+/** The parts of a chunk that are to be painted. */
+export interface ChunkOrder {
+  readonly spot: ChunkSpot;
+  readonly parts: readonly string[];
 }
 
 /** Who paints. */
@@ -59,7 +67,7 @@ export class ChunkCrew {
     this.give(this.painters[0], { question: { kind: 'compare', levels, isLit }, isUrgent: true });
   }
 
-  /** Whether another chunk can be asked for. */
+  /** Whether another chunk can be painted. */
   hasRoom(isUrgent: boolean): boolean {
     const { waiting } = this.freest();
     if (isUrgent) return waiting.length < MOST_WAITING.urgent;
@@ -67,8 +75,20 @@ export class ChunkCrew {
     return waiting.length < MOST_WAITING.other && busy < Math.max(1, this.painters.length - 1);
   }
 
-  paint(spot: ChunkSpot, parts: readonly string[], isUrgent: boolean): void {
-    this.give(this.freest(), { question: { kind: 'paint', spot, parts }, isUrgent });
+  /** Has as many of `orders`, the first of them first, painted as there is room for: by each painter one of a block that it has a land of already before one of a block that nobody has, and that before any other. */
+  paint(orders: readonly ChunkOrder[], isUrgent: boolean): void {
+    let left = orders;
+    while (left.length > 0 && this.hasRoom(isUrgent)) {
+      const painter = this.freest();
+      const next = this.nextFor(painter, left);
+      left = left.filter(order => order !== next);
+      this.give(painter, { question: { kind: 'paint', ...next }, isUrgent });
+    }
+  }
+
+  private nextFor({ blocks }: Painter, orders: readonly ChunkOrder[]): ChunkOrder {
+    const taken = new Set(this.painters.flatMap(painter => painter.blocks));
+    return orders.find(({ spot }) => blocks.includes(blockOf(spot))) ?? orders.find(({ spot }) => !taken.has(blockOf(spot))) ?? orders[0];
   }
 
   /** Whether any of the `parts` of a chunk is asked for already. */
@@ -87,12 +107,14 @@ export class ChunkCrew {
 
   private give(painter: Painter, { question, isUrgent }: Omit<Painter['waiting'][number], 'version'>): void {
     painter.waiting.push({ question, isUrgent, version: this.map?.version ?? 0 });
+    if (question.kind === 'paint') painter.blocks = [...painter.blocks, blockOf(question.spot)];
     painter.post(question);
   }
 
   /** Passes on what `painter` made of the first question that waits. */
   private take(painter: Painter, outcome: Outcome): void {
     const { version = 0, question } = painter.waiting.shift() ?? {};
+    if (outcome.kind === 'chunk') painter.blocks = [...outcome.blocks, ...painter.waiting.flatMap(asked => (asked.question.kind === 'paint' ? [blockOf(asked.question.spot)] : []))];
     if (outcome.kind !== 'failed') this.onReply(outcome);
     // It can be the map before that cannot be painted: nothing is known to be the same then.
     else if (question?.kind === 'compare') this.onReply({ kind: 'changes', version, boxes: new Map() });
@@ -100,7 +122,7 @@ export class ChunkCrew {
   }
 
   private inWorker(worker: Worker): Painter {
-    const painter: Painter = { waiting: [], post: message => worker.postMessage(message), end: () => worker.terminate() };
+    const painter: Painter = { waiting: [], blocks: [], post: message => worker.postMessage(message), end: () => worker.terminate() };
     worker.onmessage = ({ data }: MessageEvent<Outcome>) => this.take(painter, data);
     // Also comes, later, where its file is not there.
     worker.onerror = event => {
@@ -128,7 +150,7 @@ export class ChunkCrew {
     const post = (message: News | Question) => {
       last = last.then(() => (message.kind === 'map' || message.kind === 'regions' ? chunks.hear(message) : answer(message)));
     };
-    const painter: Painter = { waiting: [], post, end: () => over.abort() };
+    const painter: Painter = { waiting: [], blocks: [], post, end: () => over.abort() };
     return painter;
   }
 

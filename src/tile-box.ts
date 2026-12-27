@@ -21,6 +21,11 @@ export function farthest(reaches: readonly Reach[]): Reach {
   return { side: most('side'), up: most('up'), down: most('down') };
 }
 
+/** `reach` to the side it goes furthest to. */
+export function farthestAlong({ side, up, down }: Reach): number {
+  return Math.max(side, up, down);
+}
+
 /** `box` with all that stands in it and is drawn as far as `reach` past it. */
 export function widened({ left, top, right, bottom }: Box, { side, up, down }: Reach): Box {
   return { left: left - side, top: top - up, right: right + side, bottom: bottom + down };

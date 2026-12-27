@@ -1,8 +1,8 @@
 import { TALLEST_BUILDING, type Building } from './building-forms.js';
 import { cellsIn, centerIn, colIn, extentOf, numberIn, rowIn, type CellRect, type MapPart, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
-import { boxOfPart, meet, widened, type Box, type Reach } from './tile-box.js';
-import { Depth } from './tile-depth.js';
+import { boxOfPart, farthestAlong, meet, widened, type Box, type Reach } from './tile-box.js';
+import { DEPTH_ROOM, Depth } from './tile-depth.js';
 import type { Land, Standing } from './tile-land.js';
 import { LIGHT_REACH, lightOf } from './tile-lights.js';
 import type { CityLook, LookProp } from './tile-look.js';
@@ -83,6 +83,8 @@ export class City {
   /** How far the houses are drawn past the reach of the cell they are asked for by, and over how many cells that keep theirs a difference can reach. */
   readonly reach: Reach;
   readonly influence: number;
+  /** How many cells around a part of the map the houses that are drawn there go by at most: a quarter is built on as a whole. */
+  readonly room: number;
   /** How far the light of a house reaches past that, in cells. */
   private readonly glow: number;
   /** How many pixels a cell has for the buildings, and how many cells a square of the plan of their city, {@link CELL_SIDE} pixels a side: far away the same building takes more cells. */
@@ -127,6 +129,7 @@ export class City {
     const strays = FARTHEST_OFF * (this.span - 1) / CELL_SIDE;
     this.reach = { side: (widest / 2 + 2) / this.unit + strays + this.glow, up: (TALLEST_BUILDING + 2) / this.unit + strays + this.glow, down: 3 / this.unit + strays + this.glow };
     this.influence = Math.ceil(Math.max(TALLEST_BUILDING, ...looks.map(({ fringe }) => RAGGED.least + fringe)) / this.unit + GROUND_REACH);
+    this.room = farthestAlong(this.reach) + this.span + Math.max(...looks.map(({ plan }) => plan.widest)) / this.unit + DEPTH_ROOM;
   }
 
   /** Takes over what `before` has found where it would find the same: it is the one of a map that shows other terrains only in the box `ground`, and other things, but for houses, only in `changed` around that. */

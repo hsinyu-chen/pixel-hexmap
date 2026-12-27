@@ -1,6 +1,7 @@
 import { picturesOf, type ChunkPart } from './chunk-painter.js';
 import type { GridSize } from './hex-layout.js';
 import type { PixelBox } from './hex-scene.js';
+import { letGo } from './tile-pixels.js';
 import { boxOfChunk, keyOf, type ChunkSpot } from './view-levels.js';
 
 interface Chunk {
@@ -86,6 +87,7 @@ export class ChunkStore {
     if (!known) return;
     this.pixels -= pixelsOf(known.part);
     parts.delete(name);
+    for (const pixels of picturesOf(known.part)) letGo(pixels);
   }
 }
 

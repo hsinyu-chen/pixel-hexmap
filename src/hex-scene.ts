@@ -9,6 +9,7 @@ import { around, boxOfPart, type Box } from './tile-box.js';
 import { shownGround, type FootedTerrain, type Footing } from './tile-ground.js';
 import { recipeIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
+import { marksOf, type Mark } from './tile-marks.js';
 import { hasStraightEdges, inkOf, paramsOf, spillOf, standsAround, stripOf } from './tile-params.js';
 import { colorOf, rgbOf } from './tile-pixels.js';
 import { CELL_SIDE, namedParams, type TileParam, type TileParamValues, type TileRecipe } from './tile-recipe.js';
@@ -67,6 +68,8 @@ export interface HexScene {
   readonly under: Int16Array;
   /** The cells seen that have a marker, which the props keep off as far as there is room beside it. */
   readonly marked: ReadonlySet<number>;
+  /** The pictures over the towns, each in the middle of all the cells of one. */
+  readonly marks: readonly Mark[];
   /** The outlines of the cells show. */
   readonly gridLines: boolean;
 }
@@ -143,7 +146,8 @@ export function scenesOf(map: HexMap): (side: number, view?: FarView) => HexScen
   return (side, view = CLOSE) => {
     const looks = recipes.map(recipe => lookAt(recipe, side, view));
     under ??= looks.some(({ band }) => band?.covers === false) ? groundUnder(ground, looks, map, terrain, footed, land) : ground;
-    return { ...wholeOf(map), side, view, looks, keys, groundKeys, towns, terrain, land, ground, under, marked, gridLines };
+    const scene = { ...wholeOf(map), side, view, looks, keys, groundKeys, towns, terrain, land, ground, under, marked, gridLines };
+    return { ...scene, marks: marksOf(scene) };
   };
 }
 
