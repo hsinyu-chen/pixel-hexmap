@@ -1,5 +1,6 @@
+import { kindOf } from '../hex-map.js';
 import type { KindLook, TerrainLook } from '../looks.js';
-import { RING, type Kind } from './closer-towns.js';
+import { RING } from './closer-towns.js';
 
 /** What a closer map makes of a look, by how far after it that is among the looks of the map: the look itself comes first. */
 export const SLOT = {
@@ -35,12 +36,6 @@ export class CloserLooks {
     }
     return number;
   }
-}
-
-/** The kind of a look; null for one that is no kind of terrain. */
-export function kindOf(look: TerrainLook): Kind {
-  const kind = partsOf(look)?.kind ?? null;
-  return kind === 'plain' ? null : kind;
 }
 
 /** `look` and what is made of it, in the order of {@link SLOT}. */

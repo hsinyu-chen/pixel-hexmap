@@ -77,4 +77,34 @@ const { buildings: [cathedral], gates, walk } = closerTown(near.townJob(0));
 const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where there is none
 // #endregion
 
-export { biomes, cathedral, city, foodAt, island, map, near, part, realm, rivers, roads, scene, towns, way, world };
+// #region farther
+import { fartherSource, type CellSource, type MapPart } from 'pixel-hexmap';
+
+const source: CellSource = { cols: near.cols, rows: near.rows, looks: near.looks, cellsIn: asked => closerCells(near.job(asked)).cells };
+
+/** `of`, with each part kept under a key that is another one when the cells are. */
+function keeping(of: CellSource, keyOf: (asked: MapPart) => string): CellSource {
+  const kept = new Map<string, Promise<ArrayLike<number>>>();
+  const cellsIn = (asked: MapPart) => {
+    const key = keyOf(asked);
+    const known = kept.get(key);
+    if (known) return known;
+    const cells = Promise.resolve(of.cellsIn(asked));
+    kept.set(key, cells);
+    cells.catch(() => kept.delete(key));
+    return cells;
+  };
+  return { ...of, cellsIn };
+}
+
+const keyNear = (asked: MapPart) => JSON.stringify(near.job(asked));
+const five = fartherSource(keeping(source, keyNear), 5);   // 5 × 5 cells in each
+const keyFive = (asked: MapPart) => JSON.stringify([5, asked, five.partsUnder(asked).map(keyNear)]);
+const fifteen = fartherSource(keeping(five, keyFive), 3);   // 15 × 15 of the closest ones
+
+// Harrowgate with the land around it.
+const around = { west: Math.round(x / 5) - 20, north: 2 * Math.round(y / 10) - 16, cols: 40, rows: 32 };
+const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), looks: five.looks };
+// #endregion
+
+export { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, map, near, part, realm, rivers, roads, scene, towns, way, world };

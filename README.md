@@ -1058,6 +1058,49 @@ await view.show(map);
 
 What `HexCanvas` and `paintMap` draw is one picture. In it a cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2 pixels, so that a picture has at most 4 million pixels and no side over 16,384, which every browser can draw; `pixelsPerCell` says how many a cell has. Below 24 the water stands still. From about a million cells, or 8,000 along one side, even 2 pixels are more than these limits.
 
+### Maps made a part at a time
+
+A map of thousands of cells on a side is not made whole to be looked at. A `CellSource` is one that gives its cells a part at a time: `cols`, `rows` and `looks` as a `HexMap` has them, and `cellsIn(part)`, the cells of a rectangle of it by `row * cols + col` from its own corner, at once or later. They can be made when they are asked for, as here, or come from a worker, a database or a server.
+
+<!-- examples/random.ts#farther -->
+```ts
+import { fartherSource, type CellSource, type MapPart } from 'pixel-hexmap';
+
+const source: CellSource = { cols: near.cols, rows: near.rows, looks: near.looks, cellsIn: asked => closerCells(near.job(asked)).cells };
+
+/** `of`, with each part kept under a key that is another one when the cells are. */
+function keeping(of: CellSource, keyOf: (asked: MapPart) => string): CellSource {
+  const kept = new Map<string, Promise<ArrayLike<number>>>();
+  const cellsIn = (asked: MapPart) => {
+    const key = keyOf(asked);
+    const known = kept.get(key);
+    if (known) return known;
+    const cells = Promise.resolve(of.cellsIn(asked));
+    kept.set(key, cells);
+    cells.catch(() => kept.delete(key));
+    return cells;
+  };
+  return { ...of, cellsIn };
+}
+
+const keyNear = (asked: MapPart) => JSON.stringify(near.job(asked));
+const five = fartherSource(keeping(source, keyNear), 5);   // 5 × 5 cells in each
+const keyFive = (asked: MapPart) => JSON.stringify([5, asked, five.partsUnder(asked).map(keyNear)]);
+const fifteen = fartherSource(keeping(five, keyFive), 3);   // 15 × 15 of the closest ones
+
+// Harrowgate with the land around it.
+const around = { west: Math.round(x / 5) - 20, north: 2 * Math.round(y / 10) - 16, cols: 40, rows: 32 };
+const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), looks: five.looks };
+```
+
+`fartherSource(source, by)` is the same land from farther away, with `by` × `by` cells in one, an odd number: as pictures of all of a country need it, and again a `CellSource`, so that the next one is best made from it, not from the closest cells.
+
+- A cell has the terrain that most of it has. Rivers, roads, walls and gates are there wherever they go through, as whole as they were and one cell wide, or more where they were wider than `by`. In front is the gate, then houses, the road, the river and the wall.
+- Houses show where they are a third of a cell, and in a cell that has more of them than any beside it, so that a village can still be found. Of several side by side it may be only the largest, and a small walled town can be no more than its gate from very far away.
+- It is unseen where more than half of it is. So make it from all cells, and lay the fog over it after that.
+- A part is the same whichever others are asked for. It asks the source for parts of 256 × 256 cells, counted from the corner of the map, four at once at most each time, and keeps none of them, so memory is no matter however large the map is. What takes long to make you keep yourself, as `keeping` does, which never drops anything.
+- `partsUnder(part)` are the parts that one is made from. With a key for each of those, such as the job of `closerWorld`, a key for it is made of all of them, `by` and the part itself, as many parts can be made from the same ones: when a town changes, the parts above it have another key, and all others are still good. Keys that are to last, in a database, are better a hash of these long texts, and need `looks` in them too, as what kind each look is decides what shows.
+
 ## Limits
 
 - Pass recipes and names from elsewhere through `readTileRecipe` or `readLook` first. `hexScene` throws for a map that does not hold together, but does not check recipes.

@@ -117,3 +117,5 @@ export const piecesOf = (one: HexMap, kinds: readonly string[]) => {
 export const countOf = (one: HexMap, ...kinds: readonly string[]) => Array.from(one.cells).filter((_, cell) => kinds.includes(kindIn(one, cell) ?? '')).length;
 /** So many buildings in a row through a town. */
 export const rowOf = (count: number) => Array.from({ length: count }, (_, i) => ({ at: { x: 2 * i / (count - 1) - 1, y: 0 } }));
+/** The `cols` × `rows` cells from a corner of a larger list of them. */
+export const cutFrom = (list: ArrayLike<number>, of: MapPart, { west, north, cols, rows }: MapPart) => Array.from({ length: cols * rows }, (_, cell) => list[(north - of.north + Math.floor(cell / cols)) * of.cols + west - of.west + cell % cols]);

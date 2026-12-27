@@ -1058,6 +1058,49 @@ await view.show(map);
 
 `HexCanvas` 和 `paintMap` 畫的是一整張圖,一格寬 24 像素。地圖太大時格子會縮小,最小 2 像素,讓一張圖不超過 400 萬像素、單邊不超過 16,384 像素,這是各家瀏覽器都畫得出來的大小;`pixelsPerCell` 會告訴你一格是幾像素。小於 24 時水不會動。大約從一百萬格、或單邊八千格起,就算每格 2 像素也會超過上限。
 
+### 一塊一塊做的地圖
+
+一邊幾千格的地圖,不會為了看而整張做出來。`CellSource` 是一次給一塊的地圖:`cols`、`rows`、`looks` 和 `HexMap` 一樣,`cellsIn(part)` 給出其中一個長方形的格子,從那一塊自己的左上角算 `row * cols + col`,可以馬上給,也可以晚點給。格子可以像這裡要了才算,也可以來自 worker、資料庫或伺服器。
+
+<!-- examples/random.ts#farther -->
+```ts
+import { fartherSource, type CellSource, type MapPart } from 'pixel-hexmap';
+
+const source: CellSource = { cols: near.cols, rows: near.rows, looks: near.looks, cellsIn: asked => closerCells(near.job(asked)).cells };
+
+/** `of`, with each part kept under a key that is another one when the cells are. */
+function keeping(of: CellSource, keyOf: (asked: MapPart) => string): CellSource {
+  const kept = new Map<string, Promise<ArrayLike<number>>>();
+  const cellsIn = (asked: MapPart) => {
+    const key = keyOf(asked);
+    const known = kept.get(key);
+    if (known) return known;
+    const cells = Promise.resolve(of.cellsIn(asked));
+    kept.set(key, cells);
+    cells.catch(() => kept.delete(key));
+    return cells;
+  };
+  return { ...of, cellsIn };
+}
+
+const keyNear = (asked: MapPart) => JSON.stringify(near.job(asked));
+const five = fartherSource(keeping(source, keyNear), 5);   // 5 × 5 cells in each
+const keyFive = (asked: MapPart) => JSON.stringify([5, asked, five.partsUnder(asked).map(keyNear)]);
+const fifteen = fartherSource(keeping(five, keyFive), 3);   // 15 × 15 of the closest ones
+
+// Harrowgate with the land around it.
+const around = { west: Math.round(x / 5) - 20, north: 2 * Math.round(y / 10) - 16, cols: 40, rows: 32 };
+const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), looks: five.looks };
+```
+
+`fartherSource(source, by)` 是同一片土地從更遠的地方看,一格是原本的 `by` × `by` 格,`by` 是奇數。畫整個國家時用它。它也是一個 `CellSource`,所以更遠的一層從它做,不必從最近的格子做。
+
+- 一格取裡面最多的那種地形。河、路、牆、城門只要經過就算,原本相連的還是相連,一格寬;原本比 `by` 還寬的,會不只一格。誰蓋住誰的順序是城門、房子、路、河、牆。
+- 房子佔一格的三分之一以上時會顯示,比相鄰每一格的房子都多時也會,所以小村子還是找得到。好幾座緊鄰時可能只剩最大的那座;有城牆的小鎮從很遠的地方看,可能只剩城門。
+- 一格裡沒看過的超過一半,就是沒看過。所以先用全部的格子縮,再蓋上迷霧。
+- 一塊的格子不會因為旁邊要了哪些塊而不同。它向來源要的是從地圖左上角算起、256 × 256 格的塊,每次要的時候同時最多四塊,用完不留,所以地圖多大都不佔記憶體。算起來久的,像 `keeping` 那樣自己留著;它不會丟掉任何東西。
+- `partsUnder(part)` 是這一塊由下面哪些塊做成。下面每一塊都有鍵時(例如 `closerWorld` 的 job),把它們、`by` 和這一塊本身合起來,就是這一塊的鍵(同一組下面的塊可以做出很多不同的塊):一座城鎮改了,只有蓋到它的塊換鍵,其他的都還能用。要長期存在資料庫裡的鍵,用這段長文字的雜湊比較好,而且要把 `looks` 也算進去,因為每個圖樣是哪一種地形,會決定顯示什麼。
+
 ## 限制
 
 - 外面來的配方與名稱先用 `readTileRecipe` 或 `readLook` 讀過。地圖本身有問題時 `hexScene` 會丟出錯誤,但它不檢查配方。

@@ -96,7 +96,7 @@ describe('the examples', () => {
   });
 
   it('random: makes a map, and one with biomes of its own', async () => {
-    const { biomes, cathedral, city, foodAt, island, map, near, part, rivers, roads, scene, towns, way } = await import('../examples/random.ts');
+    const { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, map, near, part, rivers, roads, scene, towns, way } = await import('../examples/random.ts');
     expect(paintMap(scene).width).toBe(40.5 * 24);
     expect(towns.length).toBeGreaterThan(1);
     expect([...rivers, ...roads].flat().every(cell => cell < map.cells.length)).toBe(true);
@@ -107,6 +107,10 @@ describe('the examples', () => {
     expect(city.looks[city.cells[(Math.floor(on / near.cols) - part.north) * part.cols + on % near.cols - part.west]]).toEqual({ kind: 'structure', size: 'large' });
     expect(way!.meters).toBeGreaterThan(500);
     expect(way!.cells.at(-1)).toBe(on);
+    expect(Array.from(farOff.cells, cell => farOff.looks[cell])).toEqual(expect.arrayContaining(['river', 'road']));
+    const corner = { west: 0, north: 0, cols: 10, rows: 10 };
+    expect(new Set([corner, { ...corner, west: 20 }, { ...corner, cols: 20 }].map(keyFive)).size).toBe(3);
+    expect(fifteen.cols).toBe(Math.ceil(near.cols / 15));
   });
 
   it('fog: hides what was not seen', async () => {

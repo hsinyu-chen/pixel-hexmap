@@ -1,5 +1,5 @@
 import { centerAt, type GridSize, type MapPart, type MapPoint } from '../hex-layout.js';
-import { UNSEEN, assertHexMap, type HexMap } from '../hex-map.js';
+import { UNSEEN, assertHexMap, assertPart, kindOf, type HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
 import { assertWhole, clamp, remembered } from '../tile-values.js';
 import { MOST_OFF, coarserBy, finerBy } from './closer-bend.js';
@@ -8,7 +8,7 @@ import { spotOf, type DrawnCurve, type Spot } from './closer-drawn.js';
 import { VERSION, type CloserJob } from './closer-job.js';
 import { FirstLand } from './closer-land.js';
 import { curvesOf, linesOf, type Curve } from './closer-lines.js';
-import { CloserLooks, SLOT, kindOf } from './closer-looks.js';
+import { CloserLooks, SLOT } from './closer-looks.js';
 import { ALONE, RING, gatheringsOf, settlementsOf, type Gathering, type Water } from './closer-towns.js';
 import { shoresOf } from './closer-shore.js';
 import { reachOf, type Slide } from './closer-slide.js';
@@ -300,12 +300,6 @@ function assertTowns(towns: readonly CloserTown[], map: GridSize): void {
     for (const { size } of grounds) if (!(size > 0 && size < Infinity)) throw new Error(`\`size\` is ${String(size)}; it takes a number above 0.`);
     assertWhole({ bridges }, 0);
   }
-}
-
-function assertPart({ west, north, cols, rows }: MapPart, map: GridSize): void {
-  assertWhole({ west, north }, 0);
-  assertWhole({ cols, rows }, 1);
-  if (west + cols > map.cols || north + rows > map.rows) throw new Error(`The part goes to column ${west + cols} and row ${north + rows}; the map has ${map.cols} and ${map.rows}.`);
 }
 
 /** The part of a map with all of an extent and some room around it, as far as the map goes. */

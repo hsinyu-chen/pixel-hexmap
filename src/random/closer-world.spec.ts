@@ -3,7 +3,7 @@ import { cellAt, centerOf, type MapPart } from '../hex-layout.js';
 import { UNSEEN, type HexMap } from '../hex-map.js';
 import { readLook, type TerrainLook } from '../looks.js';
 import { STYLE_IDS } from '../styles.js';
-import { CAPITAL, CASTLE, COASTS, SECOND, cellsIn, countOf, drawn, kindIn, map, near, partAt, partOf, piecesOf, places, rowOf, type Part } from '../testing/closer-parts.js';
+import { CAPITAL, CASTLE, COASTS, SECOND, cellsIn, countOf, cutFrom, drawn, kindIn, map, near, partAt, partOf, piecesOf, places, rowOf, type Part } from '../testing/closer-parts.js';
 import { hash } from '../tile-noise.js';
 import { closerCells } from './closer-cells.js';
 import type { CloserJob } from './closer-job.js';
@@ -20,9 +20,6 @@ const apart = (whole: HexMap, { map: part, middles }: Part, of: readonly string[
     .filter(beside => beside > cell && middles.has(beside) && of.includes(kindIn(whole, beside) ?? '')).map(beside => [cell, beside]));
   return { pairs: pairs.length, broken: pairs.filter(([cell, beside]) => { const [a, b] = [nearest(cell), nearest(beside)]; return a === undefined || b === undefined || pieces.get(a) !== pieces.get(b); }) };
 };
-
-/** The `cols` × `rows` cells from a corner of a larger list of them. */
-const cutFrom = (list: ArrayLike<number>, of: MapPart, { west, north, cols, rows }: MapPart) => Array.from({ length: cols * rows }, (_, cell) => list[(north - of.north + Math.floor(cell / cols)) * of.cols + west - of.west + cell % cols]);
 
 /** Checks that parts of a part have the cells that it has, and come from their jobs as text too. */
 const expectSame = (world: CloserWorld, whole: MapPart, side: number) => {
