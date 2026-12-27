@@ -1044,6 +1044,7 @@ await view.show(map);
 - `setFilters` 和 `setHdrLights` 的作用和 `HexCanvas` 的一樣,但不用給 canvas。水也不用,`moveWater` 讓它在一格 12 像素以上時流動。
 - 一格在元素裡的位置用 `cellAt` 和 `centerOf` 算,換算成 `mapSpan` 的比例。你放進這個元素的東西會疊在地圖上面。
 - `new HexView(sheet, { workers, mostPixels })`:不寫的話用 3 個 Worker,畫好的部分最多留 1,600 萬像素,每個 4 位元組。留少一點比較省記憶體,但捲回來時要重畫的比較多。
+- 地圖可以大到一百萬格:Worker 只準備它要畫的那一塊和周圍的地。在 Chrome 裡,1000 × 1000 格的地圖用 3 個 Worker,網頁最多大約用 800 MB;再蓋上一個遮住整張地圖的濾鏡,大約 900 MB。
 - Vite 8 和 webpack 會自己找到 Worker 的程式。Vite 7 的開發伺服器要在設定裡加上 `optimizeDeps: { exclude: ['pixel-hexmap'] }`。Angular 不會處理套件裡的 Worker:在你自己的 worker 檔裡 import `pixel-hexmap/worker`,再傳入 `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`。Worker 開不起來時,由網頁自己一點一點畫。
 - `dispose()` 會停掉 Worker,並把地圖從網頁上拿掉。
 
