@@ -318,7 +318,7 @@ This was measured on maps of 32 × 20 and 36 × 22 cells, with models from 26B u
 
 ### A world
 
-A setting that is written down already, on one page or on many, can become a map of the towns, lands, rivers and lakes that it tells of. It takes two questions. The first is what the map shows, and how far across that is; the second, where each of these things is. The user message is the setting both times, as it is. With a long setting, put it first and the `system` text after it in the same message: some models think before they answer only then.
+A setting that is written down already, on one page or on many, can become a map of the towns, lands, rivers and lakes that it tells of. It takes two questions. The first is what the map shows, and how far across that is; the second, where each of these things is. The user message is the setting both times, as it is. With a long setting, put it first and the `system` text after it in the same message: some models think before they answer only then. The map comes out better from the parts that tell where places are and how far apart than from the whole of a long setting, so give only these, word for word, where you can pick them out.
 
 <!-- examples/model.ts#world -->
 ```ts

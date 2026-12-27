@@ -351,7 +351,7 @@ function thingOf(of: Placed['of'], { name: named, where, radius }: Record<string
 
 /** One of `relations` for each thing that they are from: the first of those that have the most words of the setting, those for a direction before all. */
 function oneOfEach(relations: readonly Record<string, unknown>[]): Record<string, unknown>[] {
-  const wordsIn = ({ heading, said, distance }: Record<string, unknown>) => (isDistance(distance) ? (textOf(heading) ? 2 : 0) + (textOf(said) ? 1 : 0) : -1);
+  const wordsIn = ({ heading, said, distance }: Record<string, unknown>) => (isDistance(distance) ? (headingOf(heading) ? 2 : 0) + (textOf(said) ? 1 : 0) : -1);
   return relations.filter((relation, _, all) => {
     const same = all.filter(({ from }) => textOf(from) === textOf(relation['from']));
     return relation === same.reduce((best, other) => (wordsIn(other) > wordsIn(best) ? other : best));
@@ -367,7 +367,7 @@ function relationOf(thing: Pick<Placed, 'of' | 'name'>, { from, heading, directi
   if (isMisread) report({ code: 'misread', ...thing, from: textOf(from), distance, unit: known, taken: own });
   // What the setting has at a distance is not right there: some models write `here` where it has no direction.
   const isHere = distance === 0 || (direction === 'here' && !textOf(said));
-  return [{ from: textOf(from), direction: isHere ? 'here' : isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far, words: { ...(heading !== undefined && { direction: textOf(heading) }), ...(said !== undefined && { distance: textOf(said) }) } }];
+  return [{ from: textOf(from), direction: isHere ? 'here' : isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far, words: { ...(heading !== undefined && { direction: headingOf(heading) }), ...(said !== undefined && { distance: textOf(said) }) } }];
 }
 
 /** `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with `unit` left as it was. */
@@ -379,6 +379,8 @@ function distanceSaid(distance: number, unit: keyof typeof LENGTHS, said: string
 }
 
 const isDistance = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value < Infinity;
+/** The words of a setting for a direction. Some models write a word of the question there instead, where the setting has none. */
+const headingOf = (value: unknown) => (/^(here|none|unsaid)$/i.test(textOf(value)) ? '' : textOf(value));
 const textOf = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const isOneOf = <T extends string>(words: readonly T[]) => (value: unknown): value is T => (words as readonly unknown[]).includes(value);
 const isKeyOf = <K extends string>(words: Readonly<Record<K, unknown>>, value: unknown): value is K => typeof value === 'string' && Object.hasOwn(words, value);

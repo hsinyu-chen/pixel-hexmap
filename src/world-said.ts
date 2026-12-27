@@ -18,10 +18,13 @@ function numberOf(run: string): number {
   return sum + last;
 }
 
-/** The number in the words of a setting, in digits or in Chinese or Japanese numerals; null without one, or with more than one. */
+/** 數十 and 十幾: some tens, and ten and some, but not 里數百二十, where the first two are a word. */
+const VAGUE = /(?:[幾几]|(?<![里程日天步人])[數数])(?:[十百千萬]|10+(?!\d))|[十百千萬0][數数幾几]/;
+
+/** The number in the words of a setting, in digits or in Chinese or Japanese numerals; null without one, with more than one, or with one that is not definite. */
 export function numberIn(words: string): number | null {
   const plain = words.normalize('NFKC').replace(/[廿两兩零万]/g, sign => ({ 廿: '二十', 零: '〇', 万: '萬' })[sign] ?? '二');
   const runs = plain.match(/\d(?:[\d.,]*\d)?|[〇一二三四五六七八九十百千萬半]+/g) ?? [];
-  const number = runs.length === 1 ? numberOf(runs[0]) : NaN;
+  const number = runs.length === 1 && !VAGUE.test(plain) ? numberOf(runs[0]) : NaN;
   return Number.isNaN(number) ? null : number;
 }
