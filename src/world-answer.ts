@@ -6,7 +6,7 @@ import type { MapProblem } from './random/world-problem.js';
 import { clamp, isRecord } from './tile-values.js';
 import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
 import { numberIn } from './world-said.js';
-import { FARTHEST, apart, guessesOf, harboured, isSamePoint, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
+import { FARTHEST, USUAL_OFF, apart, guessesOf, harboured, isSamePoint, isWordless, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
 
 const DIRECTION_NAMES = Object.keys(DIRECTIONS) as readonly Direction[];
 /** With more than `far` times as far as the map goes the unit was not meant, where the number alone is at least `near` of that. */
@@ -188,7 +188,34 @@ export function toldFromAnswer(answer: unknown, scope: WorldScope): ToldWorld | 
     return name ? [{ name, through, into: textOf(river['into']) }] : [];
   });
   const outside = listOf(answer['outside'], MOST.outside).flatMap(({ name, direction }) => (textOf(name) && isOneOf(DIRECTION_NAMES)(direction) ? [{ name: textOf(name), direction }] : []));
-  return { places, lands, lakes, rivers, outside, problems };
+  const others = [...places.map(place => ({ ...place, radius: 0 })), ...lakes, ...lands];
+  const whereOf = (thing: ToldThing) => thing.where.filter(relation => !isSaidBack(relation, thing, places[0], others)).map(relation => withDistance(relation, thing, others, lands, scope));
+  const placedAnew = <T extends ToldThing>(things: readonly T[]) => things.map((thing): T => ({ ...thing, where: whereOf(thing) }));
+  return { places: placedAnew(places), lands: placedAnew(lands), lakes: placedAnew(lakes), rivers, outside, problems };
+}
+
+/**
+ * `relation`, where some models write 0 for the distance and the setting has a direction alone: as far from a place as is usual, on the shore of a lake, or for a
+ * land at the edge of another. What is no land and is on a side of a land is in that, and what else is said of a thing tells better how far it is.
+ */
+function withDistance(relation: Relation, thing: ToldThing, others: readonly (ToldThing & Pick<ToldLand, 'radius'>)[], lands: readonly ToldThing[], { across }: WorldScope): Relation {
+  if (relation.direction === 'here' || relation.distance > 0) return relation;
+  const other = others.find(({ name, where }) => name === relation.from && where !== thing.where);
+  const isLand = (one?: ToldThing) => lands.some(({ where }) => where === one?.where);
+  if (!other || thing.where.length > 1 || (isLand(other) && !isLand(thing))) return { ...relation, direction: 'here' };
+  return { ...relation, distance: landRadius(other.radius, across) || across * USUAL_OFF, words: { ...relation.words, distance: '' } };
+}
+
+/**
+ * Whether some model has a thing `here` without a word at one that has words for where it is from it. Between the first place, which all is counted from, and what
+ * that is placed by, the words alone count. Any other thing keeps what it is said to be at, or nothing would tell where it is.
+ */
+function isSaidBack(relation: Relation, thing: ToldThing, first: ToldThing, others: readonly ToldThing[]): boolean {
+  const isEmpty = (one: Relation) => one.direction === 'here' && isWordless(one);
+  const isBySaid = (one: ToldThing, other: ToldThing) => one.where.some(({ from, direction, words }) => from === other.name && direction !== 'here' && Boolean(words?.direction));
+  if (!isEmpty(relation)) return false;
+  if (thing.where === first.where) return others.some(other => other.name === relation.from && isBySaid(other, first));
+  return thing.where.every(one => isEmpty(one) && one.from === first.name) && first.where[0]?.from === thing.name && isBySaid(first, thing);
 }
 
 /**
@@ -383,7 +410,8 @@ function relationOf(thing: Pick<Placed, 'of' | 'name'>, { from, heading, directi
   const isMisread = far > across * MISREAD.far && distance <= across && distance >= across * MISREAD.near;
   if (isMisread) report({ code: 'misread', ...thing, from: textOf(from), distance, unit: known, taken: own });
   // What the setting has at a distance is not right there: some models write `here` where it has no direction.
-  const isHere = distance === 0 || (direction === 'here' && !textOf(said));
+  const isAside = isOneOf(DIRECTION_NAMES)(direction) && headingOf(heading) !== '' && !textOf(said);
+  const isHere = (distance === 0 && !isAside) || (direction === 'here' && !textOf(said));
   return [{ from: textOf(from), direction: isHere ? 'here' : isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far, words: { ...(heading !== undefined && { direction: headingOf(heading) }), ...(said !== undefined && { distance: textOf(said) }) } }];
 }
 

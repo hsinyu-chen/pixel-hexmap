@@ -307,6 +307,56 @@ describe('worldFromAnswer', () => {
     });
   });
 
+  describe('where a model leaves out how far a thing is', () => {
+    const by = (from: string, heading: string, direction: string, distance = 0, said = '') => ({ from, heading, direction, said, unit: 'km', distance });
+    const land = (name: string, radius: number, ...where: readonly object[]) => ({ name, where, radius, height: 'flat', cover: 'grass' });
+    const tableOf = (places: Readonly<Record<string, readonly object[]>>, ...lands: readonly object[]) => toldFromAnswer({ places: Object.entries(places).map(([name, where]) => ({ name, kind: 'town', where })), lands }, scope)!;
+    const relationsOf = (table: ToldWorld, name: string) => [...table.places, ...table.lands].find(thing => thing.name === name)!.where.map(({ from, direction, distance }) => [from, direction, distance]);
+    const placedOf = (table: ToldWorld) => {
+      const { world, places, lands, problems } = worldFromTold(table, { ...scope, places: table.places.map(({ name }) => ({ name, inside: [] })), lands: table.lands.map(({ name }) => name), lakes: [], rivers: [] });
+      return { at: Object.fromEntries(places.map(({ name }, i) => [name, world.places[i].at])), radii: world.grounds!.map(({ radius }) => radius), guesses: Object.fromEntries([...places, ...lands].map(({ name, guesses }) => [name, guesses])), problems };
+    };
+    const downs = land('The Downs', 30, by('Harrowgate', 'to the south', 'south', 80, '80 km'));
+
+    it('has it on the side that the setting names: as far from a place as is usual, or at the edge of a land that another begins at', () => {
+      const table = tableOf({ Harrowgate: [], Saltmouth: [by('Harrowgate', 'to the east', 'east')] }, downs, land('The Fens', 20, by('The Downs', 'west of the Downs', 'west')));
+      expect([relationsOf(table, 'Saltmouth'), relationsOf(table, 'The Fens')]).toEqual([[['Harrowgate', 'east', 75]], [['The Downs', 'west', 30]]]);
+      expect(placedOf(table)).toMatchObject({ guesses: { Saltmouth: ['distance'], 'The Fens': ['distance'] }, problems: [] });
+      const unasked = { from: 'Harrowgate', heading: 'to the east', direction: 'east', unit: 'km', distance: 0 };
+      expect(placedOf(tableOf({ Harrowgate: [], Saltmouth: [unasked] })).guesses['Saltmouth']).toEqual(['distance']);
+    });
+
+    it('has a place that is on a side of a land in that, and the land goes no less far for it', () => {
+      const { at, radii, problems } = placedOf(tableOf({ Harrowgate: [], Mill: [by('The Downs', 'on its western rim', 'west')] }, downs));
+      expect([at['Mill'], radii, problems]).toEqual([{ x: 0, y: 80 }, [30], []]);
+    });
+
+    it('has it by the other of two that it is said to be from', () => {
+      const around = land('The Downs', 60, by('Harrowgate', 'around it', 'here'));
+      const north = [by('Harrowgate', 'to the north', 'north', 20, '20 km'), by('The Downs', 'in the north of the Downs', 'north')];
+      const { at, radii, problems } = placedOf(tableOf({ Harrowgate: [], Mill: north }, around, land('The Wood', 15, ...north)));
+      expect([at['Mill'], radii, problems]).toEqual([{ x: 0, y: -20 }, [60, 15], []]);
+    });
+
+    it('has it right there where the setting names no side, or says that it is', () => {
+      const table = tableOf({ Harrowgate: [], Saltmouth: [by('Harrowgate', '', 'east')], Mill: [by('Harrowgate', 'at its gates', 'here')], Inn: [by('Harrowgate', 'to the east', 'east', 0, 'at its gates')] });
+      for (const name of ['Saltmouth', 'Mill', 'Inn']) expect(relationsOf(table, name)).toEqual([['Harrowgate', 'here', 0]]);
+    });
+
+    it('does not have the first place at one that has words for where it is from it, or at what it has words for itself', () => {
+      const first = tableOf({ Harrowgate: [by('Saltmouth', '', 'here')], Saltmouth: [by('Harrowgate', 'to the east', 'east', 40)] });
+      expect([relationsOf(first, 'Harrowgate'), placedOf(first).at]).toEqual([[], { Harrowgate: { x: 0, y: 0 }, Saltmouth: { x: 40, y: 0 } }]);
+      const volcano = tableOf({ Harrowgate: [by('The Downs', 'to the north', 'north', 10)], Mill: [by('The Downs', 'to the south', 'south', 10)] }, land('The Downs', 5, by('Harrowgate', '', 'unsaid')));
+      expect([relationsOf(volcano, 'The Downs'), placedOf(volcano).at]).toEqual([[], { Harrowgate: { x: 0, y: -10 }, Mill: { x: 0, y: 10 } }]);
+    });
+
+    it('has it there all the same where nothing else would tell where it is, or the other says no more, or it has words for that', () => {
+      const others = { Harrowgate: [], Mill: [by('Harrowgate', 'to the east', 'east', 40), by('Saltmouth', 'to the north', 'north', 10)], Saltmouth: [by('Mill', '', 'here')] };
+      expect(relationsOf(tableOf(others), 'Saltmouth')).toEqual([['Mill', 'here', 0]]);
+      for (const [heading, back] of [['', ''], ['beside it', 'to the east']]) expect(relationsOf(tableOf({ Harrowgate: [by('Saltmouth', heading, 'here')], Saltmouth: [by('Harrowgate', back, 'east', 40)] }), 'Harrowgate')).toHaveLength(1);
+    });
+  });
+
   describe('has a land go', () => {
     const harrowgate = { name: 'Harrowgate', kind: 'town', where: where('Harrowgate', 'here', 0) };
     const radiusOf = (radius: number, places: object[], island = false) => worldFromAnswer({ places: [harrowgate, ...places], lands: [{ name: 'The Downs', where: where('Harrowgate', 'south', 100), radius, height: 'flat', cover: 'grass', island }] }, scope)!.world.grounds![0].radius;

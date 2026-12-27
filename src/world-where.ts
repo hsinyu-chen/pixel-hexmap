@@ -40,8 +40,8 @@ export interface Spot {
 
 /** How far a thing can be off what is said of it, as a part of the distance, and the cosine of how far off the direction. */
 const SLACK = { distance: 0.2, direction: 0.92 } as const;
-/** How far from the first a thing is that nobody says a distance of, by how far it is across the map. */
-const USUAL_OFF = 0.25;
+/** How far from another a thing is that nobody says a distance of, by how far it is across the map. */
+export const USUAL_OFF = 0.25;
 /** What is farther from the first than so many times across the map is not on it. */
 export const FARTHEST = 3;
 /** How far a land goes past the places in it, how far of the way to the nearest place that is not in it, and how far of the way across the map at least where it goes less far for that. */
@@ -241,7 +241,7 @@ export const isSamePoint = (one: MapPoint, other: MapPoint, across: number) => f
 const saidWay = ({ direction, words }: Relation) => (direction !== 'here' && words?.direction === '' ? null : direction);
 
 /** Whether the setting was asked for its words, and has none. */
-const isWordless = ({ words }: Relation) => words?.direction === '' && words.distance === '';
+export const isWordless = ({ words }: Relation) => words?.direction === '' && words.distance === '';
 
 /** What the setting does not say of where the thing at `spot` is. To be in a land or at a lake says both; `here` from a place is what some models write where they know neither. */
 export function guessesOf({ by }: Spot, things: readonly Placed[]): WhereField[] {
