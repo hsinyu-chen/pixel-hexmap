@@ -363,8 +363,7 @@ describe('HexView with a map of levels', () => {
     const leftOf = ({ data, width }: Pixels) => Array.from({ length: 200 }, (_, x) => [...data.subarray((width * 80 + x) * 4, (width * 80 + x) * 4 + 4)].join());
     const untilLeftIs = (filters: readonly MapFilter[]) => {
       const goal = leftOf(bench.expected(LAND, 6, filters).map);
-      // Looking all the time would leave none for the painting.
-      return vi.waitFor(() => expect(leftOf(bench.page.shownOn(bench.picture))).toEqual(goal), { timeout: 20_000, interval: 300 });
+      return eventually(() => expect(leftOf(bench.page.shownOn(bench.picture))).toEqual(goal));
     };
     if (when === 'later') await untilLeftIs([]);
     bench.view.setFilters([FILTERS.night]);

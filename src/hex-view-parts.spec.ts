@@ -93,7 +93,7 @@ describe('HexView, which paints a map from lands of parts of it', () => {
     for (let round = 0; round < 2; round++) {
       const [first, second] = [withCells(WIDE, [at(40 + round, 12)], nextLook), withCells(WIDE, [at(44, 11 + round), at(41, 14)], nextLook)];
       const showing = bench.view.show(first);
-      await new Promise(resolve => setTimeout(resolve, 5 * round));
+      if (round > 0) await new Promise(resolve => setTimeout(resolve));
       expect(await bench.view.show(second)).toBe(true);
       expect(await showing).toBe(false);
       bench.expectShown(second);

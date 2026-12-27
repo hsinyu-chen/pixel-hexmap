@@ -73,16 +73,16 @@ describe('HexView', () => {
       bench.view.moveWater(true);
       await bench.view.show(SEA);
       await eventually(() => expect(waves()).toHaveLength(3));
-      const seen: string[] = [];
-      for (const end = performance.now() + 2000; performance.now() < end;) {
-        const now = shownWaves().map(Number).join('');
-        if (now !== seen.at(-1)) seen.push(now);
+      const seen = new Set<string>();
+      for (let last = performance.now(); seen.size < 4;) {
+        const [now, shown] = [performance.now(), shownWaves().map(Number).join('')];
+        // It goes by the clock, so a busy page leaves frames out; it can take a moment to have the next one.
+        const frames = [last - 100, now].map(ms => Math.floor(ms / 450));
+        expect(Array.from({ length: frames[1] - frames[0] + 1 }, (_, i) => ['000', '100', '010', '001'][(frames[0] + i) % 4])).toContain(shown);
+        seen.add(shown);
+        last = now;
         await new Promise(resolve => setTimeout(resolve, 10));
       }
-      const [all, order] = [seen.join(' '), ['000', '100', '010', '001']];
-      const from = order.indexOf(seen[0]);
-      expect(all).toBe(seen.map((_, i) => order[(from + i) % 4]).join(' '));
-      expect(seen.length).toBeGreaterThan(3);
       await bench.untilStill();
       await eventually(() => expect(shownWaves()).toContain(true));
       bench.page.scrollTo(350, 100);

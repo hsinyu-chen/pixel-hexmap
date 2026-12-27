@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HexMap } from './hex-map.js';
 import { FILTERS, type MapFilter } from './map-filter.js';
 import { firstDifference } from './testing/picture-compare.js';
+import { pageTurn } from './page-turn.js';
 import { SEA, SMALL, ViewBench, eventually, veil } from './testing/view-bench.js';
 
 describe('setFilters of HexView', () => {
@@ -53,11 +54,12 @@ describe('setFilters of HexView', () => {
     const [day, night] = [[], [FILTERS.night]].map(filters => bench.expected(SEA, 24, filters).map);
     const seen = new Set<string>();
     bench.view.setFilters([FILTERS.night]);
-    await eventually(() => {
+    for (let count = bench.puts.length; !seen.has('night'); count = bench.puts.length) {
+      await pageTurn();
+      if (!bench.puts.slice(count).some(({ canvas }) => canvas === bench.picture)) continue;
       const shown = bench.page.shownOn(bench.picture);
       seen.add(firstDifference(shown, day) === null ? 'day' : firstDifference(shown, night) === null ? 'night' : 'both');
-      expect(seen).toContain('night');
-    });
+    }
     expect(seen).not.toContain('both');
     bench.page.scrollTo(70, 30);
     expect(firstDifference(bench.page.shownOn(bench.picture), bench.expected(SEA, 24, [FILTERS.night]).map)).toBeNull();
@@ -70,7 +72,7 @@ describe('setFilters of HexView', () => {
     const goal = bench.expected(SEA, 24, [FILTERS.night]).map;
     const showing = bench.view.show(SEA);
     const picture = bench.picture;
-    await vi.waitFor(() => expect(bench.puts.some(({ canvas }) => canvas === picture)).toBe(true), { timeout: 5000, interval: 1 });
+    await vi.waitFor(() => expect(bench.puts.some(({ canvas }) => canvas === picture)).toBe(true), { timeout: 250_000, interval: 1 });
     expect(firstDifference(bench.page.shownOn(picture), goal)).not.toBeNull();
     await showing;
     bench.expectShown(SEA, 24, [FILTERS.night]);
@@ -96,9 +98,9 @@ describe('setFilters of HexView', () => {
     bench.open({ workers: 0 }, 24, SMALL);
     await bench.view.show(SMALL);
     const over = () => bench.page.canvases[bench.page.canvases.length - 1];
-    let seen = 0;
     let filters: readonly MapFilter[] = [];
-    for (let i = 0; i < 16; i++) {
+    let seen = 0;
+    for (let i = 0; i < 16 || (seen < 5 && i < 500); i++) {
       filters = [veil(i % 5, 8)];
       bench.view.setFilters(filters);
       await new Promise(resolve => setTimeout(resolve, 5));

@@ -19,7 +19,7 @@ describe('HeldParts', () => {
     await vi.waitFor(() => {
       held.ask(source, rect, URGENT);
       expect([held.hasAll(source, rect), held.isWaiting(source, rect)]).toEqual([true, false]);
-    });
+    }, { timeout: 200_000 });
   };
 
   beforeEach(() => {

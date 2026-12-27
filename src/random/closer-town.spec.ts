@@ -281,7 +281,7 @@ describe('closerTown', () => {
     expect(bridgesIn(...RIVERS.one, 1, 4).bridges).toBe(4);
   });
 
-  it('puts nothing in the water, and what is in a town beside its houses', { timeout: 120_000 }, () => {
+  it('puts nothing in the water, and what is in a town beside its houses', () => {
     for (let seed = 0; seed < 20; seed++) {
       const { map: one, towns } = randomMap({ cols: 44, rows: 34, seed, towns: 2, rivers: 4, land: LANDS[seed % LANDS.length] });
       const roll = new Chance(seed).rolls();
@@ -343,7 +343,7 @@ describe('closerTown', () => {
     expect(plan.walk(plan.quarters[0]!.at, plan.middle)).not.toBeNull();
   });
 
-  it('has bridges in a town of any size', { timeout: 60_000 }, () => {
+  it('has bridges in a town of any size', () => {
     const [one, cell] = RIVERS.one;
     const world = closerWorld({ map: one, cellSize: 60, seed: 1, towns: [{ cell }] });
     expect(world.townJob(0).land.bridges.length).toBeGreaterThan(3);

@@ -59,7 +59,7 @@ describe('fartherSource', () => {
     expect(count).toBeLessThan(4);
   });
 
-  it('keeps rivers and roads whole and one cell wide, and the settlements in sight', { timeout: 120_000 }, async () => {
+  it('keeps rivers and roads whole and one cell wide, and the settlements in sight', async () => {
     const at = (x: number, y: number) => ({ x, y });
     const { map } = worldMap({ cellSize: 5, seed: 1, world: {
       sea: ['east'], ways: 'paved', width: 130, height: 100,

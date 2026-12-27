@@ -361,7 +361,7 @@ describe('HexCanvas', () => {
       });
       told = [];
       expect(await hex.restore(hexScene(lakeIn()), picture)).toBe(false);
-      await vi.waitFor(() => expect(told).toHaveLength(next ? 2 : 1));
+      await until(() => told.length === (next ? 2 : 1));
       if (next) expect(firstDifference(shown(onCanvas()), expected(next))).toBeNull();
     });
 

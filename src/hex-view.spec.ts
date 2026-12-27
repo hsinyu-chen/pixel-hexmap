@@ -156,7 +156,7 @@ describe('HexView', () => {
     for (let col = 1; col < 7; col++) {
       map = changedAt(map, cellAt(col, 2));
       shown.push(bench.view.show(map));
-      await new Promise(resolve => setTimeout(resolve, 5));
+      await new Promise(resolve => setTimeout(resolve));
     }
     const last = await Promise.all(shown);
     expect(last.at(-1)).toBe(true);
