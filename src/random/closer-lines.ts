@@ -30,7 +30,7 @@ export interface Curve {
 export const WAY: Kinds = ['road', 'track', 'gate'];
 /** From how many cells of the first map on a river has how many cells beside each of its middle ones: all, or the two to the east and southeast, which make it two wide whichever way it goes. */
 const WIDTHS = [{ from: 25, more: 6 }, { from: 11, more: 2 }];
-/** How far a road goes straight on where it crosses something, and how far beside a river one runs that goes along it, in cells of the first map. */
+/** How far a road goes straight on where it crosses something, and how far beside a river or a wall one runs that goes along it, in cells of the first map. */
 const [STRAIGHT, BESIDE] = [0.35, 0.3];
 /** How many cells of road hide a river at most. */
 const LONGEST_BRIDGE = 3;
@@ -180,7 +180,7 @@ function lengthsOf(net: Net, isMouth: (cell: number) => boolean): ReadonlyMap<nu
 }
 
 /** The lines of a map as they are drawn on the closer one, in their order: of two rivers and of two walls in one place the later one counts, of two roads the first. */
-export function curvesOf({ rivers, roads, walls, lengths }: Lines, { centres }: Grid, kinds: Kinds): Readonly<Record<'rivers' | 'roads' | 'walls', readonly Curve[]>> {
+export function curvesOf({ rivers, roads, walls, lengths }: Lines, { centres, neighbours }: Grid, kinds: Kinds, { walledIn }: Settlements): Readonly<Record<'rivers' | 'roads' | 'walls', readonly Curve[]>> {
   const between = (one: number, other: number): MapPoint => ({ x: (centres[one].x + centres[other].x) / 2, y: (centres[one].y + centres[other].y) / 2 });
   const through = (cell: number, on: readonly number[], look: Pick<Curve, 'source' | 'more'>, end = centres[cell]): Curve[] => (on.length === 2
     ? [{ from: between(cell, on[0]), over: centres[cell], to: between(cell, on[1]), ...look }]
@@ -202,13 +202,26 @@ export function curvesOf({ rivers, roads, walls, lengths }: Lines, { centres }: 
     return undefined;
   };
   const isRoad = (cell: number) => kinds[cell] === 'road' || kinds[cell] === 'track';
+  const isAlongWall = (cell: number, other: number) => walls.get(cell)?.includes(other) ?? false;
+  /** A point beside the wall from one gate to the next, on the side that the town is on. */
+  const insideOf = (cell: number, other: number): MapPoint => {
+    const [one, last] = [Math.min(cell, other), Math.max(cell, other)];
+    const [left, right] = [aside(centres[one], centres[last], between(one, last)), aside(centres[last], centres[one], between(one, last))];
+    const town = neighbours[one].find(beside => walledIn[beside] >= 0 && neighbours[last].includes(beside));
+    return town !== undefined && farFrom(right, centres[town]) < farFrom(left, centres[town]) ? right : left;
+  };
   const roadsIn = (cell: number, on: readonly number[]): Curve[] => {
     const here = centres[cell];
     const curve = (source: number | null, from: MapPoint, over: MapPoint, to: MapPoint): Curve => ({ from, over, to, source, more: 0 });
     const crossed = [walls, rivers].map(net => net.get(cell)).find(ends => ends?.length === 2);
-    const ends = on.map(other => (rivers.get(cell)?.includes(other) ? aside(centres[Math.min(cell, other)], centres[Math.max(cell, other)], between(cell, other)) : between(cell, other)));
+    const ends = on.map(other => (rivers.get(cell)?.includes(other) ? aside(centres[Math.min(cell, other)], centres[Math.max(cell, other)], between(cell, other)) : isAlongWall(cell, other) ? insideOf(cell, other) : between(cell, other)));
     const sourceTo = (other: number) => [cell, other].find(isRoad) ?? null;
     if (on.length === 0) return [curve(isRoad(cell) ? cell : null, here, here, here)];
+    // One that comes along the wall to a gate, and goes on on the same side of it, does not go through.
+    if (on.length === 2 && crossed && on.some(other => isAlongWall(cell, other))) {
+      const [one, other] = ends.map(end => acrossFrom(here, centres[crossed[0]], centres[crossed[1]], end));
+      if (farFrom(one, other) < STRAIGHT) return [curve(sourceTo(on[0]), ends[0], one, ends[1])];
+    }
     if (on.length === 2 && !crossed) return [curve(sourceTo(on[0]), ends[0], here, ends[1])];
     return on.map((other, i) => curve(sourceTo(other), ends[i], crossed ? acrossFrom(here, centres[crossed[0]], centres[crossed[1]], ends[i]) : here, here));
   };

@@ -66,7 +66,7 @@ describe('closerWorld', () => {
     const { world: coast } = byTheSea(1);
     const parts = [...[CAPITAL, SECOND, CASTLE].map(cell => cellsIn(world, partAt(world, world.closer(centerOf(map, cell)), 80, 60))), cellsIn(coast, partAt(coast, coast.towns[0].middle, 80, 60))];
     const numbers = parts.flatMap(({ cells, within, quarters }) => [...cells, ...within, ...quarters]);
-    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('a4e865');
+    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('8778b569');
     expect(world.job(partAt(world, world.closer(centerOf(map, SECOND)), 80, 60)).bridges.length).toBeGreaterThan(5);
   });
 

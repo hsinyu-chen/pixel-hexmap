@@ -1,6 +1,9 @@
 import { SIDES, centerAt, hexDistance, pastSide, standsEast, type MapPoint } from '../hex-layout.js';
 import type { Bend } from './closer-bend.js';
-import { farFrom, type Grid } from './grid.js';
+import { farFrom, stepsFrom, type Grid } from './grid.js';
+
+/** How far from a wall a road goes that comes along it to a gate, in cells. */
+const BESIDE_WALL = 2;
 
 /** The column and the row of a cell of the closer map. */
 export type Spot = readonly [col: number, row: number];
@@ -62,6 +65,43 @@ export function drawnLines({ rivers, walls, roads, bend, grid, cellAt }: Drawing
   for (const curve of roads) for (const at of cellsAlong(curve)) if (!road.has(at)) road.set(at, curve[6]);
   makeThin(grid, road, cell => wall.has(cell));
   return { rivers: river, walls: wall, roads: road };
+}
+
+/** Takes each road that goes along a wall for some cells through it in one of them, and beside it over cells that are `isOpen` to where it comes from and goes on to. Where that cannot be it stays. */
+export function throughOneGate(grid: Grid, roads: DrawnLine, walls: DrawnLine, isOpen: (cell: number) => boolean): void {
+  const { neighbours } = grid;
+  const known = new Set<number>();
+  for (const start of [...roads.keys()].filter(cell => walls.has(cell)).sort((a, b) => a - b)) {
+    if (known.has(start)) continue;
+    const run = new Set([start]);
+    for (const cell of run) for (const beside of neighbours[cell]) if (roads.has(beside) && walls.has(beside)) run.add(beside);
+    for (const cell of run) known.add(cell);
+    if (run.size < 2) continue;
+    const ends = new Set([...run].flatMap(cell => neighbours[cell].filter(beside => roads.has(beside) && !run.has(beside))));
+    const near = new Set([...run].flatMap(cell => [...stepsFrom(grid, cell, BESIDE_WALL).keys()]).filter(cell => !walls.has(cell) && isOpen(cell)));
+    const ways = [...run].sort((a, b) => a - b).map(gate => ({ gate, cells: wayTo(gate) })).filter(way => way.cells !== null);
+    if (ways.length === 0) continue;
+    const { gate, cells } = ways.reduce((best, way) => (way.cells!.size < best.cells!.size ? way : best));
+    const looks = new Map([...cells!].map(([cell, end]) => [cell, roads.get(end)!]));
+    for (const cell of run) if (cell !== gate) roads.delete(cell);
+    for (const [cell, look] of looks) if (!roads.has(cell)) roads.set(cell, look);
+    makeThin(grid, roads, cell => !cells!.has(cell));
+
+    /** The cells beside the wall from all of the ends to `gate`, each with the end that it leads to; null where there is no way to one of them. */
+    function wayTo(gate: number): ReadonlyMap<number, number> | null {
+      const before = new Map([[gate, gate]]);
+      for (const cell of before.keys()) {
+        if (cell !== gate && ends.has(cell)) continue;
+        for (const beside of neighbours[cell]) if (!before.has(beside) && (ends.has(beside) || near.has(beside))) before.set(beside, cell);
+      }
+      const way = new Map<number, number>();
+      for (const end of ends) {
+        if (!before.has(end)) return null;
+        for (let cell = end; cell !== gate && !way.has(cell); cell = before.get(cell)!) way.set(cell, end);
+      }
+      return way;
+    }
+  }
 }
 
 /** The column and the row of the cell that a point is in, on a map without edges. */

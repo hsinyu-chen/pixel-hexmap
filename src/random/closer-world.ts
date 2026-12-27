@@ -123,7 +123,7 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
   const lines = linesOf(first, kinds, settlements, rivers);
   const land = new FirstLand(first, kinds, settlements, lines.walls, cell => map.cells[cell] !== UNSEEN);
   const gatherings = [...gatheringsOf(settlements.all)].sort((a, b) => a.middle.y - b.middle.y || a.middle.x - b.middle.x);
-  const curves = curvesOf(lines, first, kinds);
+  const curves = curvesOf(lines, first, kinds, settlements);
   const { towns: atWater, slides } = shoresOf(first, kinds, settlements, gatherings, bendOf({ cellSize, by, seed, gatherings, slides: [] }).bend, curves.rivers.map(pointsOn), by);
   const bending: CloserBend = { cellSize, by, seed, gatherings, slides };
   const { bend } = bendOf(bending);

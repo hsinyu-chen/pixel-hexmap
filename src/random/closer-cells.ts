@@ -3,7 +3,7 @@ import { UNSEEN } from '../hex-map.js';
 import type { TerrainKind } from '../styles.js';
 import { clamp } from '../tile-values.js';
 import { bendOf } from './closer-bend.js';
-import { drawnLines, spotOf, type DrawnLine, type Spot } from './closer-drawn.js';
+import { drawnLines, spotOf, throughOneGate, type DrawnLine, type Spot } from './closer-drawn.js';
 import type { CloserJob } from './closer-job.js';
 import { LandUnder } from './closer-land.js';
 import { SLOT } from './closer-looks.js';
@@ -220,6 +220,7 @@ export function laidOut(job: CloserJob): Laid {
     cells[cell] = kinds.get(look) === 'gate' ? look + SLOT.wall : look;
     taken[cell] = TAKEN.wall;
   }
+  throughOneGate(grid, drawn.roads, drawn.walls, cell => !isBarred(cell) && !drawn.rivers.has(cell));
   const cellsOf = (spots: readonly Spot[]) => spots.map(cellAt).filter(cell => cell !== null);
   const roads = new Map([...cellsOf(job.bridges).map(cell => [cell, -1] as const), ...drawn.roads]);
   for (const cell of cellsOf(job.ferries)) roads.delete(cell);

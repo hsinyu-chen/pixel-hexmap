@@ -204,6 +204,36 @@ describe('closerTown', () => {
     }
   });
 
+  it('has one gate for each road through its walls, at a slant or along them, and wall beside it', () => {
+    // The road from the northeast goes along the wall from one gate to the next.
+    const along = drawn(`
+      g g g g g g g g g g g
+      g g g g g g g g g g g
+      g g g g # # G G = = =
+      g g g # c = c # g g g
+      g g g G = = c c # g g
+      g = = # c T c c # g g
+      = g g # c c c c # g g
+      g g g # c c c # g g g
+      g g g g # # # # g g g
+      g g g g g g g g g g g
+      g g g g g g g g g g g`, { ...LETTERS, T: 'structure' });
+    const towns: readonly (readonly [HexMap, number, number?])[] = [[along, 60, 2], [WALLED.river[0], 60, 3], [WALLED.track[0], 72, 2], [map, CAPITAL], [map, SECOND]];
+    for (const [one, cell, count] of towns) {
+      for (const seed of [1, 2, 3]) {
+        const world = worldOf(one, seed, { cell });
+        const plan = planOf(world);
+        const { one: near, on } = around(world, plan);
+        if (count !== undefined) expect(plan.gates.length).toBe(count);
+        expect(countOf(near, 'gate')).toBe(plan.gates.length);
+        for (const gate of plan.gates) {
+          expect(gridOf(near).neighbours[on(gate)!].filter(beside => ['road', 'track'].includes(kindIn(near, beside)!)).length).toBeGreaterThan(1);
+          expect(plan.walk(gate, plan.middle)).not.toBeNull();
+        }
+      }
+    }
+  });
+
   it('is two towns on both sides of a track that no wall goes around', () => {
     const one = drawn(`
       g g g g - g g g g
