@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SIDES, centerAt, pastSide } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { Look } from './looks.js';
+import { Bands } from './tile-bands.js';
 import { Land } from './tile-land.js';
 import { lookOf } from './tile-look.js';
 import { landPainter, piecesOf } from './tile-paint.js';
@@ -541,5 +542,25 @@ describe.each([['straight edges', TILES, BARE, ['r', 'w', 'r']], ['strips', STRI
     const { rows, sight, next } = madeUp(seed, tiles, ways);
     const other = rows.flatMap(row => [...row]).reduce((held, _, at) => (sight?.has(at) ? held : withCell(held, at, ids[Math.floor(next() * ids.length)])), rows);
     expect(shown(landOf(other, sight, tiles), tiles)).toEqual(shown(landOf(rows, sight, tiles), tiles));
+  });
+});
+
+describe('the ways through a cell', () => {
+  const looks = { ...STRIPS, x: 'wall', G: 'gate' } as const;
+  /** By which sides each way leaves the cell in a column of the second row, and whether it is a bridge. */
+  const waysIn = (rows: readonly string[], col: number) => Bands.of(hexScene(letterMap(rows, looks)))!.waysIn(rows[0].length + col)
+    .map(({ terrain, isBridge, ends }) => `${Object.keys(looks)[terrain]} ${ends.map(({ side }) => side).join()}${isBridge ? ' bridge' : ''}`);
+
+  it.each<[string, readonly string[], number, readonly string[]]>([
+    ['goes through', ['ggggg', 'rrrrr', 'ggggg'], 2, ['r 0,3']],
+    ['ends', ['ggggg', 'ggrrr', 'ggggg'], 2, ['r 0']],
+    ['goes on into the dark', ['ggggg', 'g.rrr', 'ggggg'], 2, ['r 0,3']],
+    ['goes over the edge of the map', ['ggggg', 'rrrrr', 'ggggg'], 0, ['r 0,3']],
+    ['parts', ['ggggg', 'rrrrr', 'ggrgg'], 2, ['r 0,2,3']],
+    ['goes over water', ['ggwgg', 'rrrrr', 'gggwg'], 2, ['r 0,3 bridge']],
+    ['has another one end', ['ggggg', 'rrrrr', 'ggtgg', 'ggtgg'], 1, ['t 1', 'r 0,3']],
+    ['comes to a gate', ['ggxgg', 'rrGrr', 'gggxg'], 1, ['r 0,3']],
+  ])('leave it where one %s', (_what, rows, col, ways) => {
+    expect(waysIn(rows, col)).toEqual(ways);
   });
 });

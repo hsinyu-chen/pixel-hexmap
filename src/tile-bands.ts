@@ -28,6 +28,14 @@ const PIECE = 5;
 /** The area below which a shape has no room inside but what is rounded, in cells squared. */
 const LEAST_AREA = 1e-9;
 
+/** A way through a cell: where it leaves that, and by which of its sides. */
+export interface Passage {
+  readonly terrain: number;
+  readonly look: BandLook;
+  readonly isBridge: boolean;
+  readonly ends: readonly { readonly side: number; readonly at: Point }[];
+}
+
 /** A terrain that lies in a band near a cell. */
 export interface Band {
   readonly terrain: number;
@@ -102,11 +110,12 @@ export interface GateStand {
   readonly front: number;
 }
 
-/** The two sides a band runs between in a cell, and what it comes to past the middle when it does not leave by the second: where it stops, or null for the middle. */
+/** The two sides a band runs between in a cell, and what it comes to past the middle when it does not leave by the second: where it stops, or null for the middle; one that `isWhole` goes on as far as that side all the same. */
 interface Stretch {
   readonly from: number;
   readonly to: number;
   readonly end?: Point | null;
+  readonly isWhole?: boolean;
 }
 
 /**
@@ -135,6 +144,22 @@ export class Bands {
     return terrains.flatMap(terrain => {
       const look = looks[terrain].band;
       return look ? [{ terrain, look, courses: cells.flatMap(near => this.coursesOf(near, terrain)) }] : [];
+    });
+  }
+
+  /** Whether a cell lies between water, so that what crosses it goes over that. */
+  isOverWater(cell: number): boolean {
+    return this.isBetweenWater(this.atOf(cell));
+  }
+
+  /** The ways through a cell, the one of its own terrain last. */
+  waysIn(cell: number): readonly Passage[] {
+    const at = this.atOf(cell);
+    const own = this.terrainAt(at);
+    const others = this.scene.looks.flatMap((_, terrain) => (terrain === own ? [] : [terrain]));
+    return [...others, own].filter(terrain => this.isWay(terrain) && this.carries(at, terrain)).map(terrain => {
+      const look = this.lookOf(terrain);
+      return { terrain, look, isBridge: this.isBridgeIn(at, terrain, look), ends: this.endsOf(at, terrain, look) };
     });
   }
 
@@ -473,7 +498,7 @@ export class Bands {
 
   private newCourses(at: At, terrain: number, look: BandLook): Course[] {
     const own = this.isStripOffGrid(at, terrain) ? terrain : this.terrainAt(at);
-    const here = { isBridge: (own === terrain || this.isGatehouse(at)) && look.isStrip && (this.isBetweenWater(at) || (look.planks !== null && this.isPier(at, terrain))), ...(own !== terrain && { under: own }) };
+    const here = { isBridge: this.isBridgeIn(at, terrain, look), ...(own !== terrain && { under: own }) };
     // What stands in a gate for a wall that does not run across the map is as long as the cell; the wall would show beside it, before the way through.
     if (look.wall && this.isGatehouse(at) && this.isLongGate(at)) {
       return this.sidesOf(at, terrain).map(side => courseThrough(side % WEST === 0 ? [sideOf(at, side), this.middleOfGate(at)] : [sideOf(at, side)], true, here));
@@ -498,11 +523,8 @@ export class Bands {
       return [courseThrough(points, true, here)];
     }
     const middle = this.isGatehouse(at) ? this.middleOfGate(at) : centerOf(at);
-    const sides = this.sidesOf(at, terrain);
-    if (sides.length === 0) return [courseThrough([middle], true, here)];
-    // Across from a side it comes in by, it goes on into the dark.
-    const goesOn = (side: number) => sides.includes(turned(side, 3)) && this.terrainAt(beside(at, side)) === UNSEEN;
-    const ends = ALL_SIDES.filter(side => sides.includes(side) || goesOn(side));
+    const ends = this.sidesWithDark(at, terrain);
+    if (ends.length === 0) return [courseThrough([middle], true, here)];
     return (look.isStrip ? runsOf(ends) : [ends]).map(run => {
       const points = run.flatMap(side => {
         const point = cut(side)?.[0] ?? this.crossingAt(at, side, terrain);
@@ -512,6 +534,28 @@ export class Bands {
       const isWhole = run.length > (look.isStrip ? SIDES.length / 2 : 2);
       return courseThrough(isWhole ? points : [middle, ...points], false, here);
     });
+  }
+
+  /** Where the strip of `terrain` leaves a cell. */
+  private endsOf(at: At, terrain: number, look: BandLook): Passage['ends'] {
+    const stretch = this.stretchOf(at, terrain, look);
+    if (!stretch) return this.sidesWithDark(at, terrain).map(side => ({ side, at: this.crossingAt(at, side, terrain) }));
+    const { from, to, end, isWhole } = stretch;
+    const leaving = (side: number) => ({ side, at: this.bend(at, side, stretch, terrain, look).slice(-1)[0] });
+    if (end === undefined) return [leaving(from), leaving(to)];
+    return end && isWhole ? [leaving(from), { side: to, at: end }] : [leaving(from)];
+  }
+
+  /** The sides by which the band of `terrain` leaves a cell that it parts in, with those across from one of them by which it goes on into the dark. */
+  private sidesWithDark(at: At, terrain: number): number[] {
+    const sides = this.sidesOf(at, terrain);
+    return ALL_SIDES.filter(side => sides.includes(side) || (sides.includes(turned(side, 3)) && this.terrainAt(beside(at, side)) === UNSEEN));
+  }
+
+  /** Whether the band of `terrain` is a bridge in a cell that it runs through. */
+  private isBridgeIn(at: At, terrain: number, look: BandLook): boolean {
+    const isOnTop = this.isStripOffGrid(at, terrain) || this.terrainAt(at) === terrain || this.isGatehouse(at);
+    return isOnTop && look.isStrip && (this.isBetweenWater(at) || (look.planks !== null && this.isPier(at, terrain)));
   }
 
   /** Whether the water around a cell lies in more than one piece, so that what crosses the cell goes over it. */
@@ -543,7 +587,7 @@ export class Bands {
     // Into the dark and over another band it goes on whole; elsewhere its round end stays inside the cell.
     const isWhole = this.terrainAt(beside(at, ahead)) === UNSEEN || this.scene.looks.some((look, other) => other !== terrain && look.band && this.carries(at, other));
     const share = isWhole ? 1 : Math.max(0.5, 1 - half / Math.hypot(bx - ax, by - ay));
-    return { from, to: ahead, end: [ax + (bx - ax) * share, ay + (by - ay) * share] };
+    return { from, to: ahead, end: [ax + (bx - ax) * share, ay + (by - ay) * share], isWhole };
   }
 
   /** Where the stretch of the band of `terrain` through a cell is halfway: at one that it ends at, as far as the middle of that one, its own end covered. */

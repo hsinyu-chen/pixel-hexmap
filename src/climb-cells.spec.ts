@@ -1,25 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CLIMB_ROOM, ClimbCells } from './climb-cells.js';
-import { colIn, numberIn, rowIn } from './hex-layout.js';
 import { UNSEEN, type HexMap } from './hex-map.js';
 import { scenesOf, type HexScene } from './hex-scene.js';
-import type { Look } from './looks.js';
-import { partOf } from './scene-part.js';
 import { letterMap, seenAs } from './testing/letter-map.js';
-import { Bands } from './tile-bands.js';
-import { hash, noise } from './tile-noise.js';
+import { MOUNTAIN_LOOKS as LOOKS, cellsOf, partAround, wildMountains } from './testing/mountain-ways.js';
+import { hash } from './tile-noise.js';
 
-/** Mountains, and higher ones; hills as high as they get; ways, waters and what they meet, `s` and `l` flat ones with the ground of `r` and `n`; a way with peaks of its own. */
-const LOOKS: Readonly<Record<string, Look>> = {
-  m: 'mountain', M: { kind: 'mountain', size: 'large' }, h: { kind: 'hills', size: 'large' }, g: 'grass',
-  r: { kind: 'road', climb: 'natural' }, s: { kind: 'road', climb: 'level' }, t: { kind: 'track', climb: 'natural' },
-  w: { kind: 'river', climb: 'natural' }, l: 'lake', n: { kind: 'lake', climb: 'natural' }, x: 'wall', G: 'gate',
-  p: { ground: { base: '#806040', layers: [] }, height: 3, liquid: false, strip: { width: 4 }, climb: 'natural', props: [{ name: 'heap', amount: 4, width: 24, height: 20, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 20, color: '#707070' }] }] },
-};
 const LETTERS = Object.keys(LOOKS);
 
 const sceneOf = (map: HexMap): HexScene => scenesOf(map)(12);
-const cellsOf = (scene: HexScene) => ClimbCells.of(scene, Bands.of(scene))!;
 
 /** `rows` with `^` for each cell that climbs. */
 function climbing(rows: readonly string[]): string[] {
@@ -34,7 +23,7 @@ describe('a cell of a way or a water', () => {
     ['what is not seen does not count', ['mmmmmm', 'rrrrrr', 'g.g.g.'], ['mmmmmm', '^^^^^r', 'g.g.g.']],
     ['another way beside it does not count', ['mgmgmg', 'rrrrrr', 'mtmtmt'], ['mgmgmg', '^^^^^r', 'm^m^mt']],
     ['a flat way beside it does not count', ['mgmgmg', 'rrrrrr', 'msmsms'], ['mgmgmg', '^^^^^r', 'msmsms']],
-    ['a river beside it does not count', ['mgmgmg', 'rrrrrr', 'mwmwmw'], ['mgmgmg', '^^^^^r', 'm^m^mw']],
+    ['a river beside it does not count', ['mgmgmg', 'rrrrrr', 'mwmwmw'], ['mgmgmg', '^^^^^r', 'mwmwmw']],
     ['a lake says that it does', ['mmmmmm', 'nnnnnn', 'mmmmmm'], ['mmmmmm', '^^^^^^', 'mmmmmm']],
     ['its water parts into three cells that all touch', ['mmmmmm', 'mmwwmm', 'mmmwmm', 'mmmmmm'], ['mmmmmm', 'mm^^mm', 'mmm^mm', 'mmmmmm']],
     ['one more is as good', ['mmmmm', 'ggrrg', 'mmmmm'], ['mmmmm', 'gg^^g', 'mmmmm']],
@@ -83,8 +72,17 @@ describe('a river that a way goes over', () => {
     expect(climbing(['mmwmm', 'mmwmm', 'rrrrr', 'mmwmm', 'mmwmm'])).toEqual(['mm^mm', 'mm^mm', '^^^^^', 'mm^mm', 'mm^mm']);
   });
 
-  it('is flat on both sides of a way that is', () => {
-    expect(climbing(['mmwmm', 'mmwmm', 'sssss', 'mmwmm', 'mmwmm'])).toEqual(['mm^mm', 'mmwmm', 'sssss', 'mmwmm', 'mm^mm']);
+  it.each([['a way', 'sssss'], ['a wall', 'xxxxx'], ['a gate in a wall', 'xxGxx']])('is flat on both sides of %s that is', (_what, over) => {
+    expect(climbing(['mmwmm', 'mmwmm', over, 'mmwmm', 'mmwmm'])).toEqual(['mm^mm', 'mmwmm', over, 'mmwmm', 'mm^mm']);
+  });
+
+  it('is flat where a single cell of it lies between two ways, which are flat for it', () => {
+    expect(climbing(['mmmwmm', 'mmmwmm', 'rrrrrr', 'mmmwmm', 'rrrrrr', 'mmmwmm', 'mmmwmm'])).toEqual(['mmm^mm', 'mmmwmm', '^^^rrr', 'mmmwmm', '^^^rrr', 'mmmwmm', 'mmm^mm']);
+  });
+
+  it('has a way climb whose water goes under something flat next', () => {
+    expect(climbing(['mmwmm', 'mmwmm', 'rrrrr', 'mmwmm', 'mmwmm', 'mmwmm', 'mmwmm'])).toEqual(['mm^mm', 'mm^mm', '^^^^^', 'mm^mm', 'mm^mm', 'mm^mm', 'mm^mm']);
+    expect(climbing(['mmwmm', 'mmwmm', 'rrrrr', 'mmwmm', 'mmwmm', 'xxxxx', 'mmwmm'])).toEqual(['mm^mm', 'mm^mm', '^^^^^', 'mm^mm', 'mmwmm', 'xxxxx', 'mmwmm']);
   });
 
   it('climbs beside a way that is flat but does not cross it', () => {
@@ -144,44 +142,43 @@ describe('the scene with mountains where something climbs', () => {
   });
 });
 
-/** Mountains with much running through them that turns, meets and ends at every second cell or so, and a wall, a lake and a dark cell here and there. */
-function wild(seed: number, cols: number, rows: number): HexMap {
-  const letterAt = (cell: number) => {
-    const [col, row] = [cell % cols, Math.floor(cell / cols)];
-    if (hash(cell, 1, seed) < 0.45 * noise(col / 6, row / 6, seed) + 0.1) return 'rrrrrrwwwwwwwwtsslnxxG'[Math.floor(hash(cell, 2, seed) * 22)];
-    return hash(cell, 3, seed) < 0.78 ? 'mM'[Math.floor(hash(cell, 4, seed) * 2)] : 'gh.'[Math.floor(hash(cell, 5, seed) * 3)];
-  };
-  return letterMap(Array.from({ length: rows }, (_, row) => Array.from({ length: cols }, (_, col) => letterAt(row * cols + col)).join('')), LOOKS);
-}
-
 describe('a part of a map', () => {
   it('has the same cells climb as all of the map, with as many cells around it as they go by', () => {
     let climbed = 0;
     for (let seed = 0; seed < 12; seed++) {
-      const whole = sceneOf(wild(seed, 44, 41));
+      const whole = sceneOf(wildMountains(seed, 44, 41));
       const [all, { risen }] = [cellsOf(whole), cellsOf(whole)];
       for (let at = 0; at < 120; at++) {
         const cell = Math.floor(hash(at, 6, seed) * whole.terrain.length);
         if (!whole.looks[whole.terrain[cell]]?.climbs) continue;
-        const [col, row] = [colIn(whole, cell), rowIn(whole, cell)];
-        const part = partOf(whole, { west: col - CLIMB_ROOM, north: row - CLIMB_ROOM, east: col + CLIMB_ROOM, south: row + CLIMB_ROOM });
-        const [own, here] = [cellsOf(part), numberIn(part, col, row)];
-        expect(own.climbs(here), `${col},${row} of ${seed}`).toBe(all.climbs(cell));
-        expect(own.risen.terrain[here], `${col},${row} of ${seed}`).toBe(risen.terrain[cell]);
+        const [part, here] = partAround(whole, cell, CLIMB_ROOM);
+        const own = cellsOf(part);
+        expect(own.climbs(here), `${cell} of ${seed}`).toBe(all.climbs(cell));
+        expect(own.risen.terrain[here], `${cell} of ${seed}`).toBe(risen.terrain[cell]);
         if (all.climbs(cell)) climbed++;
       }
     }
     expect(climbed).toBeGreaterThan(80);
   });
 
-  it('needs more than four cells around one where a gap, a bridge and a bend of a river follow each other', () => {
-    const whole = sceneOf(letterMap(['mmmmmmmmm', 'mmmmmmmmm', 'mmmmwmmmm', 'mmmrmmmmm', 'mmmwmmmmm', 'mmlrmmmmm', 'mmmrwmmmm', 'mmwmmmmmm', 'mmmmmmmmm'], LOOKS));
+  it('needs more than five cells around one where two bridges and a gap in a river follow each other', () => {
+    const whole = sceneOf(letterMap(['mmmmmmmmm', 'mmmmmmmmm', 'mmmwmmmmm', 'mmwrmmmmm', 'mmmmwmmmm', 'mmmmwmmmm', 'mmmmrwmmm', 'mmmwrmmmm', 'mmmmmwmmm', 'mmmmmmmmm'], LOOKS));
     const climbsWith = (room: number) => {
-      const part = partOf(whole, { west: 4 - room, north: 2 - room, east: 4 + room, south: 2 + room });
-      return cellsOf(part).climbs(numberIn(part, 4, 2));
+      const [part, cell] = partAround(whole, 2 * 9 + 3, room);
+      return cellsOf(part).climbs(cell);
     };
-    const climbs = cellsOf(whole).climbs(2 * 9 + 4);
-    expect([climbsWith(4), climbsWith(CLIMB_ROOM)]).toEqual([!climbs, climbs]);
+    const climbs = cellsOf(whole).climbs(2 * 9 + 3);
+    expect([climbsWith(5), climbsWith(CLIMB_ROOM)]).toEqual([!climbs, climbs]);
+  });
+});
+
+describe('how far inside the mountains a cell is', () => {
+  it('grows with the way to all that is no mountain, whatever kind of mountain and way is between', () => {
+    const cells = cellsOf(sceneOf(letterMap(['gmmmmmmm', 'gmmmmmmm', 'gmMmMmMm', 'grrrrrrr', 'gmMmMmMm', 'gmmmmmmm', 'gmmmmmmm'], LOOKS)));
+    const inside = [25, 26, 27, 28].map(cell => cells.insideOf(cell));
+    expect(inside[0]).toBeCloseTo((0.5 - 0.35) / 1.4, 9);
+    expect(inside[1]).toBeGreaterThan(inside[0]);
+    expect(inside.slice(2)).toEqual([1, 1]);
   });
 });
 
@@ -189,7 +186,7 @@ describe('a cell that climbs', () => {
   it('goes on to do so whatever other mountains come into sight', () => {
     let climbed = 0;
     for (let seed = 20; seed < 26; seed++) {
-      const map = wild(seed, 24, 22);
+      const map = wildMountains(seed, 24, 22);
       const isMountain = (cell: number) => 'mM'.includes(LETTERS[map.cells[cell]] ?? '.');
       const cells = Array.from(map.cells, (_, cell) => cell);
       const hidden = cells.filter(isMountain).sort((a, b) => hash(a, 7, seed) - hash(b, 7, seed));

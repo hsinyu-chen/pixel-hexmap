@@ -1,4 +1,164 @@
+import { CLIMB_ROOM, type ClimbCells } from './climb-cells.js';
+import { SIDES, besideIn, cellsIn, centerIn, type CellRect, type MapPoint } from './hex-layout.js';
+import type { HexScene } from './hex-scene.js';
+import type { Bands } from './tile-bands.js';
 import { hash } from './tile-noise.js';
+import { CELL_SIDE } from './tile-recipe.js';
+import { remembered } from './tile-values.js';
+
+/** How many cells around another what runs through that one goes by at most: how deep in the mountains it is does by the cells two further on. */
+export const WAYS_ROOM = CLIMB_ROOM + 2;
+
+/** How far what climbs bends off its line, in cells: to either side on its way down the map, and up and down across it. */
+const BENDS: MapPoint = { x: 0.3, y: 0.22 };
+/** How wide a way is, as a share of what it is on flat land: from further away it takes more room for its edges to be seen. */
+const WIDE = { near: 1.05, far: 1.3 } as const;
+/** Half the width of a water at the edge of the mountains and deep in them, in cells, and how much of that it has where it begins. */
+const WATER = { flat: 0.38, deep: 0.22, begins: 0.6 } as const;
+/** How far into a flat cell a water goes on, from the middle of one that climbs, in steps from one middle to the next. */
+const INTO_FLAT = 0.7;
+/** Into how many pieces the way through a cell is cut. */
+const STEPS = 24;
+/** How far south of the middle of its cell a way comes in the order from north to south, in cells: after the mountain that carries it, before those that stand in front of it. */
+export const WAY_ORDER = 1;
+/** How far below a way the mountain that carries it has its foot, in cells. */
+export const BELOW = 0.8;
+const WEST = 3;
+
+/** A point along the middle of a way or a water: where it is on the map, and half its width there, in cells. */
+export interface Stop extends MapPoint {
+  readonly half: number;
+  /** Where in the order from north to south it comes, in cells: right after the mountain that it runs on. */
+  readonly order: number;
+}
+
+/** What runs through a cell, from side to side or from the middle to a side. */
+export interface Line {
+  /** The index of the terrain whose ground it is of. */
+  readonly of: number;
+  readonly stops: readonly Stop[];
+  readonly isBridge: boolean;
+  /** All of a way is to be seen, as where some meet or one ends, and on a bridge. */
+  readonly isKept: boolean;
+  /** It has the mountain it runs on up the map from it, else to one side. */
+  readonly isLevel: boolean;
+}
+
+/** A place that a line goes by: how much it bends there, from 0 where it goes over into what lies flat to 1, and half its width. */
+interface Spot {
+  readonly at: MapPoint;
+  readonly weight: number;
+  readonly half: number;
+}
+
+/** The middles of the ways and waters of a scene in the cells that climb. Those through a cell are found once, when they are asked for. */
+export class ClimbWays {
+  constructor(private readonly scene: HexScene, private readonly cells: ClimbCells, private readonly bands: Bands | null) {}
+
+  /** What runs through a cell, the last on top; nothing where none climbs. */
+  readonly linesIn = remembered((cell: number): readonly Line[] => {
+    const { scene, scene: { ground }, cells } = this;
+    if (!cells.climbs(cell)) return [];
+    if (cells.isWater(cell)) return this.watersIn(cell, ground[cell]);
+    const under = this.carriesWater(cell) ? besideIn(scene, cell).filter(at => cells.isWater(at)).slice(0, 1) : [];
+    return [...under.flatMap(at => this.watersIn(cell, ground[at])), ...this.waysIn(cell)];
+  });
+
+  /** The lines through the cells of `rect`. */
+  linesNear(rect: CellRect): readonly Line[] {
+    const lines: Line[] = [];
+    for (const cell of cellsIn(this.scene, rect)) for (const line of this.linesIn(cell)) lines.push(line);
+    return lines;
+  }
+
+  /** Where the way of the terrain `of` nearest to `x` is at `y`; null where none comes by there. */
+  stopNear(of: number, { x, y }: MapPoint): Stop | null {
+    const near = this.linesNear({ west: x - 3, north: y - 1.6, east: x + 2, south: y + 0.4 }).flatMap(line => (line.of === of ? line.stops : []));
+    return near.reduce<Stop | null>((best, stop) => (Math.abs(stop.y - y) < 0.1 && Math.abs(stop.x - x) < (best ? Math.abs(best.x - x) : 1.7) ? stop : best), null);
+  }
+
+  /** The ways through a cell that climbs. */
+  private waysIn(cell: number): readonly Line[] {
+    const { scene, scene: { ground } } = this;
+    const middle = centerIn(scene, cell);
+    const beside = besideIn(scene, cell);
+    return (this.bands?.waysIn(cell) ?? []).flatMap(({ terrain, look, isBridge, ends }) => {
+      const wide = look.half * (scene.side < CELL_SIDE ? WIDE.far : WIDE.near);
+      // In a cell of another way none is left out, which the cells beside it do not see as one of three.
+      const own = ground[cell] === terrain ? ends.map(({ side }) => side).filter(side => ground[beside[side]] === terrain) : [];
+      const out = ends.filter(({ side }) => !isThird(side, own)).map(({ side, at: [x, y] }): Spot => (
+        this.isFlat(beside[side]) ? { at: { x, y }, weight: 0, half: look.half } : { at: { x, y }, weight: 1, half: wide }
+      ));
+      const isKept = isBridge || out.length !== 2;
+      const isLevel = isKept || runsAcross(out[0].at, out[1].at);
+      const orderAt = isLevel ? () => middle.y + WAY_ORDER : ({ y }: MapPoint) => turnFrom(DOWN, y).at + BELOW + 0.01;
+      return linesOf({ at: middle, weight: 1, half: wide }, out, orderAt).map(stops => ({ of: terrain, stops, isBridge, isKept, isLevel }));
+    });
+  }
+
+  /** The water of the terrain `of` through a cell that climbs. */
+  private watersIn(cell: number, of: number): readonly Line[] {
+    const { scene } = this;
+    const middle = centerIn(scene, cell);
+    const beside = besideIn(scene, cell);
+    const half = WATER.flat + (WATER.deep - WATER.flat) * this.cells.insideOf(cell);
+    const wet = beside.flatMap((at, side) => (this.cells.isWater(at) || (this.cells.climbs(at) && this.carriesWater(at)) ? [side] : []));
+    const sides = wet.filter(side => !isThird(side, wet));
+    const isSpring = sides.length === 1;
+    const across = (sides[0] + SIDES.length / 2) % SIDES.length;
+    // At the edge of the map it goes on over that.
+    if (isSpring && beside[across] < 0) sides.push(across);
+    const out = sides.map((side): Spot => {
+      const isFlat = this.isFlat(beside[side]);
+      const [far, [dx, dy]] = [isFlat ? INTO_FLAT : 0.5, SIDES[side]];
+      return { at: { x: middle.x + dx * far, y: middle.y + dy * far }, weight: isFlat ? 0 : 1, half: isFlat ? WATER.flat : half };
+    });
+    return linesOf({ at: middle, weight: 1, half: sides.length === 1 ? half * WATER.begins : half }, out, () => middle.y - 0.5)
+      .map(stops => ({ of, stops, isBridge: false, isKept: false, isLevel: true }));
+  }
+
+  /** Whether a water goes on under the way in a cell: of two beside each other between the same waters it does so under the western one alone. */
+  private carriesWater(cell: number): boolean {
+    const { cells, bands, scene } = this;
+    if (!bands?.isOverWater(cell)) return false;
+    const beside = besideIn(scene, cell);
+    const west = beside[WEST];
+    if (cells.isWater(west) || !cells.climbs(west) || !bands.isOverWater(west)) return true;
+    const besideWest = besideIn(scene, west);
+    return beside.some(at => cells.isWater(at) && !besideWest.includes(at));
+  }
+
+  /** Whether a cell is one on the map that does not climb. */
+  private isFlat(cell: number): boolean {
+    return cell >= 0 && !this.cells.climbs(cell);
+  }
+}
+
+/** The stops along what leaves a cell by `out`: from one side to the other where that is two, else from the middle to each. */
+function linesOf(middle: Spot, out: readonly Spot[], orderAt: (at: MapPoint) => number): readonly (readonly Stop[])[] {
+  const ways = out.length === 2 ? [[out[0], out[1]]] : (out.length > 0 ? out : [middle]).map(end => [middle, end]);
+  return ways.map(([from, to]) => Array.from({ length: STEPS + 1 }, (_, i): Stop => {
+    const { at: { x, y }, weight, half } = between(from, middle, to, i / STEPS);
+    // By where on the map it is, so that all that runs there bends alike.
+    return { x: x + waveAt(DOWN, y) * BENDS.x * weight, y: y + waveAt(ACROSS, x) * BENDS.y * weight, half, order: orderAt({ x, y }) };
+  }));
+}
+
+/** The spot `t` of the way from `a` to `b` in a curve towards `middle`. */
+function between(a: Spot, middle: Spot, b: Spot, t: number): Spot {
+  const mix = (p: number, q: number, r: number) => (1 - t) ** 2 * p + 2 * t * (1 - t) * q + t * t * r;
+  return { at: { x: mix(a.at.x, middle.at.x, b.at.x), y: mix(a.at.y, middle.at.y, b.at.y) }, weight: mix(a.weight, middle.weight, b.weight), half: mix(a.half, middle.half, b.half) };
+}
+
+/** Whether what goes from `a` to `b` runs rather across the map than down it. */
+export function runsAcross(a: MapPoint, b: MapPoint): boolean {
+  return Math.abs(b.y - a.y) < 0.6 * Math.abs(b.x - a.x);
+}
+
+/** Whether the way out by `side` is the third between three cells that all touch each other, past two of `sides`, of which two are enough: the one down to the west, and the same one from the cell there. */
+function isThird(side: number, sides: readonly number[]): boolean {
+  return side % 3 === 2 && sides.includes(side) && (sides.includes(side - 1) || sides.includes((side + 1) % SIDES.length));
+}
 
 /** One of the two ways to go through the map that what climbs bends off its line along: how far apart its turns are, in cells, and by which salt they fall. */
 export interface Along {

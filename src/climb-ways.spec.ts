@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ACROSS, DOWN, turnAt, turnFrom, turnsIn, waveAt } from './climb-ways.js';
+import { ACROSS, DOWN, WAYS_ROOM, turnAt, turnFrom, turnsIn, waveAt, type Line, type Stop } from './climb-ways.js';
+import { SIDES, besideIn, centerIn, type MapPoint } from './hex-layout.js';
+import { scenesOf, type HexScene } from './hex-scene.js';
+import { farFrom } from './random/grid.js';
+import { letterMap } from './testing/letter-map.js';
+import { MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains } from './testing/mountain-ways.js';
 
 const KS = Array.from({ length: 400 }, (_, i) => i - 200);
 
@@ -40,5 +45,121 @@ describe.each([['across', ACROSS], ['down', DOWN]] as const)('the turns of ways 
       expect(Math.max(...steps)).toBeLessThan(0.1);
       expect(Math.max(steps[0], steps[39])).toBeLessThan(0.01);
     }
+  });
+});
+
+const sceneOf = (rows: readonly string[], looks = MOUNTAIN_LOOKS): HexScene => scenesOf(letterMap(rows, looks))(24);
+/** The lines through each cell that climbs. */
+function linesOf(scene: HexScene): ReadonlyMap<number, readonly Line[]> {
+  const { ways } = climbsOf(scene);
+  return new Map(Array.from(scene.terrain, (_, cell) => [cell, ways.linesIn(cell)] as const).filter(([, lines]) => lines.length > 0));
+}
+const endsOf = ({ stops }: Line) => [stops[0], stops[stops.length - 1]];
+/** Where what climbs goes by a point of its line. */
+const bentFrom = ({ x, y }: MapPoint): MapPoint => ({ x: x + waveAt(DOWN, y) * 0.3, y: y + waveAt(ACROSS, x) * 0.22 });
+const isAt = (at: number) => (stop: Stop) => Math.abs(stop.x - at) < 0.1;
+
+describe('what runs through the cells that climb', () => {
+  it('goes on from the same point in the next one, a way as wide there, or as it lies on flat land into that', () => {
+    const met = { ways: 0, waters: 0, flat: 0 };
+    for (const seed of [40, 41, 42, 43, 44, 45, 46, 47, 58, 71, 76]) {
+      const scene = scenesOf(wildMountains(seed, 40, 34))(seed % 2 === 0 ? 24 : 12);
+      const lines = linesOf(scene);
+      const isLiquid = ({ of }: Line) => scene.looks[of].liquid;
+      for (const [cell, own] of lines) {
+        const beside = besideIn(scene, cell);
+        const middle = centerIn(scene, cell);
+        for (const line of own) {
+          for (const end of endsOf(line).filter(stop => farFrom(stop, bentFrom(middle)) > 0.01)) {
+            const offs = SIDES.map(([dx, dy]) => {
+              const past = { x: middle.x + dx / 2, y: middle.y + dy / 2 };
+              return Math.min(farFrom(end, past), farFrom(end, bentFrom(past)));
+            });
+            const side = offs.indexOf(Math.min(...offs));
+            const [name, next] = [`${cell} of ${seed}, side ${side}`, lines.get(beside[side])];
+            if (next?.some(other => other.of === line.of || (isLiquid(other) && isLiquid(line)))) {
+              const there = next.flatMap(other => endsOf(other).map(stop => ({ ...stop, of: other.of }))).filter(stop => farFrom(stop, end) < 1e-9);
+              expect(there.length, name).toBeGreaterThan(0);
+              const same = there.filter(({ of }) => of === line.of);
+              if (!isLiquid(line)) expect(same.map(({ half }) => half), name).toEqual(same.map(() => end.half));
+              met[isLiquid(line) ? 'waters' : 'ways']++;
+            } else if (!next && !isLiquid(line) && beside.every(at => at >= 0)) {
+              expect(end.half, name).toBe(scene.looks[line.of].band?.half);
+              met.flat++;
+            }
+          }
+        }
+      }
+    }
+    expect(Math.min(...Object.values(met))).toBeGreaterThan(100);
+  });
+
+  it('bends as the map has it there, up and down across it and to either side down it, and never far', () => {
+    const across = linesOf(sceneOf(Array.from({ length: 5 }, (_, row) => (row === 2 ? 'r' : 'm').repeat(24))));
+    const level = [...across.values()].flat().flatMap(({ stops }) => stops).map(({ y }) => y - 2.75);
+    expect([Math.min(...level) < -0.16, Math.max(...level) > 0.16, Math.max(...level.map(Math.abs)) <= 0.22]).toEqual([true, true, true]);
+    const scene = sceneOf(Array.from({ length: 24 }, () => 'mmmrmmm'));
+    const down = linesOf(scene);
+    const aside = [...down].flatMap(([cell, lines]) => lines.flatMap(({ stops }) => stops.map(({ x }) => x - centerIn(scene, cell).x)));
+    expect([Math.min(...aside) < -0.3, Math.max(...aside) > 0.3, Math.max(...aside.map(Math.abs)) < 0.6]).toEqual([true, true, true]);
+    expect([...down.values()].every(([line]) => !line.isLevel && !line.isKept)).toBe(true);
+  });
+
+  it('goes over the edge of the map as wide as it is, a water too', () => {
+    const halves = (letter: string) => [...linesOf(sceneOf(Array.from({ length: 7 }, (_, row) => (row === 3 ? letter : 'm').repeat(12)))).values()].flat().map(line => endsOf(line).map(({ half }) => half));
+    expect(halves('r')).toEqual(Array(12).fill([0.15 * 1.05, 0.15 * 1.05]));
+    expect(halves('w').slice(0, 1)).toEqual([[0.38 + (0.22 - 0.38) * (0.5 - 0.35) / 1.4, 0.38 + (0.22 - 0.38) * (0.5 - 0.35) / 1.4].map(half => expect.closeTo(half, 9))]);
+  });
+
+  it('is kept in sight where ways meet, where one ends and on a bridge', () => {
+    const keptIn = (rows: readonly string[], cell: number) => linesOf(sceneOf(rows)).get(cell)?.map(({ isKept, isBridge }) => [isKept, isBridge]);
+    expect(keptIn(['mmmmmm', 'rrrrrr', 'mmmmmm'], 8)).toEqual([[false, false]]);
+    expect(keptIn(['mmmmmm', 'mrrrrr', 'mmmmmm'], 7)).toEqual([[true, false]]);
+    expect(keptIn(['mmmmmm', 'rrrrrr', 'mmrmmm', 'mmrmmm'], 7)).toEqual([[true, false], [true, false], [true, false]]);
+    expect(keptIn(['mmwmm', 'mmwmm', 'rrrrr', 'mmwmm', 'mmwmm'], 12)).toEqual([[false, false], [true, true]]);
+  });
+
+  it('is the way of a look that climbs, also behind one with the same ground that does not', () => {
+    const looks = { m: MOUNTAIN_LOOKS['m'], s: MOUNTAIN_LOOKS['s'], r: MOUNTAIN_LOOKS['r'] };
+    const lines = linesOf(sceneOf(['mmmmmm', 'rrrrrr', 'mmmmmm'], looks));
+    expect([...lines].map(([cell, own]) => [cell, own.length, own[0].of])).toEqual([6, 7, 8, 9, 10, 11].map(cell => [cell, 1, 1]));
+  });
+
+  it('goes under another way to each cell of its own beside that, also where two of those touch', () => {
+    const lines = linesOf(sceneOf(['mmmmmmm', 'mmmmmmm', 'mmmrrmm', 'mmmtmmm', 'mmmrmmm', 'mmmrmmm', 'mmmmmmm']));
+    const waysOf = (cell: number) => (lines.get(cell) ?? []).filter(({ of }) => of === 4);
+    const under = waysOf(3 * 7 + 3).flatMap(endsOf);
+    for (const cell of [2 * 7 + 3, 2 * 7 + 4, 4 * 7 + 3]) expect(waysOf(cell).flatMap(endsOf).some(end => under.some(other => farFrom(end, other) < 1e-9))).toBe(true);
+  });
+
+  it('is nothing where a wall goes through, which it meets as wide as on flat land', () => {
+    const scene = sceneOf(['mmxmm', 'rrrrr', 'mmmxm']);
+    const lines = linesOf(scene);
+    expect(lines.has(7)).toBe(false);
+    for (const [cell, x] of [[6, 2.5], [8, 3.5]]) {
+      expect(lines.get(cell)?.flatMap(endsOf).find(isAt(x))).toMatchObject({ y: expect.closeTo(1.75, 9), half: scene.looks[4].band?.half });
+    }
+  });
+
+  it('has the water under the western one of two ways that lie side by side in it', () => {
+    const lines = linesOf(sceneOf(['mmmmwmm', 'mmmwmmm', 'rrrrrrr', 'mmmwmmm', 'mmmmwmm']));
+    const wet = [...lines].filter(([, own]) => own.length > 1).map(([cell]) => cell);
+    expect(wet).toEqual([17]);
+  });
+});
+
+describe('a part of a map', () => {
+  it('has the same run through a cell as all of the map, with as many cells around it as that goes by', () => {
+    let some = 0;
+    for (let seed = 60; seed < 68; seed++) {
+      const whole = scenesOf(wildMountains(seed, 48, 46))(24);
+      const lines = linesOf(whole);
+      for (const cell of [...lines.keys()].filter((_, i) => i % 4 === 0)) {
+        const [part, here] = partAround(whole, cell, WAYS_ROOM);
+        expect(climbsOf(part).ways.linesIn(here), `${cell} of ${seed}`).toEqual(lines.get(cell));
+        some++;
+      }
+    }
+    expect(some).toBeGreaterThan(80);
   });
 });

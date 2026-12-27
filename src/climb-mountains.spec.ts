@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import { MOUNTAINS_ROOM, type Host } from './climb-mountains.js';
+import type { Stop } from './climb-ways.js';
+import { cellIn, centerIn } from './hex-layout.js';
+import { UNSEEN } from './hex-map.js';
+import { scenesOf, type HexScene } from './hex-scene.js';
+import { letterMap } from './testing/letter-map.js';
+import { MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains } from './testing/mountain-ways.js';
+import { hash } from './tile-noise.js';
+import { CELL_SIDE } from './tile-recipe.js';
+
+const sceneOf = (rows: readonly string[]): HexScene => scenesOf(letterMap(rows, MOUNTAIN_LOOKS))(24);
+const wildScene = (seed: number, cols = 40, rows = 34) => scenesOf(wildMountains(seed, cols, rows))(seed % 2 === 0 ? 24 : 12);
+const cellsIn = (scene: HexScene) => Array.from(scene.terrain, (_, cell) => cell);
+
+/** How far something with its foot at `x`, `foot`, `high` pixels high and `half` as wide to either side, reaches over a stop, in cells to the side; below 0 where that is beside it or over its top. */
+function overlap(x: number, foot: number, high: number, half: number, stop: Stop): number {
+  const up = high / CELL_SIDE - (foot - stop.y);
+  return up > 0 && foot > stop.y ? half * up - Math.abs(x - stop.x) : -Infinity;
+}
+
+describe('the mountains by what climbs', () => {
+  it('carry a way across the map at every other turn, cut along it, and stand before it at most of the rest', () => {
+    const { mountains, ways } = climbsOf(sceneOf(Array.from({ length: 7 }, (_, row) => (row === 3 ? 'r' : 'm').repeat(40))));
+    const hosts = Array.from({ length: 40 }, (_, col) => mountains.hostsOf(3 * 40 + col)).flat();
+    const carriers = hosts.filter(host => host.cut);
+    const spurs = hosts.filter(host => host.isSpur);
+    expect(carriers.length).toBeGreaterThan(12);
+    expect(spurs.length).toBeGreaterThan(9);
+    expect(carriers.length + spurs.length).toBe(hosts.length);
+    const stopAt = (x: number) => ways.linesNear({ west: x - 2, north: 3, east: x + 1, south: 3 }).flatMap(({ stops }) => stops).reduce((best, stop) => (Math.abs(stop.x - x) < Math.abs(best.x - x) ? stop : best));
+    for (const { x, foot, height, order } of carriers) {
+      const { y, half, order: way } = stopAt(x);
+      expect(foot).toBeGreaterThan(y + half);
+      expect(foot - height / CELL_SIDE).toBeLessThan(y - half);
+      expect(order).toBeLessThan(way);
+    }
+    for (const { x, foot, height, order } of spurs) {
+      const { y, order: way } = stopAt(x);
+      expect(foot - height / CELL_SIDE).toBeLessThan(y);
+      expect(order).toBeGreaterThan(way);
+    }
+  });
+
+  it('carry a way down the map on both sides of it, where it goes to and fro', () => {
+    const { mountains } = climbsOf(sceneOf(Array.from({ length: 40 }, () => 'mmmmrmmmm')));
+    const cuts = Array.from({ length: 40 }, (_, row) => mountains.hostsOf(row * 9 + 4)).flat().flatMap(({ cut }) => (cut ? [Math.sign(cut.shift.x)] : []));
+    expect([cuts.filter(to => to < 0).length > 8, cuts.filter(to => to > 0).length > 8]).toEqual([true, true]);
+  });
+
+  it('lie to both sides of a river, none of them cut', () => {
+    const scene = sceneOf(Array.from({ length: 30 }, () => 'mmmwmmm'));
+    const { mountains } = climbsOf(scene);
+    const hosts = Array.from({ length: 30 }, (_, row) => mountains.hostsOf(row * 7 + 3)).flat();
+    const { x } = centerIn(scene, 3);
+    expect([hosts.filter(host => host.x < x).length > 8, hosts.filter(host => host.x > x).length > 8, hosts.some(({ cut }) => cut)]).toEqual([true, true, false]);
+  });
+
+  it('are none where ways meet or go over a water, and leave all of those, of bridges and of where one ends to be seen', () => {
+    let [kept, hosts] = [0, 0];
+    for (let seed = 80; seed < 88; seed++) {
+      const scene = wildScene(seed);
+      const { ways, mountains } = climbsOf(scene);
+      for (const cell of cellsIn(scene)) {
+        const lines = ways.linesIn(cell);
+        if (lines.length > 1 || lines.some(({ isBridge }) => isBridge)) expect(mountains.hostsOf(cell)).toEqual([]);
+        for (const { x, foot, height, steep, order, cut } of mountains.hostsOf(cell)) {
+          hosts++;
+          const [aside, back] = cut ? [cut.shift.x / scene.side, cut.shift.y / scene.side] : [0, 0];
+          for (const { isKept, stops } of ways.linesNear({ west: x - 5, north: foot - 5, east: x + 4, south: foot })) {
+            if (!isKept) continue;
+            for (const stop of stops.filter((at, i) => i % 2 === 0 && at.order < order)) {
+              expect(overlap(x, foot, height, steep, stop), `${cell} of ${seed}`).toBeLessThan(1e-9);
+              expect(overlap(x + aside, foot + back, height, steep, stop), `${cell} of ${seed}, past the way`).toBeLessThan(1e-9);
+              kept++;
+            }
+          }
+        }
+      }
+    }
+    expect([hosts > 500, kept > 1000]).toEqual([true, true]);
+  });
+
+  it('have their foot on mountains, and those of ways nothing over other land', () => {
+    for (let seed = 90; seed < 94; seed++) {
+      const scene = wildScene(seed);
+      const { cells: { risen }, ways, mountains } = climbsOf(scene);
+      const lookAt = (x: number, y: number) => risen.looks[risen.terrain[cellIn(risen, { x, y })]];
+      for (const cell of cellsIn(scene)) {
+        for (const { x, foot, height, cut } of mountains.hostsOf(cell)) {
+          expect(lookAt(x, foot).growing.some(({ isPeak }) => isPeak)).toBe(true);
+          if (scene.looks[ways.linesIn(cell)[0].of].liquid) continue;
+          const top = { x: x + (cut?.shift.x ?? 0) / scene.side, y: foot + (cut?.shift.y ?? 0) / scene.side - height / CELL_SIDE };
+          const at = cellIn(risen, top);
+          if (at >= 0 && risen.terrain[at] !== UNSEEN) expect(lookAt(top.x, top.y).growing.some(({ isPeak }) => isPeak), `${cell} of ${seed}`).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe('other mountains', () => {
+  it('can be as high as hides nothing that climbs', () => {
+    let lower = 0;
+    for (let seed = 100; seed < 104; seed++) {
+      const { ways, mountains } = climbsOf(wildScene(seed));
+      for (let at = 0; at < 400; at++) {
+        const [x, foot, half, most] = [hash(at, 1, seed) * 40, hash(at, 2, seed) * 34, 0.4 + 0.5 * hash(at, 3, seed), 10 + 80 * hash(at, 4, seed)];
+        const high = mountains.highestAt({ x, y: foot }, half, most);
+        expect(high).toBeLessThanOrEqual(most);
+        if (high < most) lower++;
+        for (const { stops } of ways.linesNear({ west: x - 6, north: foot - 6, east: x + 5, south: foot })) {
+          for (const stop of stops.filter((_, i) => i % 2 === 0)) expect(overlap(x, foot, high, half, stop)).toBeLessThan(1e-9);
+        }
+      }
+    }
+    expect(lower).toBeGreaterThan(400);
+  });
+
+  it('do not stand on what climbs nor on the mountains by it, but on those further off', () => {
+    const { ways, mountains } = climbsOf(sceneOf(['mmmmmmmmmm', 'mmmmmmmmmm', 'mmmmmmmmmm', 'mmmmmmmmmm', 'mmmmmmmmmm', 'rrrrrrrrrr', 'mmmmmmmmmm', 'mmmmmmmmmm', 'mmmmmmmmmm']));
+    const stops = Array.from({ length: 10 }, (_, col) => ways.linesIn(50 + col)).flat().flatMap(line => line.stops);
+    expect(stops.every(stop => mountains.isTaken(stop))).toBe(true);
+    const carrier = Array.from({ length: 10 }, (_, col) => mountains.hostsOf(50 + col)).flat().find(({ cut }) => cut) as Host;
+    expect(mountains.isTaken({ x: carrier.x, y: carrier.foot - carrier.height / CELL_SIDE / 2 })).toBe(true);
+    expect(Array.from({ length: 20 }, (_, i) => mountains.isTaken({ x: i / 2 + 0.3, y: 0.75 }))).toEqual(Array(20).fill(false));
+  });
+});
+
+describe('a part of a map', () => {
+  it('has the same mountains as all of the map, with as many cells around it as those go by, whichever is asked for first', () => {
+    let some = 0;
+    for (let seed = 110; seed < 116; seed++) {
+      const whole = wildScene(seed, 56, 54);
+      const [{ mountains }, { mountains: again }] = [climbsOf(whole), climbsOf(whole)];
+      const all = cellsIn(whole).reverse().map(cell => again.hostsOf(cell)).reverse();
+      for (const cell of cellsIn(whole).filter(at => all[at].length > 0 && hash(at, 5, seed) < 0.2)) {
+        expect(mountains.hostsOf(cell)).toEqual(all[cell]);
+        const [part, here] = partAround(whole, cell, MOUNTAINS_ROOM);
+        expect(climbsOf(part).mountains.hostsOf(here), `${cell} of ${seed}`).toEqual(all[cell]);
+        some++;
+      }
+    }
+    expect(some).toBeGreaterThan(80);
+  });
+});
