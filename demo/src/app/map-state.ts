@@ -8,6 +8,7 @@ import { parchment } from '../../../examples/style';
 import { BUILTIN_BLOCKS, FIRST_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, newBlock, placedOn, readBlockLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
 import { Day } from './day';
 import { FIRST_RANDOM, FRESH_SEED, MAP_SIZES, MOST_CARRIED, madeOf, makeAside, type RandomSettings } from './random-map';
+import type { ReadyMapId } from './ready-maps';
 import type { SharedMap } from './share';
 import { written } from './written';
 
@@ -20,6 +21,8 @@ export interface NewMap extends Pick<HexMap, 'cols' | 'rows' | 'cells' | 'looks'
   readonly walked?: readonly number[];
   /** The one it is to be seen in; in the one there is without it. */
   readonly style?: PageStyleId;
+  /** The ready-made map it is. */
+  readonly ready?: ReadyMapId;
 }
 
 /** The text of a recipe as somebody types it, the look that could last be read from it, and the block it is of. */
@@ -72,8 +75,11 @@ export class MapState {
   /** The cells walked over, the last one where the walker is. */
   readonly walked = signal<readonly number[]>([0]);
   readonly here = computed(() => this.walked()[this.walked().length - 1]);
-  private readonly opening = signal<object>({});
-  /** Another object each time the map is replaced, by a new one or by one that comes back; not when somebody paints or walks. */
+  /** The ready-made map that was opened, whatever was painted over it since; null for any other. */
+  private readonly readyMap = signal<ReadyMapId | null>(null);
+  readonly ready = this.readyMap.asReadonly();
+  private readonly opening = signal<{ readonly isFar: boolean }>({ isFar: false });
+  /** Another object each time the map is replaced, by a new one or by one that comes back; not when somebody paints or walks. One that `isFar` is to be seen from as far away as can be. */
   readonly opened = this.opening.asReadonly();
 
   private readonly before = signal<readonly Before[]>([]);
@@ -87,11 +93,11 @@ export class MapState {
   /** What the last random map was made with, and the next one is but for its seed; a link carries it only with a map of it that is too large to carry each cell. */
   readonly random = signal<RandomSettings>({ ...FIRST_RANDOM, seed: this.freshSeed() });
   private readonly made = computed(() => madeOf(this.random()));
-  /** The random map that is being made, which shows once it is there. */
-  private readonly making = signal<{ readonly random: RandomSettings; readonly stop: () => void } | null>(null);
-  /** A map that a link brings is on its way. */
-  readonly isOpening = signal(false);
-  readonly isMaking = computed(() => this.making() !== null || this.isOpening());
+  /** The random map that is being made, or without `random` the one of {@link awaited}, which shows once it is there. */
+  private readonly making = signal<{ readonly random?: RandomSettings; readonly stop: () => void } | null>(null);
+  readonly isMaking = computed(() => this.making() !== null);
+  /** What the page waits for is there already, somewhere else. */
+  readonly isOpening = computed(() => this.making() !== null && !this.making()?.random);
   /** {@link random}, or what the one that is being made will have been made with. */
   readonly asked = computed(() => this.making()?.random ?? this.random());
   /** The map there is is the one of {@link random}, with nothing painted over. */
@@ -254,6 +260,23 @@ export class MapState {
     else show();
   }
 
+  /** Has the page wait for a map that is `coming`, and gives it; undefined where another one was asked for since, or the wait given up. */
+  async awaited<T>(coming: Promise<T>): Promise<T | undefined> {
+    this.stopMaking();
+    const making = { stop: () => undefined };
+    this.making.set(making);
+    const came = await coming.then(map => ({ map }), (error: unknown) => ({ error }));
+    if (this.making() !== making) return undefined;
+    this.making.set(null);
+    if ('error' in came) throw came.error;
+    return came.map;
+  }
+
+  /** There is nothing but `shared` on the page, wherever somebody walked. */
+  isAs({ cells, blocks, style, gridLines, fog }: SharedMap): boolean {
+    return style === this.styleId() && gridLines === this.gridLines() && fog === this.fog() && JSON.stringify(blocks) === JSON.stringify(this.blocks()) && this.hasCells(cells);
+  }
+
   private stopMaking(): void {
     this.making()?.stop();
     this.making.set(null);
@@ -264,13 +287,13 @@ export class MapState {
     this.makeRandom({ seed: this.freshSeed() });
   }
 
-  private placed({ cols, rows, cells, looks, scale = 'region', walked = [0], style }: NewMap): Before | null {
+  private placed({ cols, rows, cells, looks, scale = 'region', walked = [0], style, ready }: NewMap): Before | null {
     const placed = placedOn(this.blocks(), { cells, looks });
-    return placed && { cols, rows, ...placed, scale, walked, style };
+    return placed && { cols, rows, ...placed, scale, walked, style, ready };
   }
 
   private noteMap(more: Before = {}): void {
-    this.note({ ...this.size(), cells: this.cells(), blocks: this.blocks(), scale: this.scale(), walked: this.walked(), random: this.random(), ...more });
+    this.note({ ...this.size(), cells: this.cells(), blocks: this.blocks(), scale: this.scale(), walked: this.walked(), random: this.random(), ready: this.ready() ?? undefined, ...more });
   }
 
   /** Paints `painted` with the chosen block, and says whether that changed anything. Where it `begins` a stroke, what was there is noted for {@link undo}. */
@@ -309,16 +332,18 @@ export class MapState {
   /** All that a link carries. */
   shared(): SharedMap {
     const random = this.random();
+    const ready = this.ready();
     const { cols, rows } = this.size();
-    const isOfRandom = cols * rows > MOST_CARRIED && MAP_SIZES[random.size].cols === cols && MAP_SIZES[random.size].rows === rows;
+    const isLarge = cols * rows > MOST_CARRIED;
+    const isOfRandom = isLarge && !ready && MAP_SIZES[random.size].cols === cols && MAP_SIZES[random.size].rows === rows;
     return {
-      cols, rows, ...(isOfRandom && { random }), cells: this.cells(), blocks: this.blocks(), style: this.styleId(), scale: this.scale(),
+      cols, rows, ...(isOfRandom && { random }), ...(isLarge && ready && { ready }), cells: this.cells(), blocks: this.blocks(), style: this.styleId(), scale: this.scale(),
       gridLines: this.gridLines(), fog: this.fog(), walked: this.walked(),
     };
   }
 
   open(shared: SharedMap): void {
-    this.note({ ...this.shared(), random: this.random() });
+    this.note({ ...this.shared(), random: this.random(), ready: this.ready() ?? undefined });
     this.put(shared);
   }
 
@@ -327,7 +352,7 @@ export class MapState {
     this.before.update(all => [...all.slice(1 - most), before]);
   }
 
-  private put({ cols, rows, cells, blocks, draft, scale, walked, random, style, gridLines, fog }: Before): void {
+  private put({ cols, rows, cells, blocks, draft, scale, walked, random, ready, style, gridLines, fog }: Before): void {
     if (cols !== undefined && rows !== undefined) this.size.set({ cols, rows });
     if (cells !== undefined) this.cells.set(cells);
     if (blocks !== undefined) this.blocks.set(blocks);
@@ -337,13 +362,19 @@ export class MapState {
     if (walked !== undefined) {
       this.stopMaking();
       this.walked.set(walked);
-      this.opening.set({});
+      this.readyMap.set(ready ?? null);
+      this.opening.set({ isFar: ready !== undefined && this.cells().length > MOST_CARRIED });
     }
     if (random !== undefined) this.random.set(random);
     if (style !== undefined) this.styleId.set(style);
     if (gridLines !== undefined) this.gridLines.set(gridLines);
     if (fog !== undefined) this.fog.set(fog);
   }
+}
+
+/** `map` as a page that was just opened shows it. */
+export function asItComes({ cols, rows, cells, looks, scale = 'region', style = 'medieval', walked = [0], ready }: NewMap): SharedMap {
+  return { cols, rows, ...placedOn(FIRST_BLOCKS, { cells, looks })!, style, scale, walked, gridLines: false, fog: false, ready };
 }
 
 /** How far each cell is from the nearest of `middles`, for those not farther from it than `most`, by the cell. */

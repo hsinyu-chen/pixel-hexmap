@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { STYLE_IDS, TERRAIN_KINDS } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_BLOCKS, MOST_ADDED, readBlockLook } from './blocks';
 import { MapState } from './map-state';
 import { FRESH_SEED } from './random-map';
 import { packed, readShared, unpacked, type SharedMap } from './share';
-import { START_MAPS } from './start-maps';
+import { READY_MAPS, whenReady } from './ready-maps';
 
 describe('a link', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [{ provide: FRESH_SEED, useValue: () => 'k7f3' }] }));
@@ -61,7 +61,7 @@ describe('a link', () => {
     const one = state();
     expect(one.random().land).toBe('continent');
     expect((await packed(one.shared()))!.length).toBeLessThan(1700);
-    one.show(START_MAPS.island());
+    one.show(READY_MAPS.island());
     expect((await packed(one.shared()))!.length).toBeLessThan(1500);
   });
 
@@ -91,6 +91,52 @@ describe('a link', () => {
       const good = { v: 4, ...shared, painted: [0, 1] };
       expect(readShared(good)).toMatchObject({ cols: 100, rows: 70 });
       for (const wrong of [{ painted: [0] }, { painted: [7000, 1] }, { painted: [0, 99] }, { painted: null }, { random: null }, { v: 3 }]) expect(readShared({ ...good, ...wrong })).toBeNull();
+    });
+  });
+
+  describe('to a ready-made map', () => {
+    /** The page with Taiwan on it, whose blocks beside those of a kind alone stand behind one that was added. */
+    async function painted(): Promise<MapState> {
+      const one = state();
+      one.copy();
+      one.show(await whenReady('taiwan'));
+      one.set('density', 'dense');
+      one.take(VINEYARD + 1);
+      one.remove();
+      one.paint([5, 700, 80_000], true);
+      return one;
+    }
+
+    it('carries what was painted on it, whatever became of its blocks, and is short', async () => {
+      const one = await painted();
+      const shared = one.shared();
+      expect(shared).toMatchObject({ ready: 'taiwan', cols: 571, rows: 775 });
+      const text = (await packed(shared))!;
+      expect(text.length).toBeLessThan(1500);
+      expect(await unpacked(text)).toEqual(shared);
+      one.makeRandom({});
+      expect([one.ready(), one.shared().ready]).toEqual([null, undefined]);
+      one.open((await unpacked(text))!);
+      expect(one.shared()).toEqual(shared);
+      one.undo();
+      expect(one.ready()).toBeNull();
+    });
+
+    it('is not read where that does not hold together', async () => {
+      const { cells: _cells, cols: _cols, rows: _rows, ...shared } = (await painted()).shared();
+      const good = { v: 5, ...shared, places: Array<number>(18).fill(0), painted: [0, 1] };
+      const taiwan = await whenReady('taiwan');
+      expect(readShared(good, null, taiwan)).toMatchObject({ cols: 571, rows: 775, ready: 'taiwan' });
+      expect(readShared(good)).toBeNull();
+      for (const wrong of [{ painted: [0] }, { painted: [442_525, 1] }, { places: [0] }, { places: Array<number>(18).fill(99) }, { places: null }, { v: 3 }]) {
+        expect(readShared({ ...good, ...wrong }, null, taiwan)).toBeNull();
+      }
+    });
+
+    it('says so where that cannot be fetched, not that the link is broken', async () => {
+      const text = (await packed((await painted()).shared()))!;
+      vi.spyOn(READY_MAPS, 'taiwan').mockRejectedValueOnce(new Error('offline'));
+      await expect(unpacked(text)).rejects.toThrow('offline');
     });
   });
 

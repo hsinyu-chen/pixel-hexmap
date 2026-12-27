@@ -19,9 +19,7 @@ export const ZH_TW: Words = {
   gridLines: '格線',
   clickTo: '點地圖時',
   tools: { explore: '走過去', paint: '畫上去' },
-  startWith: '換一張地圖',
-  startMaps: { island: '島', village: '村莊' },
-  random: '隨機',
+  random: '隨機地圖',
   undo: '復原',
   zoomOut: '縮小',
   zoomIn: '放大',
@@ -33,7 +31,7 @@ export const ZH_TW: Words = {
   notPainted: '這個瀏覽器畫不出地圖。',
 
   sidebar: '圖塊、地圖與風格',
-  tabs: { paint: '畫地圖', map: '新地圖', style: '風格', recipe: '配方' },
+  tabs: { paint: '畫地圖', map: '新地圖', ready: '現成地圖', style: '風格', recipe: '配方' },
 
   kinds: {
     grass: '草地', farmland: '耕地', garden: '菜園', forest: '森林', hills: '丘陵', mountain: '山', road: '路', track: '土路', square: '廣場',
@@ -183,6 +181,21 @@ export const ZH_TW: Words = {
   copyCode: '複製程式碼',
   codeCopied: '已複製程式碼。',
   codeNotCopied: '這個瀏覽器沒有複製成功，請自己選取再複製。',
+
+  readyMade: '現成地圖',
+  readyHelp: '打開之後一樣可以畫，複製連結會連你畫的一起帶走。',
+  opening: '正在打開地圖…',
+  openMap: map => `打開「${map}」`,
+  readyMaps: {
+    taiwan: { name: '台灣', about: '用公開圖資轉成的真實地形，571 × 775 格，一格 500 公尺。山脈、河川、城鎮和主要道路都在實際的位置。' },
+    island: { name: '島', about: '一座小島，有圍著城牆的城、港邊的城區和雪山。' },
+    village: { name: '村莊', about: '拉近看的村莊，看得到一棟棟房子、菜園和廣場。' },
+  },
+  mapData: '圖資來源',
+  dataOf: owners => `圖資來源：${owners}`,
+  shown: { rivers: '河川', cover: '地表覆蓋', heights: '海拔', roads: '主要道路' },
+  inFull: '完整標示',
+  mapNotFetched: '地圖載入失敗。請檢查網路，再重新整理網頁。',
 
   mapStyle: '地圖的風格',
   styles: {

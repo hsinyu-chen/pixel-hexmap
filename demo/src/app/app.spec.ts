@@ -10,6 +10,7 @@ import { MOST_ADDED } from './blocks';
 import { Day } from './day';
 import { MapState } from './map-state';
 import { FRESH_SEED } from './random-map';
+import { READY_MAPS } from './ready-maps';
 import { packed, unpacked } from './share';
 
 describe('App', () => {
@@ -34,12 +35,14 @@ describe('App', () => {
   }
 
   /** Closes the page and opens it at the link that ends with `map`. */
-  async function visitLink(map: string): Promise<void> {
+  const visitLink = (map: string) => visitAt(`map=${map}`);
+
+  async function visitAt(hash: string): Promise<void> {
     fixture.destroy();
     TestBed.resetTestingModule();
     // The event of the new address is not for the page that opens at it.
     const changed = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }));
-    location.hash = `map=${map}`;
+    location.hash = hash;
     await changed;
     await visit();
   }
@@ -59,11 +62,18 @@ describe('App', () => {
   const surface = () => host.querySelector<HTMLElement>('.surface')!;
   const placeOf = (kind: TerrainKind) => TERRAIN_KINDS.indexOf(kind);
   const names = () => all('.blocks .name').map(({ textContent }) => textContent);
+  /** Opens one of the ready-made maps, by its name. */
+  async function open(name: string): Promise<void> {
+    await click('[role=tab]', 'Gallery');
+    await click('article button', `Open “${name}”`);
+    await vi.waitFor(() => expect(state.isMaking()).toBe(false));
+    await fixture.whenStable();
+  }
   const status = () => host.querySelector('[role=status]')!.textContent;
 
   it.each([
-    ['English', 'Paint'], ['English', 'Map'], ['English', 'Style'], ['English', 'Recipe'],
-    ['中文', '畫地圖'], ['中文', '新地圖'], ['中文', '風格'], ['中文', '配方'],
+    ['English', 'Paint'], ['English', 'Map'], ['English', 'Gallery'], ['English', 'Style'], ['English', 'Recipe'],
+    ['中文', '畫地圖'], ['中文', '新地圖'], ['中文', '現成地圖'], ['中文', '風格'], ['中文', '配方'],
   ])('has nothing axe finds in %s, with %s open', async (language, tab) => {
     if (language === '中文') await click('nav button', language);
     state.copy();
@@ -347,7 +357,8 @@ describe('App', () => {
     expect(host.querySelector('pre')!.textContent).toContain("seed: 'seed1',");
     expect(host.querySelector('app-map-maker header h2')!.textContent).toBe('This map in code');
     expect(all<HTMLButtonElement>('.bar button', 'Undo')[0].disabled).toBe(true);
-    await click('.bar button', 'Island');
+    await open('Island');
+    await click('[role=tab]', 'Map');
     expect(host.querySelector('app-map-maker header h2')!.textContent).toBe('These settings in code');
   });
 
@@ -373,7 +384,7 @@ describe('App', () => {
   });
 
   it('moves between the tabs with the arrow keys', async () => {
-    expect(all('[role=tab]').map(({ textContent }) => textContent)).toEqual(['Paint', 'Map', 'Style', 'Recipe']);
+    expect(all('[role=tab]').map(({ textContent }) => textContent)).toEqual(['Paint', 'Map', 'Gallery', 'Style', 'Recipe']);
     await click('[role=tab]', 'Paint');
     all('[role=tab]', 'Paint')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     await fixture.whenStable();
@@ -483,12 +494,12 @@ describe('App', () => {
     const seed = () => host.querySelector<HTMLInputElement>('.make input')!;
     const code = () => host.querySelector('pre')!.textContent;
 
-    it.each(['Paint', 'Map', 'Style', 'Recipe'])('makes another with one press, with %s open', async tab => {
+    it.each(['Paint', 'Map', 'Gallery', 'Style', 'Recipe'])('makes another with one press, with %s open', async tab => {
       await click('[role=tab]', tab);
       const before = state.cells();
-      await click('.bar button', 'Random');
+      await click('.bar button', 'Random map');
       const first = state.cells();
-      await click('.bar button', 'Random');
+      await click('.bar button', 'Random map');
       expect([before, first]).not.toContainEqual(state.cells());
       await click('.bar button', 'Undo');
       expect(state.cells()).toBe(first);
@@ -561,7 +572,8 @@ describe('App', () => {
       const made = state.cells();
       expect([seed().value, state.random().seed]).toEqual(['treasure', 'treasure']);
       expect(code()).toContain("seed: 'treasure',");
-      await click('.bar button', 'Island');
+      await open('Island');
+      await click('[role=tab]', 'Map');
       await type('treasure', new Event('change'));
       expect(state.cells()).not.toEqual(made);
       for (const composing of [{ isComposing: true }, { keyCode: 229 }]) await type('treasure', enter(composing));
@@ -593,7 +605,7 @@ describe('App', () => {
     await fixture.whenStable();
     expect(all<HTMLButtonElement>('.actions button', 'Copy')[0].disabled).toBe(true);
     const before = state.cells();
-    await click('.bar button', 'Village');
+    await open('Village');
     expect(state.cells()).toBe(before);
     expect(status()).toContain('no more than 60');
   });
@@ -629,7 +641,7 @@ describe('App', () => {
     });
 
     it('gives the map as it was changed since the page was opened by a link', async () => {
-      await click('.bar button', 'Island');
+      await open('Island');
       const opened = await packed(state.shared());
       await visitLink(opened!);
       await vi.waitFor(() => expect(state.isRandom()).toBe(false));
@@ -670,6 +682,80 @@ describe('App', () => {
       box.close();
       undo();
       expect(state.cells()).toBe(before);
+    });
+  });
+
+  describe('with Taiwan', () => {
+    it('opens it from far away, and is as near as before with the next map', async () => {
+      const width = () => parseFloat(surface().style.width) / mapSpan(state.size()).width;
+      const before = width();
+      await open('Taiwan');
+      expect([state.size(), state.styleId(), width()]).toEqual([{ cols: 571, rows: 775 }, 'modern', 2]);
+      await click('.bar button', 'Random map');
+      expect(width()).toBe(before);
+      state.undo();
+      await fixture.whenStable();
+      expect(width()).toBe(2);
+      state.undo();
+      await fixture.whenStable();
+      expect(width()).toBe(before);
+    });
+
+    it('says whose data it is made of for as long as it is there, painted on or not', async () => {
+      const data = () => host.querySelector('main .data')?.textContent;
+      expect(data()).toBeUndefined();
+      await open('Taiwan');
+      expect(data()).toContain('ESA WorldCover');
+      state.take(placeOf('void'));
+      state.paint([0], true);
+      await click('[role=tab]', 'Style');
+      expect(data()).toContain('ESA WorldCover');
+      await click('main .data button');
+      expect(selected()).toBe('Gallery');
+      expect(all('article li')).toHaveLength(4);
+      await click('.bar button', 'Random map');
+      expect(data()).toBeUndefined();
+    });
+
+    it('is a link of its name, until something about it is changed', async () => {
+      const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      const copied = async () => {
+        write.mockClear();
+        await click('.top .main');
+        await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+        return write.mock.calls[0][0].split('#')[1];
+      };
+      await open('Taiwan');
+      expect(await copied()).toBe('taiwan');
+      state.take(placeOf('void'));
+      state.paint([3], true);
+      expect(await copied()).toMatch(/^map=.{1,1500}$/);
+    });
+
+    it('opens as it comes at a link that is pasted later, whatever was set before', async () => {
+      state.fog.set(true);
+      state.gridLines.set(true);
+      state.set('density', 'dense');
+      location.hash = 'taiwan';
+      await vi.waitFor(() => expect(state.ready()).toBe('taiwan'));
+      expect([state.fog(), state.gridLines(), state.blocks()[placeOf('forest')].look]).toEqual([false, false, { kind: 'forest' }]);
+    });
+
+    it('says so where it cannot be fetched, and leaves the map there is with what can be undone', async () => {
+      vi.spyOn(console, 'error').mockReturnValue();
+      vi.spyOn(READY_MAPS, 'taiwan').mockRejectedValue(new Error('offline'));
+      state.paint([0, 1], true);
+      const cells = state.cells();
+      await open('Taiwan');
+      await vi.waitFor(() => expect(status()).toContain('could not be loaded'));
+      expect([state.cells(), state.ready(), state.canUndo()]).toEqual([cells, null, true]);
+    });
+
+    it('opens at the link of its name, among the ready-made maps and with nothing to undo', async () => {
+      await visitAt('taiwan');
+      await vi.waitFor(() => expect(state.ready()).toBe('taiwan'));
+      await fixture.whenStable();
+      expect([selected(), state.canUndo()]).toEqual(['Gallery', false]);
     });
   });
 

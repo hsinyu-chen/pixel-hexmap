@@ -65,6 +65,8 @@ export class MapStage {
   private stroke: { hasPainted: boolean } | null = null;
   /** What two fingers have hold of, and how wide a cell was then. */
   private pinch: { readonly spot: ScreenPoint; readonly side: number } | null = null;
+  /** The size there was before a map that opened from far away. */
+  private near: number | null = null;
   /** To what size of a cell the map glides. */
   private gliding: { readonly side: number; readonly frame: number } | null = null;
   /** The mouse holds the map to drag it. */
@@ -90,6 +92,12 @@ export class MapStage {
         this.span();
         untracked(() => this.endGliding());
         this.place.set({ spot: { x: 0.5, y: 0.5 } });
+      },
+    });
+    afterRenderEffect({
+      read: () => {
+        const { isFar } = this.state.opened();
+        untracked(() => this.stand(isFar));
       },
     });
     afterRenderEffect({
@@ -216,6 +224,14 @@ export class MapStage {
     const scale = this.document.defaultView?.devicePixelRatio ?? 1;
     const fits = (side: number) => width * side <= clientWidth && height * side <= clientHeight;
     return SIDES.filter((side, i) => side * scale >= 2 && (side > FAR_SIDE || !fits(SIDES[i + 1])));
+  }
+
+  /** Goes as far away as can be, or back to where that was from. */
+  private stand(isFar: boolean): void {
+    if (isFar) this.near ??= this.side();
+    const side = isFar ? this.sides()[0] : this.near;
+    if (!isFar) this.near = null;
+    if (side !== null) this.side.set(side);
   }
 
   private zoomTo(side: number, spot: ScreenPoint, at: ScreenPoint): void {

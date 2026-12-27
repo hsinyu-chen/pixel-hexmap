@@ -13,6 +13,10 @@
 <main #main>
   <app-map-stage />
 
+  @if (dataOf(); as owners) {
+    <p class="data">{{ words().dataOf(owners) }} <button type="button" class="plain" (click)="goToTab('ready')">{{ words().inFull }}</button></p>
+  }
+
   <div class="bar" role="group" [attr.aria-label]="words().view">
     <label class="toggle"><input type="checkbox" [checked]="state.fog()" (change)="state.fog.set(!state.fog())"> {{ words().fog }}</label>
     <app-choice [label]="words().timeOfDay" [options]="times" [names]="words().times" [value]="day.time()" (valueChange)="day.choose($event)" />
@@ -31,12 +35,7 @@
     @if (state.fog()) {
       <app-choice [label]="words().clickTo" [options]="tools" [names]="words().tools" [(value)]="state.tool" />
     }
-    <span class="group" role="group" [attr.aria-label]="words().startWith">
-      @for (id of startMaps; track id) {
-        <button type="button" (click)="start(id)">{{ words().startMaps[id] }}</button>
-      }
-      <button type="button" (click)="state.another()">{{ words().random }}</button>
-    </span>
+    <button type="button" (click)="state.another()">{{ words().random }}</button>
     <span class="group end">
       <button type="button" [disabled]="!state.canUndo()" (click)="state.undo()">{{ words().undo }}</button>
       <button type="button" class="icon" [attr.aria-label]="words().zoomOut" [title]="words().zoomOut" (click)="zoomBy(-1)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg></button>
@@ -56,6 +55,7 @@
     @switch (tab()) {
       @case ('paint') { <app-block-maker /><app-block-picker (editRecipe)="goToTab('recipe')" (told)="tell($event)" /> }
       @case ('map') { <app-described-map /><app-map-maker (told)="tell($event)" /> }
+      @case ('ready') { <app-map-shelf (chosen)="openReady($event)" /> }
       @case ('style') { <app-style-picker /> }
       @case ('recipe') { <app-recipe-editor /> }
     }

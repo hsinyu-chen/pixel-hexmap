@@ -1,0 +1,55 @@
+section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+article > :not(h3, button) {
+  grid-column: 1 / -1;
+}
+
+h3, h4, p, ul {
+  margin: 0;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+h4 {
+  font-size: 0.8125rem;
+}
+
+p {
+  font-size: 0.875rem;
+}
+
+ul {
+  display: grid;
+  gap: 0.35rem;
+  padding-left: 1.1rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+.main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper-light);
+  font-weight: 600;
+}
+
+.main:hover {
+  background: #8a3420;
+}

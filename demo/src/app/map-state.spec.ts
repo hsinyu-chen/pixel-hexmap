@@ -3,10 +3,10 @@ import { TERRAIN_KINDS, UNSEEN, type TerrainKind, type TerrainLook, type Written
 import { recipeOf } from 'pixel-hexmap/draw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_BLOCKS, MOST_ADDED, MOST_BLOCKS, type Block } from './blocks';
-import { MapState } from './map-state';
+import { MapState, asItComes } from './map-state';
 import { FIRST_RANDOM, FRESH_SEED } from './random-map';
 import { readShared } from './share';
-import { START_MAPS } from './start-maps';
+import { READY_MAPS, whenReady } from './ready-maps';
 
 const WHITE = '{"ground": {"base": "#ffffff"}}';
 
@@ -20,7 +20,7 @@ describe('MapState', () => {
   const state = () => TestBed.inject(MapState);
   const onIsland = () => {
     const one = state();
-    one.show(START_MAPS.island());
+    one.show(READY_MAPS.island());
     one.forget();
     return one;
   };
@@ -30,6 +30,56 @@ describe('MapState', () => {
   const added = (one: MapState) => one.blocks().slice(TERRAIN_KINDS.length).map(called);
   const base = ({ look }: Block) => (look as WrittenRecipe).ground.base;
   const cellsOf = (one: MapState, place: number) => one.cells().flatMap((at, cell) => (at === place ? [cell] : []));
+
+  describe('with a ready-made map', () => {
+    it('shows it, and brings back with Undo what was there', async () => {
+      const one = state();
+      const before = one.shared();
+      one.show(await whenReady('taiwan'));
+      expect([one.ready(), one.styleId(), one.opened().isFar]).toEqual(['taiwan', 'modern', true]);
+      one.undo();
+      expect(one.shared()).toEqual(before);
+      expect([one.ready(), one.opened().isFar]).toEqual([null, false]);
+    });
+
+    it('is as it comes until anything about it is changed', async () => {
+      const one = state();
+      const map = await whenReady('taiwan');
+      one.show(map);
+      const isAsItCame = () => one.isAs(asItComes(map));
+      expect(isAsItCame()).toBe(true);
+      const changes: (() => void)[] = [() => one.paint([0], true), () => one.set('density', 'dense'), () => one.copy()];
+      for (const change of changes) {
+        change();
+        expect(isAsItCame()).toBe(false);
+        one.undo();
+        expect(isAsItCame()).toBe(true);
+      }
+      one.fog.set(true);
+      expect(isAsItCame()).toBe(false);
+    });
+  });
+
+  describe('that waits for a map', () => {
+    it('gives it once it is there, or says what went wrong', async () => {
+      const one = state();
+      const coming = one.awaited(Promise.resolve('map'));
+      expect([one.isMaking(), one.isOpening()]).toEqual([true, true]);
+      expect([await coming, one.isMaking()]).toEqual(['map', false]);
+      await expect(one.awaited(Promise.reject(new Error('offline')))).rejects.toThrow('offline');
+      expect(one.isMaking()).toBe(false);
+    });
+
+    it('gives nothing where another map came before it, or Undo gave it up', async () => {
+      const one = state();
+      const givenUp = [() => one.another(), () => one.undo(), () => void one.awaited(Promise.resolve('later'))];
+      for (const giveUp of givenUp) {
+        const late = one.awaited(Promise.reject(new Error('offline')));
+        giveUp();
+        expect(await late).toBeUndefined();
+      }
+    });
+  });
 
   it('makes a very large map in a worker, shows it once it is there, and drops it when something else is asked for', () => {
     const workers: { posted?: unknown; isEnded?: boolean; onmessage?: (event: object) => void }[] = [];
@@ -58,7 +108,7 @@ describe('MapState', () => {
     one.copy();
     one.remove();
     expect([one.isMaking(), workers[3].isEnded]).toEqual([true, false]);
-    one.show(START_MAPS.island());
+    one.show(READY_MAPS.island());
     expect([one.isMaking(), workers[3].isEnded]).toEqual([false, true]);
     vi.unstubAllGlobals();
   });
@@ -143,7 +193,7 @@ describe('MapState', () => {
       expect(one.isRandom()).toBe(false);
       one.undo();
       expect(one.isRandom()).toBe(true);
-      one.show(START_MAPS.village());
+      one.show(READY_MAPS.village());
       expect(one.isRandom()).toBe(false);
       one.undo();
       one.another();
@@ -373,7 +423,7 @@ describe('MapState', () => {
         const one = halfWritten();
         one.another();
         expect(one.recipeText()).toBe(HALF);
-        one.show(START_MAPS.village());
+        one.show(READY_MAPS.village());
         expect(one.recipeText()).toBe(HALF);
         one.undo();
         one.undo();
