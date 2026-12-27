@@ -92,6 +92,10 @@ export class MapGestures {
     this.touchActionBefore = element.style.touchAction;
     element.style.touchAction = options.touchScrolls ? 'pan-x pan-y' : 'none';
     element.addEventListener('wheel', event => this.turn(event), { passive: false, signal });
+    // A page can keep the press on a button of its own from the gestures, and the click after it follows no drag either.
+    element.addEventListener('pointerdown', () => {
+      if (this.pointers.size === 0) this.isClickless = false;
+    }, { capture: true, signal });
     element.addEventListener('pointerdown', event => this.start(event), { signal });
     element.addEventListener('pointermove', event => this.move(event), { signal });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) element.addEventListener(type, event => this.release(event), { signal });

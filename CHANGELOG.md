@@ -7,6 +7,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 - `worldMap` of `pixel-hexmap/random` makes the map of a world that is written down: its towns, lands, rivers and lakes are where they are said to be, and the rest is made up around them. [More](README.md#a-world-that-is-known-already).
 - `closerMap` of `pixel-hexmap/random` makes a part of a map as somebody sees it who is there, with cells of 150 metres: the same coasts, rivers and roads, and towns in their real size, with quarters and buildings where you say. [More](README.md#the-land-from-close-up).
 - A `track` one cell wide goes over water on planks, in every style, and so does the `road` of `western`; it was a strip of earth there. One that ends in the water is a pier. `planks` in the `strip` of a recipe gives a look of your own the same.
+- `MapGestures` leaves alone the click on a button on the map whose `pointerdown` the page keeps to itself. After a stroke or a drag it took that click for a part of it.
 
 ## 1.1.1
 

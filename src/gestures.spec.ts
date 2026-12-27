@@ -248,6 +248,17 @@ describe('MapGestures', () => {
       s.box.dispatchEvent(new MouseEvent('click', { detail: 1 }));
       expect(clicked).not.toHaveBeenCalled();
     });
+
+    it('clicks a button after a drag whose press the page keeps from the gestures', () => {
+      const s = setup();
+      s.button.addEventListener('pointerdown', event => event.stopPropagation());
+      firePointer(s.box, 'pointerdown', { x: 0, y: 0, ...mouse });
+      firePointer(s.box, 'pointermove', { x: 30, y: 0, ...mouse });
+      firePointer(s.box, 'pointerup', { x: 30, y: 0, buttons: 0, ...mouse });
+      firePointer(s.button, 'pointerdown', { x: 30, y: 0, ...mouse });
+      s.click(1);
+      expect(s.state.clicks).toBe(1);
+    });
   });
 
   describe('a finger let go in motion', () => {
