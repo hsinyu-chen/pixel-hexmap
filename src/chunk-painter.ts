@@ -18,7 +18,7 @@ export const DAY = 'day';
 export const LIT = 'lit';
 export const waterOf = (map: typeof DAY | typeof LIT) => `${map} water` as const;
 
-/** A filter over some cells. */
+/** A filter over some cells; those of a map in parts come with what a chunk is painted from. */
 export interface Region {
   readonly name: string;
   readonly filter: MapFilter;
@@ -29,7 +29,7 @@ const PICTURES = ['picture', 'lights', 'shining', 'unseen', ...WAVES] as const;
 
 /** What is painted for a part of a chunk, each null where nothing of it is there: of the map its picture and what filters need, of a region its picture, of water what differs from the map in each of its later frames. */
 export type ChunkPart = Readonly<Record<typeof PICTURES[number], Pixels | null>>;
-const NOTHING: ChunkPart = { picture: null, lights: null, shining: null, unseen: null, wave1: null, wave2: null, wave3: null };
+export const NOTHING: ChunkPart = { picture: null, lights: null, shining: null, unseen: null, wave1: null, wave2: null, wave3: null };
 
 /** A map as it goes to a worker: what its looks are made ready to is found again by their text. */
 export interface PackedMap extends Pick<HexMap, 'cols' | 'rows' | 'scale' | 'keepClear' | 'gridLines'> {
@@ -57,11 +57,12 @@ export function drawnText({ looks, style, scale }: Pick<HexMap, 'looks' | 'style
   return JSON.stringify({ looks, style, scale });
 }
 
-/** What a chunk of a source is painted from: the cells of `part`, which has all that it goes by, of the `version` of the map they are. */
+/** What a chunk of a source is painted from: the cells of `part`, which has all that it goes by, of the `version` of the map they are, and by the name of a {@link Region} 1 for each of them that it is over. */
 export interface PartCells {
   readonly version: number;
   readonly part: MapPart;
   readonly cells: Int16Array;
+  readonly under: ReadonlyMap<string, Uint8Array>;
 }
 
 /** What a {@link ChunkPainter} is told: a map that is there as a whole, the sources of one that is not, or the filters over some cells. */
@@ -185,8 +186,8 @@ export class ChunkPainter {
   /** By their block, the one used last at the end. */
   private readonly lands = new Map<string, KeptLand>();
   private regions: ReadonlyMap<string, MapFilter> = new Map();
-  /** By their filter, for as long as their land is kept. */
-  private readonly regionPainters = new WeakMap<Land, WeakMap<MapFilter, ReturnType<typeof regionPainter>>>();
+  /** By their filter, for as long as their land is kept, with the cells it is over where those came with the question. */
+  private readonly regionPainters = new WeakMap<Land, WeakMap<MapFilter, { readonly under: Uint8Array | null; readonly paint: ReturnType<typeof regionPainter> }>>();
   private readonly read = recalled(MOST_READY, (text: string) => JSON.parse(text) as unknown);
   private readonly terrainsOf = recalled(MOST_DRAWN, (text: string) => terrainsOf(JSON.parse(text) as HexMap));
 
@@ -278,11 +279,15 @@ export class ChunkPainter {
       };
     }
     const filter = this.regions.get(name);
-    if (!filter || scenes instanceof SourceScenes) return null;
+    const under = from?.under.get(name) ?? null;
+    if (!filter || (from && !under)) return null;
     const land = this.landOf(spot, scenes, from);
-    const painters = this.regionPainters.get(land) ?? new WeakMap<MapFilter, ReturnType<typeof regionPainter>>();
-    const paint = painters.get(filter) ?? regionPainter(land, scenes.filterOn(land.scene, filter));
-    this.regionPainters.set(land, painters.set(filter, paint));
+    const painters = this.regionPainters.get(land) ?? new WeakMap<MapFilter, { readonly under: Uint8Array | null; readonly paint: ReturnType<typeof regionPainter> }>();
+    const known = painters.get(filter);
+    const isSame = known && (under === known.under || (under && known.under && isSameList(under, known.under)));
+    const filterOn = () => (scenes instanceof MapScenes ? scenes.filterOn(land.scene, filter) : { ...filter, cells: [...cellsOfPart(land.scene, from!.part, cell => under![cell] === 1)] });
+    const paint = isSame ? known.paint : regionPainter(land, filterOn());
+    this.regionPainters.set(land, painters.set(filter, { under, paint }));
     return box => ({ ...NOTHING, picture: paint(box) });
   }
 

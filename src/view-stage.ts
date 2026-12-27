@@ -2,7 +2,7 @@ import { ChunkSheet, type ShownChunk } from './chunk-sheet.js';
 import { HdrLights, type LitPicture } from './hdr-lights.js';
 import type { PixelBox } from './hex-scene.js';
 import type { PictureSize } from './map-canvases.js';
-import type { MapFilter } from './map-filter.js';
+import type { MapFilter, PartFilter } from './map-filter.js';
 import type { Box } from './tile-box.js';
 import type { ChunkSpot, ViewLevels } from './view-levels.js';
 import { NEAR, boxAround, coarseAround } from './view-plan.js';
@@ -37,7 +37,7 @@ export class ViewStage {
   /** Those that the one looked at comes in place of, from the lowest up. */
   private older: readonly Looked[] = [];
   private fine: Looked | null = null;
-  private filters: readonly MapFilter[] = [];
+  private filters: readonly (MapFilter | PartFilter)[] = [];
   private wave = 0;
   /** Something of the map is in sight. */
   private isSeen = false;
@@ -106,7 +106,7 @@ export class ViewStage {
   }
 
   /** Lays `filters` over all there is; those over some cells by the pictures of those before until {@link put} and {@link fill} bring others. */
-  take(filters: readonly MapFilter[]): void {
+  take(filters: readonly (MapFilter | PartFilter)[]): void {
     const isFirst = this.filters.length === 0 && filters.length > 0;
     this.filters = filters;
     for (const sheet of this.sheets()) sheet.take(filters);

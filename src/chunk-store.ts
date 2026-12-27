@@ -53,9 +53,15 @@ export class ChunkStore {
     }
   }
 
-  /** Lets go of all parts but those of `names`. */
-  keep(names: readonly string[]): void {
+  /** Whether any chunk has a part `name`. */
+  hasAny(name: string): boolean {
+    return [...this.chunks.values()].some(({ parts }) => parts.has(name));
+  }
+
+  /** Lets go of all parts of each chunk but the first there is of each of `choices`. */
+  keep(choices: readonly (readonly string[])[]): void {
     for (const [key, chunk] of this.chunks) {
+      const names = choices.map(choice => choice.find(name => chunk.parts.has(name)));
       for (const name of chunk.parts.keys()) if (!names.includes(name)) this.drop(chunk, name);
       if (chunk.parts.size === 0) this.chunks.delete(key);
     }

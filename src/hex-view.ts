@@ -1,13 +1,14 @@
 import type { MapOfLevels } from './cell-source.js';
 import { ChunkCrew, type ChunkOrder, type CrewOptions, type Reply } from './chunk-crew.js';
-import { DAY, LIT, packed, waterOf, type Answer, type PackedMap, type Region } from './chunk-painter.js';
+import { DAY, LIT, NOTHING, packed, waterOf, type Answer, type ChunkPart, type PackedMap } from './chunk-painter.js';
 import type { ShownChunk } from './chunk-sheet.js';
 import { ChunkStore } from './chunk-store.js';
 import { assertBrightness } from './hdr-lights.js';
 import { mapSpan, type MapPart } from './hex-layout.js';
+import { LATE_MS } from './held-parts.js';
 import { assertHexMap, type HexMap } from './hex-map.js';
 import { recipeOf } from './hex-scene.js';
-import { areLitBy, shownFilters, type MapFilter } from './map-filter.js';
+import { areLitBy, shownFilters, type MapFilter, type PartFilter } from './map-filter.js';
 import { PartedMap } from './parted-map.js';
 import { assertStyle } from './styles.js';
 import { ViewLevels, chunksIn, keyOf, type ChunkSpot } from './view-levels.js';
@@ -24,9 +25,15 @@ export interface HexViewOptions extends CrewOptions {
 const MOST_PIXELS = 16_000_000;
 /** For how long nothing goes on until it counts as still. */
 const STILL_MS = 200;
-/** For how long another level waits for all of it in sight, where that comes a part at a time, until it shows what there is. */
-const LATE_MS = 1000;
 const SIDES = ['left', 'top', 'right', 'bottom'] as const;
+
+/** A filter over some cells, painted under a name of its own. */
+interface Region {
+  readonly name: string;
+  readonly filter: MapFilter | PartFilter;
+  /** The names of those whose pictures show in its place where it is not there yet, the last one first. */
+  readonly before: readonly string[];
+}
 
 /** What shows of a map beside the colours over all of it: whether patterns have their `lit` colours, and the filters over some cells. */
 interface Look {
@@ -58,7 +65,7 @@ export class HexView {
   private hasLit = false;
   /** The map that is painted where it comes a part at a time; null for one that is there as a whole. */
   private parted: PartedMap | null = null;
-  /** Something of it failed, and somebody was told. */
+  /** Something of it, or of the filters over it, failed, and somebody was told. */
   private hasTold = false;
   /** The last map, until the one before is compared. */
   private asked: { readonly map: PackedMap; readonly hasLit: boolean } | null = null;
@@ -66,11 +73,14 @@ export class HexView {
   private hasFailed = false;
   private showing: { readonly resolve: (isShown: boolean) => void; readonly reject: (error: unknown) => void } | null = null;
 
-  private filters: readonly MapFilter[] = [];
+  private filters: readonly (MapFilter | PartFilter)[] = [];
   /** What shows, and what does once all of that in sight is painted. */
   private look: Look = { isLit: false, regions: [] };
   private nextLook = this.look;
   private regionCount = 0;
+  /** The next look once it is late: it then shows where it is there. */
+  private late: Look | null = null;
+  private turning: ReturnType<typeof setTimeout> | undefined;
   private movesWater = false;
   private readonly lessMotion: MediaQueryList | undefined;
   private readonly over = new AbortController();
@@ -106,7 +116,7 @@ export class HexView {
    * Rejects with nothing changed where the map does not hold together, and where it could not be painted; the next one is then painted all of it.
    *
    * A map of `levels` is asked for its cells as they are needed, 256 × 256 at a time and four of these at once at most from each level, and shows what the next level has where they are not there yet. Where some
-   * cannot be had, or not be painted, it stays like that: the rest goes on, and they are asked for again once somebody sees them anew. The first time this rejects. The box is as large as its first level is.
+   * cannot be had, or not be painted, it stays like that: the rest goes on, and they are asked for again once somebody sees them anew. The first time this rejects, also where it is the cells of a filter. The box is as large as its first level is.
    */
   async show(map: HexMap | MapOfLevels): Promise<boolean> {
     if (this.isDisposed) return false;
@@ -131,9 +141,9 @@ export class HexView {
 
   /**
    * Lays `filters` over this map and every one after it in place of those before, the first at the bottom; a null among them is passed over. Those over the whole map lie there at once, those over some `cells` once
-   * they are painted for all that is in sight, and so do the `lit` colours of patterns; keep the array of the cells to have it painted only once. Throws with nothing changed where a filter is wrong. Cells that the map does not have count for nothing.
+   * they are painted for all that is in sight, and so do the `lit` colours of patterns; keep the array of the cells to have it painted only once. A {@link PartFilter} lies over a map of `levels`, a {@link MapFilter} with `cells` over any other; what does not fit the map that is shown is left out. Throws with nothing changed where a filter is wrong. Cells that the map does not have count for nothing.
    */
-  setFilters(filters: readonly (MapFilter | null)[]): void {
+  setFilters(filters: readonly (MapFilter | PartFilter | null)[]): void {
     this.filters = shownFilters(filters);
     if (this.isDisposed) return;
     this.takeFilters();
@@ -166,6 +176,7 @@ export class HexView {
     this.isDisposed = true;
     clearTimeout(this.waking);
     clearTimeout(this.revealing);
+    clearTimeout(this.turning);
     this.sight.end();
     this.crew.end();
     this.over.abort();
@@ -189,20 +200,30 @@ export class HexView {
   }
 
   private followWater(): void {
-    if (!this.flows) this.store.keep([...partsOf(this.look), ...partsOf(this.nextLook)]);
+    const regions = [this.look, this.nextLook].flatMap(look => look.regions);
+    if (!this.flows) this.store.keep([DAY, LIT, ...regions.flatMap(({ name, before }) => [name, ...before])].map(name => [name]));
     this.stage.fill();
     this.watch();
   }
 
-  /** The version from which on a part of a chunk is as the map is now. */
-  private neededOf(spot: ChunkSpot): number {
-    return this.parted?.changedAt(spot) ?? this.version;
+  /** The version from which on the map, or a region, is as it is now on a chunk. */
+  private neededOf(spot: ChunkSpot, region?: string): number {
+    return this.parted?.changedAt(spot, region) ?? this.version;
+  }
+
+  /** What shows of a chunk; null while that is not there. A map that comes a part at a time shows as soon as that is there, with what there is of the look before or the next, or nothing, where the filters are not. */
+  private partsIn(spot: ChunkSpot): readonly ChunkPart[] | null {
+    const { look, nextLook, store } = this;
+    if (!this.parted) return store.partsOf(spot, partsOf(look));
+    const firstOf = (...names: readonly (string | undefined)[]) => names.flatMap(name => (name === undefined ? [] : store.partsOf(spot, [name]) ?? []))[0];
+    const map = firstOf(mapOf(look), mapOf(nextLook), DAY, LIT);
+    return map ? [map, ...look.regions.map(({ name, before }, i) => firstOf(name, nextLook.regions[i]?.name, ...before) ?? NOTHING)] : null;
   }
 
   private shownOf(spot: ChunkSpot): ShownChunk | null {
     const { look, store } = this;
     const [map, water] = [mapOf(look), waterOf(mapOf(look))];
-    const parts = store.partsOf(spot, partsOf(look));
+    const parts = this.partsIn(spot);
     if (!parts) return null;
     const [painted, moving] = [map, water].map(name => store.versionOf(spot, name));
     // Of another version of the map it would not fit the picture, unless nothing changed there.
@@ -260,6 +281,7 @@ export class HexView {
       this.isComparing = this.hasTold = false;
       this.hasLit = next.hasLit;
       this.parted = next;
+      this.cover();
       if (!before || !next.isDrawnAs(before)) {
         before?.end();
         this.crew.tell({ kind: 'sources', version: this.version, sources: next.sources });
@@ -288,21 +310,40 @@ export class HexView {
   }
 
   /** The filters that this kind of map can lie under. */
-  private get laid(): readonly MapFilter[] {
-    return this.parted ? this.filters.filter(({ cells }) => !cells) : this.filters;
+  private get laid(): readonly (MapFilter | PartFilter)[] {
+    return this.filters.filter(({ cells }) => !cells || (typeof cells === 'function') === (this.parted !== null));
   }
 
   /** Has what the filters need painted, once that is there which those before do: whoever changes them faster than that sees them change all the same. */
   private takeFilters(): void {
     if (this.nextLook !== this.look) return;
-    const { look, laid } = this;
-    const regions = laid.filter(({ cells }) => cells).map((filter): Region => (
-      look.regions.find(({ filter: { cells, color, opacity } }) => cells === filter.cells && color === filter.color && opacity === filter.opacity) ?? { name: `region ${this.regionCount++}`, filter }
+    const { look, laid, parted } = this;
+    const madeFor = (filter: Region['filter'], i: number): Region => {
+      const old = parted ? look.regions[i] : undefined;
+      return { name: `region ${this.regionCount++}`, filter, before: old ? [old.name, ...old.before].filter(name => this.store.hasAny(name)) : [] };
+    };
+    const regions = laid.filter(({ cells }) => cells).map((filter, i): Region => (
+      look.regions.find(({ filter: { cells, color, opacity } }) => cells === filter.cells && color === filter.color && opacity === filter.opacity) ?? madeFor(filter, i)
     ));
     const next: Look = { isLit: this.hasLit && areLitBy(laid), regions };
     if (partsOf(next).join() === partsOf(look).join()) return;
     this.nextLook = next;
-    this.crew.tell({ kind: 'regions', regions: [...look.regions, ...regions] });
+    this.hasTold = false;
+    this.cover();
+    clearTimeout(this.turning);
+    // What comes a part at a time can take for ever.
+    if (parted) {
+      this.turning = setTimeout(() => {
+        this.late = next;
+        this.goOn();
+      }, LATE_MS);
+    }
+    this.crew.tell({ kind: 'regions', regions: [...look.regions, ...regions].map(({ name, filter: { color, opacity, cells } }) => ({ name, filter: { color, opacity, ...(typeof cells === 'function' ? {} : { cells }) } })) });
+  }
+
+  /** Has a map in parts know the cells that the regions are over. */
+  private cover(): void {
+    this.parted?.cover([...this.look.regions, ...this.nextLook.regions], partsOf(this.nextLook));
   }
 
   private hear(reply: Reply): void {
@@ -370,10 +411,11 @@ export class HexView {
     if (!isStill || !this.isCalm) this.waking = setTimeout(() => this.watch(), STILL_MS);
   }
 
-  /** Has what comes into sight, which was not `before`, tried again where that failed, and the level shown after a while even if not all of it is there. */
+  /** Has what comes into sight, which was not `before`, tried again where that failed, with another level all of it, and that level shown after a while even if not all of it is there. */
   private see(parted: PartedMap, level: number, before: ReadonlySet<string>): void {
-    for (const spot of [...this.seen, ...this.under]) if (!before.has(keyOf(spot))) parted.retry(spot);
-    if (level === this.leveled?.level) return;
+    const isOther = level !== this.leveled?.level;
+    for (const spot of [...this.seen, ...this.under]) if (isOther || !before.has(keyOf(spot))) parted.retry(spot);
+    if (!isOther) return;
     const leveled = { level, isLate: false };
     this.leveled = leveled;
     clearTimeout(this.revealing);
@@ -398,43 +440,51 @@ export class HexView {
     return performance.now() - this.changedAt >= STILL_MS;
   }
 
-  /** Whether all of `look` is there of what is in sight, whatever version of the map it is of, or nothing comes of the rest. */
-  private hasAll(look: Look): boolean {
-    return this.seen.every(spot => this.store.partsOf(spot, partsOf(look)) ?? this.parted?.isGivenUp(spot));
+  /** Whether all in sight shows, whatever version of the map it is of, or nothing comes of the rest. */
+  private get isWhole(): boolean {
+    return this.seen.every(spot => this.partsIn(spot) ?? this.parted?.isGivenUp(spot));
   }
 
-  /** Whether the next look is there for all in sight, and for what shows right around that, which can be scrolled into sight at once. */
+  /** Whether the next look is there for all in sight, and for what shows right around that, which can be scrolled into sight at once, or is late. */
   private get isReady(): boolean {
-    const [shown, next] = [this.look, this.nextLook].map(partsOf);
-    const isThere = (spot: ChunkSpot) => this.store.partsOf(spot, next) !== null || this.parted?.isGivenUp(spot);
-    // What comes a part at a time can take for ever, and where nothing shows nothing is lost.
-    const canGo = (spot: ChunkSpot) => !this.store.partsOf(spot, shown) || isThere(spot);
-    return this.seen.every(this.parted ? canGo : isThere) && this.under.every(canGo) && this.wanted.every(({ spot, why }) => why !== 'near' || canGo(spot));
+    const { store, parted, nextLook } = this;
+    if (this.late === nextLook) return true;
+    const isThere = (spot: ChunkSpot) => parted?.isGivenUp(spot) || partsOf(nextLook).every(name => store.partsOf(spot, [name]) ?? parted?.isLost(spot, name));
+    // Where nothing shows nothing is lost.
+    const canGo = (spot: ChunkSpot) => !this.partsIn(spot) || isThere(spot);
+    return this.seen.every(parted ? canGo : isThere) && this.under.every(canGo) && this.wanted.every(({ spot, why }) => why !== 'near' || canGo(spot));
   }
 
   /** Whether a chunk in sight is as the map is now, as far as it can be. */
   private isDone(spot: ChunkSpot): boolean {
     if (this.parted?.isGivenUp(spot)) return true;
-    return !this.parted?.isWaiting(spot) && this.store.missing(spot, partsOf(this.look), () => this.neededOf(spot)).length === 0;
+    return !this.parted?.isWaiting(spot) && this.store.missing(spot, partsOf(this.look), name => this.neededOf(spot, name)).every(name => this.parted?.isLost(spot, name));
   }
 
   /** Shows what is there now, and has the next chunks painted. */
   private goOn(): void {
-    if (this.nextLook !== this.look && this.isReady) {
-      this.look = this.nextLook;
-      this.stage.fill();
-      this.store.keep([...partsOf(this.look), waterOf(mapOf(this.look))]);
-      this.takeFilters();
-    }
-    if (this.hasAll(this.look)) this.stage.settle();
-    else if (this.leveled?.isLate && this.seen.some(spot => this.store.partsOf(spot, partsOf(this.look)))) this.stage.reveal();
+    for (this.takeFilters(); this.nextLook !== this.look && this.isReady; this.takeFilters()) this.turn();
+    if (this.isWhole) this.stage.settle();
+    else if (this.leveled?.isLate && this.seen.some(spot => this.partsIn(spot))) this.stage.reveal();
     if (this.hasFailed) return;
     this.ask();
     this.tell();
     if (!this.asked && !this.isComparing && this.nextLook === this.look && this.seen.every(spot => this.isDone(spot))) this.finish(true);
   }
 
-  /** Tells the first time since the last map that something in sight cannot be had. */
+  /** Shows the next look. */
+  private turn(): void {
+    clearTimeout(this.turning);
+    this.late = null;
+    this.look = this.nextLook;
+    const { regions } = this.look;
+    const map = mapOf(this.look);
+    this.stage.fill();
+    this.store.keep([this.parted ? [map, DAY, LIT] : [map], [waterOf(map)], ...regions.map(({ name, before }) => [name, ...before])]);
+    this.cover();
+  }
+
+  /** Tells the first time since the last map or the last filters that something in sight cannot be had. */
   private tell(): void {
     if (!this.parted || this.hasTold) return;
     for (const spot of this.seen) {
@@ -468,7 +518,7 @@ export class HexView {
   /** What is to be painted of the `parts` of a chunk; null for nothing, or nothing yet. */
   private orderOf(spot: ChunkSpot, parts: readonly string[], isUrgent: boolean): ChunkOrder | null {
     // What is there of the map before can turn out to be the same.
-    const missing = this.store.missing(spot, parts, () => (this.isComparing ? 0 : this.neededOf(spot)));
+    const missing = this.store.missing(spot, parts, name => (this.isComparing ? 0 : this.neededOf(spot, name)));
     if (this.parted) return this.parted.orderOf(spot, missing, isUrgent);
     return missing.length > 0 ? { spot, parts: missing, block: this.levels!.blockOf(spot) } : null;
   }

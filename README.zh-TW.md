@@ -1161,6 +1161,63 @@ const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), 
 - 一塊的格子不會因為旁邊要了哪些塊而不同。它向來源要的是從地圖左上角算起、256 × 256 格的塊,每次要的時候同時最多四塊,用完不留,所以地圖多大都不佔記憶體。算起來久的,像 `keeping` 那樣自己留著;它不會丟掉任何東西。
 - `partsUnder(part)` 是這一塊由下面哪些塊做成。下面每一塊都有鍵時(例如 `closerWorld` 的 job),把它們、`by` 和這一塊本身合起來,就是這一塊的鍵(同一組下面的塊可以做出很多不同的塊):一座城鎮改了,只有蓋到它的塊換鍵,其他的都還能用。要長期存在資料庫裡的鍵,用這段長文字的雜湊比較好,而且要把 `looks` 也算進去,因為每個圖樣是哪一種地形,會決定顯示什麼。
 
+### 很大的地圖
+
+沒有人手上有整張的地圖,`HexView` 也能顯示。不給它 `HexMap`,改給 `levels`:同一片土地的幾種大小的格子,每一種都是一個 [`CellSource`](#一塊一塊做的地圖),從最近的排到最遠的,後一種的一格是前一種的 3、5、7 這樣的奇數格寬。它要用到時才要看得到的格子,並留著最近用過的。`box` 和 `sheet` 和[上面](#大地圖)的一樣,元素的大小照 `levels` 的第一個:
+
+<!-- examples/very-large-map.ts#view -->
+```ts
+import { FILTERS, fartherSource, mapSpan, type CellSource, type PartFilter } from 'pixel-hexmap';
+import { HexView } from 'pixel-hexmap/draw';
+import { closerCells, closerWorld } from 'pixel-hexmap/random';
+
+const near = closerWorld(settings);
+const source: CellSource = { cols: near.cols, rows: near.rows, looks: near.looks, cellsIn: part => closerCells(near.job(part)).cells };
+const five = fartherSource(source, 5);
+const levels = [source, five, fartherSource(five, 3)];   // from close up to the farthest
+
+const { width, height } = mapSpan(source);
+/** Shows the map with the closest cells `side` pixels wide, or a part of a pixel. */
+function zoomTo(side: number): void {
+  sheet.style.width = `${width * side}px`;
+  sheet.style.height = `${height * side}px`;
+}
+
+/** Darker where it is more than 6 km from the middle of the first town. */
+const [{ middle }] = near.towns;
+const away: PartFilter = {
+  ...FILTERS.remembered,
+  cells: ({ west, north, cols, rows }, level) => Uint8Array.from({ length: cols * rows }, (_, i) => {
+    const by = [1, 5, 15][level];
+    const [x, y] = [(west + i % cols + 0.5) * by, (north + Math.floor(i / cols) + 0.5) * by];
+    return (x - middle.x) ** 2 + (y - middle.y) ** 2 > 40 ** 2 ? 1 : 0;
+  }),
+};
+
+// A mark of your own on each town.
+for (const town of near.towns) {
+  const mark = document.createElement('div');
+  mark.style.cssText = `position: absolute; left: ${town.middle.x / width * 100}%; top: ${town.middle.y / height * 100}%`;
+  mark.textContent = 'Harrowgate';
+  sheet.append(mark);
+}
+
+zoomTo(2);
+const view = new HexView(sheet);
+view.setFilters([away]);
+await view.show({ levels, style: map.style, scale: map.scale });
+
+// Once something was built there:
+view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, rows: 1 });
+```
+
+- 從近處開始用第一個來源的圖,一格 24 到 2 像素,再遠就輪到後面的來源。一塊還沒到時,先顯示下一個來源的樣子,比較模糊,所以遠的來源要能很快回答。換到另一級超過一秒還沒到齊,就先顯示已經有的。
+- 做起來久的,放在 [worker](#從近處看) 裡做,而且最好存進資料庫,用鍵去找,就像 `keeping` 留在記憶體裡那樣:每個來源被要的是從左上角算起、256 × 256 格的塊,同時最多四塊;很久沒看到的塊,之後會再要一次。
+- `renew(part)` 是說第一個來源的這一塊變了。它的格子會重新要,更遠的來源裡用到它的也會。原本的圖會留到新的畫好,而且只重畫不同的地方。要呼叫幾次都可以,先給粗略的答案、之後再換成比較好的也行。
+- 來源失敗、或給的不是地圖的一塊時,那裡留著更遠的樣子,其他的照常。`show` 會以第一個錯誤 reject;那一塊再次被看到、或 `renew` 時會再要一次。
+- 只蓋住某些格子的濾鏡,在這裡是 `PartFilter`:它的 `cells` 是一個函式,對某一層 `levels` 的一塊,每格給 1 或 0,可以馬上給,也可以晚點給。每一塊只問一次,`renew` 過或很久沒看到的才會再問。要改就換一個新的函式,新的還沒回答的地方會留著舊的濾鏡。還沒看過的地方最多等它的濾鏡一秒,更慢或失敗時就先不套濾鏡顯示;失敗也會讓 `show` reject。`cells` 是清單的濾鏡在 `levels` 上會略過,`PartFilter` 在 `HexMap` 上也是。
+- 城鎮上面沒有小圖,也沒有 `keepClear` 和 `gridLines`。`closerWorld` 的 `towns` 會告訴你每座城鎮在哪裡,可以像上面那樣放自己的標記,在近處再把它藏起來。
+
 ## 限制
 
 - 外面來的配方與名稱先用 `readTileRecipe` 或 `readLook` 讀過。地圖本身有問題時 `hexScene` 會丟出錯誤,但它不檢查配方。

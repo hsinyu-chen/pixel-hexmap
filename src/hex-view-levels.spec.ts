@@ -4,7 +4,7 @@ import type { MapOfLevels } from './cell-source.js';
 import { fartherSource } from './farther-source.js';
 import type { MapPart } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
-import { FILTERS, type MapFilter } from './map-filter.js';
+import { FILTERS, type MapFilter, type PartFilter } from './map-filter.js';
 import { firstDifference } from './testing/picture-compare.js';
 import { WorkerHere } from './testing/scrolled-page.js';
 import { ToldSource } from './testing/told-source.js';
@@ -333,6 +333,191 @@ describe('HexView with a map of levels', () => {
     bench.page.scrollTo(300, 0);
     await eventually(() => bench.expectShown(LAND));
     expect(() => bench.view.renew({ west: 559, north: 0, cols: 2, rows: 1 })).toThrow('column');
+  });
+
+  describe('under a filter that gives its cells a part at a time', () => {
+    const isUnder = (col: number, row: number) => (col + row) % 60 < 25;
+    const over = (isIn: typeof isUnder): MapFilter => ({ ...FILTERS.remembered, cells: Array.from(LAND.cells, (_, cell) => cell).filter(cell => isIn(cell % COLS, Math.floor(cell / COLS))) });
+    const WHOLE = over(isUnder);
+    const THIRD = over((_, row) => row % 10 < 5);
+    const OTHER = over(col => col % 40 < 20);
+    let asked: (MapPart & { readonly level: number })[];
+    const cellsOf = (filter: MapFilter, { west, north, cols, rows }: MapPart) => {
+      const under = new Set(filter.cells);
+      return Uint8Array.from({ length: cols * rows }, (_, cell) => (under.has((north + Math.floor(cell / cols)) * COLS + west + cell % cols) ? 1 : 0));
+    };
+    const inParts = (filter: MapFilter, answer: (cells: Uint8Array) => ReturnType<PartFilter['cells']> = cells => cells): PartFilter => ({
+      ...filter,
+      cells: (part, level) => {
+        asked.push({ ...part, level });
+        return answer(cellsOf(filter, part));
+      },
+    });
+
+    beforeEach(() => {
+      asked = [];
+      map = { ...map, levels: [near] };
+    });
+
+    it.each([24, 6, 2])('looks as under one over the same cells of a whole map, with cells %i pixels wide', async side => {
+      bench.open(inWorkers, side, LAND);
+      bench.view.setFilters([FILTERS.night, inParts(WHOLE)]);
+      await bench.view.show(map);
+      bench.expectShown(LAND, side, [FILTERS.night, WHOLE]);
+      bench.page.scrollTo(250 * side - 100, 0);
+      await eventually(() => bench.expectShown(LAND, side, [FILTERS.night, WHOLE]));
+    });
+
+    it('asks once for each part, by its level, and paints nothing for the same function again', async () => {
+      bench.open(inWorkers, 2 / 3, LAND);
+      const filter = inParts(WHOLE);
+      bench.view.setFilters([filter]);
+      await bench.view.show(levelsOf(near));
+      await bench.untilStill();
+      expect(asked.map(({ level, west, north }) => `${level} ${west} ${north}`).sort()).toEqual(['1 0 0', '2 0 0']);
+      bench.view.setFilters([{ ...filter }]);
+      const count = bench.puts.length;
+      await bench.view.show(levelsOf(near));
+      await bench.untilStill();
+      expect([asked.length, bench.puts.length]).toEqual([2, count]);
+    });
+
+    it('stays as it is until another one is there', async () => {
+      bench.open(inWorkers, 24, LAND);
+      bench.view.setFilters([inParts(WHOLE)]);
+      await bench.view.show(map);
+      let answerNow: () => void = () => undefined;
+      const waiting = new Promise<void>(resolve => { answerNow = resolve; });
+      bench.view.setFilters([inParts(OTHER, async cells => { await waiting; return cells; })]);
+      await later(1500);
+      bench.expectShown(LAND, 24, [WHOLE]);
+      // Another one does not wait for one that is late.
+      bench.view.setFilters([inParts(THIRD)]);
+      await eventually(() => bench.expectShown(LAND, 24, [THIRD]));
+      answerNow();
+      await bench.untilStill();
+      bench.expectShown(LAND, 24, [THIRD]);
+    });
+
+    it('comes in place of the one before after a second where it is there, and leaves that where it is late, wherever one scrolls', async () => {
+      bench.open(inWorkers, 24, LAND);
+      bench.page.scrollTo(5000, 0);
+      const first = inParts(WHOLE);
+      bench.view.setFilters([first]);
+      await bench.view.show(map);
+      await bench.untilStill();
+      bench.view.setFilters([inParts(OTHER, () => never())]);
+      await later(1500);
+      bench.expectShown(LAND, 24, [WHOLE]);
+      bench.page.scrollTo(3000, 0);
+      await eventually(() => bench.expectShown(LAND, 24, [{ ...WHOLE, cells: [] }]));
+      bench.page.scrollTo(5000, 0);
+      await eventually(() => bench.expectShown(LAND, 24, [WHOLE]));
+      bench.view.setFilters([inParts(THIRD)]);
+      await eventually(() => bench.expectShown(LAND, 24, [THIRD]));
+    });
+
+    it('does not wait for ever for what is not in sight', async () => {
+      bench.open(inWorkers, 24, LAND);
+      bench.page.scrollTo(4000, 0);
+      bench.view.setFilters([inParts(WHOLE)]);
+      await bench.view.show(levelsOf(near));
+      const other = inParts(OTHER);
+      bench.view.setFilters([{ ...OTHER, cells: (part, level) => (level > 0 || part.west > 0 ? never() : other.cells(part, level)) }]);
+      await eventually(() => bench.expectShown(LAND, 24, [OTHER]));
+      bench.view.setFilters([inParts(THIRD)]);
+      await eventually(() => bench.expectShown(LAND, 24, [THIRD]));
+    });
+
+    it('leaves the map in sight where one comes back to it from another level and it fails', async () => {
+      bench.open(inWorkers, 24, LAND);
+      bench.view.setFilters([inParts(WHOLE)]);
+      await bench.view.show(levelsOf(near));
+      bench.page.zoom(LAND, 4 / 3);
+      await bench.untilStill();
+      const other = inParts(OTHER);
+      vi.stubGlobal('reportError', vi.fn());
+      bench.view.setFilters([{ ...OTHER, cells: async (part, level) => { await later(300); if (level === 0) throw new Error('No fog.'); return other.cells(part, level); } }]);
+      await bench.untilStill();
+      bench.page.zoom(LAND, 24);
+      await eventually(() => bench.expectShown(LAND, 24, [WHOLE]));
+      await eventually(() => expect(reportError).toHaveBeenCalledOnce());
+    });
+
+    it('is asked again on another map of the same size where it failed', async () => {
+      let isBroken = true;
+      bench.open(inWorkers, 24, LAND);
+      bench.view.setFilters([inParts(WHOLE, cells => (isBroken ? Promise.reject(new Error('No fog.')) : cells))]);
+      await expect(bench.view.show(map)).rejects.toThrow('No fog');
+      isBroken = false;
+      const next = changedAt(LAND, 5, 3);
+      expect(await bench.view.show({ ...map, levels: [new ToldSource(next)] })).toBe(true);
+      bench.expectShown(next, 24, [WHOLE]);
+    });
+
+    it('has a map shown to its end where it is taken away before it answered', async () => {
+      bench.open(inWorkers, 24, LAND);
+      await bench.view.show(map);
+      bench.view.setFilters([inParts(WHOLE, () => never())]);
+      const next = changedAt(LAND, 5, 3);
+      const showing = bench.view.show({ ...map, levels: [new ToldSource(next)] });
+      await later(300);
+      bench.view.setFilters([]);
+      expect(await showing).toBe(true);
+      bench.expectShown(next);
+    });
+
+    it('is left out where it is later than a second, until it comes', async () => {
+      let answerNow: () => void = () => undefined;
+      const waiting = new Promise<void>(resolve => { answerNow = resolve; });
+      bench.open(inWorkers, 24, LAND);
+      bench.view.setFilters([inParts(WHOLE, async cells => { await waiting; return cells; })]);
+      const start = performance.now();
+      const showing = bench.view.show(map);
+      await eventually(() => bench.expectShown(LAND, 24, [{ ...WHOLE, cells: [] }]));
+      expect(performance.now() - start).toBeGreaterThan(950);
+      answerNow();
+      expect(await showing).toBe(true);
+      bench.expectShown(LAND, 24, [WHOLE]);
+    });
+
+    it.each<[string, () => ReturnType<PartFilter['cells']>, RegExp]>([
+      ['fails', () => Promise.reject(new Error('No fog.')), /No fog/],
+      ['gives too few cells', () => [1, 0], /numbers/],
+      ['gives something else than 0 or 1', () => Array(256 * ROWS).fill(2), /gave 2/],
+      ['gives nothing for a cell', () => Array(256 * ROWS), /gave undefined/],
+    ])('is left out where it %s, which is told once, and asked again where the map is renewed', async (_case, answer, message) => {
+      let isBroken = true;
+      bench.open(inWorkers, 24, LAND);
+      bench.view.setFilters([inParts(WHOLE, cells => (isBroken ? answer() : cells))]);
+      await expect(bench.view.show(map)).rejects.toThrow(message);
+      await eventually(() => bench.expectShown(LAND, 24, [{ ...WHOLE, cells: [] }]));
+      isBroken = false;
+      bench.view.renew(partAt(5, 3));
+      await eventually(() => bench.expectShown(LAND, 24, [WHOLE]));
+    });
+
+    it('is asked again for what is renewed, and painted where it is another', async () => {
+      let filter = WHOLE;
+      bench.open(inWorkers, 24, LAND);
+      bench.view.setFilters([{ ...WHOLE, cells: part => cellsOf(filter, part) }]);
+      await bench.view.show(map);
+      filter = OTHER;
+      near.map = changedAt(LAND, 5, 3);
+      bench.view.renew(partAt(5, 3));
+      await eventually(() => bench.expectShown(near.map, 24, [OTHER]));
+    });
+
+    it('lies over levels alone, and one with a list of cells over whole maps alone', async () => {
+      bench.open(inWorkers, 24, LAND);
+      bench.view.setFilters([WHOLE, inParts(OTHER)]);
+      await bench.view.show(map);
+      bench.expectShown(LAND, 24, [OTHER]);
+      await bench.view.show(LAND);
+      bench.expectShown(LAND, 24, [WHOLE]);
+      await bench.view.show(map);
+      bench.expectShown(LAND, 24, [OTHER]);
+    });
   });
 
   it('has moving water and the night as a whole map has', async () => {

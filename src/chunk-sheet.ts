@@ -3,7 +3,7 @@ import { layFilters, layLights, layersOf, type FilterLayer } from './filter-laye
 import type { LitPicture } from './hdr-lights.js';
 import type { PixelBox } from './hex-scene.js';
 import { MapCanvases, emptyLike, putPiece, type PictureSize } from './map-canvases.js';
-import type { MapFilter } from './map-filter.js';
+import type { MapFilter, PartFilter } from './map-filter.js';
 import { chunksIn, type ChunkSpot, type ViewLevels } from './view-levels.js';
 
 /** Far too little to see. Without it a screen at 125% or 150% has the middle of some of its pixels right between two of the picture, and takes now the one, now the other. */
@@ -24,7 +24,7 @@ export class ChunkSheet implements LitPicture {
   /** The later frames of the water, each made once there is something for it; between the picture and the filters. */
   private readonly waves: (HTMLCanvasElement | undefined)[] = [];
   private frame = 0;
-  private filters: readonly MapFilter[] = [];
+  private filters: readonly (MapFilter | PartFilter)[] = [];
   /** The pictures of the filters over some cells, in their order. */
   private regions: HTMLCanvasElement[] = [];
   /** Where in the picture of the level it is. */
@@ -121,7 +121,7 @@ export class ChunkSheet implements LitPicture {
   }
 
   /** Takes `filters` for all that is put there from now on, and lays them over what is there; those over some cells by the pictures there are, in their order. */
-  take(filters: readonly MapFilter[]): void {
+  take(filters: readonly (MapFilter | PartFilter)[]): void {
     this.filters = filters;
     this.lay();
   }

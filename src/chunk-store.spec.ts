@@ -43,7 +43,7 @@ describe('ChunkStore', () => {
     expect([0, 1, 2, 3].map(x => store.partsOf(at(x), ['day']) !== null)).toEqual([true, false, false, true]);
     store.trim(0, [at(0)]);
     expect(store.pixels).toBe(20);
-    store.keep(['lit']);
+    store.keep([['lit']]);
     expect(store.pixels).toBe(0);
   });
 });
