@@ -18,7 +18,7 @@ const only = allowed => ({
 /** The files that `src/random` is made on. What they and it reckon is the same in every browser, and none of them loads the built-in looks. */
 const RANDOM_BASE = ['hex-layout', 'tile-noise', 'tile-values'];
 /** What else is behind `src/prompt.ts` for a map: it loads neither the ready-made pictures nor what draws. */
-const MAP_FILES = ['answer-schema', 'map-answer', 'map-prompts', 'map-steps'];
+const MAP_FILES = ['answer-schema', 'map-answer', 'map-prompts', 'map-steps', 'world-answer', 'world-prompts', 'world-said', 'world-where'];
 /** The functions of `Math` whose last digit is not the same in every browser, and the one that is never the same. */
 const VARYING_MATH = [
   'acos', 'acosh', 'asin', 'asinh', 'atan', 'atan2', 'atanh', 'cbrt', 'cos', 'cosh', 'exp', 'expm1', 'hypot', 'log', 'log10', 'log1p', 'log2', 'pow', 'random', 'sin', 'sinh', 'tan', 'tanh',
@@ -52,7 +52,7 @@ export default defineConfig([
   { files: ['index', ...LIGHT_FILES].map(name => `src/${name}.ts`), rules: closed(LIGHT_FILES) },
   { files: ['prompt', ...PROMPT_FILES].map(name => `src/${name}.ts`), rules: closed([...LIGHT_FILES, ...PROMPT_FILES, ...MAP_FILES]) },
   { files: ['src/gestures.ts'], rules: closed(['gestures']) },
-  { files: MAP_FILES.map(name => `src/${name}.ts`), rules: closed([...RANDOM_BASE, ...MAP_FILES, 'random/chance', 'random/grid', 'random/reach']) },
+  { files: MAP_FILES.map(name => `src/${name}.ts`), rules: closed([...RANDOM_BASE, ...MAP_FILES, 'random/biomes', 'random/chance', 'random/grid', 'random/reach', 'random/world']) },
   ...[['./', RANDOM_BASE.map(name => `src/${name}.ts`)], ['../', ['src/random/*.ts']]].map(([from, files]) => ({
     files,
     ignores: ['**/*.spec.ts'],

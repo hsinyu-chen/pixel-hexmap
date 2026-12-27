@@ -5,7 +5,7 @@ async function answerOf({ system, schema }: { system: string; schema: object }, 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: 'your-model',
-      max_tokens: 4096,
+      max_tokens: 8192,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: question },
@@ -46,4 +46,19 @@ if (planned) console.log(planned.plan);
 const winter = planned && hexScene(planned.map);
 // #endregion
 
-export { glass, planned, scene, winter };
+// #region world
+import { scopeFromAnswer, scopePrompt, worldFromAnswer, worldPrompt } from 'pixel-hexmap/prompt';
+import { worldMap } from 'pixel-hexmap/random';
+
+const setting = `
+Harrowgate is a walled city on the Harrow, which comes from the mountains in the east and flows into the western sea.
+Saltmouth, its harbour, is a day's ride down the river. Between the two there is farmland, and north of it the Kings' Wood.
+`;
+const scope = scopeFromAnswer(await answerOf(scopePrompt(), setting));
+const told = scope && worldFromAnswer(await answerOf(worldPrompt(scope), setting), scope);
+
+const duchy = told && worldMap({ world: told.world, cellSize: scope.across / 60 });
+if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(problem);
+// #endregion
+
+export { duchy, glass, planned, scene, told, winter };

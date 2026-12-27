@@ -255,7 +255,7 @@ async function answerOf({ system, schema }: { system: string; schema: object }, 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: 'your-model',
-      max_tokens: 4096,
+      max_tokens: 8192,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: question },
@@ -315,6 +315,30 @@ const winter = planned && hexScene(planned.map);
 讀不懂的一樣會略過;沒有剩下任何東西可以放,或是讀不到整張地圖的底色地形時,才會是 `null`。
 
 量過的是 32 × 20 與 36 × 22 格的地圖,模型從 26B 起;更小的模型會漏掉一部分要求。提示裡的地形與風格都是套件內建的名字,只有 `snow` 在那裡叫 `tundra`;地圖不會帶新的圖樣。
+
+### 有設定的世界
+
+已經寫好的世界設定,不管一頁還是很多頁,也能變成地圖:上面是設定提到的城鎮、土地、河與湖。要問兩次。第一次問地圖要畫哪些東西、橫跨多遠;第二次問每樣東西在哪裡。兩次的使用者訊息都是設定的原文。
+
+<!-- examples/model.ts#world -->
+```ts
+import { scopeFromAnswer, scopePrompt, worldFromAnswer, worldPrompt } from 'pixel-hexmap/prompt';
+import { worldMap } from 'pixel-hexmap/random';
+
+const setting = `
+Harrowgate is a walled city on the Harrow, which comes from the mountains in the east and flows into the western sea.
+Saltmouth, its harbour, is a day's ride down the river. Between the two there is farmland, and north of it the Kings' Wood.
+`;
+const scope = scopeFromAnswer(await answerOf(scopePrompt(), setting));
+const told = scope && worldFromAnswer(await answerOf(worldPrompt(scope), setting), scope);
+
+const duchy = told && worldMap({ world: told.world, cellSize: scope.across / 60 });
+if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(problem);
+```
+
+模型不寫任何一格:它照設定的說法,寫一樣東西離另一樣多遠、在哪個方向,再由 [`worldMap`](#已經有設定的世界) 造出土地。所以地圖多大都可以,回答也不會因此變長。只想畫其中一個地方,就把名字給 `scopePrompt`,例如 `scopePrompt('the old school')`;範圍小的時候 `scope.unit` 會是 `m`(公尺)。
+
+`scope` 的內容在問第二次之前都可以改,由你的遊戲改或讓玩家改:換掉名字、把 `across` 加大讓範圍變廣、把 `sea` 設成 `[]` 就不要海。`scope.places` 的每個地點都附上裡面有哪些地方的名字(`inside`),也就是單獨畫那個地點時會出現的東西;`scope.outside` 是不在這張圖上的地方。設定沒說海在哪一邊時,`sea` 是 `null`,海會放在靠海的地點那一側。`scope.contradictions` 是設定裡自相矛盾的地方,`told.problems` 是沒辦法照原文放上去的東西,每一條都是一句話,可以給玩家看,也可以交回給模型。`told.places` 是每個地點的一句說明,順序和 `duchy.places` 相同;`told.lands` 是各塊土地(領地、樹林、山脈)的名字,順序和 `duchy.grounds` 相同,也就是可以標名字的那幾格。`told.outside` 是要去圖外的那些地方,該從哪個方向離開;離得超過地圖寬度三倍的地或湖也列在這裡,流向那種湖的河會流出地圖。地點越多,第二次的回答越長,`max_tokens` 要留夠。
 
 ## 自己的風格
 
@@ -444,9 +468,11 @@ for (const problem of realm.problems) console.warn(problem);
 | `rivers`、`lakes` | 河從第一個點附近發源,依序經過其他的點;`into` 寫 `sea` 流進海,寫 `edge` 流出地圖,不寫就流到最近的水或地圖邊緣。 |
 | `sea` | 哪幾邊是海。 |
 | `ways` | 地點之間的路(不會越過海或湖):`tracks`、`paved_near_cities`、`paved` 或 `none`。 |
+| `wild` | 地點之間沒有人住就寫 `true`;不寫就會自動補上沒有名字的村莊。 |
 | `climate` | 沒有特別寫的陸地是什麼樣子,例如 `CLIMATES` 裡的一組。 |
+| `width`、`height` | 地圖至少要多寬、多高;不寫就剛好放得下世界裡的東西。 |
 
-回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`rivers` 先列世界裡寫的那幾條。`problems` 用句子說明哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`。
+回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`grounds` 是離每塊土地中間最近的陸地格子,`rivers` 先列世界裡寫的那幾條。`problems` 用句子說明哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`。
 
 ## 日夜與迷霧
 

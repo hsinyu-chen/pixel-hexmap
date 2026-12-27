@@ -22,8 +22,9 @@ export interface WorldMapSettings {
   readonly seed?: string | number;
   /** As for a random map. */
   readonly biomes?: readonly Biome[];
-  /** The most villages and rivers there are besides those of the world; more on a larger map without it. */
+  /** The most villages there are besides those of the world. More on a larger map without it, and none where the world is `wild`. */
   readonly villages?: number;
+  /** The most rivers there are besides those of the world; more on a larger map without it. */
   readonly streams?: number;
 }
 
@@ -36,6 +37,8 @@ export interface WorldMap {
   readonly map: HexMap & { readonly cells: readonly number[] };
   /** The cell of each place of the world, in their order. */
   readonly places: readonly number[];
+  /** The cell of dry land nearest to the middle of each ground of the world, in their order: a label of it can go there. */
+  readonly grounds: readonly number[];
   /** The villages that the world does not name. */
   readonly villages: readonly number[];
   /** Each from its spring to its mouth: those of the world in their order, then the others. */
@@ -75,7 +78,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const around = aroundIn(grid, chance);
   const problems: string[] = [];
   const scaled = inCells(world, box, cellSize);
-  const { places, grounds = [], lakes = [], rivers: named = [], ways = 'tracks', climate = CLIMATES.temperate } = scaled;
+  const { places, grounds = [], lakes = [], rivers: named = [], ways = 'tracks', wild = false, climate = CLIMATES.temperate } = scaled;
 
   const isLand = dryLand(grid, scaled, around, chance);
   const rough = chance.field(grid, 4, 0.5);
@@ -91,7 +94,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   });
   const isAway = (cell: number) => sites.every(site => farFrom(grid.centres[cell], grid.centres[site]) > Math.max(OUTSKIRTS, grid.span / CELLS_PER.stream));
   const villageSites = cellsWhere(grid, cell => !isWater(cell) && height[cell] < 0.7 && offEdge(grid, cell) > 1 && isAway(cell));
-  const villages = townsOf(grid, villageSites, groundOf, isWater, mostVillages ?? Math.round(grid.span / CELLS_PER.village), chance);
+  const villages = townsOf(grid, villageSites, groundOf, isWater, mostVillages ?? (wild ? 0 : Math.round(grid.span / CELLS_PER.village)), chance);
   const spots = new Set(sitesFor('spot'));
   const roads = ways === 'none' ? [] : joined(grid, sites.filter(site => !spots.has(site)), villages, sitesFor('pass'), { ...roadLand, isOpen: cell => roadLand.isOpen(cell) && !spots.has(cell) });
 
@@ -115,7 +118,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
     if (middle) put(middle, [sites[i]]);
   });
   put('town', villages);
-  return { map, places: sites, villages, rivers: waters.rivers, roads, problems };
+  return { map, places: sites, grounds: grounds.map(({ at }) => nearestTo(grid, at, cell => !isWater(cell))), villages, rivers: waters.rivers, roads, problems };
 }
 
 /** `world` with its points and lengths in cells, from the corner of `box` on. */
