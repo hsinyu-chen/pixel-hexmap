@@ -1243,6 +1243,7 @@ view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, r
 - Pass recipes and names from elsewhere through `readTileRecipe` or `readLook` first. `hexScene` throws for a map that does not hold together, but does not check recipes.
 - A recipe is made ready once. To change one of your own, make a new object of it.
 - `paintWater` takes exactly `WATER_CANVASES` canvases.
+- `closerTown` takes some seconds and up to a gigabyte for a large town in the corner of a map with very large cells, of 24 kilometres for example.
 - What `hexScene` returns is only for the other functions; its fields may change.
 - The format and the functions change only with a new major version. How something is drawn can change with a minor one; the [changelog](CHANGELOG.md) says so.
 

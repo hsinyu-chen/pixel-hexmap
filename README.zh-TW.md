@@ -1243,6 +1243,7 @@ view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, r
 - 外面來的配方與名稱先用 `readTileRecipe` 或 `readLook` 讀過。地圖本身有問題時 `hexScene` 會丟出錯誤,但它不檢查配方。
 - 一份配方只準備一次。要改自己的配方,就做一個新的物件。
 - `paintWater` 要剛好 `WATER_CANVASES` 張 canvas。
+- 地圖一格很大(例如 24 公里)、角落又有一座大城時,那座城的 `closerTown` 要好幾秒,記憶體用到將近 1 GB。
 - `hexScene` 回傳的東西只給其他函式用,裡面的欄位可能會變。
 - 格式和函式只在主版本更新時改變。次版本更新可能會改變畫出來的樣子,[更新紀錄](CHANGELOG.md)會寫明。
 
