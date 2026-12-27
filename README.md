@@ -448,6 +448,45 @@ Points and lengths are in any one unit, kilometres here, with `x` eastward and `
 
 What comes back is a map and where things are on it: `places` has the cell of each place, in their order, `rivers` those of the world first. `problems` says in sentences what is not as the world has it, such as a town that had to move out of a lake. `seed`, `biomes` and the order of the `looks` are as for a random map, with `track`, `city`, `wall` and `gate` among the looks besides.
 
+### The land from close up
+
+On the map of a country a town is a few cells large, and each of those is some kilometres. `closerMap` makes a part of such a map as somebody sees it who is there, with cells of 150 metres: the same coasts, rivers and roads, and the town in its real size, with streets, walls, gates and bridges.
+
+<!-- examples/random.ts#closer -->
+```ts
+import { centerOf } from 'pixel-hexmap';
+import { closerMap } from 'pixel-hexmap/random';
+
+const [harrowgate] = realm.places;
+const near = closerMap({
+  map: realm.map,
+  cellSize: 5,
+  at: centerOf(realm.map, harrowgate),
+  cols: 66,
+  rows: 54,
+  towns: [{
+    cell: harrowgate,
+    quarters: [
+      { at: { x: 0, y: 0 }, look: 'city' },
+      { at: { x: 0.7, y: 0.3 }, look: { kind: 'town', density: 'dense' } },
+    ],
+    grounds: [{ at: { x: -1.2, y: -0.9 }, size: 0.4, look: 'graveyard' }],
+    buildings: [{ at: { x: 0.2, y: -0.4 } }],
+  }],
+});
+const [{ buildings: [cathedral] }] = near.towns;   // the cell it is on, for its name
+```
+
+<img src="docs/closer.png" width="798" alt="Harrowgate from close up: a walled city with two rivers through it, the poorer houses in the east, a graveyard outside of the walls, fields, woods and a mountain around it.">
+
+`map` is any map that is not one of a village: one of `worldMap` or `randomMap`, one that a model wrote or one that somebody painted. `cellSize` is how many kilometres a cell of it is across, from 0.6. The same `seed` makes the same land, whichever part of it is asked for, so what is to be kept is the first map, the seed and what `towns` says, but no part.
+
+What a town has where is in `towns`, each place by how far it is from `cell`: 1 is as far as the outermost houses are from the middle of the town, with `x` eastward and `y` southward. `quarters` are its parts, and each house is of the nearest one; `grounds` are what is outside, as far as their `size`; `buildings` are large ones, a `structure` unless they have a `look`. A castle that stands alone has no houses, and so no quarters. A town that nothing is said of has denser and poorer parts by chance.
+
+With the map come `within`, for each of its cells the one of the first map that it is in, and `middles`, for each cell of the first map where its middle is now: a click goes back to the first map with one, and somebody on a journey is found on this one with the other. `towns` has the cells of the quarters, grounds and buildings, null for one that is off the map, and for a building that has no room on dry land.
+
+Give it the whole map even where a player has seen only some of it, and lay the fog over the cells whose `within` is not known yet: a wall of which only some was there would go another way each time that more of it is seen.
+
 ## Day, night and fog
 
 A filter is a colour laid over a map: `opacity` says how much it hides, from 0 to 1. Without `cells` it lies over the whole map, with them over those cells alone, and fades out into the ones beside them. In a list the first is at the bottom.

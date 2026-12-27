@@ -5,7 +5,7 @@ import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, r
 import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
-import { realm, world } from '../examples/random.ts';
+import { near, realm, world } from '../examples/random.ts';
 import { scene as paperScene } from '../examples/style.ts';
 import { hero } from './hero.ts';
 import { LETTER_HEIGHT, Sheet, labelDots, labelWidth } from './sheet.ts';
@@ -195,6 +195,14 @@ function known(): void {
   sheet.save('docs/world.png');
 }
 
+/** Its city from close up. */
+function closer(): void {
+  const drawn = halved(picture(near.map));
+  const sheet = new Sheet(drawn.width, drawn.height);
+  sheet.lay(drawn, 0, 0);
+  sheet.save('docs/closer.png');
+}
+
 /** What somebody has seen of the island who looked around the city before going west. */
 function fog(): void {
   const way = [[27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]].map(([col, row]) => centerOf(ISLAND, row * ISLAND.cols + col));
@@ -261,4 +269,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, settings, pieces, places, villages, hamlets, own, climates, known, fog, filters]) draw();
+for (const draw of [logo, hero, looks, styles, cities, settings, pieces, places, villages, hamlets, own, climates, known, closer, fog, filters]) draw();

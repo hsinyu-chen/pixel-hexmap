@@ -16,7 +16,7 @@ const only = allowed => ({
 });
 
 /** The files that `src/random` is made on. What they and it reckon is the same in every browser, and none of them loads the built-in looks. */
-const RANDOM_BASE = ['hex-layout', 'tile-noise', 'tile-values'];
+const RANDOM_BASE = ['hex-layout', 'hex-map', 'tile-noise', 'tile-values'];
 /** What else is behind `src/prompt.ts` for a map: it loads neither the ready-made pictures nor what draws. */
 const MAP_FILES = ['answer-schema', 'map-answer', 'map-prompts', 'map-steps'];
 /** The functions of `Math` whose last digit is not the same in every browser, and the one that is never the same. */

@@ -448,6 +448,45 @@ for (const problem of realm.problems) console.warn(problem);
 
 回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`rivers` 先列世界裡寫的那幾條。`problems` 用句子說明哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`。
 
+### 從近處看
+
+一個國家的地圖上,城鎮只有幾格大,每格是好幾公里。`closerMap` 把這種地圖的一塊畫成身在其中的樣子,一格 150 公尺:海岸、河、路都是同樣那幾條,城鎮是真實的大小,有街道、城牆、城門和橋。
+
+<!-- examples/random.ts#closer -->
+```ts
+import { centerOf } from 'pixel-hexmap';
+import { closerMap } from 'pixel-hexmap/random';
+
+const [harrowgate] = realm.places;
+const near = closerMap({
+  map: realm.map,
+  cellSize: 5,
+  at: centerOf(realm.map, harrowgate),
+  cols: 66,
+  rows: 54,
+  towns: [{
+    cell: harrowgate,
+    quarters: [
+      { at: { x: 0, y: 0 }, look: 'city' },
+      { at: { x: 0.7, y: 0.3 }, look: { kind: 'town', density: 'dense' } },
+    ],
+    grounds: [{ at: { x: -1.2, y: -0.9 }, size: 0.4, look: 'graveyard' }],
+    buildings: [{ at: { x: 0.2, y: -0.4 } }],
+  }],
+});
+const [{ buildings: [cathedral] }] = near.towns;   // the cell it is on, for its name
+```
+
+<img src="docs/closer.png" width="798" alt="從近處看 Harrowgate:有城牆的城,兩條河從中間穿過,東邊是比較窮的房子,城牆外有墓園,周圍是田、樹林和一座山。">
+
+`map` 可以是村莊尺度以外的任何地圖:`worldMap`、`randomMap` 產生的,模型寫的,或有人畫的。`cellSize` 是它的一格有幾公里,最小 0.6。同一個 `seed` 不管要哪一塊,畫出來的都是同一片土地,所以要保存的是原本那張地圖、種子和 `towns` 寫的內容,不必保存畫出來的任何一塊。
+
+城鎮裡哪裡有什麼寫在 `towns`,位置是離 `cell` 多遠:1 是城鎮中心到最外圈房子的距離,`x` 往東、`y` 往南。`quarters` 是城區,每棟房子屬於最近的那一區;`grounds` 是城外的地,範圍到 `size` 為止;`buildings` 是大建築,沒寫 `look` 就是 `structure`。單獨一座的城堡沒有房子,也就沒有城區。沒有寫到的城鎮,哪裡密、哪裡窮由種子決定。
+
+除了地圖,還會拿到 `within`(這張地圖的每一格在原本地圖的哪一格)和 `middles`(原本地圖每一格的正中間在這張的哪裡):點了這張要換回原本的格子用前者,旅途中的人在這張的哪裡用後者。`towns` 是各城區、城外的地與建築在哪一格,不在這張圖上的是 null,附近沒有乾的空地可以蓋的建築也是。
+
+玩家只看過一部分時,也給它完整的地圖,再用迷霧蓋住 `within` 還沒看過的格子:城牆如果只給一部分,每多看到一點就會換一種走法。
+
 ## 日夜與迷霧
 
 濾鏡是蓋在地圖上的一層顏色,`opacity` 是遮住多少,0 到 1。不寫 `cells` 就蓋住整張地圖;寫了就只蓋那些格子,並往旁邊的格子淡出。一串濾鏡裡,第一個在最下面。

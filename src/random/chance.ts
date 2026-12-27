@@ -1,3 +1,4 @@
+import type { MapPoint } from '../hex-layout.js';
 import { hash } from '../tile-noise.js';
 import type { Grid } from './grid.js';
 
@@ -35,16 +36,25 @@ export class Chance {
 
   /** Hills and hollows around 0, by cell: the largest `size` cells across and seldom over 1 high, then ever smaller ones, each half as large as those before and `rough` times as high. */
   field({ centres }: Grid, size: number, rough: number): Float64Array {
+    const at = this.hills(size, rough);
     const field = new Float64Array(centres.length);
+    for (let cell = 0; cell < centres.length; cell++) field[cell] = at(centres[cell]);
+    return field;
+  }
+
+  /** What {@link field} has by cell, at any point. */
+  hills(size: number, rough: number): (at: MapPoint) => number {
+    const layers: { readonly across: number; readonly share: number; readonly salt: number }[] = [];
     let share = 1;
     for (let across = size; across === size || across > FINEST; across /= 2) {
-      const salt = this.nextSalt();
-      centres.forEach(({ x, y }, cell) => {
-        field[cell] += rolling(x / across, y / across, salt) * share;
-      });
+      layers.push({ across, share, salt: this.nextSalt() });
       share *= rough;
     }
-    return field;
+    return ({ x, y }) => {
+      let height = 0;
+      for (const layer of layers) height += rolling(x / layer.across, y / layer.across, layer.salt) * layer.share;
+      return height;
+    };
   }
 
   private nextSalt(): number {

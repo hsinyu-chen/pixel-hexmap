@@ -48,4 +48,28 @@ const realm = worldMap({ world, cellSize: 5 });
 for (const problem of realm.problems) console.warn(problem);
 // #endregion
 
-export { biomes, foodAt, island, map, realm, rivers, roads, scene, towns, world };
+// #region closer
+import { centerOf } from 'pixel-hexmap';
+import { closerMap } from 'pixel-hexmap/random';
+
+const [harrowgate] = realm.places;
+const near = closerMap({
+  map: realm.map,
+  cellSize: 5,
+  at: centerOf(realm.map, harrowgate),
+  cols: 66,
+  rows: 54,
+  towns: [{
+    cell: harrowgate,
+    quarters: [
+      { at: { x: 0, y: 0 }, look: 'city' },
+      { at: { x: 0.7, y: 0.3 }, look: { kind: 'town', density: 'dense' } },
+    ],
+    grounds: [{ at: { x: -1.2, y: -0.9 }, size: 0.4, look: 'graveyard' }],
+    buildings: [{ at: { x: 0.2, y: -0.4 } }],
+  }],
+});
+const [{ buildings: [cathedral] }] = near.towns;   // the cell it is on, for its name
+// #endregion
+
+export { biomes, cathedral, foodAt, island, map, near, realm, rivers, roads, scene, towns, world };
