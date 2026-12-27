@@ -72,7 +72,8 @@ const subjectsOf = (all: Readonly<Record<string, { readonly subject: string }>>)
 const oneOfThese = (values: object) => Object.keys(values).join(', ');
 const upTo = (maxItems: number, items: object, minItems = 0) => ({ type: 'array', items, minItems, maxItems });
 const SIDES = Object.keys(DIRECTIONS);
-const WATERS = ['sea', 'river', 'lake', 'none'];
+/** What water a place can be at, in the words of a model. */
+export const WATERS = ['sea', 'river', 'lake', 'none'] as const;
 const named = (names: readonly string[]) => names.join(', ') || 'none';
 
 /** A place on a map, and what the map does not show of it. */

@@ -1,6 +1,6 @@
 import type { MapPoint } from '../hex-layout.js';
 import type { Chance } from './chance.js';
-import { cellsWhere, farFrom, nearestTo, offEdge, type Grid } from './grid.js';
+import { cellsWhere, farFrom, isOff, nearestTo, offEdge, type Grid } from './grid.js';
 import { reach, wayBack } from './reach.js';
 import { flowOf, watersOf, type Waters } from './rivers.js';
 import { NEAR, type Around } from './world-land.js';
@@ -22,7 +22,7 @@ export function worldWaters(grid: Grid, isLand: Uint8Array, height: Float64Array
     if (cells.length > 0) return cells;
     const nearest = nearestTo(grid, at, cell => isLand[cell] === 1);
     if (farFrom(grid.centres[nearest], at) <= Math.max(1, radius)) return [nearest];
-    report({ code: 'under-sea', of: 'lake', name });
+    report({ code: isOff(grid, at) ? 'off-map' : 'under-sea', of: 'lake', name });
     return [];
   }));
   const bends = chance.field(grid, grid.span / 12, 0.6);
@@ -74,7 +74,7 @@ function courseOf(grid: Grid, { name, through, into }: WorldRiver, { isLand, isL
     return true;
   };
   const isNear = (at: MapPoint, i: number) => farFrom(grid.centres[stops[i]], at) <= NEAR;
-  if (!stops.every(stop => course.includes(stop) || goOn(cell => cell === stop)) || !through.every(isNear)) report({ code: 'off-course', of: 'river', name });
+  if (!stops.every(stop => course.includes(stop) || goOn(cell => cell === stop)) || !through.every(isNear)) report({ code: through.some(at => isOff(grid, at)) ? 'off-map' : 'off-course', of: 'river', name });
   const isEnd = into === 'sea' ? (cell: number) => !isLand(cell) : into === 'edge' ? (cell: number) => isLand(cell) && offEdge(grid, cell) === 0 : isOtherWater;
   if (isEnd(course[course.length - 1]) || goOn(isEnd)) return course;
   report({ code: 'no-mouth', of: 'river', name, ...(into && { into }) });

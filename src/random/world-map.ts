@@ -1,19 +1,18 @@
 import type { HexMap } from '../hex-map.js';
 import type { MapPoint } from '../hex-layout.js';
 import type { TerrainKind } from '../styles.js';
-import type { Box } from '../tile-box.js';
 import { assertWhole } from '../tile-values.js';
 import { CLIMATES, DEFAULT_BIOMES, type Biome } from './biomes.js';
 import { Chance } from './chance.js';
 import { countrysideOf } from './countryside.js';
-import { cellsWhere, farFrom, gridOf, nearestTo, offEdge, stepsFrom, type Grid } from './grid.js';
+import { cellsWhere, farFrom, gridOf, isOff, nearestTo, offEdge, stepsFrom, type Grid } from './grid.js';
 import { roadsOf, type RoadLand } from './roads.js';
 import { assertBiomes, assertSeed } from './settings.js';
 import { townsOf } from './towns.js';
 import { NEAR, aroundIn, dryLand, frameOf, naturesOf } from './world-land.js';
 import type { MapProblem } from './world-problem.js';
 import { worldWaters } from './world-rivers.js';
-import { assertWorld, type World, type WorldPlace, type WorldPlaceKind } from './world.js';
+import { assertWorld, type World, type WorldFrame, type WorldPlace, type WorldPlaceKind } from './world.js';
 
 export interface WorldMapSettings {
   readonly world: World;
@@ -21,6 +20,11 @@ export interface WorldMapSettings {
   readonly cellSize: number;
   /** Any text or number, as for a random map: what the world leaves open is another for each. 0 without it. */
   readonly seed?: string | number;
+  /**
+   * That of an earlier map, for one of the same world with something changed: what is left to chance mostly stays the same but near the change. The `width` and the
+   * `height` of the world do not count then, and what is outside of it is in the `problems`: without it the map is as large as the world needs, and another.
+   */
+  readonly frame?: WorldFrame;
   /** As for a random map. */
   readonly biomes?: readonly Biome[];
   /** The most villages there are besides those of the world. More on a larger map without it, and none where the world is `wild`. */
@@ -31,6 +35,8 @@ export interface WorldMapSettings {
 
 /** The map of a world, and where things are on it by the numbers of their cells. */
 export interface WorldMap {
+  /** What the map shows of the world. A `cell` is at `left` + `centerOf(map, cell).x` × `cellSize` in that, and at `top` + `centerOf(map, cell).y` × `cellSize`. */
+  readonly frame: WorldFrame;
   /**
    * The first of its `looks` are the biomes in their order: a cell with a number below how many there are is that biome. After them come
    * `sea`, `lake`, `river`, `road`, `track`, `town`, `city`, `structure`, `wall`, `gate` and `farmland`.
@@ -64,13 +70,14 @@ const PAVED = 5;
 const CELLS_PER = { village: 9, stream: 12 } as const;
 
 /** Makes the map of a `world`. Throws where the settings make no sense; what does not fit on the map is in its `problems`. */
-export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, villages: mostVillages, streams }: WorldMapSettings): WorldMap {
+export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, villages: mostVillages, streams, frame }: WorldMapSettings): WorldMap {
   assertWorld(world);
   assertBiomes(biomes);
   assertSeed(seed);
   if (!(cellSize > 0 && cellSize < Infinity)) throw new Error(`\`cellSize\` is ${String(cellSize)}; it takes a number over 0.`);
   assertWhole({ ...(mostVillages !== undefined && { villages: mostVillages }), ...(streams !== undefined && { streams }) }, 0);
-  const box = frameOf(world, cellSize);
+  if (frame && !(frame.right - frame.left > 0 && frame.right - frame.left < Infinity && frame.bottom - frame.top > 0 && frame.bottom - frame.top < Infinity)) throw new Error(`\`frame\` is ${JSON.stringify(frame)}; it takes that of a map, with \`right\` past \`left\` and \`bottom\` past \`top\`.`);
+  const box = frame ?? frameOf(world, cellSize);
   const [cols, rows] = [Math.ceil((box.right - box.left) / cellSize), Math.ceil((box.bottom - box.top) / cellSize)];
   if (cols * rows > MOST_CELLS) throw new Error(`The world is ${cols} × ${rows} cells of \`cellSize\` ${cellSize}; a map has at most ${MOST_CELLS}. Take a larger one.`);
 
@@ -120,11 +127,11 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
     if (middle) put(middle, [sites[i]]);
   });
   put('town', villages);
-  return { map, places: sites, grounds: grounds.map(({ at }) => nearestTo(grid, at, cell => !isWater(cell))), villages, rivers: waters.rivers, roads, problems };
+  return { frame: box, map, places: sites, grounds: grounds.map(({ at }) => nearestTo(grid, at, cell => !isWater(cell))), villages, rivers: waters.rivers, roads, problems };
 }
 
-/** `world` with its points and lengths in cells, from the corner of `box` on. */
-function inCells(world: World, { left, top }: Box, cellSize: number): World {
+/** `world` with its points and lengths in cells, from the corner of the frame on. */
+function inCells(world: World, { left, top }: WorldFrame, cellSize: number): World {
   const at = ({ x, y }: MapPoint): MapPoint => ({ x: (x - left) / cellSize, y: (y - top) / cellSize });
   const round = <T extends { readonly at: MapPoint; readonly radius: number }>(thing: T): T => ({ ...thing, at: at(thing.at), radius: thing.radius / cellSize });
   return {
@@ -143,7 +150,8 @@ function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: numb
     const site = nearestTo(grid, at, cell => !isWater(cell) && !taken.has(cell));
     taken.add(site);
     const off = farFrom(grid.centres[site], at);
-    if (off > NEAR) report({ code: 'moved', of: 'place', name, units: off * cellSize });
+    if (isOff(grid, at)) report({ code: 'off-map', of: 'place', name });
+    else if (off > NEAR) report({ code: 'moved', of: 'place', name, units: off * cellSize });
     return site;
   });
 }

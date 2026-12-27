@@ -35,6 +35,11 @@ export function offEdge({ cols, rows }: Grid, cell: number): number {
   return Math.min(col, row, cols - 1 - col, rows - 1 - row);
 }
 
+/** Whether a point, in cells, is past the edge of the map. */
+export function isOff({ cols, rows }: GridSize, { x, y }: MapPoint): boolean {
+  return x < 0 || y < 0 || x > cols || y > rows;
+}
+
 /** How far two points are apart. */
 export function farFrom(one: MapPoint, other: MapPoint): number {
   const [dx, dy] = [one.x - other.x, one.y - other.y];

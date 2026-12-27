@@ -7,9 +7,11 @@ const by = (from: string, direction: Relation['direction'], distance = 0): Relat
 const thing = (name: string, ...where: Relation[]): Placed => ({ name, of: 'place', where, radius: 0 });
 const land = (name: string, radius: number, ...where: Relation[]): Placed => ({ name, of: 'land', where, radius });
 /** Where each thing is, rounded, by its name, and what was told of it. */
-const put = (...things: Placed[]) => {
+const put = (...things: Placed[]) => putWith({}, ...things);
+/** The same, with the points of `known` given. */
+const putWith = (known: Readonly<Record<string, readonly [x: number, y: number]>>, ...things: Placed[]) => {
   const problems: string[] = [];
-  const points = placed(things, 240, problem => problems.push(sentenceOf(problem))).map(({ at }) => at);
+  const points = placed(things, 240, problem => problems.push(sentenceOf(problem)), new Map(Object.entries(known).map(([name, [x, y]]) => [things.findIndex(one => one.name === name), { x, y }]))).map(({ at }) => at);
   return { problems, points, at: Object.fromEntries(things.map(({ name }, i) => [name, [Math.round(points[i].x), Math.round(points[i].y)]])) };
 };
 
@@ -18,6 +20,19 @@ describe('placed', () => {
     const { at, problems } = put(thing('Mill', by('Keep', 'south', 30)), thing('Keep', by('Hall', 'northeast', 100)), thing('Hall', by('Hall', 'here')));
     expect(at).toEqual({ Hall: [0, 0], Keep: [71, -71], Mill: [71, -41] });
     expect(problems).toEqual([]);
+  });
+
+  it('leaves one where it is known to be, and what is placed by it goes along', () => {
+    const things = [thing('A'), thing('B', by('A', 'east', 100)), thing('C', by('B', 'north', 30)), thing('D', by('A', 'west', 40))];
+    expect(putWith({ B: [60, 20] }, ...things).at).toEqual({ A: [0, 0], B: [60, 20], C: [60, -10], D: [-40, 0] });
+    expect(putWith({ A: [5, 5] }, ...things).at).toEqual({ A: [5, 5], B: [105, 5], C: [105, -25], D: [-35, 5] });
+    expect(putWith({ B: [500, 900] }, thing('A'), thing('B')).problems).toEqual([]);
+  });
+
+  it('has nothing else move for one that is known to be where it is anyway', () => {
+    const things = [thing('A'), thing('B', by('A', null, 50)), thing('C', by('A', null, 50)), thing('D'), thing('E', by('D', null, 20))];
+    const { points } = put(...things);
+    things.forEach(({ name }, i) => expect(putWith({ [name]: [points[i].x, points[i].y] }, ...things).points, name).toEqual(points));
   });
 
   it('tells a land from the town of the same name', () => {

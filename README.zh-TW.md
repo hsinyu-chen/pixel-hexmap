@@ -338,7 +338,21 @@ if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.
 
 模型不寫任何一格:它照設定的說法,寫一樣東西離另一樣多遠、在哪個方向,再由 [`worldMap`](#已經有設定的世界) 造出土地。所以地圖多大都可以,回答也不會因此變長。只想畫其中一個地方,就把名字給 `scopePrompt`,例如 `scopePrompt('the old school')`;範圍小的時候 `scope.unit` 會是 `m`(公尺)。
 
-`scope` 的內容在問第二次之前都可以改,由你的遊戲改或讓玩家改:換掉名字、把 `across` 加大讓範圍變廣、把 `sea` 設成 `[]` 就不要海。`scope.places` 的每個地點都附上裡面有哪些地方的名字(`inside`),也就是單獨畫那個地點時會出現的東西;`scope.outside` 是不在這張圖上的地方。設定沒說海在哪一邊時,`sea` 是 `null`,海會放在靠海的地點那一側。`scope.contradictions` 是設定裡自相矛盾的地方,`told.problems` 是沒辦法照原文放上去的東西,用 `sentenceOf` 把每一條變成一句英文,可以給玩家看,也可以交回給模型。`told.problems` 裡只有 `name`、`from`、`other`、`stop` 是名字,而且一定是 `scope` 裡有的,其餘是數字和固定的字;`duchy.problems` 的名字則來自 `told.world`,模型可能在那裡自己多加了地點、湖或河。和 `scope` 以外的東西有關的問題,不會列在 `told.problems` 裡。`scope.contradictions` 是整句話,帶有設定的原文,設定不能外流時別寫進紀錄檔。`told.places` 是每個地點的一句說明,順序和 `duchy.places` 相同;`told.lands` 和 `told.lakes` 是各塊土地(領地、樹林、山脈)和各座湖的名字,土地的順序和 `duchy.grounds` 相同,也就是可以標名字的那幾格。這三份清單的每一項都有 `guess`:設定沒說它在參照物的哪個方向、換一邊放也說得通時是 `true`;`guesses` 列出補出來的是方向(`direction`)還是距離(`distance`)。`words` 是模型抄下來的設定原文,設定不能外流時,這一欄也不能。`told.outside` 是要去圖外的那些地方,該從哪個方向離開;離得超過地圖寬度三倍的地或湖也列在這裡,流向那種湖的河會流出地圖。地點越多,第二次的回答越長,`max_tokens` 要留夠。
+`scope` 的內容在問第二次之前都可以改,由你的遊戲改或讓玩家改:換掉名字、把 `across` 加大讓範圍變廣、把 `sea` 設成 `[]` 就不要海。`scope.places` 的每個地點都附上裡面有哪些地方的名字(`inside`),也就是單獨畫那個地點時會出現的東西;`scope.outside` 是不在這張圖上的地方。設定沒說海在哪一邊時,`sea` 是 `null`,海會放在靠海的地點那一側。`scope.contradictions` 是設定裡自相矛盾的地方,`told.problems` 是沒辦法照原文放上去的東西,用 `sentenceOf` 把每一條變成一句英文,可以給玩家看,也可以交回給模型。`told.problems` 裡只有 `name`、`from`、`other`、`stop` 是名字,而且一定是 `scope` 裡有的,其餘是數字和固定的字;`duchy.problems` 的名字則來自 `told.world`,模型可能在那裡自己多加了地點、湖或河。和 `scope` 以外的東西有關的問題,不會列在 `told.problems` 裡。`scope.contradictions` 是整句話,帶有設定的原文,設定不能外流時別寫進紀錄檔。`told.places` 是每個地點的一句說明,順序和 `duchy.places` 相同;`told.lands` 和 `told.lakes` 是各塊土地(領地、樹林、山脈)和各座湖的名字,土地的順序和 `duchy.grounds` 相同,也就是可以標名字的那幾格。這三份清單的每一項都有 `guess`:設定沒說它在參照物的哪個方向、換一邊放也說得通時是 `true`;`guesses` 列出補出來的是方向(`direction`)還是距離(`distance`)。`words` 是模型抄下來的設定原文,設定不能外流時,這一欄也不能。`told.outside` 是要去圖外的那些地方,該從哪個方向離開;離得超過地圖寬度三倍的地或湖也列在這裡,流向那種湖的河會流出地圖。
+
+想讓玩家修正模型讀到的內容,就把 `worldFromAnswer` 拆成兩步。`const table = toldFromAnswer(answer, scope)` 是一張沒有座標的表:設定說每樣東西離哪一個多遠、在哪個方向。`worldFromTold(table, scope)` 照表放好,要重放幾次都可以,不用再問模型。可以選的值也都有匯出:土地的 `height`、`cover` 看 `HEIGHTS` 和 `COVERS`,地點的 `kind`、`by` 看 `SITES` 和 `WATERS`;`BETWEEN` 是地點之間可以是什麼,`scope` 只記其中的 `wild`。玩家改過或加上的項目不要帶 `words`,那一欄是設定的原文。新增的東西也要把名字加進 `scope`,刪掉的就一併拿掉,因為問題是照那裡的名字列的。`table.problems` 只列讀回答時誤讀的地方,放不好的東西在 `worldFromTold` 的 `problems` 裡。
+
+改動之後,只有相關的東西該動。第三個參數是已經定下來的點,用名字對應,座標照 `world`:`worldFromTold(table, scope, new Map([['Saltmouth', { x: -90, y: 40 }]]))`。其他東西照原文的說法從那裡重新排,所以「在它北邊十公里」的村子會跟著走。
+
+- 不該動的東西,也把舊的點一起給,照原值不要四捨五入;不給就可能換位置。
+- 所有東西都從第一個地點量起。只想移動它,就把其他東西的點全部給進來。
+- `scope.sea` 是 `null`、第一次的 `world.sea` 又有方向時,把那些方向填進去,不然海可能換邊。第一次是空的就維持 `null`:`[]` 是完全沒有海,也沒有島。
+- `worldMap` 要給第一張地圖的 [`frame`](#已經有設定的世界)。
+- 地點、土地和湖同名時,給的點依這個順序只算第一個的。要各自固定,就取不同的名字。
+
+`guess` 仍然只看設定;定下來的點和設定的說法不合時,會列出 `not-as-said`。改動之後,島和島上的港口也可能列出來,因為放的時候就把它們移到一起了。
+
+地點越多,第二次的回答越長,`max_tokens` 要留夠。
 
 ## 自己的風格
 
@@ -473,6 +487,12 @@ for (const problem of realm.problems) console.warn(sentenceOf(problem));
 | `width`、`height` | 地圖至少要多寬、多高;不寫就剛好放得下世界裡的東西。 |
 
 回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`grounds` 是離每塊土地中間最近的陸地格子,`rivers` 先列世界裡寫的那幾條。`problems` 列出哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開:`code` 說是什麼事,`of` 和 `name` 說是世界裡的哪個東西。這是給遊戲用的資料,`sentenceOf` 會把它寫成英文句子;`readTileRecipe` 的 `problems` 則不同,是指向配方某處的 `path` 加上寫好的 `message`。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`。
+
+- 落在海裡的地點,周圍會長出一小塊地;落在湖或河裡的,移到最近的乾地,超過三格才會列出 `moved`。
+- `bySea` 會把海帶到離城鎮幾格的地方,不會貼著房子;做不到時列出 `not-by-sea`。
+- `pass` 留在原本說的位置,周圍補上山。有沒有路經過、附近有沒有別的山,都不會說。
+
+世界有變動時,例如玩家移動了一座城鎮,把第一張地圖的 `frame` 給回來,`worldMap({ world, cellSize, frame: realm.frame })`:離變動處遠的土地、樹林和丘陵大多維持原樣;世界第一次有海或島時變得多一些,遠處約有五分之一不同。不給的話,邊緣的城鎮一動,整張圖都會換掉。`cellSize` 和 `seed` 也要和第一張相同。落在 `frame` 外面的東西會列出 `off-map`,只有 `grounds` 沒有名字,不會列;要更大的圖就不給 `frame`,但整張圖都會換掉。第一張圖就把世界的 `width` 和 `height` 設大一點,可以先留下空間。`frame` 也能把格子換回世界的座標:`x` 是 `frame.left + centerOf(map, cell).x * cellSize`,`y` 是 `frame.top + centerOf(map, cell).y * cellSize`。
 
 ### 從近處看
 

@@ -4,9 +4,9 @@ import { farFrom } from './random/grid.js';
 import { DIRECTIONS, WAYS, type Direction, type World, type WorldRiver } from './random/world.js';
 import type { MapProblem } from './random/world-problem.js';
 import { clamp, isRecord } from './tile-values.js';
-import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, type ScopedPlace, type WorldScope } from './world-prompts.js';
+import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, WATERS, type ScopedPlace, type WorldScope } from './world-prompts.js';
 import { numberIn } from './world-said.js';
-import { FARTHEST, apart, guessesOf, harboured, placed, reachOf, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
+import { FARTHEST, apart, guessesOf, harboured, isSamePoint, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
 
 const DIRECTION_NAMES = Object.keys(DIRECTIONS) as readonly Direction[];
 /** With more than `far` times as far as the map goes the unit was not meant, where the number alone is at least `near` of that. */
@@ -38,6 +38,45 @@ export interface Located {
 /** What a model wrote of a place. */
 export interface PlannedPlace extends ScopedPlace, Located {
   readonly about: string;
+}
+
+/** What a setting says of a thing. All lengths are in the unit of the scope. */
+interface ToldThing {
+  readonly name: string;
+  /** From which others it is how far and which way: the first two count. Nothing for the first place. */
+  readonly where: readonly Relation[];
+}
+export interface ToldPlace extends ToldThing {
+  readonly kind: keyof typeof SITES;
+  /** The water that it is at. */
+  readonly by: typeof WATERS[number];
+  readonly about: string;
+}
+export interface ToldLake extends ToldThing {
+  readonly radius: number;
+}
+export interface ToldLand extends ToldLake {
+  readonly height: keyof typeof HEIGHTS;
+  readonly cover: keyof typeof COVERS;
+  readonly island: boolean;
+}
+/** A river by the names of what it goes through, and of the water it ends in, or `sea` or `edge`. */
+export interface ToldRiver {
+  readonly name: string;
+  readonly through: readonly string[];
+  readonly into: string;
+}
+
+/** What a setting says of a world, as a model read it, before anything is placed. */
+export interface ToldWorld {
+  /** The first one that is placed by no other is where all are counted from. */
+  readonly places: readonly ToldPlace[];
+  readonly lands: readonly ToldLand[];
+  readonly lakes: readonly ToldLake[];
+  readonly rivers: readonly ToldRiver[];
+  readonly outside: readonly { readonly name: string; readonly direction: Direction }[];
+  /** What was read otherwise than the model wrote it. */
+  readonly problems: readonly MapProblem[];
 }
 
 /** A world as a model read it out of a setting, in the unit of its scope. */
@@ -112,67 +151,98 @@ function sizeOf(across: number, unit: 'km' | 'm', extent: keyof typeof EXTENTS, 
 
 /** What `answer`, the parsed answer of a model asked with `worldPrompt` for `scope`, describes. What cannot be read is left out; null where that leaves no place. */
 export function worldFromAnswer(answer: unknown, scope: WorldScope): PlannedWorld | null {
+  const told = toldFromAnswer(answer, scope);
+  if (!told) return null;
+  const planned = worldFromTold(told, scope);
+  return { ...planned, problems: [...told.problems, ...planned.problems] };
+}
+
+/** What `answer` says of the things of `scope`, for a player or a game to look through and change before `worldFromTold` places it; null as for `worldFromAnswer`. */
+export function toldFromAnswer(answer: unknown, scope: WorldScope): ToldWorld | null {
   if (!isRecord(answer)) return null;
   const problems: MapProblem[] = [];
-  const asked = [...scope.places.map(({ name }) => ({ of: 'place' as const, name })), ...scope.lands.map(name => ({ of: 'land' as const, name })), ...scope.lakes.map(name => ({ of: 'lake' as const, name }))];
-  const listed = new Set([...asked.map(({ name }) => name), ...scope.places.flatMap(({ inside }) => inside), ...scope.rivers, ...scope.outside]);
-  // A model can write anything for a name; only those of the scope are told.
-  const report = (problem: MapProblem) => {
-    const { name, from = name, other = name }: { name: string; from?: string; other?: string } = problem;
-    if ([name, from, other].every(one => listed.has(one))) problems.push(problem);
-  };
+  const report = reportOf(scope, problems);
   const given = (key: 'lands' | 'places' | 'lakes' | 'rivers') => eachOnce(answer[key], Math.max(MOST.places, scope[key].length));
   const solid = new Set([...given('lands'), ...given('places'), ...given('lakes')].map(({ name }) => textOf(name)));
-  const saidGrounds = given('lands').flatMap(ground => {
-    const thing = thingOf('land', ground, scope, solid, report);
-    return thing && isKeyOf(HEIGHTS, ground['height']) && isKeyOf(COVERS, ground['cover']) ? [{ thing, island: ground['island'] === true && scope.sea?.length !== 0, nature: { height: HEIGHTS[ground['height']], ...COVERS[ground['cover']] } }] : [];
+  const lands = given('lands').flatMap((land): ToldLand[] => {
+    const thing = thingOf('land', land, scope, solid, report);
+    return thing && isKeyOf(HEIGHTS, land['height']) && isKeyOf(COVERS, land['cover']) ? [{ ...thing, height: land['height'], cover: land['cover'], island: land['island'] === true }] : [];
   });
-  const places = given('places').flatMap(place => {
+  const places = given('places').flatMap((place): ToldPlace[] => {
     const thing = thingOf('place', place, scope, solid, report);
     if (!thing || !isKeyOf(SITES, place['kind'])) return [];
-    const { kind, walled } = SITES[place['kind']];
-    const bySea = place['by'] === 'sea';
-    return [{ ...thing, radius: 0, ...(bySea && scope.sea && { toward: scope.sea }), kind, walled, bySea, about: textOf(place['about']) }];
+    const { name, where } = thing;
+    return [{ name, where, kind: place['kind'], by: isOneOf(WATERS)(place['by']) ? place['by'] : 'none', about: textOf(place['about']) }];
   });
   if (places.length === 0) return null;
-  const saidLakes = given('lakes').flatMap(lake => {
-    const thing = thingOf('lake', lake, scope, solid, report);
-    return thing ? [thing] : [];
+  const lakes = given('lakes').map(lake => thingOf('lake', lake, scope, solid, report)).filter(lake => lake !== null);
+  const rivers = given('rivers').flatMap((river): ToldRiver[] => {
+    const [name, through] = [textOf(river['name']), namesOf(river['through'], MOST.through)];
+    return name ? [{ name, through, into: textOf(river['into']) }] : [];
   });
+  const outside = listOf(answer['outside'], MOST.outside).flatMap(({ name, direction }) => (textOf(name) && isOneOf(DIRECTION_NAMES)(direction) ? [{ name: textOf(name), direction }] : []));
+  return { places, lands, lakes, rivers, outside, problems };
+}
+
+/**
+ * The world of `told`, all of it placed by what is said of it. What a player changes or adds there has no `words`, which are those of the setting. `problems`
+ * has only names of `scope`, and tells of all of its places, lands, lakes and rivers that are not in `told`.
+ *
+ * To place it again after a change, `known` has the points that are settled, by the names of the places, lands and lakes. All else is placed from where these
+ * are now: "10 km north of it" goes along.
+ * - Give the old points of all that is to stay, from the earlier `world` and not rounded, or it may come to lie elsewhere. Of a place, a land and a lake of one name the first
+ *   has the point.
+ * - All is counted from the first place, so all goes along with it but what has a point.
+ * - Where `sea` of the scope is null and the earlier `world` has sides in its `sea`, set it to these. An empty one is for no sea at all, and no islands.
+ * - `guess`, `guesses` and `words` tell of the setting, whatever is known. Where that has it otherwise the problem is `not-as-said`:
+ *   after a change also for an island and its harbours, which were brought together when they were placed.
+ */
+export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldScope, known: KnownPoints = new Map()): PlannedWorld {
+  const problems: MapProblem[] = [];
+  const report = reportOf(scope, problems);
+  const asked = [...scope.places.map(({ name }) => ({ of: 'place' as const, name })), ...scope.lands.map(name => ({ of: 'land' as const, name })), ...scope.lakes.map(name => ({ of: 'lake' as const, name }))];
+  const saidGrounds = told.lands.map(({ name, where, radius, height, cover, island }) => ({
+    thing: { name, of: 'land' as const, where, radius: radiusOf(radius, scope) }, island: island && scope.sea?.length !== 0, nature: { height: HEIGHTS[height], ...COVERS[cover] },
+  }));
+  const places = told.places.map(({ name, where, kind: site, by, about }) => {
+    const { kind, walled } = SITES[site];
+    const bySea = by === 'sea';
+    return { name, of: 'place' as const, where, radius: 0, ...(bySea && scope.sea && { toward: scope.sea }), kind, walled, bySea, about };
+  });
+  const saidLakes = told.lakes.map(({ name, where, radius }): Placed => ({ name, of: 'lake', where, radius: radiusOf(radius, scope) }));
 
   // Places first: the most important of them is where the others are counted from.
   const all: readonly Placed[] = [...places, ...saidGrounds.map(({ thing }) => thing), ...saidLakes];
-  const known = new Set(all.map(({ name }) => name));
+  const named = new Set(all.map(({ name }) => name));
   for (const { of, name } of asked) {
-    if (!known.has(name)) report({ code: 'unplaced', of, name });
-    known.add(name);
+    if (!named.has(name)) report({ code: 'unplaced', of, name });
+    named.add(name);
   }
-  const spots = placed(all, scope.across, report);
-  const allPoints = spots.map(({ at }) => at);
-  // The map of a town does not reach the lake that the setting has a day away.
-  const isOn = (i: number) => i < places.length || farFrom({ x: 0, y: 0 }, allPoints[i]) <= scope.across * FARTHEST;
-  const grounds = saidGrounds.map((ground, i) => ({ ...ground, radius: ground.island ? ground.thing.radius : reachOf(places.length + i, all, spots, scope.across) })).filter((_, i) => isOn(places.length + i));
-  const lakes = saidLakes.filter((_, i) => isOn(places.length + saidGrounds.length + i));
-  const beyond = all.flatMap(({ name }, i) => (isOn(i) ? [] : [{ name, direction: sideOf(allPoints[i]) }]));
-  const [things, asSaid] = [all.filter((_, i) => isOn(i)), allPoints.filter((_, i) => isOn(i))];
-  const located = spots.map((spot, i): Located => locatedAt(all[i].name, spot, all)).filter((_, i) => isOn(i));
-  const islands = apart(grounds.flatMap(({ island, radius }, i) => (island ? [{ index: places.length + i, radius }] : [])), asSaid);
-  const points = harboured(asSaid, places, islands);
+  const world = { all, places, across: scope.across, islands: saidGrounds.flatMap(({ island, thing: { radius } }, i) => (island ? [{ index: places.length + i, radius }] : [])) };
+  // Of a place, a land and a lake of one name it is the point of the first, as a river has it.
+  const held = new Map([...known].map(([name, at]) => [all.findIndex(thing => thing.name === name), at] as const).filter(([i]) => i >= 0));
+  const usual = laidOut(world, held.size > 0 ? () => undefined : report);
+  const { spots, isOn, islands, settled } = held.size > 0 ? laidOut(world, report, held, usual) : usual;
+  const grounds = saidGrounds.map(({ thing, ...ground }, i) => ({ ...ground, index: places.length + i, radius: ground.island ? thing.radius : reachOf(places.length + i, all, spots, scope.across) })).filter(({ index }) => isOn[index]);
+  const lakes = saidLakes.filter((_, i) => isOn[places.length + saidGrounds.length + i]);
+  const beyond = all.flatMap(({ name }, i) => (isOn[i] ? [] : [{ name, direction: sideOf(spots[i].at, originOf(spots)) }]));
+  const [things, points] = [all.filter((_, i) => isOn[i]), settled.filter((_, i) => isOn[i])];
+  // The setting says the same of a thing wherever that is now.
+  const located = usual.spots.map((spot, i): Located => locatedAt(all[i].name, spot, all)).filter((_, i) => isOn[i]);
   const harbours = points.filter((_, i) => places[i]?.bySea);
   const sea = scope.sea ?? (harbours.length === 0 ? [] : [openSideOf(harbours, points.filter((_, i) => !places[i]?.bySea))]);
   const pointOf = new Map(things.map(({ name }, i) => [name, points[i]] as const).reverse());
   const isBeyond = (name: string) => beyond.some(other => other.name === name);
-  const rivers = given('rivers').flatMap((river): WorldRiver[] => {
-    const name = textOf(river['name']);
-    const [stops, into] = [namesOf(river['through'], MOST.through), textOf(river['into'])];
-    const known = stops.filter(stop => pointOf.has(stop));
-    if (!name || known.length === 0) return [];
+  const listed = listedIn(scope);
+  const rivers = told.rivers.flatMap(({ name, through: stops, into }): WorldRiver[] => {
+    const onMap = stops.filter(stop => pointOf.has(stop));
+    if (onMap.length === 0) return [];
     const missing = stops.filter(stop => !pointOf.has(stop) && !isBeyond(stop));
     for (const stop of new Set(missing.map(stop => (listed.has(stop) ? stop : undefined)))) report({ code: 'unknown-stop', of: 'river', name, ...(stop !== undefined && { stop }) });
     const lake = lakes.some(other => other.name === into) ? [into] : [];
     // The sea can lie beyond the map.
     const end = into === 'sea' && sea.length > 0 ? { into: 'sea' as const } : into === 'sea' || into === 'edge' || isBeyond(into) ? { into: 'edge' as const } : {};
-    return [{ name, through: [...known, ...lake].map(stop => pointOf.get(stop)!), ...end }];
+    return [{ name, through: [...onMap, ...lake].map(stop => pointOf.get(stop)!), ...end }];
   });
   for (const name of new Set(scope.rivers)) if (!rivers.some(river => river.name === name)) report({ code: 'unrouted', of: 'river', name });
   const [wide, high] = (['x', 'y'] as const).map(way => Math.max(...points.map(point => point[way])) - Math.min(...points.map(point => point[way])));
@@ -185,8 +255,8 @@ export function worldFromAnswer(answer: unknown, scope: WorldScope): PlannedWorl
       wild: scope.wild,
       climate: CLIMATES[scope.climate],
       places: places.map(({ name, kind, walled, bySea }, i) => ({ name, at: points[i], kind, ...(walled && { walled }), ...(bySea && { bySea }) })),
-      grounds: grounds.map(({ radius, nature }, i) => {
-        const island = islands.find(({ index }) => index === places.length + i);
+      grounds: grounds.map(({ radius, nature, index }, i) => {
+        const island = islands.find(other => other.index === index);
         return { at: points[places.length + i], ...nature, ...(island ? { island: true, radius: island.radius } : { radius }) };
       }),
       lakes: lakes.map(({ name, radius }, i) => ({ name, radius, at: points[places.length + grounds.length + i] })),
@@ -195,10 +265,49 @@ export function worldFromAnswer(answer: unknown, scope: WorldScope): PlannedWorl
     places: places.map(({ name, about }, i) => ({ ...located[i], about, inside: scope.places.find(place => place.name === name)?.inside ?? [] })),
     lands: located.slice(places.length, places.length + grounds.length),
     lakes: located.slice(places.length + grounds.length),
-    outside: [...listOf(answer['outside'], MOST.outside).flatMap(({ name, direction }) => (textOf(name) && !isBeyond(textOf(name)) && isOneOf(DIRECTION_NAMES)(direction) ? [{ name: textOf(name), direction }] : [])), ...beyond],
+    outside: [...told.outside.filter(({ name }) => !isBeyond(name)), ...beyond],
     problems,
   };
 }
+
+/** Where the things of a world are, in the order of all of them. */
+interface Layout {
+  /** As they are said to be from each other, before any harbour is on the shore of its island. */
+  readonly spots: readonly Spot[];
+  readonly settled: readonly MapPoint[];
+  /** The map of a town does not reach the lake that the setting has a day away. */
+  readonly isOn: readonly boolean[];
+  readonly islands: ReturnType<typeof apart>;
+}
+
+/** Lays out `all`, of which `places` come first. What is at its point of the `usual` layout is counted from as it is there, so that all by it stays too. */
+function laidOut({ all, places, islands: said, across }: { readonly all: readonly Placed[]; readonly places: Parameters<typeof harboured>[1]; readonly islands: Parameters<typeof apart>[0]; readonly across: number }, report: (problem: MapProblem) => void, held: ReadonlyMap<number, MapPoint> = new Map(), usual?: Layout): Layout {
+  const counted = new Map([...held].map(([i, at]) => [i, usual && isSamePoint(at, usual.settled[i], across) ? usual.spots[i].at : at]));
+  const spots = placed(all, across, report, counted, usual?.spots.map(({ at }) => at));
+  const points = spots.map(({ at }) => at);
+  const isOn = points.map((point, i) => i < places.length || held.has(i) || farFrom(originOf(spots), point) <= across * FARTHEST);
+  const islands = apart(said.filter(({ index }) => isOn[index]), points);
+  return { spots, isOn, islands, settled: harboured(points, places, islands, held) };
+}
+
+/** What all of a layout is counted from. */
+const originOf = (spots: readonly Spot[]): MapPoint => spots.find(({ by }) => by === null)?.at ?? { x: 0, y: 0 };
+
+/** All names that `scope` has. */
+function listedIn({ places, lands, lakes, rivers, outside }: WorldScope): ReadonlySet<string> {
+  return new Set([...places.flatMap(({ name, inside }) => [name, ...inside]), ...lands, ...lakes, ...rivers, ...outside]);
+}
+
+/** Adds to `problems` those of the things of `scope`: a model can write anything for a name. */
+function reportOf(scope: WorldScope, problems: MapProblem[]): (problem: MapProblem) => void {
+  const listed = listedIn(scope);
+  return problem => {
+    const { name, from = name, other = name }: { name: string; from?: string; other?: string } = problem;
+    if ([name, from, other].every(one => listed.has(one))) problems.push(problem);
+  };
+}
+
+const radiusOf = (radius: number, { across }: WorldScope) => clamp(radius, across / 200, across / 2);
 
 function locatedAt(name: string, spot: Spot, things: readonly Placed[]): Located {
   const guesses = guessesOf(spot, things);
@@ -207,9 +316,10 @@ function locatedAt(name: string, spot: Spot, things: readonly Placed[]): Located
   return { name, guess: guesses.includes('direction'), guesses, words: { ...(direction && { direction }), ...(distance && { distance }) } };
 }
 
-/** The direction that goes the nearest to `point`. */
-function sideOf(point: MapPoint): Direction {
-  return DIRECTION_NAMES.reduce((best, side) => (outOn(side, point) > outOn(best, point) + 1e-6 ? side : best));
+/** The direction that goes the nearest from `from` to `point`. */
+function sideOf(point: MapPoint, from: MapPoint): Direction {
+  const way = { x: point.x - from.x, y: point.y - from.y };
+  return DIRECTION_NAMES.reduce((best, side) => (outOn(side, way) > outOn(best, way) + 1e-6 ? side : best));
 }
 
 /** How far out `point` is toward `side`. */
@@ -227,12 +337,11 @@ function openSideOf(harbours: readonly MapPoint[], others: readonly MapPoint[]):
   return DIRECTION_NAMES.reduce((best, side) => (outBy(side) > outBy(best) + 1e-6 ? side : best));
 }
 
-function thingOf(of: Placed['of'], { name: named, where, radius }: Record<string, unknown>, scope: WorldScope, solid: ReadonlySet<string>, report: (problem: MapProblem) => void): Placed | null {
-  const { across } = scope;
+function thingOf(of: Placed['of'], { name: named, where, radius }: Record<string, unknown>, scope: WorldScope, solid: ReadonlySet<string>, report: (problem: MapProblem) => void): ToldLake | null {
   const name = textOf(named);
   if (!name) return null;
   const known = listOf(where, MOST.relations).filter(({ from }) => solid.has(textOf(from)));
-  return { name, of, where: oneOfEach(known).flatMap(relation => relationOf({ of, name }, relation, scope, report)), radius: typeof radius === 'number' ? clamp(radius, across / 200, across / 2) : across / 10 };
+  return { name, where: oneOfEach(known).flatMap(relation => relationOf({ of, name }, relation, scope, report)), radius: radiusOf(typeof radius === 'number' ? radius : scope.across / 10, scope) };
 }
 
 /** One of `relations` for each thing that they are from: the first of those that have the most words of the setting, those for a direction before all. */

@@ -28,11 +28,14 @@ export interface Placed {
   readonly toward?: readonly Direction[];
 }
 
+/** Where things are that need no placing any more, by their names. */
+export type KnownPoints = ReadonlyMap<string, MapPoint>;
+
 /** Where a thing is, and by what. */
 export interface Spot {
   readonly at: MapPoint;
-  /** What was said of it that has it there, with the number of the other thing: nothing where its point is made up, and null for the first, which all is counted from. */
-  readonly by: readonly (Relation & { readonly other: number })[] | null;
+  /** What was said of it that has it there, with the number of the other thing: nothing where its point is made up, and null for the first, which all is counted from. Of one whose point is known it is the first two that were said, `isOut` where it is not in or at the other any more. */
+  readonly by: readonly (Relation & { readonly other: number; readonly isOut?: boolean })[] | null;
 }
 
 /** How far a thing can be off what is said of it, as a part of the distance, and the cosine of how far off the direction. */
@@ -66,8 +69,10 @@ const shoreOf = (one: Placed, other: Placed) => (one.of === 'lake' && other.radi
  * Where each of `things` is, in their order, by what is said of where they are from each other: the first that is placed by nothing else is at 0, 0.
  * What cannot be true of one is told to `report`, and it is put where the first that is said of it has it. The map is about `across` from side to side:
  * a point that is said to be farther off than {@link FARTHEST} has it is told too, and is no farther, while a land or a lake is as far as it is said to be.
+ * What `known` has the number of is at its point there, whatever is said of it, and the first is placed as the others are where all that it is said to be from
+ * is known. `usual` has where all of them are without that: what is still there, with all that it is said to be from, is as it always was.
  */
-export function placed(things: readonly Placed[], across: number, report: (problem: MapProblem) => void): Spot[] {
+export function placed(things: readonly Placed[], across: number, report: (problem: MapProblem) => void, known: ReadonlyMap<number, MapPoint> = new Map(), usual: readonly MapPoint[] = []): Spot[] {
   const points: (MapPoint | null)[] = things.map(() => null);
   const reasons: Spot['by'][] = things.map(() => null);
   /** The number of what `name` is for the thing with the number `asking`: something else with a point, where there are more of that name. */
@@ -81,17 +86,30 @@ export function placed(things: readonly Placed[], across: number, report: (probl
   });
   type Said = ReturnType<typeof saidOf>[number];
 
-  /** How far a point is off what is said of `thing`: up to 1 within the slack. */
-  const missBy = (point: MapPoint, { other, direction, distance }: Said, thing: Placed) => {
+  /** How far a point is off the distance, and off the direction, that is said of `thing`: up to 1 within the slack. */
+  const missesOf = (point: MapPoint, { other, direction, distance }: Said, thing: Placed) => {
     const from = points[other]!;
     const far = farFrom(from, point);
     const shore = shoreOf(thing, things[other]);
-    if (direction === 'here') return shore > 0 ? Math.abs(far - shore) / (shore * SLACK.distance) : far / Math.max(things[other].radius, 1e-9);
+    if (direction === 'here') return { distance: shore > 0 ? Math.abs(far - shore) / (shore * SLACK.distance) : far / Math.max(things[other].radius, 1e-9), direction: 0 };
     const off = Math.abs(far - distance) / Math.max(distance * SLACK.distance, things[other].radius * SLACK.distance, 1e-9);
-    if (direction === null || far === 0) return off;
+    if (direction === null || far === 0) return { distance: off, direction: 0 };
     const [way, wanted] = [along([point.x - from.x, point.y - from.y]), along(DIRECTIONS[direction])];
-    return Math.max(off, (1 - way.x * wanted.x - way.y * wanted.y) / (1 - SLACK.direction));
+    return { distance: off, direction: (1 - way.x * wanted.x - way.y * wanted.y) / (1 - SLACK.direction) };
   };
+  const missBy = (point: MapPoint, said: Said, thing: Placed) => {
+    const misses = missesOf(point, said, thing);
+    return Math.max(misses.distance, misses.direction);
+  };
+  /** Whether a thing is not where the setting has it, which says no more than it has words for. */
+  const isBroken = (said: Said, i: number) => {
+    const isIn = said.direction === 'here' && things[said.other].of !== 'place';
+    if (!isIn && isWordless(said)) return false;
+    const { distance, direction } = missesOf(points[i]!, said, things[i]);
+    return direction > 1 || (distance > 1 && (said.direction === 'here' || said.words?.distance !== ''));
+  };
+  /** Whether a thing is farther from the one that it is said to be in or at than that goes. */
+  const isOut = (said: Said, i: number) => (said.direction === 'here' ? missesOf(points[i]!, said, things[i]).distance > 1 : farFrom(points[said.other]!, points[i]!) > Math.max(things[said.other].radius, said.distance * (1 + SLACK.distance)));
   /** How far a point is from each of the other places. */
   const offPlaces = (point: MapPoint) => points.flatMap((other, i) => (other && things[i].radius === 0 ? [farFrom(other, point)] : []));
   const crowdAt = (point: MapPoint) => offPlaces(point).reduce((sum, far) => sum + 1 / Math.max(far * far, 1e-9), 0);
@@ -137,34 +155,61 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     return { at: byOne(first, things[i]), by: [first] };
   };
 
-  const put = (i: number, { at: point, by }: Spot) => {
-    reasons[i] = by;
-    const [far, most] = [farFrom({ x: 0, y: 0 }, point), across * FARTHEST];
-    if (far <= most || things[i].radius > 0) {
-      points[i] = point;
+  /** What all is counted from: the point of the first. */
+  let origin: MapPoint = { x: 0, y: 0 };
+  const isUsual = (i: number, point = points[i]) => i in usual && point !== null && isSamePoint(point, usual[i], across);
+  const settled = new Set<number>();
+  // What is known has its turn as all others have, so that one that is where it would be anyway changes nothing.
+  const put = (i: number, placedBy: readonly Said[], spotOf: () => Spot) => {
+    const given = known.get(i);
+    if (given && isUsual(i, given) && placedBy.every(({ other }) => isUsual(other))) settled.add(i);
+    else if (given) {
+      points[i] = given;
       return;
     }
-    report({ code: 'too-far', of: 'place', name: things[i].name, times: far / across });
-    points[i] = moved({ x: 0, y: 0 }, { x: point.x / far, y: point.y / far }, most);
+    const { at: point, by } = spotOf();
+    reasons[i] = by;
+    const [far, most] = [farFrom(origin, point), across * FARTHEST];
+    const isNear = far <= most || things[i].radius > 0;
+    if (!isNear && (!given || isUsual(start))) report({ code: 'too-far', of: 'place', name: things[i].name, times: far / across });
+    points[i] = given ?? (isNear ? point : moved(origin, along([point.x - origin.x, point.y - origin.y]), most));
   };
   const start = Math.max(0, things.findIndex((_, i) => saidOf(i).length === 0 && things[i].radius === 0));
-  if (things.length > 0) put(start, { at: { x: 0, y: 0 }, by: null });
-  for (let left = things.length - 1; left > 0; left--) {
+  const base = things.length > 0 && !known.has(start) ? saidOf(start).map(({ other }) => other) : [];
+  const hasBase = base.length > 0 && base.every(other => known.has(other));
+  if (hasBase) for (const other of base) points[other] = known.get(other)!;
+  else if (things.length > 0) {
+    put(start, [], () => ({ at: origin, by: null }));
+    origin = points[start]!;
+  }
+  while (points.includes(null)) {
     const waiting = things.flatMap((_, i) => {
       const said = saidOf(i);
-      const known = said.filter(({ other }) => points[other]);
-      return points[i] ? [] : [{ i, known, isWhole: known.length === said.length && known.length > 0 }];
+      const placedBy = said.filter(({ other }) => points[other]);
+      return points[i] ? [] : [{ i, placedBy, isWhole: placedBy.length === said.length && placedBy.length > 0 }];
     });
-    const next = waiting.find(({ isWhole }) => isWhole) ?? waiting.find(({ known }) => known.length > 0);
-    if (next) put(next.i, byAll(next.known, next.i));
+    const next = waiting.find(({ isWhole }) => isWhole) ?? waiting.find(({ placedBy }) => placedBy.length > 0);
+    if (next) put(next.i, next.placedBy, () => byAll(next.placedBy, next.i));
     else {
       const [{ i }] = waiting;
-      report({ code: 'unconnected', of: things[i].of, name: things[i].name });
-      put(i, { at: somewhere({ x: 0, y: 0 }, across * USUAL_OFF, things[i]), by: [] });
+      put(i, [], () => {
+        report({ code: 'unconnected', of: things[i].of, name: things[i].name });
+        return { at: somewhere(origin, across * USUAL_OFF, things[i]), by: [] };
+      });
     }
   }
+  things.forEach((thing, i) => {
+    const isFirst = i === start && !hasBase;
+    const said = saidOf(i).slice(0, 2);
+    if (!isFirst && (!known.has(i) || (settled.has(i) && said.every(({ other }) => isUsual(other))))) return;
+    if (!isFirst) reasons[i] = said.map(one => ({ ...one, isOut: isOut(one, i) }));
+    for (const one of said) if (isBroken(one, i)) report({ code: 'not-as-said', of: thing.of, name: thing.name, from: one.from });
+  });
   return points.map((point, i) => ({ at: point!, by: reasons[i] }));
 }
+
+/** Whether two points are the same but for what is lost in counting, on a map that is about `across` from side to side. */
+export const isSamePoint = (one: MapPoint, other: MapPoint, across: number) => farFrom(one, other) <= across * 1e-9;
 
 /** Whether the setting was asked for its words, and has none. */
 const isWordless = ({ words = {} }: Relation) => Object.values(words).length > 0 && Object.values(words).every(said => said === '');
@@ -181,7 +226,7 @@ export function guessesOf({ by }: Spot, things: readonly Placed[]): WhereField[]
 export function reachOf(land: number, things: readonly Placed[], spots: readonly Spot[], across: number): number {
   const isLand = (i: number) => things[i].of === 'land';
   /** What each thing is in or at. Some models make up a way and a distance from a land for a place that the setting has in it. */
-  const holders = spots.map(({ by }, i) => (by ?? []).flatMap(said => (said.direction === 'here' || (!isLand(i) && isLand(said.other) && isWordless(said)) ? [said.other] : [])));
+  const holders = spots.map(({ by }, i) => (by ?? []).flatMap(said => (!said.isOut && (said.direction === 'here' || (!isLand(i) && isLand(said.other) && isWordless(said))) ? [said.other] : [])));
   // A set goes on to what is added to it meanwhile.
   const within = new Set([land]);
   for (const i of within) for (const other of holders[i]) if (!isLand(other)) within.add(other);
@@ -214,10 +259,10 @@ export function apart(islands: readonly Island[], points: readonly MapPoint[]): 
 
 /**
  * `points`, in which those of `places` come first, with the harbours of each island on its shore: the island goes to the first of the places, where all is
- * counted from, and the other harbours to it.
+ * counted from, and the other harbours to it. What `known` has the number of is at its point there.
  */
-export function harboured(points: readonly MapPoint[], places: readonly Pick<WorldPlace, 'kind' | 'bySea'>[], islands: readonly Island[]): MapPoint[] {
-  const settled = [...points];
+export function harboured(points: readonly MapPoint[], places: readonly Pick<WorldPlace, 'kind' | 'bySea'>[], islands: readonly Island[], known: ReadonlyMap<number, MapPoint> = new Map()): MapPoint[] {
+  const settled = points.map((point, i) => known.get(i) ?? point);
   for (const { index, radius } of islands) {
     const on = places.flatMap((place, i) => (farFrom(points[i], points[index]) <= radius ? [{ ...place, i }] : []));
     for (const { i, kind, bySea } of on) {
@@ -227,6 +272,7 @@ export function harboured(points: readonly MapPoint[], places: readonly Pick<Wor
       if (out > radius * ON_SHORE.from) continue;
       const others = on.flatMap(other => (other.bySea || farFrom(settled[other.i], harbour) === 0 ? [] : [settled[other.i]]));
       const inland = others.length > 0 ? along([others.reduce((sum, { x }) => sum + x - harbour.x, 0), others.reduce((sum, { y }) => sum + y - harbour.y, 0)]) : { x: 0, y: -1 };
+      if (known.has(i === 0 ? index : i)) continue;
       if (i === 0) settled[index] = moved(harbour, inland, radius * ON_SHORE.at);
       else settled[i] = moved(middle, out > 0 ? along([harbour.x - middle.x, harbour.y - middle.y]) : inland, radius * (out > 0 ? 1 : -1) * ON_SHORE.at);
     }

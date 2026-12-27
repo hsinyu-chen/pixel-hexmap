@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Chance } from './random/chance.js';
 import { farFrom } from './random/grid.js';
 import { sentenceOf, worldMap } from './random/index.js';
-import { scopeFromAnswer, worldFromAnswer, type PlannedScope } from './world-answer.js';
+import { scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type PlannedScope, type ToldWorld } from './world-answer.js';
 import { scopePrompt, worldPrompt } from './world-prompts.js';
 
 const SCOPE = { map_of: 'The Marches', extent: 'land', in_it: ['The Downs', 'Harrowgate'], plan: 'x', unit: 'km', across: 300, climate: 'temperate', age: 'Horses and carts.', ways: 'tracks', between: 'farmland', outside: ['The Empire', 'Nowhere'], lands: ['The Downs', 'The Teeth'], places: [{ name: 'Harrowgate', inside: ['The Old School', 'The Docks'] }, { name: 'Saltmouth', inside: [] }, { name: 'High Pass', inside: [] }], lakes: ['Mirror'], rivers: ['Harrow', 'Beck'], sea: ['west'], contradictions: ['The keep is both old and new.'] };
@@ -104,6 +104,36 @@ describe('the names in a scope', () => {
 
   it('say whether anybody lives between the places', () => {
     expect(['farmland', 'wilderness', 'grounds'].map(between => read({ between }).wild)).toEqual([false, true, true]);
+  });
+});
+
+describe('toldFromAnswer', () => {
+  const told = toldFromAnswer(ANSWER, scope)!;
+
+  it('has of each thing by what it is placed, in the unit of the scope and in the words of the prompt', () => {
+    expect(told.lands[1]).toEqual({ name: 'The Teeth', where: [{ from: 'Harrowgate', direction: 'east', distance: 100, words: {} }], radius: 40, height: 'mountains', cover: 'bare_rock', island: false });
+    expect(told.places[0]).toEqual({ name: 'Harrowgate', where: [{ from: 'Harrowgate', direction: 'here', distance: 0, words: {} }], kind: 'walled_city', by: 'river', about: 'The seat of the duke.' });
+    expect(told.lakes).toEqual([{ name: 'Mirror', where: [{ from: 'Harrowgate', direction: 'north', distance: 60, words: {} }], radius: 12 }]);
+    expect(told.rivers).toEqual(ANSWER.rivers);
+    expect(told.outside).toEqual([{ name: 'The Empire', direction: 'northeast' }]);
+  });
+
+  it('has what the world is made of, also after it was stored', () => {
+    const { problems, ...rest } = JSON.parse(JSON.stringify(told)) as ToldWorld;
+    const planned = worldFromTold(rest, scope);
+    expect({ ...planned, problems: [...problems, ...planned.problems] }).toEqual(worldFromAnswer(ANSWER, scope));
+  });
+
+  it('has what was read otherwise than it was written, which is not told again of a table that was corrected', () => {
+    const [keep, saltmouth, ...more] = ANSWER.places;
+    const misread = { ...ANSWER, places: [keep, { ...saltmouth, where: [{ from: 'Harrowgate', direction: 'west', distance: 100, unit: 'leagues' }] }, ...more] };
+    const read = toldFromAnswer(misread, scope)!;
+    expect(read.problems.map(({ code }) => code)).toEqual(['misread']);
+    expect(worldFromTold(read, scope).problems.map(({ code }) => code)).not.toContain('misread');
+  });
+
+  it('is null where no place can be read', () => {
+    expect([toldFromAnswer('none', scope), toldFromAnswer({ ...ANSWER, places: [] }, scope)]).toEqual([null, null]);
   });
 });
 
@@ -216,6 +246,129 @@ describe('worldFromAnswer', () => {
 
     it('as far as it was said to where it is an island', () => {
       expect(radiusOf(120, [place('Saltmouth', 'The Downs', 'east', 40)], true)).toBe(120);
+    });
+  });
+
+  describe('with points that are known', () => {
+    const by = (from: string, direction: string, distance: number, more = {}) => ({ from, heading: direction === 'here' ? '' : direction, direction, said: distance > 0 ? `${distance} km` : '', unit: 'km', distance, ...more });
+    const place = (name: string, ...where: object[]) => ({ name, kind: 'village', where });
+    const answer = {
+      places: [place('Harrowgate', by('Harrowgate', 'here', 0)), place('Saltmouth', by('Harrowgate', 'west', 100)), place('Mill', by('Saltmouth', 'north', 10)), place('Inn', by('Harrowgate', 'unsaid', 40, { heading: '' })), place('Hut', by('The Downs', 'here', 0))],
+      lands: [{ name: 'The Downs', where: [by('Harrowgate', 'south', 80)], radius: 60, height: 'flat', cover: 'grass' }],
+      lakes: [{ name: 'Mirror', where: [by('Harrowgate', 'north', 60)], radius: 12 }],
+    };
+    const asked: PlannedScope = { ...scope, lands: ['The Downs'], places: answer.places.map(({ name }) => ({ name, inside: [] })), rivers: [] };
+    type Points = Record<string, { x: number; y: number }>;
+    const said = toldFromAnswer(answer, asked)!;
+    const read = (known: Points = {}, from: ToldWorld = said) => {
+      const told = worldFromTold(from, asked, new Map(Object.entries(known)));
+      const { places, grounds, lakes } = told.world;
+      return { told, at: Object.fromEntries([...told.places.map(({ name }, i) => [name, places[i].at]), ...told.lands.map(({ name }, i) => [name, grounds![i].at]), ...told.lakes.map(({ name }, i) => [name, lakes![i].at])]) as Points };
+    };
+    const first = read();
+
+    it('has them there, and what is placed by them goes along, while all else that has its point stays', () => {
+      const { Mill, ...others } = first.at;
+      const { told, at } = read({ ...others, Saltmouth: { x: -70, y: 50 } });
+      expect(Mill).toEqual({ x: -100, y: -10 });
+      expect(at).toEqual({ ...others, Saltmouth: { x: -70, y: 50 }, Mill: { x: -70, y: 40 } });
+      expect(told.problems).toEqual([{ code: 'not-as-said', of: 'place', name: 'Saltmouth', from: 'Harrowgate' }]);
+      expect([told.places, told.lands, told.lakes]).toEqual([first.told.places, first.told.lands, first.told.lakes]);
+    });
+
+    it('is the same world, without a word, where one or all are where they were', () => {
+      expect(read(first.at).told).toEqual(first.told);
+      for (const [name, at] of Object.entries(first.at)) expect(read({ [name]: at }).told, name).toEqual(first.told);
+    });
+
+    it('has the first place where it is said to be once all that it is said to be from is known', () => {
+      const corrected = { ...said, places: said.places.map(one => (one.name === 'Harrowgate' ? { ...one, where: [{ from: 'Saltmouth', direction: 'north' as const, distance: 50 }] } : one)) };
+      const others = Object.fromEntries(Object.entries(first.at).filter(([name]) => name !== 'Harrowgate'));
+      const { told, at } = read(others, corrected);
+      expect(at).toEqual({ ...others, Harrowgate: { x: -100, y: -50 } });
+      expect(told.problems.map(({ code, name }) => [code, name])).toContainEqual(['not-as-said', 'Saltmouth']);
+      expect(read({}, corrected).told.problems).toEqual([{ code: 'not-as-said', of: 'place', name: 'Harrowgate', from: 'Saltmouth' }]);
+    });
+
+    it('places what a player added or changed, of which the setting has no words, as it does the rest', () => {
+      const [, saltmouth] = said.places;
+      const added = { name: 'Ford', kind: 'village' as const, by: 'river' as const, about: '', where: [{ from: 'Mill', direction: 'east' as const, distance: 25 }] };
+      const changed = { ...said, places: [...said.places.map(one => (one === saltmouth ? { ...one, where: [{ from: 'Harrowgate', direction: 'south' as const, distance: 60 }] } : one)), added] };
+      const { told, at } = read({}, changed);
+      expect([at['Saltmouth'], at['Mill'], at['Ford']]).toEqual([{ x: 0, y: 60 }, { x: 0, y: 50 }, { x: 25, y: 50 }]);
+      expect(told.places.map(({ guess }) => guess)).toEqual([...first.told.places.map(({ guess }) => guess), false]);
+      expect(told.problems).toEqual([]);
+    });
+
+    it('has all go along with the first place but what has a point', () => {
+      const { at } = read({ Harrowgate: { x: 20, y: 0 }, Mirror: first.at['Mirror'] });
+      expect([at['Saltmouth'], at['The Downs'], at['Mirror']]).toEqual([{ x: -80, y: 0 }, { x: 20, y: 80 }, { x: 0, y: -60 }]);
+    });
+
+    it('tells of a land or a lake too, and only of what the setting has words for', () => {
+      const { told } = read({ 'The Downs': { x: 0, y: -90 }, Mirror: { x: 0, y: -62 }, Inn: { x: 40, y: 0 }, Hut: { x: 90, y: 90 } });
+      expect(told.problems).toEqual([{ code: 'not-as-said', of: 'place', name: 'Hut', from: 'The Downs' }, { code: 'not-as-said', of: 'land', name: 'The Downs', from: 'Harrowgate' }]);
+      expect(read({ Inn: { x: 90, y: 0 } }).told.problems).toEqual([{ code: 'not-as-said', of: 'place', name: 'Inn', from: 'Harrowgate' }]);
+    });
+
+    it('does not make a land larger that a place was taken out of', () => {
+      const near = place('Farm', by('The Downs', 'east', 30));
+      const radiusOf = (known?: Points) => read(known, toldFromAnswer({ ...answer, places: [...answer.places, near] }, asked)!).told.world.grounds![0].radius;
+      expect([radiusOf(), radiusOf({ Hut: { x: 0, y: -100 } })]).toEqual([24, 24]);
+      // Nor one of which the setting only does not say where in it, nor one that is in another place there.
+      const unsaid = by('The Downs', 'unsaid', 10, { heading: '', said: '' });
+      for (const places of [[place('Harrowgate'), place('Hut', unsaid), near], [place('Harrowgate'), place('Barn', by('The Downs', 'here', 0)), place('Hut', by('Barn', 'here', 0)), near]]) {
+        const table = toldFromAnswer({ ...answer, places }, asked)!;
+        const { told, at } = read({}, table);
+        expect(read({ ...at, Hut: { x: 0, y: -100 } }, table).told.world.grounds![0].radius).toBe(told.world.grounds![0].radius);
+      }
+    });
+
+    it('leaves a harbour on an island where it was put', () => {
+      const isle = { places: [{ ...place('Harrowgate', by('Harrowgate', 'here', 0)), by: 'sea' }, { ...place('Saltmouth', by('The Downs', 'here', 0)), by: 'sea' }], lands: [{ ...answer.lands[0], island: true }] };
+      const at = { x: 5, y: 78 };
+      const islands = toldFromAnswer(isle, asked)!;
+      expect(read({ Saltmouth: at }, islands).at['Saltmouth']).toEqual(at);
+      expect(read({}, islands).at['Saltmouth']).not.toEqual(at);
+    });
+
+    it('has nothing change for things that are where they were, on an island, at odds or all in one place', () => {
+      const port = { ...place('Port', by('Harrowgate', 'west', 10)), by: 'sea' };
+      const isle = { ...answer.lands[0], where: [by('Harrowgate', 'here', 0)], island: true };
+      const worlds = [
+        { places: [{ ...place('Harrowgate'), by: 'sea' }, port, place('Mill', by('Port', 'north', 10))], lands: [isle] },
+        { places: [place('Harrowgate'), port, place('Mill', by('Port', 'north', 10))], lands: [isle] },
+        { places: [place('Harrowgate'), place('Saltmouth', by('Harrowgate', 'west', 100)), place('Inn', by('Harrowgate', 'unsaid', 40, { heading: '' }), by('Saltmouth', 'north', 250))] },
+        { places: [place('Harrowgate'), place('Mill'), place('Hut', by('Harrowgate', 'north', 900))], lakes: [{ name: 'Mill', where: [by('Harrowgate', 'west', 90)], radius: 12 }] },
+      ];
+      for (const [i, one] of worlds.entries()) {
+        const table = toldFromAnswer(one, asked)!;
+        const { told } = read({}, table);
+        const all = [...told.places.map(({ name }, i) => [name, told.world.places[i].at] as const), ...told.lands.map(({ name }, i) => [name, told.world.grounds![i].at] as const)];
+        expect(read(Object.fromEntries(all), table).told, `all of ${i}`).toEqual(told);
+        for (const [name, at] of all) expect(read({ [name]: at }, table).told, `${name} of ${i}`).toEqual(told);
+      }
+    });
+
+    it('has what is by nothing, and what is far off, go along with the first place', () => {
+      const table = toldFromAnswer({ places: [place('Harrowgate'), place('Inn')], lakes: [{ name: 'Mirror', where: [by('Harrowgate', 'west', 850)], radius: 12 }] }, asked)!;
+      const { at } = read({}, table);
+      const { told, at: along } = read({ Harrowgate: { x: -100, y: 0 } }, table);
+      expect(along).toEqual({ Harrowgate: { x: -100, y: 0 }, Inn: { x: at['Inn'].x - 100, y: at['Inn'].y }, Mirror: { x: -950, y: 0 } });
+      expect(told.outside).toEqual([]);
+    });
+
+    it('does not tell of a place as nearer than it is said to be where only the first place moved', () => {
+      const table = toldFromAnswer({ places: [place('Harrowgate'), place('Inn', by('Harrowgate', 'west', 1)), place('Saltmouth', by('Inn', 'west', 850))] }, asked)!;
+      const { told } = read({ ...read({}, table).at, Harrowgate: { x: 100, y: 0 } }, table);
+      expect(told.world.places[2].at).toEqual({ x: -851, y: 0 });
+      expect(told.problems.map(({ code }) => code)).not.toContain('too-far');
+    });
+
+    it('has the point of a name that two things have for the first of them alone', () => {
+      const table = toldFromAnswer({ places: [place('Harrowgate'), place('Harrow', by('Harrowgate', 'west', 100))], lands: [{ ...answer.lands[0], name: 'Harrow', where: [by('Harrowgate', 'west', 130)] }] }, asked)!;
+      const { world } = read({ Harrow: { x: -90, y: 0 } }, table).told;
+      expect([world.places[1].at, world.grounds![0].at]).toEqual([{ x: -90, y: 0 }, { x: -130, y: 0 }]);
     });
   });
 
