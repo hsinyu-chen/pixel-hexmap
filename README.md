@@ -1131,10 +1131,10 @@ await view.show(map);
 - `show` takes the map itself, not a scene, and paints only what differs from the one before. It resolves to true once all in sight is there.
 - `setFilters` and `setHdrLights` do what those of `HexCanvas` do, and need no canvas for it. Nor does the water, which `moveWater` sets going from 12 pixels a cell on.
 - `cellAt` and `centerOf` tell where a cell is in the element, as shares of what `mapSpan` gives. What you put into the element lies over the map.
-- `new HexView(sheet, { workers, mostPixels })`: 3 workers without a word, and 16 million pixels that are kept of what was painted, at 4 bytes each. Fewer take less memory, and more is painted again when somebody comes back.
+- `new HexView(sheet, { workers, mostPixels })`: 3 workers without a word, and 16 million pixels that are kept of what was painted, at 4 bytes each. Fewer take less memory, and more is painted again when somebody comes back. All views on the page share their workers, those with a `createWorker` of their own where that is the same function. When nothing was to be painted for five seconds, all but one of the workers go.
 - A map can have a million cells: a worker makes ready only the land around what it paints. In Chrome the page with a map of 1000 × 1000 took at most about 800 MB with 3 workers, and about 900 MB with a filter over all of it.
 - Vite 8 and webpack find the worker by themselves. The development server of Vite 7 does with `optimizeDeps: { exclude: ['pixel-hexmap'] }` in its configuration. Angular does not for a package: import `pixel-hexmap/worker` in a worker file of your own, and give `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`. Where no worker starts, the page paints by itself, a little at a time.
-- `dispose()` stops the workers and takes the map off the page.
+- `dispose()` takes the map off the page, and stops the workers with the last view that uses them.
 
 What `HexCanvas` and `paintMap` draw is one picture. In it a cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2 pixels, so that a picture has at most 4 million pixels and no side over 16,384, which every browser can draw; `pixelsPerCell` says how many a cell has. Below 24 the water stands still. From about a million cells, or 8,000 along one side, even 2 pixels are more than these limits.
 
@@ -1180,6 +1180,63 @@ const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), 
 - It is unseen where more than half of it is. So make it from all cells, and lay the fog over it after that.
 - A part is the same whichever others are asked for. It asks the source for parts of 256 × 256 cells, counted from the corner of the map, four at once at most each time, and keeps none of them, so memory is no matter however large the map is. What takes long to make you keep yourself, as `keeping` does, which never drops anything.
 - `partsUnder(part)` are the parts that one is made from. With a key for each of those, such as the job of `closerWorld`, a key for it is made of all of them, `by` and the part itself, as many parts can be made from the same ones: when a town changes, the parts above it have another key, and all others are still good. Keys that are to last, in a database, are better a hash of these long texts, and need `looks` in them too, as what kind each look is decides what shows.
+
+### Very large maps
+
+`HexView` also shows a map that nobody has whole. In place of a `HexMap` it takes `levels`, the same land in cells of several sizes, each a [`CellSource`](#maps-made-a-part-at-a-time): from close up to the farthest, a cell of each 3, 5, 7 or so on cells of the one before across. It asks for the cells of what is in sight as they are needed, and keeps those used last. `box` and `sheet` are as [above](#large-maps), and the element is as large as the first of the `levels`:
+
+<!-- examples/very-large-map.ts#view -->
+```ts
+import { FILTERS, fartherSource, mapSpan, type CellSource, type PartFilter } from 'pixel-hexmap';
+import { HexView } from 'pixel-hexmap/draw';
+import { closerCells, closerWorld } from 'pixel-hexmap/random';
+
+const near = closerWorld(settings);
+const source: CellSource = { cols: near.cols, rows: near.rows, looks: near.looks, cellsIn: part => closerCells(near.job(part)).cells };
+const five = fartherSource(source, 5);
+const levels = [source, five, fartherSource(five, 3)];   // from close up to the farthest
+
+const { width, height } = mapSpan(source);
+/** Shows the map with the closest cells `side` pixels wide, or a part of a pixel. */
+function zoomTo(side: number): void {
+  sheet.style.width = `${width * side}px`;
+  sheet.style.height = `${height * side}px`;
+}
+
+/** Darker where it is more than 6 km from the middle of the first town. */
+const [{ middle }] = near.towns;
+const away: PartFilter = {
+  ...FILTERS.remembered,
+  cells: ({ west, north, cols, rows }, level) => Uint8Array.from({ length: cols * rows }, (_, i) => {
+    const by = [1, 5, 15][level];
+    const [x, y] = [(west + i % cols + 0.5) * by, (north + Math.floor(i / cols) + 0.5) * by];
+    return (x - middle.x) ** 2 + (y - middle.y) ** 2 > 40 ** 2 ? 1 : 0;
+  }),
+};
+
+// A mark of your own on each town.
+for (const town of near.towns) {
+  const mark = document.createElement('div');
+  mark.style.cssText = `position: absolute; left: ${town.middle.x / width * 100}%; top: ${town.middle.y / height * 100}%`;
+  mark.textContent = 'Harrowgate';
+  sheet.append(mark);
+}
+
+zoomTo(2);
+const view = new HexView(sheet);
+view.setFilters([away]);
+await view.show({ levels, style: map.style, scale: map.scale });
+
+// Once something was built there:
+view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, rows: 1 });
+```
+
+- From close up it goes through the pictures of the first source, 24 to 2 pixels a cell, and then through those of the others. Until a part is there the next source shows in its place, less sharp, so make sure that the farther ones answer soon. After a second another level shows with what it has.
+- What takes long to make belongs in [a worker](#the-land-from-close-up), and is best kept in a database under a key, as `keeping` keeps it in memory: each source is asked for parts of 256 × 256 cells counted from the corner, four at once at most, and for one again that was not in sight for long.
+- `renew(part)` tells that a part of the first source is another now. Its cells are asked for again, and those of the farther sources that go by them. What is there stays until something else is painted, and only what differs is painted anew. Call it as often as you like, also when a rough answer has become a better one.
+- Where a source fails, or gives something that is no part of the map, what is farther away stays in sight and the rest goes on. `show` rejects with the first error, and the part is asked for again when it comes into sight anew or is renewed.
+- A filter over some cells is a `PartFilter` here: its `cells` is a function that gives a 1 or a 0 for each cell of a part of one of the `levels`, at once or later. It is asked once for each part, and again when that is renewed or was not in sight for long. Make a new function to change it: the filter before stays wherever the new one has no answer yet. Land that nobody has seen yet waits a second for its filter, and is shown without it where that takes longer or fails; `show` rejects for that too. One with a list of `cells` is left out over `levels`, and a `PartFilter` over a `HexMap`.
+- Towns have no small pictures over them, and there is no `keepClear` and no `gridLines`. `towns` of `closerWorld` tells where each is, so that you can put marks of your own there, as above, and hide them from close up.
 
 ## Limits
 

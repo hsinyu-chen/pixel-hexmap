@@ -4,11 +4,11 @@ import { UNSEEN, assertHexMap, assertPart, kindOf } from './hex-map.js';
 import type { TerrainKind } from './styles.js';
 
 /** The side of the parts that a source is asked for, in cells, and how many of them at once at most. */
-const [ASKED, AT_ONCE] = [256, 4];
+export const [ASKED, AT_ONCE] = [256, 4];
 /** How many times a line is made thinner, by the cells of one of three colors at a time. */
 const [ROUNDS, COLORS] = [2, 3];
 /** How far around a part its cells depend on others: one each time, and one more for whether houses are shown, which goes by the cells beside those. */
-const RIM = ROUNDS * COLORS + 1;
+export const RIM = ROUNDS * COLORS + 1;
 
 /** What a cell farther away tells apart in what it stands for. */
 const GROUP = { land: 0, river: 1, road: 2, wall: 3, gate: 4, houses: 5 } as const;
