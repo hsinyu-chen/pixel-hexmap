@@ -37,6 +37,13 @@ export interface GridSize {
   readonly rows: number;
 }
 
+/** A part of a map, whose cells have numbers of their own, `row * cols + col` from its own corner. All else is counted from the corner of the map: columns and rows, points and pixels. */
+export interface MapPart extends GridSize {
+  /** The column and the row of the map that its first ones are. */
+  readonly west: number;
+  readonly north: number;
+}
+
 /** The six sides of a hexagon clockwise from the east: how far the centre of the cell past each is off its own. The one across from a side is three on. */
 export const SIDES = [[1, 0], [0.5, 1], [-0.5, 1], [-1, 0], [-0.5, -1], [0.5, -1]] as const;
 

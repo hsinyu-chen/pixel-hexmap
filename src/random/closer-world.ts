@@ -1,0 +1,346 @@
+import { centerAt, type GridSize, type MapPart, type MapPoint } from '../hex-layout.js';
+import { UNSEEN, assertHexMap, assertPart, kindOf, type HexMap } from '../hex-map.js';
+import type { TerrainLook } from '../looks.js';
+import { assertWhole, clamp, remembered } from '../tile-values.js';
+import { MOST_OFF, bendOf, closerBend, coarserBy, finerBy } from './closer-bend.js';
+import { RAGGED, RIM, laidOut } from './closer-cells.js';
+import { spotOf, type DrawnCurve, type Spot } from './closer-drawn.js';
+import { VERSION, type CloserBend, type CloserJob } from './closer-job.js';
+import { FirstLand } from './closer-land.js';
+import { curvesOf, linesOf, type Curve } from './closer-lines.js';
+import { CloserLooks, SLOT } from './closer-looks.js';
+import { ALONE, RING, gatheringsOf, settlementsOf, type Gathering, type Water } from './closer-towns.js';
+import { shoresOf } from './closer-shore.js';
+import { reachOf, type Slide } from './closer-slide.js';
+import type { Rows } from './closer-stands.js';
+import type { CloserTownJob } from './closer-town.js';
+import { workOn, type Place, type Plan, type Work } from './closer-work.js';
+import { farFrom, gridOf } from './grid.js';
+import { assertSeed } from './settings.js';
+
+/** How many kilometres a cell of a closer map is across, or a little more or less where that goes into a cell of the first map a whole number of times. */
+export const CLOSER_CELL = 0.15;
+/** How many cells around a settlement are laid out with it, and how many more at most for what `towns` has outside of it. */
+const [ROOM, MOST_ROOM] = [8, 100];
+/** How far from a part the ends of a line can be that comes to it, in cells of the first map. */
+const REACH = 2;
+const NO_WORK: Work = { bridges: [], ferries: [], homes: [], found: new Map() };
+/** How far from its middle something is still in a town, beside how far its outermost houses are. */
+const IN_TOWN = 1.3;
+/** Points around the middle of a cell that all of it is in between. */
+const OUTLINE: readonly MapPoint[] = [[0, -0.75], [0.3, -0.55], [0.55, -0.37], [0.55, 0], [0.55, 0.37], [0.3, 0.55], [0, 0.75], [-0.3, 0.55], [-0.55, 0.37], [-0.55, 0], [-0.55, -0.37], [-0.3, -0.55]].map(([x, y]) => ({ x, y }));
+
+/** Where something is in a town. */
+export interface TownPlace {
+  readonly at: MapPoint;
+  /** Puts it at the shore of the sea or a lake, or at a river, as near to `at` as there is one. */
+  readonly by?: Water;
+}
+
+/** What a settlement has where, by how far that is from `cell`: 1 is as far as its outermost houses are from the middle, and east and south are more. One can have several of these, each from a cell of its own. A cell without a settlement can have `spots` alone, and 1 is a kilometre there. */
+export interface CloserTown {
+  /** A cell of the map in the settlement. */
+  readonly cell: number;
+  /** Its parts: each house is of the nearest one, and there are some around the middle of each that is less than 1.3 from that of the town. A castle that stands alone has none. */
+  readonly quarters?: readonly (TownPlace & { readonly look: TerrainLook })[];
+  /** What is around it, each as far as `size` from its middle. */
+  readonly grounds?: readonly { readonly at: MapPoint; readonly size: number; readonly look: TerrainLook }[];
+  /** Its large buildings, a large `structure` each unless they have a look of their own. One in the town stands among its houses. */
+  readonly buildings?: readonly (TownPlace & { readonly look?: TerrainLook })[];
+  /** What only has a name there: nothing of the map is another for it. None is in water, and one in the town is beside houses. */
+  readonly spots?: readonly TownPlace[];
+  /** How many bridges join the parts of it that a river goes between, those of the roads of the map among them, as far as there is room; with 0 every road ends at the water. Without this it goes by how much of a river is in it. Only a `city` goes on across a river: what is a `town` on both sides is two of them. The first that says it for a settlement counts. */
+  readonly bridges?: number;
+}
+
+export interface CloserWorldSettings {
+  /** A map without single houses. */
+  readonly map: HexMap;
+  /** How many kilometres a cell of `map` is across, from 0.6. */
+  readonly cellSize: number;
+  /** The same seed makes the same land. */
+  readonly seed?: string | number;
+  readonly towns?: readonly CloserTown[];
+}
+
+/** All of a map as somebody sees it who is there. Its size is that of the closer map, on which points and cells are those of any map of that size. */
+export interface CloserWorld extends GridSize {
+  /** How many of its cells a cell of the first map is across. */
+  readonly by: number;
+  /** The looks that the cells of every part have the places of. */
+  readonly looks: readonly TerrainLook[];
+  /** For each of the `towns` where its middle is, and how many cells from there its outermost houses are: 1 in what the settings say. */
+  readonly towns: readonly { readonly middle: MapPoint; readonly size: number }[];
+  /** What `closerBend` has {@link closer} and {@link farther} from, where the world itself is not, such as beside a worker that has it. */
+  readonly bend: CloserBend;
+  /** Where a point of the first map is on this one. */
+  closer(point: MapPoint): MapPoint;
+  /** Where a point of this one is on the first map. */
+  farther(point: MapPoint): MapPoint;
+  /** What `closerCells` makes a part from. Throws for one that is not all on the map. */
+  job(part: MapPart): CloserJob;
+  /** What `closerTown` tells about one of the `towns` from, by its place among them. */
+  townJob(town: number): CloserTownJob;
+}
+
+/** A large building of a {@link CloserJob}, by the numbers of the world. */
+type Building = CloserJob['buildings'][number];
+
+/** A curve with the rectangle that it is in, as if nothing were bent and in cells of the first map, and on the closer map, which takes long to tell. */
+interface PlacedCurve {
+  readonly drawn: DrawnCurve;
+  readonly flat: Extent;
+  extent(): Extent;
+}
+
+/** A rectangle, of points or of cells by their columns and rows. */
+interface Extent {
+  readonly west: number;
+  readonly north: number;
+  readonly east: number;
+  readonly south: number;
+}
+
+/**
+ * A map of a country as somebody sees it who is there, with cells of {@link CLOSER_CELL} km: the same coasts, rivers and roads, settlements in
+ * their real size, about a kilometre for a cell of the first map, with streets, walls, gates and bridges, and the woods, hills and fields that are too small for that. It is made part by part, each when it is asked for. Throws where the map has cells which
+ * are as close already, or is a map with single houses.
+ */
+export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorldSettings): CloserWorld {
+  assertHexMap(map);
+  if (!(cellSize >= 4 * CLOSER_CELL && cellSize < Infinity)) throw new Error(`\`cellSize\` is ${String(cellSize)}; there is a closer map from 0.6 km a cell.`);
+  if (map.scale === 'village') throw new Error('A map with single houses has no closer one.');
+  assertSeed(seed);
+  assertTowns(towns, map);
+  const by = Math.round(cellSize / CLOSER_CELL);
+  const size: GridSize = { cols: Math.ceil((map.cols + 0.5) * by), rows: Math.ceil((map.rows + 0.5) * by) };
+  const first = gridOf(map);
+  const looks = new CloserLooks(map.looks);
+  const lookOf = (cell: number) => (map.cells[cell] === UNSEEN ? UNSEEN : looks.numberOf(map.cells[cell]));
+  const kinds = Array.from({ length: first.count }, (_, cell) => (map.cells[cell] === UNSEEN ? null : kindOf(map.looks[map.cells[cell]])));
+  const settlements = settlementsOf(first, kinds);
+  const lines = linesOf(first, kinds, settlements);
+  const land = new FirstLand(first, kinds, settlements, lines.walls, cell => map.cells[cell] !== UNSEEN);
+  const gatherings = [...gatheringsOf(settlements.all)].sort((a, b) => a.middle.y - b.middle.y || a.middle.x - b.middle.x);
+  const curves = curvesOf(lines, first, kinds);
+  const { towns: atWater, slides } = shoresOf(first, kinds, settlements, gatherings, bendOf({ cellSize, by, seed, gatherings, slides: [] }).bend, curves.rivers.map(pointsOn), by);
+  const bending: CloserBend = { cellSize, by, seed, gatherings, slides };
+  const { bend } = bendOf(bending);
+  const placed = { rivers: placedOf(curves.rivers), walls: placedOf(curves.walls), roads: placedOf(curves.roads) };
+  const moving = [...gatherings.map(gatheringExtent), ...slides.map(slideExtent)];
+  const extents = first.centres.map((_, cell) => extentIn(cell));
+
+  const plans = towns.map(({ cell, quarters = [], grounds = [], buildings = [], spots = [], bridges }): Plan => {
+    const town = settlements.of[cell];
+    if (town < 0 && (quarters.length > 0 || grounds.length > 0 || buildings.length > 0 || bridges !== undefined)) throw new Error(`\`towns\` has the cell ${cell}, where there is no settlement: it can have \`spots\` alone.`);
+    const middle = bend.gathered(first.centres[cell]);
+    const unit = town < 0 ? 1 / cellSize : settlements.all[town].houses * bend.scale;
+    const straightAt = ({ x, y }: MapPoint): MapPoint => ({ x: middle.x + x * unit, y: middle.y + y * unit });
+    const placeFor = ({ at, by: water }: TownPlace): Place => ({ spot: spotOf(bend.crooked(straightAt(at))), by: water, isIn: town >= 0 && farFrom(at, { x: 0, y: 0 }) < IN_TOWN });
+    return {
+      cell, town, middle, unit, bridges,
+      quarters: quarters.map(one => ({ ...placeFor(one), look: looks.add(one.look), middle: straightAt(one.at) })),
+      grounds: grounds.map(({ at, look, size: far }) => ({ ...placeFor({ at }), middle: straightAt(at), far: far * unit, look: looks.add(look) })),
+      buildings: buildings.map(one => ({ ...placeFor(one), look: one.look === undefined ? -1 : looks.add(one.look) })),
+      spots: spots.map(placeFor),
+    };
+  });
+  const isBuiltOn = new Set(plans.filter(({ buildings }) => buildings.length > 0).map(({ town }) => town));
+  const alone: readonly Building[] = [...kinds.keys()].filter(cell => ALONE.includes(kinds[cell]) && !isBuiltOn.has(settlements.of[cell]))
+    .map(cell => ({ at: spotOf(bend.closer(first.centres[cell])), town: -1, look: lookOf(cell) + SLOT.sized }));
+
+  function placedOf(list: readonly Curve[]): readonly PlacedCurve[] {
+    const gathered = list.map(({ from, over, to }) => [from, over, to].map(point => bend.gathered(point)));
+    const extentAt = remembered((curve: number) => around(gathered[curve].map(point => bend.crooked(point))));
+    return list.map(({ from, over, to, source, more }, i) => ({ drawn: [from.x, from.y, over.x, over.y, to.x, to.y, source === null ? -1 : lookOf(source), more], flat: around(gathered[i]), extent: () => extentAt(i) }));
+  }
+
+  /** Where a cell of the first map is with settlements in their real size, if nothing else were bent, in cells of that. */
+  function gatheredExtent(cell: number): Extent {
+    const { x, y } = first.centres[cell];
+    const outline = OUTLINE.map(off => ({ x: x + off.x, y: y + off.y }));
+    const extent = around(outline);
+    return moving.some(other => areTouching(other, extent)) ? around(outline.map(point => bend.gathered(point))) : extent;
+  }
+
+  function extentIn(cell: number): Extent {
+    const { x, y } = first.centres[cell];
+    const [col, row] = [cell % first.cols, Math.floor(cell / first.cols)];
+    if (col > 0 && row > 0 && col < first.cols - 1 && row < first.rows - 1) return gatheredExtent(cell);
+    // What is off the map counts to the cell at its edge, however a settlement there moves it.
+    const strip = { west: col === 0 ? -Infinity : x - 1, north: row === 0 ? -Infinity : y - 1, east: col === first.cols - 1 ? Infinity : x + 1, south: row === first.rows - 1 ? Infinity : y + 1 };
+    return around([strip, ...moving.filter(extent => areTouching(extent, strip))].flatMap(cornersOf));
+  }
+
+  /** The part around a settlement that all of it is on. */
+  const roomOf = remembered((town: number): MapPart => {
+    const { cells } = settlements.all[town];
+    const { west, north, east, south } = around([...cells, ...cells.flatMap(cell => first.neighbours[cell]).filter(cell => RING.includes(kinds[cell]))].map(gatheredExtent).flatMap(cornersOf));
+    return partIn({ west: finerBy(by, west - MOST_OFF), north: finerBy(by, north - MOST_OFF), east: finerBy(by, east + MOST_OFF), south: finerBy(by, south + MOST_OFF) }, size);
+  });
+
+  /** The part around a settlement, -1 for none, with what some of the settings say of it, but what is too far away. */
+  function areaOf(town: number, own: readonly Plan[]): MapPart {
+    if (own.length === 0) return roomOf(town);
+    const [col, row] = spotOf(bend.crooked(own[0].middle));
+    const room = town < 0 ? { west: col, north: row, east: col, south: row } : extentOf(roomOf(town));
+    const most = wider(room, MOST_ROOM);
+    const spots = own.flatMap(plan => [...plan.quarters, ...plan.grounds, ...plan.spots, ...plan.buildings]).map(({ spot: [x, y] }) => ({ x: clamp(x, most.west, most.east), y: clamp(y, most.north, most.south) }));
+    return partIn(around([...cornersOf(room), ...spots]), size);
+  }
+  const plansOf = (town: number) => plans.filter(plan => plan.town === town);
+  const areaAround = remembered((town: number): MapPart => areaOf(town, plansOf(town)));
+
+  /** What each settlement has for what the settings say. */
+  const workOf = remembered((town: number): Work => {
+    const own = plansOf(town);
+    const { cells, houses } = settlements.all[town];
+    const isByWater = atWater.includes(town);
+    // No river goes through the middle of a single cell of houses.
+    const canHaveRiver = cells.length > 1 || own.some(({ bridges }) => bridges !== undefined);
+    const { job, numberOf } = jobOf(areaAround(town), true);
+    if (!isByWater && !own.some(hasPlaces) && !(canHaveRiver && job.rivers.length > 0)) return NO_WORK;
+    return workOn({ plans: own, isByWater, radius: houses * bend.scale * by, layOut: homes => ({ laid: laidOut({ ...job, homes: homes.length > 0 ? [homesOf(town, numberOf(town), homes)] : [] }), town: numberOf(town) }) });
+  });
+  /** The same for one of the `towns` where no settlement is. */
+  const workAt = remembered((place: number): Work => (hasPlaces(plans[place])
+    ? workOn({ plans: [plans[place]], isByWater: false, radius: 0, layOut: () => ({ laid: laidOut(jobOf(areaOf(-1, [plans[place]]), true).job), town: -1 }) }) : NO_WORK));
+
+  function homesOf(town: number, number: number, rows: Rows): CloserJob['homes'][number] {
+    const { cells } = settlements.all[town];
+    return { town: number, look: lookOf(cells.find(cell => !ALONE.includes(kinds[cell])) ?? cells[0]), rows };
+  }
+
+  /** Where the middle of a quarter is as if nothing were bent. */
+  function middleOf(place: Plan['quarters'][number], { found }: Work): MapPoint {
+    const spot = found.get(place);
+    return !spot || spot[0] === place.spot[0] && spot[1] === place.spot[1] ? place.middle : bend.straightened(centerAt(...spot));
+  }
+
+  /** The job for a part, bare of what the settlements have for what the settings say if it `isBare`, and the number that a settlement has in it. */
+  function jobOf(part: MapPart, isBare = false): { readonly job: CloserJob; readonly numberOf: (town: number) => number } {
+    const whole: Extent = { west: part.west - RIM, north: part.north - RIM - part.north % 2, east: part.west + part.cols + RIM, south: part.north + part.rows + RIM };
+    /** The same in cells of the first map, with all that can be bent to there. */
+    const flat = wider({ west: coarserBy(by, whole.west), north: coarserBy(by, whole.north), east: coarserBy(by, whole.east + 1), south: coarserBy(by, whole.south + 1) }, MOST_OFF);
+    const isOn = ([col, row]: Spot) => col >= whole.west && row >= whole.north && col < whole.east && row < whole.south;
+    const works = isBare ? [] : [...settlements.all.keys()].filter(town => areTouching(extentOf(areaAround(town)), whole)).map(town => ({ town, work: workOf(town) }));
+    const buildings = isBare ? [] : [...plans.flatMap(({ town, buildings: own }) => own.flatMap((place): Building[] => {
+      const at = works.find(one => one.town === town)?.work.found.get(place);
+      return at === null ? [] : [{ at: at ?? place.spot, town: at ? null : town, look: place.look }];
+    })), ...alone].filter(({ at }) => isOn(at));
+    const asked = [...extents.keys()].filter(cell => areTouching(extents[cell], flat)).map(land.askedFor);
+    const cells = inOrder(asked.flatMap(one => one.cells));
+    const ids = inOrder([...cells.flatMap(cell => [settlements.of[cell], settlements.walledIn[cell]]), ...buildings.map(({ town }) => town ?? -1), ...works.filter(({ work }) => work.homes.length > 0).map(({ town }) => town)]).filter(id => id >= 0);
+    const numberOf = (town: number) => ids.indexOf(town);
+    const lands = new Map(asked.flatMap(one => one.lands).map(one => [`${one[0]} ${one[1]}`, one]));
+    const near = (list: readonly PlacedCurve[]) => list.filter(curve => areTouching(curve.flat, wider(flat, 1)) && areTouching(curve.extent(), wider(whole, by / 2))).map(({ drawn }) => drawn);
+    const [rivers, walls, roads] = [near(placed.rivers), near(placed.walls), near(placed.roads)];
+    const homes = works.map(({ town, work }) => homesOf(town, numberOf(town), work.homes.filter(([row, west, east]) => row >= whole.north && row < whole.south && east >= whole.west && west < whole.east))).filter(({ rows }) => rows.length > 0);
+    const seen = inOrder([...cells.map(lookOf), ...[...rivers, ...walls, ...roads].map(([, , , , , , look]) => look), ...homes.map(({ look }) => look)]).filter(look => look >= 0);
+    const job: CloserJob = {
+      version: VERSION, west: part.west, north: part.north, cols: part.cols, rows: part.rows, seed, cellSize, by, first: { cols: map.cols, rows: map.rows },
+      cells: cells.map(cell => [cell, lookOf(cell), numberOf(settlements.of[cell]), numberOf(settlements.walledIn[cell]), land.traitsOf(cell)]),
+      lands: [...lands.values()].map(([cell, inside, ...from]) => [cell, numberOf(inside), ...from]),
+      kinds: seen.map(look => [look, kindOf(looks.all[look])]),
+      gatherings: gatherings.filter(gathering => areTouching(gatheringExtent(gathering), wider(flat, REACH))),
+      slides: slides.filter(slide => areTouching(slideExtent(slide), wider(flat, REACH))),
+      rivers, walls, roads, homes,
+      bridges: works.flatMap(({ work }) => work.bridges).filter(isOn),
+      ferries: works.flatMap(({ work }) => work.ferries).filter(isOn),
+      quarters: isBare ? [] : plans.filter(({ town }) => ids.includes(town)).flatMap(({ cell, town, quarters }) => quarters.map((place, quarter) => ({ cell, quarter, town: numberOf(town), look: place.look, middle: middleOf(place, workOf(town)) }))),
+      grounds: plans.flatMap(({ grounds }) => grounds).filter(({ middle, far }) => areTouching(wider(around([middle]), far * (1 + 2 * RAGGED)), flat)).map(({ middle, far, look }) => ({ middle, far, look })),
+      buildings: buildings.map(({ at, town, look }) => ({ at, town: town === null ? null : numberOf(town), look })),
+    };
+    return { job, numberOf };
+  }
+
+  return {
+    ...size, by, looks: looks.all,
+    towns: plans.map(({ middle, unit }) => ({ middle: bend.crooked(middle), size: unit * by })),
+    bend: bending,
+    ...closerBend(bending),
+    job: part => {
+      assertPart(part, size);
+      return jobOf(part).job;
+    },
+    townJob: place => {
+      const plan = plans[place] as Plan | undefined;
+      if (!plan) throw new Error(`The town is ${place}; \`towns\` has ${plans.length}, counted from 0.`);
+      const { town, middle, unit } = plan;
+      const { found } = town < 0 ? workAt(place) : workOf(town);
+      const { job, numberOf } = jobOf(town < 0 ? areaOf(town, [plan]) : areaAround(town));
+      const placesOf = (list: readonly Place[]) => list.map(({ spot }, i) => {
+        const at = found.get(list[i]);
+        return at === null || !isOnMap(spot) ? null : { asked: spot, at: at ?? spot };
+      });
+      return { land: job, map: size, town: numberOf(town), middle, unit, quarters: placesOf(plan.quarters), grounds: placesOf(plan.grounds), spots: placesOf(plan.spots), buildings: placesOf(plan.buildings) };
+    },
+  };
+
+  function isOnMap([col, row]: Spot): boolean {
+    return col >= 0 && row >= 0 && col < size.cols && row < size.rows;
+  }
+}
+
+/** Whether the settings have something in or around a town that needs a place there. */
+function hasPlaces({ quarters, buildings, spots }: Plan): boolean {
+  return quarters.length + buildings.length + spots.length > 0;
+}
+
+function gatheringExtent({ middle, outer }: Gathering): Extent {
+  return wider(around([middle]), outer);
+}
+
+function slideExtent(slide: Slide): Extent {
+  return wider(around([slide.middle]), reachOf(slide));
+}
+
+/** Some points of a curve, from one end to the other. */
+function pointsOn({ from, over, to }: Curve): readonly MapPoint[] {
+  return [0, 0.25, 0.5, 0.75, 1].map(t => {
+    const [a, b, c] = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t];
+    return { x: a * from.x + b * over.x + c * to.x, y: a * from.y + b * over.y + c * to.y };
+  });
+}
+
+function assertTowns(towns: readonly CloserTown[], map: GridSize): void {
+  for (const { cell, quarters = [], grounds = [], buildings = [], spots = [], bridges = 0 } of towns) {
+    if (!Number.isInteger(cell) || cell < 0 || cell >= map.cols * map.rows) throw new Error(`\`towns\` has the cell ${cell}; the cells of the map go from 0 to ${map.cols * map.rows - 1}.`);
+    for (const { at } of [...quarters, ...grounds, ...buildings, ...spots]) if (!Number.isFinite(at.x + at.y)) throw new Error(`\`at\` is ${JSON.stringify(at)}; it takes two numbers, \`x\` and \`y\`.`);
+    for (const { size } of grounds) if (!(size > 0 && size < Infinity)) throw new Error(`\`size\` is ${String(size)}; it takes a number above 0.`);
+    assertWhole({ bridges }, 0);
+  }
+}
+
+/** The part of a map with all of an extent and some room around it, as far as the map goes. */
+function partIn(extent: Extent, { cols, rows }: GridSize): MapPart {
+  const { west, north, east, south } = wider(extent, ROOM);
+  const [left, top] = [clamp(Math.floor(west), 0, cols - 1), clamp(Math.floor(north), 0, rows - 1)];
+  return { west: left, north: top - top % 2, cols: clamp(Math.ceil(east), left + 1, cols) - left, rows: clamp(Math.ceil(south), top + 1, rows) - top + top % 2 };
+}
+
+function extentOf({ west, north, cols, rows }: MapPart): Extent {
+  return { west, north, east: west + cols, south: north + rows };
+}
+
+function around(points: readonly MapPoint[]): Extent {
+  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+  return { west: Math.min(...xs), north: Math.min(...ys), east: Math.max(...xs), south: Math.max(...ys) };
+}
+
+function cornersOf({ west, north, east, south }: Extent): readonly MapPoint[] {
+  return [{ x: west, y: north }, { x: east, y: south }];
+}
+
+function wider({ west, north, east, south }: Extent, by: number): Extent {
+  return { west: west - by, north: north - by, east: east + by, south: south + by };
+}
+
+function areTouching(one: Extent, other: Extent): boolean {
+  return one.west <= other.east && one.east >= other.west && one.north <= other.south && one.south >= other.north;
+}
+
+/** Each of `numbers` once, from the least on. */
+function inOrder(numbers: readonly number[]): readonly number[] {
+  return [...new Set(numbers)].sort((a, b) => a - b);
+}

@@ -3,9 +3,10 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
-import { UNSEEN, centerOf, daylight } from 'pixel-hexmap';
+import { UNSEEN, cellAt, centerOf, daylight } from 'pixel-hexmap';
 import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/draw';
 import { LOOK_PROMPTS, mapPrompt } from 'pixel-hexmap/prompt';
+import type { CloserCells } from 'pixel-hexmap/random';
 import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ISLAND, VILLAGE } from '../examples/maps.ts';
@@ -96,14 +97,40 @@ describe('the examples', () => {
   });
 
   it('random: makes a map, and one with biomes of its own', async () => {
-    const { biomes, cathedral, foodAt, island, map, near, rivers, roads, scene, towns } = await import('../examples/random.ts');
+    const { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, map, near, part, rivers, roads, scene, towns, way } = await import('../examples/random.ts');
     expect(paintMap(scene).width).toBe(40.5 * 24);
     expect(towns.length).toBeGreaterThan(1);
     expect([...rivers, ...roads].flat().every(cell => cell < map.cells.length)).toBe(true);
     const used = new Set(island.cells);
     expect(biomes.filter((_, i) => !used.has(i))).toEqual([]);
     expect(new Set(island.cells.map((_, cell) => foodAt(cell)))).toEqual(new Set([0, 1, 2, 5, 3, 6]));
-    expect(near.map.looks[near.map.cells[cathedral!]]).toEqual({ kind: 'structure', size: 'large' });
+    const on = cellAt(near, cathedral!.at)!;
+    expect(city.looks[city.cells[(Math.floor(on / near.cols) - part.north) * part.cols + on % near.cols - part.west]]).toEqual({ kind: 'structure', size: 'large' });
+    expect(way!.meters).toBeGreaterThan(500);
+    expect(way!.cells.at(-1)).toBe(on);
+    expect(Array.from(farOff.cells, cell => farOff.looks[cell])).toEqual(expect.arrayContaining(['river', 'road']));
+    const corner = { west: 0, north: 0, cols: 10, rows: 10 };
+    expect(new Set([corner, { ...corner, west: 20 }, { ...corner, cols: 20 }].map(keyFive)).size).toBe(3);
+    expect(fifteen.cols).toBe(Math.ceil(near.cols / 15));
+  });
+
+  it('closer-worker, closer-page: has the world in a worker, and points at once on the page', async () => {
+    const [toWorker, toPage] = [new EventTarget(), new EventTarget()];
+    vi.stubGlobal('Worker', class {
+      addEventListener = toPage.addEventListener.bind(toPage);
+      postMessage = (data: unknown) => { toWorker.dispatchEvent(new MessageEvent('message', { data: structuredClone(data) })); };
+    });
+    vi.stubGlobal('addEventListener', toWorker.addEventListener.bind(toWorker));
+    vi.stubGlobal('postMessage', (data: unknown) => { queueMicrotask(() => toPage.dispatchEvent(new MessageEvent('message', { data: structuredClone(data) }))); });
+    await import('../examples/closer-worker.ts');
+    const { farther, map, near, places, traveller } = await import('../examples/closer-page.ts');
+    const cells = new Promise<CloserCells>(resolve => { toPage.addEventListener('message', event => resolve((event as MessageEvent<CloserCells>).data)); });
+    toWorker.dispatchEvent(new MessageEvent('message', { data: { part: { west: Math.round(traveller.x), north: Math.round(traveller.y), cols: 1, rows: 1 } } }));
+    expect((await cells).within[0]).toBe(places[0]);
+    vi.unstubAllGlobals();
+    expect(cellAt(map, farther(traveller))).toBe(places[0]);
+    expect([near.by, near.cols]).toEqual([33, Math.ceil((map.cols + 0.5) * 33)]);
+    expect(near.towns[0].middle.x).toBeCloseTo(traveller.x, 0);
   });
 
   it('fog: hides what was not seen', async () => {

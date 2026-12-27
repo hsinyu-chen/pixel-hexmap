@@ -64,3 +64,23 @@ export function stepsFrom({ neighbours }: Grid, cell: number, far: number): Read
   for (const [at, steps] of found) if (steps < far) for (const next of neighbours[at]) if (!found.has(next)) found.set(next, steps + 1);
   return found;
 }
+
+/** For each cell that `is` the number of the piece that it hangs together with; -1 for the others. */
+export function piecesOf({ neighbours, count }: Grid, is: (cell: number) => boolean): Int32Array {
+  const pieceOf = new Int32Array(count).fill(-1);
+  let pieces = 0;
+  for (let start = 0; start < count; start++) {
+    if (pieceOf[start] >= 0 || !is(start)) continue;
+    pieceOf[start] = pieces;
+    const piece = [start];
+    for (const cell of piece) {
+      for (const beside of neighbours[cell]) {
+        if (pieceOf[beside] >= 0 || !is(beside)) continue;
+        pieceOf[beside] = pieces;
+        piece.push(beside);
+      }
+    }
+    pieces++;
+  }
+  return pieceOf;
+}

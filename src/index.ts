@@ -1,5 +1,7 @@
 /** The names, the settings and the reading of looks, the fields of a map, and where its hexagons are. What draws is in `draw`, apart, so that reading a map does not load the built-in looks. */
-export { cellAt, centerOf, halfHeightAt, mapSpan, neighborsOf, standsEast, type GridSize, type MapPoint } from './hex-layout.js';
+export type { CellSource } from './cell-source.js';
+export { fartherSource, type FartherSource } from './farther-source.js';
+export { cellAt, centerOf, halfHeightAt, mapSpan, neighborsOf, standsEast, type GridSize, type MapPart, type MapPoint } from './hex-layout.js';
 export { UNSEEN, type HexMap } from './hex-map.js';
 export { FILTERS, daylight, type MapFilter } from './map-filter.js';
 export { PLACE_KINDS, isPlaceKind, type PlaceKind } from './place-kinds.js';

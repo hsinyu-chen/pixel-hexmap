@@ -450,20 +450,17 @@ What comes back is a map and where things are on it: `places` has the cell of ea
 
 ### The land from close up
 
-On the map of a country a town is a few cells large, and each of those is some kilometres. `closerMap` makes a part of such a map as somebody sees it who is there, with cells of 150 metres: the same coasts, rivers and roads, and the town in its real size, with streets, walls, gates and bridges.
+On the map of a country a town is a few cells large, and each of those is some kilometres. `closerWorld` is all of such a map as somebody sees it who is there, with cells of 150 metres: the same coasts, rivers and roads, and the towns in their real size, with streets, walls, gates and bridges. That is thousands of cells on a side, so it is made part by part, each when you ask for it.
 
 <!-- examples/random.ts#closer -->
 ```ts
-import { centerOf } from 'pixel-hexmap';
-import { closerMap } from 'pixel-hexmap/random';
+import { centerOf, type HexMap } from 'pixel-hexmap';
+import { closerCells, closerTown, closerWorld } from 'pixel-hexmap/random';
 
 const [harrowgate] = realm.places;
-const near = closerMap({
+const near = closerWorld({
   map: realm.map,
   cellSize: 5,
-  at: centerOf(realm.map, harrowgate),
-  cols: 66,
-  rows: 54,
   towns: [{
     cell: harrowgate,
     quarters: [
@@ -474,16 +471,61 @@ const near = closerMap({
     buildings: [{ at: { x: 0.2, y: -0.4 } }],
   }],
 });
-const [{ buildings: [cathedral] }] = near.towns;   // the cell it is on, for its name
+
+// 66 × 54 cells around it, from an even row on: its rows stand as they do on the whole.
+const { x, y } = near.closer(centerOf(realm.map, harrowgate));
+const part = { west: Math.round(x) - 33, north: 2 * Math.round((y - 27) / 2), cols: 66, rows: 54 };
+const { cells } = closerCells(near.job(part));
+const city: HexMap = { cols: part.cols, rows: part.rows, cells, looks: near.looks };
+
+const { buildings: [cathedral], gates, walk } = closerTown(near.townJob(0));
+const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where there is none
 ```
 
 <img src="docs/closer.png" width="798" alt="Harrowgate from close up: a walled city with two rivers through it, the poorer houses in the east, a graveyard outside of the walls, fields, woods and a mountain around it.">
 
-`map` is any map that is not one of a village: one of `worldMap` or `randomMap`, one that a model wrote or one that somebody painted. `cellSize` is how many kilometres a cell of it is across, from 0.6. The same `seed` makes the same land, whichever part of it is asked for, so what is to be kept is the first map, the seed and what `towns` says, but no part.
+`map` is any map that is not one of a village: one of `worldMap` or `randomMap`, one that a model wrote or one that somebody painted. `cellSize` is how many kilometres a cell of it is across, from 0.6. The same `seed` makes the same land, and a part has the same cells whatever is asked for beside it, so what is to be kept is the first map, the seed and what `towns` says. The closer map has `cols` × `rows` cells, `by` of them to one of the first map; points and cells on it are those of any map, for `cellAt` and `centerOf`. All of its parts have the same `looks`.
 
-What a town has where is in `towns`, each place by how far it is from `cell`: 1 is as far as the outermost houses are from the middle of the town, with `x` eastward and `y` southward. `quarters` are its parts, and each house is of the nearest one; `grounds` are what is outside, as far as their `size`; `buildings` are large ones, a `structure` unless they have a `look`. A castle that stands alone has no houses, and so no quarters. A town that nothing is said of has denser and poorer parts by chance.
+- **Parts**: `job(part)` collects all that a part depends on, some kilobytes of plain data, and `closerCells(job)` makes the cells from that alone. So it can run in a worker, which needs no more than the job, and a hash of the job as JSON is the key to keep the cells under: when the map or a town changes, only the parts have another one that the change reaches. Only where a town gets a look that none before it in `towns` has, or the map a further one, the towns after it that have looks of their own are made anew too. So add new towns at the end. 256 × 256 cells take a third of a second.
+- **Where things are**: `closer(point)` tells where a point of the first map is on this one, for somebody on a journey, and `farther(point)` the other way, for a click. With the cells come `within`, the cell of the first map that each is in, and `quarters`, the quarter of a town, by its place in the `quarters` of the job, -1 for none.
+- **What a town has where** is in `towns`, each place by how far it is from `cell`: 1 is as far as the outermost houses are from the middle of the town, with `x` eastward and `y` southward. `quarters` are its parts: each house is of the nearest one, and there are houses around the middle of each that is at most 1.3 from that of the town, with a street to the others; `grounds` are what is outside, as far as their `size`; `buildings` are large ones, a `structure` unless they have a `look`. `spots` are what only has a name: they leave the map as it is, and a cell without a settlement can have them too, in kilometres. A castle that stands alone has no houses, and so no quarters. A town that nothing is said of has denser and poorer parts by chance.
+- **Nothing stands where it cannot**: a quarter, a building or a spot that would be in water is on the nearest land instead, and buildings and spots in a town, up to 1.3 from its middle, are beside houses. With `by: 'sea'`, `'lake'` or `'river'` a quarter, a building or a spot is at the shore, as near to `at` as there is one.
+- **Towns by the water**: one with the sea or a lake at most three cells away on the first map, or a river beside it, reaches the shore, near the mouth of the river if it has both. It is moved there with the land around it, which `closer` and `farther` go by. One that a river goes through stays where it is, and one that has no room to move because of another.
+- **Bridges**: a river through a town has up to three for each two banks with houses, and streets to them. `bridges` of a town says how many it has in all, as far as there is room; with 0 there are only ferries, and the roads of the map end at the water too. Only a `city` goes on across a river: a `town` on both sides is two towns.
+- **A town by itself**: `closerTown(townJob(place))`, for one of the `towns` by its place among them, has the points of its `middle` and `gates`, and all of its `quarters`, `grounds`, `spots` and `buildings`, null for what is off the map or has no room: `at` is where it is, `on` the place in `looks` of what it stands on, and `moved`, `houses` and `water` are how many metres it is from where it was to be, from the nearest house and from the nearest water. A model that places things can be told by these what to place anew. `at(point)` is what a place there is written as in `towns`. `walk(from, to)` is the way on foot, through walls by the gates and over rivers by the bridges.
 
-With the map come `within`, for each of its cells the one of the first map that it is in, and `middles`, for each cell of the first map where its middle is now: a click goes back to the first map with one, and somebody on a journey is found on this one with the other. `towns` has the cells of the quarters, grounds and buildings, null for one that is off the map, and for a building that has no room on dry land.
+The world of a whole country and the first job of a town take some tenths of a second, so both are better made in a worker. `closer` and `farther` a page needs at once: `closerBend` makes the same two from the world's `bend`, a few kilobytes of plain data, in next to no time.
+
+<!-- examples/closer-worker.ts#worker -->
+```ts
+import { closerCells, closerWorld, type CloserWorld } from 'pixel-hexmap/random';
+
+let world: CloserWorld;
+addEventListener('message', ({ data: { settings, part } }) => {
+  if (settings) {
+    world = closerWorld(settings);
+    const { cols, rows, by, looks, towns, bend } = world;
+    postMessage({ cols, rows, by, looks, towns, bend });
+  } else {
+    postMessage(closerCells(world.job(part)));
+  }
+});
+```
+
+<!-- examples/closer-page.ts#page -->
+```ts
+import { centerOf } from 'pixel-hexmap';
+import { closerBend, type CloserWorld } from 'pixel-hexmap/random';
+
+const worker = new Worker(new URL('./closer-worker.ts', import.meta.url), { type: 'module' });
+worker.postMessage({ settings });
+const near = await new Promise<Pick<CloserWorld, 'cols' | 'rows' | 'by' | 'looks' | 'towns' | 'bend'>>(resolve => {
+  worker.addEventListener('message', ({ data }) => resolve(data), { once: true });
+});
+
+const { closer, farther } = closerBend(near.bend);   // at once, on the page
+const traveller = closer(centerOf(map, places[0]));
+```
 
 Give it the whole map even where a player has seen only some of it, and lay the fog over the cells whose `within` is not known yet: a wall of which only some was there would go another way each time that more of it is seen.
 
@@ -1048,6 +1090,49 @@ await view.show(map);
 - `dispose()` stops the workers and takes the map off the page.
 
 What `HexCanvas` and `paintMap` draw is one picture. In it a cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2 pixels, so that a picture has at most 4 million pixels and no side over 16,384, which every browser can draw; `pixelsPerCell` says how many a cell has. Below 24 the water stands still. From about a million cells, or 8,000 along one side, even 2 pixels are more than these limits.
+
+### Maps made a part at a time
+
+A map of thousands of cells on a side is not made whole to be looked at. A `CellSource` is one that gives its cells a part at a time: `cols`, `rows` and `looks` as a `HexMap` has them, and `cellsIn(part)`, the cells of a rectangle of it by `row * cols + col` from its own corner, at once or later. They can be made when they are asked for, as here, or come from a worker, a database or a server.
+
+<!-- examples/random.ts#farther -->
+```ts
+import { fartherSource, type CellSource, type MapPart } from 'pixel-hexmap';
+
+const source: CellSource = { cols: near.cols, rows: near.rows, looks: near.looks, cellsIn: asked => closerCells(near.job(asked)).cells };
+
+/** `of`, with each part kept under a key that is another one when the cells are. */
+function keeping(of: CellSource, keyOf: (asked: MapPart) => string): CellSource {
+  const kept = new Map<string, Promise<ArrayLike<number>>>();
+  const cellsIn = (asked: MapPart) => {
+    const key = keyOf(asked);
+    const known = kept.get(key);
+    if (known) return known;
+    const cells = Promise.resolve(of.cellsIn(asked));
+    kept.set(key, cells);
+    cells.catch(() => kept.delete(key));
+    return cells;
+  };
+  return { ...of, cellsIn };
+}
+
+const keyNear = (asked: MapPart) => JSON.stringify(near.job(asked));
+const five = fartherSource(keeping(source, keyNear), 5);   // 5 × 5 cells in each
+const keyFive = (asked: MapPart) => JSON.stringify([5, asked, five.partsUnder(asked).map(keyNear)]);
+const fifteen = fartherSource(keeping(five, keyFive), 3);   // 15 × 15 of the closest ones
+
+// Harrowgate with the land around it.
+const around = { west: Math.round(x / 5) - 20, north: 2 * Math.round(y / 10) - 16, cols: 40, rows: 32 };
+const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), looks: five.looks };
+```
+
+`fartherSource(source, by)` is the same land from farther away, with `by` × `by` cells in one, an odd number: as pictures of all of a country need it, and again a `CellSource`, so that the next one is best made from it, not from the closest cells.
+
+- A cell has the terrain that most of it has. Rivers, roads, walls and gates are there wherever they go through, as whole as they were and one cell wide, or more where they were wider than `by`. In front is the gate, then houses, the road, the river and the wall.
+- Houses show where they are a third of a cell, and in a cell that has more of them than any beside it, so that a village can still be found. Of several side by side it may be only the largest, and a small walled town can be no more than its gate from very far away.
+- It is unseen where more than half of it is. So make it from all cells, and lay the fog over it after that.
+- A part is the same whichever others are asked for. It asks the source for parts of 256 × 256 cells, counted from the corner of the map, four at once at most each time, and keeps none of them, so memory is no matter however large the map is. What takes long to make you keep yourself, as `keeping` does, which never drops anything.
+- `partsUnder(part)` are the parts that one is made from. With a key for each of those, such as the job of `closerWorld`, a key for it is made of all of them, `by` and the part itself, as many parts can be made from the same ones: when a town changes, the parts above it have another key, and all others are still good. Keys that are to last, in a database, are better a hash of these long texts, and need `looks` in them too, as what kind each look is decides what shows.
 
 ## Limits
 
