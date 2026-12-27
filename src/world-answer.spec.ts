@@ -81,10 +81,12 @@ describe('the names in a scope', () => {
   it('are those inside the place that the map is of, where that is listed with the others: these are beside it', () => {
     const { lands, places } = read({ map_of: 'Harrowgate', lands: ['The Downs', 'The Old School'], places: [{ name: 'The Docks', inside: ['The Crane'] }, ...SCOPE.places, { name: 'Harrowgate', inside: [] }] });
     expect([lands, places]).toEqual([['The Old School'], [{ name: 'The Docks', inside: ['The Crane'] }]]);
-    expect(read({ map_of: 'Saltmouth' }).places.map(({ name }) => name)).toEqual(['Harrowgate', 'High Pass']);
   });
 
-  it('have the place that the map is named after where there is nothing else but lands', () => {
+  it('have the place that the map is named after where no other place is inside it', () => {
+    expect(read({ map_of: 'Saltmouth' }).places.map(({ name }) => name)).toEqual(['Saltmouth', 'Harrowgate', 'High Pass']);
+    expect(read({ map_of: 'Saltmouth', in_it: [], lands: [], lakes: [], rivers: [], places: [{ name: 'Saltmouth', inside: ['Saltmouth'] }, { name: 'Harrowgate', inside: [] }] }).places.map(({ name }) => name)).toEqual(['Saltmouth', 'Harrowgate']);
+    expect(read({ map_of: 'Harrowgate', in_it: [], lands: [], lakes: [], rivers: [], places: [{ name: 'Harrowgate', inside: [] }] })).toBeNull();
     const { mapOf, lands, places } = read({ map_of: 'Harrowgate', in_it: [], places: [{ name: 'Harrowgate', inside: ['The Downs'] }] });
     expect([mapOf, lands, places]).toEqual(['Harrowgate', ['The Downs'], [{ name: 'Harrowgate', inside: [] }]]);
   });
@@ -500,21 +502,21 @@ describe('worldFromAnswer', () => {
   it('takes a direction without the words for it for a guess, and no place beside another for one at a distance from it', () => {
     const at = (heading: string, direction: string, said: string, distance: number) => {
       const { world, places, problems } = worldFromAnswer({ places: [{ name: 'A', kind: 'town' }, { name: 'B', kind: 'town', where: [{ from: 'A', heading, direction, said, unit: 'km', distance }] }] }, { ...scope, lands: [], lakes: [], rivers: [], places: [{ name: 'A', inside: [] }, { name: 'B', inside: [] }] })!;
-      expect([problems, places[1].guess]).toEqual([[], heading.trim() === '']);
+      expect([problems, places[1].guess]).toEqual([[], ['', 'here', 'None', 'unsaid'].includes(heading.trim())]);
       return world.places[1].at;
     };
     expect(at('to the east', 'east', '80 km', 80)).toEqual({ x: 80, y: 0 });
     const open = at('', 'unsaid', '80 km', 80);
     expect(farFrom(open, { x: 0, y: 0 })).toBeCloseTo(80);
     expect(at('', 'here', '80 km', 80)).toEqual(open);
-    expect([at('', 'east', '80 km', 80), at(' ', 'east', '80 km', 80)]).toEqual([{ x: 80, y: 0 }, { x: 80, y: 0 }]);
+    expect(['', ' ', 'here', 'None', 'unsaid'].map(heading => at(heading, 'east', '80 km', 80))).toEqual(Array(5).fill({ x: 80, y: 0 }));
     expect([at('', 'here', '', 5), at('in it', 'here', '', 0)]).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }]);
   });
 
   it('goes by one relation from each other thing, by that with the words of the setting', () => {
     const to = (from: string, direction: string, distance: unknown, said = '', heading = said && direction) => ({ from, heading, direction, said, unit: 'km', distance });
     const read = (...where: object[]) => worldFromAnswer({ places: [{ name: 'A', kind: 'town', where: [to('A', 'north', 0), to('A', 'south', 0)] }, { name: 'B', kind: 'town', where }] }, { ...scope, lands: [], lakes: [], rivers: [], places: [{ name: 'A', inside: [] }, { name: 'B', inside: [] }] })!;
-    for (const [where, at] of [[[to('A', 'south', 0), to('A', 'east', 90, '90 km')], { x: 90, y: 0 }], [[to('A', 'east', 90, '', 'east'), to('A', 'west', 40, '', 'west')], { x: 90, y: 0 }], [[to('A', 'unsaid', 90, '90 km', ''), to('A', 'east', 90, '90 km')], { x: 90, y: 0 }], [[to('A', 'south', -40, '40 km'), to('A', 'east', 90, '90 km', 'east')], { x: 90, y: 0 }]] as const) {
+    for (const [where, at] of [[[to('A', 'south', 0), to('A', 'east', 90, '90 km')], { x: 90, y: 0 }], [[to('A', 'east', 80, '80 km', 'none'), to('A', 'west', 50, '', 'to the west')], { x: -50, y: 0 }], [[to('A', 'east', 90, '', 'east'), to('A', 'west', 40, '', 'west')], { x: 90, y: 0 }], [[to('A', 'unsaid', 90, '90 km', ''), to('A', 'east', 90, '90 km')], { x: 90, y: 0 }], [[to('A', 'south', -40, '40 km'), to('A', 'east', 90, '90 km', 'east')], { x: 90, y: 0 }]] as const) {
       const { world, problems } = read(...where);
       expect([world.places.map(place => place.at), problems]).toEqual([[{ x: 0, y: 0 }, at], []]);
     }
