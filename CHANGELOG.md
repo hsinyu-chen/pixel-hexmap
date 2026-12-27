@@ -4,7 +4,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 
 ## 1.2.0
 
-- `worldMap` of `pixel-hexmap/random` makes the map of a world that is written down: its towns, lands, rivers and lakes are where they are said to be, and the rest is made up around them. [More](README.md#a-world-that-is-known-already).
+- `worldMap` of `pixel-hexmap/random` makes the map of a world that is written down: its towns, lands, rivers and lakes are where they are said to be, and the rest is made up around them. What does not fit is in its `problems` as data, and `sentenceOf` says each in English. [More](README.md#a-world-that-is-known-already).
 - `scopePrompt` and `worldPrompt` of `pixel-hexmap/prompt` have a model read such a world out of a setting in any words, and `scopeFromAnswer` and `worldFromAnswer` read its answers. [More](README.md#a-world).
 - `closerWorld` of `pixel-hexmap/random` is all of a map as somebody sees it who is there, with cells of 150 metres: the same coasts, rivers and roads, and towns in their real size, with quarters and buildings where you say, and bridges where a river goes through. A town by the sea, a lake or a river is at the shore, and nothing in a town stands in the water or away from the houses. `closerCells` makes it part by part, in a worker if you like, `closerBend` tells the page beside that where points are, and `closerTown` tells where things are in a town and how far it is to walk. [More](README.md#the-land-from-close-up).
 - `CellSource` is a map that gives its cells a part at a time, for one that is too large to be made whole, and `fartherSource` the same land from farther away, with its rivers, roads, walls and settlements still to be seen. [More](README.md#maps-made-a-part-at-a-time).

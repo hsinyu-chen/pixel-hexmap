@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { farFrom as far } from './random/grid.js';
+import { sentenceOf } from './random/world-problem.js';
 import { apart, harboured, placed, type Placed, type Relation } from './world-where.js';
 
 const by = (from: string, direction: Relation['direction'], distance = 0): Relation => ({ from, direction, distance });
-const thing = (name: string, ...where: Relation[]): Placed => ({ name, where, radius: 0 });
-const land = (name: string, radius: number, ...where: Relation[]): Placed => ({ name, where, radius });
+const thing = (name: string, ...where: Relation[]): Placed => ({ name, of: 'place', where, radius: 0 });
+const land = (name: string, radius: number, ...where: Relation[]): Placed => ({ name, of: 'land', where, radius });
 /** Where each thing is, rounded, by its name, and what was told of it. */
 const put = (...things: Placed[]) => {
   const problems: string[] = [];
-  const points = placed(things, 240, problem => problems.push(problem));
+  const points = placed(things, 240, problem => problems.push(sentenceOf(problem)));
   return { problems, points, at: Object.fromEntries(things.map(({ name }, i) => [name, [Math.round(points[i].x), Math.round(points[i].y)]])) };
 };
 
@@ -53,19 +54,19 @@ describe('placed', () => {
   });
 
   it('puts a lake beside the place it is at, and in the land it is in', () => {
-    const { points } = put(thing('A'), land('Downs', 40, by('A', 'south', 120)), { ...land('Mere', 25, by('A', 'here')), isLake: true }, { ...land('Tarn', 5, by('Downs', 'here')), isLake: true });
+    const { points } = put(thing('A'), land('Downs', 40, by('A', 'south', 120)), { ...land('Mere', 25, by('A', 'here')), of: 'lake' as const }, { ...land('Tarn', 5, by('Downs', 'here')), of: 'lake' as const });
     expect(far(points[2], points[0])).toBeCloseTo(25);
     expect(points[3]).toEqual(points[1]);
   });
 
   it('puts a place that is at a lake on its shore', () => {
-    const { points } = put(thing('A'), { ...land('Mere', 25, by('A', 'south', 120)), isLake: true }, thing('B', by('Mere', 'here')), thing('C', by('Mere', 'here')));
+    const { points } = put(thing('A'), { ...land('Mere', 25, by('A', 'south', 120)), of: 'lake' as const }, thing('B', by('Mere', 'here')), thing('C', by('Mere', 'here')));
     expect([far(points[2], points[1]), far(points[3], points[1])]).toEqual([expect.closeTo(25), expect.closeTo(25)]);
     expect(far(points[2], points[3])).toBeGreaterThan(25);
   });
 
   it('has a place and the lake that it is at beside each other where one of them is placed by a third too', () => {
-    const lake = { ...land('Mere', 25, by('B', 'here'), by('A', 'south', 120)), isLake: true };
+    const lake = { ...land('Mere', 25, by('B', 'here'), by('A', 'south', 120)), of: 'lake' as const };
     const [boathouse, inn] = [thing('B', by('A', 'south', 120)), thing('C', by('Mere', 'here'), by('A', null, 120))];
     const { points, problems } = put(thing('A'), boathouse, lake, inn);
     expect(problems).toEqual([]);
@@ -75,7 +76,7 @@ describe('placed', () => {
   it('puts a place on the shore of the lake that is as far off as itself, however large that is', () => {
     for (const radius of [5, 12, 18]) {
       for (const where of [[by('A', 'north', 20), by('Mere', 'here')], [by('Mere', 'here'), by('A', 'north', 20)], [by('A', 'north', 22), by('Mere', 'here')]]) {
-        const { points, problems } = put(thing('A'), { ...land('Mere', radius, by('A', 'north', 20)), isLake: true }, thing('B', ...where));
+        const { points, problems } = put(thing('A'), { ...land('Mere', radius, by('A', 'north', 20)), of: 'lake' as const }, thing('B', ...where));
         expect(problems).toEqual([]);
         expect(Math.abs(far(points[2], points[1]) - radius)).toBeLessThanOrEqual(radius * 0.2 + 0.001);
         if (radius < 10) expect(far(points[2], points[0])).toBeLessThanOrEqual(26.5);
@@ -99,7 +100,7 @@ describe('placed', () => {
   });
 
   it('leaves a land and a lake as far off as they are said to be', () => {
-    const { at, problems } = put(thing('A'), land('Moor', 30, by('A', 'east', 2000)), { ...land('Mere', 25, by('Moor', 'east', 100)), isLake: true });
+    const { at, problems } = put(thing('A'), land('Moor', 30, by('A', 'east', 2000)), { ...land('Mere', 25, by('Moor', 'east', 100)), of: 'lake' as const });
     expect([at, problems]).toEqual([{ A: [0, 0], Moor: [2000, 0], Mere: [2100, 0] }, []]);
   });
 

@@ -323,7 +323,7 @@ const winter = planned && hexScene(planned.map);
 <!-- examples/model.ts#world -->
 ```ts
 import { scopeFromAnswer, scopePrompt, worldFromAnswer, worldPrompt } from 'pixel-hexmap/prompt';
-import { worldMap } from 'pixel-hexmap/random';
+import { sentenceOf, worldMap } from 'pixel-hexmap/random';
 
 const setting = `
 Harrowgate is a walled city on the Harrow, which comes from the mountains in the east and flows into the western sea.
@@ -333,12 +333,12 @@ const scope = scopeFromAnswer(await answerOf(scopePrompt(), setting));
 const told = scope && worldFromAnswer(await answerOf(worldPrompt(scope), setting), scope);
 
 const duchy = told && worldMap({ world: told.world, cellSize: scope.across / 60 });
-if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(problem);
+if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(sentenceOf(problem));
 ```
 
 模型不寫任何一格:它照設定的說法,寫一樣東西離另一樣多遠、在哪個方向,再由 [`worldMap`](#已經有設定的世界) 造出土地。所以地圖多大都可以,回答也不會因此變長。只想畫其中一個地方,就把名字給 `scopePrompt`,例如 `scopePrompt('the old school')`;範圍小的時候 `scope.unit` 會是 `m`(公尺)。
 
-`scope` 的內容在問第二次之前都可以改,由你的遊戲改或讓玩家改:換掉名字、把 `across` 加大讓範圍變廣、把 `sea` 設成 `[]` 就不要海。`scope.places` 的每個地點都附上裡面有哪些地方的名字(`inside`),也就是單獨畫那個地點時會出現的東西;`scope.outside` 是不在這張圖上的地方。設定沒說海在哪一邊時,`sea` 是 `null`,海會放在靠海的地點那一側。`scope.contradictions` 是設定裡自相矛盾的地方,`told.problems` 是沒辦法照原文放上去的東西,每一條都是一句話,可以給玩家看,也可以交回給模型。`told.places` 是每個地點的一句說明,順序和 `duchy.places` 相同;`told.lands` 是各塊土地(領地、樹林、山脈)的名字,順序和 `duchy.grounds` 相同,也就是可以標名字的那幾格。`told.outside` 是要去圖外的那些地方,該從哪個方向離開;離得超過地圖寬度三倍的地或湖也列在這裡,流向那種湖的河會流出地圖。地點越多,第二次的回答越長,`max_tokens` 要留夠。
+`scope` 的內容在問第二次之前都可以改,由你的遊戲改或讓玩家改:換掉名字、把 `across` 加大讓範圍變廣、把 `sea` 設成 `[]` 就不要海。`scope.places` 的每個地點都附上裡面有哪些地方的名字(`inside`),也就是單獨畫那個地點時會出現的東西;`scope.outside` 是不在這張圖上的地方。設定沒說海在哪一邊時,`sea` 是 `null`,海會放在靠海的地點那一側。`scope.contradictions` 是設定裡自相矛盾的地方,`told.problems` 是沒辦法照原文放上去的東西,用 `sentenceOf` 把每一條變成一句英文,可以給玩家看,也可以交回給模型。`told.problems` 裡只有 `name`、`from`、`other`、`stop` 是名字,而且一定是 `scope` 裡有的,其餘是數字和固定的字;`duchy.problems` 的名字則來自 `told.world`,模型可能在那裡自己多加了地點、湖或河。和 `scope` 以外的東西有關的問題,不會列在 `told.problems` 裡。`scope.contradictions` 是整句話,帶有設定的原文,設定不能外流時別寫進紀錄檔。`told.places` 是每個地點的一句說明,順序和 `duchy.places` 相同;`told.lands` 是各塊土地(領地、樹林、山脈)的名字,順序和 `duchy.grounds` 相同,也就是可以標名字的那幾格。`told.outside` 是要去圖外的那些地方,該從哪個方向離開;離得超過地圖寬度三倍的地或湖也列在這裡,流向那種湖的河會流出地圖。地點越多,第二次的回答越長,`max_tokens` 要留夠。
 
 ## 自己的風格
 
@@ -437,7 +437,7 @@ const foodAt = (cell: number) => {
 
 <!-- examples/random.ts#world -->
 ```ts
-import { worldMap, type World } from 'pixel-hexmap/random';
+import { sentenceOf, worldMap, type World } from 'pixel-hexmap/random';
 
 const world: World = {
   sea: ['west'],
@@ -454,7 +454,7 @@ const world: World = {
   rivers: [{ name: 'The Harrow', through: [{ x: 100, y: -20 }, { x: 0, y: 0 }], into: 'sea' }],
 };
 const realm = worldMap({ world, cellSize: 5 });
-for (const problem of realm.problems) console.warn(problem);
+for (const problem of realm.problems) console.warn(sentenceOf(problem));
 ```
 
 <img src="docs/world.png" width="798" alt="這個世界的地圖:河邊有城牆的 Harrowgate、西邊靠海的 Saltmouth、東邊山裡的 High Pass,南邊是田。">
@@ -472,7 +472,7 @@ for (const problem of realm.problems) console.warn(problem);
 | `climate` | 沒有特別寫的陸地是什麼樣子,例如 `CLIMATES` 裡的一組。 |
 | `width`、`height` | 地圖至少要多寬、多高;不寫就剛好放得下世界裡的東西。 |
 
-回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`grounds` 是離每塊土地中間最近的陸地格子,`rivers` 先列世界裡寫的那幾條。`problems` 用句子說明哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`。
+回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`grounds` 是離每塊土地中間最近的陸地格子,`rivers` 先列世界裡寫的那幾條。`problems` 列出哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開:`code` 說是什麼事,`of` 和 `name` 說是世界裡的哪個東西。這是給遊戲用的資料,`sentenceOf` 會把它寫成英文句子;`readTileRecipe` 的 `problems` 則不同,是指向配方某處的 `path` 加上寫好的 `message`。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`。
 
 ### 從近處看
 

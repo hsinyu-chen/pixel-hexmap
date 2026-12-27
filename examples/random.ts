@@ -28,7 +28,7 @@ const foodAt = (cell: number) => {
 // #endregion
 
 // #region world
-import { worldMap, type World } from 'pixel-hexmap/random';
+import { sentenceOf, worldMap, type World } from 'pixel-hexmap/random';
 
 const world: World = {
   sea: ['west'],
@@ -45,7 +45,7 @@ const world: World = {
   rivers: [{ name: 'The Harrow', through: [{ x: 100, y: -20 }, { x: 0, y: 0 }], into: 'sea' }],
 };
 const realm = worldMap({ world, cellSize: 5 });
-for (const problem of realm.problems) console.warn(problem);
+for (const problem of realm.problems) console.warn(sentenceOf(problem));
 // #endregion
 
 // #region closer

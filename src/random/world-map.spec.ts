@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { centerOf, neighborsOf } from '../hex-layout.js';
 import { hash } from '../tile-noise.js';
-import { DEFAULT_BIOMES, worldMap, type World, type WorldMap, type WorldMapSettings } from './index.js';
+import { DEFAULT_BIOMES, sentenceOf, worldMap, type World, type WorldMap, type WorldMapSettings } from './index.js';
 
 const SEEDS = Array.from({ length: 6 }, (_, seed) => seed);
 const at = (x: number, y: number) => ({ x, y });
@@ -234,9 +234,9 @@ describe('worldMap', () => {
 
   it('says what it could not do', () => {
     const inLake: World = { places: [{ name: 'Drowned', at: at(0, 0), kind: 'village' }, { name: 'Far', at: at(60, 0), kind: 'village' }], lakes: [{ name: 'Deep', at: at(0, 0), radius: 12 }] };
-    expect(of(inLake, { cellSize: 1 }).problems).toEqual([expect.stringMatching(/^Drowned is \d+ from where it was to be/)]);
+    expect(of(inLake, { cellSize: 1 }).problems.map(sentenceOf)).toEqual([expect.stringMatching(/^Drowned is \d+ from where it was to be/)]);
     const inland: World = { places: COUNTRY.places.slice(0, 2), rivers: [{ name: 'Lost', through: [at(0, 0)], into: 'sea' }] };
-    expect(of(inland, { cellSize: 5 }).problems).toEqual(['Lost does not come to the sea.', 'Saltmouth is not by the sea.']);
+    expect(of(inland, { cellSize: 5 }).problems.map(sentenceOf)).toEqual(['Lost does not come to the sea.', 'Saltmouth is not by the sea.']);
   });
 
   it('has the sea all around an island, and up to a harbour on it', () => {
@@ -296,7 +296,7 @@ describe('worldMap', () => {
 
   it('makes no sea of a bay that other land lies across', () => {
     const { map, problems } = of({ sea: ['south'], places: [{ name: 'Landlocked', at: at(0, 0), kind: 'town', bySea: true }], lakes: [{ name: 'The Broad', at: at(0, 130), radius: 80 }] }, { cellSize: 5 });
-    expect(problems).toEqual(['Landlocked is not by the sea.']);
+    expect(problems.map(sentenceOf)).toEqual(['Landlocked is not by the sea.']);
     const seaCells = map.cells.flatMap((look, cell) => (map.looks[look] === 'sea' ? [cell] : []));
     const reached = new Set(seaCells.filter(cell => cell >= map.cells.length - map.cols));
     for (const cell of reached) for (const next of neighborsOf(map, cell)) if (map.looks[map.cells[next]] === 'sea') reached.add(next);

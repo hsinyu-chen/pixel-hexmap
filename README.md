@@ -323,7 +323,7 @@ A setting that is written down already, on one page or on many, can become a map
 <!-- examples/model.ts#world -->
 ```ts
 import { scopeFromAnswer, scopePrompt, worldFromAnswer, worldPrompt } from 'pixel-hexmap/prompt';
-import { worldMap } from 'pixel-hexmap/random';
+import { sentenceOf, worldMap } from 'pixel-hexmap/random';
 
 const setting = `
 Harrowgate is a walled city on the Harrow, which comes from the mountains in the east and flows into the western sea.
@@ -333,12 +333,12 @@ const scope = scopeFromAnswer(await answerOf(scopePrompt(), setting));
 const told = scope && worldFromAnswer(await answerOf(worldPrompt(scope), setting), scope);
 
 const duchy = told && worldMap({ world: told.world, cellSize: scope.across / 60 });
-if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(problem);
+if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(sentenceOf(problem));
 ```
 
 No cell is written by the model: it says how far and which way one thing is from another, as the setting does, and [`worldMap`](#a-world-that-is-known-already) makes the land of that. So the map can have any size, and the answer does not get longer with it. Give `scopePrompt` the name of a place, `scopePrompt('the old school')`, for a map of that alone; `scope.unit` is `m` where that is small.
 
-What `scope` has can be changed before the second question, by your game or by the player: other names, a wider map with more `across`, no sea with `sea: []`. `scope.places` has with each place the names of what is `inside` it, which is what a map of that place would show, and `scope.outside` has what is not on this map. Where the setting does not say which side the sea is on, `sea` is `null`, and it goes where the places by the sea are. `scope.contradictions` has what the setting says in two ways, and `told.problems` has what cannot be placed as it was written, each in a sentence that can go to the player or back to the model. `told.places` has a line about each place, in the order of `duchy.places`, and `told.lands` the name of each land, in the order of `duchy.grounds`: the cells to put labels on. `told.outside` has in which direction one leaves the map for what is not on it, a land or a lake too that would be more than three times as far off as the map is wide; a river goes over the edge towards such a lake. The more places there are, the longer the second answer: give the request a `max_tokens` with room for it.
+What `scope` has can be changed before the second question, by your game or by the player: other names, a wider map with more `across`, no sea with `sea: []`. `scope.places` has with each place the names of what is `inside` it, which is what a map of that place would show, and `scope.outside` has what is not on this map. Where the setting does not say which side the sea is on, `sea` is `null`, and it goes where the places by the sea are. `scope.contradictions` has what the setting says in two ways, and `told.problems` has what cannot be placed as it was written: `sentenceOf` makes of each a sentence that can go to the player or back to the model. The names in `told.problems`, which are its `name`, `from`, `other` and `stop`, are always names of `scope`, and all else in it is numbers and fixed words; those in `duchy.problems` are names of `told.world`, where a model can have added a place, a lake or a river of its own. What concerns a thing that `scope` does not have is not in `told.problems`. `scope.contradictions` has whole sentences with words of the setting in them, so keep those out of a log where the setting is private. `told.places` has a line about each place, in the order of `duchy.places`, and `told.lands` the name of each land, in the order of `duchy.grounds`: the cells to put labels on. `told.outside` has in which direction one leaves the map for what is not on it, a land or a lake too that would be more than three times as far off as the map is wide; a river goes over the edge towards such a lake. The more places there are, the longer the second answer: give the request a `max_tokens` with room for it.
 
 ## A style of your own
 
@@ -437,7 +437,7 @@ Where a story says which towns there are and what lies between them, `worldMap` 
 
 <!-- examples/random.ts#world -->
 ```ts
-import { worldMap, type World } from 'pixel-hexmap/random';
+import { sentenceOf, worldMap, type World } from 'pixel-hexmap/random';
 
 const world: World = {
   sea: ['west'],
@@ -454,7 +454,7 @@ const world: World = {
   rivers: [{ name: 'The Harrow', through: [{ x: 100, y: -20 }, { x: 0, y: 0 }], into: 'sea' }],
 };
 const realm = worldMap({ world, cellSize: 5 });
-for (const problem of realm.problems) console.warn(problem);
+for (const problem of realm.problems) console.warn(sentenceOf(problem));
 ```
 
 <img src="docs/world.png" width="798" alt="The map of this world: Harrowgate behind its walls on a river, Saltmouth by the sea in the west, High Pass in the mountains in the east, fields in the south.">
@@ -472,7 +472,7 @@ Points and lengths are in any one unit, kilometres here, with `x` eastward and `
 | `climate` | What the land is like where no ground says so, one of `CLIMATES` for example. |
 | `width`, `height` | How far the map goes at least; as far as what is in the world without them. |
 
-What comes back is a map and where things are on it: `places` has the cell of each place and `grounds` the dry cell nearest to the middle of each ground, in their order, `rivers` those of the world first. `problems` says in sentences what is not as the world has it, such as a town that had to move out of a lake. `seed`, `biomes` and the order of the `looks` are as for a random map, with `track`, `city`, `wall` and `gate` among the looks besides.
+What comes back is a map and where things are on it: `places` has the cell of each place and `grounds` the dry cell nearest to the middle of each ground, in their order, `rivers` those of the world first. `problems` has what is not as the world has it, such as a town that had to move out of a lake: `code` says what, `of` and `name` which thing of the world. They are data for your game, which `sentenceOf` puts into English, while a problem of `readTileRecipe` is a `path` into the recipe and a finished `message`. `seed`, `biomes` and the order of the `looks` are as for a random map, with `track`, `city`, `wall` and `gate` among the looks besides.
 
 ### The land from close up
 

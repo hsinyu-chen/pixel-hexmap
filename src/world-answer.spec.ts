@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Chance } from './random/chance.js';
 import { farFrom } from './random/grid.js';
-import { worldMap } from './random/index.js';
+import { sentenceOf, worldMap } from './random/index.js';
 import { scopeFromAnswer, worldFromAnswer, type PlannedScope } from './world-answer.js';
 import { scopePrompt, worldPrompt } from './world-prompts.js';
 
@@ -128,7 +128,21 @@ describe('worldFromAnswer', () => {
       { name: 'Harrow', through: [{ x: 100, y: 0 }, { x: 0, y: 0 }], into: 'sea' },
       { name: 'Beck', through: [{ x: 0, y: 80 }, { x: 0, y: -60 }] },
     ]);
-    expect(planned.problems).toEqual(['Harrow goes by Oldtown, which is not on the map.']);
+    expect(planned.problems).toEqual([{ code: 'unknown-stop', of: 'river', name: 'Harrow' }]);
+    expect(worldFromAnswer(ANSWER, { ...scope, outside: ['Oldtown'] })!.problems.map(sentenceOf)).toEqual(['Harrow goes by Oldtown, which is not on the map.']);
+  });
+
+  it('tells no name that the scope does not have, whatever a model writes for one', () => {
+    const secret = 'the den of the grey hand';
+    const from = (name: string, distance: number) => ({ from: name, direction: 'east', unit: 'days_by_ship', distance });
+    const places = [{ name: 'Harrowgate', kind: 'town' }, { name: 'Saltmouth', kind: 'town', where: [from(secret, 40), from('Harrowgate', 40)] }, { name: secret, kind: 'town', where: [from('Harrowgate', 40)] }];
+    const { world, problems } = worldFromAnswer({ places, rivers: [{ name: 'Harrow', through: ['Harrowgate', secret, 'the hidden door', 'the loose stone'] }, { name: secret, through: ['Harrowgate', 'the hidden door'] }] }, { ...scope, places: scope.places.slice(0, 2), lands: [], lakes: ['Harrow'], rivers: ['Harrow'] })!;
+    expect(world.places).toHaveLength(3);
+    expect(problems).toEqual([
+      { code: 'misread', of: 'place', name: 'Saltmouth', from: 'Harrowgate', distance: 40, unit: 'days_by_ship', taken: 'km' },
+      { code: 'unplaced', of: 'lake', name: 'Harrow' },
+      { code: 'unknown-stop', of: 'river', name: 'Harrow' },
+    ]);
   });
 
   it('gives back what the map does not show', () => {
@@ -163,7 +177,7 @@ describe('worldFromAnswer', () => {
     const [first, second] = ANSWER.places;
     const { world, problems } = worldFromAnswer({ ...ANSWER, places: [first, second, { ...second, kind: 'castle' }] }, { ...scope, lakes: ['Mirror', 'Tarn'] })!;
     expect(world.places.map(({ name, kind }) => [name, kind])).toEqual([['Harrowgate', 'city'], ['Saltmouth', 'town']]);
-    expect(problems.slice(0, 2)).toEqual(['Nothing says where High Pass is, so it is not on the map.', 'Nothing says where Tarn is, so it is not on the map.']);
+    expect(problems.slice(0, 2).map(sentenceOf)).toEqual(['Nothing says where High Pass is, so it is not on the map.', 'Nothing says where Tarn is, so it is not on the map.']);
   });
 
   it('has the sea on the open side of its harbours where nobody says on which, and none where there is to be none', () => {
@@ -180,7 +194,7 @@ describe('worldFromAnswer', () => {
   it('takes a distance in a unit that puts it far off the map for one in kilometres where that number would do, and says so', () => {
     const farFromA = (distance: number, unit: string, more: Partial<PlannedScope> = {}) => {
       const { world, problems } = worldFromAnswer({ places: [{ name: 'A', kind: 'town' }, { name: 'B', kind: 'town', where: where('A', 'east', distance, unit) }] }, { ...scope, lands: [], lakes: [], rivers: [], places: [{ name: 'A', inside: [] }, { name: 'B', inside: [] }], ...more })!;
-      return [Math.round(world.places[1].at.x), ...problems];
+      return [Math.round(world.places[1].at.x), ...problems.map(sentenceOf)];
     };
     expect(farFromA(120, 'days_by_carriage')).toEqual([120, 'B would be far off the map at 120 days by carriage from A, so that is taken for 120 km.']);
     expect(farFromA(3, 'days_by_carriage')).toEqual([120]);
@@ -253,7 +267,7 @@ describe('worldFromAnswer', () => {
     const names = Array.from({ length: 30 }, (_, i) => `P${i}`);
     const { world, problems } = worldFromAnswer({ places: names.map(name => ({ name, kind: 'village', where: where('P0', 'here', 0) })), rivers: [{ name: 'Harrow', through: ['Oldtown'], into: 'sea' }] }, { ...scope, places: names.map(name => ({ name, inside: [] })), lands: [], lakes: [] })!;
     expect(world.places).toHaveLength(30);
-    expect(problems).toEqual(['Nothing says where Harrow flows, so it is not on the map.', 'Nothing says where Beck flows, so it is not on the map.']);
+    expect(problems.map(sentenceOf)).toEqual(['Nothing says where Harrow flows, so it is not on the map.', 'Nothing says where Beck flows, so it is not on the map.']);
   });
 
   it('is a world that a map can be made of whatever the answer is', () => {

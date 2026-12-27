@@ -1,6 +1,7 @@
 import type { MapPoint } from './hex-layout.js';
 import { farFrom } from './random/grid.js';
 import { DIRECTIONS, type Direction, type WorldPlace } from './random/world.js';
+import type { MapProblem, ThingKind } from './random/world-problem.js';
 
 /** How a setting places one thing by another. */
 export interface Relation {
@@ -13,11 +14,11 @@ export interface Relation {
 
 export interface Placed {
   readonly name: string;
+  /** A point that is at a lake, or that a lake is at, is on its shore and not under it. */
+  readonly of: Exclude<ThingKind, 'river'>;
   readonly where: readonly Relation[];
   /** How far it goes from its middle; 0 for a point. */
   readonly radius: number;
-  /** A point that is at it, or that it is at, is on its shore and not under it. */
-  readonly isLake?: boolean;
   /** The sides it is rather on where nobody says which way it is. */
   readonly toward?: readonly Direction[];
 }
@@ -45,14 +46,14 @@ function along([x, y]: readonly [number, number]): MapPoint {
 const moved = (from: MapPoint, way: MapPoint, far: number): MapPoint => ({ x: from.x + way.x * far, y: from.y + way.y * far });
 
 /** How far apart two things are that are at each other: a point is on the shore of a lake. 0 for all others. */
-const shoreOf = (one: Placed, other: Placed) => (one.isLake && other.radius === 0 ? one.radius : other.isLake && one.radius === 0 ? other.radius : 0);
+const shoreOf = (one: Placed, other: Placed) => (one.of === 'lake' && other.radius === 0 ? one.radius : other.of === 'lake' && one.radius === 0 ? other.radius : 0);
 
 /**
  * Where each of `things` is, in their order, by what is said of where they are from each other: the first that is placed by nothing else is at 0, 0.
  * What cannot be true of one is told to `report`, and it is put where the first that is said of it has it. The map is about `across` from side to side:
  * a point that is said to be farther off than {@link FARTHEST} has it is told too, and is no farther, while a land or a lake is as far as it is said to be.
  */
-export function placed(things: readonly Placed[], across: number, report: (problem: string) => void): MapPoint[] {
+export function placed(things: readonly Placed[], across: number, report: (problem: MapProblem) => void): MapPoint[] {
   const points: (MapPoint | null)[] = things.map(() => null);
   /** The number of what `name` is for the thing with the number `asking`: something else with a point, where there are more of that name. */
   const numberOf = (name: string, asking: number) => {
@@ -116,7 +117,7 @@ export function placed(things: readonly Placed[], across: number, report: (probl
       const far = farFrom(from, point);
       if (shore > 0 && far <= shore * (1 + SLACK.distance)) return far > 0 ? moved(from, along([point.x - from.x, point.y - from.y]), shore) : somewhere(from, shore, things[i]);
     }
-    report(`${things[i].name} cannot be both where it is said to be from ${first.from} and from ${second.from}; it is placed by ${first.from}.`);
+    report({ code: 'contradiction', of: things[i].of, name: things[i].name, from: first.from, other: second.from });
     return byOne(first, things[i]);
   };
 
@@ -126,7 +127,7 @@ export function placed(things: readonly Placed[], across: number, report: (probl
       points[i] = point;
       return;
     }
-    report(`${things[i].name} is said to be ${Math.round(far / across)} times as far away as the map goes; it is nearer on it.`);
+    report({ code: 'too-far', of: 'place', name: things[i].name, times: far / across });
     points[i] = moved({ x: 0, y: 0 }, { x: point.x / far, y: point.y / far }, most);
   };
   const start = Math.max(0, things.findIndex((_, i) => saidOf(i).length === 0 && things[i].radius === 0));
@@ -141,7 +142,7 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     if (next) put(next.i, byAll(next.known, next.i));
     else {
       const [{ i }] = waiting;
-      report(`Nothing says where ${things[i].name} is from anything else on the map.`);
+      report({ code: 'unconnected', of: things[i].of, name: things[i].name });
       put(i, somewhere({ x: 0, y: 0 }, across * USUAL_OFF, things[i]));
     }
   }

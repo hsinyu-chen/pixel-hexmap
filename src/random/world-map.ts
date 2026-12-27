@@ -11,6 +11,7 @@ import { roadsOf, type RoadLand } from './roads.js';
 import { assertBiomes, assertSeed } from './settings.js';
 import { townsOf } from './towns.js';
 import { NEAR, aroundIn, dryLand, frameOf, naturesOf } from './world-land.js';
+import type { MapProblem } from './world-problem.js';
 import { worldWaters } from './world-rivers.js';
 import { assertWorld, type World, type WorldPlace, type WorldPlaceKind } from './world.js';
 
@@ -45,8 +46,8 @@ export interface WorldMap {
   readonly rivers: readonly (readonly number[])[];
   /** Each from one place or village to another, both in it. Places with the sea or a lake all across between them have none. */
   readonly roads: readonly (readonly number[])[];
-  /** What is not as the world has it, each in a sentence with the name of it. */
-  readonly problems: readonly string[];
+  /** What is not as the world has it. */
+  readonly problems: readonly MapProblem[];
 }
 
 const BUILT = ['sea', 'lake', 'river', 'road', 'track', 'town', 'city', 'structure', 'wall', 'gate', 'farmland'] as const satisfies readonly TerrainKind[];
@@ -76,7 +77,8 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const grid = gridOf({ cols, rows });
   const chance = new Chance(seed);
   const around = aroundIn(grid, chance);
-  const problems: string[] = [];
+  const problems: MapProblem[] = [];
+  const report = (problem: MapProblem) => problems.push(problem);
   const scaled = inCells(world, box, cellSize);
   const { places, grounds = [], lakes = [], rivers: named = [], ways = 'tracks', wild = false, climate = CLIMATES.temperate } = scaled;
 
@@ -84,13 +86,13 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const rough = chance.field(grid, 4, 0.5);
   const natures = naturesOf(grid, isLand, rough, grounds, climate, around, chance);
   const { height } = natures;
-  const waters = worldWaters(grid, isLand, height, rough, lakes, named, streams ?? Math.round(grid.span / CELLS_PER.stream), around, chance, problem => problems.push(problem));
+  const waters = worldWaters(grid, isLand, height, rough, lakes, named, streams ?? Math.round(grid.span / CELLS_PER.stream), around, chance, report);
   const { groundOf, isShore, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, BUILT);
 
-  const sites = sitesOf(grid, places, isWater, cellSize, problem => problems.push(problem));
+  const sites = sitesOf(grid, places, isWater, cellSize, report);
   const sitesFor = (...kinds: readonly WorldPlaceKind[]) => sites.filter((_, i) => kinds.includes(places[i].kind));
   places.forEach(({ name, bySea }, i) => {
-    if (bySea && ![...stepsFrom(grid, sites[i], BY_SEA).keys()].some(isShore)) problems.push(`${name} is not by the sea.`);
+    if (bySea && ![...stepsFrom(grid, sites[i], BY_SEA).keys()].some(isShore)) report({ code: 'not-by-sea', of: 'place', name });
   });
   const isAway = (cell: number) => sites.every(site => farFrom(grid.centres[cell], grid.centres[site]) > Math.max(OUTSKIRTS, grid.span / CELLS_PER.stream));
   const villageSites = cellsWhere(grid, cell => !isWater(cell) && height[cell] < 0.7 && offEdge(grid, cell) > 1 && isAway(cell));
@@ -135,13 +137,13 @@ function inCells(world: World, { left, top }: Box, cellSize: number): World {
 }
 
 /** The cell of each of `places`: the nearest to it that is dry and not taken. */
-function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: number) => boolean, cellSize: number, report: (problem: string) => void): number[] {
+function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: number) => boolean, cellSize: number, report: (problem: MapProblem) => void): number[] {
   const taken = new Set<number>();
   return places.map(({ name, at }) => {
     const site = nearestTo(grid, at, cell => !isWater(cell) && !taken.has(cell));
     taken.add(site);
     const off = farFrom(grid.centres[site], at);
-    if (off > NEAR) report(`${name} is ${Math.round(off * cellSize)} from where it was to be: there is water, or another place, all around there.`);
+    if (off > NEAR) report({ code: 'moved', of: 'place', name, units: off * cellSize });
     return site;
   });
 }

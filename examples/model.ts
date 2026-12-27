@@ -48,7 +48,7 @@ const winter = planned && hexScene(planned.map);
 
 // #region world
 import { scopeFromAnswer, scopePrompt, worldFromAnswer, worldPrompt } from 'pixel-hexmap/prompt';
-import { worldMap } from 'pixel-hexmap/random';
+import { sentenceOf, worldMap } from 'pixel-hexmap/random';
 
 const setting = `
 Harrowgate is a walled city on the Harrow, which comes from the mountains in the east and flows into the western sea.
@@ -58,7 +58,7 @@ const scope = scopeFromAnswer(await answerOf(scopePrompt(), setting));
 const told = scope && worldFromAnswer(await answerOf(worldPrompt(scope), setting), scope);
 
 const duchy = told && worldMap({ world: told.world, cellSize: scope.across / 60 });
-if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(problem);
+if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(sentenceOf(problem));
 // #endregion
 
 export { duchy, glass, planned, scene, told, winter };

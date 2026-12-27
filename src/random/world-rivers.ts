@@ -4,6 +4,7 @@ import { cellsWhere, farFrom, nearestTo, offEdge, type Grid } from './grid.js';
 import { reach, wayBack } from './reach.js';
 import { flowOf, watersOf, type Waters } from './rivers.js';
 import { NEAR, type Around } from './world-land.js';
+import type { MapProblem } from './world-problem.js';
 import type { WorldLake, WorldRiver } from './world.js';
 
 /** What a step into a cell costs a river: over plain land from 1 to 5 where it bends, up to the highest mountains `climb` more. */
@@ -14,14 +15,14 @@ const SPRING = { least: 1 / 9, most: 1 / 5 } as const;
 const BED = -1;
 
 /** The lakes and the rivers of a world, first those with a name in their order, and at most `streams` more. All in cells. */
-export function worldWaters(grid: Grid, isLand: Uint8Array, height: Float64Array, rough: Float64Array, lakes: readonly WorldLake[], rivers: readonly WorldRiver[], streams: number, around: Around, chance: Chance, report: (problem: string) => void): Waters {
+export function worldWaters(grid: Grid, isLand: Uint8Array, height: Float64Array, rough: Float64Array, lakes: readonly WorldLake[], rivers: readonly WorldRiver[], streams: number, around: Around, chance: Chance, report: (problem: MapProblem) => void): Waters {
   const isLake = new Set(lakes.flatMap(({ name, at, radius }) => {
     const holds = around(at, Math.max(1, radius), 0.8);
     const cells = cellsWhere(grid, cell => isLand[cell] === 1 && holds(cell) > 0.42);
     if (cells.length > 0) return cells;
     const nearest = nearestTo(grid, at, cell => isLand[cell] === 1);
     if (farFrom(grid.centres[nearest], at) <= Math.max(1, radius)) return [nearest];
-    report(`${name} is not on the map: the sea is there.`);
+    report({ code: 'under-sea', of: 'lake', name });
     return [];
   }));
   const bends = chance.field(grid, grid.span / 12, 0.6);
@@ -58,7 +59,7 @@ interface RiverLand {
 }
 
 /** The course of a river from its spring by its points to its mouth, both in it. It goes through lakes on its way. */
-function courseOf(grid: Grid, { name, through, into }: WorldRiver, { isLand, isLake, isMouth, springFor, costOf }: RiverLand, report: (problem: string) => void): number[] {
+function courseOf(grid: Grid, { name, through, into }: WorldRiver, { isLand, isLake, isMouth, springFor, costOf }: RiverLand, report: (problem: MapProblem) => void): number[] {
   const stops = through.map(at => nearestTo(grid, at, isLand));
   const course = [springFor(stops[0])];
   /** The lake it rises in. */
@@ -73,10 +74,10 @@ function courseOf(grid: Grid, { name, through, into }: WorldRiver, { isLand, isL
     return true;
   };
   const isNear = (at: MapPoint, i: number) => farFrom(grid.centres[stops[i]], at) <= NEAR;
-  if (!stops.every(stop => course.includes(stop) || goOn(cell => cell === stop)) || !through.every(isNear)) report(`${name} does not go by all that it was to: other water is in its way.`);
+  if (!stops.every(stop => course.includes(stop) || goOn(cell => cell === stop)) || !through.every(isNear)) report({ code: 'off-course', of: 'river', name });
   const isEnd = into === 'sea' ? (cell: number) => !isLand(cell) : into === 'edge' ? (cell: number) => isLand(cell) && offEdge(grid, cell) === 0 : isOtherWater;
   if (isEnd(course[course.length - 1]) || goOn(isEnd)) return course;
-  report(`${name} does not come to ${into === 'sea' ? 'the sea' : into === 'edge' ? 'the edge of the map' : 'any other water'}.`);
+  report({ code: 'no-mouth', of: 'river', name, ...(into && { into }) });
   goOn(isOtherWater);
   return course;
 }
