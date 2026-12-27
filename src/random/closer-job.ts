@@ -17,24 +17,29 @@ export interface JobQuarter {
   readonly middle: MapPoint;
 }
 
+/** How points go between a map and the closer one, as plain data that goes through `JSON` and to a worker as it is. What it has can be other fields in any version. */
+export interface CloserBend {
+  readonly seed: string | number;
+  /** How many kilometres a cell of the first map is across, and how many cells of the closer one that is. */
+  readonly cellSize: number;
+  readonly by: number;
+  readonly gatherings: readonly Gathering[];
+  readonly slides: readonly Slide[];
+}
+
 /**
  * All that a part of a closer map depends on, as plain data that goes through `JSON` and to a worker as it is: the same job always gives the same cells, and
  * what changes somewhere else on the map changes nothing in it, but for the numbers of the looks that are said of towns: a look that none of the `towns` before it has, and a further one of the map, move those of the towns after it. Settlements have numbers of their own in it. All but the part, `version` and `quarters` can be other fields in any version.
  */
-export interface CloserJob extends MapPart {
+export interface CloserJob extends MapPart, CloserBend {
   /** That of what makes the cells: another one makes others. */
   readonly version: number;
-  readonly seed: string | number;
-  /** How many kilometres a cell of the first map is across, how many cells of the closer one that is, and how large the first map is. */
-  readonly cellSize: number;
-  readonly by: number;
+  /** How large the first map is. */
   readonly first: GridSize;
   /** The cells of the first map around, the land of those that have none of their own, and what the looks are that these and the lines have. */
   readonly cells: readonly KnownCell[];
   readonly lands: readonly KnownLand[];
   readonly kinds: readonly (readonly [look: number, kind: Kind])[];
-  readonly gatherings: readonly Gathering[];
-  readonly slides: readonly Slide[];
   readonly rivers: readonly DrawnCurve[];
   readonly walls: readonly DrawnCurve[];
   readonly roads: readonly DrawnCurve[];

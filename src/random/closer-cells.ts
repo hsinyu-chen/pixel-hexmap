@@ -2,17 +2,13 @@ import { centerAt, type MapPoint } from '../hex-layout.js';
 import { UNSEEN } from '../hex-map.js';
 import type { TerrainKind } from '../styles.js';
 import { clamp } from '../tile-values.js';
-import { Chance } from './chance.js';
-import { Bend } from './closer-bend.js';
+import { bendOf } from './closer-bend.js';
 import { drawnLines, spotOf, type DrawnLine, type Spot } from './closer-drawn.js';
 import type { CloserJob } from './closer-job.js';
 import { LandUnder } from './closer-land.js';
 import { SLOT } from './closer-looks.js';
 import { ALONE, WATER, type Kind, type Water } from './closer-towns.js';
 import { farFrom, gridOf, stepsFrom, type Grid } from './grid.js';
-
-/** How many kilometres of a settlement each of its cells on the first map stands for, where that has it larger than it is. */
-const TOWN_CELL = 1;
 
 type SmallerKind = TerrainKind & keyof typeof SLOT;
 /** What there is of other land in land of a kind, too small for the first map: where the hills and hollows of one of the {@link FIELDS} are over `over`, or with `isLow` as far under 0. */
@@ -103,12 +99,6 @@ export function closerCells(job: CloserJob): CloserCells {
     part.quarters[at] = quarterAt(cell, townAt(cell));
   }
   return part;
-}
-
-/** Where things of the first map are on the closer one that `job` is a part of. */
-export function bendOf({ cellSize, by, seed, gatherings, slides }: Pick<CloserJob, 'cellSize' | 'by' | 'seed' | 'gatherings' | 'slides'>): { readonly bend: Bend; readonly chance: Chance } {
-  const chance = new Chance(seed);
-  return { bend: new Bend(gatherings, slides, by, Math.min(1, TOWN_CELL / cellSize), chance), chance };
 }
 
 export function laidOut(job: CloserJob): Laid {

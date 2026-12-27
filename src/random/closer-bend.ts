@@ -1,5 +1,6 @@
 import type { MapPoint } from '../hex-layout.js';
-import type { Chance } from './chance.js';
+import { Chance } from './chance.js';
+import type { CloserBend } from './closer-job.js';
 import { moved, movedBack, type Slide } from './closer-slide.js';
 import type { Gathering } from './closer-towns.js';
 import { farFrom } from './grid.js';
@@ -8,12 +9,25 @@ import { farFrom } from './grid.js';
 const PAD = 0.25;
 /** How far things are off a straight copy of the first map, how wide the largest bends are, in cells of it, and how rough they are: from 0.5 on more and more of the land would fold over the finer the closer map is. */
 const [OFF, ACROSS, ROUGH] = [0.22, 2.2, 0.45];
+/** How many kilometres of a settlement each of its cells on the first map stands for, where that has it larger than it is. */
+const TOWN_CELL = 1;
 /** No point is farther off a straight copy than this, in cells of the first map. */
 export const MOST_OFF = OFF / (1 - ROUGH);
 
 /** Where on a straight copy of a map, `finer` times as fine, what is `at` on it is, eastward or southward, and the other way. */
 export const finerBy = (finer: number, at: number): number => (at - PAD) * finer + PAD;
 export const coarserBy = (finer: number, at: number): number => (at - PAD) / finer + PAD;
+
+/** Where points of a map are on the closer one, and the other way: what `closer` and `farther` of `closerWorld` do, from its `bend` alone. */
+export function closerBend(data: CloserBend): { closer(point: MapPoint): MapPoint; farther(point: MapPoint): MapPoint } {
+  const { bend } = bendOf(data);
+  return { closer: point => bend.closer(point), farther: point => bend.spread(bend.straightened(point)) };
+}
+
+export function bendOf({ cellSize, by, seed, gatherings, slides }: CloserBend): { readonly bend: Bend; readonly chance: Chance } {
+  const chance = new Chance(seed);
+  return { bend: new Bend(gatherings, slides, by, Math.min(1, TOWN_CELL / cellSize), chance), chance };
+}
 
 /**
  * Between a map and the closer one: a map has its settlements larger than they are, so on the closer one they are gathered around their middle, with the land

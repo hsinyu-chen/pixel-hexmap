@@ -1,7 +1,8 @@
 /** Makes maps: from a seed and a few settings, islands and continents with mountains, climates, rivers, towns and roads; or from what is known of a world, with all that is left open made up. */
 export { CLIMATES, DEFAULT_BIOMES, type Biome, type BiomeRange, type Climate, type ClimateName } from './biomes.js';
+export { closerBend } from './closer-bend.js';
 export { closerCells, type CloserCells } from './closer-cells.js';
-export type { CloserJob } from './closer-job.js';
+export type { CloserBend, CloserJob } from './closer-job.js';
 export { closerTown, type CloserTownJob, type TownPlan, type TownThing } from './closer-town.js';
 export { CLOSER_CELL, closerWorld, type CloserTown, type CloserWorld, type CloserWorldSettings, type TownPlace } from './closer-world.js';
 export { LANDS, type Land } from './land.js';

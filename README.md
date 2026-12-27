@@ -494,6 +494,39 @@ const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where
 - **Bridges**: a river through a town has up to three for each two banks with houses, and streets to them. `bridges` of a town says how many it has in all, as far as there is room; with 0 there are only ferries, and the roads of the map end at the water too. Only a `city` goes on across a river: a `town` on both sides is two towns.
 - **A town by itself**: `closerTown(townJob(place))`, for one of the `towns` by its place among them, has the points of its `middle` and `gates`, and all of its `quarters`, `grounds`, `spots` and `buildings`, null for what is off the map or has no room: `at` is where it is, `on` the place in `looks` of what it stands on, and `moved`, `houses` and `water` are how many metres it is from where it was to be, from the nearest house and from the nearest water. A model that places things can be told by these what to place anew. `at(point)` is what a place there is written as in `towns`. `walk(from, to)` is the way on foot, through walls by the gates and over rivers by the bridges.
 
+The world of a whole country and the first job of a town take some tenths of a second, so both are better made in a worker. `closer` and `farther` a page needs at once: `closerBend` makes the same two from the world's `bend`, a few kilobytes of plain data, in next to no time.
+
+<!-- examples/closer-worker.ts#worker -->
+```ts
+import { closerCells, closerWorld, type CloserWorld } from 'pixel-hexmap/random';
+
+let world: CloserWorld;
+addEventListener('message', ({ data: { settings, part } }) => {
+  if (settings) {
+    world = closerWorld(settings);
+    const { cols, rows, by, looks, towns, bend } = world;
+    postMessage({ cols, rows, by, looks, towns, bend });
+  } else {
+    postMessage(closerCells(world.job(part)));
+  }
+});
+```
+
+<!-- examples/closer-page.ts#page -->
+```ts
+import { centerOf } from 'pixel-hexmap';
+import { closerBend, type CloserWorld } from 'pixel-hexmap/random';
+
+const worker = new Worker(new URL('./closer-worker.ts', import.meta.url), { type: 'module' });
+worker.postMessage({ settings });
+const near = await new Promise<Pick<CloserWorld, 'cols' | 'rows' | 'by' | 'looks' | 'towns' | 'bend'>>(resolve => {
+  worker.addEventListener('message', ({ data }) => resolve(data), { once: true });
+});
+
+const { closer, farther } = closerBend(near.bend);   // at once, on the page
+const traveller = closer(centerOf(map, places[0]));
+```
+
 Give it the whole map even where a player has seen only some of it, and lay the fog over the cells whose `within` is not known yet: a wall of which only some was there would go another way each time that more of it is seen.
 
 ## Day, night and fog

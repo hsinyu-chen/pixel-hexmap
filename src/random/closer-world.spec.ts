@@ -5,8 +5,9 @@ import { readLook, type TerrainLook } from '../looks.js';
 import { STYLE_IDS } from '../styles.js';
 import { CAPITAL, CASTLE, COASTS, SECOND, cellsIn, countOf, cutFrom, drawn, kindIn, map, near, partAt, partOf, piecesOf, places, rowOf, type Part } from '../testing/closer-parts.js';
 import { hash } from '../tile-noise.js';
+import { closerBend } from './closer-bend.js';
 import { closerCells } from './closer-cells.js';
-import type { CloserJob } from './closer-job.js';
+import type { CloserBend, CloserJob } from './closer-job.js';
 import { closerWorld, type CloserTown, type CloserWorld } from './closer-world.js';
 import { farFrom, gridOf, stepsFrom } from './grid.js';
 import { randomMap } from './random-map.js';
@@ -125,6 +126,20 @@ describe('closerWorld', () => {
     const { one, world: coast } = byTheSea(2);
     expect(coast.job(partAt(coast, coast.towns[0].middle, 10, 10)).slides.length).toBe(1);
     for (let cell = 0; cell < one.cells.length; cell++) expect(cellAt(one, coast.farther(coast.closer(centerOf(one, cell))))).toBe(cell);
+  });
+
+  it('takes them so from its `bend` alone, as JSON', () => {
+    const [river] = COASTS.mouth;
+    for (const [first, world] of [[map, closerWorld({ map, cellSize: 5, seed: 2 })], [byTheSea(2).one, byTheSea(2).world], [river, closerWorld({ map: river, cellSize: 5, seed: 'a' })]] as const) {
+      const { closer, farther } = closerBend(JSON.parse(JSON.stringify(world.bend)) as CloserBend);
+      expect(world.bend.gatherings.length).toBeGreaterThan(0);
+      for (let cell = 0; cell < first.cells.length; cell++) {
+        const at = centerOf(first, cell);
+        const there = world.closer(at);
+        expect([closer(at), farther(there)]).toEqual([there, world.farther(there)]);
+      }
+    }
+    expect(closerWorld({ map: river, cellSize: 5, seed: 'a' }).bend.slides.length).toBe(1);
   });
 
   it('has land where the map has land in the middle of a cell, and the same water', () => {

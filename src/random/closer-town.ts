@@ -1,5 +1,6 @@
 import { centerAt, type GridSize, type MapPoint } from '../hex-layout.js';
-import { bendOf, laidOut, TAKEN } from './closer-cells.js';
+import { bendOf } from './closer-bend.js';
+import { laidOut, TAKEN } from './closer-cells.js';
 import { spotOf, type Spot } from './closer-drawn.js';
 import type { CloserJob } from './closer-job.js';
 import { cellsWhere, farFrom, stepsFrom } from './grid.js';

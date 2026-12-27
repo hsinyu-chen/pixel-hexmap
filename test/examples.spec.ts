@@ -6,6 +6,7 @@ import { PNG } from 'pngjs';
 import { UNSEEN, cellAt, centerOf, daylight } from 'pixel-hexmap';
 import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/draw';
 import { LOOK_PROMPTS, mapPrompt } from 'pixel-hexmap/prompt';
+import type { CloserCells } from 'pixel-hexmap/random';
 import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ISLAND, VILLAGE } from '../examples/maps.ts';
@@ -111,6 +112,25 @@ describe('the examples', () => {
     const corner = { west: 0, north: 0, cols: 10, rows: 10 };
     expect(new Set([corner, { ...corner, west: 20 }, { ...corner, cols: 20 }].map(keyFive)).size).toBe(3);
     expect(fifteen.cols).toBe(Math.ceil(near.cols / 15));
+  });
+
+  it('closer-worker, closer-page: has the world in a worker, and points at once on the page', async () => {
+    const [toWorker, toPage] = [new EventTarget(), new EventTarget()];
+    vi.stubGlobal('Worker', class {
+      addEventListener = toPage.addEventListener.bind(toPage);
+      postMessage = (data: unknown) => { toWorker.dispatchEvent(new MessageEvent('message', { data: structuredClone(data) })); };
+    });
+    vi.stubGlobal('addEventListener', toWorker.addEventListener.bind(toWorker));
+    vi.stubGlobal('postMessage', (data: unknown) => { queueMicrotask(() => toPage.dispatchEvent(new MessageEvent('message', { data: structuredClone(data) }))); });
+    await import('../examples/closer-worker.ts');
+    const { farther, map, near, places, traveller } = await import('../examples/closer-page.ts');
+    const cells = new Promise<CloserCells>(resolve => { toPage.addEventListener('message', event => resolve((event as MessageEvent<CloserCells>).data)); });
+    toWorker.dispatchEvent(new MessageEvent('message', { data: { part: { west: Math.round(traveller.x), north: Math.round(traveller.y), cols: 1, rows: 1 } } }));
+    expect((await cells).within[0]).toBe(places[0]);
+    vi.unstubAllGlobals();
+    expect(cellAt(map, farther(traveller))).toBe(places[0]);
+    expect([near.by, near.cols]).toEqual([33, Math.ceil((map.cols + 0.5) * 33)]);
+    expect(near.towns[0].middle.x).toBeCloseTo(traveller.x, 0);
   });
 
   it('fog: hides what was not seen', async () => {

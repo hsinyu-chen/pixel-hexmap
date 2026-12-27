@@ -494,6 +494,39 @@ const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where
 - **橋**:河穿過城鎮時,每兩塊有房子的岸之間最多三座橋,兩頭有街接過去。`bridges` 指定這座城鎮總共幾座,放不下就少幾座;寫 0 就只有渡船,原本地圖上的路也停在岸邊。只有 `city` 會跨過河:兩岸都是 `town` 的,算兩座城鎮。
 - **單獨一座城鎮**:`closerTown(townJob(place))`,`place` 是它在 `towns` 裡的第幾個,從 0 算起。它給 `middle`、`gates` 在細圖上的點,還有每一個 `quarters`、`grounds`、`spots`、`buildings`,不在圖上或放不下的是 null:`at` 是實際的位置,`on` 是它站在哪種地形上(查 `looks`),`moved`、`houses`、`water` 是離原本說的位置、最近的房子、最近的水各幾公尺。讓模型排位置時,可以用這些告訴它哪裡要重排。`at(point)` 是那個位置在 `towns` 裡該怎麼寫。`walk(from, to)` 是走路的路線,過牆走城門,過河走橋。
 
+整個國家的 `closerWorld` 和一座城鎮的第一個 job 都要零點幾秒,放在 worker 裡做比較好。畫面要馬上用的 `closer`、`farther`,由 `closerBend` 從 `bend` 做出同樣的兩個;`bend` 是幾 KB 的純資料,做起來幾乎不花時間。
+
+<!-- examples/closer-worker.ts#worker -->
+```ts
+import { closerCells, closerWorld, type CloserWorld } from 'pixel-hexmap/random';
+
+let world: CloserWorld;
+addEventListener('message', ({ data: { settings, part } }) => {
+  if (settings) {
+    world = closerWorld(settings);
+    const { cols, rows, by, looks, towns, bend } = world;
+    postMessage({ cols, rows, by, looks, towns, bend });
+  } else {
+    postMessage(closerCells(world.job(part)));
+  }
+});
+```
+
+<!-- examples/closer-page.ts#page -->
+```ts
+import { centerOf } from 'pixel-hexmap';
+import { closerBend, type CloserWorld } from 'pixel-hexmap/random';
+
+const worker = new Worker(new URL('./closer-worker.ts', import.meta.url), { type: 'module' });
+worker.postMessage({ settings });
+const near = await new Promise<Pick<CloserWorld, 'cols' | 'rows' | 'by' | 'looks' | 'towns' | 'bend'>>(resolve => {
+  worker.addEventListener('message', ({ data }) => resolve(data), { once: true });
+});
+
+const { closer, farther } = closerBend(near.bend);   // at once, on the page
+const traveller = closer(centerOf(map, places[0]));
+```
+
 玩家只看過一部分時,也給它完整的地圖,再用迷霧蓋住 `within` 還沒看過的格子:城牆如果只給一部分,每多看到一點就會換一種走法。
 
 ## 日夜與迷霧

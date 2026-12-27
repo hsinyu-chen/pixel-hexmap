@@ -2,10 +2,10 @@ import { centerAt, type GridSize, type MapPart, type MapPoint } from '../hex-lay
 import { UNSEEN, assertHexMap, assertPart, kindOf, type HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
 import { assertWhole, clamp, remembered } from '../tile-values.js';
-import { MOST_OFF, coarserBy, finerBy } from './closer-bend.js';
-import { RAGGED, RIM, bendOf, laidOut } from './closer-cells.js';
+import { MOST_OFF, bendOf, closerBend, coarserBy, finerBy } from './closer-bend.js';
+import { RAGGED, RIM, laidOut } from './closer-cells.js';
 import { spotOf, type DrawnCurve, type Spot } from './closer-drawn.js';
-import { VERSION, type CloserJob } from './closer-job.js';
+import { VERSION, type CloserBend, type CloserJob } from './closer-job.js';
 import { FirstLand } from './closer-land.js';
 import { curvesOf, linesOf, type Curve } from './closer-lines.js';
 import { CloserLooks, SLOT } from './closer-looks.js';
@@ -71,6 +71,8 @@ export interface CloserWorld extends GridSize {
   readonly looks: readonly TerrainLook[];
   /** For each of the `towns` where its middle is, and how many cells from there its outermost houses are: 1 in what the settings say. */
   readonly towns: readonly { readonly middle: MapPoint; readonly size: number }[];
+  /** What `closerBend` has {@link closer} and {@link farther} from, where the world itself is not, such as beside a worker that has it. */
+  readonly bend: CloserBend;
   /** Where a point of the first map is on this one. */
   closer(point: MapPoint): MapPoint;
   /** Where a point of this one is on the first map. */
@@ -83,6 +85,13 @@ export interface CloserWorld extends GridSize {
 
 /** A large building of a {@link CloserJob}, by the numbers of the world. */
 type Building = CloserJob['buildings'][number];
+
+/** A curve with the rectangle that it is in, as if nothing were bent and in cells of the first map, and on the closer map, which takes long to tell. */
+interface PlacedCurve {
+  readonly drawn: DrawnCurve;
+  readonly flat: Extent;
+  extent(): Extent;
+}
 
 /** A rectangle, of points or of cells by their columns and rows. */
 interface Extent {
@@ -115,8 +124,10 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
   const gatherings = [...gatheringsOf(settlements.all)].sort((a, b) => a.middle.y - b.middle.y || a.middle.x - b.middle.x);
   const curves = curvesOf(lines, first, kinds);
   const { towns: atWater, slides } = shoresOf(first, kinds, settlements, gatherings, bendOf({ cellSize, by, seed, gatherings, slides: [] }).bend, curves.rivers.map(pointsOn), by);
-  const { bend } = bendOf({ cellSize, by, seed, gatherings, slides });
+  const bending: CloserBend = { cellSize, by, seed, gatherings, slides };
+  const { bend } = bendOf(bending);
   const placed = { rivers: placedOf(curves.rivers), walls: placedOf(curves.walls), roads: placedOf(curves.roads) };
+  const moving = [...gatherings.map(gatheringExtent), ...slides.map(slideExtent)];
   const extents = first.centres.map((_, cell) => extentIn(cell));
 
   const plans = towns.map(({ cell, quarters = [], grounds = [], buildings = [], spots = [], bridges }): Plan => {
@@ -138,19 +149,18 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
   const alone: readonly Building[] = [...kinds.keys()].filter(cell => ALONE.includes(kinds[cell]) && !isBuiltOn.has(settlements.of[cell]))
     .map(cell => ({ at: spotOf(bend.closer(first.centres[cell])), town: -1, look: lookOf(cell) + SLOT.sized }));
 
-  /** The curves with the rectangle that each is in on the closer map. */
-  function placedOf(list: readonly Curve[]) {
-    return list.map(({ from, over, to, source, more }) => {
-      const extent = around([from, over, to].map(point => bend.closer(point)));
-      const drawn: DrawnCurve = [from.x, from.y, over.x, over.y, to.x, to.y, source === null ? -1 : lookOf(source), more];
-      return { drawn, extent };
-    });
+  function placedOf(list: readonly Curve[]): readonly PlacedCurve[] {
+    const gathered = list.map(({ from, over, to }) => [from, over, to].map(point => bend.gathered(point)));
+    const extentAt = remembered((curve: number) => around(gathered[curve].map(point => bend.crooked(point))));
+    return list.map(({ from, over, to, source, more }, i) => ({ drawn: [from.x, from.y, over.x, over.y, to.x, to.y, source === null ? -1 : lookOf(source), more], flat: around(gathered[i]), extent: () => extentAt(i) }));
   }
 
   /** Where a cell of the first map is with settlements in their real size, if nothing else were bent, in cells of that. */
   function gatheredExtent(cell: number): Extent {
     const { x, y } = first.centres[cell];
-    return around(OUTLINE.map(off => bend.gathered({ x: x + off.x, y: y + off.y })));
+    const outline = OUTLINE.map(off => ({ x: x + off.x, y: y + off.y }));
+    const extent = around(outline);
+    return moving.some(other => areTouching(other, extent)) ? around(outline.map(point => bend.gathered(point))) : extent;
   }
 
   function extentIn(cell: number): Extent {
@@ -159,7 +169,7 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
     if (col > 0 && row > 0 && col < first.cols - 1 && row < first.rows - 1) return gatheredExtent(cell);
     // What is off the map counts to the cell at its edge, however a settlement there moves it.
     const strip = { west: col === 0 ? -Infinity : x - 1, north: row === 0 ? -Infinity : y - 1, east: col === first.cols - 1 ? Infinity : x + 1, south: row === first.rows - 1 ? Infinity : y + 1 };
-    return around([strip, ...[...gatherings.map(gatheringExtent), ...slides.map(slideExtent)].filter(extent => areTouching(extent, strip))].flatMap(cornersOf));
+    return around([strip, ...moving.filter(extent => areTouching(extent, strip))].flatMap(cornersOf));
   }
 
   /** The part around a settlement that all of it is on. */
@@ -223,7 +233,7 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
     const ids = inOrder([...cells.flatMap(cell => [settlements.of[cell], settlements.walledIn[cell]]), ...buildings.map(({ town }) => town ?? -1), ...works.filter(({ work }) => work.homes.length > 0).map(({ town }) => town)]).filter(id => id >= 0);
     const numberOf = (town: number) => ids.indexOf(town);
     const lands = new Map(asked.flatMap(one => one.lands).map(one => [`${one[0]} ${one[1]}`, one]));
-    const near = (list: typeof placed.rivers) => list.filter(({ extent }) => areTouching(extent, wider(whole, by / 2))).map(({ drawn }) => drawn);
+    const near = (list: readonly PlacedCurve[]) => list.filter(curve => areTouching(curve.flat, wider(flat, 1)) && areTouching(curve.extent(), wider(whole, by / 2))).map(({ drawn }) => drawn);
     const [rivers, walls, roads] = [near(placed.rivers), near(placed.walls), near(placed.roads)];
     const homes = works.map(({ town, work }) => homesOf(town, numberOf(town), work.homes.filter(([row, west, east]) => row >= whole.north && row < whole.south && east >= whole.west && west < whole.east))).filter(({ rows }) => rows.length > 0);
     const seen = inOrder([...cells.map(lookOf), ...[...rivers, ...walls, ...roads].map(([, , , , , , look]) => look), ...homes.map(({ look }) => look)]).filter(look => look >= 0);
@@ -247,8 +257,8 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
   return {
     ...size, by, looks: looks.all,
     towns: plans.map(({ middle, unit }) => ({ middle: bend.crooked(middle), size: unit * by })),
-    closer: point => bend.closer(point),
-    farther: point => bend.spread(bend.straightened(point)),
+    bend: bending,
+    ...closerBend(bending),
     job: part => {
       assertPart(part, size);
       return jobOf(part).job;
