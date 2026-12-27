@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FAR_VIEWS } from './far-view.js';
 import { scenesOf, type HexScene, type PixelBox } from './hex-scene.js';
-import { letterMap } from './testing/letter-map.js';
+import { letterMap, seenAs } from './testing/letter-map.js';
 import { pixelWords, wholePicture } from './testing/picture-compare.js';
 import { partOf } from './scene-part.js';
 import { changedBoxes, isSamePart } from './tile-change.js';
@@ -26,6 +26,15 @@ function boxesBetween(before: HexScene, next: HexScene): readonly PixelBox[] {
   return step.value;
 }
 
+/** The pixels that differ between the whole pictures of two scenes, and those of them that are in none of the boxes. */
+function differing(before: HexScene, next: HexScene): { readonly count: number; readonly outside: readonly (readonly [x: number, y: number])[] } {
+  const boxes = boxesBetween(before, next);
+  const [was, now] = [before, next].map(scene => wholePicture(new Land(scene)));
+  const [old, words] = [was, now].map(pixelWords);
+  const differ = [...words.keys()].filter(at => old[at] !== words[at]).map(at => [at % now.width, Math.floor(at / now.width)] as const);
+  return { count: differ.length, outside: differ.filter(([x, y]) => boxes.every(({ left, top, right, bottom }) => x < left || x >= right || y < top || y >= bottom)) };
+}
+
 const areaOf = (boxes: readonly PixelBox[]) => boxes.reduce((sum, { left, top, right, bottom }) => sum + (right - left) * (bottom - top), 0);
 
 describe('changedBoxes', () => {
@@ -34,12 +43,15 @@ describe('changedBoxes', () => {
     const changed = Array.from({ length: 4 }, (_, i) => Math.floor(hash(i, seed, 4) * COLS * ROWS));
     const after = rows.map((row, y) => [...row].map((letter, x) => (changed.includes(y * COLS + x) ? LETTERS[(LETTERS.indexOf(letter) + 1 + seed % 3) % LETTERS.length] : letter)).join(''));
     const [before, next] = [rows, after].map(each => scenesOf(letterMap(each, LOOKS))(side));
-    const boxes = boxesBetween(before, next);
-    const [was, now] = [before, next].map(scene => wholePicture(new Land(scene)));
-    const [old, words] = [was, now].map(pixelWords);
-    const outside = [...words.keys()].filter(at => old[at] !== words[at]).map(at => [at % now.width, Math.floor(at / now.width)])
-      .filter(([x, y]) => boxes.every(({ left, top, right, bottom }) => x < left || x >= right || y < top || y >= bottom));
-    expect(outside).toEqual([]);
+    expect(differing(before, next).outside).toEqual([]);
+  });
+
+  it('has them where a road comes into sight in two places, one of them wide enough to be near the other', () => {
+    const map = letterMap(['gggggggggggg', 'rrrrrrrrrrrr', 'gggggggggggg', 'gggggggggggg'], { g: 'grass', r: 'road' });
+    const dark = [12 + 1, 12 + 9, 2 * 12 + 6];
+    const [before, next] = [new Set(Array.from(map.cells, (_, cell) => cell).filter(cell => !dark.includes(cell))), null].map(seen => scenesOf(seenAs(map, seen))(12));
+    const { count, outside } = differing(before, next);
+    expect([count > 0, outside]).toEqual([true, []]);
   });
 
   const scenes = (...changes: readonly (readonly [x: number, y: number])[]) => {

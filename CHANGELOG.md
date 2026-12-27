@@ -13,6 +13,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 - `CellSource` is a map that gives its cells a part at a time, for one that is too large to be made whole, and `fartherSource` the same land from farther away, with its rivers, roads, walls and settlements still to be seen. [More](README.md#maps-made-a-part-at-a-time).
 - `HexView` shows a map that is too large to be made whole: `show` takes `levels`, the same land from several distances, and asks for the cells that it needs. `renew` tells it that a part is another now, and a `PartFilter` lies over some cells of such a map. [More](README.md#very-large-maps).
 - A `track` one cell wide goes over water on planks, in every style, and so does the `road` of `western`; it was a strip of earth there. One that ends in the water is a pier. `planks` in the `strip` of a recipe gives a look of your own the same.
+- `HexView` paints only what differs where cells come into sight close to each other on a map with a road, a river or a wall. It often painted the whole map anew.
 - `MapGestures` leaves alone the click on a button on the map whose `pointerdown` the page keeps to itself. After a stroke or a drag it took that click for a part of it.
 
 ## 1.1.1

@@ -125,9 +125,11 @@ function* changedThings(before: Land, next: Land, places: readonly ChangedPlace[
 
 /** The rectangle around the cells of `moved` and those near it in which a band runs, or a gate stands, another way. */
 function changedBands(before: Land, next: Land, moved: CellRect): CellRect {
-  const { scene, scene: { terrain } } = next;
+  const { scene } = next;
   const isIn = (col: number, row: number) => col >= moved.west && col <= moved.east && row >= moved.north && row <= moved.south;
-  return rectOf(scene, beyond(moved, BAND_REACH), at => isIn(colIn(scene, at), rowIn(scene, at)) || (terrain[at] !== UNSEEN && keyOfBands(before, at) !== keyOfBands(next, at))) ?? moved;
+  // A cell seen in only one of the two is in a place of its own.
+  const isSeen = (at: number) => [before, next].every(land => land.scene.terrain[at] !== UNSEEN);
+  return rectOf(scene, beyond(moved, BAND_REACH), at => isIn(colIn(scene, at), rowIn(scene, at)) || (isSeen(at) && keyOfBands(before, at) !== keyOfBands(next, at))) ?? moved;
 }
 
 /** Tells apart how the bands run through a cell, and how a gate stands there. */
