@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { centerOf, neighborsOf } from '../hex-layout.js';
+import { kindsAt } from '../styles.js';
 import { hash } from '../tile-noise.js';
 import { DEFAULT_BIOMES, sentenceOf, worldMap, type World, type WorldMap, type WorldMapSettings } from './index.js';
 
@@ -220,8 +221,92 @@ describe('worldMap', () => {
   });
 
   it('has no villages of its own in the wild, but for those that are asked for', () => {
-    expect(of({ ...COUNTRY, wild: true }, { cellSize: 5 }).villages).toEqual([]);
-    expect(of({ ...COUNTRY, wild: true }, { cellSize: 5, villages: 3 }).villages).toHaveLength(3);
+    expect(of({ ...COUNTRY, between: 'wilderness' }, { cellSize: 5 }).villages).toEqual([]);
+    expect(of({ ...COUNTRY, between: 'wilderness' }, { cellSize: 5, villages: 3 }).villages).toHaveLength(3);
+  });
+
+  describe('where people made all of the land', () => {
+    const KEEP: World = {
+      width: 600, height: 400, ways: 'paved',
+      places: [{ name: 'The Bell Tower', at: at(-150, 0), kind: 'castle' }, { name: 'The Well', at: at(150, 0), kind: 'spot' }, { name: 'The Mill', at: at(150, 60), kind: 'castle' }],
+      rivers: [{ name: 'The Cut', through: [at(0, -190), at(0, 190)] }],
+    };
+    const LAID = ['streets', 'yards', 'halls'] as const;
+    const SCALES = ['region', 'village'] as const;
+    const made = (between: World['between'], more: Partial<World> = {}, scale: WorldMapSettings['scale'] = 'village', seed = 0) => of({ ...KEEP, ...more, between }, { cellSize: 10, scale, seed });
+    const all = (map: WorldMap) => map.map.cells.map((_, cell) => lookAt(map, cell));
+
+    it('has no wood, hill or water but those of the world, whatever the climate', () => {
+      const wet = { temperature: 0.9, moisture: 1, mountains: 1 };
+      for (const between of LAID) for (const scale of SCALES) for (const seed of SEEDS.slice(0, 2)) {
+        const looks = new Set(all(made(between, { climate: wet, rivers: [] }, scale, seed)));
+        for (const look of looks) expect(['city', 'town', 'road', 'grass', 'square', 'garden', 'void', 'structure'], `${between} ${scale}`).toContain(look);
+      }
+    });
+
+    it('is what lies between for the most part, in the things of the scale', () => {
+      const base = { streets: { region: ['city'], village: ['town', 'road'] }, yards: { region: ['grass'], village: ['grass'] }, halls: { region: ['void'], village: ['void'] } };
+      for (const between of LAID) for (const scale of SCALES) expect(share(all(made(between, {}, scale)), ...base[between][scale]), `${between} ${scale}`).toBeGreaterThan(0.85);
+    });
+
+    it('has the lands of the world in it as they are said to be, and builds over one that nothing is said to grow on', () => {
+      const grounds = [{ at: at(-150, 120), radius: 60, height: 0.25, fields: 0.95 }, { at: at(150, -120), radius: 50, height: 0.95 }, { at: at(150, 120), radius: 50, height: 0.3 }];
+      for (const between of LAID) {
+        const map = made(between, { grounds });
+        expect(share(looksAround(map, map.grounds[0], 2), 'farmland'), between).toBeGreaterThan(0.8);
+        expect(share(looksAround(map, map.grounds[1], 2), 'mountain', 'hills'), between).toBeGreaterThan(0.8);
+        expect(share(looksAround(map, map.grounds[2], 2), 'farmland', 'mountain', 'hills', 'forest'), between).toBe(0);
+      }
+    });
+
+    it('leads its ways over a river, so that one gets from place to place', () => {
+      for (const between of LAID) {
+        const map = made(between);
+        const across = map.roads.find(road => road.includes(map.places[0]))!.filter(cell => map.rivers[0].includes(cell));
+        expect(across.length, between).toBeGreaterThan(0);
+        for (const cell of across) expect(lookAt(map, cell), between).toBe(between === 'halls' ? 'square' : 'road');
+      }
+    });
+
+    it('has corridors in halls whatever is said of ways, and none elsewhere where there are to be none', () => {
+      expect(made('halls', { ways: 'none' }).roads.length).toBeGreaterThan(1);
+      expect(made('yards').roads).toHaveLength(1);
+      expect(made('yards', { ways: 'none' }).roads).toEqual([]);
+    });
+
+    it('paves the ways as the world has them', () => {
+      const looksOf = (ways: World['ways']) => {
+        const map = made('yards', { ways, rivers: [] });
+        return new Set(map.roads[0].slice(4, -4).map(cell => lookAt(map, cell)));
+      };
+      expect([looksOf('tracks'), looksOf('paved_near_cities'), looksOf('paved')]).toEqual([new Set(['track']), new Set(['track']), new Set(['road'])]);
+    });
+
+    it('has nothing that a map of its scale does not', () => {
+      for (const between of LAID) for (const scale of SCALES) {
+        const grounds = [{ at: at(-150, 120), radius: 50, height: 0.3 }];
+        for (const look of new Set(all(made(between, { grounds }, scale)))) expect(kindsAt(scale), `${between} ${scale}`).toContain(look);
+      }
+    });
+
+    it('has no field on a mountain', () => {
+      const map = made('yards', { grounds: [{ at: at(150, -120), radius: 60, height: 0.95, moisture: 0.45, temperature: 0.5, fields: 0.95 }] });
+      expect(share(looksAround(map, map.grounds[0], 2), 'mountain')).toBeGreaterThan(0.8);
+    });
+
+    it('has a street between the houses and a wood or a river', () => {
+      const map = made('streets', { grounds: [{ at: at(120, 120), radius: 80, height: 0.25, moisture: 0.65, temperature: 0.5 }] });
+      const looks = all(map);
+      expect(looks).toContain('forest');
+      looks.forEach((look, cell) => { if (look === 'town') expect(neighborsOf(map.map, cell).map(beside => looks[beside]).filter(beside => beside === 'forest' || beside === 'river')).toEqual([]); });
+    });
+
+    it('names no look twice where the biomes have it too', () => {
+      for (const between of LAID) {
+        const { looks } = made(between).map;
+        expect(new Set(looks).size).toBe(looks.length);
+      }
+    });
   });
 
   it('tells where the middle of each ground is', () => {
@@ -363,7 +448,7 @@ describe('worldMap', () => {
     expect(wrong({ climate: { temperature: 2, moisture: 0, mountains: 0 } })).toThrow('`climate.temperature` is 2; it takes a number from 0 to 1.');
     expect(wrong({}, 0)).toThrow('`cellSize` is 0');
     expect(wrong({}, Infinity)).toThrow('`cellSize` is Infinity');
-    for (const [more, message] of [[{ villages: -1 }, '`villages` is -1'], [{ streams: 2.5 }, '`streams` is 2.5'], [{ seed: NaN }, '`seed` is NaN']] as const) expect(() => of(COUNTRY, { cellSize: 5, ...more })).toThrow(message);
+    for (const [more, message] of [[{ villages: -1 }, '`villages` is -1'], [{ streams: 2.5 }, '`streams` is 2.5'], [{ seed: NaN }, '`seed` is NaN'], [{ scale: 'town' as 'village' }, '`scale` is "town"; it takes one of region, village.']] as const) expect(() => of(COUNTRY, { cellSize: 5, ...more })).toThrow(message);
     expect(wrong({ width: 1e6 }, 1)).toThrow('Take a larger one.');
   });
 });

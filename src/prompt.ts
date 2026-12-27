@@ -6,4 +6,4 @@ export { mapPrompt, type MapKind } from './map-prompts.js';
 export { PLACE_SUBJECTS } from './place-subjects.js';
 export { landRadius, scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type Located, type PlannedPlace, type PlannedScope, type PlannedWorld, type ToldLake, type ToldLand, type ToldPlace, type ToldRiver, type ToldWorld } from './world-answer.js';
 export type { KnownPoints, Relation, WhereField } from './world-where.js';
-export { BETWEEN, COVERS, HEIGHTS, SITES, SIZES, WATERS, scopePrompt, worldPrompt, type ScopedPlace, type WorldScope } from './world-prompts.js';
+export { BETWEEN, COVERS, HEIGHTS, SITES, SIZES, WATERS, coversOf, scopePrompt, worldPrompt, type ScopedPlace, type WorldScope } from './world-prompts.js';

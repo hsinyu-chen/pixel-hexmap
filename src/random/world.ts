@@ -16,10 +16,17 @@ export type Ways = typeof WAYS[number];
 export const WORLD_PLACE_KINDS = ['city', 'town', 'village', 'castle', 'pass', 'spot'] as const;
 export type WorldPlaceKind = typeof WORLD_PLACE_KINDS[number];
 
+/**
+ * What can lie between the places of a world. The last three are for a town or for less, where people made all of the land: streets of houses, yards and gardens
+ * around buildings, or halls and corridors with nothing outside. No water, wood or hill is there but those of the world.
+ */
+export const BETWEENS = ['farmland', 'wilderness', 'streets', 'yards', 'halls'] as const;
+export type Between = typeof BETWEENS[number];
+
 /** What the land of a part of the world can be like, each from 0 to 1. */
 export const NATURES = ['height', 'moisture', 'temperature'] as const;
 
-/** A part of the world with a nature of its own, which fades into what is around it. What is left out is as it comes. */
+/** A part of the world with a nature of its own, which fades into what is around it. What is left out is as it comes. Where people made all of the land, one with a `height` alone is built over as all else. */
 export interface WorldGround extends Partial<Readonly<Record<typeof NATURES[number], number>>> {
   /** Its middle, and how far it goes from there. */
   readonly at: MapPoint;
@@ -67,8 +74,8 @@ export interface World {
   readonly sea?: readonly Direction[];
   /** `tracks` without it. */
   readonly ways?: Ways;
-  /** Whether nobody lives between its places; without it there are villages that it does not name. */
-  readonly wild?: boolean;
+  /** What lies between its places. With `farmland`, and without it, there are villages that it does not name. */
+  readonly between?: Between;
   /** What the land is like where no ground says so; `CLIMATES.temperate` without it. */
   readonly climate?: Climate;
   /** How far the map goes at least from west to east, and from north to south; as far as all that is in it without them. */
@@ -85,7 +92,7 @@ export interface WorldFrame {
 }
 
 /** Throws where `world` makes no sense, saying what is wrong. */
-export function assertWorld({ places, grounds = [], lakes = [], rivers = [], sea = [], ways = 'tracks', climate, width = 0, height = 0 }: World): void {
+export function assertWorld({ places, grounds = [], lakes = [], rivers = [], sea = [], ways = 'tracks', between = 'farmland', climate, width = 0, height = 0 }: World): void {
   const assert = (is: boolean, path: string, value: unknown, takes: string) => {
     if (!is) throw new Error(`\`${path}\` is ${typeof value === 'number' ? String(value) : JSON.stringify(value)}; it takes ${takes}.`);
   };
@@ -114,6 +121,7 @@ export function assertWorld({ places, grounds = [], lakes = [], rivers = [], sea
   });
   sea.forEach((side, i) => assertOneOf(Object.keys(DIRECTIONS), `sea[${i}]`, side));
   assertOneOf(WAYS, 'ways', ways);
+  assertOneOf(BETWEENS, 'between', between);
   if (climate) assertClimate(climate, 'climate.');
   for (const [name, value] of Object.entries({ width, height })) assert(value >= 0 && value < Infinity, name, value, 'a number');
 }

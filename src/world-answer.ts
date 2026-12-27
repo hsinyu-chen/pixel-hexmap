@@ -4,7 +4,7 @@ import { farFrom } from './random/grid.js';
 import { DIRECTIONS, WAYS, type Direction, type World, type WorldRiver } from './random/world.js';
 import type { MapProblem } from './random/world-problem.js';
 import { clamp, isRecord } from './tile-values.js';
-import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, SIZES, WATERS, type ScopedPlace, type WorldScope } from './world-prompts.js';
+import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
 import { numberIn } from './world-said.js';
 import { FARTHEST, apart, guessesOf, harboured, isSamePoint, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
 
@@ -94,7 +94,7 @@ export interface PlannedWorld {
   readonly lakes: readonly Located[];
   /** What lies around the map, and which way one leaves for it. */
   readonly outside: readonly { readonly name: string; readonly direction: Direction }[];
-  /** What was said of where things are that cannot be so, and the lands with a size that is none. What concerns a thing that is not in the scope is left out. */
+  /** What was said of where things are that cannot be so, and the lands with a size that is none or a cover that is not for such a map. What concerns a thing that is not in the scope is left out. */
   readonly problems: readonly MapProblem[];
 }
 
@@ -132,7 +132,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
     sea: sides.length > 0 ? sides : null,
     climate: isOneOf(Object.keys(CLIMATES) as readonly ClimateName[])(climate) ? climate : 'temperate',
     ways: isOneOf(WAYS)(ways) ? ways : 'tracks',
-    wild: isKeyOf(BETWEEN, between) && BETWEEN[between].wild,
+    between: isKeyOf(BETWEEN, between) ? between : 'farmland',
     age: textOf(age),
     lands,
     places,
@@ -210,8 +210,11 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
   const report = reportOf(scope, problems);
   const asked = [...scope.places.map(({ name }) => ({ of: 'place' as const, name })), ...scope.lands.map(name => ({ of: 'land' as const, name })), ...scope.lakes.map(name => ({ of: 'lake' as const, name }))];
   for (const { name, radius } of told.lands) if (typeof radius !== 'number' && !isKeyOf(SIZES, radius)) report({ code: 'unknown-size', of: 'land', name, taken: OTHER_SIZE });
+  const covers: readonly string[] = coversOf(scope.between);
+  const fits = (cover: string) => covers.includes(cover);
+  for (const { name, cover } of told.lands) if (!fits(cover)) report({ code: 'unfit-cover', of: 'land', name, taken: OTHER_COVER });
   const saidGrounds = told.lands.map(({ name, where, radius, height, cover, island }) => ({
-    thing: { name, of: 'land' as const, where, radius: radiusOf(landRadius(radius, scope.across), scope) }, island: island && scope.sea?.length !== 0, nature: { height: HEIGHTS[height], ...COVERS[cover] },
+    thing: { name, of: 'land' as const, where, radius: radiusOf(landRadius(radius, scope.across), scope) }, island: island && scope.sea?.length !== 0, nature: { height: HEIGHTS[height], ...COVERS[fits(cover) ? cover : OTHER_COVER] },
   }));
   const places = told.places.map(({ name, where, kind: site, by, about }) => {
     const { kind, walled } = SITES[site];
@@ -261,7 +264,7 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
       ...(high > wide ? { width: shorter, height: longer } : { width: longer, height: shorter }),
       sea,
       ways: scope.ways,
-      wild: scope.wild,
+      between: scope.between,
       climate: CLIMATES[scope.climate],
       places: places.map(({ name, kind, walled, bySea }, i) => ({ name, at: points[i], kind, ...(walled && { walled }), ...(bySea && { bySea }) })),
       grounds: grounds.map(({ radius, nature, index }, i) => {
@@ -318,6 +321,8 @@ function reportOf(scope: WorldScope, problems: MapProblem[]): (problem: MapProbl
 
 /** What a size is taken for that is none of `SIZES`, as in a table that was stored or written by hand. */
 const OTHER_SIZE = 'medium';
+/** What a cover is taken for that the map cannot have, as in a table whose `between` was changed. */
+const OTHER_COVER = 'grass';
 
 /** The `radius` of a land in a `ToldWorld` as a number, in the unit of `across`, which is how far the map goes from one side to the other. `worldFromTold` starts from the same; there a land can end earlier, before a place that is not in it or the next island. */
 export function landRadius(radius: ToldLand['radius'], across: number): number {

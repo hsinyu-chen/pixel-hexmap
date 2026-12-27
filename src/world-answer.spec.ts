@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Chance } from './random/chance.js';
 import { farFrom } from './random/grid.js';
-import { sentenceOf, worldMap } from './random/index.js';
+import { sentenceOf, worldMap, type World } from './random/index.js';
 import { landRadius, scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type PlannedScope, type ToldLand, type ToldWorld } from './world-answer.js';
-import { scopePrompt, worldPrompt } from './world-prompts.js';
+import { BETWEEN, coversOf, scopePrompt, worldPrompt } from './world-prompts.js';
 
 const SCOPE = { map_of: 'The Marches', extent: 'land', in_it: ['The Downs', 'Harrowgate'], plan: 'x', unit: 'km', across: 300, climate: 'temperate', age: 'Horses and carts.', ways: 'tracks', between: 'farmland', outside: ['The Empire', 'Nowhere'], lands: ['The Downs', 'The Teeth'], places: [{ name: 'Harrowgate', inside: ['The Old School', 'The Docks'] }, { name: 'Saltmouth', inside: [] }, { name: 'High Pass', inside: [] }], lakes: ['Mirror'], rivers: ['Harrow', 'Beck'], sea: ['west'], contradictions: ['The keep is both old and new.'] };
 const scope = scopeFromAnswer(SCOPE)!;
@@ -42,9 +42,39 @@ describe('the prompts for a world', () => {
   });
 });
 
+describe('coversOf', () => {
+  it('has lands that are built over only where people made all of the land, and the second prompt offers no more', () => {
+    for (const between of Object.keys(BETWEEN) as (keyof typeof BETWEEN)[]) {
+      const isMade = ['streets', 'yards', 'halls'].includes(between);
+      expect(coversOf(between).includes('built'), between).toBe(isMade);
+      expect(JSON.stringify(worldPrompt({ ...scope, between })).includes('built'), between).toBe(isMade);
+    }
+  });
+
+  it('makes a land that is built over the same as all around it', () => {
+    const built = worldFromAnswer({ ...ANSWER, lands: [{ name: 'The Downs', height: 'flat', cover: 'built', where: [{ from: 'Harrowgate', direction: 'south', distance: 100 }] }] }, { ...scope, between: 'streets' })!.world as World & { readonly grounds: readonly object[] };
+    expect(built.between).toBe('streets');
+    expect(Object.keys(built.grounds[0]).sort()).toEqual(['at', 'height', 'radius']);
+  });
+});
+
+describe('worldFromTold', () => {
+  it('takes a cover for grass that is not for such a map, or is none, and tells of it', () => {
+    const table = toldFromAnswer(ANSWER, scope)!;
+    const landsOf = (cover: string, between: PlannedScope['between']) => {
+      const { world, problems } = worldFromTold({ ...table, lands: table.lands.map(land => ({ ...land, ...(land.name === 'The Downs' && { cover: cover as ToldLand['cover'] }) })) }, { ...scope, between });
+      return { grounds: world.grounds, covers: problems.filter(({ code }) => code === 'unfit-cover') };
+    };
+    const told = [{ code: 'unfit-cover', of: 'land', name: 'The Downs', taken: 'grass' }];
+    for (const between of ['farmland', 'wilderness'] as const) expect(landsOf('built', between)).toEqual({ ...landsOf('grass', between), covers: told });
+    expect(landsOf('lava', 'yards')).toEqual({ ...landsOf('grass', 'yards'), covers: told });
+    expect([landsOf('built', 'yards').covers, landsOf('forest', 'farmland').covers]).toEqual([[], []]);
+  });
+});
+
 describe('scopeFromAnswer', () => {
   it('reads what the map shows', () => {
-    expect(scope).toEqual({ mapOf: 'The Marches', across: 300, unit: 'km', sea: ['west'], climate: 'temperate', ways: 'tracks', wild: false, age: 'Horses and carts.', lands: SCOPE.lands, places: SCOPE.places, lakes: SCOPE.lakes, rivers: SCOPE.rivers, outside: SCOPE.outside, contradictions: ['The keep is both old and new.'] } satisfies PlannedScope);
+    expect(scope).toEqual({ mapOf: 'The Marches', across: 300, unit: 'km', sea: ['west'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: 'Horses and carts.', lands: SCOPE.lands, places: SCOPE.places, lakes: SCOPE.lakes, rivers: SCOPE.rivers, outside: SCOPE.outside, contradictions: ['The keep is both old and new.'] } satisfies PlannedScope);
   });
 
   const sizeOf = (extent: string, across: number, unit: string, between = 'farmland') => {
@@ -54,16 +84,16 @@ describe('scopeFromAnswer', () => {
 
   it('takes the usual size where what the map is of cannot be as large, or as small, as it was said to be', () => {
     expect([sizeOf('land', 300, 'km'), sizeOf('land', 15001, 'km'), sizeOf('land', 3, 'km'), sizeOf('town', 3, 'km'), sizeOf('site', 800, 'm')]).toEqual(['300 km', '15001 km', '3 km', '3 km', '800 m']);
-    expect([sizeOf('land', 900, 'm'), sizeOf('land', 200240000, 'km'), sizeOf('town', 100, 'km', 'grounds'), sizeOf('site', 5, 'm', 'grounds')]).toEqual(['200 km', '200 km', '4000 m', '600 m']);
+    expect([sizeOf('land', 900, 'm'), sizeOf('land', 200240000, 'km'), sizeOf('town', 100, 'km', 'streets'), sizeOf('site', 5, 'm', 'yards')]).toEqual(['200 km', '200 km', '4000 m', '600 m']);
     expect(sizeOf('town', 100, 'km', 'rails')).toBe('4000 m');
   });
 
   it('takes the size for right, and not what the map was said to be of, where what is between its places goes with the size', () => {
-    expect([sizeOf('town', 500, 'km'), sizeOf('site', 500, 'km', 'wilderness'), sizeOf('land', 900, 'm', 'grounds')]).toEqual(['500 km', '500 km', '900 m']);
+    expect([sizeOf('town', 500, 'km'), sizeOf('site', 500, 'km', 'wilderness'), sizeOf('land', 900, 'm', 'yards')]).toEqual(['500 km', '500 km', '900 m']);
   });
 
   it('takes what is usual for what it cannot read, and is null without a name, a size or a place', () => {
-    expect(scopeFromAnswer({ map_of: 'A', across: 9, unit: 'leagues', extent: 'moon', sea: ['up', 'east', 'east', 3], ways: 'rails', between: 'rails', climate: 'wet', places: [{ name: 'B' }, { name: 'B', inside: ['C'] }, 'D', { name: ' ' }] })).toEqual({ mapOf: 'A', across: 9, unit: 'km', sea: ['east'], climate: 'temperate', ways: 'tracks', wild: false, age: '', lands: [], places: [{ name: 'B', inside: [] }], lakes: [], rivers: [], outside: [], contradictions: [] });
+    expect(scopeFromAnswer({ map_of: 'A', across: 9, unit: 'leagues', extent: 'moon', sea: ['up', 'east', 'east', 3], ways: 'rails', between: 'rails', climate: 'wet', places: [{ name: 'B' }, { name: 'B', inside: ['C'] }, 'D', { name: ' ' }] })).toEqual({ mapOf: 'A', across: 9, unit: 'km', sea: ['east'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: '', lands: [], places: [{ name: 'B', inside: [] }], lakes: [], rivers: [], outside: [], contradictions: [] });
     expect(scopeFromAnswer({ ...SCOPE, sea: [] })).toHaveProperty('sea', null);
     const places = [{ name: 'B' }];
     for (const bad of [null, 'x', [], {}, { map_of: ' ', across: 5, places }, { map_of: 'A', across: 0, places }, { map_of: 'A', across: '5', places }, { map_of: 'A', across: 5 }]) expect(scopeFromAnswer(bad)).toBeNull();
@@ -110,7 +140,7 @@ describe('the names in a scope', () => {
   });
 
   it('say whether anybody lives between the places', () => {
-    expect(['farmland', 'wilderness', 'grounds'].map(between => read({ between }).wild)).toEqual([false, true, true]);
+    expect(['farmland', 'halls', 'grounds'].map(between => read({ between }).between)).toEqual(['farmland', 'halls', 'farmland']);
   });
 });
 

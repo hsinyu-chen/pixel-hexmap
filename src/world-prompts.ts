@@ -1,13 +1,13 @@
 import { JSON_ONLY, allOf, amount, oneOf, text, whole, yesOrNo } from './answer-schema.js';
 import { CLIMATES, type ClimateName } from './random/biomes.js';
-import { DIRECTIONS, type Ways, type WorldGround, type WorldPlaceKind } from './random/world.js';
+import { DIRECTIONS, type Between, type Ways, type WorldGround, type WorldPlaceKind } from './random/world.js';
 
 type Nature = Omit<WorldGround, 'at' | 'radius' | 'height'>;
 
 /** How high the land is, in the words of a model. */
 export const HEIGHTS = { flat: 0.25, rolling: 0.5, hills: 0.78, mountains: 0.95 } as const;
 
-/** What covers the land, in the words of a model, and what the land is like there. */
+/** What covers the land, in the words of a model, and what the land is like there. `built` is streets, yards or floors, as all around it; see `coversOf`. */
 export const COVERS = {
   grass: { moisture: 0.42, temperature: 0.5 },
   some_fields: { moisture: 0.45, temperature: 0.5, fields: 0.5 },
@@ -17,6 +17,7 @@ export const COVERS = {
   desert: { moisture: 0.12, temperature: 0.85 },
   bare_rock: { moisture: 0.06, temperature: 0.42 },
   snow: { moisture: 0.5, temperature: 0.08 },
+  built: {},
 } as const satisfies Readonly<Record<string, Nature>>;
 
 /** How large a land is, and how far it goes from its middle as a part of how far the map goes across. */
@@ -52,12 +53,20 @@ export const EXTENTS = {
   site: { subject: 'a school, a castle, a station, an estate: it has buildings and yards in it', least: 0.02, most: 10, usual: { across: 600, unit: 'm' } },
 } as const satisfies Readonly<Record<string, { readonly subject: string; readonly least: number; readonly most: number; readonly usual: Pick<WorldScope, 'across' | 'unit'> }>>;
 
-/** What is between the places of a map that a setting has no names for, in the words of a model, whether nobody lives there, and which extents have it. */
+/** What is between the places of a map that a setting has no names for, in the words of a model, and which extents have it. */
 export const BETWEEN = {
-  farmland: { wild: false, extents: ['land'], subject: 'farms and villages' },
-  wilderness: { wild: true, extents: ['land'], subject: 'land that nobody lives on' },
-  grounds: { wild: true, extents: ['town', 'site'], subject: 'streets, yards or gardens, as inside a town' },
-} as const satisfies Readonly<Record<string, { readonly wild: boolean; readonly extents: readonly (keyof typeof EXTENTS)[]; readonly subject: string }>>;
+  farmland: { extents: ['land'], subject: 'farms and villages' },
+  wilderness: { extents: ['land'], subject: 'land that nobody lives on' },
+  streets: { extents: ['town', 'site'], subject: 'streets with houses on them, as inside a town' },
+  yards: { extents: ['town', 'site'], subject: 'yards, gardens and open ground, as around a school or a castle' },
+  halls: { extents: ['town', 'site'], subject: 'halls, cabins and corridors, as in a station, a ship or under the ground' },
+} as const satisfies Readonly<Record<Between, { readonly extents: readonly (keyof typeof EXTENTS)[]; readonly subject: string }>>;
+
+/** What can cover a land of a world, by what that has between its places: only what people made all of is built over. */
+export function coversOf(between: Between): readonly (keyof typeof COVERS)[] {
+  const all = Object.keys(COVERS) as (keyof typeof COVERS)[];
+  return BETWEEN[between].extents.some(extent => extent === 'land') ? all.filter(cover => cover !== 'built') : all;
+}
 
 const WAY_SUBJECTS: Readonly<Record<Ways, string>> = {
   none: 'nobody goes from place to place over land',
@@ -97,8 +106,8 @@ export interface WorldScope {
   readonly sea: readonly (keyof typeof DIRECTIONS)[] | null;
   readonly climate: ClimateName;
   readonly ways: Ways;
-  /** Whether nobody lives between its places. */
-  readonly wild: boolean;
+  /** What lies between its places. */
+  readonly between: Between;
   /** The names of all that is on the map: its lands, what stands on it, its lakes and its rivers. */
   readonly lands: readonly string[];
   readonly places: readonly ScopedPlace[];
@@ -164,7 +173,7 @@ ${JSON_ONLY}`,
 }
 
 /** What to ask a model next: what lies where on the map of `scope`, which has a place at least. The user message is the setting again, as for {@link scopePrompt}. */
-export function worldPrompt({ mapOf, across, unit, lands, places, lakes, rivers, outside }: WorldScope): { readonly system: string; readonly schema: object } {
+export function worldPrompt({ mapOf, across, unit, between, lands, places, lakes, rivers, outside }: WorldScope): { readonly system: string; readonly schema: object } {
   if (places.length === 0) throw new Error('`places` is []; it takes at least one.');
   const sites = places.map(({ name }) => name);
   const solid = [...new Set([...sites, ...lands, ...lakes])];
@@ -180,7 +189,7 @@ lands: ${named(lands)}. Each has:
 - island: true where the sea is all around it, or else false.
 - radius: how far it goes from its middle, in ${unit}: where the setting does not say, what is usual, and an island ends before the next land.
 - height: what most of it is like by that, one of ${oneOfThese(HEIGHTS)}.
-- cover: what is on most of it by that, one of ${oneOfThese(COVERS)}.
+- cover: what is on most of it by that, one of ${coversOf(between).join(', ')}.
 places: ${named(sites)}. Each has:
 - kind: one of
 ${listed(subjectsOf(SITES))}
@@ -201,7 +210,7 @@ ${sites[0]} is where the others are counted from: its where is its own name, no 
 outside: ${named(outside)}. Each has the direction in which one leaves the map for it, or unsaid.
 ${JSON_ONLY}`,
     schema: allOf({
-      lands: each(lands, { land: text(100), where, island: yesOrNo, radius: whole(1, 2000), height: oneOf(Object.keys(HEIGHTS)), cover: oneOf(Object.keys(COVERS)) }),
+      lands: each(lands, { land: text(100), where, island: yesOrNo, radius: whole(1, 2000), height: oneOf(Object.keys(HEIGHTS)), cover: oneOf(coversOf(between)) }),
       places: each(sites, { kind: oneOf(Object.keys(SITES)), about: text(160), where, by: oneOf(WATERS) }),
       lakes: each(lakes, { where, radius: whole(1, 500) }),
       rivers: each(rivers, { through: upTo(MOST.through, oneOf(solid), 1), into: oneOf([...new Set([...lakes, ...rivers, 'sea', 'edge'])]) }),
