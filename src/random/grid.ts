@@ -9,17 +9,26 @@ export interface Grid extends GridSize {
   readonly neighbours: readonly (readonly number[])[];
 }
 
-export function gridOf({ cols, rows }: GridSize): Grid {
+export function gridOf(size: GridSize): Grid {
+  return gridFrom(size, 0, 0, neighboursIn(size));
+}
+
+/** What is beside what in the part that was made last: nearly all parts of a map are of one size, and this takes the most time and memory of a grid. */
+let lastPart: Pick<Grid, 'cols' | 'rows' | 'neighbours'> | null = null;
+
+/** The cells of a part of a map that begins in the column `left` and the row `top`, which is an even one, with where they are on the whole. */
+export function gridOfPart({ cols, rows }: GridSize, left: number, top: number): Grid {
+  if (lastPart?.cols !== cols || lastPart.rows !== rows) lastPart = { cols, rows, neighbours: neighboursIn({ cols, rows }) };
+  return gridFrom({ cols, rows }, left, top, lastPart.neighbours);
+}
+
+function gridFrom({ cols, rows }: GridSize, left: number, top: number, neighbours: Grid['neighbours']): Grid {
   const count = cols * rows;
-  const each = <T>(of: (cell: number) => T) => Array.from({ length: count }, (_, cell) => of(cell));
-  return {
-    cols,
-    rows,
-    count,
-    span: Math.min(cols, rows),
-    centres: each(cell => centerAt(cell % cols, Math.floor(cell / cols))),
-    neighbours: each(cell => neighborsOf({ cols, rows }, cell)),
-  };
+  return { cols, rows, count, span: Math.min(cols, rows), centres: Array.from({ length: count }, (_, cell) => centerAt(left + cell % cols, top + Math.floor(cell / cols))), neighbours };
+}
+
+function neighboursIn({ cols, rows }: GridSize): Grid['neighbours'] {
+  return Array.from({ length: cols * rows }, (_, cell) => neighborsOf({ cols, rows }, cell));
 }
 
 /** The numbers of the cells `is` holds for, in order. */
