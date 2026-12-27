@@ -1,4 +1,4 @@
-import { cellsIn, colIn, extentOf, numberIn, rowIn, type CellRect, type MapPart } from './hex-layout.js';
+import { cellsIn, colIn, extentOf, inside, numberIn, rowIn, share, type CellRect, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { insideOf, joinedBox, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { partOf, roomOf } from './scene-part.js';
@@ -66,19 +66,9 @@ function partsAround(places: readonly CellRect[], room: number, scene: HexScene)
   return cells > scene.cols * scene.rows ? [{ rect: all, places }] : parts;
 }
 
-/** Whether two rectangles have a cell in common. */
-function share(a: CellRect, b: CellRect): boolean {
-  return a.west <= b.east && b.west <= a.east && a.north <= b.south && b.north <= a.south;
-}
-
 /** The smallest rectangle around two. */
 function joined(a: CellRect, b: CellRect): CellRect {
   return { west: Math.min(a.west, b.west), north: Math.min(a.north, b.north), east: Math.max(a.east, b.east), south: Math.max(a.south, b.south) };
-}
-
-/** The part of `rect` that is in `all`. */
-function inside(rect: CellRect, all: CellRect): CellRect {
-  return { west: Math.max(rect.west, all.west), north: Math.max(rect.north, all.north), east: Math.min(rect.east, all.east), south: Math.min(rect.south, all.south) };
 }
 
 /** Whether two scenes have the same cells of a map and the same lines and are seen from as far away, so that parts of their pictures can be the same. */

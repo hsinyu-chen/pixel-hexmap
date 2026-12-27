@@ -1,5 +1,5 @@
 import { CLOSE, type FarView } from './far-view.js';
-import { mapSpan, wholeOf, type GridSize } from './hex-layout.js';
+import { mapSpan, wholeOf, type GridSize, type MapPart } from './hex-layout.js';
 import { UNSEEN, assertHexMap, type HexMap } from './hex-map.js';
 import { aboveIn } from './library/above-looks.js';
 import { withPictures } from './library/piece-pictures.js';
@@ -127,37 +127,84 @@ export function hexScene(map: HexMap): HexScene {
   return scenesOf(map)(pixelsPerCell(map));
 }
 
-/** Gives {@link hexScene} of `map` for each number of pixels a cell, even, and each view that it is asked for: what does not go by those is found once. */
-export function scenesOf(map: HexMap): (side: number, view?: FarView) => HexScene {
+/** Gives the scene of something for each number of pixels a cell, even, and each view that it is asked for: what does not go by those is found once. */
+export type SceneAt = (side: number, view?: FarView) => HexScene;
+
+/** {@link hexScene} of `map` from anywhere. */
+export function scenesOf(map: HexMap): SceneAt {
   assertHexMap(map);
   assertStyle(map);
   const { keepClear = [], gridLines = false } = map;
-  const recipes = map.looks.map((look, i) => recipeOf(look, map, i));
+  const terrain = Int16Array.from(map.cells);
+  return scenesIn(wholeOf(map), terrain, terrainsOf(map), { marked: new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN)), gridLines });
+}
+
+/** How many cells around a part of a map have to be known for the land under what stands on it; from there on it is another than on the whole map. */
+export const GROUND_ROOM = 8;
+
+/** The scenes of a part of a map of which nothing but the terrains of its own cells is known. */
+export function scenesOfPart(part: MapPart, terrain: Int16Array, terrains: Terrains): SceneAt {
+  const { recipes, lands } = terrains;
+  const shown = new Set([...new Set(terrain)].flatMap(of => (of === UNSEEN ? [] : [of, lands[of]])));
+  // A wall, a mountain or a city takes memory for every cell, whether it is on it or not.
+  return scenesIn(part, terrain, { ...terrains, recipes: recipes.map((recipe, i) => (shown.has(i) ? recipe : recipeOf('grass'))) }, BARE, GROUND_ROOM);
+}
+
+/** The scenes of a single cell that nobody has seen, on a map that has all of `terrains`. */
+export function scenesOfNone(terrains: Terrains): SceneAt {
+  return scenesIn(wholeOf({ cols: 1, rows: 1 }), Int16Array.of(UNSEEN), terrains, BARE);
+}
+
+const BARE: Pick<HexScene, 'marked' | 'gridLines'> = { marked: new Set(), gridLines: false };
+
+/** What the looks of a map are drawn with. */
+export interface Terrains extends Pick<HexScene, 'keys' | 'groundKeys' | 'towns'> {
+  readonly recipes: readonly TileRecipe[];
+  /** By the index of a terrain what {@link HexScene.land} has for it. */
+  readonly lands: readonly number[];
+  readonly footed: readonly FootedTerrain[];
+}
+
+/** What of a map the scenes of all its parts have in common; throws where that names what does not exist. */
+export function terrainsOf(map: Pick<HexMap, 'looks' | 'style' | 'scale'>): Terrains {
+  const known = new Map<string, TileRecipe>();
+  // What a recipe is made ready to is kept for each object.
+  const recipes = map.looks.map((look, i) => {
+    const recipe = recipeOf(look, map, i);
+    const text = JSON.stringify(recipe);
+    return known.get(text) ?? (known.set(text, recipe), recipe);
+  });
   const written = map.looks.map(writtenOut);
   const groundKeys = recipes.map((recipe, i) => (recipe.gate || hasPaletteColor(map.looks[i]) ? `${i} ${groundKey(recipe)}` : groundKey(recipe)));
-  const terrain = Int16Array.from(map.cells);
-  const land = terrain.map(of => (of === UNSEEN ? UNSEEN : groundKeys.indexOf(groundKeys[of])));
-  const footed = recipes.map((recipe, i) => ({ footing: footingOf(written[i], recipe), height: recipe.height }));
-  const ground = shownGround(terrain, map, footed, land);
-  const keys = recipes.map((recipe, i) => `${i} ${JSON.stringify(recipe)}`);
-  const towns = map.looks.map(look => townIn(look, map));
-  const marked = new Set(keepClear.filter(cell => terrain[cell] !== UNSEEN));
+  return {
+    recipes,
+    groundKeys,
+    lands: groundKeys.map(key => groundKeys.indexOf(key)),
+    keys: recipes.map((recipe, i) => `${i} ${JSON.stringify(recipe)}`),
+    towns: map.looks.map(look => townIn(look, map)),
+    footed: recipes.map((recipe, i) => ({ footing: footingOf(written[i], recipe), height: recipe.height })),
+  };
+}
+
+function scenesIn(part: MapPart, terrain: Int16Array, { recipes, lands, footed, ...own }: Terrains, more: Pick<HexScene, 'marked' | 'gridLines'>, rings = Infinity): SceneAt {
+  const land = terrain.map(of => (of === UNSEEN ? UNSEEN : lands[of]));
+  const ground = shownGround(terrain, part, footed, land, rings);
   let under: Int16Array | null = null;
   return (side, view = CLOSE) => {
     const looks = recipes.map(recipe => lookAt(recipe, side, view));
-    under ??= looks.some(({ band }) => band?.covers === false) ? groundUnder(ground, looks, map, terrain, footed, land) : ground;
-    const scene = { ...wholeOf(map), side, view, looks, keys, groundKeys, towns, terrain, land, ground, under, marked, gridLines };
+    under ??= looks.some(({ band }) => band?.covers === false) ? groundUnder(ground, looks, footed => shownGround(terrain, part, footed, land, rings), footed) : ground;
+    const scene = { cols: part.cols, rows: part.rows, west: part.west, north: part.north, side, view, looks, ...own, terrain, land, ground, under, ...more };
     return { ...scene, marks: marksOf(scene) };
   };
 }
 
 /** `ground`, but in the cells of a fence or a narrow gate the land around them, which goes on there; where they have none around, what else is but another strip. */
-function groundUnder(ground: Int16Array, looks: readonly TileLook[], size: GridSize, terrain: Int16Array, footed: readonly FootedTerrain[], land: Int16Array): Int16Array {
+function groundUnder(ground: Int16Array, looks: readonly TileLook[], groundOf: (footed: readonly FootedTerrain[]) => Int16Array, footed: readonly FootedTerrain[]): Int16Array {
   const isOver = (of: number) => of !== UNSEEN && looks[of].band?.covers === false;
-  const [fromLand, fromAny] = [false, true].map(isAny => shownGround(terrain, size, footed.map(({ footing, height }, i) => {
+  const [fromLand, fromAny] = [false, true].map(isAny => groundOf(footed.map(({ footing, height }, i) => {
     const { band, gate } = looks[i];
     return { height, footing: isOver(i) ? 'around' : isAny && footing === 'built' && !band?.isStrip && !gate ? 'land' : footing };
-  }), land));
+  })));
   return ground.map((own, cell) => (!isOver(own) ? own : isOver(fromLand[cell]) ? fromAny[cell] : fromLand[cell]));
 }
 

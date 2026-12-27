@@ -1,11 +1,10 @@
 import { WAVES, type ChunkPart } from './chunk-painter.js';
 import { layFilters, layLights, layersOf, type FilterLayer } from './filter-layers.js';
 import type { LitPicture } from './hdr-lights.js';
-import type { GridSize } from './hex-layout.js';
 import type { PixelBox } from './hex-scene.js';
 import { MapCanvases, emptyLike, putPiece, type PictureSize } from './map-canvases.js';
-import type { MapFilter } from './map-filter.js';
-import { boxOfChunk, chunksIn, levelSize, wholeChunks, type ChunkSpot } from './view-levels.js';
+import type { MapFilter, PartFilter } from './map-filter.js';
+import { chunksIn, type ChunkSpot, type ViewLevels } from './view-levels.js';
 
 /** Far too little to see. Without it a screen at 125% or 150% has the middle of some of its pixels right between two of the picture, and takes now the one, now the other. */
 const SHIFT = 0.03;
@@ -25,13 +24,13 @@ export class ChunkSheet implements LitPicture {
   /** The later frames of the water, each made once there is something for it; between the picture and the filters. */
   private readonly waves: (HTMLCanvasElement | undefined)[] = [];
   private frame = 0;
-  private filters: readonly MapFilter[] = [];
+  private filters: readonly (MapFilter | PartFilter)[] = [];
   /** The pictures of the filters over some cells, in their order. */
   private regions: HTMLCanvasElement[] = [];
   /** Where in the picture of the level it is. */
   private box: PixelBox = { left: 0, top: 0, right: 0, bottom: 0 };
 
-  constructor(document: Document, readonly level: number, private readonly grid: GridSize) {
+  constructor(document: Document, readonly level: number, private readonly levels: ViewLevels) {
     const [picture, over] = [canvasOn(document), canvasOn(document)];
     this.map = new MapCanvases(picture);
     this.over = over;
@@ -55,7 +54,7 @@ export class ChunkSheet implements LitPicture {
   }
 
   has(spot: ChunkSpot): boolean {
-    return this.covers(boxOfChunk(spot, this.grid));
+    return this.covers(this.levels.boxOfChunk(spot));
   }
 
   covers({ left, top, right, bottom }: PixelBox): boolean {
@@ -65,17 +64,19 @@ export class ChunkSheet implements LitPicture {
 
   /** Moves it to where it has all chunks that `box` has a part of, which empties it. */
   place(box: PixelBox): void {
-    this.box = wholeChunks(box, this.level, this.grid);
+    this.box = this.levels.wholeChunks(box, this.level);
     const { left, top, right, bottom } = this.box;
     for (const canvas of [this.map.picture, ...this.map.guides.canvases, ...this.regions]) [canvas.width, canvas.height] = [right - left, bottom - top];
   }
 
   /** Lies in its place in a frame of the size `frame`, its pixels squares, or run into each other unless `isSharp`. */
   fit(frame: PictureSize, isSharp: boolean): void {
-    const { width, height } = levelSize(this.grid, this.level);
+    const { level, levels, box: { left, top } } = this;
+    const { width, height } = levels.spanOf(level);
     const [x, y] = [frame.width / width, frame.height / height];
+    const start = levels.startOf(level);
     // A browser rounds places and sizes to pixels of the screen but not transforms, so that with one no pixel of the map falls on others of the screen after the sheet moved on.
-    this.map.picture.style.transform = `translate(${this.box.left * x + SHIFT}px, ${this.box.top * y + SHIFT}px) scale(${x}, ${y})`;
+    this.map.picture.style.transform = `translate(${(left - start) * x + SHIFT}px, ${(top - start) * y + SHIFT}px) scale(${x}, ${y})`;
     this.map.picture.style.imageRendering = isSharp ? 'pixelated' : 'auto';
     for (const canvas of this.canvases) this.layLike(canvas);
   }
@@ -120,7 +121,7 @@ export class ChunkSheet implements LitPicture {
   }
 
   /** Takes `filters` for all that is put there from now on, and lays them over what is there; those over some cells by the pictures there are, in their order. */
-  take(filters: readonly MapFilter[]): void {
+  take(filters: readonly (MapFilter | PartFilter)[]): void {
     this.filters = filters;
     this.lay();
   }
@@ -167,7 +168,7 @@ export class ChunkSheet implements LitPicture {
 
   /** Where a chunk lies on its canvases. */
   pieceOf(spot: ChunkSpot): PixelBox {
-    const { left, top, right, bottom } = boxOfChunk(spot, this.grid);
+    const { left, top, right, bottom } = this.levels.boxOfChunk(spot);
     return { left: left - this.box.left, top: top - this.box.top, right: right - this.box.left, bottom: bottom - this.box.top };
   }
 }

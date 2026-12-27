@@ -103,6 +103,20 @@ describe('the examples', () => {
     expect(sheet.childElementCount).toBe(0);
   });
 
+  it('very-large-map: asks for the cells in sight, and shows them under the filter', PATIENCE, async () => {
+    vi.stubGlobal('Worker', class { constructor() { throw new Error('There are none here.'); } });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 240, bottom: 160, width: 240, height: 160 } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(240);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(160);
+    const { away, levels, view } = await import('../examples/very-large-map.ts');
+    vi.unstubAllGlobals();
+    expect(puts.length).toBeGreaterThan(0);
+    const under = await away.cells({ west: 0, north: 0, cols: levels[2].cols, rows: levels[2].rows }, 2);
+    expect(new Set(Array.from(under))).toEqual(new Set([0, 1]));
+    view.dispose();
+    expect(document.querySelector('body > div > div')!.textContent).toBe('Harrowgate');
+  });
+
   it('random: makes a map, and one with biomes of its own', async () => {
     const { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, map, near, part, rivers, roads, scene, towns, way } = await import('../examples/random.ts');
     expect(paintMap(scene).width).toBe(40.5 * 24);
