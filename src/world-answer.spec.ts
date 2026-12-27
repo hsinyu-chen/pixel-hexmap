@@ -192,13 +192,17 @@ describe('worldFromAnswer', () => {
   });
 
   it('takes the number in the words of the setting where the one beside them is that one worked out, and the unit is not', () => {
-    const farFromA = (said: string, distance: number, unit: string) => {
-      const { world, problems } = worldFromAnswer({ places: [{ name: 'A', kind: 'town' }, { name: 'B', kind: 'town', where: [{ from: 'A', direction: 'east', said, unit, distance }] }] }, { ...scope, lands: [], lakes: [], rivers: [], places: [{ name: 'A', inside: [] }, { name: 'B', inside: [] }] })!;
+    const farFromA = (said: string, distance: number, unit: string, across = 300) => {
+      const { world, problems } = worldFromAnswer({ places: [{ name: 'A', kind: 'town' }, { name: 'B', kind: 'town', where: [{ from: 'A', direction: 'east', said, unit, distance }] }] }, { ...scope, across, lands: [], lakes: [], rivers: [], places: [{ name: 'A', inside: [] }, { name: 'B', inside: [] }] })!;
       expect(problems).toEqual([]);
       return Math.round(world.places[1].at.x * 10) / 10;
     };
     expect([farFromA('二百四十里', 120, 'li'), farFromA('25 miles', 40.2, 'miles'), farFromA('12 km', 12000, 'km'), farFromA('300 metres', 0.3, 'm')]).toEqual([120, 40, 12, 0.3]);
     expect([farFromA('二百四十里', 240, 'li'), farFromA('20 versts', 21.3, 'km'), farFromA('a 3 hour drive', 210, 'km'), farFromA('5 miles and a half', 5.5, 'miles')]).toEqual([120, 21.3, 210, 8.8]);
+    expect([farFromA('一日', 40, 'days_on_horseback'), farFromA('半日', 20, 'days_on_horseback'), farFromA('歩いて二日', 50, 'days_on_foot'), farFromA('5 minutes on foot', 350, 'minutes_on_foot')]).toEqual([50, 25, 60, 0.4]);
+    expect([farFromA("40 days' ride", 40, 'days_on_horseback', 5000), farFromA("forty days' ride", 40, 'days_on_horseback', 5000)]).toEqual([2000, 2000]);
+    expect([farFromA('步行半小時', 30, 'minutes_on_foot'), farFromA('1 hour on foot', 60, 'minutes_on_foot'), farFromA('馬車一個月', 30, 'days_by_carriage', 5000)]).toEqual([2.4, 4.8, 1200]);
+    expect([farFromA('四日', 4, 'days_on_horseback'), farFromA('2 days', 2, 'days_on_foot'), farFromA('25 miles', 32, 'miles')]).toEqual([200, 60, 51.2]);
     expect([farFromA('三四十里', 20, 'li'), farFromA('10-12 miles', 17.6, 'miles'), farFromA('half a day', 0.5, 'days_on_foot'), farFromA('ten miles', 16, 'miles')]).toEqual([10, 28.2, 15, 25.6]);
   });
 
@@ -218,7 +222,7 @@ describe('worldFromAnswer', () => {
   it('goes by one relation from each other thing, by that with the words of the setting', () => {
     const to = (from: string, direction: string, distance: unknown, said = '', heading = said && direction) => ({ from, heading, direction, said, unit: 'km', distance });
     const read = (...where: object[]) => worldFromAnswer({ places: [{ name: 'A', kind: 'town', where: [to('A', 'north', 0), to('A', 'south', 0)] }, { name: 'B', kind: 'town', where }] }, { ...scope, lands: [], lakes: [], rivers: [], places: [{ name: 'A', inside: [] }, { name: 'B', inside: [] }] })!;
-    for (const [where, at] of [[[to('A', 'south', 0), to('A', 'east', 90, '90 km')], { x: 90, y: 0 }], [[to('A', 'east', 90, '', 'east'), to('A', 'west', 40, '', 'west')], { x: 90, y: 0 }], [[to('A', 'unsaid', 90, '90 km', ''), to('A', 'east', 90, '90 km')], { x: 90, y: 0 }], [[to('A', 'south', '40', '40 km'), to('A', 'east', 90, '90 km', 'east')], { x: 90, y: 0 }]] as const) {
+    for (const [where, at] of [[[to('A', 'south', 0), to('A', 'east', 90, '90 km')], { x: 90, y: 0 }], [[to('A', 'east', 90, '', 'east'), to('A', 'west', 40, '', 'west')], { x: 90, y: 0 }], [[to('A', 'unsaid', 90, '90 km', ''), to('A', 'east', 90, '90 km')], { x: 90, y: 0 }], [[to('A', 'south', -40, '40 km'), to('A', 'east', 90, '90 km', 'east')], { x: 90, y: 0 }]] as const) {
       const { world, problems } = read(...where);
       expect([world.places.map(place => place.at), problems]).toEqual([[{ x: 0, y: 0 }, at], []]);
     }

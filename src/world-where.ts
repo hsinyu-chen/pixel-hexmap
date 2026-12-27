@@ -102,13 +102,6 @@ export function placed(things: readonly Placed[], across: number, report: (probl
   const byAll = (said: readonly Said[], i: number): MapPoint => {
     const [first, second] = said;
     if (!second) return byOne(first, things[i]);
-    // A place and the lake that it is at are as far from a third thing as each other: what puts the one in the other means its shore.
-    for (const [at, by] of [[first, second], [second, first]]) {
-      const shore = at.direction === 'here' ? shoreOf(things[i], things[at.other]) : 0;
-      const [from, point] = [points[at.other]!, byOne(by, things[i])];
-      const far = farFrom(from, point);
-      if (shore > 0 && far <= shore * (1 + SLACK.distance)) return far > 0 ? moved(from, along([point.x - from.x, point.y - from.y]), shore) : somewhere(from, shore, things[i]);
-    }
     const candidates = said.flatMap(({ other, direction, distance }) => {
       const far = direction === 'here' ? shoreOf(things[i], things[other]) : distance;
       return far === 0 ? [points[other]!] : [0.85, 1, 1.15].flatMap(share => AROUND.map(way => moved(points[other]!, way, far * share)));
@@ -116,6 +109,13 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     const missOf = (point: MapPoint) => Math.max(missBy(point, first, things[i]), missBy(point, second, things[i]));
     const best = [byOne(first, things[i]), ...candidates].reduce((least, point) => (missOf(point) < missOf(least) ? point : least));
     if (missOf(best) <= 1) return best;
+    // A place and the lake that it is at are as far from a third thing as each other: what puts the one in the other means its shore.
+    for (const [at, by] of [[first, second], [second, first]]) {
+      const shore = at.direction === 'here' ? shoreOf(things[i], things[at.other]) : 0;
+      const [from, point] = [points[at.other]!, byOne(by, things[i])];
+      const far = farFrom(from, point);
+      if (shore > 0 && far <= shore * (1 + SLACK.distance)) return far > 0 ? moved(from, along([point.x - from.x, point.y - from.y]), shore) : somewhere(from, shore, things[i]);
+    }
     report(`${things[i].name} cannot be both where it is said to be from ${first.from} and from ${second.from}; it is placed by ${first.from}.`);
     return byOne(first, things[i]);
   };

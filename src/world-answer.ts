@@ -10,8 +10,8 @@ import { FARTHEST, apart, harboured, placed, type Placed, type Relation } from '
 const DIRECTION_NAMES = Object.keys(DIRECTIONS) as readonly Direction[];
 /** With more than `far` times as far as the map goes the unit was not meant, where the number alone is at least `near` of that. */
 const MISREAD = { far: 1.5, near: 0.1 } as const;
-/** How far off a length that is worked out can be, as a part of it. */
-const WORKED_OUT = 0.05;
+/** How far off a length that is worked out can be, as a part of it: nobody says how fast one travels. With 0.25 the 60 minutes of an hour, or the 30 days of a month, would be one. */
+const WORKED_OUT = { length: 0.05, travel: 0.24 } as const;
 /** How far the other way a map goes at least, against its longer side. */
 const NARROW = 0.6;
 
@@ -201,7 +201,7 @@ function thingOf({ name: named, where, radius }: Record<string, unknown>, scope:
 
 /** One of `relations` for each thing that they are from: the first of those that have the most words of the setting, those for a direction before all. */
 function oneOfEach(relations: readonly Record<string, unknown>[]): Record<string, unknown>[] {
-  const wordsIn = ({ heading, said, distance }: Record<string, unknown>) => (typeof distance === 'number' ? (textOf(heading) ? 2 : 0) + (textOf(said) ? 1 : 0) : -1);
+  const wordsIn = ({ heading, said, distance }: Record<string, unknown>) => (isDistance(distance) ? (textOf(heading) ? 2 : 0) + (textOf(said) ? 1 : 0) : -1);
   return relations.filter((relation, _, all) => {
     const same = all.filter(({ from }) => textOf(from) === textOf(relation['from']));
     return relation === same.reduce((best, other) => (wordsIn(other) > wordsIn(best) ? other : best));
@@ -209,8 +209,8 @@ function oneOfEach(relations: readonly Record<string, unknown>[]): Record<string
 }
 
 function relationOf(name: string, { from, heading, direction, said, distance: written, unit }: Record<string, unknown>, { across, unit: own }: WorldScope, report: (problem: string) => void): Relation[] {
-  if (!textOf(from) || typeof written !== 'number' || !(written >= 0 && written < Infinity)) return [];
-  const distance = isKeyOf(LENGTHS, unit) ? distanceSaid(written, LENGTHS[unit], textOf(said)) : written;
+  if (!textOf(from) || !isDistance(written)) return [];
+  const distance = isKeyOf(LENGTHS, unit) ? distanceSaid(written, unit, textOf(said)) : written;
   const far = isKeyOf(LENGTHS, unit) ? distance * LENGTHS[unit] / LENGTHS[own] : distance;
   const isMisread = far > across * MISREAD.far && distance <= across && distance >= across * MISREAD.near;
   if (isMisread) report(`${name} would be far off the map at ${distance} ${String(unit).replaceAll('_', ' ')} from ${textOf(from)}, so that is taken for ${distance} ${own}.`);
@@ -219,13 +219,15 @@ function relationOf(name: string, { from, heading, direction, said, distance: wr
   return [{ from: textOf(from), direction: isHere ? 'here' : (heading === undefined || textOf(heading)) && isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far }];
 }
 
-/** `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with the unit of `each` km left as it was. */
-function distanceSaid(distance: number, each: number, said: string): number {
+/** `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with `unit` left as it was. */
+function distanceSaid(distance: number, unit: keyof typeof LENGTHS, said: string): number {
   const number = numberIn(said);
-  const isWorkedOut = (far: number) => Math.abs(distance - far) < far * WORKED_OUT;
-  return number !== null && (isWorkedOut(number * each) || isWorkedOut(number * each * 1000)) ? number : distance;
+  const slack = /_(on|by)_/.test(unit) ? WORKED_OUT.travel : WORKED_OUT.length;
+  const isWorkedOut = (far: number) => Math.abs(distance - far) < far * slack;
+  return number !== null && number !== distance && [1, 1000].some(per => isWorkedOut(number * LENGTHS[unit] * per)) ? number : distance;
 }
 
+const isDistance = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value < Infinity;
 const textOf = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const isOneOf = <T extends string>(words: readonly T[]) => (value: unknown): value is T => (words as readonly unknown[]).includes(value);
 const isKeyOf = <K extends string>(words: Readonly<Record<K, unknown>>, value: unknown): value is K => typeof value === 'string' && Object.hasOwn(words, value);

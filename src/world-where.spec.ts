@@ -77,7 +77,8 @@ describe('placed', () => {
       for (const where of [[by('A', 'north', 20), by('Mere', 'here')], [by('Mere', 'here'), by('A', 'north', 20)], [by('A', 'north', 22), by('Mere', 'here')]]) {
         const { points, problems } = put(thing('A'), { ...land('Mere', radius, by('A', 'north', 20)), isLake: true }, thing('B', ...where));
         expect(problems).toEqual([]);
-        expect(far(points[2], points[1])).toBeCloseTo(radius);
+        expect(Math.abs(far(points[2], points[1]) - radius)).toBeLessThanOrEqual(radius * 0.2 + 0.001);
+        if (radius < 10) expect(far(points[2], points[0])).toBeLessThanOrEqual(26.5);
       }
     }
   });
