@@ -3,6 +3,9 @@ import { farFrom } from './random/grid.js';
 import { DIRECTIONS, type Direction, type WorldPlace } from './random/world.js';
 import type { MapProblem, ThingKind } from './random/world-problem.js';
 
+/** What can be said of where a thing is. */
+export type WhereField = 'direction' | 'distance';
+
 /** How a setting places one thing by another. */
 export interface Relation {
   /** The name of the other. */
@@ -10,6 +13,8 @@ export interface Relation {
   /** Null where the setting does not say. */
   readonly direction: Direction | 'here' | null;
   readonly distance: number;
+  /** What the setting says of the two, in its own words: empty where it says nothing, and left out where nobody asked for them. */
+  readonly words?: Readonly<Partial<Record<WhereField, string>>>;
 }
 
 export interface Placed {
@@ -23,12 +28,21 @@ export interface Placed {
   readonly toward?: readonly Direction[];
 }
 
+/** Where a thing is, and by what. */
+export interface Spot {
+  readonly at: MapPoint;
+  /** What was said of it that has it there, with the number of the other thing: nothing where its point is made up, and null for the first, which all is counted from. */
+  readonly by: readonly (Relation & { readonly other: number })[] | null;
+}
+
 /** How far a thing can be off what is said of it, as a part of the distance, and the cosine of how far off the direction. */
 const SLACK = { distance: 0.2, direction: 0.92 } as const;
 /** How far from the first a thing is that nobody says a distance of, by how far it is across the map. */
 const USUAL_OFF = 0.25;
 /** What is farther from the first than so many times across the map is not on it. */
 export const FARTHEST = 3;
+/** How far a land goes past the places in it, how far of the way to the nearest place that is not in it, and how far of the way across the map at least where it goes less far for that. */
+const ROOM = { within: 1.15, toOthers: 0.8, least: 0.05 } as const;
 /** The cosine of how far off a side one still goes toward it. */
 const TOWARD = 0.7;
 /** Ways all around, even enough: those to the cells along the edge of a square. */
@@ -53,8 +67,9 @@ const shoreOf = (one: Placed, other: Placed) => (one.of === 'lake' && other.radi
  * What cannot be true of one is told to `report`, and it is put where the first that is said of it has it. The map is about `across` from side to side:
  * a point that is said to be farther off than {@link FARTHEST} has it is told too, and is no farther, while a land or a lake is as far as it is said to be.
  */
-export function placed(things: readonly Placed[], across: number, report: (problem: MapProblem) => void): MapPoint[] {
+export function placed(things: readonly Placed[], across: number, report: (problem: MapProblem) => void): Spot[] {
   const points: (MapPoint | null)[] = things.map(() => null);
+  const reasons: Spot['by'][] = things.map(() => null);
   /** The number of what `name` is for the thing with the number `asking`: something else with a point, where there are more of that name. */
   const numberOf = (name: string, asking: number) => {
     const named = things.flatMap((thing, i) => (thing.name === name && i !== asking ? [i] : []));
@@ -100,28 +115,30 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     const within = things[other].radius / 2;
     return radius > 0 || within === 0 || Math.min(...offPlaces(from)) > within / 2 ? from : somewhere(from, within, thing);
   };
-  const byAll = (said: readonly Said[], i: number): MapPoint => {
+  const byAll = (said: readonly Said[], i: number): Spot => {
     const [first, second] = said;
-    if (!second) return byOne(first, things[i]);
+    if (!second) return { at: byOne(first, things[i]), by: [first] };
+    const by = [first, second];
     const candidates = said.flatMap(({ other, direction, distance }) => {
       const far = direction === 'here' ? shoreOf(things[i], things[other]) : distance;
       return far === 0 ? [points[other]!] : [0.85, 1, 1.15].flatMap(share => AROUND.map(way => moved(points[other]!, way, far * share)));
     });
     const missOf = (point: MapPoint) => Math.max(missBy(point, first, things[i]), missBy(point, second, things[i]));
     const best = [byOne(first, things[i]), ...candidates].reduce((least, point) => (missOf(point) < missOf(least) ? point : least));
-    if (missOf(best) <= 1) return best;
+    if (missOf(best) <= 1) return { at: best, by };
     // A place and the lake that it is at are as far from a third thing as each other: what puts the one in the other means its shore.
-    for (const [at, by] of [[first, second], [second, first]]) {
-      const shore = at.direction === 'here' ? shoreOf(things[i], things[at.other]) : 0;
-      const [from, point] = [points[at.other]!, byOne(by, things[i])];
+    for (const [lake, third] of [[first, second], [second, first]]) {
+      const shore = lake.direction === 'here' ? shoreOf(things[i], things[lake.other]) : 0;
+      const [from, point] = [points[lake.other]!, byOne(third, things[i])];
       const far = farFrom(from, point);
-      if (shore > 0 && far <= shore * (1 + SLACK.distance)) return far > 0 ? moved(from, along([point.x - from.x, point.y - from.y]), shore) : somewhere(from, shore, things[i]);
+      if (shore > 0 && far <= shore * (1 + SLACK.distance)) return { at: far > 0 ? moved(from, along([point.x - from.x, point.y - from.y]), shore) : somewhere(from, shore, things[i]), by };
     }
     report({ code: 'contradiction', of: things[i].of, name: things[i].name, from: first.from, other: second.from });
-    return byOne(first, things[i]);
+    return { at: byOne(first, things[i]), by: [first] };
   };
 
-  const put = (i: number, point: MapPoint) => {
+  const put = (i: number, { at: point, by }: Spot) => {
+    reasons[i] = by;
     const [far, most] = [farFrom({ x: 0, y: 0 }, point), across * FARTHEST];
     if (far <= most || things[i].radius > 0) {
       points[i] = point;
@@ -131,7 +148,7 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     points[i] = moved({ x: 0, y: 0 }, { x: point.x / far, y: point.y / far }, most);
   };
   const start = Math.max(0, things.findIndex((_, i) => saidOf(i).length === 0 && things[i].radius === 0));
-  if (things.length > 0) put(start, { x: 0, y: 0 });
+  if (things.length > 0) put(start, { at: { x: 0, y: 0 }, by: null });
   for (let left = things.length - 1; left > 0; left--) {
     const waiting = things.flatMap((_, i) => {
       const said = saidOf(i);
@@ -143,10 +160,37 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     else {
       const [{ i }] = waiting;
       report({ code: 'unconnected', of: things[i].of, name: things[i].name });
-      put(i, somewhere({ x: 0, y: 0 }, across * USUAL_OFF, things[i]));
+      put(i, { at: somewhere({ x: 0, y: 0 }, across * USUAL_OFF, things[i]), by: [] });
     }
   }
-  return points.map(point => point!);
+  return points.map((point, i) => ({ at: point!, by: reasons[i] }));
+}
+
+/** Whether the setting was asked for its words, and has none. */
+const isWordless = ({ words = {} }: Relation) => Object.values(words).length > 0 && Object.values(words).every(said => said === '');
+
+/** What the setting does not say of where the thing at `spot` is. To be in a land or at a lake says both; `here` from a place is what some models write where they know neither. */
+export function guessesOf({ by }: Spot, things: readonly Placed[]): WhereField[] {
+  if (!by || by.some(said => said.direction === 'here' && (things[said.other].of !== 'place' || !isWordless(said)))) return [];
+  const hasDirection = by.some(({ direction }) => direction !== null && direction !== 'here');
+  const hasDistance = by.some(({ direction, words }) => direction !== 'here' && words?.distance !== '');
+  return [...(hasDirection ? [] : ['direction' as const]), ...(hasDistance ? [] : ['distance' as const])];
+}
+
+/** How far the land with the number `land` goes, which has other land around it: as far as its radius, but not over a place that is not in it. */
+export function reachOf(land: number, things: readonly Placed[], spots: readonly Spot[], across: number): number {
+  const isLand = (i: number) => things[i].of === 'land';
+  /** What each thing is in or at. Some models make up a way and a distance from a land for a place that the setting has in it. */
+  const holders = spots.map(({ by }, i) => (by ?? []).flatMap(said => (said.direction === 'here' || (!isLand(i) && isLand(said.other) && isWordless(said)) ? [said.other] : [])));
+  // A set goes on to what is added to it meanwhile.
+  const within = new Set([land]);
+  for (const i of within) for (const other of holders[i]) if (!isLand(other)) within.add(other);
+  // Two lands at one place are not in each other.
+  for (const i of within) holders.forEach((all, inner) => {
+    if (all.includes(i) && (isLand(i) || !isLand(inner))) within.add(inner);
+  });
+  const farOff = (isWithin: boolean) => things.flatMap(({ of }, i) => (of === 'place' && within.has(i) === isWithin ? [farFrom(spots[i].at, spots[land].at)] : []));
+  return Math.min(things[land].radius, Math.max(across * ROOM.least, ...farOff(true).map(far => far * ROOM.within), Math.min(...farOff(false)) * ROOM.toOthers));
 }
 
 /** An island among the things of a world. */

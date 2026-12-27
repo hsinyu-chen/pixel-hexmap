@@ -6,7 +6,7 @@ import type { MapProblem } from './random/world-problem.js';
 import { clamp, isRecord } from './tile-values.js';
 import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, type ScopedPlace, type WorldScope } from './world-prompts.js';
 import { numberIn } from './world-said.js';
-import { FARTHEST, apart, harboured, placed, type Placed, type Relation } from './world-where.js';
+import { FARTHEST, apart, guessesOf, harboured, placed, reachOf, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
 
 const DIRECTION_NAMES = Object.keys(DIRECTIONS) as readonly Direction[];
 /** With more than `far` times as far as the map goes the unit was not meant, where the number alone is at least `near` of that. */
@@ -24,8 +24,19 @@ export interface PlannedScope extends WorldScope {
   readonly contradictions: readonly string[];
 }
 
-/** What a model wrote of a place besides where it is. */
-export interface PlannedPlace extends ScopedPlace {
+/** What the setting says of where a thing is. */
+export interface Located {
+  readonly name: string;
+  /** Whether the setting does not say which way it is from what it is placed by, so that it could as well be on another side of that. */
+  readonly guess: boolean;
+  /** What the setting does not say, and a model or this package made up. */
+  readonly guesses: readonly WhereField[];
+  /** What it does say, in the words that the model copied. */
+  readonly words: Readonly<Partial<Record<WhereField, string>>>;
+}
+
+/** What a model wrote of a place. */
+export interface PlannedPlace extends ScopedPlace, Located {
   readonly about: string;
 }
 
@@ -34,8 +45,10 @@ export interface PlannedWorld {
   readonly world: World;
   /** In the order of the places of the world. */
   readonly places: readonly PlannedPlace[];
-  /** The names of the grounds of the world, in their order. */
-  readonly lands: readonly string[];
+  /** In the order of the grounds of the world. */
+  readonly lands: readonly Located[];
+  /** In the order of the lakes of the world. */
+  readonly lakes: readonly Located[];
   /** What lies around the map, and which way one leaves for it. */
   readonly outside: readonly { readonly name: string; readonly direction: Direction }[];
   /** What was said of where things are that cannot be so. What concerns a thing that is not in the scope is left out. */
@@ -134,14 +147,16 @@ export function worldFromAnswer(answer: unknown, scope: WorldScope): PlannedWorl
     if (!known.has(name)) report({ code: 'unplaced', of, name });
     known.add(name);
   }
-  const allPoints = placed(all, scope.across, report);
+  const spots = placed(all, scope.across, report);
+  const allPoints = spots.map(({ at }) => at);
   // The map of a town does not reach the lake that the setting has a day away.
   const isOn = (i: number) => i < places.length || farFrom({ x: 0, y: 0 }, allPoints[i]) <= scope.across * FARTHEST;
-  const grounds = saidGrounds.filter((_, i) => isOn(places.length + i));
+  const grounds = saidGrounds.map((ground, i) => ({ ...ground, radius: ground.island ? ground.thing.radius : reachOf(places.length + i, all, spots, scope.across) })).filter((_, i) => isOn(places.length + i));
   const lakes = saidLakes.filter((_, i) => isOn(places.length + saidGrounds.length + i));
   const beyond = all.flatMap(({ name }, i) => (isOn(i) ? [] : [{ name, direction: sideOf(allPoints[i]) }]));
   const [things, asSaid] = [all.filter((_, i) => isOn(i)), allPoints.filter((_, i) => isOn(i))];
-  const islands = apart(grounds.flatMap(({ island, thing: { radius } }, i) => (island ? [{ index: places.length + i, radius }] : [])), asSaid);
+  const located = spots.map((spot, i): Located => locatedAt(all[i].name, spot, all)).filter((_, i) => isOn(i));
+  const islands = apart(grounds.flatMap(({ island, radius }, i) => (island ? [{ index: places.length + i, radius }] : [])), asSaid);
   const points = harboured(asSaid, places, islands);
   const harbours = points.filter((_, i) => places[i]?.bySea);
   const sea = scope.sea ?? (harbours.length === 0 ? [] : [openSideOf(harbours, points.filter((_, i) => !places[i]?.bySea))]);
@@ -170,18 +185,26 @@ export function worldFromAnswer(answer: unknown, scope: WorldScope): PlannedWorl
       wild: scope.wild,
       climate: CLIMATES[scope.climate],
       places: places.map(({ name, kind, walled, bySea }, i) => ({ name, at: points[i], kind, ...(walled && { walled }), ...(bySea && { bySea }) })),
-      grounds: grounds.map(({ thing: { radius }, nature }, i) => {
+      grounds: grounds.map(({ radius, nature }, i) => {
         const island = islands.find(({ index }) => index === places.length + i);
         return { at: points[places.length + i], ...nature, ...(island ? { island: true, radius: island.radius } : { radius }) };
       }),
       lakes: lakes.map(({ name, radius }, i) => ({ name, radius, at: points[places.length + grounds.length + i] })),
       rivers,
     },
-    places: places.map(({ name, about }) => ({ name, about, inside: scope.places.find(place => place.name === name)?.inside ?? [] })),
-    lands: grounds.map(({ thing: { name } }) => name),
+    places: places.map(({ name, about }, i) => ({ ...located[i], about, inside: scope.places.find(place => place.name === name)?.inside ?? [] })),
+    lands: located.slice(places.length, places.length + grounds.length),
+    lakes: located.slice(places.length + grounds.length),
     outside: [...listOf(answer['outside'], MOST.outside).flatMap(({ name, direction }) => (textOf(name) && !isBeyond(textOf(name)) && isOneOf(DIRECTION_NAMES)(direction) ? [{ name: textOf(name), direction }] : [])), ...beyond],
     problems,
   };
+}
+
+function locatedAt(name: string, spot: Spot, things: readonly Placed[]): Located {
+  const guesses = guessesOf(spot, things);
+  const wordsOf = (field: WhereField) => (guesses.includes(field) ? undefined : spot.by?.map(({ direction, words }) => (field === 'direction' && direction === null ? '' : words?.[field])).find(Boolean));
+  const [direction, distance] = [wordsOf('direction'), wordsOf('distance')];
+  return { name, guess: guesses.includes('direction'), guesses, words: { ...(direction && { direction }), ...(distance && { distance }) } };
 }
 
 /** The direction that goes the nearest to `point`. */
@@ -230,7 +253,7 @@ function relationOf(thing: Pick<Placed, 'of' | 'name'>, { from, heading, directi
   if (isMisread) report({ code: 'misread', ...thing, from: textOf(from), distance, unit: known, taken: own });
   // What the setting has at a distance is not right there: some models write `here` where it has no direction.
   const isHere = distance === 0 || (direction === 'here' && !textOf(said));
-  return [{ from: textOf(from), direction: isHere ? 'here' : (heading === undefined || textOf(heading)) && isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far }];
+  return [{ from: textOf(from), direction: isHere ? 'here' : (heading === undefined || textOf(heading)) && isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far, words: { ...(heading !== undefined && { direction: textOf(heading) }), ...(said !== undefined && { distance: textOf(said) }) } }];
 }
 
 /** `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with `unit` left as it was. */

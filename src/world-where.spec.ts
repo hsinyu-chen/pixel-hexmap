@@ -9,7 +9,7 @@ const land = (name: string, radius: number, ...where: Relation[]): Placed => ({ 
 /** Where each thing is, rounded, by its name, and what was told of it. */
 const put = (...things: Placed[]) => {
   const problems: string[] = [];
-  const points = placed(things, 240, problem => problems.push(sentenceOf(problem)));
+  const points = placed(things, 240, problem => problems.push(sentenceOf(problem))).map(({ at }) => at);
   return { problems, points, at: Object.fromEntries(things.map(({ name }, i) => [name, [Math.round(points[i].x), Math.round(points[i].y)]])) };
 };
 
