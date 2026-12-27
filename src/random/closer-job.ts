@@ -1,6 +1,7 @@
 import type { GridSize, MapPart, MapPoint } from '../hex-layout.js';
 import type { DrawnCurve, Spot } from './closer-drawn.js';
 import type { KnownCell, KnownLand } from './closer-land.js';
+import type { Slide } from './closer-slide.js';
 import type { Gathering, Kind } from './closer-towns.js';
 
 /** Goes up whenever the same job gives other cells. */
@@ -33,6 +34,7 @@ export interface CloserJob extends MapPart {
   readonly lands: readonly KnownLand[];
   readonly kinds: readonly (readonly [look: number, kind: Kind])[];
   readonly gatherings: readonly Gathering[];
+  readonly slides: readonly Slide[];
   readonly rivers: readonly DrawnCurve[];
   readonly walls: readonly DrawnCurve[];
   readonly roads: readonly DrawnCurve[];
@@ -41,7 +43,9 @@ export interface CloserJob extends MapPart {
   readonly ferries: readonly Spot[];
   /** The quarters of the towns around: what `quarters` of {@link closerCells} has the places in. */
   readonly quarters: readonly JobQuarter[];
+  /** Cells that have houses of a settlement where the first map has none of it, in a row from one column to another, and the look of those houses. */
+  readonly homes: readonly { readonly town: number; readonly look: number; readonly rows: readonly (readonly [row: number, west: number, east: number])[] }[];
   readonly grounds: readonly { readonly middle: MapPoint; readonly far: number; readonly look: number }[];
-  /** The large buildings in their order: where each should be, the settlement whose houses it takes the place of, -1 for any, and its look, -1 for a large `structure`. */
-  readonly buildings: readonly { readonly at: Spot; readonly town: number; readonly look: number }[];
+  /** The large buildings in their order: where each is, the settlement whose houses it takes the place of if there is no room right there, -1 for any and null for one that has room, and its look, -1 for a large `structure`. */
+  readonly buildings: readonly { readonly at: Spot; readonly town: number | null; readonly look: number }[];
 }

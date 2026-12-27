@@ -479,7 +479,7 @@ const { cells } = closerCells(near.job(part));
 const city: HexMap = { cols: part.cols, rows: part.rows, cells, looks: near.looks };
 
 const { buildings: [cathedral], gates, walk } = closerTown(near.townJob(0));
-const way = walk(gates[0], cathedral!);   // { meters, cells }, or null where there is none
+const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where there is none
 ```
 
 <img src="docs/closer.png" width="798" alt="從近處看 Harrowgate:有城牆的城,兩條河從中間穿過,東邊是比較窮的房子,城牆外有墓園,周圍是田、樹林和一座山。">
@@ -488,9 +488,11 @@ const way = walk(gates[0], cathedral!);   // { meters, cells }, or null where th
 
 - **分塊**:`job(part)` 收集這一塊用到的所有東西,是幾 KB 的純資料,`closerCells(job)` 只從它算出格子。所以可以放在 worker 裡算,worker 只需要這份資料;把它的 JSON 雜湊起來,就是保存這一塊用的鍵:地圖或城鎮改了,只有真的受影響的塊會換鍵。例外是某座城多了一種排在它前面的城都沒有的地形,或原本地圖的 `looks` 多了一種:排在後面、自己寫了地形的城也會換鍵。所以新的城加在 `towns` 最後面。256 × 256 格大約要三分之一秒。
 - **位置換算**:`closer(point)` 是原本地圖上的一點在細圖的哪裡,標旅途中的人用;`farther(point)` 是反方向,點了細圖要換回去用。跟格子一起拿到的 `within` 是每一格在原本地圖的哪一格,`quarters` 是在城鎮的哪一區,號碼查 job 的 `quarters`,不屬於任何一區是 -1。
-- **城鎮裡哪裡有什麼**寫在 `towns`,位置是離 `cell` 多遠:1 是城鎮中心到最外圈房子的距離,`x` 往東、`y` 往南。`quarters` 是城區,每棟房子屬於最近的那一區;`grounds` 是城外的地,範圍到 `size` 為止;`buildings` 是大建築,沒寫 `look` 就是 `structure`。`spots` 是只要標名字的地方,地圖不會因為它改變;沒有城鎮的格子也可以寫 `spots`,那時以公里為單位。單獨一座的城堡沒有房子,也就沒有城區。沒有寫到的城鎮,哪裡密、哪裡窮由種子決定。
+- **城鎮裡哪裡有什麼**寫在 `towns`,位置是離 `cell` 多遠:1 是城鎮中心到最外圈房子的距離,`x` 往東、`y` 往南。`quarters` 是城區,每棟房子屬於最近的那一區,離城中心 1.3 以內的每一區,中心周圍都有房子,也有街接到其他區;`grounds` 是城外的地,範圍到 `size` 為止;`buildings` 是大建築,沒寫 `look` 就是 `structure`。`spots` 是只要標名字的地方,地圖不會因為它改變;沒有城鎮的格子也可以寫 `spots`,那時以公里為單位。單獨一座的城堡沒有房子,也就沒有城區。沒有寫到的城鎮,哪裡密、哪裡窮由種子決定。
+- **東西站得住腳**:城區、建築、`spots` 會落在水裡的,移到最近的陸地;城裡(離中心 1.3 以內)的建築和 `spots` 都在房子旁邊。城區、建築、`spots` 可以寫 `by: 'sea'`、`'lake'` 或 `'river'`,就放到離 `at` 最近的岸邊。
+- **靠水的城鎮**:原本的地圖上離海或湖三格以內,或緊鄰河的城鎮,在細圖上會到岸邊;同時靠河和靠海的,往河口靠。它連同周圍的土地一起移過去,`closer` 和 `farther` 都照移過的位置換算。河從中間穿過的城鎮不動,被旁邊的城鎮擋住、沒有空間移的也不動。
 - **橋**:河穿過城鎮時,每兩塊有房子的岸之間最多三座橋,兩頭有街接過去。`bridges` 指定這座城鎮總共幾座,放不下就少幾座;寫 0 就只有渡船,原本地圖上的路也停在岸邊。只有 `city` 會跨過河:兩岸都是 `town` 的,算兩座城鎮。
-- **單獨一座城鎮**:`closerTown(townJob(place))`,`place` 是它在 `towns` 裡的第幾個,從 0 算起。它給 `middle`、`gates`、`quarters`、`grounds`、`spots`、`buildings` 在細圖上的位置,不在圖上的是 null,附近沒有乾的空地可以蓋的建築、離城超過 100 格的建築也是。`at(point)` 是那個位置在 `towns` 裡該怎麼寫。`walk(from, to)` 是走路的路線,過牆走城門,過河走橋。
+- **單獨一座城鎮**:`closerTown(townJob(place))`,`place` 是它在 `towns` 裡的第幾個,從 0 算起。它給 `middle`、`gates` 在細圖上的點,還有每一個 `quarters`、`grounds`、`spots`、`buildings`,不在圖上或放不下的是 null:`at` 是實際的位置,`on` 是它站在哪種地形上(查 `looks`),`moved`、`houses`、`water` 是離原本說的位置、最近的房子、最近的水各幾公尺。讓模型排位置時,可以用這些告訴它哪裡要重排。`at(point)` 是那個位置在 `towns` 裡該怎麼寫。`walk(from, to)` 是走路的路線,過牆走城門,過河走橋。
 
 玩家只看過一部分時,也給它完整的地圖,再用迷霧蓋住 `within` 還沒看過的格子:城牆如果只給一部分,每多看到一點就會換一種走法。
 

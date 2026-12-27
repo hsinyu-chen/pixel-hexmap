@@ -3,7 +3,7 @@ import { cellAt, centerOf, type MapPart } from '../hex-layout.js';
 import { UNSEEN, type HexMap } from '../hex-map.js';
 import { readLook, type TerrainLook } from '../looks.js';
 import { STYLE_IDS } from '../styles.js';
-import { CAPITAL, CASTLE, SECOND, cellsIn, countOf, drawn, kindIn, map, near, partAt, partOf, piecesOf, places, rowOf, type Part } from '../testing/closer-parts.js';
+import { CAPITAL, CASTLE, COASTS, SECOND, cellsIn, countOf, drawn, kindIn, map, near, partAt, partOf, piecesOf, places, rowOf, type Part } from '../testing/closer-parts.js';
 import { hash } from '../tile-noise.js';
 import { closerCells } from './closer-cells.js';
 import type { CloserJob } from './closer-job.js';
@@ -39,11 +39,20 @@ const expectSame = (world: CloserWorld, whole: MapPart, side: number) => {
     }
   }
 };
+/** A town that has the sea behind a beach, with things all around. */
+const byTheSea = (seed: number) => {
+  const [one, cell] = COASTS.beach;
+  return { one, world: closerWorld({ map: one, cellSize: 5, seed, towns: [{ cell, quarters: [{ at: { x: -1.2, y: 0 }, look: 'industry' }, { at: { x: 0, y: 0 }, by: 'sea', look: 'city' }], buildings: [{ at: { x: 0.5, y: 0 }, by: 'sea' }, { at: { x: 0, y: -1.2 } }] }] }) };
+};
+
 describe('closerWorld', () => {
   it('has the same land on every part, from a job that went to a worker and back', () => {
     const world = closerWorld({ map, cellSize: 5, seed: 'near', towns: [{ cell: CAPITAL, quarters: [{ at: { x: -0.5, y: 0 }, look: 'city' }, { at: { x: 0.5, y: 0 }, look: 'industry' }], buildings: rowOf(60) }, { cell: SECOND, buildings: rowOf(40) }] });
     for (const cell of [CAPITAL, SECOND, CASTLE]) expectSame(world, partAt(world, world.closer(centerOf(map, cell)), 120, 100), 40);
     expectSame(world, { west: 0, north: 1, cols: 60, rows: 41 }, 23);
+    // A town that is moved to the shore, with houses, streets and buildings where the first map has none.
+    const { world: coast } = byTheSea(3);
+    expectSame(coast, partAt(coast, coast.towns[0].middle, 120, 100), 40);
   });
 
   it('has the same land on every part of maps of all sizes', () => {
@@ -56,8 +65,10 @@ describe('closerWorld', () => {
 
   it('makes the same cells as before, unless `VERSION` goes up', () => {
     const world = closerWorld({ map, cellSize: 5, seed: 'fixed', towns: [{ cell: SECOND, quarters: [{ at: { x: 0, y: 0 }, look: 'city' }], buildings: rowOf(3) }] });
-    const numbers = [CAPITAL, SECOND, CASTLE].flatMap(cell => { const { cells, within, quarters } = cellsIn(world, partAt(world, world.closer(centerOf(map, cell)), 80, 60)); return [...cells, ...within, ...quarters]; });
-    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('666f1153');
+    const { world: coast } = byTheSea(1);
+    const parts = [...[CAPITAL, SECOND, CASTLE].map(cell => cellsIn(world, partAt(world, world.closer(centerOf(map, cell)), 80, 60))), cellsIn(coast, partAt(coast, coast.towns[0].middle, 80, 60))];
+    const numbers = parts.flatMap(({ cells, within, quarters }) => [...cells, ...within, ...quarters]);
+    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('75ab7d6b');
     expect(world.job(partAt(world, world.closer(centerOf(map, SECOND)), 80, 60)).bridges.length).toBeGreaterThan(5);
   });
 
@@ -81,6 +92,30 @@ describe('closerWorld', () => {
     expect(jobs(withLook([map.cells.findIndex((_, cell) => gridOf(map).neighbours[SECOND].includes(cell))], 'ruins'))[0]).not.toEqual(plain[0]);
   });
 
+  it('has every town of a long coast at the sea, and none another way for one that is far along it', () => {
+    const rows = [8, 11, 14, 17, 20, 23, 26];
+    const coast = (...towns: readonly number[]): HexMap => ({ cols: 20, rows: 32, looks: ['grass', 'town', 'sea'], cells: Array.from({ length: 20 * 32 }, (_, cell) => (cell % 20 < 5 ? 2 : cell % 20 === 7 && towns.includes(Math.floor(cell / 20)) ? 1 : 0)) });
+    const jobs = (one: HexMap) => {
+      const world = closerWorld({ map: one, cellSize: 5, seed: 1 });
+      return rows.map(row => world.job(partAt(world, world.closer(centerOf(one, row * 20 + 7)), 40, 40)));
+    };
+    const alone = jobs(coast(...rows));
+    for (const job of alone) {
+      const cells = [...closerCells(job).cells].map(cell => Math.floor(cell / 15));
+      const [grid, houses] = [gridOf(job), [...cells.keys()].filter(cell => cells[cell] === 1)];
+      expect(houses.some(house => [...stepsFrom(grid, house, 2).keys()].some(cell => cells[cell] === 2))).toBe(true);
+    }
+    expect(jobs(coast(2, ...rows)).slice(2)).toEqual(alone.slice(2));
+  });
+
+  it('has a building that is far outside of its town on the part where it is', () => {
+    const world = closerWorld({ map, cellSize: 5, seed: 1, towns: [{ cell: CASTLE, buildings: [{ at: { x: 45, y: 0 }, look: 'graveyard' }] }] });
+    const [{ middle, size }] = world.towns;
+    const { cells } = cellsIn(world, partAt(world, { x: middle.x + 45 * size, y: middle.y }, 40, 40));
+    expect(size * 45).toBeGreaterThan(100);
+    expect(cells.filter(cell => world.looks[cell] === 'graveyard').length).toBe(1);
+  });
+
   it('takes points there and back', () => {
     const world = closerWorld({ map, cellSize: 5, seed: 2 });
     expect([world.cols, world.rows, world.by]).toEqual([Math.ceil((map.cols + 0.5) * 33), Math.ceil((map.rows + 0.5) * 33), 33]);
@@ -90,6 +125,9 @@ describe('closerWorld', () => {
       expect(farFrom(world.farther(there), at)).toBeLessThan(0.08);
       expect(cellAt(map, world.farther(there))).toBe(cell);
     }
+    const { one, world: coast } = byTheSea(2);
+    expect(coast.job(partAt(coast, coast.towns[0].middle, 10, 10)).slides.length).toBe(1);
+    for (let cell = 0; cell < one.cells.length; cell++) expect(cellAt(one, coast.farther(coast.closer(centerOf(one, cell))))).toBe(cell);
   });
 
   it('has land where the map has land in the middle of a cell, and the same water', () => {

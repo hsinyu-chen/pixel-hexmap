@@ -103,7 +103,7 @@ describe('the examples', () => {
     const used = new Set(island.cells);
     expect(biomes.filter((_, i) => !used.has(i))).toEqual([]);
     expect(new Set(island.cells.map((_, cell) => foodAt(cell)))).toEqual(new Set([0, 1, 2, 5, 3, 6]));
-    const on = cellAt(near, cathedral!)!;
+    const on = cellAt(near, cathedral!.at)!;
     expect(city.looks[city.cells[(Math.floor(on / near.cols) - part.north) * part.cols + on % near.cols - part.west]]).toEqual({ kind: 'structure', size: 'large' });
     expect(way!.meters).toBeGreaterThan(500);
     expect(way!.cells.at(-1)).toBe(on);

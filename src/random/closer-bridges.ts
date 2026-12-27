@@ -1,6 +1,6 @@
 import { TAKEN, type Laid } from './closer-cells.js';
 import { makeThin, type Spot } from './closer-drawn.js';
-import { farFrom } from './grid.js';
+import { farFrom, piecesOf } from './grid.js';
 import { reach, wayBack } from './reach.js';
 
 /** How many bridges a town has at most without a word, and how many houses there are at least on a bank that gets any. */
@@ -30,15 +30,15 @@ interface Stretch {
   readonly ways: Way[];
 }
 
-/** The bridges in the settlement `town` of a part of the closer map: as many as `asked` where there is room for them, else by how long its banks are, with the roads that join them already. */
-export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, walls, builtAt }: Laid, town: number, asked?: number): Crossings {
-  const { neighbours, centres, count } = grid;
+/** The bridges in the settlement `town` of a part of the closer map: as many as `asked` where there is room for them, else by how long its banks are, with the roads that join them already. From each of `ends` there is a street to the rest of the town. */
+export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, walls, builtAt }: Laid, town: number, ends: readonly number[], asked?: number): Crossings {
+  const { neighbours, centres } = grid;
   const isOver = (cell: number) => taken[cell] === TAKEN.road && rivers.has(cell) && !isBarred(cell);
   const isRiver = (cell: number) => taken[cell] === TAKEN.river || isOver(cell);
   const isDry = (cell: number) => isInPart(cell) && !isBarred(cell) && !isRiver(cell) && !walls.has(cell);
 
   // The banks: what of the town hangs together without going over a river.
-  const bankOf = piecesOf(neighbours, count, cell => isDry(cell) && builtAt(cell) === town);
+  const bankOf = piecesOf(grid, cell => isDry(cell) && builtAt(cell) === town);
   const houses: number[] = [];
   bankOf.forEach((bank, cell) => { if (bank >= 0) houses[bank] = (houses[bank] ?? 0) + (taken[cell] === TAKEN.houses ? 1 : 0); });
   const isLarge = (bank: number) => bank >= 0 && houses[bank] >= LEAST_HOUSES;
@@ -51,9 +51,9 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
     edge = next;
   }
 
-  const riverOf = piecesOf(neighbours, count, cell => isInPart(cell) && isRiver(cell));
+  const riverOf = piecesOf(grid, cell => isInPart(cell) && isRiver(cell));
   const stretches = stretchesOf();
-  const roadOf = piecesOf(neighbours, count, cell => isInPart(cell) && isOver(cell));
+  const roadOf = piecesOf(grid, cell => isInPart(cell) && isOver(cell));
   const roads = Array.from(new Set(roadOf.filter(road => road >= 0)), road => {
     const cells = cellsOf(roadOf, one => one === road);
     const banks = new Set(cells.flatMap(cell => neighbours[cell].map(beside => near[beside])).filter(bank => bank >= 0));
@@ -76,9 +76,10 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
     built = builtNow();
   }
   const ways = built.flatMap(one => one.ways);
-  const ends = ways.flatMap(way => way.ends);
+  const bridgeheads = ways.flatMap(way => way.ends);
   const paved = new Set(ways.flatMap(({ over }) => over));
-  for (const end of ends) for (const cell of streetFrom(end)) paved.add(cell);
+  for (const end of bridgeheads) for (const cell of streetFrom(end)) paved.add(cell);
+  for (const end of ends) for (const cell of streetOutOf(end)) paved.add(cell);
   const streets = new Map([...taken.keys()].filter(cell => taken[cell] === TAKEN.road || paved.has(cell)).map(cell => [cell, null]));
   makeThin(grid, streets, cell => taken[cell] === TAKEN.road || isRiver(cell));
   return { bridges: [...streets.keys()].filter(cell => taken[cell] !== TAKEN.road).map(spotAt), ferries: ferries.map(spotAt) };
@@ -156,10 +157,19 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
     const reached = reach(grid, [end], (far, next) => (near[next] === bank ? far + (bankOf[next] === bank ? 1 : AROUND) : Infinity));
     const street = reached.order.find(isStreet);
     if (street !== undefined) return wayBack(reached, street);
-    if (ends.some(other => other !== end && bankOf[other] === bank)) return [end];
+    if (bridgeheads.some(other => other !== end && bankOf[other] === bank)) return [end];
     const cells = reached.order.filter(cell => taken[cell] === TAKEN.houses);
     const middle = { x: cells.reduce((sum, cell) => sum + centres[cell].x, 0) / cells.length, y: cells.reduce((sum, cell) => sum + centres[cell].y, 0) / cells.length };
     return wayBack(reached, cells.reduce((best, cell) => (farFrom(centres[cell], middle) < farFrom(centres[best], middle) ? cell : best), end));
+  }
+
+  /** The street from a cell to the nearest one there is, through gates and over bridges, or without any to the largest bank. */
+  function streetOutOf(end: number): readonly number[] {
+    const isStreet = (cell: number) => isInPart(cell) && !isBarred(cell) && (taken[cell] === TAKEN.road || paved.has(cell));
+    const reached = reach(grid, [end], (far, next) => (isStreet(next) || isDry(next) ? far + (bankOf[next] >= 0 ? 1 : 2) : Infinity));
+    const main = houses.reduce((best, many, bank) => (many > (houses[best] ?? 0) ? bank : best), -1);
+    const to = reached.order.find(isStreet) ?? reached.order.find(cell => bankOf[cell] === main);
+    return to === undefined ? [] : wayBack(reached, to);
   }
 }
 
@@ -170,24 +180,4 @@ function middleOf(cells: readonly number[]): number {
 /** The cells whose entry in `list` `is`. */
 function cellsOf(list: Int32Array, is: (entry: number) => boolean): number[] {
   return Array.from(list.keys()).filter(cell => is(list[cell]));
-}
-
-/** For each cell that `is` the number of the piece that it hangs together with; -1 for the others. */
-function piecesOf(neighbours: readonly (readonly number[])[], count: number, is: (cell: number) => boolean): Int32Array {
-  const pieceOf = new Int32Array(count).fill(-1);
-  let pieces = 0;
-  for (let start = 0; start < count; start++) {
-    if (pieceOf[start] >= 0 || !is(start)) continue;
-    pieceOf[start] = pieces;
-    const piece = [start];
-    for (const cell of piece) {
-      for (const beside of neighbours[cell]) {
-        if (pieceOf[beside] >= 0 || !is(beside)) continue;
-        pieceOf[beside] = pieces;
-        piece.push(beside);
-      }
-    }
-    pieces++;
-  }
-  return pieceOf;
 }

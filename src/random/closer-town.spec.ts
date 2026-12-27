@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { cellAt, centerOf, type MapPoint } from '../hex-layout.js';
 import type { HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
-import { CAPITAL, SECOND, cellOn, cellsIn, drawn, kindIn, map, partAt, piecesOf, rowOf } from '../testing/closer-parts.js';
+import { CAPITAL, COASTS, LETTERS, SECOND, cellOn, cellsIn, countOf, drawn, kindIn, map, partAt, piecesOf, rowOf } from '../testing/closer-parts.js';
+import { Chance } from './chance.js';
 import { closerCells } from './closer-cells.js';
-import { closerTown, type CloserTownJob, type TownPlan } from './closer-town.js';
+import { closerTown, type CloserTownJob, type TownPlan, type TownThing } from './closer-town.js';
 import { closerWorld, type CloserTown, type CloserWorld } from './closer-world.js';
-import { farFrom, gridOf } from './grid.js';
+import { farFrom, gridOf, stepsFrom } from './grid.js';
+import { LANDS } from './land.js';
+import { randomMap } from './random-map.js';
 
 const at = (x: number, y: number): MapPoint => ({ x, y });
 const worldOf = (one: HexMap, seed: number, ...towns: readonly CloserTown[]) => closerWorld({ map: one, cellSize: 5, seed, towns });
@@ -17,7 +20,6 @@ const around = (world: CloserWorld, { middle }: TownPlan) => {
   const one = { cols: part.cols, rows: part.rows, cells, looks: world.looks } satisfies HexMap;
   return { one, on: (point: MapPoint | null) => cellOn(world, part, point), kindAt: (cell: number) => kindIn(one, cellOn(world, part, centerOf(world, cell))!) };
 };
-const LETTERS: Readonly<Record<string, TerrainLook>> = { g: 'grass', c: 'city', r: 'river', '=': 'road', '#': 'wall', G: 'gate' };
 /** Rows of a map with a river from north to south, with more of the same to both sides. */
 const withRiver = (rows: string) => drawn([...Array<string>(8).fill('g g g g r g g g g'), ...rows.trim().split('\n'), ...Array<string>(8).fill('g g g g r g g g g')].join('\n'), LETTERS);
 /** Cities, each with the cell in its middle, that have a river through them, or beside them. */
@@ -60,9 +62,9 @@ describe('closerTown', () => {
     const world = worldOf(map, 1, { cell: CAPITAL, quarters: [{ at: at(-0.6, 0), look: west }, { at: at(0.6, 0.2), look: east }], grounds: [{ at: at(0, 1.4), size: 0.3, look: 'graveyard' }], buildings: [{ at: at(0.5, 0) }, { at: at(-0.5, 0.2), look: 'ruins' }] });
     const plan = planOf(world);
     const { one, on } = around(world, plan);
-    const lookAt = (point: MapPoint | null) => one.looks[one.cells[on(point)!]];
+    const lookAt = (thing: TownThing | null) => one.looks[one.cells[on(thing!.at)!]];
     expect(plan.quarters.map(lookAt)).toEqual([west, east]);
-    expect(plan.quarters[0]!.x).toBeLessThan(plan.quarters[1]!.x);
+    expect(plan.quarters[0]!.at.x).toBeLessThan(plan.quarters[1]!.at.x);
     expect(plan.grounds.map(lookAt)).toEqual(['graveyard']);
     expect(plan.buildings.map(lookAt)).toEqual([{ kind: 'structure', size: 'large' }, 'ruins']);
     expect(world.towns).toEqual([{ middle: plan.middle, size: plan.size }]);
@@ -70,7 +72,7 @@ describe('closerTown', () => {
 
   it('has each building of a long row where every part has it', () => {
     const world = worldOf(map, 2, { cell: SECOND, buildings: rowOf(60).map(building => ({ ...building, look: 'graveyard' })) });
-    const stand = planOf(world).buildings.filter(point => point !== null);
+    const stand = planOf(world).buildings.flatMap(thing => (thing ? [thing.at] : []));
     expect(stand.length).toBeGreaterThan(20);
     for (const point of stand.filter((_, i) => i % 4 === 0)) {
       const part = partAt(world, point, 5, 4);
@@ -84,7 +86,8 @@ describe('closerTown', () => {
     const world = worldOf(one, 1, { cell: 83, quarters: [{ at: at(0.3, 0), look: 'industry' }] }, { cell: 82, quarters: [{ at: at(-0.1, 0), look: 'ruins' }], buildings: [{ at: at(0, 0.9) }] });
     const [first, second] = [planOf(world), planOf(world, 1)];
     const { one: near, on } = around(world, first);
-    expect([...first.quarters, ...second.quarters].map(point => near.looks[near.cells[on(point)!]])).toEqual(['industry', 'ruins']);
+    // A street can begin in the middle of a quarter.
+    expect([first, second].map(({ quarters: [quarter] }) => [...stepsFrom(gridOf(near), on(quarter!.at)!, 1).keys()].map(cell => kindIn(near, cell)).find(kind => kind !== 'road'))).toEqual(['industry', 'ruins']);
     expect([first.buildings.length, second.buildings.length]).toEqual([0, 1]);
   });
 
@@ -95,7 +98,7 @@ describe('closerTown', () => {
     const part = partAt(world, plan.middle, 80, 60);
     expect(world.job(part)).toEqual(plain.job(part));
     expect(plan.spots[3]).toBeNull();
-    spots.slice(0, 3).forEach((spot, i) => { expect(farFrom(plan.at(plan.spots[i]!), spot.at)).toBeLessThan(0.1); });
+    spots.slice(0, 3).forEach((spot, i) => { const { at: point, moved } = plan.spots[i]!; expect(farFrom(plan.at(point), spot.at)).toBeLessThan(0.1 + moved * 33 / 5000 / plan.size); });
     expect(farFrom(plan.at(plan.middle), at(0, 0))).toBeLessThan(0.01);
   });
 
@@ -104,7 +107,7 @@ describe('closerTown', () => {
     const plan = planOf(worldOf(map, 3, { cell, spots: [{ at: at(0, 0) }, { at: at(1, 0) }] }));
     expect(plan.size * 5 / 33).toBeCloseTo(1);
     expect(plan.gates).toEqual([]);
-    const way = plan.walk(plan.spots[0]!, plan.spots[1]!)!;
+    const way = plan.walk(plan.spots[0]!.at, plan.spots[1]!.at)!;
     expect(way.meters).toBeGreaterThan(600);
     expect(way.meters).toBeLessThan(1700);
   });
@@ -116,7 +119,7 @@ describe('closerTown', () => {
     expect(plan.gates.length).toBeGreaterThan(0);
     const gates = plan.gates.map(point => cellAt(world, point)!);
     expect(gates.map(kindAt)).toEqual(gates.map(() => 'gate'));
-    const ways = plan.spots.map(spot => plan.walk(spot!, plan.quarters[0]!)).filter(way => way !== null);
+    const ways = plan.spots.map(spot => plan.walk(spot!.at, plan.quarters[0]!.at)).filter(way => way !== null);
     expect(ways.length).toBeGreaterThan(1);
     for (const { meters, cells } of ways) {
       expect(cells.some(cell => gates.includes(cell))).toBe(true);
@@ -125,10 +128,10 @@ describe('closerTown', () => {
       expect(meters).toBe(Math.round(centres.slice(1).reduce((sum, centre, i) => sum + farFrom(centre, centres[i]), 0) * 5000 / 33));
       expect(centres.slice(1).every((centre, i) => farFrom(centre, centres[i]) < 1.2)).toBe(true);
     }
-    const { cells } = plan.walk(plan.quarters[0]!, plan.gates[0])!;
+    const { cells } = plan.walk(plan.quarters[0]!.at, plan.gates[0])!;
     expect(cells.filter(cell => ['road', 'gate'].includes(kindAt(cell)!)).length).toBeGreaterThan(cells.length / 2);
     // Into a building, but through none.
-    expect(plan.walk(plan.gates[0], plan.buildings[0]!)!.cells.at(-1)).toBe(cellAt(world, plan.buildings[0]!));
+    expect(plan.walk(plan.gates[0], plan.buildings[0]!.at)!.cells.at(-1)).toBe(cellAt(world, plan.buildings[0]!.at));
     expect(plan.walk(plan.gates[0], at(0, 0))).toBeNull();
   });
 
@@ -141,7 +144,7 @@ describe('closerTown', () => {
     const bare = around(without, planOf(without)).one;
     const over = [...near.cells.keys()].filter(at => kindIn(bare, at) === 'river' && kindIn(near, at) === 'road');
     const pieces = piecesOf({ ...near, looks: ['road', 'grass'], cells: [...near.cells.keys()].map(at => (over.includes(at) ? 0 : 1)) }, ['road']);
-    return { plan, near, bridges: new Set(pieces.values()).size, walk: plan.walk(plan.spots[0]!, plan.spots[1]!) };
+    return { plan, near, bridges: new Set(pieces.values()).size, walk: plan.walk(plan.spots[0]!.at, plan.spots[1]!.at) };
   };
 
   it('has bridges where a river goes through a town, as many as it is long, and none side by side', () => {
@@ -168,7 +171,69 @@ describe('closerTown', () => {
     expect(bridgesIn(...RIVERS.one, 1, 4).bridges).toBe(4);
   });
 
-  it('has them in a town of any size', { timeout: 60_000 }, () => {
+  it('puts nothing in the water, and what is in a town beside its houses', { timeout: 120_000 }, () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const { map: one, towns } = randomMap({ cols: 44, rows: 34, seed, towns: 2, rivers: 4, land: LANDS[seed % LANDS.length] });
+      const roll = new Chance(seed).rolls();
+      let next = 0;
+      const place = () => { const [far, east, south] = [1.2 * roll(next++), roll(next++) - 0.5, roll(next++) - 0.5]; return { at: at(far * east / farFrom(at(0, 0), at(east, south)), far * south / farFrom(at(0, 0), at(east, south))) }; };
+      const three = () => [place(), place(), place()];
+      const world = worldOf(one, seed, ...towns.map((cell): CloserTown => ({ cell, quarters: three().map(quarter => ({ ...quarter, look: 'industry' })), buildings: three(), spots: three() })));
+      towns.forEach((_, town) => {
+        const plan = planOf(world, town);
+        const things = [...plan.quarters, ...plan.buildings, ...plan.spots];
+        expect(things.length).toBe(9);
+        for (const thing of things) {
+          expect(['sea', 'lake', 'river'], `${seed} ${town}`).not.toContain(world.looks[thing!.on!]);
+          expect(thing!.water, `${seed} ${town}`).not.toBe(0);
+          // Two cells, the farthest ones of which are a little farther than twice the way to the next.
+          expect(thing!.houses, `${seed} ${town}`).toBeLessThan(2.3 * 5000 / 33);
+        }
+      });
+    }
+  });
+
+  it('puts what is to be by the water at the shore, and says how far that is from where it was to be', () => {
+    const [one, cell] = RIVERS.edge;
+    const wish = { at: at(-0.8, 0) };
+    const plan = planOf(worldOf(one, 2, { cell, quarters: [{ ...wish, by: 'river', look: 'ruins' }], buildings: [{ ...wish, by: 'river' }, wish], spots: [{ ...wish, by: 'river' }, { ...wish, by: 'sea' }, wish] }));
+    for (const thing of [plan.quarters[0]!, plan.buildings[0]!, plan.spots[0]!]) {
+      expect(thing.water).toBeLessThan(1.2 * 5000 / 33);
+      expect(thing.moved).toBeGreaterThan(500);
+    }
+    // There is no sea.
+    expect(plan.spots[1]).toEqual(plan.spots[2]);
+    expect(plan.spots[2]!.water).toBeGreaterThan(500);
+    expect(plan.buildings[1]!.moved).toBeLessThan(plan.buildings[0]!.moved);
+  });
+
+  it('has a town beside water on the first map at that, and one with a river through it where it was', () => {
+    for (let seed = 0; seed < 3; seed++) {
+      for (const [name, kinds] of [['beach', ['sea']], ['mouth', ['sea', 'river']], ['lake', ['lake']]] as const) {
+        const [one, cell] = COASTS[name];
+        const world = worldOf(one, seed, { cell });
+        const { one: near } = around(world, planOf(world));
+        const { centres } = gridOf(near);
+        const of = (...some: readonly string[]) => centres.filter((_, at) => some.includes(kindIn(near, at) ?? ''));
+        const houses = of('city', 'town');
+        const farTo = (water: MapPoint) => houses.reduce((least, house) => Math.min(least, farFrom(house, water)), Infinity);
+        for (const kind of kinds) expect(of(kind).reduce((least, water) => Math.min(least, farTo(water)), Infinity), `${name} ${kind} ${seed}`).toBeLessThan(2.3);
+      }
+      const [one, cell] = RIVERS.one;
+      expect(worldOf(one, seed).job(partAt(worldOf(one, seed), worldOf(one, seed).closer(centerOf(one, cell)), 64, 64)).slides).toEqual([]);
+    }
+  });
+
+  it('has houses around each quarter that is in the town, and a street from there', () => {
+    const world = worldOf(map, 1, { cell: SECOND, quarters: [{ at: at(1.25, 0), look: 'industry' }, { at: at(2.5, 0), look: 'ruins' }] });
+    const plan = planOf(world);
+    const { one } = around(world, plan);
+    expect(countOf(one, 'industry')).toBeGreaterThan(20);
+    expect(countOf(one, 'ruins')).toBe(0);
+    expect(plan.walk(plan.quarters[0]!.at, plan.middle)).not.toBeNull();
+  });
+
+  it('has bridges in a town of any size', { timeout: 60_000 }, () => {
     const [one, cell] = RIVERS.one;
     const world = closerWorld({ map: one, cellSize: 60, seed: 1, towns: [{ cell }] });
     expect(world.townJob(0).land.bridges.length).toBeGreaterThan(3);

@@ -74,7 +74,7 @@ const { cells } = closerCells(near.job(part));
 const city: HexMap = { cols: part.cols, rows: part.rows, cells, looks: near.looks };
 
 const { buildings: [cathedral], gates, walk } = closerTown(near.townJob(0));
-const way = walk(gates[0], cathedral!);   // { meters, cells }, or null where there is none
+const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where there is none
 // #endregion
 
 export { biomes, cathedral, city, foodAt, island, map, near, part, realm, rivers, roads, scene, towns, way, world };

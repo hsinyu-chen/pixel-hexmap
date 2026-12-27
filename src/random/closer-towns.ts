@@ -33,6 +33,8 @@ export interface Settlements {
   readonly walledIn: Int32Array;
 }
 
+/** What a town can be at. */
+export type Water = 'sea' | 'lake' | 'river';
 export const WATER: Kinds = ['sea', 'lake'];
 /** What stands as one building in land of another kind. */
 export const ALONE: Kinds = ['structure', 'manor'];

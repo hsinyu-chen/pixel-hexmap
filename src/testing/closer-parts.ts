@@ -65,6 +65,42 @@ export const drawn = (rows: string, looks: Readonly<Record<string, TerrainLook>>
   return { cols: lines[0].length, rows: lines.length, looks: Object.values(looks), cells: lines.flat().map(letter => (letter === '?' ? UNSEEN : letters.indexOf(letter))) };
 };
 
+export const LETTERS: Readonly<Record<string, TerrainLook>> = { g: 'grass', c: 'city', r: 'river', '=': 'road', '#': 'wall', G: 'gate', b: 'beach', s: 'sea', l: 'lake' };
+/** Countries with a town that has some land between itself and the water: the sea behind a beach, the same beside a river, and a lake. Each has a cell of the town. */
+export const COASTS = {
+  beach: [drawn(`
+    g g g g g g g g g g g g
+    g g g g g g g b b s s s
+    g g g = = g g b b s s s
+    g g = c c g g b s s s s
+    = = = c c c g b s s s s
+    g g g c c g g b s s s s
+    g g g g g g b b s s s s
+    g g g g g g b s s s s s
+    g g g g g g b s s s s s`, LETTERS), 52],
+  mouth: [drawn(`
+    g g g g g g g g g g g g
+    g g g g g g g b b s s s
+    g g g g g g g b s s s s
+    g g g g c c g b s s s s
+    g g g g c c g b s s s s
+    r r r r r r r r s s s s
+    g g g g g g g b b s s s
+    g g g g g g g b s s s s
+    g g g g g g g b s s s s`, LETTERS), 52],
+  lake: [drawn(`
+    g g g g g g g g g g g
+    g g g g g g g g g g g
+    g g g g g c g g g g g
+    g g g g c c g g g g g
+    g g g g g g g g g g g
+    g g g g l l l g g g g
+    g g g l l l l g g g g
+    g g g g l l g g g g g
+    g g g g g g g g g g g
+    g g g g g g g g g g g`, LETTERS), 38],
+} as const;
+
 /** The pieces that the cells of `kinds` hang together in, each cell of them with the first one of its own. */
 export const piecesOf = (one: HexMap, kinds: readonly string[]) => {
   const grid = gridOf(one);

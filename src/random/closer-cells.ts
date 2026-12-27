@@ -8,7 +8,7 @@ import { drawnLines, spotOf, type DrawnLine, type Spot } from './closer-drawn.js
 import type { CloserJob } from './closer-job.js';
 import { LandUnder } from './closer-land.js';
 import { SLOT } from './closer-looks.js';
-import { ALONE, WATER, type Kind } from './closer-towns.js';
+import { ALONE, WATER, type Kind, type Water } from './closer-towns.js';
 import { farFrom, gridOf, stepsFrom, type Grid } from './grid.js';
 
 /** How many kilometres of a settlement each of its cells on the first map stands for, where that has it larger than it is. */
@@ -71,6 +71,12 @@ export interface Laid {
   readonly taken: Uint8Array;
   /** Never seen, or in water that is no river. */
   readonly isBarred: (cell: number) => boolean;
+  /** What water a cell is in, under a bridge too; null for none, and for a pond. */
+  readonly waterAt: (cell: number) => Water | null;
+  /** Whether a cell is land that somebody has seen, and no pond. */
+  readonly isDry: (cell: number) => boolean;
+  /** From about -1 to 1, little by little from one cell to the next: how far the edge of something is off where it should be. */
+  readonly off: ArrayLike<number>;
   readonly rivers: DrawnLine;
   readonly walls: DrawnLine;
   /** The settlement that is built where a cell is, its streets and rivers with it; -1 for none. */
@@ -79,8 +85,8 @@ export interface Laid {
   readonly townAt: (cell: number) => number;
   /** The place in the `quarters` of the job of the one of a settlement that is nearest to a cell; -1 where it has none. */
   readonly quarterAt: (cell: number, town: number) => number;
-  /** For each of the `buildings` of the job the cell that it stands on; null for one that has no room. */
-  readonly buildings: readonly (number | null)[];
+  /** For each of the `buildings` of the job the cell that it stands on, and what was there; null for one that has no room. */
+  readonly buildings: readonly ({ readonly cell: number; readonly on: number } | null)[];
 }
 
 /** The cells of a part of a closer map, from what `job` of `closerWorld` says of it: the same wherever that is, in a worker too. */
@@ -100,14 +106,14 @@ export function closerCells(job: CloserJob): CloserCells {
 }
 
 /** Where things of the first map are on the closer one that `job` is a part of. */
-export function bendOf({ cellSize, by, seed }: Pick<CloserJob, 'cellSize' | 'by' | 'seed'>, gatherings: CloserJob['gatherings']): { readonly bend: Bend; readonly chance: Chance } {
+export function bendOf({ cellSize, by, seed, gatherings, slides }: Pick<CloserJob, 'cellSize' | 'by' | 'seed' | 'gatherings' | 'slides'>): { readonly bend: Bend; readonly chance: Chance } {
   const chance = new Chance(seed);
-  return { bend: new Bend(gatherings, by, Math.min(1, TOWN_CELL / cellSize), chance), chance };
+  return { bend: new Bend(gatherings, slides, by, Math.min(1, TOWN_CELL / cellSize), chance), chance };
 }
 
 export function laidOut(job: CloserJob): Laid {
   const { first, west, north, cols, rows, quarters } = job;
-  const { bend, chance } = bendOf(job, job.gatherings);
+  const { bend, chance } = bendOf(job);
   const [left, top] = [west - RIM, north - RIM - north % 2];
   const grid = partOf(left, top, cols + 2 * RIM, rows + 2 * RIM + north % 2);
   const spotAt = (cell: number): Spot => [left + cell % grid.cols, top + Math.floor(cell / grid.cols)];
@@ -147,7 +153,18 @@ export function laidOut(job: CloserJob): Laid {
   const own = Int32Array.from(ground, (cell, i) => land.lookOf(cell < 0 ? within[i] : cell));
   const cells = own.map((look, i) => (ground[i] < 0 ? look + SLOT.grass : look));
   const taken = new Uint8Array(grid.count);
-  const builtAt = (cell: number) => land.townOf(ground[cell]);
+  const homes = new Map<number, number>();
+  for (const { town, look, rows: runs } of job.homes) {
+    for (const [row, from, to] of runs) {
+      for (let col = from; col <= to; col++) {
+        const cell = cellAt([col, row]);
+        if (cell === null) continue;
+        homes.set(cell, town);
+        cells[cell] = own[cell] = look;
+      }
+    }
+  }
+  const builtAt = (cell: number) => homes.get(cell) ?? land.townOf(ground[cell]);
   /** In the water of the first map; a pond is no more in the way than the land around it. */
   const isWet = (cell: number) => WATER.includes(land.kindOf(ground[cell]));
   const isBarred = (cell: number) => cells[cell] === UNSEEN || isWet(cell);
@@ -156,8 +173,8 @@ export function laidOut(job: CloserJob): Laid {
   const isTilled = new Uint8Array(grid.count);
   ground.forEach((cell, i) => {
     if (cells[i] === UNSEEN) return;
-    const kind = cell < 0 ? 'grass' : land.kindOf(cell);
-    if (land.townOf(cell) >= 0) {
+    const kind = homes.has(i) ? kinds.get(own[i]) ?? null : cell < 0 ? 'grass' : land.kindOf(cell);
+    if (builtAt(i) >= 0) {
       taken[i] = TAKEN.houses;
       const isAlone = ALONE.includes(kind);
       if (kind !== 'city' && !isAlone) return;
@@ -224,16 +241,20 @@ export function laidOut(job: CloserJob): Laid {
     taken[cell] = TAKEN.road;
   }
 
+  const isNoPond = (cell: number) => taken[cell] !== TAKEN.open || cells[cell] !== own[cell] + SLOT.lake;
+  const waterAt = (cell: number) => (isWet(cell) ? land.kindOf(ground[cell]) as Water : drawn.rivers.has(cell) ? 'river' : null);
+  const isDry = (cell: number) => waterAt(cell) === null && cells[cell] !== UNSEEN && isNoPond(cell);
   const buildings = job.buildings.map(({ at, town, look }) => {
     const target = cellAt(at);
     if (target === null) return null;
-    const isFree = (cell: number) => (taken[cell] === TAKEN.open || taken[cell] === TAKEN.houses || taken[cell] === TAKEN.ground) && !isBarred(cell) && !grid.neighbours[cell].some(beside => taken[beside] === TAKEN.building);
-    const free = [...stepsFrom(grid, target, FAR_OFF).keys()].filter(isFree);
-    const cell = free.find(one => taken[one] === TAKEN.houses && (town < 0 || builtAt(one) === town)) ?? free[0] as number | undefined;
+    const isFree = (cell: number) => isFreeFor(grid, taken, cell) && !isBarred(cell);
+    const free = town === null ? [target] : [...stepsFrom(grid, target, FAR_OFF).keys()].filter(isFree);
+    const cell = free.find(one => town !== null && taken[one] === TAKEN.houses && (town < 0 || builtAt(one) === town)) ?? free[0] as number | undefined;
     if (cell === undefined) return null;
+    const on = cells[cell];
     cells[cell] = look < 0 ? own[cell] + SLOT.large : look;
     taken[cell] = TAKEN.building;
-    return cell;
+    return { cell, on };
   });
 
   const townOn = (cell: number) => (builtAt(cell) >= 0 ? builtAt(cell) : land.insideOf(ground[cell]));
@@ -241,7 +262,12 @@ export function laidOut(job: CloserJob): Laid {
     const town = townOn(cell);
     return town >= 0 || !drawn.walls.has(cell) || isBarred(cell) ? town : grid.neighbours[cell].map(townOn).find(one => one >= 0) ?? -1;
   };
-  return { grid, cellAt, spotAt, isInPart, cells, within, taken, isBarred, rivers: drawn.rivers, walls: drawn.walls, builtAt, townAt, quarterAt, buildings };
+  return { grid, cellAt, spotAt, isInPart, cells, within, taken, isBarred, waterAt, isDry, off: fields.rises, rivers: drawn.rivers, walls: drawn.walls, builtAt, townAt, quarterAt, buildings };
+}
+
+/** Whether a building can stand on a cell, not beside another one. */
+export function isFreeFor({ neighbours }: Grid, taken: Uint8Array, cell: number): boolean {
+  return (taken[cell] === TAKEN.open || taken[cell] === TAKEN.houses || taken[cell] === TAKEN.ground) && !neighbours[cell].some(beside => taken[beside] === TAKEN.building);
 }
 
 function centreOf(cell: number, cols: number): MapPoint {

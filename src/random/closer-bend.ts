@@ -1,5 +1,6 @@
 import type { MapPoint } from '../hex-layout.js';
 import type { Chance } from './chance.js';
+import { moved, movedBack, type Slide } from './closer-slide.js';
 import type { Gathering } from './closer-towns.js';
 import { farFrom } from './grid.js';
 
@@ -16,14 +17,14 @@ export const coarserBy = (finer: number, at: number): number => (at - PAD) / fin
 
 /**
  * Between a map and the closer one: a map has its settlements larger than they are, so on the closer one they are gathered around their middle, with the land
- * around them spread out to where they were; and nothing on it is as straight as a copy would be.
+ * around them spread out to where they were, and those by the water are moved to it; and nothing on it is as straight as a copy would be.
  */
 export class Bend {
   private readonly east: (at: MapPoint) => number;
   private readonly south: (at: MapPoint) => number;
 
   /** @param scale How large settlements are beside what the map has them as, up to 1. */
-  constructor(private readonly gatherings: readonly Gathering[], private readonly finer: number, readonly scale: number, chance: Chance) {
+  constructor(private readonly gatherings: readonly Gathering[], private readonly slides: readonly Slide[], private readonly finer: number, readonly scale: number, chance: Chance) {
     this.east = chance.hills(finer * ACROSS, ROUGH);
     this.south = chance.hills(finer * ACROSS, ROUGH);
   }
@@ -55,12 +56,12 @@ export class Bend {
 
   /** From where the map has something to where it is with settlements in their real size. */
   gathered(at: MapPoint): MapPoint {
-    return this.around(at, (far, { inner, outer }) => (far < inner ? far * this.scale : inner * this.scale + (far - inner) * (outer - inner * this.scale) / (outer - inner)));
+    return this.slides.reduce(moved, this.around(at, (far, { inner, outer }) => (far < inner ? far * this.scale : inner * this.scale + (far - inner) * (outer - inner * this.scale) / (outer - inner))));
   }
 
   /** The other way than {@link gathered}. */
   spread(at: MapPoint): MapPoint {
-    return this.around(at, (far, { inner, outer }) => (far < inner * this.scale ? far / this.scale : inner + (far - inner * this.scale) * (outer - inner) / (outer - inner * this.scale)));
+    return this.around(this.slides.reduceRight(movedBack, at), (far, { inner, outer }) => (far < inner * this.scale ? far / this.scale : inner + (far - inner * this.scale) * (outer - inner) / (outer - inner * this.scale)));
   }
 
   private off(at: MapPoint): MapPoint {
