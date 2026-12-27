@@ -18,8 +18,8 @@ function numberOf(run: string): number {
   return sum + last;
 }
 
-/** 數十 and 十幾: some tens, and ten and some, but not 里數百二十, where the first two are a word. */
-const VAGUE = /(?:[幾几]|(?<![里程日天步人])[數数])(?:[十百千萬]|10+(?!\d))|[十百千萬0][數数幾几]/;
+/** 數十 and 十幾: some tens, and ten and some. In 里程數百二十里 the number goes on after the first signs, and 數 is the end of a word. */
+const VAGUE = /[數数幾几](?:[十百千萬]+(?![〇一二三四五六七八九])|10+(?!\d))|[十百千萬0][數数幾几]/;
 
 /** The number in the words of a setting, in digits or in Chinese or Japanese numerals; null without one, with more than one, or with one that is not definite. */
 export function numberIn(words: string): number | null {
