@@ -11,9 +11,10 @@ import { Land } from './tile-land.js';
 import { hash, noise } from './tile-noise.js';
 import { mapPainter, waterPainter } from './tile-paint.js';
 import { Relief } from './tile-relief.js';
-import { CHUNK_SIDE, LEVELS, blockOf, boxOfChunk, hasWaves, levelSize, type ChunkSpot } from './view-levels.js';
+import { CHUNK_SIDE, ViewLevels, type ChunkSpot } from './view-levels.js';
 
 const SIZE = 420;
+const LEVELS = ViewLevels.ofMap({ cols: SIZE, rows: SIZE });
 /** How a cell of a map looks, by the index of the look, from how high it lies: a number that goes from 0 to 1 slowly. */
 type LookAt = (col: number, row: number, high: number) => number;
 
@@ -96,20 +97,20 @@ describe('ChunkPainter', () => {
     });
 
     it.each([0, 1, 2, 3, 4])('of level %i as they are on the whole map, on either side of where one land ends, and at its edges', level => {
-      const { side, view } = LEVELS[level];
+      const { side, view } = LEVELS.all[level];
       const isLit = level % 2 === 0;
       const map = isLit ? LIT : DAY;
-      const isWet = hasWaves(level);
+      const isWet = LEVELS.hasWaves(level);
       const scene = scenes(side, view);
       const whole = new Land(isLit ? litScene(scene) : scene);
-      const { width, height } = levelSize(MAPS[name], level);
+      const { width, height } = LEVELS.sizeOf(level);
       const last = { x: Math.ceil(width / CHUNK_SIDE) - 1, y: Math.ceil(height / CHUNK_SIDE) - 1 };
       const half = Math.floor(last.x / 2);
-      const across = [half, half + 1, half + 2, half + 3].find(x => blockOf({ level, x, y: 0 }) !== blockOf({ level, x: x + 1, y: 0 }))!;
+      const across = [half, half + 1, half + 2, half + 3].find(x => LEVELS.blockOf({ level, x, y: 0 }) !== LEVELS.blockOf({ level, x: x + 1, y: 0 }))!;
       const spots = [{ x: across, y: across }, { x: across + 1, y: across }, { x: across, y: across + 1 }, { x: 0, y: 0 }, { x: last.x, y: across }, { x: across, y: last.y }].map(at => ({ level, ...at }));
       let count = 0;
       for (const spot of spots) {
-        const box = boxOfChunk(spot, MAPS[name]);
+        const box = LEVELS.boxOfChunk(spot);
         const goal = goalOf(whole, box, map, isWet);
         count += [...goal.values()].flatMap(picturesOf).length;
         expect(differences(chunkOf(painter, spot, [map, 'veil', ...(isWet ? [waterOf(map)] : [])]), goal)).toEqual([]);
@@ -145,7 +146,7 @@ describe('ChunkPainter', () => {
       expect([0, 1, 3].map(x => madeFor(x === 0 ? plain : null, x))).toEqual([1, 0, 0]);
       expect([4, 5, 1].map(x => madeFor(null, x))).toEqual([1, 0, 1]);
       const answer = answerOf(painter, { kind: 'paint', spot: { level: 0, x: 0, y: 0 }, parts: [DAY] });
-      expect(answer.kind === 'chunk' && answer.blocks).toEqual([blockOf({ level: 0, x: 0, y: 0 })]);
+      expect(answer.kind === 'chunk' && answer.blocks).toEqual([LEVELS.blockOf({ level: 0, x: 0, y: 0 })]);
     });
 
     it('it for the next map where all that it goes by is the same, whatever changed elsewhere', () => {

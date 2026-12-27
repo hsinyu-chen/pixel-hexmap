@@ -1,22 +1,55 @@
 import { describe, expect, it } from 'vitest';
-import { CHUNK_SIDE, COARSEST, keyOf, levelFor, levelSize } from './view-levels.js';
+import { CHUNK_SIDE, ViewLevels, keyOf } from './view-levels.js';
 import { chunksWanted, coarseAround } from './view-plan.js';
 
 const SIZE = { cols: 300, rows: 200 };
+const LEVELS = ViewLevels.ofMap(SIZE);
+const COARSEST = LEVELS.all.length - 1;
 /** What a window of 1200 × 800 pixels shows, cells 24 pixels wide, with its top left corner at a chunk. */
-const { width, height } = levelSize(SIZE, 0);
+const { width, height } = LEVELS.sizeOf(0);
 const part = { left: 2560 / width, top: 2560 / height, right: 3760 / width, bottom: 3360 / height };
 const still = { part, dx: 0, dy: 0 };
 
-describe('levelFor', () => {
+describe('levelFor of ViewLevels', () => {
   it.each([[96, 24], [24, 24], [23.99, 24], [23, 12], [12, 12], [7, 6], [6, 6], [5, 4], [3, 2], [2, 2], [0.4, 2]])('takes for cells %f pixels of the screen wide those of %i', (side, painted) => {
-    expect(levelSize(SIZE, levelFor(side)).width).toBe((SIZE.cols + 0.5) * painted);
+    expect(LEVELS.sizeOf(LEVELS.levelFor(side)).width).toBe((SIZE.cols + 0.5) * painted);
+  });
+});
+
+describe('ViewLevels of several sources', () => {
+  const [near, far, farthest] = [{ cols: 1000, rows: 701 }, { cols: 200, rows: 141 }, { cols: 67, rows: 47 }];
+  const levels = ViewLevels.ofSources([near, far, farthest]);
+
+  it('has of each what is farther than the one before', () => {
+    expect(levels.all.map(({ side, across, source }) => [side, across, source])).toEqual([[24, 1, 0], [12, 1, 0], [6, 1, 0], [4, 1, 0], [2, 1, 0], [6, 5, 1], [4, 5, 1], [2, 5, 1], [4, 15, 2], [2, 15, 2]]);
+    expect([24, 2, 1.5, 0.5, 0.3, 0.1].map(side => levels.levelFor(side))).toEqual([0, 4, 5, 7, 8, 9]);
+  });
+
+  it('has the farther sources under one, the farthest the lowest, and asks for what is in sight of the next one before all else', () => {
+    expect([0, 4, 5, 7, 8, 9].map(level => levels.under(level))).toEqual([[9, 7], [9, 7], [9], [9], [9], [9]]);
+    const wanted = chunksWanted({ part: { left: 0.4, top: 0.4, right: 0.5, bottom: 0.5 }, dx: 0, dy: 0 }, 1, levels);
+    expect([wanted[0].spot.level, wanted[0].why]).toEqual([7, 'under']);
+    expect([wanted[1].spot.level, wanted[1].why]).toEqual([1, 'seen']);
+  });
+
+  it('lays the grids of all of them on each other', () => {
+    const { left, top } = levels.pixelsOf({ left: 0.25 / 1000.5, top: 0.25 / 701.5, right: 1, bottom: 1 }, 7);
+    expect(left).toBeCloseTo(0.25 * 2);
+    expect(top).toBeCloseTo(0.25 * 2);
+    const { right, bottom } = levels.pixelsOf({ left: 0, top: 0, right: 1000.25 / 1000.5, bottom: 1 }, 7);
+    expect(right).toBeCloseTo(200.25 * 2);
+    expect(bottom).toBeLessThanOrEqual(levels.sizeOf(7).height);
+  });
+
+  it('refuses sizes that do not follow from each other', () => {
+    expect(() => ViewLevels.ofSources([near, { cols: 250, rows: 176 }])).toThrow('Level 1');
+    expect(() => ViewLevels.ofSources([near, far, far])).toThrow('Level 2');
   });
 });
 
 describe('chunksWanted', () => {
   it('has what is in sight first, then what is right around that, then the coarsest level', () => {
-    const wanted = chunksWanted(still, 0, SIZE);
+    const wanted = chunksWanted(still, 0, LEVELS);
     const isSeen = ({ x, y }: { x: number; y: number }) => x >= 10 && x <= 14 && y >= 10 && y <= 13;
     expect(wanted.slice(0, 20).every(({ spot, why }) => isSeen(spot) && why === 'seen')).toBe(true);
     const others = wanted.slice(20).findIndex(({ why }) => why !== 'near') + 20;
@@ -28,7 +61,7 @@ describe('chunksWanted', () => {
 
   it('has the water near what is in sight after the coarsest level, where the cells are large enough to see it', () => {
     const flows = [0, 1, 2].map(level => {
-      const [wanted, dry] = [true, false].map(isMoving => chunksWanted(still, level, SIZE, isMoving));
+      const [wanted, dry] = [true, false].map(isMoving => chunksWanted(still, level, LEVELS, isMoving));
       expect(wanted.filter(({ why }) => why !== 'water')).toEqual(dry);
       const water = wanted.filter(({ why }) => why === 'water').map(({ spot }) => keyOf(spot));
       if (water.length > 0) {
@@ -42,7 +75,7 @@ describe('chunksWanted', () => {
 
   it('goes ahead the way that is scrolled, and leaves what lies behind', () => {
     const far = (dx: number) => {
-      const columns = chunksWanted({ part, dx, dy: 0 }, 0, SIZE).filter(({ spot }) => spot.level === 0).map(({ spot: { x } }) => x);
+      const columns = chunksWanted({ part, dx, dy: 0 }, 0, LEVELS).filter(({ spot }) => spot.level === 0).map(({ spot: { x } }) => x);
       return [Math.min(...columns), Math.max(...columns)];
     };
     const [west, east] = far(0);
@@ -58,8 +91,8 @@ describe('chunksWanted', () => {
 
 describe('coarseAround', () => {
   it('is all of a map of up to a thousand cells, and as much around what is in sight of a larger one', () => {
-    expect(coarseAround(part, SIZE)).toEqual({ left: 0, top: 0, right: 601, bottom: 401 });
-    const { left, right } = coarseAround({ left: 0.5, top: 0.5, right: 0.51, bottom: 0.51 }, { cols: 4000, rows: 4000 });
+    expect(coarseAround(part, COARSEST, LEVELS)).toEqual({ left: 0, top: 0, right: 601, bottom: 401 });
+    const { left, right } = coarseAround({ left: 0.5, top: 0.5, right: 0.51, bottom: 0.51 }, COARSEST, ViewLevels.ofMap({ cols: 4000, rows: 4000 }));
     expect(right - left).toBeGreaterThan(2000);
     expect(right - left).toBeLessThan(3000);
   });

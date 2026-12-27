@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChunkCrew, type Reply } from './chunk-crew.js';
 import type { Answer, News, Question } from './chunk-painter.js';
-import { blockOf, type ChunkSpot } from './view-levels.js';
+import { ViewLevels, type ChunkSpot } from './view-levels.js';
 
 /** A worker that keeps what it is asked, and answers when it is told to. */
 class AskedWorker {
@@ -24,8 +24,9 @@ class AskedWorker {
   private answered = 0;
 }
 
+const LEVELS = ViewLevels.ofMap({ cols: 1000, rows: 100 });
 /** Chunks of the closest level, by their column in the first row: four beside each other are of one block. */
-const chunks = (...columns: readonly number[]) => columns.map(x => ({ spot: { level: 0, x, y: 0 }, parts: ['day'] }));
+const chunks = (...columns: readonly number[]) => columns.map(x => ({ spot: { level: 0, x, y: 0 }, parts: ['day'], block: LEVELS.blockOf({ level: 0, x, y: 0 }) }));
 const columnsOf = ({ asked }: AskedWorker) => asked.map(({ x }) => x);
 
 describe('ChunkCrew', () => {
@@ -59,14 +60,14 @@ describe('ChunkCrew', () => {
     crew.paint(chunks(1, 8), true);
     expect(workers.map(columnsOf)).toEqual([[0, 1], [4, 8]]);
     crew.paint(chunks(2, 3), true);
-    workers[1].answer([blockOf(workers[1].asked[0])]);
+    workers[1].answer([LEVELS.blockOf(workers[1].asked[0])]);
     crew.paint(chunks(2, 3), true);
     expect(columnsOf(workers[1])).toEqual([4, 8, 2]);
   });
 
   it('goes by the blocks that a painter says it has kept, and by those it is asked for since', () => {
     crew.paint(chunks(0, 4), true);
-    workers[0].answer([blockOf({ level: 0, x: 8, y: 0 })]);
+    workers[0].answer([LEVELS.blockOf({ level: 0, x: 8, y: 0 })]);
     crew.paint(chunks(0, 12, 9), true);
     expect(columnsOf(workers[0])).toEqual([0, 9, 0]);
     expect(replies).toHaveLength(1);

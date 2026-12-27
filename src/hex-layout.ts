@@ -8,7 +8,7 @@ export interface MapPoint {
 const ROW_SHIFT = 0.25;
 
 /** The room around the grid on every side of the drawn map, in cells, which the hexagons on its edge reach into. */
-const PAD = 0.25;
+export const PAD = 0.25;
 
 /** The distance from a hexagon's centre to its slanted sides, in cells, and the unit normal of those sides. */
 const SLANT = 0.5547;
@@ -96,6 +96,16 @@ export function cellsIn(part: MapPart, { west, north, east, south }: CellRect): 
 /** The rectangle of all cells of `part`, for what is not asked at every pixel: V8 keeps numbers that can have a fraction in a {@link CellRect}, which are slow to count cells with. */
 export function extentOf({ cols, rows, west, north }: MapPart): CellRect {
   return { west, north, east: west + cols - 1, south: north + rows - 1 };
+}
+
+/** Whether two rectangles have a cell in common. */
+export function share(a: CellRect, b: CellRect): boolean {
+  return a.west <= b.east && b.west <= a.east && a.north <= b.south && b.north <= a.south;
+}
+
+/** The part of `rect` that is in `all`. */
+export function inside(rect: CellRect, all: CellRect): CellRect {
+  return { west: Math.max(rect.west, all.west), north: Math.max(rect.north, all.north), east: Math.min(rect.east, all.east), south: Math.min(rect.south, all.south) };
 }
 
 /** The six sides of a hexagon clockwise from the east: how far the centre of the cell past each is off its own. The one across from a side is three on. */

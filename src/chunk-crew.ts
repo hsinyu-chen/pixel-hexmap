@@ -1,7 +1,7 @@
-import { ChunkPainter, type Answer, type News, type Question } from './chunk-painter.js';
+import { ChunkPainter, isNews, type Answer, type News, type PartCells, type Question } from './chunk-painter.js';
 import { FIRST_PIECE_PIXELS, pacedSteps, pageTurn } from './page-turn.js';
 import { clamp } from './tile-values.js';
-import { blockOf, keyOf, type ChunkSpot } from './view-levels.js';
+import { keyOf, type ChunkSpot } from './view-levels.js';
 
 const USUAL_WORKERS = 3;
 /** How many questions a painter has at once, so that it need not wait for the next one, and how many where nobody waits for the answer: it could keep one from being answered that somebody does. */
@@ -10,8 +10,8 @@ const MOST_WAITING = { urgent: 2, other: 1 };
 /** Something that paints chunks, and answers questions in their order. */
 interface Painter {
   /** What it has not answered yet, in order. */
-  readonly waiting: { readonly question: Question; readonly isUrgent: boolean; readonly version: number }[];
-  /** The {@link blockOf} each land it has kept, as far as is known. */
+  readonly waiting: { readonly question: Question; readonly isUrgent: boolean; readonly version: number; readonly block: string | null }[];
+  /** The block of each land it has kept, as far as is known. */
   blocks: readonly string[];
   readonly post: (message: News | Question) => void;
   readonly end: () => void;
@@ -21,6 +21,10 @@ interface Painter {
 export interface ChunkOrder {
   readonly spot: ChunkSpot;
   readonly parts: readonly string[];
+  /** Tells the chunks that are painted from the same land from all others. */
+  readonly block: string;
+  /** Gives what it is painted from once it is, where the painters do not have the map as a whole. */
+  readonly landOf?: () => PartCells;
 }
 
 /** Who paints. */
@@ -34,8 +38,8 @@ export interface CrewOptions {
 /** What a painter answers, or what went wrong. */
 export type Outcome = Answer | { readonly kind: 'failed'; readonly error: unknown };
 
-/** What a painter answers, or what went wrong with the map of `version`. */
-export type Reply = Answer | { readonly kind: 'failed'; readonly error: unknown; readonly version: number };
+/** What a painter answers, or what went wrong with a question about the map of `version`. */
+export type Reply = Answer | { readonly kind: 'failed'; readonly error: unknown; readonly version: number; readonly question: Question };
 
 const usualWorker = () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 
@@ -43,7 +47,7 @@ const usualWorker = () => new Worker(new URL('./worker.js', import.meta.url), { 
 export class ChunkCrew {
   private painters: Painter[] = [];
   /** The last of each, for one that comes later. */
-  private map: Extract<News, { readonly kind: 'map' }> | null = null;
+  private map: Exclude<News, { readonly kind: 'regions' }> | null = null;
   private regions: News | null = null;
 
   constructor(private readonly onReply: (reply: Reply) => void, { workers = USUAL_WORKERS, createWorker = usualWorker }: CrewOptions = {}) {
@@ -57,14 +61,19 @@ export class ChunkCrew {
   }
 
   tell(news: News): void {
-    if (news.kind === 'map') this.map = news;
-    else this.regions = news;
+    if (news.kind === 'regions') this.regions = news;
+    else this.map = news;
     for (const { post } of this.painters) post(news);
   }
 
   /** Has the one that knows most of the last map find what changed. */
   compare(levels: readonly number[], isLit: boolean): void {
-    this.give(this.painters[0], { question: { kind: 'compare', levels, isLit }, isUrgent: true });
+    this.give(this.painters[0], { question: { kind: 'compare', levels, isLit }, isUrgent: true, block: null });
+  }
+
+  /** Has one of them find how many cells around a block of a level have to be known. */
+  measure(level: number): void {
+    this.give(this.freest(), { question: { kind: 'room', level }, isUrgent: true, block: null });
   }
 
   /** Whether another chunk can be painted. */
@@ -82,13 +91,13 @@ export class ChunkCrew {
       const painter = this.freest();
       const next = this.nextFor(painter, left);
       left = left.filter(order => order !== next);
-      this.give(painter, { question: { kind: 'paint', ...next }, isUrgent });
+      this.give(painter, { question: { kind: 'paint', spot: next.spot, parts: next.parts, land: next.landOf?.() }, isUrgent, block: next.block });
     }
   }
 
   private nextFor({ blocks }: Painter, orders: readonly ChunkOrder[]): ChunkOrder {
     const taken = new Set(this.painters.flatMap(painter => painter.blocks));
-    return orders.find(({ spot }) => blocks.includes(blockOf(spot))) ?? orders.find(({ spot }) => !taken.has(blockOf(spot))) ?? orders[0];
+    return orders.find(({ block }) => blocks.includes(block)) ?? orders.find(({ block }) => !taken.has(block)) ?? orders[0];
   }
 
   /** Whether any of the `parts` of a chunk is asked for already. */
@@ -105,20 +114,22 @@ export class ChunkCrew {
     return this.painters.reduce((best, painter) => (painter.waiting.length < best.waiting.length ? painter : best));
   }
 
-  private give(painter: Painter, { question, isUrgent }: Omit<Painter['waiting'][number], 'version'>): void {
-    painter.waiting.push({ question, isUrgent, version: this.map?.version ?? 0 });
-    if (question.kind === 'paint') painter.blocks = [...painter.blocks, blockOf(question.spot)];
+  private give(painter: Painter, { question, isUrgent, block, version }: Omit<Painter['waiting'][number], 'version'> & { readonly version?: number }): void {
+    painter.waiting.push({ question, isUrgent, block, version: version ?? (question.kind === 'paint' ? question.land?.version : null) ?? this.map?.version ?? 0 });
+    if (block !== null) painter.blocks = [...painter.blocks, block];
     painter.post(question);
   }
 
   /** Passes on what `painter` made of the first question that waits. */
   private take(painter: Painter, outcome: Outcome): void {
-    const { version = 0, question } = painter.waiting.shift() ?? {};
-    if (outcome.kind === 'chunk') painter.blocks = [...outcome.blocks, ...painter.waiting.flatMap(asked => (asked.question.kind === 'paint' ? [blockOf(asked.question.spot)] : []))];
+    const asked = painter.waiting.shift();
+    if (!asked) return;
+    const { version, question } = asked;
+    if (outcome.kind === 'chunk') painter.blocks = [...outcome.blocks, ...painter.waiting.flatMap(({ block }) => block ?? [])];
     if (outcome.kind !== 'failed') this.onReply(outcome);
     // It can be the map before that cannot be painted: nothing is known to be the same then.
-    else if (question?.kind === 'compare') this.onReply({ kind: 'changes', version, boxes: new Map() });
-    else this.onReply({ ...outcome, version });
+    else if (question.kind === 'compare') this.onReply({ kind: 'changes', version, boxes: new Map() });
+    else this.onReply({ ...outcome, version, question });
   }
 
   private inWorker(worker: Worker): Painter {
@@ -148,7 +159,7 @@ export class ChunkCrew {
     };
     let last = Promise.resolve();
     const post = (message: News | Question) => {
-      last = last.then(() => (message.kind === 'map' || message.kind === 'regions' ? chunks.hear(message) : answer(message)));
+      last = last.then(() => (isNews(message) ? chunks.hear(message) : answer(message)));
     };
     const painter: Painter = { waiting: [], blocks: [], post, end: () => over.abort() };
     return painter;
@@ -163,6 +174,7 @@ export class ChunkCrew {
       this.painters.push(this.onPage());
       for (const news of [this.map, this.regions]) if (news) this.painters[0].post(news);
     }
+    // Each stays a question about the map it was asked of: the one there is by now can be of another kind.
     for (const asked of painter.waiting) this.give(this.freest(), asked);
   }
 }

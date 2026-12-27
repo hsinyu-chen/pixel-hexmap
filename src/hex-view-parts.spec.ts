@@ -4,12 +4,13 @@ import type { HexMap } from './hex-map.js';
 import { WorkerHere } from './testing/scrolled-page.js';
 import { ViewBench, mapOf, seenAt } from './testing/view-bench.js';
 import { hash, noise } from './tile-noise.js';
-import { CHUNK_SIDE, blockOf } from './view-levels.js';
+import { CHUNK_SIDE, ViewLevels } from './view-levels.js';
 
 const [COLS, ROWS] = [130, 34];
 const LETTERS = ['m', 'm', 'g', 'f', 'c', 'g', 'w', 't'];
 /** Land of all kinds, wider than what is painted from one land from close by. */
 const WIDE = mapOf(Array.from({ length: ROWS }, (_, row) => Array.from({ length: COLS }, (_, col) => (row === 21 ? 'r' : LETTERS[Math.min(7, Math.floor((noise(col / 6, row / 6, 3) * 1.4 - 0.2) * 8))] ?? 'g')).join('')));
+const LEVELS = ViewLevels.ofMap(WIDE);
 const at = (col: number, row: number) => row * COLS + col;
 const withCells = (map: HexMap, cells: readonly number[], look: (was: number, i: number) => number): HexMap => {
   const own = Array.from(map.cells);
@@ -49,7 +50,7 @@ describe('HexView, which paints a map from lands of parts of it', () => {
   it.each([[24, 4], [6, 2]])('shows a change right where one of them ends and the next begins, with cells %i pixels wide', async (side, chunks) => {
     const edge = chunks * CHUNK_SIDE;
     const level = side === 24 ? 0 : 2;
-    expect(blockOf({ level, x: chunks - 1, y: 0 })).not.toBe(blockOf({ level, x: chunks, y: 0 }));
+    expect(LEVELS.blockOf({ level, x: chunks - 1, y: 0 })).not.toBe(LEVELS.blockOf({ level, x: chunks, y: 0 }));
     const col = Math.floor(edge / side);
     const changed = [-1, 0].map(off => withCells(WIDE, [at(col + off, 12)], nextLook));
     await expectAll([WIDE, ...changed], side, [edge - 100, Math.max(0, 12 * side - 80)]);
@@ -80,7 +81,7 @@ describe('HexView, which paints a map from lands of parts of it', () => {
     expect(is[0].x).toBeGreaterThan(was[0].x);
     // What changed is in another block than the picture.
     const [level, y] = [2, Math.floor(30 * 6 / CHUNK_SIDE)];
-    expect(blockOf({ level, x: Math.floor(is[0].box.right * 6 / CHUNK_SIDE), y })).not.toBe(blockOf({ level, x: Math.floor(100 * 6 / CHUNK_SIDE), y }));
+    expect(LEVELS.blockOf({ level, x: Math.floor(is[0].box.right * 6 / CHUNK_SIDE), y })).not.toBe(LEVELS.blockOf({ level, x: Math.floor(100 * 6 / CHUNK_SIDE), y }));
     await expectAll([long, longer, long], 6, [260, 90]);
   });
 

@@ -1,11 +1,11 @@
 /** What a worker of `HexView` runs. Import it for that alone, in a file of your own for a worker, where the bundler does not find it by itself. */
-import { ChunkPainter, picturesOf, type Answer, type News, type Question } from './chunk-painter.js';
+import { ChunkPainter, isNews, picturesOf, type Answer, type News, type Question } from './chunk-painter.js';
 
 const painter = new ChunkPainter();
 
 self.onmessage = ({ data }: MessageEvent<News | Question>) => {
   try {
-    if (data.kind === 'map' || data.kind === 'regions') return painter.hear(data);
+    if (isNews(data)) return painter.hear(data);
     const answer = answerAtOnce(data);
     const parts = answer.kind === 'chunk' ? [...answer.parts.values()] : [];
     self.postMessage(answer, { transfer: parts.flatMap(picturesOf).map(({ data: { buffer } }) => buffer) });

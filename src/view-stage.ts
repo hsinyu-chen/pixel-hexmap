@@ -1,11 +1,10 @@
 import { ChunkSheet, type ShownChunk } from './chunk-sheet.js';
 import { HdrLights, type LitPicture } from './hdr-lights.js';
-import type { GridSize } from './hex-layout.js';
 import type { PixelBox } from './hex-scene.js';
 import type { PictureSize } from './map-canvases.js';
 import type { MapFilter } from './map-filter.js';
 import type { Box } from './tile-box.js';
-import { COARSEST, isSharpAt, type ChunkSpot } from './view-levels.js';
+import type { ChunkSpot, ViewLevels } from './view-levels.js';
 import { NEAR, boxAround, coarseAround } from './view-plan.js';
 import { WaterBeat } from './water-beat.js';
 
@@ -16,17 +15,28 @@ const LEAST_ROOM = 0.1;
 
 const NO_PICTURE: LitPicture = { size: { width: 0, height: 0 }, shines: false, layLights: () => undefined };
 
+/** The picture of a level that is looked at, or was. */
+interface Looked {
+  readonly sheet: ChunkSheet;
+  /** It fades in, or has. */
+  isShown: boolean;
+  hasFaded: boolean;
+  /** All of it in sight is there, or was when another came. */
+  isWhole: boolean;
+}
+
 /**
- * The pictures of a map on the page, each with its water and the filters over it: that of the coarsest level under all others, over it that of the level which is looked at. When that is another one, the one before
+ * The pictures of a map on the page, each with its water and the filters over it: those of the levels that lie under all others, over them that of the level which is looked at. When that is another one, the one before
  * stays until all in sight is there, and the new one then fades in over it. Over all of them lie the HDR lights of the one that shows most of what is in sight.
  */
 export class ViewStage {
-  private coarse: ChunkSheet | null = null;
-  /** Those that the one looked at comes in place of, from the lowest up; all but the first are still fading in. */
-  private older: readonly ChunkSheet[] = [];
-  private fine: ChunkSheet | null = null;
-  /** The one looked at does not show yet: not all of it in sight is there. */
-  private isWaiting = false;
+  /** From the lowest up. */
+  private under: readonly ChunkSheet[] = [];
+  /** The levels that lie under the one looked at. */
+  private needed: readonly number[] = [];
+  /** Those that the one looked at comes in place of, from the lowest up. */
+  private older: readonly Looked[] = [];
+  private fine: Looked | null = null;
   private filters: readonly MapFilter[] = [];
   private wave = 0;
   /** Something of the map is in sight. */
@@ -51,21 +61,29 @@ export class ViewStage {
     });
   }
 
-  /** Shows `level` of a map of `size` in a frame of the size `frame`, with `part` of the map in sight and a cell `side` pixels of the screen wide. */
-  show(size: GridSize, level: number, { part, frame, side }: { readonly part: Box; readonly frame: PictureSize; readonly side: number }): void {
+  /** Shows a level of a map in a frame of the size `frame`, with `part` of the map in sight and a cell `side` pixels of the screen wide. */
+  show(levels: ViewLevels, level: number, { part, frame, side }: { readonly part: Box; readonly frame: PictureSize; readonly side: number }): void {
     this.isSeen = true;
     const { ownerDocument: document } = this.frame;
-    this.coarse ??= this.added(new ChunkSheet(document, COARSEST, size));
-    if (level !== this.fine?.level) {
-      if (this.isWaiting) this.fine?.dispose();
-      else if (this.fine) this.older = [...this.older, this.fine];
-      this.fine = this.added(new ChunkSheet(document, level, size));
-      this.isWaiting = this.older.length > 0;
-      if (this.isWaiting) this.fine.root.style.opacity = '0';
+    if (level !== this.fine?.sheet.level) {
+      this.leave();
+      const isFirst = this.older.length === 0;
+      const sheet = this.added(new ChunkSheet(document, level, levels));
+      if (!isFirst) sheet.root.style.opacity = '0';
+      this.fine = { sheet, isShown: isFirst, hasFaded: isFirst, isWhole: false };
     }
-    this.move(this.coarse, boxAround(part, COARSEST, size, 0), () => coarseAround(part, size));
-    this.move(this.fine, boxAround(part, level, size, LEAST_ROOM), () => boxAround(part, level, size, NEAR));
-    for (const sheet of this.sheets()) sheet.fit(frame, sheet !== this.coarse && isSharpAt(sheet.level, side));
+    this.needed = levels.under(level);
+    for (const lower of this.needed) {
+      if (this.under.some(sheet => sheet.level === lower)) continue;
+      // A level farther away has a higher index.
+      const at = this.under.filter(sheet => sheet.level > lower).length;
+      const sheet = this.added(new ChunkSheet(document, lower, levels), this.under[at] ?? this.older[0]?.sheet ?? this.fine!.sheet);
+      this.under = [...this.under.slice(0, at), sheet, ...this.under.slice(at)];
+    }
+    this.dropUnder();
+    for (const sheet of this.under) this.move(sheet, boxAround(part, sheet.level, levels, 0), () => coarseAround(part, sheet.level, levels));
+    this.move(this.fine!.sheet, boxAround(part, level, levels, LEAST_ROOM), () => boxAround(part, level, levels, NEAR));
+    for (const sheet of this.sheets()) sheet.fit(frame, !this.under.includes(sheet) && levels.isSharpAt(sheet.level, side));
     this.follow();
   }
 
@@ -97,25 +115,65 @@ export class ViewStage {
     else this.hdr.draw();
   }
 
+  /** The level which is looked at does not show yet. */
+  get isWaiting(): boolean {
+    return this.fine !== null && !this.fine.isShown;
+  }
+
+  /** Has the level which is looked at fade in with what there is of it, those before staying where it has nothing. */
+  reveal(): void {
+    const { fine } = this;
+    if (!fine || fine.isShown) return;
+    fine.isShown = true;
+    fine.sheet.root.style.opacity = '';
+    const fade = fine.sheet.root.animate?.({ opacity: [0, 1] }, { duration: FADE_MS, easing: 'ease-in-out' });
+    const end = () => {
+      fine.hasFaded = true;
+      this.uncover(fine);
+    };
+    if (fade) fade.onfinish = end;
+    else end();
+  }
+
   /** All in sight is there: has the level which is looked at fade in, and lets go of those before once it is. */
   settle(): void {
     const { fine } = this;
-    if (!this.isWaiting || !fine) return;
-    this.isWaiting = false;
-    fine.root.style.opacity = '';
-    const fade = fine.root.animate?.({ opacity: [0, 1] }, { duration: FADE_MS, easing: 'ease-in-out' });
-    if (fade) fade.onfinish = () => this.uncover(fine);
-    else this.uncover(fine);
+    if (!fine || fine.isWhole) return;
+    fine.isWhole = true;
+    this.reveal();
+    this.uncover(fine);
   }
 
-  /** Lets go of all that `sheet` lies over. */
-  private uncover(sheet: ChunkSheet): void {
+  /** Has the level that was looked at stay for as long as another one is not there; one that never showed anything goes at once. */
+  private leave(): void {
+    const { fine } = this;
+    this.fine = null;
+    if (!fine) return;
+    if (!fine.isShown) return fine.sheet.dispose();
+    // However many levels come one after the other with something missing, only the last of them stays, over the last that was whole.
+    const isGone = (one: Looked) => !fine.isWhole && !one.isWhole && this.older.indexOf(one) > 0;
+    for (const one of this.older.filter(isGone)) one.sheet.dispose();
+    this.older = [...this.older.filter(one => !isGone(one)), fine];
+  }
+
+  /** Lets go of all that `looked` lies over, if that shows all over it. */
+  private uncover(looked: Looked): void {
+    if (!looked.isWhole || !looked.hasFaded) return;
     const all = this.fine ? [...this.older, this.fine] : [];
-    const at = all.indexOf(sheet);
+    const at = all.indexOf(looked);
     if (at < 0) return;
-    for (const under of all.slice(0, at)) under.dispose();
+    for (const { sheet } of all.slice(0, at)) sheet.dispose();
     this.older = this.older.slice(at);
+    this.dropUnder();
     this.follow();
+  }
+
+  /** Lets go of what lies under another level than the one looked at, once that is all that shows. */
+  private dropUnder(): void {
+    if (this.older.length > 0) return;
+    const isNeeded = ({ level }: ChunkSheet) => this.needed.includes(level);
+    for (const sheet of this.under) if (!isNeeded(sheet)) sheet.dispose();
+    this.under = this.under.filter(isNeeded);
   }
 
   /** Draws HDR lights, or none; as {@link HdrLights.take}. */
@@ -137,9 +195,8 @@ export class ViewStage {
   /** Takes all of the map off the page. */
   clear(): void {
     for (const sheet of this.sheets()) sheet.dispose();
-    this.coarse = this.fine = null;
-    this.older = [];
-    this.isWaiting = false;
+    this.under = this.older = [];
+    this.fine = null;
     this.follow();
   }
 
@@ -150,19 +207,20 @@ export class ViewStage {
   }
 
   private sheets(): readonly ChunkSheet[] {
-    return [this.coarse, ...this.older, this.fine].filter(sheet => sheet !== null);
+    return [...this.under, ...this.older.map(({ sheet }) => sheet), ...(this.fine ? [this.fine.sheet] : [])];
   }
 
-  private added(sheet: ChunkSheet): ChunkSheet {
+  /** Puts `sheet` on the page under `over`, or over all others. */
+  private added(sheet: ChunkSheet, over?: ChunkSheet): ChunkSheet {
     sheet.take(this.filters);
     sheet.showWave(this.wave);
-    this.frame.insertBefore(sheet.root, this.glow);
+    this.frame.insertBefore(sheet.root, over?.root ?? this.glow);
     return sheet;
   }
 
   /** Has the lights lie over the picture that shows, and its water move. */
   private follow(): void {
-    const lit = this.older[0] ?? this.fine ?? this.coarse;
+    const lit = this.older[0]?.sheet ?? this.fine?.sheet ?? this.under[this.under.length - 1] ?? null;
     const isOther = lit !== this.lit;
     this.lit = lit;
     if (this.glow) lit?.layLike(this.glow);

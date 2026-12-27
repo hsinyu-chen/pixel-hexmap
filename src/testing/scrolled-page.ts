@@ -1,5 +1,5 @@
 import type { Outcome } from '../chunk-crew.js';
-import { ChunkPainter, type News, type Question } from '../chunk-painter.js';
+import { ChunkPainter, isNews, type News, type Question } from '../chunk-painter.js';
 import { mapSpan, type GridSize } from '../hex-layout.js';
 import type { PixelBox } from '../hex-scene.js';
 import type { Pixels } from '../tile-pixels.js';
@@ -79,7 +79,7 @@ export class WorkerHere extends EventTarget {
     const copy = structuredClone(message);
     setTimeout(() => {
       if (this.isEnded || this.isBroken) return;
-      if (copy.kind === 'map' || copy.kind === 'regions') return this.painter.hear(copy);
+      if (isNews(copy)) return this.painter.hear(copy);
       let outcome: Outcome;
       try {
         const steps = this.painter.answer(copy);

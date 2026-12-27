@@ -1,8 +1,7 @@
 import { picturesOf, type ChunkPart } from './chunk-painter.js';
-import type { GridSize } from './hex-layout.js';
 import type { PixelBox } from './hex-scene.js';
 import { letGo } from './tile-pixels.js';
-import { boxOfChunk, keyOf, type ChunkSpot } from './view-levels.js';
+import { keyOf, type ChunkSpot, type ViewLevels } from './view-levels.js';
 
 interface Chunk {
   readonly spot: ChunkSpot;
@@ -31,9 +30,9 @@ export class ChunkStore {
     return this.chunks.get(keyOf(spot))?.parts.get(name)?.version ?? -1;
   }
 
-  /** Those of the `parts` of a chunk that are not there, or not in `version`. */
-  missing(spot: ChunkSpot, parts: readonly string[], version: number): readonly string[] {
-    return parts.filter(name => this.versionOf(spot, name) < version);
+  /** Those of the `parts` of a chunk that are not there, or in a version before that which `needed` gives for each. */
+  missing(spot: ChunkSpot, parts: readonly string[], needed: (name: string) => number): readonly string[] {
+    return parts.filter(name => this.versionOf(spot, name) < needed(name));
   }
 
   add(spot: ChunkSpot, name: string, part: ChunkPart, version: number): void {
@@ -46,9 +45,9 @@ export class ChunkStore {
   }
 
   /** Makes all of `version` that are not in the `boxes` of their level, in its pixels, the same in the next; those of a level without any stay behind. */
-  confirm(version: number, boxes: ReadonlyMap<number, readonly PixelBox[]>, size: GridSize): void {
+  confirm(version: number, boxes: ReadonlyMap<number, readonly PixelBox[]>, levels: ViewLevels): void {
     for (const { spot, parts } of this.chunks.values()) {
-      const { left, top, right, bottom } = boxOfChunk(spot, size);
+      const { left, top, right, bottom } = levels.boxOfChunk(spot);
       if (boxes.get(spot.level)?.some(box => box.left < right && left < box.right && box.top < bottom && top < box.bottom) ?? true) continue;
       for (const part of parts.values()) if (part.version === version) part.version++;
     }
