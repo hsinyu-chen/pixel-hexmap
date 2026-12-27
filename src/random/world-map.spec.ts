@@ -253,6 +253,16 @@ describe('worldMap', () => {
     }
   });
 
+  it('has water between an island and other land that is near', () => {
+    for (const [seed, gap] of [20, 30, 45, 60, 20, 30, 45, 60].entries()) {
+      const { map, places, problems } = of({ sea: ['north', 'east', 'south', 'west'], places: [{ name: 'Harrowgate', at: at(0, 0), kind: 'town' }, { name: 'The Cairn', at: at(140 + gap, 0), kind: 'spot' }], grounds: [{ at: at(0, 0), radius: 40 }, { at: at(140 + gap, 0), radius: 100, island: true }] }, { cellSize: 5, seed });
+      expect(problems).toEqual([]);
+      const island = landOf(map, places[1]);
+      expect(island.has(places[0])).toBe(false);
+      expect(island.size).toBeGreaterThan(800);
+    }
+  });
+
   it('leaves an island whole that is on the way of the harbour of another', () => {
     for (const seed of SEEDS) {
       const { map, places } = of({ places: [{ name: 'Gull', at: at(20, 0), kind: 'village', bySea: true }, { name: 'The Cairn', at: at(80, 0), kind: 'spot' }], grounds: [{ at: at(0, 0), radius: 25, island: true }, { at: at(80, 0), radius: 25, island: true }] }, { cellSize: 5, seed });
