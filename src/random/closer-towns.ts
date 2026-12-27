@@ -47,29 +47,14 @@ const NOT_OPEN: Kinds = [...BUILT, ...RING, ...BETWEEN, 'track'];
 /** How far what is close around a settlement goes at most, how far on the land takes to be as the map has it, and how much room two have between them at least, in cells. */
 const [CLOSE, ON, APART] = [1.5, 0.5, 1];
 
-export function settlementsOf(grid: Grid, kinds: Kinds): Settlements {
+/** @param isRiver Whether a river goes through a cell, under a bridge too. */
+export function settlementsOf(grid: Grid, kinds: Kinds, isRiver: (cell: number) => boolean): Settlements {
   const { neighbours, centres } = grid;
+  // A track goes between two settlements, but not inside the walls of one.
+  const inWalls = walledIn(grid, kinds, groupsIn(grid, kinds, cell => BETWEEN.includes(kinds[cell]) || kinds[cell] === 'track'), isRiver);
+  const groups = groupsIn(grid, kinds, cell => BETWEEN.includes(kinds[cell]) || kinds[cell] === 'track' && inWalls[cell] >= 0);
   const of = new Int32Array(grid.count).fill(-1);
-  const groups: number[][] = [];
-  /** At the edge of a settlement; what is across it stands by itself. */
-  const isAtEdge = (cell: number) => neighbours[cell].filter(beside => !NOT_OPEN.includes(kinds[beside])).length > 1;
-  kinds.forEach((kind, start) => {
-    if (!BUILT.includes(kind) || of[start] >= 0) return;
-    const group: number[] = [];
-    const add = (cell: number) => {
-      if (of[cell] >= 0) return;
-      of[cell] = groups.length;
-      group.push(cell);
-    };
-    add(start);
-    for (const cell of group) {
-      for (const beside of neighbours[cell]) {
-        if (BUILT.includes(kinds[beside])) add(beside);
-        else if (DENSE.includes(kinds[cell]) && BETWEEN.includes(kinds[beside]) && !isAtEdge(beside)) neighbours[beside].filter(past => DENSE.includes(kinds[past])).forEach(add);
-      }
-    }
-    groups.push(group);
-  });
+  groups.forEach((cells, id) => { for (const cell of cells) of[cell] = id; });
 
   const all = groups.map((cells): Settlement => {
     const ring = [...new Set(cells.flatMap(cell => neighbours[cell]))].filter(cell => RING.includes(kinds[cell]));
@@ -79,7 +64,31 @@ export function settlementsOf(grid: Grid, kinds: Kinds): Settlements {
     const goes = (all: readonly number[]) => all.reduce((most, cell) => Math.max(most, farFrom(centres[cell], centres[heart])), 0) + 0.5;
     return { cells, heart, middle: centres[heart], houses: goes(cells), radius: goes([...cells, ...ring]) };
   });
-  return { all, of, walledIn: walledIn(grid, kinds, groups) };
+  return { all, of, walledIn: walledIn(grid, kinds, groups, isRiver) };
+}
+
+/** The cells of each settlement, those of a city on both sides of what `isBetween` together. */
+function groupsIn({ neighbours, count }: Grid, kinds: Kinds, isBetween: (cell: number) => boolean): readonly (readonly number[])[] {
+  const known = new Uint8Array(count);
+  /** At the edge of a settlement; what is across it stands by itself. */
+  const isAtEdge = (cell: number) => neighbours[cell].filter(beside => !NOT_OPEN.includes(kinds[beside])).length > 1;
+  return kinds.flatMap((kind, start) => {
+    if (!BUILT.includes(kind) || known[start]) return [];
+    const group: number[] = [];
+    const add = (cell: number) => {
+      if (known[cell]) return;
+      known[cell] = 1;
+      group.push(cell);
+    };
+    add(start);
+    for (const cell of group) {
+      for (const beside of neighbours[cell]) {
+        if (BUILT.includes(kinds[beside])) add(beside);
+        else if (DENSE.includes(kinds[cell]) && isBetween(beside) && !isAtEdge(beside)) neighbours[beside].filter(past => DENSE.includes(kinds[past])).forEach(add);
+      }
+    }
+    return [group];
+  });
 }
 
 /** The land around `settlements` that is gathered with them. */
@@ -104,16 +113,21 @@ export function gatheringsOf(settlements: readonly Settlement[]): Gathering[] {
   });
 }
 
-function walledIn({ count, neighbours }: Grid, kinds: Kinds, groups: readonly (readonly number[])[]): Int32Array {
+function walledIn({ count, neighbours }: Grid, kinds: Kinds, groups: readonly (readonly number[])[], isRiver: (cell: number) => boolean): Int32Array {
   const walled = new Int32Array(count).fill(-1);
   const isByRing = (cell: number) => neighbours[cell].some(beside => RING.includes(kinds[beside]));
+  /** All that is around `cells` up to the walls; nothing if that is so much more than is built that it is the country, for a wall that is not all around. */
+  const insideOf = (cells: readonly number[], isEnd: (cell: number) => boolean): readonly number[] => {
+    const inside = new Set(cells);
+    const most = cells.length * 4 + 6;
+    for (const cell of inside) if (inside.size <= most && !isEnd(cell)) for (const beside of neighbours[cell]) if (!RING.includes(kinds[beside])) inside.add(beside);
+    return inside.size <= most ? [...inside] : [];
+  };
   groups.forEach((cells, id) => {
     if (!cells.some(isByRing)) return;
-    const inside = new Set(cells);
-    // Where a river goes out there is no wall to stop at.
-    for (const cell of inside) if (kinds[cell] !== 'river' || !isByRing(cell)) for (const beside of neighbours[cell]) if (!RING.includes(kinds[beside])) inside.add(beside);
-    // More than a few times as much as is built is the country: that wall is not all around.
-    if (inside.size <= cells.length * 4 + 6) for (const cell of inside) walled[cell] = id;
+    // Where a river goes out there is no wall to stop at, and it can be in the place of some of the wall.
+    const inside = insideOf(cells, cell => kinds[cell] === 'river' && isByRing(cell));
+    for (const cell of inside.length > 0 ? inside : insideOf(cells, isRiver)) walled[cell] = id;
   });
   return walled;
 }

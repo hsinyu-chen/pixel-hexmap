@@ -11,7 +11,7 @@ export type KnownCell = readonly [cell: number, look: number, town: number, insi
 /** The cells that a cell takes its land from on the side of a wall that has the settlement `inside` in it, -1 for outside of all; there are none where nobody ever saw one. */
 export type KnownLand = readonly [cell: number, inside: number, ...from: number[]];
 
-/** A cell with something on it that is no land, one that a wall goes through, and one that is on both sides of a wall, or of a river that a town ends at. */
+/** A cell with something on it that is no land, one that a wall goes through, and one that is on both sides of a wall, or of a river that a town ends at, under a bridge too. */
 const TRAITS = { covered: 1, walled: 2, between: 4 } as const;
 /** How many cells away the land is at most that a line takes. */
 const FARTHEST = 9;
@@ -26,7 +26,8 @@ export class FirstLand {
   }
 
   traitsOf(cell: number): number {
-    const isParted = this.kinds[cell] === 'river' && this.isInside(cell) && this.grid.neighbours[cell].some(one => !this.isInside(one) && this.isLand(one));
+    const outside = this.isInside(cell) ? this.grid.neighbours[cell].filter(one => !this.isInside(one)) : [];
+    const isParted = this.kinds[cell] === 'river' ? outside.some(one => this.isLand(one)) : WAY.includes(this.kinds[cell]) && outside.some(one => !RING.includes(this.kinds[one]));
     return (this.isLand(cell) ? 0 : TRAITS.covered) + (this.walls.has(cell) ? TRAITS.walled : 0) + (this.walls.has(cell) || isParted ? TRAITS.between : 0);
   }
 

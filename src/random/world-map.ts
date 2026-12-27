@@ -182,7 +182,7 @@ function surround(grid: Grid, sites: readonly number[], places: readonly WorldPl
     const isWalled = walled === true && houses === 'city';
     const around = [...stepsFrom(grid, sites[i], isWalled ? far + 2 : far)].filter(([cell]) => isFree(cell));
     if (isWalled) walls.push(...around.filter(([, steps]) => steps === far + 2).map(([cell]) => cell));
-    put(houses, around.filter(([cell, steps]) => (isWalled ? steps < far + 2 : !isRoad.has(cell) && (houses === 'city' || isChosen(cell)))).map(([cell]) => cell));
+    put(houses, around.filter(([cell, steps]) => !isRoad.has(cell) && (isWalled ? steps < far + 2 : houses === 'city' || isChosen(cell))).map(([cell]) => cell));
   }
   put('gate', walls.filter(cell => isRoad.has(cell)));
   put('wall', walls.filter(cell => !isRoad.has(cell)));

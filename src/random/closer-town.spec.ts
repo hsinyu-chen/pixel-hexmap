@@ -4,7 +4,7 @@ import type { HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
 import { CAPITAL, COASTS, LETTERS, SECOND, cellOn, cellsIn, countOf, drawn, kindIn, map, partAt, piecesOf, rowOf } from '../testing/closer-parts.js';
 import { Chance } from './chance.js';
-import { closerCells } from './closer-cells.js';
+import { TAKEN, closerCells, laidOut } from './closer-cells.js';
 import { closerTown, type CloserTownJob, type TownPlan, type TownThing } from './closer-town.js';
 import { closerWorld, type CloserTown, type CloserWorld } from './closer-world.js';
 import { farFrom, gridOf, stepsFrom } from './grid.js';
@@ -52,6 +52,57 @@ const RIVERS = {
     g c c c r g g g g
     g c c c r g g g g
     g c c c r g g g g`), 83],
+} as const;
+/** Cities, each with the cell in its middle, that have ways inside their walls, and a river in the place of some of the wall: for three cells and more in a row, under a bridge, and on one side. */
+const WALLED = {
+  river: [drawn(`
+    g g g r g g g g g g g
+    g g r g g = g g g g g
+    g g g r # G # # g g g
+    g g g r = c c # g g g
+    g g g r c = c c # g g
+    g g r c c T c c # g g
+    g g g r c c = c # g g
+    g g r # c = = # g g g
+    g g r g # G # G g g g
+    g r g g = g g = = = =
+    g r g g = g g g g g g`, { ...LETTERS, T: 'structure' }), 60],
+  bridge: [drawn(`
+    g g g g g g g g g g g g g
+    g g g g # # # # g g g g g
+    g g g g # c c c # g g g g
+    g g g # c c c c # g g g r
+    g g g G - - T - - r r r r
+    - - - r r r r r - g g g g
+    r r r r # c c c # - g g g
+    g g g g # # # # g - g g g
+    g g g g g g g g g g - - -
+    g g g g g g g g g g g g g`, { ...LETTERS, T: 'structure', '-': 'track' }), 58],
+  track: [drawn(`
+    g g g g g g - g g g g
+    g g g g g g - g g g g
+    g g g g g g - g g g g
+    g g g g # # G # g g g
+    g g g g # c - c # g g
+    g g g # c - c c # g g
+    g - - G - - T c c # g
+    - g g # c - c c # g g
+    g g g g # c c c # g g
+    g g g g # # # # g g g
+    g g g g g g g g g g g
+    g g g g g g g g g g g`, { ...LETTERS, T: 'structure', '-': 'track' }), 72],
+  bank: [drawn(`
+    g g g g g g g g r g g g g
+    g g g g g g g g r g g g g
+    g g g g # # # # r g g g g
+    g g g # c c c r g g g g g
+    g g g # c c c c r g g g g
+    g g G = = T = = = = = = =
+    g g g # c c c c r g g g g
+    g g g # c c c r g g g g g
+    g g g g # # # # r g g g g
+    g g g g g g g g r g g g g
+    g g g g g g g g r g g g g`, { ...LETTERS, T: 'structure' }), 70],
 } as const;
 /** Two points on either side of the middle of a town. */
 const ACROSS = [{ at: at(-0.6, 0.2) }, { at: at(0.6, 0.2) }];
@@ -133,6 +184,35 @@ describe('closerTown', () => {
     // Into a building, but through none.
     expect(plan.walk(plan.gates[0], plan.buildings[0]!.at)!.cells.at(-1)).toBe(cellAt(world, plan.buildings[0]!.at));
     expect(plan.walk(plan.gates[0], at(0, 0))).toBeNull();
+  });
+
+  it.each(Object.keys(WALLED) as (keyof typeof WALLED)[])('is one town with houses all over between its walls, whatever ways go through it: %s', name => {
+    const [one, cell] = WALLED[name];
+    const first = gridOf(one);
+    const gates = [...first.neighbours.keys()].filter(gate => kindIn(one, gate) === 'gate');
+    for (const seed of [1, 2]) {
+      const world = worldOf(one, seed, { cell, buildings: [at(0, 0), at(0.6, 0), at(-0.6, 0), at(0, 0.6), at(0, -0.6)].map(point => ({ at: point })) });
+      const plan = planOf(world);
+      expect(plan.gates.map(point => cellAt(one, world.farther(point))!).sort((a, b) => a - b)).toEqual(gates);
+      for (const building of plan.buildings) expect(building!.moved).toBeLessThan(500);
+      const { grid, cells, taken, walls, waterAt } = laidOut(world.townJob(0).land);
+      const isShut = (on: number) => walls.has(on) || waterAt(on) !== null;
+      const outside = new Set([...grid.neighbours.keys()].filter(on => grid.neighbours[on].length < 6 && !isShut(on)));
+      for (const on of outside) for (const beside of grid.neighbours[on]) if (!isShut(beside)) outside.add(beside);
+      const land = [...grid.neighbours.keys()].filter(on => !isShut(on) && taken[on] !== TAKEN.road && taken[on] !== TAKEN.building);
+      expect(land.filter(on => outside.has(on) === (taken[on] === TAKEN.houses)).map(on => world.looks[cells[on]])).toEqual([]);
+    }
+  });
+
+  it('is two towns on both sides of a track that no wall goes around', () => {
+    const one = drawn(`
+      g g g g - g g g g
+      g g g c - c g g g
+      g g c c - c c g g
+      g g g c - c g g g
+      g g g g - g g g g`, { ...LETTERS, '-': 'track' });
+    const [west, east] = closerWorld({ map: one, cellSize: 5, towns: [{ cell: 21 }, { cell: 23 }] }).towns;
+    expect(farFrom(west.middle, east.middle)).toBeGreaterThan(5);
   });
 
   /** The bridges of a town: the pieces of river that are gone from it beside the same one without any. */

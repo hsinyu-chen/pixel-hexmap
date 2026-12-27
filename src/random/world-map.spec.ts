@@ -60,7 +60,7 @@ describe('worldMap', () => {
   it('is the same for the same settings, today as when this was written, and another for another seed', () => {
     expect(of(COUNTRY, { cellSize: 5, seed: 2 })).toEqual(countries[2]);
     const numbers = [...countries, of(ISLES, { cellSize: 1 })].flatMap(({ map, places, rivers, roads }) => [...map.cells, ...places, ...rivers.flat(), ...roads.flat()]);
-    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('e7c875da');
+    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('324bfacc');
     expect(new Set(countries.map(({ map }) => map.cells.join())).size).toBe(SEEDS.length);
   });
 
@@ -80,6 +80,7 @@ describe('worldMap', () => {
       const wall = around(made, city, 3).filter(cell => !around(made, city, 2).includes(cell)).map(cell => lookAt(made, cell));
       expect(share(wall, 'wall', 'gate', 'river')).toBe(1);
       expect(wall).toContain('gate');
+      for (const steps of [1, 2]) expect(share(looksAround(made, city, steps), 'road', 'track')).toBeGreaterThan(0);
       expect(looksAround(made, pass, 2)).toContain('mountain');
       expect(share(looksAround(made, spot, 1), 'track', 'road', 'town', 'structure', 'city')).toBe(0);
     }

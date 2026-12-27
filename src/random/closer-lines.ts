@@ -37,7 +37,8 @@ const LONGEST_BRIDGE = 3;
 /** How many cells a street goes at most to the middle of a settlement, and the land that a line takes is at most away. */
 const FARTHEST = 9;
 
-export function linesOf(grid: Grid, kinds: Kinds, { all }: Settlements): Lines {
+/** The rivers of a map, under its bridges too. */
+export function riversOf(grid: Grid, kinds: Kinds): Net {
   const { neighbours } = grid;
   const rivers = new Line(grid, kinds, ['river']);
   for (const cell of [...rivers.on.keys()]) {
@@ -47,7 +48,11 @@ export function linesOf(grid: Grid, kinds: Kinds, { all }: Settlements): Lines {
     if (water.length > 0) for (const end of endsAt(grid, from, cell, water)) rivers.link([cell, end]);
     else rivers.link(past(grid, cell, from, beside => WAY.includes(kinds[beside]), far => kinds[far] === 'river', LONGEST_BRIDGE));
   }
+  return rivers.on;
+}
 
+export function linesOf(grid: Grid, kinds: Kinds, { all }: Settlements, rivers: Net): Lines {
+  const { neighbours } = grid;
   const roads = new Line(grid, kinds, WAY);
   for (const { cells, heart } of all) {
     const streets = [...new Set(cells.flatMap(cell => neighbours[cell]))].filter(cell => WAY.includes(kinds[cell]));
@@ -73,7 +78,7 @@ export function linesOf(grid: Grid, kinds: Kinds, { all }: Settlements): Lines {
     if (river.length > 0) for (const end of endsAt(grid, from, cell, river)) walls.link([cell, end]);
     else walls.link(past(grid, cell, from, beside => all.some(({ cells }) => cells.includes(beside)), far => RING.includes(kinds[far]), 1));
   }
-  return { rivers: rivers.on, roads: roads.on, walls: walls.on, lengths: lengthsOf(rivers.on, cell => WATER.includes(kinds[cell])) };
+  return { rivers, roads: roads.on, walls: walls.on, lengths: lengthsOf(rivers, cell => WATER.includes(kinds[cell])) };
 }
 
 /** The cells of some kinds, each with those beside it. */
