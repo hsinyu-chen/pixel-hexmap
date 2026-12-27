@@ -1,4 +1,6 @@
+import { colIn, numberIn, rowIn, type MapPart } from './hex-layout.js';
 import type { HexScene } from './hex-scene.js';
+import { boxOfPart } from './tile-box.js';
 import { hash, noise } from './tile-noise.js';
 import type { TileParamValues } from './tile-recipe.js';
 import { clamp, remembered } from './tile-values.js';
@@ -42,20 +44,23 @@ interface Lobe {
   readonly out: number;
 }
 
-/** What one terrain spills over the land beside it on a map `cols` cells of `side` pixels wide. Lengths are in cells; `farAt` gives how far a point is from the terrain, less than 0 in it. */
+/** What one terrain spills over the land beside it on the map of a scene. Lengths are in cells; `farAt` gives how far a point is from the terrain, less than 0 in it. */
 export class Spill {
   private readonly lobes: (index: number) => Lobe;
+  /** The columns and rows of the lobes that a point of the map can be near. */
+  private readonly spread: MapPart;
   /** The lobes near the point last looked at, and the squares of how far off it they are. */
   private readonly near: Lobe[] = [];
   private readonly squares = new Float64Array(9);
-  private readonly across: number;
   private readonly step: number;
 
-  constructor(private readonly look: SpillLook, { cols, side }: Pick<HexScene, 'cols' | 'side'>, private readonly farAt: (x: number, y: number) => number) {
-    this.step = 1 / side;
-    this.across = Math.ceil((cols + 1) / LOBE.apart) + 4;
+  constructor(private readonly look: SpillLook, scene: HexScene, private readonly farAt: (x: number, y: number) => number) {
+    this.step = 1 / scene.side;
+    const { left, top, right, bottom } = boxOfPart(scene);
+    const [west, north, east, south] = [left, top, right, bottom].map(at => Math.floor(at / LOBE.apart));
+    const spread = this.spread = { cols: east - west + 4, rows: south - north + 4, west: west - 2, north: north - 2 };
     this.lobes = remembered(index => {
-      const [i, j] = [index % this.across - 2, Math.floor(index / this.across) - 2];
+      const [i, j] = [colIn(spread, index), rowIn(spread, index)];
       const place = (at: number, salt: number) => (at + 0.5 + (hash(i, j, salt) - 0.5) * JITTER) * LOBE.apart;
       const [x, y] = [place(i + (j & 1) / 2, SALT.lobeX), place(j, SALT.lobeY)];
       return { x, y, out: this.outOf(x, y, farAt(x, y), hash(i, j, SALT.bits)) + (look.fringe === 'round' ? SUNK : 0) };
@@ -101,7 +106,7 @@ export class Spill {
     let at = 0;
     for (let j = Math.floor(y / LOBE.apart) - 1, last = j + 2; j <= last; j++) {
       for (let i = Math.floor(x / LOBE.apart - (j & 1) / 2) - 1, end = i + 2; i <= end; i++) {
-        const lobe = this.lobes((j + 2) * this.across + i + 2);
+        const lobe = this.lobes(numberIn(this.spread, i, j));
         this.near[at] = lobe;
         this.squares[at++] = (x - lobe.x) ** 2 + (y - lobe.y) ** 2;
       }

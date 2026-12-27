@@ -1,7 +1,7 @@
-import { centerOf, type MapPoint } from './hex-layout.js';
+import { cellsIn, centerIn, colIn, rowIn, type MapPoint } from './hex-layout.js';
 import type { HexScene } from './hex-scene.js';
 import type { StyleId } from './styles.js';
-import { cellsIn, type Box } from './tile-box.js';
+import type { Box } from './tile-box.js';
 import type { Standing } from './tile-land.js';
 import { BLACK } from './tile-pixels.js';
 import { CELL_SIDE } from './tile-recipe.js';
@@ -33,7 +33,7 @@ export interface Mark extends Standing {
 
 /** The pictures over the towns of `scene` but its great cities, each in the middle of one and as large in pixels from however far away, from north to south; none where they do not show, nor one that would cover a cell kept clear. */
 export function marksOf(scene: HexScene): readonly Mark[] {
-  const { side, terrain, towns, view, cols, marked } = scene;
+  const { side, terrain, towns, view, marked } = scene;
   if (!view.marks || towns.every(style => style === null)) return [];
   const isTown = (cell: number) => terrain[cell] >= 0 && towns[terrain[cell]] !== null;
   const seen = new Set<number>();
@@ -43,7 +43,7 @@ export function marksOf(scene: HexScene): readonly Mark[] {
     const cells = [first];
     seen.add(first);
     for (const cell of cells) {
-      const [col, row] = [cell % cols, Math.floor(cell / cols)];
+      const [col, row] = [colIn(scene, cell), rowIn(scene, cell)];
       for (const near of cellsIn(scene, { west: col - TOGETHER, north: row - TOGETHER, east: col + TOGETHER, south: row + TOGETHER })) {
         if (!isTown(near) || seen.has(near)) continue;
         seen.add(near);
@@ -51,7 +51,7 @@ export function marksOf(scene: HexScene): readonly Mark[] {
       }
     }
     if (cells.length * side ** 2 >= SEEN_BY_ITSELF) continue;
-    const { x, y } = middleOf(cells.map(cell => centerOf(scene, cell)));
+    const { x, y } = middleOf(cells.map(cell => centerIn(scene, cell)));
     const key = `${cells.length < LARGE ? 'small' : 'large'} ${towns[terrain[first]]!}`;
     const sprite = pictureOf(key);
     const { pixels, rim, light = pixels } = sprite;
@@ -59,7 +59,7 @@ export function marksOf(scene: HexScene): readonly Mark[] {
     // Its place is rounded to whole pixels.
     const [aside, up] = [light.width, light.height].map(length => (length / 2 + 1) / side);
     const covers = (cell: number) => {
-      const at = centerOf(scene, cell);
+      const at = centerIn(scene, cell);
       return Math.abs(at.x - x) < width / 2 + 1 / side && Math.abs(at.y - y) < height / 2 + 1 / side;
     };
     if (marked.size > 0 && cellsIn(scene, { west: x - aside - 1, north: y - up - 1, east: x + aside, south: y + up }).some(cell => marked.has(cell) && covers(cell))) continue;

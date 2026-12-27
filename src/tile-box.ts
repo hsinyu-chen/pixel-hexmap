@@ -1,4 +1,4 @@
-import { CELL_REACH, type GridSize } from './hex-layout.js';
+import { CELL_REACH, cellsIn, mapSpan, type CellRect, type MapPart } from './hex-layout.js';
 
 /** A part of the picture, in cells or in pixels, `right` and `bottom` just past the last. */
 export interface Box {
@@ -13,14 +13,6 @@ export interface Reach {
   readonly side: number;
   readonly up: number;
   readonly down: number;
-}
-
-/** A rectangle of cells by their columns and rows, counted from 0, `east` and `south` the last. */
-export interface CellRect {
-  readonly west: number;
-  readonly north: number;
-  readonly east: number;
-  readonly south: number;
 }
 
 /** The farthest of `reaches` each way; 0 without any. */
@@ -54,17 +46,14 @@ export function boxOfCells({ west, north, east, south }: CellRect): Box {
   return { left: west + CELL_REACH.west, top: north + CELL_REACH.north, right: east + CELL_REACH.east, bottom: south + CELL_REACH.south };
 }
 
-/** The numbers of the cells of a map that are in `rect`, row by row; `rect` can end between two cells and go past the map. */
-export function cellsIn({ cols, rows }: GridSize, { west, north, east, south }: CellRect): number[] {
-  const cells: number[] = [];
-  for (let row = Math.max(0, Math.floor(north)); row <= Math.min(rows - 1, south); row++) {
-    for (let col = Math.max(0, Math.floor(west)); col <= Math.min(cols - 1, east); col++) cells.push(row * cols + col);
-  }
-  return cells;
+/** What the picture of `part` lies in, in cells. */
+export function boxOfPart(part: MapPart): Box {
+  const { width, height } = mapSpan(part);
+  return { left: part.west, top: part.north, right: part.west + width, bottom: part.north + height };
 }
 
-/** The cells of a map that `box`, in cells, may show something of: their own pixels, or what stands in them and is drawn as far as `reach` past those. */
-export function cellsReaching(size: GridSize, { left, top, right, bottom }: Box, { side, up, down }: Reach): number[] {
+/** The cells of `part` that `box`, in cells, may show something of: their own pixels, or what stands in them and is drawn as far as `reach` past those. */
+export function cellsReaching(part: MapPart, { left, top, right, bottom }: Box, { side, up, down }: Reach): number[] {
   // What reaches down comes from the cells to the north, what reaches up from those to the south.
-  return cellsIn(size, { west: left - side - CELL_REACH.east, north: top - down - CELL_REACH.south, east: right + side - CELL_REACH.west, south: bottom + up - CELL_REACH.north });
+  return cellsIn(part, { west: left - side - CELL_REACH.east, north: top - down - CELL_REACH.south, east: right + side - CELL_REACH.west, south: bottom + up - CELL_REACH.north });
 }

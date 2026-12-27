@@ -1,6 +1,5 @@
-import { centerOf, type GridSize, type MapPoint } from './hex-layout.js';
+import { cellsIn, centerIn, colIn, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { distanceTo } from './tile-around.js';
-import { cellsIn } from './tile-box.js';
 
 /** How deep inside its land counts as deepest, in cells, and how far around a cell the deepest one is looked for. */
 export const MOST_DEEP = 3;
@@ -13,7 +12,7 @@ export class Depth {
   private readonly distances: Float64Array;
   private readonly deepest: Float64Array;
 
-  constructor(private readonly size: GridSize, private readonly lands: Int16Array, private readonly beyond: (land: number | undefined) => boolean = () => false) {
+  constructor(private readonly part: MapPart, private readonly lands: Int16Array, private readonly beyond: (land: number | undefined) => boolean = () => false) {
     this.distances = new Float64Array(lands.length).fill(NaN);
     this.deepest = new Float64Array(lands.length).fill(NaN);
   }
@@ -21,16 +20,16 @@ export class Depth {
   /** How far the middle of `cell` is from any other land, in cells, at most a little more than {@link MOST_DEEP}. */
   ofCell(cell: number): number {
     if (Number.isNaN(this.distances[cell])) {
-      this.distances[cell] = this.at(this.lands[cell], centerOf(this.size, cell), MOST_DEEP + HALF_CELL);
+      this.distances[cell] = this.at(this.lands[cell], centerIn(this.part, cell), MOST_DEEP + HALF_CELL);
     }
     return this.distances[cell];
   }
 
   /** How far a point is from any cell that is not of the land `of`, in cells, at most `most`. */
   at(of: number, point: MapPoint, most: number): number {
-    const { size, lands, beyond } = this;
-    return distanceTo(size, point, most, cell => {
-      const land = cell === null ? undefined : lands[cell];
+    const { part, lands, beyond } = this;
+    return distanceTo(part, point, most, cell => {
+      const land = cell < 0 ? undefined : lands[cell];
       return land !== of && !beyond(land);
     });
   }
@@ -38,12 +37,12 @@ export class Depth {
   /** The depth of the deepest cell of the land of `cell` within {@link MOST_DEEP} cells of it, no more than that. */
   deepestAround(cell: number): number {
     if (Number.isNaN(this.deepest[cell])) {
-      const { size, size: { cols }, lands } = this;
-      const [col, row] = [cell % cols, Math.floor(cell / cols)];
+      const { part, lands } = this;
+      const [col, row] = [colIn(part, cell), rowIn(part, cell)];
       let most = 0;
-      for (const at of cellsIn(size, { west: col - MOST_DEEP, north: row - MOST_DEEP, east: col + MOST_DEEP, south: row + MOST_DEEP })) {
+      for (const at of cellsIn(part, { west: col - MOST_DEEP, north: row - MOST_DEEP, east: col + MOST_DEEP, south: row + MOST_DEEP })) {
         if (most >= MOST_DEEP) break;
-        if (lands[at] === lands[cell] && (Math.floor(at / cols) - row) ** 2 + (at % cols - col) ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, Math.min(MOST_DEEP, this.ofCell(at)));
+        if (lands[at] === lands[cell] && (rowIn(part, at) - row) ** 2 + (colIn(part, at) - col) ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, Math.min(MOST_DEEP, this.ofCell(at)));
       }
       this.deepest[cell] = most;
     }

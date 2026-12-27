@@ -1,7 +1,7 @@
-import type { GridSize } from './hex-layout.js';
+import { cellsIn, colIn, extentOf, numberIn, rowIn, type CellRect, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { insideOf, joinedBox, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
-import { around, boxOfCells, cellsIn, widened, type Box, type CellRect } from './tile-box.js';
+import { around, boxOfCells, widened, type Box } from './tile-box.js';
 import type { House } from './tile-city.js';
 import type { Land } from './tile-land.js';
 import { drawnBoxOf, type Grown, type Relief } from './tile-relief.js';
@@ -20,7 +20,7 @@ const MOST_PLACES = 24;
 export function* changedBox(before: Land, next: Land): Generator<void, PixelBox | null> {
   const { scene } = next;
   if (!isAsLarge(before.scene, scene)) return wholeBox(scene);
-  const moved = rectOf(gridOf(scene), scene.cols, isOther(before.scene, scene));
+  const moved = rectOf(scene, extentOf(scene), isOther(before.scene, scene));
   const boxes = yield* boxesAround(before, next, moved ? [moved] : []);
   return boxes.reduce<PixelBox | null>((all, box) => joinedBox(all, box, scene), null);
 }
@@ -32,9 +32,9 @@ export function* changedBoxes(before: Land, next: Land): Generator<void, readonl
   return yield* boxesAround(before, next, placesOf(scene, isOther(before.scene, scene)));
 }
 
-/** Whether two maps have the same cells and lines and are seen from as far away, so that parts of their pictures can be the same. */
+/** Whether two scenes have the same cells of a map and the same lines and are seen from as far away, so that parts of their pictures can be the same. */
 function isAsLarge(was: HexScene, now: HexScene): boolean {
-  return was.cols === now.cols && was.rows === now.rows && was.side === now.side && was.gridLines === now.gridLines && JSON.stringify(was.view) === JSON.stringify(now.view);
+  return was.cols === now.cols && was.rows === now.rows && was.west === now.west && was.north === now.north && was.side === now.side && was.gridLines === now.gridLines && JSON.stringify(was.view) === JSON.stringify(now.view);
 }
 
 /** Tells whether a cell is another land than it was, which is what the props around it go by, or shows otherwise. */
@@ -72,11 +72,9 @@ function* boxesAround(before: Land, next: Land, places: readonly CellRect[]): Ge
 
 /** The rectangle around the cells of `moved` and those near it in which a band runs, or a gate stands, another way. */
 function changedBands(before: Land, next: Land, moved: CellRect): CellRect {
-  const { cols, rows, terrain } = next.scene;
-  const { west, north, east, south } = beyond(moved, BAND_REACH);
-  const within = { west: Math.max(0, west), north: Math.max(0, north), east: Math.min(cols - 1, east), south: Math.min(rows - 1, south) };
-  const isIn = (at: number) => at >= 0 && at % cols >= moved.west && at % cols <= moved.east && Math.floor(at / cols) >= moved.north && Math.floor(at / cols) <= moved.south;
-  return rectOf(within, cols, at => isIn(at) || (terrain[at] !== UNSEEN && keyOfBands(before, at) !== keyOfBands(next, at))) ?? moved;
+  const { scene, scene: { terrain } } = next;
+  const isIn = (col: number, row: number) => col >= moved.west && col <= moved.east && row >= moved.north && row <= moved.south;
+  return rectOf(scene, beyond(moved, BAND_REACH), at => isIn(colIn(scene, at), rowIn(scene, at)) || (terrain[at] !== UNSEEN && keyOfBands(before, at) !== keyOfBands(next, at))) ?? moved;
 }
 
 /** Tells apart how the bands run through a cell, and how a gate stands there. */
@@ -97,41 +95,36 @@ function beyond({ west, north, east, south }: CellRect, by: number): CellRect {
   return { west: west - by, north: north - by, east: east + by, south: south + by };
 }
 
-/** All cells of a map. */
-function gridOf({ cols, rows }: GridSize): CellRect {
-  return { west: 0, north: 0, east: cols - 1, south: rows - 1 };
-}
-
 /** The part of the picture of `land` that water moves in, in whole pixels; null for none. */
 export function movingBox(land: Land): PixelBox | null {
-  const { cols, terrain } = land.scene;
-  const flowing = rectOf(gridOf(land.scene), cols, at => terrain[at] !== UNSEEN && land.around(at).flows);
+  const { scene, scene: { terrain } } = land;
+  const flowing = rectOf(scene, extentOf(scene), at => terrain[at] !== UNSEEN && land.around(at).flows);
   if (!flowing) return null;
-  return pixelBoxOf(boxOfCells(flowing), land.scene);
+  return pixelBoxOf(boxOfCells(flowing), scene);
 }
 
-/** Rectangles around the cells of a map that `isIn` holds for: one for those near each other, but a single one where that would give too many. */
-function placesOf(size: GridSize, isIn: (at: number) => boolean): readonly CellRect[] {
-  const { cols, rows } = size;
+/** Rectangles around the cells of `part` that `isIn` holds for: one for those near each other, but a single one where that would give too many. */
+function placesOf(part: MapPart, isIn: (at: number) => boolean): readonly CellRect[] {
   const places: { west: number; north: number; east: number; south: number }[] = [];
-  for (let at = 0; at < cols * rows; at++) {
+  for (let at = 0; at < part.cols * part.rows; at++) {
     if (!isIn(at)) continue;
-    const [col, row] = [at % cols, Math.floor(at / cols)];
+    const [col, row] = [colIn(part, at), rowIn(part, at)];
     const place = places.find(({ west, east, south }) => col >= west - TOGETHER && col <= east + TOGETHER && row <= south + TOGETHER);
     if (!place) {
-      if (places.length === MOST_PLACES) return [rectOf(gridOf(size), cols, isIn)!];
+      if (places.length === MOST_PLACES) return [rectOf(part, extentOf(part), isIn)!];
       places.push({ west: col, north: row, east: col, south: row });
     } else [place.west, place.east, place.south] = [Math.min(place.west, col), Math.max(place.east, col), row];
   }
   return places;
 }
 
-/** The smallest rectangle around the cells of `within`, on a grid of `cols` columns, that `isIn` holds for; null for none. */
-function rectOf(within: CellRect, cols: number, isIn: (at: number) => boolean): CellRect | null {
+/** The smallest rectangle around the cells of `part` in `within` that `isIn` holds for; null for none. */
+function rectOf(part: MapPart, within: CellRect, isIn: (at: number) => boolean): CellRect | null {
+  const all = extentOf(part);
   let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (let r = within.north; r <= within.south; r++) {
-    for (let c = within.west; c <= within.east; c++) {
-      if (!isIn(r * cols + c)) continue;
+  for (let r = Math.max(all.north, within.north); r <= Math.min(all.south, within.south); r++) {
+    for (let c = Math.max(all.west, within.west); c <= Math.min(all.east, within.east); c++) {
+      if (!isIn(numberIn(part, c, r))) continue;
       [west, east, north, south] = [Math.min(west, c), Math.max(east, c), Math.min(north, r), Math.max(south, r)];
     }
   }
@@ -143,11 +136,10 @@ function rectOf(within: CellRect, cols: number, isIn: (at: number) => boolean): 
  * that is another land, then what differs ring by ring around it, until as many rings are the same as a difference can reach over. A cell at a time, but for `moved`.
  */
 function* changedRelief(before: Land, next: Land, moved: CellRect): Generator<readonly Box[], void> {
-  const { cols } = next.scene;
   const reliefs = [before.relief, next.relief].filter(relief => relief !== null);
   if (reliefs.length === 0) return;
   yield reliefs.flatMap(relief => {
-    const growing = rectOf(moved, cols, at => relief.grows(at));
+    const growing = rectOf(next.scene, moved, at => relief.grows(at));
     return growing ? [reachOf(growing, relief)] : [];
   });
   yield* ringsAround(moved, next.scene, Math.max(...reliefs.map(relief => relief.influence)), cell => differencesIn(cell, before, next));
@@ -176,10 +168,10 @@ function changedMarks(before: Land, next: Land): Box[] {
 }
 
 /** What `differencesOf` finds in the cells around `rect`, ring by ring, until `influence` rings have none: over so many a difference can reach. */
-function* ringsAround(rect: CellRect, size: GridSize, influence: number, differencesOf: (cell: number) => readonly Box[]): Generator<readonly Box[], void> {
-  for (let ring = 1, quiet = 0; quiet < influence && ring < Math.max(size.cols, size.rows); ring++) {
+function* ringsAround(rect: CellRect, part: MapPart, influence: number, differencesOf: (cell: number) => readonly Box[]): Generator<readonly Box[], void> {
+  for (let ring = 1, quiet = 0; quiet < influence && ring < Math.max(part.cols, part.rows); ring++) {
     quiet++;
-    for (const cell of ringOf(rect, ring, size)) {
+    for (const cell of ringOf(rect, ring, part)) {
       const parts = differencesOf(cell);
       if (parts.length > 0) quiet = 0;
       yield parts;
@@ -192,18 +184,16 @@ function reachOf({ west, north, east, south }: CellRect, { reach }: Relief): Box
   return widened({ left: west, top: north, right: east + 1.5, bottom: south + 1.5 }, reach);
 }
 
-/** The cells of the grid `ring` cells outside `rect`. */
-function ringOf(rect: CellRect, ring: number, size: GridSize): number[] {
-  const outer = beyond(rect, ring);
-  return cellsIn(size, outer).filter(cell => {
-    const [col, row] = [cell % size.cols, Math.floor(cell / size.cols)];
-    return row === outer.north || row === outer.south || col === outer.west || col === outer.east;
-  });
+/** The cells of `part` that are `ring` cells outside `rect`. */
+function ringOf(rect: CellRect, ring: number, part: MapPart): number[] {
+  const { west, north, east, south } = beyond(rect, ring);
+  const between = { north: north + 1, south: south - 1 };
+  return [{ west, north, east, south: north }, { ...between, west, east: west }, { ...between, west: east, east }, { west, north: south, east, south }].flatMap(side => cellsIn(part, side));
 }
 
 function differencesIn(cell: number, before: Land, next: Land): Box[] {
-  const { cols, side } = next.scene;
-  const [col, row] = [cell % cols, Math.floor(cell / cols)];
+  const { scene, scene: { side } } = next;
+  const [col, row] = [colIn(scene, cell), rowIn(scene, cell)];
   const parts = unlike([before, next], ({ relief }) => relief?.standingOn(cell), keyOfGrown).map(grown => drawnBoxOf(grown, side));
   if ((before.relief?.depthOf(cell) ?? 0) !== (next.relief?.depthOf(cell) ?? 0)) parts.push({ left: col - 1, top: row - 1, right: col + 2.5, bottom: row + 2.5 });
   return parts;

@@ -1,4 +1,4 @@
-import { cellAt, centerOf, type MapPoint } from './hex-layout.js';
+import { cellIn, centerIn, placeOf, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { one, type AboveLook } from './tile-above.js';
 import { distanceTo, pointsAround } from './tile-around.js';
@@ -32,20 +32,21 @@ export interface Sky {
 /** The sky of `scene`; null where nothing floats. */
 export function skyOf(scene: HexScene): Sky | null {
   const { terrain, looks, side } = scene;
+  const part = placeOf(scene);
   const layers = [...new Map(looks.flatMap(({ above }) => (above ? [[above.key, above] as const] : []))).values()];
   if (layers.length === 0) return null;
-  const keyOf = (cell: number | null) => (cell === null || terrain[cell] === UNSEEN ? undefined : looks[terrain[cell]].above?.key);
+  const keyOf = (cell: number) => (cell < 0 || terrain[cell] === UNSEEN ? undefined : looks[terrain[cell]].above?.key);
 
   const layerOver = (cell: number, { key, salt, share, pictures, rule: { apart, spreads, behind } }: AboveLook): readonly Floating[] => {
-    const centre = centerOf(scene, cell);
+    const centre = centerIn(part, cell);
     const isOver = keyOf(cell) === key;
-    const outside = (at: MapPoint) => (isOver ? 0 : distanceTo(scene, at, spreads + FADE, other => keyOf(other) === key));
+    const outside = (at: MapPoint) => (isOver ? 0 : distanceTo(part, at, spreads + FADE, other => keyOf(other) === key));
     if (outside(centre) >= spreads + FADE) return [];
     const [across, down] = [apart[0] / CELL_SIDE, apart[1] / CELL_SIDE];
     return pointsAround(centre, [across, down], (i, j) => {
       const chance = (k: number) => hash(i, j, salt + k);
       return { x: (i + chance(1)) * across, y: (j + chance(2)) * down, chance };
-    }).filter(at => cellAt(scene, at) === cell).flatMap(({ x, y, chance }): readonly Floating[] => {
+    }).filter(at => cellIn(part, at) === cell).flatMap(({ x, y, chance }): readonly Floating[] => {
       const off = outside({ x, y });
       const near = 1 - off / (spreads + FADE);
       if (off > spreads || chance(3) >= share * (off > 0 ? 0.35 + near * 0.6 : 1)) return [];

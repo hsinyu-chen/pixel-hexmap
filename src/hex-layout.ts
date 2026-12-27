@@ -28,13 +28,74 @@ export function centerAt(col: number, row: number): MapPoint {
 /** Where the centre of a cell of a map is drawn, by the number of the cell, `row * cols + col`, both counted from 0. Throws for one that the map does not have. */
 export function centerOf({ cols, rows }: GridSize, cell: number): MapPoint {
   if (!Number.isInteger(cell) || cell < 0 || cell >= cols * rows) throw new Error(`The cell is ${cell}; the cells of the map go from 0 to ${cols * rows - 1}.`);
-  return centerAt(cell % cols, Math.floor(cell / cols));
+  return centerIn(wholeOf({ cols, rows }), cell);
 }
 
 /** How many columns and rows a map has. */
 export interface GridSize {
   readonly cols: number;
   readonly rows: number;
+}
+
+/** A part of a map, whose cells have numbers of their own, `row * cols + col` from its own corner. All else is counted from the corner of the map: columns and rows, points and pixels. */
+export interface MapPart extends GridSize {
+  /** The column and the row of the map that its first ones are. */
+  readonly west: number;
+  readonly north: number;
+}
+
+/** A rectangle of cells by their columns and rows, `east` and `south` the last. */
+export interface CellRect {
+  readonly west: number;
+  readonly north: number;
+  readonly east: number;
+  readonly south: number;
+}
+
+/** All of a map as a part of it. */
+export function wholeOf({ cols, rows }: GridSize): MapPart {
+  return { cols, rows, west: 0, north: 0 };
+}
+
+/** Where the cells of something are and nothing else of it, for what asks at every pixel: V8 is only fast with a few kinds of objects at one place. */
+export function placeOf({ cols, rows, west, north }: MapPart): MapPart {
+  return { cols, rows, west, north };
+}
+
+/** The column of a cell of `part`. */
+export function colIn(part: MapPart, cell: number): number {
+  return part.west + cell % part.cols;
+}
+
+/** The row of a cell of `part`. */
+export function rowIn(part: MapPart, cell: number): number {
+  return part.north + Math.floor(cell / part.cols);
+}
+
+/** The number in `part` of the cell in a column and a row; -1 for one that is not in it. */
+export function numberIn({ cols, rows, west, north }: MapPart, col: number, row: number): number {
+  const c = col - west;
+  const r = row - north;
+  return c >= 0 && r >= 0 && c < cols && r < rows ? r * cols + c : -1;
+}
+
+/** Where the centre of a cell of `part` is drawn. */
+export function centerIn(part: MapPart, cell: number): MapPoint {
+  return centerAt(colIn(part, cell), rowIn(part, cell));
+}
+
+/** The numbers of the cells of `part` that are in `rect`, row by row; `rect` can end between two cells and go past the part. */
+export function cellsIn(part: MapPart, { west, north, east, south }: CellRect): number[] {
+  const cells: number[] = [];
+  for (let row = Math.max(part.north, Math.floor(north)); row <= Math.min(part.north + part.rows - 1, south); row++) {
+    for (let col = Math.max(part.west, Math.floor(west)); col <= Math.min(part.west + part.cols - 1, east); col++) cells.push(numberIn(part, col, row));
+  }
+  return cells;
+}
+
+/** The rectangle of all cells of `part`, for what is not asked at every pixel: V8 keeps numbers that can have a fraction in a {@link CellRect}, which are slow to count cells with. */
+export function extentOf({ cols, rows, west, north }: MapPart): CellRect {
+  return { west, north, east: west + cols - 1, south: north + rows - 1 };
 }
 
 /** The six sides of a hexagon clockwise from the east: how far the centre of the cell past each is off its own. The one across from a side is three on. */
@@ -47,10 +108,17 @@ export function pastSide(col: number, row: number, side: number): readonly [col:
 }
 
 /** The cells beside another on the map, by their numbers, `row * cols + col`, clockwise from the east: six, or fewer at its edge. */
-export function neighborsOf({ cols, rows }: GridSize, cell: number): number[] {
-  return SIDES.map((_, side) => pastSide(cell % cols, Math.floor(cell / cols), side))
-    .filter(([col, row]) => col >= 0 && row >= 0 && col < cols && row < rows)
-    .map(([col, row]) => row * cols + col);
+export function neighborsOf(size: GridSize, cell: number): number[] {
+  return besideIn(wholeOf(size), cell).filter(at => at >= 0);
+}
+
+/** The numbers in `part` of the cells past each side of one of its cells; -1 for one that is not in it. */
+export function besideIn(part: MapPart, cell: number): number[] {
+  const [col, row] = [colIn(part, cell), rowIn(part, cell)];
+  return SIDES.map((_, side) => {
+    const [c, r] = pastSide(col, row, side);
+    return numberIn(part, c, r);
+  });
 }
 
 /** The width and height of the drawn map of `cols` × `rows` cells, in cells. */
@@ -81,16 +149,22 @@ export const HALF_HEIGHT = halfHeightAt(0);
 export const CELL_REACH = { north: -0.19, south: 1.69, west: 0, east: 1.5 } as const;
 
 /** The cell a point of the drawn map of `size` is in, by its number: `row * cols + col`, both counted from 0. One in a gap between the hexagons at the edge of the map is in the nearest. Null off the map. */
-export function cellAt(size: GridSize, { x, y }: MapPoint): number | null {
-  const { width, height } = mapSpan(size);
-  if (x < 0 || y < 0 || x >= width || y >= height) return null;
-  let best: number | null = null;
+export function cellAt(size: GridSize, point: MapPoint): number | null {
+  const cell = cellIn(wholeOf(size), point);
+  return cell < 0 ? null : cell;
+}
+
+/** {@link cellAt} for a part of a map, whose edge counts as that of a map; -1 past it. */
+export function cellIn(part: MapPart, { x, y }: MapPoint): number {
+  const { width, height } = mapSpan(part);
+  if (x < part.west || y < part.north || x >= part.west + width || y >= part.north + height) return -1;
+  let best = -1;
   let least = Infinity;
-  for (let row = Math.max(0, Math.floor(y) - 1); row < Math.min(size.rows, Math.floor(y) + 2); row++) {
-    for (let col = Math.max(0, Math.floor(x) - 1); col < Math.min(size.cols, Math.floor(x) + 1); col++) {
+  for (let row = Math.max(part.north, Math.floor(y) - 1); row <= Math.min(part.north + part.rows - 1, y + 1); row++) {
+    for (let col = Math.max(part.west, Math.floor(x) - 1); col <= Math.min(part.west + part.cols - 1, x); col++) {
       const centre = centerAt(col, row);
       const distance = hexDistance(x - centre.x, y - centre.y);
-      if (distance < least) [best, least] = [row * size.cols + col, distance];
+      if (distance < least) [best, least] = [numberIn(part, col, row), distance];
     }
   }
   return best;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CELL_REACH, cellAt, centerAt, centerOf, hexDistance, mapSpan, neighborsOf, standsEast } from './hex-layout.js';
+import { CELL_REACH, besideIn, cellAt, cellIn, cellsIn, centerAt, centerIn, centerOf, colIn, extentOf, hexDistance, mapSpan, neighborsOf, numberIn, rowIn, standsEast, wholeOf } from './hex-layout.js';
 
 const SIZE = { cols: 6, rows: 5 };
 
@@ -83,5 +83,44 @@ describe('cellAt', () => {
   it('finds none off the map', () => {
     const { width, height } = mapSpan(SIZE);
     for (const point of [{ x: -0.01, y: 1 }, { x: 1, y: -0.01 }, { x: width, y: 1 }, { x: 1, y: height }]) expect(cellAt(SIZE, point)).toBeNull();
+  });
+});
+
+describe('cellsIn', () => {
+  it('counts the cells of a rectangle row by row, those off the map left out', () => {
+    const map = wholeOf({ cols: 9, rows: 8 });
+    expect(cellsIn(map, { west: 7.5, north: -2, east: 12, south: 1.9 })).toEqual([7, 8, 16, 17]);
+    expect(cellsIn(map, { west: 3, north: 8, east: 5, south: 9 })).toEqual([]);
+  });
+});
+
+describe.each([[2, 2], [3, 1]])('a part of a map from column %i and row %i on', (west, north) => {
+  const MAP = wholeOf({ cols: 12, rows: 9 });
+  const PART = { cols: 5, rows: 4, west, north };
+  const cells = Array.from({ length: PART.cols * PART.rows }, (_, cell) => cell);
+  /** The number on the map of a cell of the part. */
+  const onMap = (cell: number) => (cell < 0 ? -1 : numberIn(MAP, colIn(PART, cell), rowIn(PART, cell)));
+
+  it('numbers its own cells row by row, and has none past them', () => {
+    expect(cellsIn(PART, extentOf(PART))).toEqual(cells);
+    expect(cellsIn(MAP, extentOf(PART))).toEqual(cells.map(onMap));
+    expect(cellsIn(PART, { west: 0, north: 0, east: west + 1, south: north + 1 })).toEqual([0, 1, 5, 6]);
+    expect([[west - 1, north], [west, north - 1], [west + 5, north], [west, north + 4]].map(([col, row]) => numberIn(PART, col, row))).toEqual([-1, -1, -1, -1]);
+  });
+
+  it('has each cell where that is on the map, with the same ones beside it', () => {
+    for (const cell of cells) {
+      expect(centerIn(PART, cell)).toEqual(centerOf(MAP, onMap(cell)));
+      const beside = besideIn(MAP, onMap(cell));
+      besideIn(PART, cell).forEach((at, side) => expect(at < 0 ? cells.map(onMap).includes(beside[side]) : onMap(at) === beside[side]).toBe(at >= 0));
+    }
+  });
+
+  it('finds the cell of a point as the map does', () => {
+    for (let y = north + 1; y < north + 3.5; y += 0.09) {
+      for (let x = west + 1; x < west + 4.4; x += 0.09) expect(onMap(cellIn(PART, { x, y })), `${x},${y}`).toBe(cellAt(MAP, { x, y }));
+    }
+    const { width, height } = mapSpan(PART);
+    for (const [x, y] of [[west - 0.01, north + 1], [west + 1, north - 0.01], [west + width, north + 1], [west + 1, north + height]]) expect(cellIn(PART, { x, y })).toBe(-1);
   });
 });
