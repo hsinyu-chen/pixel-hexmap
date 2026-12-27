@@ -29,6 +29,21 @@ export interface ChunkSpot {
   readonly y: number;
 }
 
+/** How many chunks across and down are painted from one land, by level: what each goes by around it takes up to twice as long to make ready as the chunk itself. */
+const BLOCKS = [4, 4, 2, 2, 1, 1];
+
+/** Tells the chunks that are painted from one land from all others. */
+export function blockOf({ level, x, y }: ChunkSpot): string {
+  return keyOf({ level, x: Math.floor(x / BLOCKS[level]), y: Math.floor(y / BLOCKS[level]) });
+}
+
+/** The pixels of all the chunks of the {@link blockOf} a chunk, in the picture of its level, those off the map too. */
+export function boxOfBlock({ level, x, y }: ChunkSpot): PixelBox {
+  const along = BLOCKS[level] * CHUNK_SIDE;
+  const [left, top] = [x, y].map(at => Math.floor(at / BLOCKS[level]) * along);
+  return { left, top, right: left + along, bottom: top + along };
+}
+
 /** Tells a chunk from all others. */
 export function keyOf({ level, x, y }: ChunkSpot): string {
   return `${level} ${x} ${y}`;

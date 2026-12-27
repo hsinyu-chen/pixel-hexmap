@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { around, boxOfCells, cellsIn, cellsReaching, farthest, widened, type Box, type Reach } from './tile-box.js';
+import { wholeOf } from './hex-layout.js';
+import { around, boxOfCells, cellsReaching, farthest, widened, type Box, type Reach } from './tile-box.js';
 
-const SIZE = { cols: 9, rows: 8 };
+const SIZE = wholeOf({ cols: 9, rows: 8 });
 const ALL = Array.from({ length: SIZE.cols * SIZE.rows }, (_, cell) => cell);
 /** What the pixels of `cell` lie in. */
 const boxOfCell = (cell: number): Box => {
@@ -34,13 +35,6 @@ describe('cellsReaching', () => {
     expect(rowsOf(still)).toEqual([2, 3, 4]);
     expect(rowsOf({ ...still, down: 2 })).toEqual([0, 1, 2, 3, 4]);
     expect(rowsOf({ ...still, up: 2 })).toEqual([2, 3, 4, 5, 6]);
-  });
-});
-
-describe('cellsIn', () => {
-  it('counts the cells of a rectangle row by row, those off the map left out', () => {
-    expect(cellsIn(SIZE, { west: 7.5, north: -2, east: 12, south: 1.9 })).toEqual([7, 8, 16, 17]);
-    expect(cellsIn(SIZE, { west: 3, north: 8, east: 5, south: 9 })).toEqual([]);
   });
 });
 

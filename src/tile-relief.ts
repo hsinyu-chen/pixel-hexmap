@@ -1,9 +1,9 @@
-import { cellAt, centerAt, centerOf, halfHeightAt, hexDistance, mapSpan, neighborsOf, type MapPoint } from './hex-layout.js';
+import { besideIn, cellIn, cellsIn, centerAt, centerIn, colIn, halfHeightAt, hexDistance, numberIn, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import { pointsAround } from './tile-around.js';
-import { farthest, widened, type Box, type Reach } from './tile-box.js';
-import { Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
+import { boxOfPart, farthest, farthestAlong, widened, type Box, type Reach } from './tile-box.js';
+import { DEPTH_ROOM, Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
 import { LIGHT_REACH } from './tile-lights.js';
 import type { GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
@@ -81,10 +81,13 @@ export class Relief {
   readonly reach: Reach;
   /** How many cells away from a cell that changes, or from a prop that does, the next one that changes for it can be. */
   readonly influence: number;
+  /** How many cells around a part of the map the props that are drawn there go by at most. */
+  readonly room: number;
 
   /** How far to either side of its foot the slopes of the largest prop hide a small one, in cells. */
   private readonly slopes: number;
   private readonly marks: readonly MapPoint[];
+  private readonly part: MapPart;
   private readonly depth: Depth;
   private readonly high: Scatter;
   private readonly low: Scatter;
@@ -98,18 +101,20 @@ export class Relief {
   }
 
   private constructor(private readonly scene: HexScene) {
+    this.part = placeOf(scene);
     const props = scene.looks.flatMap(({ growing }) => growing);
     const largest = props.flatMap(prop => FORM_KINDS.map(kind => drawnBoxOf({ prop, x: 0, foot: 0, height: prop.tallest, form: { kind, seed: 0, blunt: bluntness(1) } }, scene.side)));
     this.reach = farthest(largest.map(({ left, top, right, bottom }) => ({ side: Math.max(-left, right), up: -top, down: bottom })));
-    this.depth = new Depth(scene, scene.land);
+    this.depth = new Depth(this.part, scene.land);
     this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / CELL_SIDE + 0.1;
-    this.marks = [...scene.marked].map(cell => centerOf(scene, cell));
-    const span = mapSpan(scene);
+    this.marks = [...scene.marked].map(cell => centerIn(this.part, cell));
+    const picture = boxOfPart(this.part);
     const { rises } = scene.view;
-    this.high = new Scatter({ step: 7 * rises, salts: SALT.high, room: { x: 0.39, y: 0.44 }, highest: () => 1 }, span, props, spot => this.highAt(spot));
-    this.low = new Scatter({ step: 6 * rises, salts: SALT.low, room: { x: 0.525, y: 0.54 }, highest: ({ low }) => low.least + LOW_HEIGHT.chance + LOW_HEIGHT.inside }, span, props, spot => this.lowAt(spot));
+    this.high = new Scatter({ step: 7 * rises, salts: SALT.high, room: { x: 0.39, y: 0.44 }, highest: () => 1 }, picture, props, spot => this.highAt(spot));
+    this.low = new Scatter({ step: 6 * rises, salts: SALT.low, room: { x: 0.525, y: 0.54 }, highest: ({ low }) => low.least + LOW_HEIGHT.chance + LOW_HEIGHT.inside }, picture, props, spot => this.lowAt(spot));
     // Two feet are up to a cell and a half further apart than the columns of their cells are, and a cell and a third than the rows.
     this.influence = Math.floor(Math.max(this.reach.side + 1.5, this.high.reach.x + 1.5, this.reach.up + 1.34, this.high.reach.y + 1.34));
+    this.room = farthestAlong(this.reach) + CHAIN * Math.max(this.high.reach.x, this.high.reach.y) + Math.max(DEPTH_ROOM, this.reach.up + 1);
   }
 
   /** How deep the middle of `cell` lies inside its land, in cells, at most {@link MOST_DEEP}; 0 where nothing grows. */
@@ -123,27 +128,29 @@ export class Relief {
   }
 
   private allOn(cell: number): readonly Grown[] {
-    const spread = [...this.largeOn(cell), ...this.low.standingAround(centerOf(this.scene, cell))];
+    const spread = [...this.largeOn(cell), ...this.low.standingAround(centerIn(this.part, cell))];
     return spread.length === 0 && this.isAlone(cell) ? this.underMarkerOf(cell) : spread;
   }
 
   private underMarkerOf(cell: number): readonly Grown[] {
     const { terrain, looks } = this.scene;
-    const { x, y } = centerOf(this.scene, cell);
+    const { x, y } = centerIn(this.part, cell);
+    const row = rowIn(this.part, cell);
     return UNDER_MARKER.map((off, i) => {
-      const prop = chosen(looks[terrain[cell]].growing, hash(cell, i, SALT.low.prop));
-      return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: FORM_KINDS[i], seed: seedOf(cell, i, SALT.low.seed), blunt: 1 } };
+      const at = UNDER_MARKER.length * colIn(this.part, cell) + i;
+      const prop = chosen(looks[terrain[cell]].growing, hash(at, row, SALT.low.prop));
+      return { prop, x: x + off.x, foot: y + off.y, height: prop.tallest * SMALLEST, form: { kind: FORM_KINDS[i], seed: seedOf(at, row, SALT.low.seed), blunt: 1 } };
     });
   }
 
   /** Whether no cell beside `cell` is of its land. */
   private isAlone(cell: number): boolean {
-    const { scene, scene: { land } } = this;
-    return neighborsOf(scene, cell).every(at => land[at] !== land[cell]);
+    const { part, scene: { land } } = this;
+    return besideIn(part, cell).every(at => at < 0 || land[at] !== land[cell]);
   }
 
   private largeOn(cell: number): readonly Grown[] {
-    return this.large[cell] ??= this.grows(cell) ? this.high.standingAround(centerOf(this.scene, cell)) : [];
+    return this.large[cell] ??= this.grows(cell) ? this.high.standingAround(centerIn(this.part, cell)) : [];
   }
 
   /** Whether `cell` is seen as a terrain with growing props. */
@@ -182,9 +189,9 @@ export class Relief {
 
   /** How far inside its land a point is, from 0 where the bare edge ends to 1 in the middle, and how deep that is around it; null for none that grows and on the bare edge. */
   private insideAt(x: number, y: number): { readonly terrain: number; readonly inside: number; readonly most: number } | null {
-    const { scene, scene: { terrain, land } } = this;
-    const cell = cellAt(scene, { x, y });
-    if (cell === null || !this.grows(cell)) return null;
+    const { part, scene: { terrain, land } } = this;
+    const cell = cellIn(part, { x, y });
+    if (cell < 0 || !this.grows(cell)) return null;
     const depth = this.depth.ofCell(cell) >= MOST_DEEP + HALF_CELL ? MOST_DEEP : this.depth.at(land[cell], { x, y }, MOST_DEEP);
     const most = Math.max(depth, this.depth.deepestAround(cell));
     const inside = (depth / most - BARE) / (1 - BARE);
@@ -216,13 +223,14 @@ export class Relief {
 
   /** How far due north of `y` the map is seen all along from `x` to `toX`, in pixels at {@link CELL_SIDE} a cell and at most `most`, a pixel kept free; below 0 where it is not at `y` itself. */
   private clearNorthOf(x: number, toX: number, y: number, most: number): number {
-    const { cols, rows, terrain } = this.scene;
+    const { part, scene: { terrain } } = this;
     const west = Math.min(x, toX);
     const east = Math.max(x, toX);
     let clear = most;
     for (let row = Math.floor(y - most / CELL_SIDE) - 1; row <= y; row++) {
       for (let col = Math.floor(west) - 1; col <= east; col++) {
-        if (row >= 0 && col >= 0 && row < rows && col < cols && terrain[row * cols + col] !== UNSEEN) continue;
+        const cell = numberIn(part, col, row);
+        if (cell >= 0 && terrain[cell] !== UNSEEN) continue;
         const centre = centerAt(col, row);
         const half = halfHeightAt(clamp(centre.x, west, east) - centre.x);
         if (centre.y - half < y) clear = Math.min(clear, (y - centre.y - half) * CELL_SIDE - 1);
@@ -232,14 +240,8 @@ export class Relief {
   }
 
   private onSlope({ x, foot }: Grown): boolean {
-    const { cols, rows } = this.scene;
-    const { slopes, reach: { up } } = this;
-    for (let row = Math.max(0, Math.floor(foot) - 2); row <= Math.min(rows - 1, foot + up); row++) {
-      for (let col = Math.max(0, Math.floor(x - slopes - 1.5)); col <= Math.min(cols - 1, x + slopes); col++) {
-        if (this.largeOn(row * cols + col).some(peak => isOnSlope(peak, x, foot))) return true;
-      }
-    }
-    return false;
+    const { part, slopes, reach: { up } } = this;
+    return cellsIn(part, { west: x - slopes - 1.5, north: foot - 2, east: x + slopes, south: foot + up }).some(cell => this.largeOn(cell).some(peak => isOnSlope(peak, x, foot)));
   }
 }
 
@@ -280,6 +282,12 @@ interface ScatterRule {
   readonly highest: (rule: RiseRule) => number;
 }
 
+/**
+ * How many times as far as two that keep off each other at most the spots lie that decide in turn whether something stands at one: each goes by those before it in the order.
+ * No rule says how far that goes; it is the farthest found on large maps of mountains and hills of all kinds, and a tenth more.
+ */
+const CHAIN = 12.5;
+
 const UNKNOWN = 0;
 const STANDS = 1;
 const LEFT_OUT = 2;
@@ -301,19 +309,20 @@ const MOST_PAGES = 128;
 class Scatter {
   /** How far apart two are that keep off each other at most, in cells. */
   readonly reach: { readonly x: number; readonly y: number };
-  private readonly across: number;
-  private readonly down: number;
+  /** The columns and rows of the spots that lie on the map. */
+  private readonly spots: MapPart;
   private readonly pages: Pages<SpotPage>;
 
   constructor(
     private readonly rule: ScatterRule,
-    { width, height }: { readonly width: number; readonly height: number },
+    picture: Box,
     props: readonly GrowingProp[],
     private readonly candidateAt: (spot: Spot) => Grown | null,
   ) {
-    this.across = Math.ceil(width * CELL_SIDE / rule.step);
-    this.down = Math.ceil(height * CELL_SIDE / rule.step);
-    this.pages = new Pages(this.across, MOST_PAGES, () => ({ states: new Uint8Array(PAGE_PLACES), roomX: new Float32Array(PAGE_PLACES).fill(NaN), roomY: new Float32Array(PAGE_PLACES) }));
+    const [west, north] = [picture.left, picture.top].map(at => Math.floor(at * CELL_SIDE / rule.step));
+    const [cols, rows] = [Math.ceil(picture.right * CELL_SIDE / rule.step) - west, Math.ceil(picture.bottom * CELL_SIDE / rule.step) - north];
+    this.spots = { cols, rows, west, north };
+    this.pages = new Pages(MOST_PAGES, () => ({ states: new Uint8Array(PAGE_PLACES), roomX: new Float32Array(PAGE_PLACES).fill(NaN), roomY: new Float32Array(PAGE_PLACES) }));
     const rooms = props.map(prop => this.roomOf(prop, prop.tallest * rule.highest(prop.rule)));
     this.reach = { x: Math.max(...rooms.map(({ x }) => x)), y: Math.max(...rooms.map(({ y }) => y)) };
   }
@@ -321,8 +330,8 @@ class Scatter {
   /** What stands in the cell whose middle is at `centre`. */
   standingAround(centre: MapPoint): readonly Grown[] {
     const step = this.rule.step / CELL_SIDE;
-    return pointsAround(centre, [step, step], (i, j) => this.spotAt(i, j))
-      .filter(({ i, j, x, y }) => i >= 0 && j >= 0 && i < this.across && j < this.down && hexDistance(x - centre.x, y - centre.y) < 0)
+    return pointsAround(centre, [step, step], (i, j) => (numberIn(this.spots, i, j) < 0 || this.pages.at(i, j).states[indexInPage(i, j)] === LEFT_OUT ? null : this.spotAt(i, j)))
+      .filter(({ x, y }) => hexDistance(x - centre.x, y - centre.y) < 0)
       .flatMap(spot => (this.stands(spot) ? this.candidateAt(spot) ?? [] : []));
   }
 
@@ -338,15 +347,15 @@ class Scatter {
 
   /** Whether something that stands and comes before `spot` is too near to it. */
   private isCrowded(spot: Spot): boolean {
-    const { pages, reach, across, rule: { step, salts } } = this;
+    const { pages, reach, spots, rule: { step, salts } } = this;
     const { x, y } = this.roomAt(spot);
     const aside = Math.ceil((x + reach.x) / 2 * CELL_SIDE / step);
     const along = Math.ceil((y + reach.y) / 2 * CELL_SIDE / step);
-    const east = Math.min(across - 1, spot.i + aside);
-    const south = Math.min(this.down - 1, spot.j + along);
+    const east = Math.min(spots.west + spots.cols - 1, spot.i + aside);
+    const south = Math.min(spots.north + spots.rows - 1, spot.j + along);
     const unknown: Spot[] = [];
-    for (let j = Math.max(0, spot.j - along); j <= south; j++) {
-      for (let i = Math.max(0, spot.i - aside); i <= east; i++) {
+    for (let j = Math.max(spots.north, spot.j - along); j <= south; j++) {
+      for (let i = Math.max(spots.west, spot.i - aside); i <= east; i++) {
         const near = indexInPage(i, j);
         const { states, roomX } = pages.at(i, j);
         if ((i === spot.i && j === spot.j) || states[near] === LEFT_OUT || roomX[near] === 0 || hash(i, j, salts.order) <= spot.order) continue;

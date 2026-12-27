@@ -51,6 +51,8 @@ const APART = 0.05;
 const WARP = 13;
 const BEND = 13;
 const SQUARE = { least: 5, more: 4 } as const;
+/** How wide and how high a quarter between winding lanes is at most, in what the middles of two are apart: seldom more than one and a half. */
+const WIDEST_QUARTER = 1.8;
 /** How far a street down the map stands off its place, as a share of a block. */
 const UNEVEN = 0.26;
 
@@ -75,9 +77,12 @@ export function planOf(rule: LaneRule): LanePlan {
 
 /** Which quarter every pixel of the map is in, and where the lanes are. */
 export class LanePlan {
+  /** How far across and down a quarter goes at most, in pixels. */
+  readonly widest: number;
   private readonly layout: Layout;
 
   constructor(rule: LaneRule) {
+    this.widest = rule.way === 'net' ? rule.quarter * WIDEST_QUARTER + WARP : Math.max(rule.block * (1 + UNEVEN) + 1, rule.row);
     this.layout = rule.way === 'net' ? new Net(rule) : new Streets(rule);
   }
 

@@ -7,6 +7,11 @@ export interface Pixels {
   readonly data: Uint8ClampedArray;
 }
 
+/** Gives back the memory of pixels that nothing uses any more, in browsers that can: a page makes so little else that its garbage would lie around for long. */
+export function letGo({ data: { buffer } }: Pick<Pixels, 'data'>): void {
+  (buffer as ArrayBufferLike & { transfer?(length: number): ArrayBuffer }).transfer?.(0);
+}
+
 export type Rgb = readonly [r: number, g: number, b: number];
 
 /** What colours are darkened with. */

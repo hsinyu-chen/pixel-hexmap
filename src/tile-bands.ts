@@ -1,4 +1,4 @@
-import { HALF_HEIGHT, SIDES, centerAt, pastSide } from './hex-layout.js';
+import { HALF_HEIGHT, SIDES, centerAt, colIn, numberIn, pastSide, placeOf, rowIn, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import type { BandLook, GateLie } from './tile-look.js';
@@ -121,7 +121,11 @@ export class Bands {
     return scene.looks.some(look => look.band) ? new Bands(scene) : null;
   }
 
-  private constructor(private readonly scene: HexScene) {}
+  private readonly part: MapPart;
+
+  private constructor(private readonly scene: HexScene) {
+    this.part = placeOf(scene);
+  }
 
   /** The bands of those of `terrains` that lie in one around the cell with this row-major index, in the same order. */
   near(cell: number, terrains: readonly number[]): readonly Band[] {
@@ -136,8 +140,8 @@ export class Bands {
 
   /** Whether a column and a row off the grid are a cell just past its edge that no strip goes on in. */
   isBareOffGrid(col: number, row: number): boolean {
-    const { cols, rows, looks } = this.scene;
-    return col >= -1 && row >= -1 && col <= cols && row <= rows && !looks.some((look, terrain) => look.band?.isStrip && this.carries({ col, row }, terrain));
+    const { part: { cols, rows, west, north }, scene: { looks } } = this;
+    return col >= west - 1 && row >= north - 1 && col <= west + cols && row <= north + rows && !looks.some((look, terrain) => look.band?.isStrip && this.carries({ col, row }, terrain));
   }
 
   /** Whether a cell is a gate through `wall`: one of a way that goes on beside it. */
@@ -253,22 +257,21 @@ export class Bands {
   }
 
   private atOf(cell: number): At {
-    const { cols } = this.scene;
-    return { col: cell % cols, row: Math.floor(cell / cols) };
+    return { col: colIn(this.part, cell), row: rowIn(this.part, cell) };
   }
 
   private cellOf({ col, row }: At): number {
-    return row * this.scene.cols + col;
+    return numberIn(this.part, col, row);
   }
 
   /** The terrain whose ground shows in a cell. */
   private terrainAt({ col, row }: At): number {
-    const { cols, rows, ground } = this.scene;
-    return ground[Math.min(rows - 1, Math.max(0, row)) * cols + Math.min(cols - 1, Math.max(0, col))];
+    const { part, part: { cols, rows, west, north } } = this;
+    return this.scene.ground[numberIn(part, clamp(col, west, west + cols - 1), clamp(row, north, north + rows - 1))];
   }
 
   private isOnGrid({ col, row }: At): boolean {
-    return col >= 0 && row >= 0 && col < this.scene.cols && row < this.scene.rows;
+    return numberIn(this.part, col, row) >= 0;
   }
 
   /** Whether a cell is off the grid and `terrain` a strip, which lies there only where it goes on from the edge. */
@@ -624,6 +627,9 @@ export function alongEdge(band: Band, x: number, y: number): number {
   const off = Math.hypot(offX, offY) || 1;
   return (offX * y - offY * x) / off;
 }
+
+/** How many cells off a cell that is another terrain than it was changes how a band runs, on a map that has any: where it goes under another, where it ends and which way it bends each go by the cells one further along. */
+export const BAND_REACH = 6;
 
 /** Over how much of the end of its reach the land beside a band runs out, in cells. */
 export const RUNS_OUT = 0.3;

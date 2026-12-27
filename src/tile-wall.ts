@@ -1,4 +1,4 @@
-import { CELL_REACH, HALF_HEIGHT, SIDES, centerAt, centerOf } from './hex-layout.js';
+import { CELL_REACH, HALF_HEIGHT, SIDES, centerAt, centerIn, colIn, extentOf, rowIn } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { farthest, type Reach } from './tile-box.js';
 import { TOWER_FOOT, alongEdge, outsideOf, type Band } from './tile-bands.js';
@@ -7,7 +7,6 @@ import { hideLight, type Light } from './tile-lights.js';
 import type { TileLook, WallLook } from './tile-look.js';
 import { BLACK, emptyPixels, layOver, type Pixels, type Rgb } from './tile-pixels.js';
 import { CELL_SIDE, type TileFence } from './tile-recipe.js';
-import { pictureSize } from './hex-scene.js';
 import { PAGE_PLACES, Pages, indexInPage } from './tile-pages.js';
 import type { Picture } from './tile-sprite.js';
 import { remembered } from './tile-values.js';
@@ -78,8 +77,6 @@ const PAST_EDGE = [[2, 0], [2, 1], [1, 2], [0, 2], [-1, 2], [-2, 1], [-2, 0], [-
 export class Mason {
   private readonly scale: number;
   private readonly rises: number;
-  private readonly width: number;
-  private readonly height: number;
   /** The {@link FOOTING} of the pixels of the map, and of the rows south of it that a wall can stand on and still show. */
   private readonly footings: Pages<Uint8Array>;
 
@@ -90,12 +87,9 @@ export class Mason {
   }
 
   private constructor(private readonly land: Land, private readonly terrain: number, private readonly look: WallLook) {
-    const { width, height } = pictureSize(land.scene);
     this.scale = CELL_SIDE / land.scene.side;
     this.rises = Math.max(1, Math.round(look.rises / this.scale));
-    this.width = width;
-    this.height = height;
-    this.footings = new Pages(width, MOST_PAGES, () => new Uint8Array(PAGE_PLACES));
+    this.footings = new Pages(MOST_PAGES, () => new Uint8Array(PAGE_PLACES));
   }
 
   /** The wall in `cell`, in pieces from north to south. Those south of one of `towers` leave its shape free, so that it shows down to its foot. */
@@ -145,15 +139,16 @@ export class Mason {
 
   /** The pixels of the ground that count to `cell`, with the rows past it where the wall goes on into the dark. */
   private boundsOf(cell: number): { readonly west: number; readonly east: number; readonly north: number; readonly south: number } {
-    const { land, rises, land: { scene: { side, cols, rows, terrain } } } = this;
-    const [col, row] = [cell % cols, Math.floor(cell / cols)];
-    const { x, y } = centerOf(land.scene, cell);
+    const { land, rises, land: { part, scene: { side, terrain } } } = this;
+    const [col, row] = [colIn(part, cell), rowIn(part, cell)];
+    const { x, y } = centerIn(part, cell);
+    const ends = extentOf(part);
     // The gaps between the hexagons and the edge of the map count to the cells there.
-    const isAtEdge = col === 0 || row === 0 || col === cols - 1 || row === rows - 1;
+    const isAtEdge = col === ends.west || row === ends.north || col === ends.east || row === ends.south;
     const [west, east] = isAtEdge ? [col + CELL_REACH.west, col + CELL_REACH.east] : [x - 0.5, x + 0.5];
     const [north, south] = isAtEdge ? [row + CELL_REACH.north, row + CELL_REACH.south] : [y - HALF_HEIGHT, y + HALF_HEIGHT];
     const goesOn = land.around(cell).beside.some(at => at < 0 || terrain[at] === UNSEEN);
-    return { west: Math.floor(west * side), east: Math.ceil(east * side), north: Math.max(0, Math.floor(north * side)), south: Math.ceil(south * side) + (goesOn ? rises : 0) };
+    return { west: Math.floor(west * side), east: Math.ceil(east * side), north: Math.max(land.picture.top, Math.floor(north * side)), south: Math.ceil(south * side) + (goesOn ? rises : 0) };
   }
 
   /** Draws what stands on a pixel of a fence: a post, or the rails between two and the shadow under them. */
@@ -240,7 +235,8 @@ export class Mason {
   }
 
   private footingAt(x: number, y: number): number {
-    if (x < 0 || y < 0 || x >= this.width || y >= this.height + this.rises) return FOOTING.none;
+    const { left, top, right, bottom } = this.land.picture;
+    if (x < left || y < top || x >= right || y >= bottom + this.rises) return FOOTING.none;
     const page = this.footings.at(x, y);
     const at = indexInPage(x, y);
     if (page[at] === FOOTING.unknown) page[at] = this.newFootingAt(x, y);
@@ -268,9 +264,10 @@ export class Mason {
 
   /** The cell a pixel goes by and the row it lies on there: past the map its own row, but in the dark the last one seen north of it, so that the wall goes on there as it comes. */
   private groundAt(x: number, y: number): { readonly cell: number; readonly row: number } {
-    for (let row = y; row >= Math.max(0, y - this.rises); row--) {
-      const cell = row < this.height ? this.land.cellAt(x, row) : -1;
-      if (this.isInSight(cell)) return { cell, row: row === this.height - 1 ? y : row };
+    const { top, bottom } = this.land.picture;
+    for (let row = y; row >= Math.max(top, y - this.rises); row--) {
+      const cell = row < bottom ? this.land.cellAt(x, row) : -1;
+      if (this.isInSight(cell)) return { cell, row: row === bottom - 1 ? y : row };
     }
     return { cell: -1, row: y };
   }

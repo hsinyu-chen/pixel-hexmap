@@ -1,4 +1,4 @@
-import { ChunkCrew, type CrewOptions, type Reply } from './chunk-crew.js';
+import { ChunkCrew, type ChunkOrder, type CrewOptions, type Reply } from './chunk-crew.js';
 import { DAY, LIT, packed, waterOf, type Answer, type PackedMap, type Region } from './chunk-painter.js';
 import type { ShownChunk } from './chunk-sheet.js';
 import { ChunkStore } from './chunk-store.js';
@@ -9,7 +9,7 @@ import { recipeOf } from './hex-scene.js';
 import { areLitBy, shownFilters, type MapFilter } from './map-filter.js';
 import { assertStyle } from './styles.js';
 import { COARSEST, chunksIn, levelFor, type ChunkSpot } from './view-levels.js';
-import { boxAround, chunksWanted, type Course, type Wanted } from './view-plan.js';
+import { WHYS, boxAround, chunksWanted, type Course, type Wanted } from './view-plan.js';
 import { SightWatcher } from './view-sight.js';
 import { ViewStage } from './view-stage.js';
 
@@ -320,13 +320,16 @@ export class HexView {
   private ask(): void {
     // Water painted for this map would not fit a picture that is still that of the one before.
     const hasTime = this.isCalm && !this.isComparing;
-    for (const { spot, why } of this.wanted) {
-      const isUrgent = why === 'near';
+    for (const why of WHYS) {
+      const isUrgent = why === 'seen' || why === 'near';
       if (!this.crew.hasRoom(isUrgent) || (!isUrgent && !hasTime) || (why === 'ahead' && this.store.pixels >= this.mostPixels)) return;
       const parts = why === 'water' ? [waterOf(mapOf(this.nextLook))] : partsOf(this.nextLook);
-      // What is there of the map before can turn out to be the same.
-      const missing = this.store.missing(spot, parts, this.isComparing ? 0 : this.version);
-      if (missing.length > 0 && !this.crew.isPainting(spot, missing)) this.crew.paint(spot, missing, isUrgent);
+      const orders = this.wanted.filter(wanted => wanted.why === why).flatMap(({ spot }): readonly ChunkOrder[] => {
+        // What is there of the map before can turn out to be the same.
+        const missing = this.store.missing(spot, parts, this.isComparing ? 0 : this.version);
+        return missing.length > 0 && !this.crew.isPainting(spot, missing) ? [{ spot, parts: missing }] : [];
+      });
+      this.crew.paint(orders, isUrgent);
     }
   }
 }

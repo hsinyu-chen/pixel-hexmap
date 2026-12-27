@@ -14,9 +14,12 @@ export interface Course {
 /** A chunk to paint. */
 export interface Wanted {
   readonly spot: ChunkSpot;
-  /** In sight or right around that, of the coarsest level, for the water alone near what is in sight, or for what comes into sight next. */
-  readonly why: 'near' | 'coarse' | 'water' | 'ahead';
+  readonly why: Why;
 }
+
+/** Why a chunk is painted, the most urgent first: it is in sight, or right around that, of the coarsest level, for the water alone near what is in sight, or for what comes into sight next. */
+export const WHYS = ['seen', 'near', 'coarse', 'water', 'ahead'] as const;
+type Why = (typeof WHYS)[number];
 
 /** How far around what is in sight is right around it, and how far around is painted in advance once all is still, both in what is in sight; else as far ahead as it goes in so many ms, at most so many times what is in sight. */
 export const NEAR = 0.5;
@@ -54,7 +57,7 @@ export function chunksWanted({ part, dx, dy }: Course, level: number, size: Grid
     }
   };
   const near = boxAround(part, level, size, NEAR);
-  add(boxAround(part, level, size, 0), level, 'near');
+  add(boxAround(part, level, size, 0), level, 'seen');
   add(near, level, 'near');
   add(coarseAround(part, size), COARSEST, 'coarse');
   if (flows && hasWaves(level)) add(near, level, 'water');

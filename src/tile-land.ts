@@ -1,17 +1,16 @@
-import { SIDES, cellAt, centerAt, centerOf, hexDistance, mapSpan, neighborsOf, pastSide, type MapPoint } from './hex-layout.js';
+import { SIDES, besideIn, cellIn, cellsIn, centerAt, centerIn, colIn, hexDistance, numberIn, pastSide, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
-import { cellsIn, farthest, type Box, type Reach } from './tile-box.js';
-import { Bands, RUNS_OUT, outsideOf, spotAmong, type Band, type Course } from './tile-bands.js';
+import { farthest, farthestAlong, type Box, type Reach } from './tile-box.js';
+import { BAND_REACH, Bands, RUNS_OUT, outsideOf, spotAmong, type Band, type Course } from './tile-bands.js';
 import { City } from './tile-city.js';
 import type { GateLook, LookProp } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
 import { alongPlanks, deckOf, offDeck, type Deck } from './tile-planks.js';
 import { CELL_SIDE } from './tile-recipe.js';
 import { MARKER_ROOM, Relief } from './tile-relief.js';
-import type { HexScene } from './hex-scene.js';
+import { wholeBox, type HexScene } from './hex-scene.js';
 import { skyOf, type Sky } from './tile-sky.js';
-import { marksOf, type Mark } from './tile-marks.js';
 import { Spill } from './tile-spill.js';
 import { RIM as SPRITE_RIM, lightReach, type PropSprite } from './tile-sprite.js';
 import { chosen, clamp, remembered } from './tile-values.js';
@@ -23,6 +22,8 @@ const LINE_WIDTH = 0.035;
 /** How far a border wanders, in cells, and how often it turns in one. */
 const WARP = 0.26;
 const WARP_FREQUENCY = 2.3;
+/** How far around a point the ground there goes by the cells, past how the bands run in them. */
+const GROUND_ROOM = 3;
 const NO_WARP: MapPoint = { x: 0, y: 0 };
 /** Within how far off the middle of a cell the bands that wander do so less, in cells: the middle itself stays on them. */
 const STEADY = 0.35;
@@ -131,6 +132,9 @@ export interface Surroundings {
   readonly flows: boolean;
 }
 
+/** What is the same in all cells of one terrain that has no band and is all around them. */
+type Shown = Omit<Surroundings, 'centre' | 'beside' | 'evenDepth'>;
+
 /** A cell up to two away from another: how far off that its middle is, in cells, and the index of its terrain in `kinds`; -1 off the grid, where the land goes on. */
 interface FaintCell {
   readonly x: number;
@@ -235,10 +239,15 @@ export class Land {
   readonly sky: Sky | null;
   /** The houses of the cities; null without any. */
   readonly city: City | null;
-  /** The pictures over the towns. */
-  readonly marks: readonly Mark[];
   private readonly table: HexTable;
+  private readonly hasFence: boolean;
+  /** Which part of the map it is of. */
+  readonly part: MapPart;
+  /** What its picture lies in, in pixels. */
+  readonly picture: Box;
   private readonly surroundings: Surroundings[] = [];
+  /** By terrain: what shows in each of its cells that has nothing else around it. */
+  private readonly alike: Shown[] = [];
   private readonly props: (readonly Standing[])[] = [];
   private readonly towers: (readonly Tower[])[] = [];
   private readonly walls: (readonly WallPiece[])[] = [];
@@ -256,6 +265,8 @@ export class Land {
   private readonly found: Border = { terrain: UNSEEN, lip: Infinity, inside: Infinity, isUnderBridge: false, onLine: false, onPlanks: null };
 
   constructor(readonly scene: HexScene) {
+    this.part = placeOf(scene);
+    this.picture = wholeBox(scene);
     this.relief = Relief.of(scene);
     this.bands = Bands.of(scene);
     this.sky = skyOf(scene);
@@ -263,33 +274,36 @@ export class Land {
     this.masons = scene.looks.map((_, terrain) => Mason.of(this, terrain));
     this.spills = scene.looks.map(({ spill }, terrain) => spill && new Spill(spill, scene, (x, y) => this.farFrom(terrain, x, y)));
     this.table = hexTable(scene.side);
+    this.hasFence = scene.looks.some(({ band }) => band?.wall?.fence);
     this.city = City.of(this);
-    this.marks = marksOf(scene);
+  }
+
+  /** How many cells around a part of the map its picture goes by at most. */
+  get room(): number {
+    const { propReach: { changed }, relief, city, sky } = this;
+    return Math.ceil(Math.max(farthestAlong(changed) + BAND_REACH + GROUND_ROOM, relief?.room ?? 0, city?.room ?? 0, sky?.room ?? 0));
   }
 
   /** The row-major index of the cell whose centre is nearest to a pixel, or -1 off the map. */
   cellAt(px: number, py: number): number {
     if (px < 0 || py < 0) return -1;
-    const { side, cols, rows } = this.scene;
+    const { part, scene: { side }, table } = this;
     const piece = this.pieceAt(px, py);
-    const col = Math.floor(px / side) + this.table.col[piece];
-    const row = 2 * Math.floor(py / (2 * side)) + this.table.row[piece];
-    if (col >= 0 && row >= 0 && col < cols && row < rows) return row * cols + col;
-    return cellAt(this.scene, { x: (px + 0.5) / side, y: (py + 0.5) / side }) ?? -1;
+    const cell = numberIn(part, Math.floor(px / side) + table.col[piece], 2 * Math.floor(py / (2 * side)) + table.row[piece]);
+    return cell < 0 ? cellIn(part, { x: (px + 0.5) / side, y: (py + 0.5) / side }) : cell;
   }
 
   /** {@link cellAt} of all the pixels of a part of the picture, row by row. */
   cellsOf({ left, top, right, bottom }: Box): Int32Array {
-    const { scene: { side, cols, rows }, table } = this;
+    const { part, scene: { side }, table } = this;
     const cells = new Int32Array((right - left) * (bottom - top));
     for (let py = top, at = 0; py < bottom; py++) {
       const line = this.pieceAt(0, py);
       const pair = 2 * Math.floor(py / (2 * side));
       for (let px = left; px < right; px++, at++) {
         const piece = line + px % side;
-        const col = Math.floor(px / side) + table.col[piece];
-        const row = pair + table.row[piece];
-        cells[at] = col >= 0 && row >= 0 && col < cols && row < rows ? row * cols + col : this.cellAt(px, py);
+        const cell = numberIn(part, Math.floor(px / side) + table.col[piece], pair + table.row[piece]);
+        cells[at] = cell < 0 ? this.cellAt(px, py) : cell;
       }
     }
     return cells;
@@ -360,12 +374,10 @@ export class Land {
 
   /** Whether there is water at a point, in cells, under what goes over it. */
   private isWaterAt(x: number, y: number): boolean {
-    const { side, ground, looks, cols, rows } = this.scene;
+    const { side, ground, looks } = this.scene;
     const [px, py] = [Math.floor(x * side), Math.floor(y * side)];
-    const { width, height } = mapSpan({ cols, rows });
-    if (px < 0 || py < 0 || px >= width * side || py >= height * side) return false;
     const cell = this.cellAt(px, py);
-    if (ground[cell] === UNSEEN) return false;
+    if (cell < 0 || ground[cell] === UNSEEN) return false;
     const near = this.around(cell);
     if (near.solid.some(band => looks[band.terrain].liquid && outsideOf(band, x, y) < 0)) return true;
     const { x: warpX, y: warpY } = this.warpAt(px, py);
@@ -455,9 +467,8 @@ export class Land {
 
   /** How far a point, in cells, is from `terrain`: {@link farIn} for one anywhere. */
   private farFrom(terrain: number, x: number, y: number): number {
-    const { side, ground, cols, rows } = this.scene;
-    const { width, height } = mapSpan({ cols, rows });
-    const [px, py] = [clamp(Math.floor(x * side), 0, width * side - 1), clamp(Math.floor(y * side), 0, height * side - 1)];
+    const { picture: { left, top, right, bottom }, scene: { side, ground } } = this;
+    const [px, py] = [clamp(Math.floor(x * side), left, right - 1), clamp(Math.floor(y * side), top, bottom - 1)];
     const cell = this.cellAt(px, py);
     if (ground[cell] === UNSEEN) return Infinity;
     const near = this.around(cell);
@@ -544,11 +555,11 @@ export class Land {
 
   /** Finds the border at a point off the grid that no land on it reaches between the two lands nearest to it, and gives how much they count there. */
   private landOffGrid(x: number, y: number): number {
-    const { scene, scene: { ground, looks } } = this;
+    const { part, scene: { ground, looks } } = this;
     let [land, near, other, next] = [UNSEEN, Infinity, UNSEEN, Infinity];
-    for (const at of cellsIn(scene, { west: x - OFF_GRID_PULL - 1, north: y - OFF_GRID_PULL, east: x + OFF_GRID_PULL, south: y + OFF_GRID_PULL })) {
+    for (const at of cellsIn(part, { west: x - OFF_GRID_PULL - 1, north: y - OFF_GRID_PULL, east: x + OFF_GRID_PULL, south: y + OFF_GRID_PULL })) {
       if (ground[at] === UNSEEN || looks[ground[at]].band) continue;
-      const centre = centerOf(scene, at);
+      const centre = centerIn(part, at);
       const far = Math.hypot(centre.x - x, centre.y - y);
       if (far < near) {
         if (ground[at] !== land) [other, next] = [land, near];
@@ -661,6 +672,7 @@ export class Land {
 
   /** Whether a fence runs over a pixel or right beside it. */
   isByFence(px: number, py: number): boolean {
+    if (!this.hasFence) return false;
     const cell = this.cellAt(px, py);
     if (cell < 0 || this.scene.terrain[cell] === UNSEEN) return false;
     const { bands, solid } = this.around(cell);
@@ -674,16 +686,16 @@ export class Land {
 
   /** Whether what a cell has all to itself stands there. Far away it takes the room of several cells: of those of one look in a square as large the one nearest to its middle has it. */
   hasOwn(cell: number): boolean {
-    const { scene, scene: { terrain, view: { grows } } } = this;
+    const { part, scene: { terrain, view: { grows } } } = this;
     if (grows < LEAST_APART) return true;
     const squareOf = ({ x, y }: MapPoint) => [Math.floor(x / grows), Math.floor(y / grows)];
-    const [col, row] = squareOf(centerOf(scene, cell));
+    const [col, row] = squareOf(centerIn(part, cell));
     const offMiddle = (at: number) => {
-      const centre = centerOf(scene, at);
+      const centre = centerIn(part, at);
       const [atCol, atRow] = squareOf(centre);
       return atCol === col && atRow === row ? Math.hypot(centre.x - (col + 0.5) * grows, centre.y - (row + 0.5) * grows) : Infinity;
     };
-    const others = cellsIn(scene, { west: col * grows - 2, north: row * grows - 2, east: (col + 1) * grows, south: (row + 1) * grows }).filter(at => at !== cell && terrain[at] === terrain[cell]);
+    const others = cellsIn(part, { west: col * grows - 2, north: row * grows - 2, east: (col + 1) * grows, south: (row + 1) * grows }).filter(at => at !== cell && terrain[at] === terrain[cell]);
     return others.every(at => offMiddle(at) > offMiddle(cell) || (offMiddle(at) === offMiddle(cell) && at > cell));
   }
 
@@ -701,22 +713,22 @@ export class Land {
   /** A prop put in the middle of `cell`; where a marker is there, above it, or under it where it does not fit there. */
   private putOn(cell: number): Standing {
     const above = this.putAbove(cell);
-    return this.scene.marked.has(cell) && this.fits(above, cell) ? above : { ...above, foot: middleFoot(above.prop, centerOf(this.scene, cell).y) };
+    return this.scene.marked.has(cell) && this.fits(above, cell) ? above : { ...above, foot: middleFoot(above.prop, centerIn(this.part, cell).y) };
   }
 
   /** What stands in a cell of a gate: its front before the walls that come there, the other pictures about the middle. */
   private gateIn(cell: number, gate: GateLook, bands: Bands): Standing {
     const { lie, aside, front } = bands.gateIn(cell);
     const prop = gate[lie];
-    const { x, y } = centerOf(this.scene, cell);
+    const { x, y } = centerIn(this.part, cell);
     return { prop, x: x + aside, foot: y + (prop === gate.across ? front : prop.height / 2 - GATE_LIFT) };
   }
 
   /** A prop put where it is just above the marker in `cell`, there or not. */
   private putAbove(cell: number): Standing {
-    const { looks, terrain, cols } = this.scene;
-    const { x, y } = centerOf(this.scene, cell);
-    return { prop: propAt(looks[terrain[cell]].props, cell % cols, Math.floor(cell / cols)), x, foot: y - OVER_MARKER };
+    const { part, scene: { looks, terrain } } = this;
+    const { x, y } = centerIn(part, cell);
+    return { prop: propAt(looks[terrain[cell]].props, colIn(part, cell), rowIn(part, cell)), x, foot: y - OVER_MARKER };
   }
 
   private spreadOn(cell: number): readonly Standing[] {
@@ -724,7 +736,7 @@ export class Land {
     const { spacing, props, layout } = looks[terrain[cell]];
     const inRows = layout === 'rows';
     if (props.length === 0) return [];
-    const centre = centerOf(this.scene, cell);
+    const centre = centerIn(this.part, cell);
     const off = (chance: number) => (inRows ? 0 : (chance - 0.5) * JITTER);
     const spread = pointsAround(centre, [spacing, spacing], (i, j) => ({
       x: (i + (inRows ? 0 : (j & 1) / 2 + off(hash(i, j, SALT.jitterX)))) * spacing,
@@ -753,7 +765,7 @@ export class Land {
     const { marked } = this.scene;
     return marked.size > 0 && [cell, ...this.around(cell).beside].some(at => {
       if (!marked.has(at)) return false;
-      const centre = centerOf(this.scene, at);
+      const centre = centerIn(this.part, at);
       return Math.abs(centre.x - x) < width / 2 + MARKER_ROOM && Math.abs(centre.y - foot + height / 2) < height / 2 + MARKER_ROOM;
     });
   }
@@ -764,12 +776,12 @@ export class Land {
 
   /** The cells up to two away from the one in a column and a row that are filled with their terrain, and those just off the grid that no strip goes on in, of none: how far off its middle theirs is. */
   private filledAround(col: number, row: number): { readonly x: number; readonly y: number; readonly terrain: number | null }[] {
-    const { cols, rows } = this.scene;
     return TWO_AWAY.flatMap((steps): { x: number; y: number; terrain: number | null }[] => {
       const [c, r] = steps.reduce(([atCol, atRow], side) => pastSide(atCol, atRow, side), [col, row] as readonly [number, number]);
       const [x, y] = [0, 1].map(axis => steps.reduce((sum, side) => sum + SIDES[side][axis], 0));
-      if (c < 0 || r < 0 || c >= cols || r >= rows) return this.bands?.isBareOffGrid(c, r) ? [{ x, y, terrain: null }] : [];
-      const terrain = this.fillingOf(r * cols + c);
+      const cell = numberIn(this.part, c, r);
+      if (cell < 0) return this.bands?.isBareOffGrid(c, r) ? [{ x, y, terrain: null }] : [];
+      const terrain = this.fillingOf(cell);
       return terrain === UNSEEN ? [] : [{ x, y, terrain }];
     });
   }
@@ -780,17 +792,22 @@ export class Land {
     const isFilled = (at: number) => ground[at] !== UNSEEN && !looks[ground[at]].band;
     if (cell < 0 || ground[cell] === UNSEEN) return UNSEEN;
     if (isFilled(cell)) return ground[cell];
-    return under[cell] === ground[cell] || neighborsOf(this.scene, cell).some(isFilled) ? UNSEEN : under[cell];
+    return under[cell] === ground[cell] || besideIn(this.part, cell).some(at => at >= 0 && isFilled(at)) ? UNSEEN : under[cell];
   }
 
   private surroundingsOf(cell: number): Surroundings {
-    const { cols, rows, ground: terrain, looks } = this.scene;
-    const col = cell % cols;
-    const row = Math.floor(cell / cols);
-    const beside = SIDES.map((_, side) => {
-      const [c, r] = pastSide(col, row, side);
-      return c >= 0 && r >= 0 && c < cols && r < rows ? r * cols + c : -1;
-    });
+    const { part, scene: { ground, looks } } = this;
+    const beside = besideIn(part, cell);
+    const terrain = ground[cell];
+    const isAlike = !looks[terrain]?.band && this.fillingOf(cell) === terrain && beside.every(at => at >= 0 && ground[at] === terrain && this.fillingOf(at) === terrain);
+    const shown = isAlike ? this.alike[terrain] ??= this.shownAround(cell, beside) : this.shownAround(cell, beside);
+    const depth = this.depthOf(cell);
+    return { centre: centerIn(part, cell), beside, evenDepth: beside.every(at => ground[at] !== terrain || this.depthOf(at) === depth) ? depth : null, ...shown };
+  }
+
+  /** What shows in a cell for the terrains of it and of those `beside` it. */
+  private shownAround(cell: number, beside: readonly number[]): Shown {
+    const { part, scene: { ground: terrain, looks } } = this;
     const terrains = beside.map(at => (at < 0 ? UNSEEN : terrain[at]));
     const highestFirst = (some: readonly number[]) => [...new Set(some)].sort((a, b) => looks[b].rank - looks[a].rank || b - a);
     const fillings = [cell, ...beside].map(at => this.fillingOf(at));
@@ -800,20 +817,17 @@ export class Land {
     const bands = this.bands?.near(cell, shown) ?? [];
     const isSolid = terrains.every(other => other === terrain[cell]);
     const isByStrip = !isSolid && looks[terrain[cell]]?.band && bands.some(({ look }) => look.isStrip);
-    const faint = isByStrip ? this.filledAround(col, row) : null;
+    const faint = isByStrip ? this.filledAround(colIn(part, cell), rowIn(part, cell)) : null;
     const kinds = faint ? highestFirst([...near, ...faint.flatMap(({ terrain: other }) => other ?? [])]) : near;
     const filling = kinds.filter(kind => !looks[kind].band || fillings.includes(kind) || faint?.some(({ terrain: other }) => other === kind));
     const [own, ...kindOf] = fillings.map(other => (other === UNSEEN ? -1 : kinds.indexOf(other)));
     const isBanked = (at: number) => kinds.slice(0, at).some(higher => !looks[higher].liquid);
     return {
-      centre: centerOf(this.scene, cell),
-      beside,
       kinds,
       own,
       kindOf,
       dark,
       isByDark: dark.includes(1),
-      evenDepth: beside.every((at, i) => terrains[i] !== terrain[cell] || this.depthOf(at) === this.depthOf(cell)) ? this.depthOf(cell) : null,
       bands,
       solid: bands.filter(({ look }) => look.covers),
       wanders: bands.some(({ look }) => look.wanders),

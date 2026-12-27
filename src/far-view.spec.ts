@@ -127,7 +127,7 @@ describe('a map from far away', () => {
 });
 
 describe('the pictures over towns', () => {
-  const marksOf = (map: HexMap, side = 2) => farLand(map, side).marks.map(({ key, x, foot, prop }) => ({ key, x, y: foot - prop.height / 2 }));
+  const marksOf = (map: HexMap, side = 2) => farLand(map, side).scene.marks.map(({ key, x, foot, prop }) => ({ key, x, y: foot - prop.height / 2 }));
   const TOWNS = ['gggggggggggg', 'gttgggggggty', 'gggtgggggggg', 'gggggggggggg', 'gggggggggggg', 'gggggggggggg', 'gggggggtgggg'];
 
   it('is one for the towns up to three cells apart, in their middle, larger from three cells on and in the style of the first', () => {
@@ -153,7 +153,7 @@ describe('the pictures over towns', () => {
 
   it('is found to go where a recipe that looks the same comes in place of the name', () => {
     const [named, own] = (['town', recipeOf('town')] as const).map(look => farLand(letterMap(['ggggg', 'ggtgg', 'ggggg'], { g: 'grass', t: look }), 2));
-    expect([named.marks.length, own.marks.length]).toEqual([1, 0]);
+    expect([named.scene.marks.length, own.scene.marks.length]).toEqual([1, 0]);
     expect(differencesOutside(changedBetween(named, own)!, wholePicture(named), wholePicture(own)).outside).toEqual([]);
     expect(changedBetween(named, named)).toBeNull();
   });
@@ -161,7 +161,7 @@ describe('the pictures over towns', () => {
   it('is there from far away alone, over the built-in towns of a map of settlements that were ever seen', () => {
     const map = letterMap(TOWNS, LOOKS);
     expect(FAR.map(([side]) => marksOf(map, side).length)).toEqual([0, 3, 3, 3]);
-    expect(new Land(hexScene(map)).marks).toEqual([]);
+    expect(hexScene(map).marks).toEqual([]);
     expect(marksOf({ ...map, scale: 'village' })).toEqual([]);
     expect(marksOf({ ...map, cells: Array.from(map.cells, () => UNSEEN) })).toEqual([]);
     expect(marksOf(letterMap(['o'], { o: { ground: { base: '#808080', layers: [] }, props: [], height: 1, liquid: false } }))).toEqual([]);
@@ -177,7 +177,7 @@ describe('the pictures over towns', () => {
     const map = letterMap(rows, LOOKS);
     const alone = shown(seenAs(map, new Set([12 * 24 + 12])));
     const open = shown(map);
-    const [{ prop: { sprite: { pixels } }, x, foot, prop }] = alone.land.marks;
+    const [{ prop: { sprite: { pixels } }, x, foot, prop }] = alone.land.scene.marks;
     const [left, top] = [Math.round(x * 2 - pixels.width / 2), Math.round((foot - prop.height) * 2 - 2)];
     let solid = 0;
     for (let i = 0; i < pixels.width * pixels.height; i++) {

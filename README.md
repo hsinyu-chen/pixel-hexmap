@@ -1112,6 +1112,7 @@ await view.show(map);
 - `setFilters` and `setHdrLights` do what those of `HexCanvas` do, and need no canvas for it. Nor does the water, which `moveWater` sets going from 12 pixels a cell on.
 - `cellAt` and `centerOf` tell where a cell is in the element, as shares of what `mapSpan` gives. What you put into the element lies over the map.
 - `new HexView(sheet, { workers, mostPixels })`: 3 workers without a word, and 16 million pixels that are kept of what was painted, at 4 bytes each. Fewer take less memory, and more is painted again when somebody comes back.
+- A map can have a million cells: a worker makes ready only the land around what it paints. In Chrome the page with a map of 1000 × 1000 took at most about 800 MB with 3 workers, and about 900 MB with a filter over all of it.
 - Vite 8 and webpack find the worker by themselves. The development server of Vite 7 does with `optimizeDeps: { exclude: ['pixel-hexmap'] }` in its configuration. Angular does not for a package: import `pixel-hexmap/worker` in a worker file of your own, and give `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`. Where no worker starts, the page paints by itself, a little at a time.
 - `dispose()` stops the workers and takes the map off the page.
 
