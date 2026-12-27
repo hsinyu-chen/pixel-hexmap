@@ -1000,4 +1000,4 @@ npm start
 
 ## 授權
 
-[MIT](LICENSE)
+[MIT](LICENSE)。示範頁的台灣地圖 `demo/src/maps/taiwan.json` 由公開圖資轉成，圖資各有授權，列在 `demo/src/app/ready-maps.ts`。

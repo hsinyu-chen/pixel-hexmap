@@ -10,24 +10,25 @@ import { MapMaking } from './described-map/map-making';
 import { Hdr } from './hdr';
 import { LANGUAGES, Language, type LanguageId } from './language';
 import { MapMaker } from './map-maker/map-maker';
+import { MapShelf } from './map-shelf/map-shelf';
 import { MapStage } from './map-stage/map-stage';
-import { MapState, type Tool } from './map-state';
+import { MapState, asItComes, type Tool } from './map-state';
+import { MAP_DATA, isReadyMapId, whenReady, type ReadyMapId } from './ready-maps';
 import { RecipeEditor } from './recipe-editor/recipe-editor';
 import { packed, unpacked } from './share';
-import { START_MAPS, type StartMapId } from './start-maps';
 import { StylePicker } from './style-picker/style-picker';
 
-const TABS = ['paint', 'map', 'style', 'recipe'] as const;
+const TABS = ['paint', 'map', 'ready', 'style', 'recipe'] as const;
 type Tab = typeof TABS[number];
 
 const TOOLS: readonly Tool[] = ['explore', 'paint'];
-/** What a link starts the map with after its `#`. */
+/** What a link starts the map with after its `#`, unless the id of a ready-made map is all there is. */
 const LINK_KEY = 'map=';
 const TOLD_MS = 6000;
 
 @Component({
   selector: 'app-root',
-  imports: [BlockMaker, BlockPicker, Choice, DescribedMap, MapMaker, MapStage, RecipeEditor, StylePicker],
+  imports: [BlockMaker, BlockPicker, Choice, DescribedMap, MapMaker, MapShelf, MapStage, RecipeEditor, StylePicker],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '(window:hashchange)': 'openLink()', '(window:keydown.control.z)': 'undo($event)', '(window:keydown.meta.z)': 'undo($event)' },
@@ -46,7 +47,11 @@ export class App {
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
 
-  protected readonly startMaps = Object.keys(START_MAPS) as StartMapId[];
+  /** Who has a right to the data of the map there is, which has to show with it. */
+  protected readonly dataOf = computed(() => {
+    const ready = this.state.ready();
+    return ready && MAP_DATA[ready]?.map(({ owner }) => owner).join(' · ');
+  });
   protected readonly otherLanguages = computed(() => (Object.keys(LANGUAGES) as LanguageId[]).filter(id => id !== this.language.id()).map(id => ({ id, name: LANGUAGES[id].name })));
   protected readonly tabs = TABS;
   protected readonly tab = signal<Tab>('map');
@@ -61,8 +66,7 @@ export class App {
     inject(DestroyRef).onDestroy(() => measuring.disconnect());
     afterNextRender(() => measuring.observe(this.main().nativeElement));
     afterNextRender(async () => {
-      await this.openLink();
-      this.state.forget();
+      if (await this.openLink()) this.state.forget();
     });
   }
 
@@ -90,8 +94,9 @@ export class App {
     this.stage().zoomBy(step);
   }
 
-  protected start(id: StartMapId): void {
-    if (!this.state.show(START_MAPS[id]())) this.tell(this.words().mapTooRich(MOST_ADDED));
+  protected async openReady(id: ReadyMapId): Promise<void> {
+    const map = await this.fetched(whenReady(id));
+    if (map && !this.state.show(map)) this.tell(this.words().mapTooRich(MOST_ADDED));
   }
 
   protected async save(): Promise<void> {
@@ -109,9 +114,11 @@ export class App {
   }
 
   protected async share(): Promise<void> {
-    const map = await packed(this.state.shared());
+    const ready = this.state.ready();
+    const isAsItCame = ready !== null && this.state.isAs(asItComes(await whenReady(ready)));
+    const map = isAsItCame ? ready : await packed(this.state.shared()).then(text => text && LINK_KEY + text);
     if (map === null) return this.tell(this.words().linkTooLong);
-    const link = `${this.document.location.href.split('#')[0]}#${LINK_KEY}${map}`;
+    const link = `${this.document.location.href.split('#')[0]}#${map}`;
     try {
       await this.document.defaultView!.navigator.clipboard.writeText(link);
       this.tell(this.words().linkCopied);
@@ -123,17 +130,27 @@ export class App {
     }
   }
 
-  /** Shows the map of the link in the address, if there is one, on the tab to paint on: the settings of Map are those of another. */
-  protected async openLink(): Promise<void> {
+  /** Shows the map of the link in the address, among the ready-made maps or on the tab to paint on: the settings of Map are those of another. False where that came to nothing. */
+  protected async openLink(): Promise<boolean> {
     const hash = this.document.location.hash.slice(1);
-    if (!hash.startsWith(LINK_KEY)) return;
-    this.state.isOpening.set(true);
-    const shared = await unpacked(hash.slice(LINK_KEY.length));
-    this.state.isOpening.set(false);
-    if (!shared) return this.tell(this.words().linkBroken);
+    const id = isReadyMapId(hash) ? hash : null;
+    if (!id && !hash.startsWith(LINK_KEY)) return false;
+    const shared = await this.fetched(id ? whenReady(id).then(asItComes) : unpacked(hash.slice(LINK_KEY.length)));
+    if (shared === null) this.tell(this.words().linkBroken);
+    if (!shared) return false;
     for (const making of this.makings) making.drop();
     this.state.open(shared);
-    this.tab.set('paint');
+    this.tab.set(id ? 'ready' : 'paint');
+    return true;
+  }
+
+  /** The map that is `coming`; undefined where another one came before it, or it cannot be fetched, which is told. */
+  private fetched<T>(coming: Promise<T>): Promise<T | undefined> {
+    return this.state.awaited(coming).catch((e: unknown) => {
+      console.error('The map could not be fetched.', e);
+      this.tell(this.words().mapNotFetched);
+      return undefined;
+    });
   }
 
   protected tell(message: string): void {

@@ -22,8 +22,12 @@
   @if (state.isMaking()) {
     <div class="making">
       <svg viewBox="-0.7 -0.8 1.4 1.6" aria-hidden="true"><polygon [attr.points]="corners" pathLength="6" /></svg>
-      <p>{{ words().making }}</p>
-      <p class="takes">{{ words().makingTakes }}</p>
+      @if (state.isOpening()) {
+        <p>{{ words().opening }}</p>
+      } @else {
+        <p>{{ words().making }}</p>
+        <p class="takes">{{ words().makingTakes }}</p>
+      }
     </div>
   }
 </div>

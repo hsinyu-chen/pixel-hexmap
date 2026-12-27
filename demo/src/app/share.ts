@@ -1,12 +1,15 @@
 import { MAP_SCALES, type GridSize, type MapScale } from 'pixel-hexmap';
 import { BUILTIN_BLOCKS, placedOn, readBlocks, type Placed } from './blocks';
-import { isPageStyleId, type PageStyleId } from './map-state';
+import { isPageStyleId, type NewMap, type PageStyleId } from './map-state';
 import { madeOf, readRandom, whenMade, type RandomSettings } from './random-map';
+import { isReadyMapId, whenReady, type ReadyMapId } from './ready-maps';
 
 /** A map with all that decides how it looks, as a link carries it. */
 export interface SharedMap extends GridSize, Placed {
   /** What it was made with before somebody painted on it; a link carries that and what was painted instead of every cell. */
   readonly random?: RandomSettings;
+  /** The ready-made map that somebody painted on, of which a link carries as little. */
+  readonly ready?: ReadyMapId;
   readonly style: PageStyleId;
   readonly scale: MapScale;
   readonly gridLines: boolean;
@@ -15,29 +18,35 @@ export interface SharedMap extends GridSize, Placed {
   readonly walked: readonly number[];
 }
 
-/** Of a link that carries every cell, and of one that carries the settings of a random map. */
+/** Of a link that carries every cell, of one that carries the settings of a random map, and of one to a ready-made map. */
 const VERSION = 3;
 const RANDOM_VERSION = 4;
+const READY_VERSION = 5;
 const MOST_CELLS = 10_000;
 /** The most bytes of a map once it is unpacked: a short link can hold a very long text. */
 const MOST_TEXT = 200_000;
 
 /** `map` as text for the end of a link; null for one that is too long to be read back. */
 export async function packed(map: SharedMap): Promise<string | null> {
-  const whole = new TextEncoder().encode(JSON.stringify(map.random ? ofRandom(map, map.random) : { v: VERSION, ...map }));
+  const whole = new TextEncoder().encode(JSON.stringify(map.random ? ofRandom(map, map.random) : map.ready ? ofReady(map, await whenReady(map.ready)) : { v: VERSION, ...map }));
   if (whole.length > MOST_TEXT) return null;
   const bytes = await through(whole, new CompressionStream('deflate-raw'));
   return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
-/** The map that {@link packed} made `text` of; null for any other text. */
+/** The map that {@link packed} made `text` of; null for any other text. Throws where the ready-made map that it was painted over cannot be fetched. */
 export async function unpacked(text: string): Promise<SharedMap | null> {
+  const raw = await parsed(text);
+  const random = randomOf(raw);
+  if (random) await whenMade(random);
+  const ready = readyOf(raw);
+  return readShared(raw, random, ready && await whenReady(ready));
+}
+
+async function parsed(text: string): Promise<unknown> {
   try {
     const bytes = Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0));
-    const raw: unknown = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw'))));
-    const random = randomOf(raw);
-    if (random) await whenMade(random);
-    return readShared(raw, random);
+    return JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw'))));
   } catch {
     return null;
   }
@@ -62,9 +71,29 @@ async function through(bytes: Uint8Array<ArrayBuffer>, change: CompressionStream
 }
 
 function ofRandom(map: SharedMap, random: RandomSettings): object {
-  const before = cellsOf(random);
+  return { v: RANDOM_VERSION, ...paintedOver(cellsOf(random), map) };
+}
+
+function ofReady(map: SharedMap, ready: NewMap): object {
+  const looks = Array.from(ready.cells);
+  const places = placesOf(looks, map.cells);
+  return { v: READY_VERSION, ...paintedOver(looks.map(look => places[look]), map), places };
+}
+
+/** `map` with what was painted over `before`, a cell and its place each, instead of its cells. */
+function paintedOver(before: readonly number[], map: SharedMap): object {
   // JSON leaves out what is undefined.
-  return { v: RANDOM_VERSION, ...map, cols: undefined, rows: undefined, cells: undefined, random, painted: map.cells.flatMap((place, cell) => (place === before[cell] ? [] : [cell, place])) };
+  return { ...map, cols: undefined, rows: undefined, cells: undefined, painted: map.cells.flatMap((place, cell) => (place === before[cell] ? [] : [cell, place])) };
+}
+
+/** For each of `looks` the place that most of its cells have in `cells`: that of its block, whichever were added or removed and whatever was painted. */
+function placesOf(looks: readonly number[], cells: readonly number[]): number[] {
+  const counts: Map<number, number>[] = [];
+  for (const [cell, look] of looks.entries()) {
+    const places = counts[look] ??= new Map<number, number>();
+    places.set(cells[cell], (places.get(cells[cell]) ?? 0) + 1);
+  }
+  return counts.map(places => [...places].reduce((most, one) => (one[1] > most[1] ? one : most))[0]);
 }
 
 /** The places of the blocks in a random map: it names nothing but kinds, which have the same place in every list. */
@@ -77,13 +106,20 @@ function randomOf(raw: unknown): RandomSettings | null {
   return typeof raw === 'object' && raw !== null && 'random' in raw ? readRandom(raw.random) : null;
 }
 
-/** The map `raw` is, which anybody can have written; null where it does not hold together. */
-export function readShared(raw: unknown, random = randomOf(raw)): SharedMap | null {
+function readyOf(raw: unknown): ReadyMapId | null {
+  return typeof raw === 'object' && raw !== null && 'ready' in raw && isReadyMapId(raw.ready) ? raw.ready : null;
+}
+
+/** The map `raw` is, which anybody can have written, painted over `random` or `ready` where it says so; null where it does not hold together. */
+export function readShared(raw: unknown, random = randomOf(raw), ready: NewMap | null = null): SharedMap | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { v, blocks: list, style, scale, gridLines, fog, walked, ...rest } = raw as Readonly<Record<string, unknown>>;
   const blocks = readBlocks(list);
   if (!blocks || !isPageStyleId(style)) return null;
-  const grid = v === VERSION ? readCells(rest, blocks.length) : v === RANDOM_VERSION ? readPainted(rest, random, blocks.length) : null;
+  const grid = v === VERSION ? readCells(rest, blocks.length)
+    : v === RANDOM_VERSION ? readPainted(rest, random && gridOf(random), blocks.length)
+    : v === READY_VERSION ? readPainted(rest, ready && placedReady(rest, ready, blocks.length), blocks.length)
+    : null;
   if (!grid) return null;
   const steps = Array.isArray(walked) ? walked.filter(isBelow(grid.cells.length)).slice(-200) : [];
   return {
@@ -95,23 +131,32 @@ export function readShared(raw: unknown, random = randomOf(raw)): SharedMap | nu
   };
 }
 
-type Grid = Pick<SharedMap, 'cols' | 'rows' | 'cells' | 'random'>;
+type Grid = Pick<SharedMap, 'cols' | 'rows' | 'cells' | 'random' | 'ready'>;
+
+function gridOf(random: RandomSettings): Grid {
+  const { cols, rows } = madeOf(random);
+  return { cols, rows, cells: cellsOf(random), random };
+}
+
+function placedReady({ places }: Readonly<Record<string, unknown>>, { cols, rows, cells, looks, ready }: NewMap, blockCount: number): Grid | null {
+  if (!Array.isArray(places) || places.length !== looks.length || !places.every(isBelow(blockCount))) return null;
+  return { cols, rows, cells: Array.from(cells, look => places[look]), ready };
+}
 
 function readCells({ cols, rows, cells }: Readonly<Record<string, unknown>>, blockCount: number): Grid | null {
   if (!isCount(cols) || !isCount(rows) || cols * rows > MOST_CELLS) return null;
   return Array.isArray(cells) && cells.length === cols * rows && cells.every(isBelow(blockCount)) ? { cols, rows, cells } : null;
 }
 
-function readPainted({ painted }: Readonly<Record<string, unknown>>, random: RandomSettings | null, blockCount: number): Grid | null {
-  if (!random || !Array.isArray(painted) || painted.length % 2 !== 0) return null;
-  const { cols, rows } = madeOf(random);
-  const cells = [...cellsOf(random)];
+function readPainted({ painted }: Readonly<Record<string, unknown>>, before: Grid | null, blockCount: number): Grid | null {
+  if (!before || !Array.isArray(painted) || painted.length % 2 !== 0) return null;
+  const cells = [...before.cells];
   for (let i = 0; i < painted.length; i += 2) {
     const [cell, place]: readonly unknown[] = painted.slice(i, i + 2);
     if (!isBelow(cells.length)(cell) || !isBelow(blockCount)(place)) return null;
     cells[cell] = place;
   }
-  return { cols, rows, cells, random };
+  return { ...before, cells };
 }
 
 function isBelow(count: number): (value: unknown) => value is number {

@@ -1000,4 +1000,4 @@ npm start
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The map of Taiwan on the demo page, `demo/src/maps/taiwan.json`, is made from public data with licences of its own, which `demo/src/app/ready-maps.ts` names.

@@ -1,0 +1,20 @@
+<section aria-labelledby="ready-title">
+  <h2 id="ready-title">{{ words().readyMade }}</h2>
+  <p class="note">{{ words().readyHelp }}</p>
+  @for (id of maps; track id) {
+    @let said = words().readyMaps[id];
+    <article [attr.aria-labelledby]="'ready-' + id">
+      <h3 [id]="'ready-' + id">{{ said.name }}</h3>
+      <button type="button" class="main" (click)="chosen.emit(id)">{{ words().openMap(said.name) }}</button>
+      <p>{{ said.about }}</p>
+      @if (data[id]; as sources) {
+        <h4>{{ words().mapData }}</h4>
+        <ul class="note">
+          @for (source of sources; track source.shows) {
+            <li><strong>{{ words().shown[source.shows] }}</strong> {{ source.notice }} <a [href]="source.url" target="_blank" rel="noopener">{{ source.licence }}</a></li>
+          }
+        </ul>
+      }
+    </article>
+  }
+</section>

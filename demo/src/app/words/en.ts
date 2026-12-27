@@ -9,7 +9,7 @@ import type { DownloadFailure } from '../models/built-in';
 import type { Made } from '../models/asking';
 import type { FailureKind } from '../models/failure';
 import type { RandomSettings } from '../random-map';
-import type { StartMapId } from '../start-maps';
+import type { MapData, ReadyMapId } from '../ready-maps';
 
 type NamesOf<K extends string> = Record<K, string>;
 
@@ -32,9 +32,7 @@ export const EN = {
   gridLines: 'Grid lines',
   clickTo: 'Click to',
   tools: { explore: 'walk', paint: 'paint' } satisfies NamesOf<Tool>,
-  startWith: 'Start with another map',
-  startMaps: { island: 'Island', village: 'Village' } satisfies NamesOf<StartMapId>,
-  random: 'Random',
+  random: 'Random map',
   undo: 'Undo',
   zoomOut: 'Zoom out',
   zoomIn: 'Zoom in',
@@ -46,7 +44,7 @@ export const EN = {
   notPainted: 'This browser could not paint the map.',
 
   sidebar: 'Blocks, map and style',
-  tabs: { paint: 'Paint', map: 'Map', style: 'Style', recipe: 'Recipe' },
+  tabs: { paint: 'Paint', map: 'Map', ready: 'Gallery', style: 'Style', recipe: 'Recipe' },
 
   kinds: {
     grass: 'Grass', farmland: 'Farmland', garden: 'Garden', forest: 'Forest', hills: 'Hills', mountain: 'Mountain', road: 'Road', track: 'Track', square: 'Square',
@@ -199,6 +197,21 @@ export const EN = {
   copyCode: 'Copy code',
   codeCopied: 'The code is copied.',
   codeNotCopied: 'This browser did not copy the code. Select it and copy it yourself.',
+
+  readyMade: 'Ready-made maps',
+  readyHelp: 'You can paint on them, too, and a link you copy opens the map with what you painted.',
+  opening: 'Opening the map…',
+  openMap: (map: string) => `Open “${map}”`,
+  readyMaps: {
+    taiwan: { name: 'Taiwan', about: 'The real island, made from public geodata: 571 × 775 cells of 500 m each. Mountains, rivers, towns and main roads are where they are in fact.' },
+    island: { name: 'Island', about: 'A small island with a walled city, a port and snowy mountains.' },
+    village: { name: 'Village', about: 'A village from close up: single houses, gardens and a square.' },
+  } satisfies Record<ReadyMapId, NamesOf<'name' | 'about'>>,
+  mapData: 'Map data',
+  dataOf: (owners: string) => `Map data: ${owners}`,
+  shown: { rivers: 'Rivers', cover: 'Land cover', heights: 'Heights', roads: 'Main roads' } satisfies NamesOf<MapData['shows']>,
+  inFull: 'In full',
+  mapNotFetched: 'The map could not be loaded. Check your internet connection and reload the page.',
 
   mapStyle: 'Style of the map',
   styles: {

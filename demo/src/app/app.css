@@ -74,6 +74,19 @@ main {
   background: #17212b;
 }
 
+.data {
+  margin: 0;
+  padding: 0.3rem 1rem;
+  background: #0f171f;
+  color: #b9c4cd;
+  font-size: 0.75rem;
+}
+
+.data button {
+  color: #e9b65c;
+  font-size: inherit;
+}
+
 .bar {
   display: flex;
   flex-wrap: wrap;
