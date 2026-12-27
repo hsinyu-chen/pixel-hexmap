@@ -76,6 +76,14 @@ export interface World {
   readonly height?: number;
 }
 
+/** What a map shows of a world, from edge to edge, in the unit of that. */
+export interface WorldFrame {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
 /** Throws where `world` makes no sense, saying what is wrong. */
 export function assertWorld({ places, grounds = [], lakes = [], rivers = [], sea = [], ways = 'tracks', climate, width = 0, height = 0 }: World): void {
   const assert = (is: boolean, path: string, value: unknown, takes: string) => {

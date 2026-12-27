@@ -1,3 +1,4 @@
+import type { MapPart } from './hex-layout.js';
 import { clamp } from './tile-values.js';
 
 /** A colour laid over a map that is painted, over all of it or over some of its cells. */
@@ -10,6 +11,16 @@ export interface MapFilter {
   readonly lights?: number;
   /** The numbers of the cells it lies over, `row * cols + col`; it fades out into the cells beside them. The whole map without it. Keep the array to have the filter painted only once, and make a new one to change it. */
   readonly cells?: readonly number[];
+}
+
+/** A filter over some cells of a map that `HexView` shows in `levels`. Over a {@link HexMap} it is left out, as a {@link MapFilter} with `cells` is over `levels`. */
+export interface PartFilter extends Omit<MapFilter, 'cells'> {
+  /**
+   * For each cell of `part`, `row * cols + col` from its own corner, 1 where the filter lies over it, else 0; `level` is the place of those cells among the `levels`. It is asked once for each part, and again where the map
+   * is renewed or that was not needed for long. Keep the function to have the filter painted only once, and make a new one to change it: where that has no answer yet the one before stays. What nobody has seen yet is shown
+   * without the filter where that has no answer within a second, or fails.
+   */
+  readonly cells: (part: MapPart, level: number) => ArrayLike<number> | Promise<ArrayLike<number>>;
 }
 
 /** Filters to begin with. `remembered` is for the cells of a map that were seen but are not in sight. */
@@ -53,19 +64,19 @@ export function daylight(hour: number): MapFilter | null {
 const LIT_FROM = 0.5;
 
 /** Whether patterns have their `lit` colours under `filters`. */
-export function areLitBy(filters: readonly MapFilter[]): boolean {
+export function areLitBy(filters: readonly Pick<MapFilter, 'lights'>[]): boolean {
   return filters.some(({ lights = 0 }) => lights >= LIT_FROM);
 }
 
 /** Those of `filters` that show something. Throws where one of them is wrong, saying how; cells off the map only with `count`, how many cells that has. */
-export function shownFilters(filters: readonly (MapFilter | null)[], count: number | null = null): readonly MapFilter[] {
+export function shownFilters<Filter extends MapFilter | PartFilter>(filters: readonly (Filter | null)[], count: number | null = null): readonly Filter[] {
   filters.forEach((filter, i) => {
     if (filter) assertFilter(filter, i, count);
   });
-  return filters.filter(filter => filter !== null).filter(({ cells }) => cells?.length !== 0);
+  return filters.filter(filter => filter !== null).filter(({ cells }) => typeof cells === 'function' || cells?.length !== 0);
 }
 
-function assertFilter({ color, opacity, lights = 0, cells }: MapFilter, at: number, count: number | null): void {
+function assertFilter({ color, opacity, lights = 0, cells }: MapFilter | PartFilter, at: number, count: number | null): void {
   const name = (field: keyof MapFilter) => `\`${field}\` of filter ${at}`;
   if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`${name('color')} is ${String(color)}; it takes a colour written "#rrggbb".`);
   for (const [field, value] of [['opacity', opacity], ['lights', lights]] as const) {
@@ -73,6 +84,7 @@ function assertFilter({ color, opacity, lights = 0, cells }: MapFilter, at: numb
   }
   if (!cells) return;
   if (lights > 0) throw new Error(`Filter ${at} has both \`lights\` and \`cells\`: only one over the whole map lets things shine.`);
+  if (typeof cells === 'function') return;
   for (const cell of cells) {
     if (!Number.isInteger(cell) || cell < 0) throw new Error(`${name('cells')} has ${String(cell)}; it takes the numbers of cells.`);
     if (count !== null && cell >= count) throw new Error(`${name('cells')} has the cell ${cell}; the cells of the map go from 0 to ${count - 1}.`);

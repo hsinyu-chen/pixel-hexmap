@@ -29,6 +29,10 @@ export type MapProblem =
   | Told<'unconnected', Solid>
   /** It is so many `units` of the world from where it was to be: there is water, or another place, all around there. */
   | Told<'moved', 'place'> & { readonly units: number }
+  /** It is outside of the `frame` that was given: a place is at the edge of the map then, a lake is not on it, and a river goes along the edge. */
+  | Told<'off-map', 'place' | 'lake' | 'river'>
+  /** Its point was known, or all is counted from it, and it is not where the setting has it from `from`. */
+  | Told<'not-as-said', Solid> & { readonly from: string }
   /** It was to be by the sea. */
   | Told<'not-by-sea', 'place'>
   /** It is not on the map, as the sea is there. */
@@ -50,6 +54,8 @@ export function sentenceOf(problem: MapProblem): string {
     case 'too-far': return `${name} is said to be ${Math.round(problem.times)} times as far away as the map goes; it is nearer on it.`;
     case 'unconnected': return `Nothing says where ${name} is from anything else on the map.`;
     case 'moved': return `${name} is ${Math.round(problem.units)} from where it was to be: there is water, or another place, all around there.`;
+    case 'off-map': return `${name} is outside of the map.`;
+    case 'not-as-said': return `${name} is not where it is said to be from ${problem.from}.`;
     case 'not-by-sea': return `${name} is not by the sea.`;
     case 'under-sea': return `${name} is not on the map: the sea is there.`;
     case 'off-course': return `${name} does not go by all that it was to: other water is in its way.`;

@@ -48,10 +48,10 @@ describe('changedBoxes', () => {
     expect(differing(before, next).outside).toEqual([]);
   });
 
-  it('has them where cells of a road come into sight in two places near each other', () => {
-    const map = letterMap(['ggggggggg', 'ggggggggg', 'rrrrrrrrr', 'ggggggggg', 'ggggggggg'], { g: 'grass', r: 'road' });
-    const dark = [2 * 9 + 1, 2 * 9 + 2, 3 * 9 + 6, 2 * 9 + 6];
-    const [before, next] = [[0, 1, 2, 3], [1, 2]].map(which => scenesOf(seenAs(map, new Set(Array.from(map.cells, (_, cell) => cell).filter(cell => !which.some(i => dark[i] === cell)))))(12));
+  it('has them where a road comes into sight in two places, one of them wide enough to be near the other', () => {
+    const map = letterMap(['gggggggggggg', 'rrrrrrrrrrrr', 'gggggggggggg', 'gggggggggggg'], { g: 'grass', r: 'road' });
+    const dark = [12 + 1, 12 + 9, 2 * 12 + 6];
+    const [before, next] = [new Set(Array.from(map.cells, (_, cell) => cell).filter(cell => !dark.includes(cell))), null].map(seen => scenesOf(seenAs(map, seen))(12));
     const { count, outside } = differing(before, next);
     expect([count > 0, outside]).toEqual([true, []]);
   });

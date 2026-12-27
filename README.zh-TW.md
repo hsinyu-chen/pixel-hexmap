@@ -318,7 +318,7 @@ const winter = planned && hexScene(planned.map);
 
 ### 有設定的世界
 
-已經寫好的世界設定,不管一頁還是很多頁,也能變成地圖:上面是設定提到的城鎮、土地、河與湖。要問兩次。第一次問地圖要畫哪些東西、橫跨多遠;第二次問每樣東西在哪裡。兩次的使用者訊息都是設定的原文。
+已經寫好的世界設定,不管一頁還是很多頁,也能變成地圖:上面是設定提到的城鎮、土地、河與湖。要問兩次。第一次問地圖要畫哪些東西、橫跨多遠;第二次問每樣東西在哪裡。兩次的使用者訊息都是設定的原文。設定很長時,把它放在前面、`system` 的內容接在同一則訊息的後面:有些模型要這樣才會先想再答。
 
 <!-- examples/model.ts#world -->
 ```ts
@@ -338,7 +338,21 @@ if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.
 
 模型不寫任何一格:它照設定的說法,寫一樣東西離另一樣多遠、在哪個方向,再由 [`worldMap`](#已經有設定的世界) 造出土地。所以地圖多大都可以,回答也不會因此變長。只想畫其中一個地方,就把名字給 `scopePrompt`,例如 `scopePrompt('the old school')`;範圍小的時候 `scope.unit` 會是 `m`(公尺)。
 
-`scope` 的內容在問第二次之前都可以改,由你的遊戲改或讓玩家改:換掉名字、把 `across` 加大讓範圍變廣、把 `sea` 設成 `[]` 就不要海。`scope.places` 的每個地點都附上裡面有哪些地方的名字(`inside`),也就是單獨畫那個地點時會出現的東西;`scope.outside` 是不在這張圖上的地方。設定沒說海在哪一邊時,`sea` 是 `null`,海會放在靠海的地點那一側。`scope.contradictions` 是設定裡自相矛盾的地方,`told.problems` 是沒辦法照原文放上去的東西,用 `sentenceOf` 把每一條變成一句英文,可以給玩家看,也可以交回給模型。`told.problems` 裡只有 `name`、`from`、`other`、`stop` 是名字,而且一定是 `scope` 裡有的,其餘是數字和固定的字;`duchy.problems` 的名字則來自 `told.world`,模型可能在那裡自己多加了地點、湖或河。和 `scope` 以外的東西有關的問題,不會列在 `told.problems` 裡。`scope.contradictions` 是整句話,帶有設定的原文,設定不能外流時別寫進紀錄檔。`told.places` 是每個地點的一句說明,順序和 `duchy.places` 相同;`told.lands` 是各塊土地(領地、樹林、山脈)的名字,順序和 `duchy.grounds` 相同,也就是可以標名字的那幾格。`told.outside` 是要去圖外的那些地方,該從哪個方向離開;離得超過地圖寬度三倍的地或湖也列在這裡,流向那種湖的河會流出地圖。地點越多,第二次的回答越長,`max_tokens` 要留夠。
+`scope` 的內容在問第二次之前都可以改,由你的遊戲改或讓玩家改:換掉名字、把 `across` 加大讓範圍變廣、把 `sea` 設成 `[]` 就不要海。`scope.places` 的每個地點都附上裡面有哪些地方的名字(`inside`),也就是單獨畫那個地點時會出現的東西;`scope.outside` 是不在這張圖上的地方。設定沒說海在哪一邊時,`sea` 是 `null`,海會放在靠海的地點那一側。`scope.contradictions` 是設定裡自相矛盾的地方,`told.problems` 是沒辦法照原文放上去的東西,用 `sentenceOf` 把每一條變成一句英文,可以給玩家看,也可以交回給模型。`told.problems` 裡只有 `name`、`from`、`other`、`stop` 是名字,而且一定是 `scope` 裡有的,其餘是數字和固定的字;`duchy.problems` 的名字則來自 `told.world`,模型可能在那裡自己多加了地點、湖或河。和 `scope` 以外的東西有關的問題,不會列在 `told.problems` 裡。`scope.contradictions` 是整句話,帶有設定的原文,設定不能外流時別寫進紀錄檔。`told.places` 是每個地點的一句說明,順序和 `duchy.places` 相同;`told.lands` 和 `told.lakes` 是各塊土地(領地、樹林、山脈)和各座湖的名字,土地的順序和 `duchy.grounds` 相同,也就是可以標名字的那幾格。這三份清單的每一項都有 `guess`:設定沒說它在參照物的哪個方向、換一邊放也說得通時是 `true`,模型自己寫了方向也一樣;`guesses` 列出補出來的是方向(`direction`)還是距離(`distance`)。`words` 是模型抄下來的設定原文,設定不能外流時,這一欄也不能。`told.outside` 是要去圖外的那些地方,該從哪個方向離開;離得超過地圖寬度三倍的地或湖也列在這裡,流向那種湖的河會流出地圖。
+
+想讓玩家修正模型讀到的內容,就把 `worldFromAnswer` 拆成兩步。`const table = toldFromAnswer(answer, scope)` 是一張沒有座標的表:設定說每樣東西離哪一個多遠、在哪個方向。`worldFromTold(table, scope)` 照表放好,要重放幾次都可以,不用再問模型。可以選的值也都有匯出:土地的 `height`、`cover` 看 `HEIGHTS` 和 `COVERS`,地點的 `kind`、`by` 看 `SITES` 和 `WATERS`;`BETWEEN` 是地點之間可以是什麼,`scope` 只記其中的 `wild`。玩家改過或加上的項目不要帶 `words`,那一欄是設定的原文。`words.direction` 或 `words.distance` 是空字串時,旁邊的值是模型自己補的;玩家只改了另一個,就把這個空字串留著。新增的東西也要把名字加進 `scope`,刪掉的就一併拿掉,因為問題是照那裡的名字列的。`table.problems` 只列讀回答時誤讀的地方,放不好的東西在 `worldFromTold` 的 `problems` 裡。
+
+改動之後,只有相關的東西該動。第三個參數是已經定下來的點,用名字對應,座標照 `world`:`worldFromTold(table, scope, new Map([['Saltmouth', { x: -90, y: 40 }]]))`。其他東西照原文的說法從那裡重新排,所以「在它北邊十公里」的村子會跟著走。
+
+- 不該動的東西,也把舊的點一起給,照原值不要四捨五入;不給就可能換位置。
+- 所有東西都從第一個地點量起;它本身照別的東西來放時(例如中間的一塊地),就從那個東西量起。只想移動它,就把其他東西的點全部給進來。
+- `scope.sea` 是 `null`、第一次的 `world.sea` 又有方向時,把那些方向填進去,不然海可能換邊。第一次是空的就維持 `null`:`[]` 是完全沒有海,也沒有島。
+- `worldMap` 要給第一張地圖的 [`frame`](#已經有設定的世界)。
+- 地點、土地和湖同名時,給的點依這個順序只算第一個的。要各自固定,就取不同的名字。
+
+`guess` 仍然只看設定;定下來的點和設定的說法不合時,會列出 `not-as-said`。改動之後,島和島上的港口也可能列出來,因為放的時候就把它們移到一起了。
+
+地點越多,第二次的回答越長,`max_tokens` 要留夠。
 
 ## 自己的風格
 
@@ -473,6 +487,12 @@ for (const problem of realm.problems) console.warn(sentenceOf(problem));
 | `width`、`height` | 地圖至少要多寬、多高;不寫就剛好放得下世界裡的東西。 |
 
 回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`grounds` 是離每塊土地中間最近的陸地格子,`rivers` 先列世界裡寫的那幾條。`problems` 列出哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開:`code` 說是什麼事,`of` 和 `name` 說是世界裡的哪個東西。這是給遊戲用的資料,`sentenceOf` 會把它寫成英文句子;`readTileRecipe` 的 `problems` 則不同,是指向配方某處的 `path` 加上寫好的 `message`。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`。
+
+- 落在海裡的地點,周圍會長出一小塊地;落在湖或河裡的,移到最近的乾地,超過三格才會列出 `moved`。
+- `bySea` 會把海帶到離城鎮幾格的地方,不會貼著房子;做不到時列出 `not-by-sea`。
+- `pass` 留在原本說的位置,周圍補上山。有沒有路經過、附近有沒有別的山,都不會說。
+
+世界有變動時,例如玩家移動了一座城鎮,把第一張地圖的 `frame` 給回來,`worldMap({ world, cellSize, frame: realm.frame })`:離變動處遠的土地、樹林和丘陵大多維持原樣;世界第一次有海或島時變得多一些,遠處約有五分之一不同。不給的話,邊緣的城鎮一動,整張圖都會換掉。`cellSize` 和 `seed` 也要和第一張相同。落在 `frame` 外面的東西會列出 `off-map`,只有 `grounds` 沒有名字,不會列;要更大的圖就不給 `frame`,但整張圖都會換掉。第一張圖就把世界的 `width` 和 `height` 設大一點,可以先留下空間。`frame` 也能把格子換回世界的座標:`x` 是 `frame.left + centerOf(map, cell).x * cellSize`,`y` 是 `frame.top + centerOf(map, cell).y * cellSize`。
 
 ### 從近處看
 
@@ -1111,10 +1131,10 @@ await view.show(map);
 - `show` 收的是地圖本身,不是 scene,而且只畫和上一張不同的地方。看得到的部分都畫好時,結果是 true。
 - `setFilters` 和 `setHdrLights` 的作用和 `HexCanvas` 的一樣,但不用給 canvas。水也不用,`moveWater` 讓它在一格 12 像素以上時流動。
 - 一格在元素裡的位置用 `cellAt` 和 `centerOf` 算,換算成 `mapSpan` 的比例。你放進這個元素的東西會疊在地圖上面。
-- `new HexView(sheet, { workers, mostPixels })`:不寫的話用 3 個 Worker,畫好的部分最多留 1,600 萬像素,每個 4 位元組。留少一點比較省記憶體,但捲回來時要重畫的比較多。
+- `new HexView(sheet, { workers, mostPixels })`:不寫的話用 3 個 Worker,畫好的部分最多留 1,600 萬像素,每個 4 位元組。留少一點比較省記憶體,但捲回來時要重畫的比較多。網頁上所有的 `HexView` 共用 Worker;自己傳 `createWorker` 的,傳同一個函式才會共用。五秒沒有東西要畫,就只留一個 Worker。
 - 地圖可以大到一百萬格:Worker 只準備它要畫的那一塊和周圍的地。在 Chrome 裡,1000 × 1000 格的地圖用 3 個 Worker,網頁最多大約用 800 MB;再蓋上一個遮住整張地圖的濾鏡,大約 900 MB。
 - Vite 8 和 webpack 會自己找到 Worker 的程式。Vite 7 的開發伺服器要在設定裡加上 `optimizeDeps: { exclude: ['pixel-hexmap'] }`。Angular 不會處理套件裡的 Worker:在你自己的 worker 檔裡 import `pixel-hexmap/worker`,再傳入 `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`。Worker 開不起來時,由網頁自己一點一點畫。
-- `dispose()` 會停掉 Worker,並把地圖從網頁上拿掉。
+- `dispose()` 會把地圖從網頁上拿掉。最後一個用到 Worker 的 `HexView` 拿掉時,Worker 也會停。
 
 `HexCanvas` 和 `paintMap` 畫的是一整張圖,一格寬 24 像素。地圖太大時格子會縮小,最小 2 像素,讓一張圖不超過 400 萬像素、單邊不超過 16,384 像素,這是各家瀏覽器都畫得出來的大小;`pixelsPerCell` 會告訴你一格是幾像素。小於 24 時水不會動。大約從一百萬格、或單邊八千格起,就算每格 2 像素也會超過上限。
 
@@ -1160,6 +1180,63 @@ const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), 
 - 一格裡沒看過的超過一半,就是沒看過。所以先用全部的格子縮,再蓋上迷霧。
 - 一塊的格子不會因為旁邊要了哪些塊而不同。它向來源要的是從地圖左上角算起、256 × 256 格的塊,每次要的時候同時最多四塊,用完不留,所以地圖多大都不佔記憶體。算起來久的,像 `keeping` 那樣自己留著;它不會丟掉任何東西。
 - `partsUnder(part)` 是這一塊由下面哪些塊做成。下面每一塊都有鍵時(例如 `closerWorld` 的 job),把它們、`by` 和這一塊本身合起來,就是這一塊的鍵(同一組下面的塊可以做出很多不同的塊):一座城鎮改了,只有蓋到它的塊換鍵,其他的都還能用。要長期存在資料庫裡的鍵,用這段長文字的雜湊比較好,而且要把 `looks` 也算進去,因為每個圖樣是哪一種地形,會決定顯示什麼。
+
+### 很大的地圖
+
+沒有人手上有整張的地圖,`HexView` 也能顯示。不給它 `HexMap`,改給 `levels`:同一片土地的幾種大小的格子,每一種都是一個 [`CellSource`](#一塊一塊做的地圖),從最近的排到最遠的,後一種的一格是前一種的 3、5、7 這樣的奇數格寬。它要用到時才要看得到的格子,並留著最近用過的。`box` 和 `sheet` 和[上面](#大地圖)的一樣,元素的大小照 `levels` 的第一個:
+
+<!-- examples/very-large-map.ts#view -->
+```ts
+import { FILTERS, fartherSource, mapSpan, type CellSource, type PartFilter } from 'pixel-hexmap';
+import { HexView } from 'pixel-hexmap/draw';
+import { closerCells, closerWorld } from 'pixel-hexmap/random';
+
+const near = closerWorld(settings);
+const source: CellSource = { cols: near.cols, rows: near.rows, looks: near.looks, cellsIn: part => closerCells(near.job(part)).cells };
+const five = fartherSource(source, 5);
+const levels = [source, five, fartherSource(five, 3)];   // from close up to the farthest
+
+const { width, height } = mapSpan(source);
+/** Shows the map with the closest cells `side` pixels wide, or a part of a pixel. */
+function zoomTo(side: number): void {
+  sheet.style.width = `${width * side}px`;
+  sheet.style.height = `${height * side}px`;
+}
+
+/** Darker where it is more than 6 km from the middle of the first town. */
+const [{ middle }] = near.towns;
+const away: PartFilter = {
+  ...FILTERS.remembered,
+  cells: ({ west, north, cols, rows }, level) => Uint8Array.from({ length: cols * rows }, (_, i) => {
+    const by = [1, 5, 15][level];
+    const [x, y] = [(west + i % cols + 0.5) * by, (north + Math.floor(i / cols) + 0.5) * by];
+    return (x - middle.x) ** 2 + (y - middle.y) ** 2 > 40 ** 2 ? 1 : 0;
+  }),
+};
+
+// A mark of your own on each town.
+for (const town of near.towns) {
+  const mark = document.createElement('div');
+  mark.style.cssText = `position: absolute; left: ${town.middle.x / width * 100}%; top: ${town.middle.y / height * 100}%`;
+  mark.textContent = 'Harrowgate';
+  sheet.append(mark);
+}
+
+zoomTo(2);
+const view = new HexView(sheet);
+view.setFilters([away]);
+await view.show({ levels, style: map.style, scale: map.scale });
+
+// Once something was built there:
+view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, rows: 1 });
+```
+
+- 從近處開始用第一個來源的圖,一格 24 到 2 像素,再遠就輪到後面的來源。一塊還沒到時,先顯示下一個來源的樣子,比較模糊,所以遠的來源要能很快回答。換到另一級超過一秒還沒到齊,就先顯示已經有的。
+- 做起來久的,放在 [worker](#從近處看) 裡做,而且最好存進資料庫,用鍵去找,就像 `keeping` 留在記憶體裡那樣:每個來源被要的是從左上角算起、256 × 256 格的塊,同時最多四塊;很久沒看到的塊,之後會再要一次。
+- `renew(part)` 是說第一個來源的這一塊變了。它的格子會重新要,更遠的來源裡用到它的也會。原本的圖會留到新的畫好,而且只重畫不同的地方。要呼叫幾次都可以,先給粗略的答案、之後再換成比較好的也行。
+- 來源失敗、或給的不是地圖的一塊時,那裡留著更遠的樣子,其他的照常。`show` 會以第一個錯誤 reject;那一塊再次被看到、或 `renew` 時會再要一次。
+- 只蓋住某些格子的濾鏡,在這裡是 `PartFilter`:它的 `cells` 是一個函式,對某一層 `levels` 的一塊,每格給 1 或 0,可以馬上給,也可以晚點給。每一塊只問一次,`renew` 過或很久沒看到的才會再問。要改就換一個新的函式,新的還沒回答的地方會留著舊的濾鏡。還沒看過的地方最多等它的濾鏡一秒,更慢或失敗時就先不套濾鏡顯示;失敗也會讓 `show` reject。`cells` 是清單的濾鏡在 `levels` 上會略過,`PartFilter` 在 `HexMap` 上也是。
+- 城鎮上面沒有小圖,也沒有 `keepClear` 和 `gridLines`。`closerWorld` 的 `towns` 會告訴你每座城鎮在哪裡,可以像上面那樣放自己的標記,在近處再把它藏起來。
 
 ## 限制
 

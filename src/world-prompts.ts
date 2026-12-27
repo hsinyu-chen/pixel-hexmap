@@ -72,7 +72,8 @@ const subjectsOf = (all: Readonly<Record<string, { readonly subject: string }>>)
 const oneOfThese = (values: object) => Object.keys(values).join(', ');
 const upTo = (maxItems: number, items: object, minItems = 0) => ({ type: 'array', items, minItems, maxItems });
 const SIDES = Object.keys(DIRECTIONS);
-const WATERS = ['sea', 'river', 'lake', 'none'];
+/** What water a place can be at, in the words of a model. */
+export const WATERS = ['sea', 'river', 'lake', 'none'] as const;
 const named = (names: readonly string[]) => names.join(', ') || 'none';
 
 /** A place on a map, and what the map does not show of it. */
@@ -106,7 +107,8 @@ export interface WorldScope {
 
 /**
  * What to ask a model first for the map of a setting: what the map shows and by what rules. The system message, and the JSON Schema of its answer. The
- * user message is the setting. `of` is what the map is to show; without it the model picks the part that the story plays in.
+ * user message is the setting. A long one can go first there, with the text of the system message after it: some models think before they answer only then.
+ * `of` is what the map is to show; without it the model picks the part that the story plays in.
  */
 export function scopePrompt(of?: string): { readonly system: string; readonly schema: object } {
   const it = of ?? 'map_of';
@@ -158,7 +160,7 @@ ${JSON_ONLY}`,
   };
 }
 
-/** What to ask a model next: what lies where on the map of `scope`, which has a place at least. The user message is the setting again. */
+/** What to ask a model next: what lies where on the map of `scope`, which has a place at least. The user message is the setting again, as for {@link scopePrompt}. */
 export function worldPrompt({ mapOf, across, unit, lands, places, lakes, rivers, outside }: WorldScope): { readonly system: string; readonly schema: object } {
   if (places.length === 0) throw new Error('`places` is []; it takes at least one.');
   const sites = places.map(({ name }) => name);

@@ -1,12 +1,11 @@
 import type { MapPoint } from '../hex-layout.js';
-import type { Box } from '../tile-box.js';
 import { clamp } from '../tile-values.js';
 import type { Climate } from './biomes.js';
 import { sharesOf, type Chance } from './chance.js';
 import type { Natures } from './countryside.js';
 import { cellsWhere, farFrom, offEdge, type Grid } from './grid.js';
 import { heightsOf, placeOf, warmthOf, wetnessOf } from './land.js';
-import { DIRECTIONS, type World, type WorldGround } from './world.js';
+import { DIRECTIONS, type World, type WorldFrame, type WorldGround } from './world.js';
 
 type Way = readonly [x: number, y: number];
 interface Round {
@@ -48,7 +47,7 @@ const smooth = (value: number) => {
 const most = (of: readonly OfCell[], cell: number) => of.reduce((best, one) => Math.max(best, one(cell)), 0);
 
 /** What a map shows of a world: all that is in it, with room around that. */
-export function frameOf({ places, grounds = [], lakes = [], rivers = [], sea = [], width = 0, height = 0 }: World, cellSize: number): Box {
+export function frameOf({ places, grounds = [], lakes = [], rivers = [], sea = [], width = 0, height = 0 }: World, cellSize: number): WorldFrame {
   const points = [...places.map(({ at }) => at), ...rivers.flatMap(({ through }) => through)].map(at => ({ at, radius: 0 }));
   const lands = grounds.map(({ at, radius, island }) => ({ at, radius: island ? radius * ISLAND.most : radius }));
   const box = [...points, ...lands, ...lakes].reduce((all, { at: { x, y }, radius }) => ({
@@ -78,9 +77,10 @@ export function aroundIn(grid: Grid, chance: Chance): Around {
 /** By cell, whether it is land: all but what lies toward the sides the sea is on and around the islands, where the grounds, the lakes and the places are on land too. All in cells. */
 export function dryLand(grid: Grid, { sea = [], places, grounds = [], lakes = [] }: World, around: Around, chance: Chance): Uint8Array {
   const islands = grounds.filter(({ island }) => island);
+  // Drawn where there is no sea too: what is left to chance after it stays the same when a world gets its first island.
+  const lie = chance.field(grid, grid.span / 2.2, 0.55);
   if (sea.length === 0 && islands.length === 0) return new Uint8Array(grid.count).fill(1);
   const sides = sea.map(side => DIRECTIONS[side]);
-  const lie = chance.field(grid, grid.span / 2.2, 0.55);
   const shore = shoreOf(grid, sides, lie);
   const [mainland, sites] = [grounds.filter(({ island }) => !island), places.map(place => ({ ...place, radius: FIRM }))];
   const onNone = ({ at }: Round, margin: number) => islands.every(island => farFrom(island.at, at) > island.radius + margin);

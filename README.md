@@ -318,7 +318,7 @@ This was measured on maps of 32 × 20 and 36 × 22 cells, with models from 26B u
 
 ### A world
 
-A setting that is written down already, on one page or on many, can become a map of the towns, lands, rivers and lakes that it tells of. It takes two questions. The first is what the map shows, and how far across that is; the second, where each of these things is. The user message is the setting both times, as it is.
+A setting that is written down already, on one page or on many, can become a map of the towns, lands, rivers and lakes that it tells of. It takes two questions. The first is what the map shows, and how far across that is; the second, where each of these things is. The user message is the setting both times, as it is. With a long setting, put it first and the `system` text after it in the same message: some models think before they answer only then.
 
 <!-- examples/model.ts#world -->
 ```ts
@@ -338,7 +338,21 @@ if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.
 
 No cell is written by the model: it says how far and which way one thing is from another, as the setting does, and [`worldMap`](#a-world-that-is-known-already) makes the land of that. So the map can have any size, and the answer does not get longer with it. Give `scopePrompt` the name of a place, `scopePrompt('the old school')`, for a map of that alone; `scope.unit` is `m` where that is small.
 
-What `scope` has can be changed before the second question, by your game or by the player: other names, a wider map with more `across`, no sea with `sea: []`. `scope.places` has with each place the names of what is `inside` it, which is what a map of that place would show, and `scope.outside` has what is not on this map. Where the setting does not say which side the sea is on, `sea` is `null`, and it goes where the places by the sea are. `scope.contradictions` has what the setting says in two ways, and `told.problems` has what cannot be placed as it was written: `sentenceOf` makes of each a sentence that can go to the player or back to the model. The names in `told.problems`, which are its `name`, `from`, `other` and `stop`, are always names of `scope`, and all else in it is numbers and fixed words; those in `duchy.problems` are names of `told.world`, where a model can have added a place, a lake or a river of its own. What concerns a thing that `scope` does not have is not in `told.problems`. `scope.contradictions` has whole sentences with words of the setting in them, so keep those out of a log where the setting is private. `told.places` has a line about each place, in the order of `duchy.places`, and `told.lands` the name of each land, in the order of `duchy.grounds`: the cells to put labels on. `told.outside` has in which direction one leaves the map for what is not on it, a land or a lake too that would be more than three times as far off as the map is wide; a river goes over the edge towards such a lake. The more places there are, the longer the second answer: give the request a `max_tokens` with room for it.
+What `scope` has can be changed before the second question, by your game or by the player: other names, a wider map with more `across`, no sea with `sea: []`. `scope.places` has with each place the names of what is `inside` it, which is what a map of that place would show, and `scope.outside` has what is not on this map. Where the setting does not say which side the sea is on, `sea` is `null`, and it goes where the places by the sea are. `scope.contradictions` has what the setting says in two ways, and `told.problems` has what cannot be placed as it was written: `sentenceOf` makes of each a sentence that can go to the player or back to the model. The names in `told.problems`, which are its `name`, `from`, `other` and `stop`, are always names of `scope`, and all else in it is numbers and fixed words; those in `duchy.problems` are names of `told.world`, where a model can have added a place, a lake or a river of its own. What concerns a thing that `scope` does not have is not in `told.problems`. `scope.contradictions` has whole sentences with words of the setting in them, so keep those out of a log where the setting is private. `told.places` has a line about each place, in the order of `duchy.places`, and `told.lands` and `told.lakes` have the names of the lands and the lakes, the lands in the order of `duchy.grounds`: the cells to put labels on. Each of all three has a `guess`, true where the setting does not say which way the thing is from what it is placed by, so that it could as well be on another side of that, also where the model wrote a direction, and in `guesses` whether the `direction` or the `distance` is made up. `words` has what the setting says of the two, copied by the model: it is as private as the setting. `told.outside` has in which direction one leaves the map for what is not on it, a land or a lake too that would be more than three times as far off as the map is wide; a river goes over the edge towards such a lake.
+
+To let the player correct what the model read, take `worldFromAnswer` in its two steps. `const table = toldFromAnswer(answer, scope)` is a table without any points: what the setting says of each thing, from which other it is, which way and how far. `worldFromTold(table, scope)` places what is in it, as often as you like and without a model. `HEIGHTS` and `COVERS` have what there is to choose from for the `height` and the `cover` of a land, `SITES` and `WATERS` for the `kind` of a place and what it is `by`, and `BETWEEN` what can be between the places, of which `scope` has whether that is `wild`. Leave out the `words` of what the player changed or added, as they are those of the setting. An empty one, `words.direction` or `words.distance`, tells that the model made up the value beside it: leave that in where the player changed only the other. Add the name of something new to `scope` as well, and take out that of what is gone: the problems are told of the names there. `table.problems` has only what was misread in the answer; what cannot be placed is in the `problems` of `worldFromTold`.
+
+After a change, only what belongs to it is to move. The third argument has the points that are settled, by name and as in `world`: `worldFromTold(table, scope, new Map([['Saltmouth', { x: -90, y: 40 }]]))`. All else is placed by what is said of it from there, so a village "10 km north of it" goes along.
+
+- Give the old points of all that is to stay too, as they are and not rounded, or it may come to lie elsewhere.
+- All is counted from the first place, or from what that is placed by in the end, such as a land in the middle. To move it alone, give the points of all the others.
+- Where `scope.sea` is `null` and the `sea` of the first world has sides, set it to these, or the sea may change sides. Leave it `null` where that is empty: `[]` is for no sea at all, and no islands.
+- Give `worldMap` the [`frame`](#a-world-that-is-known-already) of the first map.
+- Where a place, a land and a lake have the same name, the point is that of the first of these. Give things names of their own to hold each.
+
+`guess` still tells of the setting alone, and a point that does not fit what that says is told as `not-as-said`. After a change that can be an island or a harbour on it too, as they were brought together when they were placed.
+
+The more places there are, the longer the second answer: give the request a `max_tokens` with room for it.
 
 ## A style of your own
 
@@ -473,6 +487,12 @@ Points and lengths are in any one unit, kilometres here, with `x` eastward and `
 | `width`, `height` | How far the map goes at least; as far as what is in the world without them. |
 
 What comes back is a map and where things are on it: `places` has the cell of each place and `grounds` the dry cell nearest to the middle of each ground, in their order, `rivers` those of the world first. `problems` has what is not as the world has it, such as a town that had to move out of a lake: `code` says what, `of` and `name` which thing of the world. They are data for your game, which `sentenceOf` puts into English, while a problem of `readTileRecipe` is a `path` into the recipe and a finished `message`. `seed`, `biomes` and the order of the `looks` are as for a random map, with `track`, `city`, `wall` and `gate` among the looks besides.
+
+- A place in the sea gets a little land around it; one in a lake or a river goes to the nearest dry cell, and `moved` tells of more than three cells.
+- `bySea` brings the sea to within a few cells of a town, not to its houses, and `not-by-sea` tells where it could not.
+- A `pass` stays where it is said to be and gets mountains around it. Nothing tells whether a road goes over it, or whether there are other mountains there.
+
+When something in the world changes, a town that the player moves for example, give the `frame` of the first map again, `worldMap({ world, cellSize, frame: realm.frame })`: the land, the woods and the hills away from the change stay as they were for the most part. The first sea or island of a world changes more, about a fifth of what is far from it. Without it a town at the edge that moves makes another map of all. It takes the same `cellSize` and `seed` too. What lies outside of a given frame is told as `off-map`, but for `grounds`, which have no names; for a map with room for it leave `frame` out, which makes all of it another. A larger `width` and `height` of the world leave that room in the first map already. `frame` also has where a cell is in the world: `x` is `frame.left + centerOf(map, cell).x * cellSize`, and `y` is `frame.top + centerOf(map, cell).y * cellSize`.
 
 ### The land from close up
 
@@ -1111,10 +1131,10 @@ await view.show(map);
 - `show` takes the map itself, not a scene, and paints only what differs from the one before. It resolves to true once all in sight is there.
 - `setFilters` and `setHdrLights` do what those of `HexCanvas` do, and need no canvas for it. Nor does the water, which `moveWater` sets going from 12 pixels a cell on.
 - `cellAt` and `centerOf` tell where a cell is in the element, as shares of what `mapSpan` gives. What you put into the element lies over the map.
-- `new HexView(sheet, { workers, mostPixels })`: 3 workers without a word, and 16 million pixels that are kept of what was painted, at 4 bytes each. Fewer take less memory, and more is painted again when somebody comes back.
+- `new HexView(sheet, { workers, mostPixels })`: 3 workers without a word, and 16 million pixels that are kept of what was painted, at 4 bytes each. Fewer take less memory, and more is painted again when somebody comes back. All views on the page share their workers, those with a `createWorker` of their own where that is the same function. When nothing was to be painted for five seconds, all but one of the workers go.
 - A map can have a million cells: a worker makes ready only the land around what it paints. In Chrome the page with a map of 1000 × 1000 took at most about 800 MB with 3 workers, and about 900 MB with a filter over all of it.
 - Vite 8 and webpack find the worker by themselves. The development server of Vite 7 does with `optimizeDeps: { exclude: ['pixel-hexmap'] }` in its configuration. Angular does not for a package: import `pixel-hexmap/worker` in a worker file of your own, and give `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`. Where no worker starts, the page paints by itself, a little at a time.
-- `dispose()` stops the workers and takes the map off the page.
+- `dispose()` takes the map off the page, and stops the workers with the last view that uses them.
 
 What `HexCanvas` and `paintMap` draw is one picture. In it a cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2 pixels, so that a picture has at most 4 million pixels and no side over 16,384, which every browser can draw; `pixelsPerCell` says how many a cell has. Below 24 the water stands still. From about a million cells, or 8,000 along one side, even 2 pixels are more than these limits.
 
@@ -1160,6 +1180,63 @@ const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), 
 - It is unseen where more than half of it is. So make it from all cells, and lay the fog over it after that.
 - A part is the same whichever others are asked for. It asks the source for parts of 256 × 256 cells, counted from the corner of the map, four at once at most each time, and keeps none of them, so memory is no matter however large the map is. What takes long to make you keep yourself, as `keeping` does, which never drops anything.
 - `partsUnder(part)` are the parts that one is made from. With a key for each of those, such as the job of `closerWorld`, a key for it is made of all of them, `by` and the part itself, as many parts can be made from the same ones: when a town changes, the parts above it have another key, and all others are still good. Keys that are to last, in a database, are better a hash of these long texts, and need `looks` in them too, as what kind each look is decides what shows.
+
+### Very large maps
+
+`HexView` also shows a map that nobody has whole. In place of a `HexMap` it takes `levels`, the same land in cells of several sizes, each a [`CellSource`](#maps-made-a-part-at-a-time): from close up to the farthest, a cell of each 3, 5, 7 or so on cells of the one before across. It asks for the cells of what is in sight as they are needed, and keeps those used last. `box` and `sheet` are as [above](#large-maps), and the element is as large as the first of the `levels`:
+
+<!-- examples/very-large-map.ts#view -->
+```ts
+import { FILTERS, fartherSource, mapSpan, type CellSource, type PartFilter } from 'pixel-hexmap';
+import { HexView } from 'pixel-hexmap/draw';
+import { closerCells, closerWorld } from 'pixel-hexmap/random';
+
+const near = closerWorld(settings);
+const source: CellSource = { cols: near.cols, rows: near.rows, looks: near.looks, cellsIn: part => closerCells(near.job(part)).cells };
+const five = fartherSource(source, 5);
+const levels = [source, five, fartherSource(five, 3)];   // from close up to the farthest
+
+const { width, height } = mapSpan(source);
+/** Shows the map with the closest cells `side` pixels wide, or a part of a pixel. */
+function zoomTo(side: number): void {
+  sheet.style.width = `${width * side}px`;
+  sheet.style.height = `${height * side}px`;
+}
+
+/** Darker where it is more than 6 km from the middle of the first town. */
+const [{ middle }] = near.towns;
+const away: PartFilter = {
+  ...FILTERS.remembered,
+  cells: ({ west, north, cols, rows }, level) => Uint8Array.from({ length: cols * rows }, (_, i) => {
+    const by = [1, 5, 15][level];
+    const [x, y] = [(west + i % cols + 0.5) * by, (north + Math.floor(i / cols) + 0.5) * by];
+    return (x - middle.x) ** 2 + (y - middle.y) ** 2 > 40 ** 2 ? 1 : 0;
+  }),
+};
+
+// A mark of your own on each town.
+for (const town of near.towns) {
+  const mark = document.createElement('div');
+  mark.style.cssText = `position: absolute; left: ${town.middle.x / width * 100}%; top: ${town.middle.y / height * 100}%`;
+  mark.textContent = 'Harrowgate';
+  sheet.append(mark);
+}
+
+zoomTo(2);
+const view = new HexView(sheet);
+view.setFilters([away]);
+await view.show({ levels, style: map.style, scale: map.scale });
+
+// Once something was built there:
+view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, rows: 1 });
+```
+
+- From close up it goes through the pictures of the first source, 24 to 2 pixels a cell, and then through those of the others. Until a part is there the next source shows in its place, less sharp, so make sure that the farther ones answer soon. After a second another level shows with what it has.
+- What takes long to make belongs in [a worker](#the-land-from-close-up), and is best kept in a database under a key, as `keeping` keeps it in memory: each source is asked for parts of 256 × 256 cells counted from the corner, four at once at most, and for one again that was not in sight for long.
+- `renew(part)` tells that a part of the first source is another now. Its cells are asked for again, and those of the farther sources that go by them. What is there stays until something else is painted, and only what differs is painted anew. Call it as often as you like, also when a rough answer has become a better one.
+- Where a source fails, or gives something that is no part of the map, what is farther away stays in sight and the rest goes on. `show` rejects with the first error, and the part is asked for again when it comes into sight anew or is renewed.
+- A filter over some cells is a `PartFilter` here: its `cells` is a function that gives a 1 or a 0 for each cell of a part of one of the `levels`, at once or later. It is asked once for each part, and again when that is renewed or was not in sight for long. Make a new function to change it: the filter before stays wherever the new one has no answer yet. Land that nobody has seen yet waits a second for its filter, and is shown without it where that takes longer or fails; `show` rejects for that too. One with a list of `cells` is left out over `levels`, and a `PartFilter` over a `HexMap`.
+- Towns have no small pictures over them, and there is no `keepClear` and no `gridLines`. `towns` of `closerWorld` tells where each is, so that you can put marks of your own there, as above, and hide them from close up.
 
 ## Limits
 

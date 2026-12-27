@@ -1,15 +1,15 @@
 import type { PixelBox } from './hex-scene.js';
 import { resized, type GuideCanvases, type MapCanvases } from './map-canvases.js';
-import type { MapFilter } from './map-filter.js';
+import type { MapFilter, PartFilter } from './map-filter.js';
 import { LIGHT_CLEARS } from './tile-lights.js';
 
 /** A filter as it is laid: one over some cells has their picture. */
-export interface FilterLayer extends MapFilter {
+export interface FilterLayer extends Omit<MapFilter, 'cells'> {
   readonly region: HTMLCanvasElement | null;
 }
 
 /** `filters` with `regions`, the pictures of those over some cells in their order; one whose picture is not there is left out. */
-export function layersOf(filters: readonly MapFilter[], regions: readonly HTMLCanvasElement[]): readonly FilterLayer[] {
+export function layersOf(filters: readonly (MapFilter | PartFilter)[], regions: readonly HTMLCanvasElement[]): readonly FilterLayer[] {
   const pictures = regions.values();
   return filters.flatMap(filter => {
     const region = filter.cells ? pictures.next().value : null;
