@@ -10,4 +10,4 @@ export { randomMap, type RandomMap } from './random-map.js';
 export type { RandomMapSettings } from './settings.js';
 export { worldMap, type WorldMap, type WorldMapSettings } from './world-map.js';
 export { sentenceOf, type MapProblem, type ThingKind } from './world-problem.js';
-export { DIRECTIONS, WAYS, WORLD_PLACE_KINDS, type Direction, type Ways, type World, type WorldGround, type WorldLake, type WorldPlace, type WorldPlaceKind, type WorldRiver } from './world.js';
+export { DIRECTIONS, WAYS, WORLD_PLACE_KINDS, type Direction, type Ways, type World, type WorldFrame, type WorldGround, type WorldLake, type WorldPlace, type WorldPlaceKind, type WorldRiver } from './world.js';

@@ -239,6 +239,52 @@ describe('worldMap', () => {
     expect(of(inland, { cellSize: 5 }).problems.map(sentenceOf)).toEqual(['Lost does not come to the sea.', 'Saltmouth is not by the sea.']);
   });
 
+  describe('with the frame of an earlier map', () => {
+    const first = of(COUNTRY, { cellSize: 5 });
+    const farther = (by: number): World => ({ ...COUNTRY, places: COUNTRY.places.map(place => (place.name === 'Saltmouth' ? { ...place, at: at(place.at.x + by, place.at.y) } : place)) });
+    const othersFrom = (map: WorldMap, x: number) => map.map.cells.filter((look, cell) => centerOf(map.map, cell).x * 5 + map.frame.left < x && look !== first.map.cells[cell]).length;
+
+    it('is the same map for the same world, and nearly so far from what changed', () => {
+      expect(of(COUNTRY, { cellSize: 5, frame: first.frame })).toEqual(first);
+      const [free, held] = [of(farther(30), { cellSize: 5 }), of(farther(30), { cellSize: 5, frame: first.frame })];
+      expect(free.map.cols).toBeGreaterThan(first.map.cols);
+      expect([held.frame, held.map.cols, held.map.rows]).toEqual([first.frame, first.map.cols, first.map.rows]);
+      const west = first.map.cells.filter((_, cell) => centerOf(first.map, cell).x * 5 + first.frame.left < 0).length;
+      expect(othersFrom(held, 0) / west).toBeLessThan(0.05);
+    });
+
+    it('keeps the land far from the first island of a world, and from its first sea', () => {
+      const inland: World = { ways: 'tracks', places: [{ name: 'A', at: at(0, 0), kind: 'city' }, { name: 'B', at: at(-110, 20), kind: 'town' }, { name: 'C', at: at(120, -60), kind: 'town' }], grounds: [{ at: at(100, 60), radius: 25, height: 0.5 }] };
+      const { frame, map } = of(inland, { cellSize: 5 });
+      for (const more of [{ grounds: [{ ...inland.grounds![0], island: true }] }, { sea: ['east'] as const }]) {
+        const made = of({ ...inland, ...more }, { cellSize: 5, frame });
+        const far = map.cells.flatMap((look, cell) => (centerOf(map, cell).x * 5 + frame.left < -40 ? [look === made.map.cells[cell]] : []));
+        expect(far.filter(isSame => !isSame).length / far.length).toBeLessThan(0.25);
+      }
+    });
+
+    it('has a place where the frame says that its cell is', () => {
+      first.places.forEach((cell, i) => {
+        const { x, y } = centerOf(first.map, cell);
+        expect(apart(at(first.frame.left + x * 5, first.frame.top + y * 5), COUNTRY.places[i].at)).toBeLessThan(5);
+      });
+    });
+
+    it('tells what is outside of it, by the names of those', () => {
+      const { frame } = first;
+      const out = at(frame.right + 60, 0);
+      const world: World = { places: [...COUNTRY.places, { name: 'Far', at: out, kind: 'village' }], lakes: [{ name: 'Gone', at: out, radius: 10 }], rivers: [{ name: 'Away', through: [at(0, 0), out] }] };
+      const made = of(world, { cellSize: 5, frame });
+      expect(made.problems.filter(({ code }) => code === 'off-map').map(({ name }) => name).sort()).toEqual(['Away', 'Far', 'Gone']);
+      expect(made.problems.filter(({ name }) => name === 'Far')).toHaveLength(1);
+      expect(made.places.at(-1)! % made.map.cols).toBe(made.map.cols - 1);
+    });
+
+    it('throws for one that is none', () => {
+      for (const more of [{ right: first.frame.left }, { top: Infinity }, { bottom: NaN }]) expect(() => of(COUNTRY, { cellSize: 5, frame: { ...first.frame, ...more } })).toThrow('`frame` is ');
+    });
+  });
+
   it('has the sea all around an island, and up to a harbour on it', () => {
     const isles: World = {
       sea: ['west'],
