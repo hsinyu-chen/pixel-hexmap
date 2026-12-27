@@ -1,4 +1,4 @@
-const beside = (from: string, direction: string, unit: string, distance: number) => [{ from, direction, unit, distance }];
+const beside = (from: string, direction: string, unit: string, distance: number) => [{ from, heading: direction === 'here' ? '' : direction, direction, said: '', unit, distance }];
 
 /** What a model answers to `scopePrompt` for a small duchy by the sea. */
 export const DUCHY_SCOPE = {

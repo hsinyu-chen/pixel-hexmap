@@ -64,6 +64,24 @@ describe('placed', () => {
     expect(far(points[2], points[3])).toBeGreaterThan(25);
   });
 
+  it('has a place and the lake that it is at beside each other where one of them is placed by a third too', () => {
+    const lake = { ...land('Mere', 25, by('B', 'here'), by('A', 'south', 120)), isLake: true };
+    const [boathouse, inn] = [thing('B', by('A', 'south', 120)), thing('C', by('Mere', 'here'), by('A', null, 120))];
+    const { points, problems } = put(thing('A'), boathouse, lake, inn);
+    expect(problems).toEqual([]);
+    for (const i of [1, 3]) expect(Math.abs(far(points[i], points[2]) - 25)).toBeLessThanOrEqual(5.001);
+  });
+
+  it('puts a place on the shore of the lake that is as far off as itself, however large that is', () => {
+    for (const radius of [5, 12, 18]) {
+      for (const where of [[by('A', 'north', 20), by('Mere', 'here')], [by('Mere', 'here'), by('A', 'north', 20)], [by('A', 'north', 22), by('Mere', 'here')]]) {
+        const { points, problems } = put(thing('A'), { ...land('Mere', radius, by('A', 'north', 20)), isLake: true }, thing('B', ...where));
+        expect(problems).toEqual([]);
+        expect(far(points[2], points[1])).toBeCloseTo(radius);
+      }
+    }
+  });
+
   it('puts one without a direction on a side that it is rather on', () => {
     const harbour = (...where: Relation[]): Placed => ({ ...thing('Harbour', ...where), toward: ['west', 'southwest'] });
     for (const it of [harbour(by('A', null, 50)), harbour()]) {

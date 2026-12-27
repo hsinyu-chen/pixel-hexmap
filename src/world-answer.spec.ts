@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Chance } from './random/chance.js';
+import { farFrom } from './random/grid.js';
 import { worldMap } from './random/index.js';
 import { scopeFromAnswer, worldFromAnswer, type PlannedScope } from './world-answer.js';
 import { scopePrompt, worldPrompt } from './world-prompts.js';
@@ -199,6 +200,28 @@ describe('worldFromAnswer', () => {
     expect([farFromA('二百四十里', 120, 'li'), farFromA('25 miles', 40.2, 'miles'), farFromA('12 km', 12000, 'km'), farFromA('300 metres', 0.3, 'm')]).toEqual([120, 40, 12, 0.3]);
     expect([farFromA('二百四十里', 240, 'li'), farFromA('20 versts', 21.3, 'km'), farFromA('a 3 hour drive', 210, 'km'), farFromA('5 miles and a half', 5.5, 'miles')]).toEqual([120, 21.3, 210, 8.8]);
     expect([farFromA('三四十里', 20, 'li'), farFromA('10-12 miles', 17.6, 'miles'), farFromA('half a day', 0.5, 'days_on_foot'), farFromA('ten miles', 16, 'miles')]).toEqual([10, 28.2, 15, 25.6]);
+  });
+
+  it('takes no direction from an answer without the words for it, and no place beside another for one at a distance from it', () => {
+    const at = (heading: string, direction: string, said: string, distance: number) => {
+      const { world, problems } = worldFromAnswer({ places: [{ name: 'A', kind: 'town' }, { name: 'B', kind: 'town', where: [{ from: 'A', heading, direction, said, unit: 'km', distance }] }] }, { ...scope, lands: [], lakes: [], rivers: [], places: [{ name: 'A', inside: [] }, { name: 'B', inside: [] }] })!;
+      expect(problems).toEqual([]);
+      return world.places[1].at;
+    };
+    expect(at('to the east', 'east', '80 km', 80)).toEqual({ x: 80, y: 0 });
+    const open = at('', 'unsaid', '80 km', 80);
+    expect(farFrom(open, { x: 0, y: 0 })).toBeCloseTo(80);
+    expect([at('', 'east', '80 km', 80), at(' ', 'east', '80 km', 80), at('', 'here', '80 km', 80)]).toEqual([open, open, open]);
+    expect([at('', 'here', '', 5), at('in it', 'here', '', 0)]).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }]);
+  });
+
+  it('goes by one relation from each other thing, by that with the words of the setting', () => {
+    const to = (from: string, direction: string, distance: unknown, said = '', heading = said && direction) => ({ from, heading, direction, said, unit: 'km', distance });
+    const read = (...where: object[]) => worldFromAnswer({ places: [{ name: 'A', kind: 'town', where: [to('A', 'north', 0), to('A', 'south', 0)] }, { name: 'B', kind: 'town', where }] }, { ...scope, lands: [], lakes: [], rivers: [], places: [{ name: 'A', inside: [] }, { name: 'B', inside: [] }] })!;
+    for (const [where, at] of [[[to('A', 'south', 0), to('A', 'east', 90, '90 km')], { x: 90, y: 0 }], [[to('A', 'east', 90, '', 'east'), to('A', 'west', 40, '', 'west')], { x: 90, y: 0 }], [[to('A', 'unsaid', 90, '90 km', ''), to('A', 'east', 90, '90 km')], { x: 90, y: 0 }], [[to('A', 'south', '40', '40 km'), to('A', 'east', 90, '90 km', 'east')], { x: 90, y: 0 }]] as const) {
+      const { world, problems } = read(...where);
+      expect([world.places.map(place => place.at), problems]).toEqual([[{ x: 0, y: 0 }, at], []]);
+    }
   });
 
   it('has around the map, not on it, the lakes and the lands that are said to be far off it, where a river goes on past its edge', () => {

@@ -165,8 +165,8 @@ export function worldPrompt({ mapOf, across, unit, lands, places, lakes, rivers,
   const solid = [...new Set([...sites, ...lands, ...lakes])];
   /** One for each of `names`. Servers turn down an `enum` without a value. */
   const each = (names: readonly string[], properties: Readonly<Record<string, object>>) => upTo(names.length, allOf({ name: names.length > 0 ? oneOf([...new Set(names)]) : text(60), ...properties }), names.length);
-  // `said` before the unit and the number: a model that has not copied the words yet can write a number that goes with one unit after the name of another.
-  const where = upTo(MOST.relations, allOf({ from: oneOf(solid), direction: oneOf([...SIDES, 'here', 'unsaid']), said: text(40), unit: oneOf(Object.keys(LENGTHS)), distance: amount(20000) }), 1);
+  // `heading` and `said` before what is in them: a model that has not copied the words yet writes a direction that nobody gave, or a number that goes with one unit after the name of another.
+  const where = upTo(MOST.relations, allOf({ from: oneOf(solid), heading: text(40), direction: oneOf([...SIDES, 'here', 'unsaid']), said: text(40), unit: oneOf(Object.keys(LENGTHS)), distance: amount(20000) }), 1);
   return {
     system: `You read the setting of a story and write down what lies where on a map of ${mapOf}, for a program that draws the map. It is about ${across} ${unit} across.
 The program works out all positions, and makes up what you do not write: coasts, hills, woods, villages, and the course of rivers and roads.
@@ -187,11 +187,12 @@ rivers: ${named(rivers)}. Each has:
 - into: the lake or river that it ends in, or sea, or edge where it leaves the map.
 where, of all but rivers: how the setting places it:
 - from: which other of them that is from. One is enough; a second one only where the setting has it from another of them too.
-- direction: one of ${SIDES.join(', ')}; here where it is right there, or in it; unsaid where the setting gives no direction.
+- heading: which way that is, in the very words of the setting; empty where it gives no direction.
+- direction: the one in those words, one of ${SIDES.join(', ')}; here where it is right there, or in it; unsaid where the heading is empty.
 - said: how far that is, in the very words of the setting, with the unit; empty where it gives none.
 - unit: the one in those words, one of ${oneOfThese(LENGTHS)}. Where it has both a length and a time, take the length. Work it out, in km, only where its unit is none of these.
 - distance: the number in those words, not worked out; half a day is 0.5. Where it gives none, what is usual.
-${sites[0]} is where the others are counted from: its where is its own name, here, nothing said, ${unit}, 0.
+${sites[0]} is where the others are counted from: its where is its own name, no heading, here, nothing said, ${unit}, 0.
 outside: ${named(outside)}. Each has the direction in which one leaves the map for it, or unsaid.
 ${JSON_ONLY}`,
     schema: allOf({

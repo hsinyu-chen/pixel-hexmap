@@ -196,17 +196,27 @@ function thingOf({ name: named, where, radius }: Record<string, unknown>, scope:
   const { across } = scope;
   const name = textOf(named);
   if (!name) return null;
-  return { name, where: listOf(where, MOST.relations).flatMap(relation => relationOf(name, relation, scope, report)), radius: typeof radius === 'number' ? clamp(radius, across / 200, across / 2) : across / 10 };
+  return { name, where: oneOfEach(listOf(where, MOST.relations)).flatMap(relation => relationOf(name, relation, scope, report)), radius: typeof radius === 'number' ? clamp(radius, across / 200, across / 2) : across / 10 };
 }
 
-function relationOf(name: string, { from, direction, said, distance: written, unit }: Record<string, unknown>, { across, unit: own }: WorldScope, report: (problem: string) => void): Relation[] {
+/** One of `relations` for each thing that they are from: the first of those that have the most words of the setting, those for a direction before all. */
+function oneOfEach(relations: readonly Record<string, unknown>[]): Record<string, unknown>[] {
+  const wordsIn = ({ heading, said, distance }: Record<string, unknown>) => (typeof distance === 'number' ? (textOf(heading) ? 2 : 0) + (textOf(said) ? 1 : 0) : -1);
+  return relations.filter((relation, _, all) => {
+    const same = all.filter(({ from }) => textOf(from) === textOf(relation['from']));
+    return relation === same.reduce((best, other) => (wordsIn(other) > wordsIn(best) ? other : best));
+  });
+}
+
+function relationOf(name: string, { from, heading, direction, said, distance: written, unit }: Record<string, unknown>, { across, unit: own }: WorldScope, report: (problem: string) => void): Relation[] {
   if (!textOf(from) || typeof written !== 'number' || !(written >= 0 && written < Infinity)) return [];
   const distance = isKeyOf(LENGTHS, unit) ? distanceSaid(written, LENGTHS[unit], textOf(said)) : written;
   const far = isKeyOf(LENGTHS, unit) ? distance * LENGTHS[unit] / LENGTHS[own] : distance;
   const isMisread = far > across * MISREAD.far && distance <= across && distance >= across * MISREAD.near;
   if (isMisread) report(`${name} would be far off the map at ${distance} ${String(unit).replaceAll('_', ' ')} from ${textOf(from)}, so that is taken for ${distance} ${own}.`);
-  const isHere = direction === 'here' || distance === 0;
-  return [{ from: textOf(from), direction: isHere ? 'here' : isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far }];
+  // What the setting has at a distance is not right there: some models write `here` where it has no direction.
+  const isHere = distance === 0 || (direction === 'here' && !textOf(said));
+  return [{ from: textOf(from), direction: isHere ? 'here' : (heading === undefined || textOf(heading)) && isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far }];
 }
 
 /** `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with the unit of `each` km left as it was. */
