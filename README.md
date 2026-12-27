@@ -255,7 +255,7 @@ async function answerOf({ system, schema }: { system: string; schema: object }, 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: 'your-model',
-      max_tokens: 4096,
+      max_tokens: 8192,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: question },
@@ -315,6 +315,30 @@ The model writes what lies where, and `mapFromAnswer` draws it: land with uneven
 What cannot be read is left out here too, and it is `null` only when nothing is left to put on the map, or without a terrain to put it on.
 
 This was measured on maps of 32 × 20 and 36 × 22 cells, with models from 26B up; smaller ones leave out some of what was asked for. The names of the kinds and the styles in the prompt are those of the package, but for `snow`, which is `tundra` there: a map has no looks of its own.
+
+### A world
+
+A setting that is written down already, on one page or on many, can become a map of the towns, lands, rivers and lakes that it tells of. It takes two questions. The first is what the map shows, and how far across that is; the second, where each of these things is. The user message is the setting both times, as it is.
+
+<!-- examples/model.ts#world -->
+```ts
+import { scopeFromAnswer, scopePrompt, worldFromAnswer, worldPrompt } from 'pixel-hexmap/prompt';
+import { worldMap } from 'pixel-hexmap/random';
+
+const setting = `
+Harrowgate is a walled city on the Harrow, which comes from the mountains in the east and flows into the western sea.
+Saltmouth, its harbour, is a day's ride down the river. Between the two there is farmland, and north of it the Kings' Wood.
+`;
+const scope = scopeFromAnswer(await answerOf(scopePrompt(), setting));
+const told = scope && worldFromAnswer(await answerOf(worldPrompt(scope), setting), scope);
+
+const duchy = told && worldMap({ world: told.world, cellSize: scope.across / 60 });
+if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(problem);
+```
+
+No cell is written by the model: it says how far and which way one thing is from another, as the setting does, and [`worldMap`](#a-world-that-is-known-already) makes the land of that. So the map can have any size, and the answer does not get longer with it. Give `scopePrompt` the name of a place, `scopePrompt('the old school')`, for a map of that alone; `scope.unit` is `m` where that is small.
+
+What `scope` has can be changed before the second question, by your game or by the player: other names, a wider map with more `across`, no sea with `sea: []`. `scope.places` has with each place the names of what is `inside` it, which is what a map of that place would show, and `scope.outside` has what is not on this map. Where the setting does not say which side the sea is on, `sea` is `null`, and it goes where the places by the sea are. `scope.contradictions` has what the setting says in two ways, and `told.problems` has what cannot be placed as it was written, each in a sentence that can go to the player or back to the model. `told.places` has a line about each place, in the order of `duchy.places`, and `told.lands` the name of each land, in the order of `duchy.grounds`: the cells to put labels on. `told.outside` has in which direction one leaves the map for what is not on it, a land or a lake too that would be more than three times as far off as the map is wide; a river goes over the edge towards such a lake. The more places there are, the longer the second answer: give the request a `max_tokens` with room for it.
 
 ## A style of your own
 
@@ -444,9 +468,11 @@ Points and lengths are in any one unit, kilometres here, with `x` eastward and `
 | `rivers`, `lakes` | A river rises near the first of its points and goes by the others, `into` the `sea`, over the `edge` of the map, or without it into what is nearest. |
 | `sea` | The sides the sea is on. |
 | `ways` | What joins the places, but not across the sea or a lake: `tracks`, `paved_near_cities`, `paved` or `none`. |
+| `wild` | `true` where nobody lives between the places; without it there are villages there that the world does not name. |
 | `climate` | What the land is like where no ground says so, one of `CLIMATES` for example. |
+| `width`, `height` | How far the map goes at least; as far as what is in the world without them. |
 
-What comes back is a map and where things are on it: `places` has the cell of each place, in their order, `rivers` those of the world first. `problems` says in sentences what is not as the world has it, such as a town that had to move out of a lake. `seed`, `biomes` and the order of the `looks` are as for a random map, with `track`, `city`, `wall` and `gate` among the looks besides.
+What comes back is a map and where things are on it: `places` has the cell of each place and `grounds` the dry cell nearest to the middle of each ground, in their order, `rivers` those of the world first. `problems` says in sentences what is not as the world has it, such as a town that had to move out of a lake. `seed`, `biomes` and the order of the `looks` are as for a random map, with `track`, `city`, `wall` and `gate` among the looks besides.
 
 ### The land from close up
 

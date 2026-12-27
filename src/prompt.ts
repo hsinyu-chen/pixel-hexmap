@@ -4,3 +4,5 @@ export { EDGE_RULE, LOOK_PROMPTS, lookQuestion, type LookWay } from './look-prom
 export { mapFromAnswer, type PlannedMap, type PlannedThing } from './map-answer.js';
 export { mapPrompt, type MapKind } from './map-prompts.js';
 export { PLACE_SUBJECTS } from './place-subjects.js';
+export { scopeFromAnswer, worldFromAnswer, type PlannedPlace, type PlannedScope, type PlannedWorld } from './world-answer.js';
+export { scopePrompt, worldPrompt, type ScopedPlace, type WorldScope } from './world-prompts.js';

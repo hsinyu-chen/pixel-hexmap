@@ -92,11 +92,14 @@ export function dryLand(grid: Grid, { sea = [], places, grounds = [], lakes = []
     land: around(island.at, island.radius * ISLAND.firm, 0.3),
     inlets: waters(sites.filter(({ at, bySea }) => bySea && farFrom(island.at, at) <= island.radius + FIRM).flatMap(({ at }) => inletOf(island, at))),
   }));
-  const firm = [...mainland.map(({ at, radius }) => around(at, radius * 0.8, 0.3)), ...lakes.map(({ at, radius }) => around(at, radius * 1.5, 0.3)), ...sites.map(({ at }) => around(at, FIRM, 0))];
+  const wide = mainland.map(({ at, radius }) => around(at, radius * 0.8, 0.3));
+  const firm = [...lakes.map(({ at, radius }) => around(at, radius * 1.5, 0.3)), ...[...sites, ...mainland].map(({ at }) => around(at, FIRM, 0))];
   const isDry = (cell: number) => {
     const straits = nearer(cell) / STRAIT;
     const island = isles.reduce((best, { land, inlets }) => Math.max(best, land(cell) * (1 - most(inlets, cell))), 0) * smooth(straits - 1);
-    return 0.55 - 1.5 * Math.max(shore(cell), smooth(straits), most(bays, cell)) + 1.1 * Math.max(island, most(firm, cell)) > 0;
+    // A bay goes into a ground, short of its middle.
+    const bay = most(bays, cell);
+    return 0.55 - 1.5 * Math.max(shore(cell), smooth(straits), bay) + 1.1 * Math.max(island, most(wide, cell) * (1 - bay), most(firm, cell)) > 0;
   };
   // A bay that land lies across is none.
   const open = cellsWhere(grid, cell => !isDry(cell) && offEdge(grid, cell) === 0);
