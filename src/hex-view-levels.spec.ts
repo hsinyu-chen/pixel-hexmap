@@ -120,6 +120,53 @@ describe('HexView with a map of levels', () => {
     bench.expectShown(LAND);
   });
 
+  it('tells as soon as something shows everywhere, before the closest cells are there, and once', async () => {
+    let answerNow: () => void = () => undefined;
+    const slow = new ToldSource(LAND);
+    slow.answer = (_, cells) => new Promise(resolve => { answerNow = () => resolve(cells); });
+    const [, far, farther] = map.levels;
+    bench.open(inWorkers, 24, LAND);
+    const onRough = vi.fn();
+    let isShown = false;
+    const showing = bench.view.show({ ...map, levels: [slow, far, farther] }, { onRough }).then(() => { isShown = true; });
+    expect(onRough).not.toHaveBeenCalled();
+    await eventually(() => expect(onRough).toHaveBeenCalledOnce());
+    expect(isShown).toBe(false);
+    answerNow();
+    await showing;
+    expect(onRough).toHaveBeenCalledOnce();
+    // Another map comes before anything of it is there.
+    const [first, second] = [vi.fn(), vi.fn()];
+    void bench.view.show(SEA, { onRough: first });
+    await bench.view.show(LAND, { onRough: second });
+    expect([first, second].map(({ mock }) => mock.calls.length)).toEqual([0, 1]);
+  });
+
+  it('does not take the map before for one of another size, while that is still compared with the one it came in place of', async () => {
+    bench.open(inWorkers, 24, SEA);
+    await bench.view.show(SEA);
+    void bench.view.show(changedAt(SEA, 3, 3));
+    let sizes: readonly number[] = [];
+    const before = bench.picture;
+    const showing = bench.view.show(LAND, { onRough: () => { sizes = [bench.page.canvases.length, bench.page.canvases.includes(before) ? 1 : 0]; } });
+    bench.page.scrollTo(30, 0);
+    await showing;
+    expect(sizes).toEqual([bench.page.canvases.length, 0]);
+  });
+
+  it('goes on where whoever is told that something shows shows another map, or fails', async () => {
+    const reported = vi.fn();
+    vi.stubGlobal('queueMicrotask', (then: () => void) => void Promise.resolve().then(then).catch(reported));
+    bench.open({ workers: 0 }, 24, SEA);
+    expect(await bench.view.show(SEA, { onRough: () => { throw new Error('Not mine.'); } })).toBe(true);
+    expect(reported).toHaveBeenCalledOnce();
+    let showing: Promise<boolean> | null = null;
+    const map = changedAt(SEA, 3, 3);
+    expect(await bench.view.show(SEA, { onRough: () => { showing = bench.view.show(map); } })).toBe(false);
+    expect(await showing!).toBe(true);
+    bench.expectShown(map);
+  });
+
   it('shows what there is of a level after a second, over the one before until all of it is there', async () => {
     let answerLate: () => void = () => undefined;
     const slow = new ToldSource(LAND);
