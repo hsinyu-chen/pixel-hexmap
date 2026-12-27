@@ -114,7 +114,7 @@ describe('a part of a map', () => {
     const at = spot.north * COLS + spot.west + 1;
     const map = MAPS[i];
     const [before, next] = [map, { ...map, cells: Array.from(map.cells, (look, cell) => (cell === at ? (look + 4) % PATCHES.length : look)) }].map(each => scenesOf(each)(side, view));
-    const boxes = lastOf(changedBoxes(new Land(before), new Land(next)));
+    const boxes = lastOf(changedBoxes(before, next));
     expect(boxes.length).toBeGreaterThan(0);
     expect(around(boxes)).toEqual(changedBetween(new Land(before), new Land(next)));
   });
@@ -133,9 +133,9 @@ describe('a part of a map', () => {
     const [one, east, south] = [[20, 20], [21, 20], [20, 21]].map(([west, north]) => partOf(whole, { west, north, east: west + 9, south: north + 9 }));
     for (const other of [east, south]) {
       expect(pictureKey(other)).not.toBe(pictureKey(one));
-      expect(lastOf(changedBoxes(new Land(one), new Land(other)))).toEqual([wholeBox(other)]);
+      expect(lastOf(changedBoxes(one, other))).toEqual([wholeBox(other)]);
     }
-    expect(lastOf(changedBoxes(new Land(one), new Land(one)))).toEqual([]);
+    expect(lastOf(changedBoxes(one, one))).toEqual([]);
   });
 
   it('is painted otherwise where it has fewer cells around it than its widest mountains take', () => {

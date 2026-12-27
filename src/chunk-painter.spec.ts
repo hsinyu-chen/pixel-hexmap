@@ -121,7 +121,8 @@ describe('ChunkPainter', () => {
   describe('keeps', () => {
     const [cols, rows] = [200, 60];
     const cells = Array.from({ length: cols * rows }, (_, cell) => (cell % 11 < 3 ? 1 : 0));
-    const plain: HexMap = { cols, rows, looks: ['grass', 'mountain'], cells };
+    const plain: HexMap = { cols, rows, looks: ['grass', 'mountain', 'town'], cells };
+    const withTown = (col: number): HexMap => ({ ...plain, cells: cells.map((look, cell) => (cell === 5 * cols + col ? 2 : look)) });
     let painter: ChunkPainter;
     let version: number;
 
@@ -145,6 +146,36 @@ describe('ChunkPainter', () => {
       expect([4, 5, 1].map(x => madeFor(null, x))).toEqual([1, 0, 1]);
       const answer = answerOf(painter, { kind: 'paint', spot: { level: 0, x: 0, y: 0 }, parts: [DAY] });
       expect(answer.kind === 'chunk' && answer.blocks).toEqual([blockOf({ level: 0, x: 0, y: 0 })]);
+    });
+
+    it('it for the next map where all that it goes by is the same, whatever changed elsewhere', () => {
+      expect(madeFor(plain, 0)).toBe(1);
+      expect(madeFor(withTown(180), 0)).toBe(0);
+      expect(madeFor(withTown(30), 0)).toBe(1);
+      expect(madeFor({ ...withTown(30), keepClear: [cols + 1] }, 0)).toBe(1);
+      expect(madeFor({ ...withTown(30), keepClear: [cols + 1], gridLines: true }, 0)).toBe(1);
+      expect(madeFor({ ...withTown(30), keepClear: [cols + 1, cols + 190], gridLines: true }, 0)).toBe(0);
+    });
+
+    it('none for a map of another width, on which the cells of a filter are others', () => {
+      const [wide, narrow] = [cols, cols - 10].map((across): HexMap => ({ ...plain, cols: across, cells: Array(across * rows).fill(0) }));
+      const filter: MapFilter = { ...FILTERS.remembered, cells: cells.flatMap((look, cell) => (look === 1 && cell < narrow.cells.length ? [cell] : [])) };
+      const veilOn = (own: ChunkPainter) => chunkOf(own, { level: 0, x: 0, y: 0 }, ['veil']);
+      const tell = (own: ChunkPainter, map: HexMap) => own.hear({ kind: 'map', version: ++version, map: packed(map) });
+      const other = new ChunkPainter();
+      for (const own of [painter, other]) own.hear({ kind: 'regions', regions: [{ name: 'veil', filter }] });
+      tell(painter, wide);
+      veilOn(painter);
+      for (const own of [painter, other]) tell(own, narrow);
+      expect(differences(veilOn(painter), veilOn(other))).toEqual([]);
+    });
+
+    it('it for a map that came in between and was never painted', () => {
+      expect(madeFor(plain, 0)).toBe(1);
+      painter.hear({ kind: 'map', version: ++version, map: packed(withTown(20)) });
+      expect(madeFor(withTown(180), 0)).toBe(0);
+      painter.hear({ kind: 'map', version: ++version, map: packed(plain) });
+      expect(madeFor(withTown(20), 0)).toBe(1);
     });
   });
 });

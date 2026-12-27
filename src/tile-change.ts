@@ -1,10 +1,11 @@
 import { cellsIn, colIn, extentOf, numberIn, rowIn, type CellRect, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { insideOf, joinedBox, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import { partOf, roomOf } from './scene-part.js';
 import { around, boxOfCells, widened, type Box } from './tile-box.js';
 import { BAND_REACH } from './tile-bands.js';
 import type { House } from './tile-city.js';
-import type { Land } from './tile-land.js';
+import { Land } from './tile-land.js';
 import { drawnBoxOf, type Grown, type Relief } from './tile-relief.js';
 import { boxOfFloating, type Floating } from './tile-sky.js';
 
@@ -20,15 +21,64 @@ export function* changedBox(before: Land, next: Land): Generator<void, PixelBox 
   const { scene } = next;
   if (!isAsLarge(before.scene, scene)) return wholeBox(scene);
   const moved = rectOf(scene, extentOf(scene), isOther(before.scene, scene));
-  const boxes = yield* boxesAround(before, next, moved ? [moved] : []);
+  const places = yield* changedGround(before, next, moved ? [moved] : []);
+  if (before.city && places.length > 0) next.city?.takeOver(before.city, around(places.map(({ ground }) => ground)), around(places.map(({ box }) => box)));
+  const boxes = [...yield* changedThings(before, next, places), ...changedMarks(before.scene, scene)];
   return boxes.reduce<PixelBox | null>((all, box) => joinedBox(all, box, scene), null);
 }
 
-/** {@link changedBox} in parts, one for each place where cells changed, which can lie over each other: far less than the box around them all where two are far apart. */
-export function* changedBoxes(before: Land, next: Land): Generator<void, readonly PixelBox[]> {
-  const { scene } = next;
-  if (!isAsLarge(before.scene, scene)) return [wholeBox(scene)];
-  return yield* boxesAround(before, next, placesOf(scene, isOther(before.scene, scene)));
+/**
+ * {@link changedBox} for two scenes, in parts: one for each place where cells changed, which can lie over each other, far less than the box around them all where two are far apart. Only what is
+ * around those places is made ready.
+ */
+export function* changedBoxes(before: HexScene, next: HexScene): Generator<void, readonly PixelBox[]> {
+  if (!isAsLarge(before, next)) return [wholeBox(next)];
+  const boxes: PixelBox[] = [];
+  // What differs lies up to one room off, and goes by what is up to one more around it.
+  const room = 2 * Math.max(roomOf(before), roomOf(next));
+  for (const { rect, places } of partsAround(placesOf(next, isOther(before, next)), room, next)) {
+    const [was, now] = [before, next].map(scene => new Land(partOf(scene, rect)));
+    boxes.push(...yield* changedThings(was, now, yield* changedGround(was, now, places)));
+  }
+  return [...boxes, ...changedMarks(before, next)];
+}
+
+/** Whether a part of a map has the same picture as the same part before. */
+export function isSamePart(before: HexScene, next: HexScene): boolean {
+  if (!isAsLarge(before, next) || changedMarks(before, next).length > 0) return false;
+  const isChanged = isOther(before, next);
+  return next.terrain.every((_, at) => !isChanged(at));
+}
+
+/** The parts of `scene` with up to `room` cells around `places`, each with the places in it, none over another; all of it where they would have more cells than that. */
+function partsAround(places: readonly CellRect[], room: number, scene: HexScene): readonly { readonly rect: CellRect; readonly places: readonly CellRect[] }[] {
+  const all = extentOf(scene);
+  let parts: { readonly rect: CellRect; readonly places: readonly CellRect[] }[] = [];
+  for (const place of places) {
+    let part = { rect: inside(beyond(place, room), all), places: [place] };
+    for (let over = parts.filter(({ rect }) => share(rect, part.rect)); over.length > 0; over = parts.filter(({ rect }) => share(rect, part.rect))) {
+      parts = parts.filter(other => !over.includes(other));
+      part = { rect: [part, ...over].map(({ rect }) => rect).reduce(joined), places: [...over.flatMap(other => other.places), ...part.places] };
+    }
+    parts.push(part);
+  }
+  const cells = parts.reduce((sum, { rect: { west, north, east, south } }) => sum + (east - west + 1) * (south - north + 1), 0);
+  return cells > scene.cols * scene.rows ? [{ rect: all, places }] : parts;
+}
+
+/** Whether two rectangles have a cell in common. */
+function share(a: CellRect, b: CellRect): boolean {
+  return a.west <= b.east && b.west <= a.east && a.north <= b.south && b.north <= a.south;
+}
+
+/** The smallest rectangle around two. */
+function joined(a: CellRect, b: CellRect): CellRect {
+  return { west: Math.min(a.west, b.west), north: Math.min(a.north, b.north), east: Math.max(a.east, b.east), south: Math.max(a.south, b.south) };
+}
+
+/** The part of `rect` that is in `all`. */
+function inside(rect: CellRect, all: CellRect): CellRect {
+  return { west: Math.max(rect.west, all.west), north: Math.max(rect.north, all.north), east: Math.min(rect.east, all.east), south: Math.min(rect.south, all.south) };
 }
 
 /** Whether two scenes have the same cells of a map and the same lines and are seen from as far away, so that parts of their pictures can be the same. */
@@ -44,29 +94,43 @@ function isOther(was: HexScene, now: HexScene): (at: number) => boolean {
     || (now.terrain[at] !== UNSEEN && (!same[now.terrain[at]] || !sameGround[now.ground[at]] || !sameGround[now.under[at]] || was.marked.has(at) !== now.marked.has(at)));
 }
 
-/** What differs between the pictures of `before` and `next` around each of `places`, which hold every cell that is another, and where a town got or lost its mark. */
-function* boxesAround(before: Land, next: Land, places: readonly CellRect[]): Generator<void, PixelBox[]> {
-  const marks = changedMarks(before, next).map(box => pixelBoxOf(box, next.scene));
-  if (places.length === 0) return marks;
-  const withProps = (box: Box) => around([before, next].map(({ propReach }) => widened(box, propReach.changed)));
-  const parts: { readonly moved: CellRect; readonly banded: CellRect; readonly ground: Box; box: Box }[] = [];
+/** A place where cells changed. */
+interface ChangedPlace {
+  /** What holds every cell there that is another, and those in which a band runs another way too. */
+  readonly moved: CellRect;
+  readonly banded: CellRect;
+  /** What the ground differs in, and that with the evenly spread props that go by it. */
+  readonly ground: Box;
+  readonly box: Box;
+}
+
+/** Where the ground differs between the pictures of `before` and `next` around each of `places`, which hold every cell that is another. */
+function* changedGround(before: Land, next: Land, places: readonly CellRect[]): Generator<void, readonly ChangedPlace[]> {
+  const found: ChangedPlace[] = [];
   for (const moved of places) {
     let ground: Box = { left: moved.west - GROUND_REACH.before, top: moved.north - GROUND_REACH.before, right: moved.east + GROUND_REACH.after, bottom: moved.south + GROUND_REACH.after };
     const banded = before.bands || next.bands ? changedBands(before, next, moved) : moved;
     if (banded !== moved) ground = around([ground, boxOfCells(banded)]);
-    parts.push({ moved, banded, ground, box: withProps(ground) });
+    found.push({ moved, banded, ground, box: around([before, next].map(({ propReach }) => widened(ground, propReach.changed))) });
     yield;
   }
-  if (before.city) next.city?.takeOver(before.city, around(parts.map(({ ground }) => ground)), around(parts.map(({ box }) => box)));
-  for (const part of parts) {
-    for (const changes of [changedRelief(before, next, part.moved), changedCity(before, next, part.banded), changedSky(before, next, part.moved)]) {
+  return found;
+}
+
+/** What all that stands there or floats over it differs in too, for each of `places`. */
+function* changedThings(before: Land, next: Land, places: readonly ChangedPlace[]): Generator<void, PixelBox[]> {
+  const found: PixelBox[] = [];
+  for (const { moved, banded, box } of places) {
+    let all = box;
+    for (const changes of [changedRelief(before, next, moved), changedCity(before, next, banded), changedSky(before, next, moved)]) {
       for (const boxes of changes) {
-        part.box = around([part.box, ...boxes]);
+        all = around([all, ...boxes]);
         yield;
       }
     }
+    found.push(pixelBoxOf(all, next.scene));
   }
-  return [...parts.map(({ box }) => pixelBoxOf(box, next.scene)), ...marks];
+  return found;
 }
 
 /** The rectangle around the cells of `moved` and those near it in which a band runs, or a gate stands, another way. */
@@ -149,7 +213,7 @@ function* changedCity(before: Land, next: Land, within: CellRect): Generator<rea
   const cities = [before.city, next.city].filter(city => city !== null);
   if (cities.length === 0) return;
   yield cities.map(city => widened(boxOfCells(within), city.reach));
-  yield* ringsAround(within, next.scene, Math.max(...cities.map(city => city.influence)), cell => unlike([before, next], ({ city }) => city?.housesOf(cell), keyOfHouse).map(house => cities[0].boxOf(house)));
+  yield* ringsAround(within, next.scene, Math.max(...cities.map(city => city.influence)), cell => unlike([before, next].map(({ city, scene }) => city?.housesOf(cell).map(house => ({ house, scene }))), keyOfHouse).map(({ house }) => cities[0].boxOf(house)));
 }
 
 /** Where what floats over the cells around `moved` differs, a cell at a time. */
@@ -157,13 +221,13 @@ function* changedSky(before: Land, next: Land, moved: CellRect): Generator<reado
   const by = Math.max(before.sky?.influence ?? 0, next.sky?.influence ?? 0);
   if (by === 0) return;
   for (const cell of cellsIn(next.scene, beyond(moved, by))) {
-    yield unlike([before, next], ({ sky }) => sky?.over(cell), keyOfFloating).map(thing => boxOfFloating(thing, next.scene.side));
+    yield unlike([before, next].map(({ sky }) => sky?.over(cell)), keyOfFloating).map(thing => boxOfFloating(thing, next.scene.side));
   }
 }
 
 /** Where the pictures over the towns differ: one is in the middle of all the cells of its town, however far that is from one that changed, and there is none over a recipe that looks the same. */
-function changedMarks(before: Land, next: Land): Box[] {
-  return unlike([before, next], ({ scene: { marks } }) => marks, ({ key, box }) => [key, box]).map(({ box }) => box);
+function changedMarks(before: HexScene, next: HexScene): PixelBox[] {
+  return unlike([before.marks, next.marks], ({ key, box }) => [key, box]).map(({ box }) => pixelBoxOf(box, next));
 }
 
 /** What `differencesOf` finds in the cells around `rect`, ring by ring, until `influence` rings have none: over so many a difference can reach. */
@@ -193,14 +257,14 @@ function ringOf(rect: CellRect, ring: number, part: MapPart): number[] {
 function differencesIn(cell: number, before: Land, next: Land): Box[] {
   const { scene, scene: { side } } = next;
   const [col, row] = [colIn(scene, cell), rowIn(scene, cell)];
-  const parts = unlike([before, next], ({ relief }) => relief?.standingOn(cell), keyOfGrown).map(grown => drawnBoxOf(grown, side));
+  const parts = unlike([before, next].map(({ relief }) => relief?.standingOn(cell)), keyOfGrown).map(grown => drawnBoxOf(grown, side));
   if ((before.relief?.depthOf(cell) ?? 0) !== (next.relief?.depthOf(cell) ?? 0)) parts.push({ left: col - 1, top: row - 1, right: col + 2.5, bottom: row + 2.5 });
   return parts;
 }
 
-/** Those of the `thingsOf` two maps that the other has none the same as, by what `keyOf` tells of one. */
-function unlike<T>(lands: readonly Land[], thingsOf: (land: Land) => readonly T[] | undefined, keyOf: (thing: T, scene: HexScene) => readonly unknown[]): T[] {
-  const [old, now] = lands.map(land => new Map(thingsOf(land)?.map(thing => [JSON.stringify(keyOf(thing, land.scene)), thing])));
+/** Those of the `things` of two maps that the other has none the same as, by what `keyOf` tells of one. */
+function unlike<T>(things: readonly (readonly T[] | undefined)[], keyOf: (thing: T) => readonly unknown[]): T[] {
+  const [old, now] = things.map(some => new Map(some?.map(thing => [JSON.stringify(keyOf(thing)), thing])));
   return [[old, now], [now, old]].flatMap(([some, others]) => [...some].flatMap(([key, thing]) => (others.has(key) ? [] : [thing])));
 }
 
@@ -208,7 +272,7 @@ function keyOfGrown({ x, foot, height, form: { kind, blunt, seed } }: Grown): re
   return [x, foot, height, kind, blunt, seed];
 }
 
-function keyOfHouse({ of, plot, prop }: House, { groundKeys }: HexScene): readonly unknown[] {
+function keyOfHouse({ house: { of, plot, prop }, scene: { groundKeys } }: { readonly house: House; readonly scene: HexScene }): readonly unknown[] {
   return [groundKeys[of], plot, prop && [prop.x, prop.prop.width, prop.prop.height]];
 }
 

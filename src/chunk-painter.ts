@@ -5,7 +5,7 @@ import { isOtherAllOver } from './map-change.js';
 import type { MapFilter } from './map-filter.js';
 import { pacedPixels, type Pace } from './page-turn.js';
 import { cellsOfPart, partOf, roomOf } from './scene-part.js';
-import { changedBoxes } from './tile-change.js';
+import { changedBoxes, isSamePart } from './tile-change.js';
 import { regionPainter } from './tile-filter.js';
 import { Land } from './tile-land.js';
 import { mapPainter, piecesOf, waterPainter } from './tile-paint.js';
@@ -102,7 +102,7 @@ class MapScenes {
   }
 }
 
-/** What a block of chunks is painted from, and the version of the map it is of. */
+/** What a block of chunks is painted from, and the last version of the map it is known to be that of. */
 interface KeptLand {
   readonly version: number;
   readonly isLit: boolean;
@@ -132,6 +132,9 @@ export class ChunkPainter {
       return;
     }
     const { version, map: { looks, style, ...rest } } = news;
+    const { cols = rest.cols, rows = rest.rows } = this.scenes?.map ?? {};
+    // The cells of a filter have other numbers on it.
+    if (cols !== rest.cols || rows !== rest.rows) this.lands.clear();
     this.before = this.scenes;
     this.scenes = new MapScenes(version, { ...rest, looks: looks.map(this.read) as HexMap['looks'], style: style === undefined ? undefined : this.read(style) as HexMap['style'] });
   }
@@ -146,7 +149,7 @@ export class ChunkPainter {
       const boxes = new Map<number, readonly PixelBox[]>();
       const compared = before && !isOtherAllOver(before.map, scenes.map) ? before : null;
       for (const level of question.levels) {
-        boxes.set(level, compared ? yield* changedBoxes(...landsOf([compared, scenes], level, question.isLit)) : [{ left: 0, top: 0, right: Infinity, bottom: Infinity }]);
+        boxes.set(level, compared ? yield* changedBoxes(compared.at(level, question.isLit).scene, scenes.at(level, question.isLit).scene) : [{ left: 0, top: 0, right: Infinity, bottom: Infinity }]);
       }
       return { kind: 'changes', version, boxes };
     }
@@ -167,7 +170,11 @@ export class ChunkPainter {
     const kept = lands.get(key);
     const known = kept && (isLit ?? kept.isLit) === kept.isLit ? kept : null;
     const colors = known?.isLit ?? isLit ?? false;
-    const land = known?.version === version ? known.land : new Land(this.sceneOf(spot, scenes.at(spot.level, colors)));
+    let land = known?.version === version ? known.land : null;
+    if (!land) {
+      const part = this.sceneOf(spot, scenes.at(spot.level, colors));
+      land = known && isSamePart(known.land.scene, part) ? known.land : new Land(part);
+    }
     lands.delete(key);
     lands.set(key, { version, isLit: colors, land });
     for (const oldest of lands.keys()) {
@@ -225,12 +232,6 @@ export class ChunkPainter {
     }
     return whole;
   }
-}
-
-/** The lands of all of two maps from a level. */
-function landsOf(maps: readonly [MapScenes, MapScenes], level: number, isLit: boolean): [Land, Land] {
-  const [before, next] = maps.map(scenes => new Land(scenes.at(level, isLit).scene));
-  return [before, next];
 }
 
 /** The pictures of a part that are there. */
