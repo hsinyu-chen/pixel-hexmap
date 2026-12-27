@@ -440,7 +440,7 @@ for (const problem of realm.problems) console.warn(problem);
 | 世界裡的 | |
 |---|---|
 | `places` | 每個地點的 `name`、位置與 `kind`:`city`、`town`、`village`、`castle`、`pass`(穿過山的路)、`spot`(沒有建築的地方)。`walled` 讓城市圍上城牆,有路穿過的地方開城門;`bySea` 讓海靠到它旁邊。 |
-| `grounds` | 有自己樣子的一塊地,範圍到 `radius` 為止:`height`、`moisture`、`temperature`,以及有多少是田(`fields`),都是 0 到 1。邊緣會漸漸變成周圍的樣子。 |
+| `grounds` | 有自己樣子的一塊地,範圍到 `radius` 為止:`height`、`moisture`、`temperature`,以及有多少是田(`fields`),都是 0 到 1。邊緣會漸漸變成周圍的樣子。設了 `island` 就是一座島,不論海在哪一邊,四周都是海。 |
 | `rivers`、`lakes` | 河從第一個點附近發源,依序經過其他的點;`into` 寫 `sea` 流進海,寫 `edge` 流出地圖,不寫就流到最近的水或地圖邊緣。 |
 | `sea` | 哪幾邊是海。 |
 | `ways` | 地點之間的路(不會越過海或湖):`tracks`、`paved_near_cities`、`paved` 或 `none`。 |

@@ -43,6 +43,12 @@ const around = ({ map }: WorldMap, cell: number, far: number): number[] => {
   return [...steps.keys()];
 };
 const looksAround = (made: WorldMap, cell: number, far: number) => around(made, cell, far).map(here => lookAt(made, here));
+/** All that one comes to from a cell without crossing the sea. */
+const landOf = (map: WorldMap['map'], from: number) => {
+  const land = new Set([from]);
+  for (const cell of land) for (const next of neighborsOf(map, cell)) if (map.looks[map.cells[next]] !== 'sea') land.add(next);
+  return land;
+};
 const share = (looks: readonly string[], ...wanted: readonly string[]) => looks.filter(look => wanted.includes(look)).length / looks.length;
 /** How far the cells of two places are apart on the map, in the unit of the world. */
 const between = ({ map, places }: WorldMap, one: number, other: number, cellSize: number) => {
@@ -217,6 +223,43 @@ describe('worldMap', () => {
     expect(of(inLake, { cellSize: 1 }).problems).toEqual([expect.stringMatching(/^Drowned is \d+ from where it was to be/)]);
     const inland: World = { places: COUNTRY.places.slice(0, 2), rivers: [{ name: 'Lost', through: [at(0, 0)], into: 'sea' }] };
     expect(of(inland, { cellSize: 5 }).problems).toEqual(['Lost does not come to the sea.', 'Saltmouth is not by the sea.']);
+  });
+
+  it('has the sea all around an island, and up to a harbour on it', () => {
+    const isles: World = {
+      sea: ['west'],
+      places: [{ name: 'Saltmouth', at: at(-20, 0), kind: 'town', bySea: true }, { name: 'Gull', at: at(-100, 0), kind: 'village', bySea: true }],
+      grounds: [{ at: at(-100, 0), radius: 25, island: true }, { at: at(20, 40), radius: 40 }],
+    };
+    for (const seed of SEEDS) {
+      const { map, places, roads, problems } = of(isles, { cellSize: 5, seed });
+      expect(problems).toEqual([]);
+      const island = landOf(map, places[1]);
+      expect(island.has(places[0])).toBe(false);
+      expect(island.size).toBeGreaterThan(40);
+      expect(roads.some(road => road.includes(places[1]) && road.includes(places[0]))).toBe(false);
+    }
+  });
+
+  it('has the sea around islands alone where it is on no side, wherever on one its harbour is', () => {
+    for (const [seed, x] of [0, 25, 40, 45, 52].entries()) {
+      const made = of({ places: [{ name: 'Gull', at: at(x, 0), kind: 'village', bySea: true }, { name: 'The Cairn', at: at(0, 0), kind: 'spot' }, { name: 'The Needle', at: at(0, 90), kind: 'spot' }], grounds: [{ at: at(0, 0), radius: 40, island: true }] }, { cellSize: 5, seed });
+      expect(made.problems).toEqual([]);
+      const edge = made.map.cells.flatMap((look, cell) => (neighborsOf(made.map, cell).length < 6 ? [made.map.looks[look]] : []));
+      expect(new Set(edge)).toEqual(new Set(['sea']));
+      const size = landOf(made.map, made.places[1]).size;
+      expect(size).toBeGreaterThan(130);
+      expect(size).toBeLessThan(290);
+    }
+  });
+
+  it('leaves an island whole that is on the way of the harbour of another', () => {
+    for (const seed of SEEDS) {
+      const { map, places } = of({ places: [{ name: 'Gull', at: at(20, 0), kind: 'village', bySea: true }, { name: 'The Cairn', at: at(80, 0), kind: 'spot' }], grounds: [{ at: at(0, 0), radius: 25, island: true }, { at: at(80, 0), radius: 25, island: true }] }, { cellSize: 5, seed });
+      const [first, second] = places.map(cell => landOf(map, cell));
+      expect(first.has(places[1])).toBe(false);
+      expect(second.size).toBeGreaterThan(50);
+    }
   });
 
   it('makes no sea of a bay that other land lies across', () => {

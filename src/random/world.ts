@@ -26,6 +26,8 @@ export interface WorldGround extends Partial<Readonly<Record<typeof NATURES[numb
   readonly radius: number;
   /** How much of it is farmland, from 0 to 1. */
   readonly fields?: number;
+  /** The sea is all around it, on whatever side that is, but where other land keeps the sea of the edge of the map from it. */
+  readonly island?: boolean;
 }
 
 export interface WorldPlace {

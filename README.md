@@ -440,7 +440,7 @@ Points and lengths are in any one unit, kilometres here, with `x` eastward and `
 | In a world | |
 |---|---|
 | `places` | Each with a `name`, where it is and its `kind`: `city`, `town`, `village`, `castle`, `pass` for a way through mountains, or `spot`, where nothing is built. `walled` puts a wall around a city, with a gate wherever a road goes through it, `bySea` brings the sea up to it. |
-| `grounds` | Parts of the land with a nature of their own, each as far as its `radius` goes: `height`, `moisture`, `temperature` and how much of it is `fields`, all from 0 to 1. They fade into what is around them. |
+| `grounds` | Parts of the land with a nature of their own, each as far as its `radius` goes: `height`, `moisture`, `temperature` and how much of it is `fields`, all from 0 to 1. They fade into what is around them. One that is an `island` has the sea around it, on whatever side that is. |
 | `rivers`, `lakes` | A river rises near the first of its points and goes by the others, `into` the `sea`, over the `edge` of the map, or without it into what is nearest. |
 | `sea` | The sides the sea is on. |
 | `ways` | What joins the places, but not across the sea or a lake: `tracks`, `paved_near_cities`, `paved` or `none`. |
