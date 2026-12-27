@@ -1,6 +1,6 @@
 import { centerAt, type GridSize, type MapPoint } from '../hex-layout.js';
 import { bendOf } from './closer-bend.js';
-import { laidOut, TAKEN } from './closer-cells.js';
+import { laidOut, rowsOf, TAKEN } from './closer-cells.js';
 import { spotOf, type Spot } from './closer-drawn.js';
 import type { CloserJob } from './closer-job.js';
 import { cellsWhere, farFrom, stepsFrom } from './grid.js';
@@ -51,6 +51,8 @@ export interface TownPlan {
   /** How many cells from the middle its outermost houses are: 1 in what `towns` says. */
   readonly size: number;
   readonly gates: readonly MapPoint[];
+  /** The cells of the closer map that the settlement takes up, in rows from one column to another: its houses, streets and rivers, its walls with the gates, and all that is inside of them. Empty for a building that stands by itself, and where no settlement is. */
+  readonly inside: readonly (readonly [row: number, west: number, east: number])[];
   /** The middle of each of its `quarters`, `grounds` and `spots`; null for one that is off the map, and for one with nothing but water and small islands around. */
   readonly quarters: readonly (TownThing | null)[];
   readonly grounds: readonly (TownThing | null)[];
@@ -68,7 +70,8 @@ export interface TownPlan {
 
 /** What one of the `towns` has where, from what `townJob` of `closerWorld` says of it. */
 export function closerTown({ land, map, town, middle, unit, ...things }: CloserTownJob): TownPlan {
-  const { grid, cellAt, spotAt, isInPart, cells: looks, taken, isBarred, waterAt, walls, builtAt, townAt, buildings } = laidOut(land);
+  const laid = laidOut(land);
+  const { grid, cellAt, spotAt, isInPart, cells: looks, taken, isBarred, waterAt, walls, builtAt, townAt, buildings } = laid;
   const { bend } = bendOf(land);
   const metersOf = (cells: number) => Math.round(cells * land.cellSize / land.by * 1000);
   const homes = cellsWhere(grid, cell => taken[cell] === TAKEN.houses && town >= 0 && builtAt(cell) === town);
@@ -106,6 +109,7 @@ export function closerTown({ land, map, town, middle, unit, ...things }: CloserT
     middle: bend.crooked(middle),
     size: unit * land.by,
     gates: gates.filter((cell, i) => !gates.slice(0, i).some(other => stepsFrom(grid, cell, 1).has(other))).map(cell => grid.centres[cell]),
+    inside: rowsOf(laid, cellsWhere(grid, cell => town >= 0 && isInPart(cell) && townAt(cell) === town)),
     quarters: thingsOf(things.quarters),
     grounds: thingsOf(things.grounds),
     spots: thingsOf(things.spots),

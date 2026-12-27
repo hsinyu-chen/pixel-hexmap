@@ -7,9 +7,9 @@ import { RAGGED, RIM, laidOut } from './closer-cells.js';
 import { spotOf, type DrawnCurve, type Spot } from './closer-drawn.js';
 import { VERSION, type CloserBend, type CloserJob } from './closer-job.js';
 import { FirstLand } from './closer-land.js';
-import { curvesOf, linesOf, riversOf, type Curve } from './closer-lines.js';
+import { WAY, curvesOf, linesOf, riversOf, type Curve } from './closer-lines.js';
 import { CloserLooks, SLOT } from './closer-looks.js';
-import { ALONE, RING, gatheringsOf, settlementsOf, type Gathering, type Water } from './closer-towns.js';
+import { ALONE, RING, gatheringsOf, settlementsOf, type Gathering, type Kind, type Water } from './closer-towns.js';
 import { shoresOf } from './closer-shore.js';
 import { reachOf, type Slide } from './closer-slide.js';
 import type { Rows } from './closer-stands.js';
@@ -173,12 +173,13 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
     return around([strip, ...moving.filter(extent => areTouching(extent, strip))].flatMap(cornersOf));
   }
 
-  /** The part around a settlement that all of it is on. */
-  const roomOf = remembered((town: number): MapPart => {
-    const { cells } = settlements.all[town];
-    const { west, north, east, south } = around([...cells, ...cells.flatMap(cell => first.neighbours[cell]).filter(cell => RING.includes(kinds[cell]))].map(gatheredExtent).flatMap(cornersOf));
+  /** The part around cells of the first map, with the ones of some `kinds` beside them, where each goes as far as `extentOn` says. */
+  function roomWith(cells: readonly number[], beside: readonly Kind[], extentOn: (cell: number) => Extent): MapPart {
+    const { west, north, east, south } = around([...cells, ...cells.flatMap(cell => first.neighbours[cell]).filter(cell => beside.includes(kinds[cell]))].map(extentOn).flatMap(cornersOf));
     return partIn({ west: finerBy(by, west - MOST_OFF), north: finerBy(by, north - MOST_OFF), east: finerBy(by, east + MOST_OFF), south: finerBy(by, south + MOST_OFF) }, size);
-  });
+  }
+  /** The part around the houses of a settlement and the walls beside them, as if the map went on past its edge: how a part looks goes by this. */
+  const roomOf = remembered((town: number): MapPart => roomWith(settlements.all[town].cells, RING, gatheredExtent));
 
   /** The part around a settlement, -1 for none, with what some of the settings say of it, but what is too far away. */
   function areaOf(town: number, own: readonly Plan[]): MapPart {
@@ -191,6 +192,12 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
   }
   const plansOf = (town: number) => plans.filter(plan => plan.town === town);
   const areaAround = remembered((town: number): MapPart => areaOf(town, plansOf(town)));
+  /** The same with all that the settlement takes up: the land inside its walls, and what counts to it past the edge of the map, also through a river or a road there. */
+  const areaOfAll = (town: number): MapPart => {
+    const own = [...kinds.keys()].filter(cell => settlements.of[cell] === town || settlements.walledIn[cell] === town);
+    const { west, north, east, south } = around([areaAround(town), roomWith(own, [...RING, ...WAY, 'river'], cell => extents[cell])].map(extentOf).flatMap(cornersOf));
+    return { west, north, cols: east - west, rows: south - north };
+  };
 
   /** What each settlement has for what the settings say. */
   const workOf = remembered((town: number): Work => {
@@ -269,7 +276,7 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
       if (!plan) throw new Error(`The town is ${place}; \`towns\` has ${plans.length}, counted from 0.`);
       const { town, middle, unit } = plan;
       const { found } = town < 0 ? workAt(place) : workOf(town);
-      const { job, numberOf } = jobOf(town < 0 ? areaOf(town, [plan]) : areaAround(town));
+      const { job, numberOf } = jobOf(town < 0 ? areaOf(town, [plan]) : areaOfAll(town));
       const placesOf = (list: readonly Place[]) => list.map(({ spot }, i) => {
         const at = found.get(list[i]);
         return at === null || !isOnMap(spot) ? null : { asked: spot, at: at ?? spot };

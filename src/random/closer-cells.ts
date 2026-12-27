@@ -260,6 +260,18 @@ export function laidOut(job: CloserJob): Laid {
   return { grid, cellAt, spotAt, isInPart, cells, within, taken, isBarred, waterAt, isDry, off: fields.rises, rivers: drawn.rivers, walls: drawn.walls, builtAt, townAt, quarterAt, buildings };
 }
 
+/** Cells by their rows on the closer map, from one column to another. */
+export function rowsOf({ spotAt }: Laid, cells: readonly number[]): CloserJob['homes'][number]['rows'] {
+  const rows: [number, number, number][] = [];
+  for (const cell of [...cells].sort((a, b) => a - b)) {
+    const [col, row] = spotAt(cell);
+    const last = rows.at(-1);
+    if (last?.[0] === row && last[2] === col - 1) last[2] = col;
+    else rows.push([row, col, col]);
+  }
+  return rows;
+}
+
 /** Whether a building can stand on a cell, not beside another one. */
 export function isFreeFor({ neighbours }: Grid, taken: Uint8Array, cell: number): boolean {
   return (taken[cell] === TAKEN.open || taken[cell] === TAKEN.houses || taken[cell] === TAKEN.ground) && !neighbours[cell].some(beside => taken[beside] === TAKEN.building);
