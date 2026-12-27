@@ -121,7 +121,7 @@ describe('placed', () => {
 
   it('puts what hangs together with nothing, or in a circle, near the others, and says so', () => {
     const { problems, points } = put(thing('A'), thing('B', by('A', 'east', 100)), thing('X', by('Y', 'north', 10)), thing('Y', by('X', 'south', 10)), thing('Z', by('Nowhere', 'east', 5)));
-    expect(problems).toEqual(['Nothing says where X is from anything else on the map.', 'Nothing says where Z is from anything else on the map.']);
+    expect(problems).toEqual(['Nothing says where Z is from anything else on the map.', 'Nothing says where X is from anything else on the map.']);
     expect([far(points[0], points[2]), far(points[0], points[4])]).toEqual([expect.closeTo(60), expect.closeTo(60)]);
     expect(far(points[2], points[3])).toBeCloseTo(10);
     expect(placed([], 240, () => undefined)).toEqual([]);

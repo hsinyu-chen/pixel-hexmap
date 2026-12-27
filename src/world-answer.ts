@@ -71,7 +71,7 @@ export interface ToldRiver {
 
 /** What a setting says of a world, as a model read it, before anything is placed. */
 export interface ToldWorld {
-  /** The first one that is placed by no other is where all are counted from. */
+  /** All are counted from the first, or from what that is placed by in the end: a land in the middle, say. */
   readonly places: readonly ToldPlace[];
   readonly lands: readonly ToldLand[];
   readonly lakes: readonly ToldLake[];
@@ -119,7 +119,9 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   // A land is no point that things are too small to be shown in.
   const inLands = listed.filter(({ name }) => lands.includes(name)).flatMap(({ inside }) => inside);
   const others = [...new Set([...within, ...inLands])].filter(name => isOnMap(name) && !known.has(name));
-  const places = [...points, ...others.map((name): ScopedPlace => ({ name, inside: [] }))];
+  const inLand = [...points, ...others.map((name): ScopedPlace => ({ name, inside: [] }))];
+  // Some models name a map of one place, with nothing but lands and waters around, after that place.
+  const places = inLand.length > 0 || lands.length + lakes.length + rivers.length === 0 ? inLand : listed.filter(({ name }) => name === mapOf).map(({ name }): ScopedPlace => ({ name, inside: [] }));
   if (!mapOf || !(typeof across === 'number' && across > 0) || places.length === 0) return null;
   return {
     mapOf,
@@ -187,14 +189,15 @@ export function toldFromAnswer(answer: unknown, scope: WorldScope): ToldWorld | 
 }
 
 /**
- * The world of `told`, all of it placed by what is said of it. What a player changes or adds there has no `words`, which are those of the setting. `problems`
- * has only names of `scope`, and tells of all of its places, lands, lakes and rivers that are not in `told`.
+ * The world of `told`, all of it placed by what is said of it. What a player changes or adds there has no `words`, which are those of the setting: an empty
+ * one says that the direction or the distance beside it is only a guess, so leave that in where the player changed the other. `problems` has only names of
+ * `scope`, and tells of all of its places, lands, lakes and rivers that are not in `told`.
  *
  * To place it again after a change, `known` has the points that are settled, by the names of the places, lands and lakes. All else is placed from where these
  * are now: "10 km north of it" goes along.
- * - Give the old points of all that is to stay, from the earlier `world` and not rounded, or it may come to lie elsewhere. Of a place, a land and a lake of one name the first
- *   has the point.
- * - All is counted from the first place, so all goes along with it but what has a point.
+ * - Give the old points of all that is to stay, from the earlier `world` and not rounded, or it may come to lie elsewhere. Of a place, a land and a lake of
+ *   one name the first has the point.
+ * - All is counted from the first place, or from what that is placed by in the end, so all goes along with it but what has a point.
  * - Where `sea` of the scope is null and the earlier `world` has sides in its `sea`, set it to these. An empty one is for no sea at all, and no islands.
  * - `guess`, `guesses` and `words` tell of the setting, whatever is known. Where that has it otherwise the problem is `not-as-said`:
  *   after a change also for an island and its harbours, which were brought together when they were placed.
@@ -364,7 +367,7 @@ function relationOf(thing: Pick<Placed, 'of' | 'name'>, { from, heading, directi
   if (isMisread) report({ code: 'misread', ...thing, from: textOf(from), distance, unit: known, taken: own });
   // What the setting has at a distance is not right there: some models write `here` where it has no direction.
   const isHere = distance === 0 || (direction === 'here' && !textOf(said));
-  return [{ from: textOf(from), direction: isHere ? 'here' : (heading === undefined || textOf(heading)) && isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far, words: { ...(heading !== undefined && { direction: textOf(heading) }), ...(said !== undefined && { distance: textOf(said) }) } }];
+  return [{ from: textOf(from), direction: isHere ? 'here' : isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far, words: { ...(heading !== undefined && { direction: textOf(heading) }), ...(said !== undefined && { distance: textOf(said) }) } }];
 }
 
 /** `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with `unit` left as it was. */

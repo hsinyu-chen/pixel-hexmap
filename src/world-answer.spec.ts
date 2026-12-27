@@ -84,6 +84,11 @@ describe('the names in a scope', () => {
     expect(read({ map_of: 'Saltmouth' }).places.map(({ name }) => name)).toEqual(['Harrowgate', 'High Pass']);
   });
 
+  it('have the place that the map is named after where there is nothing else but lands', () => {
+    const { mapOf, lands, places } = read({ map_of: 'Harrowgate', in_it: [], places: [{ name: 'Harrowgate', inside: ['The Downs'] }] });
+    expect([mapOf, lands, places]).toEqual(['Harrowgate', ['The Downs'], [{ name: 'Harrowgate', inside: [] }]]);
+  });
+
   it('tell that the size is that of something larger, where some are beside what the map is of', () => {
     const sizeOf = (extent: string, across: number, places = SCOPE.places) => read({ map_of: 'Harrowgate', extent, across, places }).across;
     expect([sizeOf('town', 50), sizeOf('town', 3), sizeOf('land', 90), sizeOf('town', 50, [SCOPE.places[0]]), sizeOf('town', 500)]).toEqual([4000, 3, 90, 50, 4000]);
@@ -135,6 +140,51 @@ describe('toldFromAnswer', () => {
 
   it('is null where no place can be read', () => {
     expect([toldFromAnswer('none', scope), toldFromAnswer({ ...ANSWER, places: [] }, scope)]).toEqual([null, null]);
+  });
+});
+
+describe('a direction that the setting has no words for', () => {
+  const by = (from: string, direction: string, heading = '') => ({ from, heading, direction, said: '80 km', unit: 'km', distance: 80 });
+  const place = (name: string, where: object, more = {}) => ({ name, kind: 'town', where: [where], ...more });
+  const read = (sea: PlannedScope['sea'], ...places: object[]) => worldFromAnswer({ places: [place('A', by('A', 'here')), ...places] }, { ...scope, sea, lands: [], lakes: [], rivers: [], places: [] })!;
+
+  it('has several things on that side of the other, each on a spot of its own', () => {
+    const { world, places, problems } = read(null, place('B', by('A', 'north')), place('C', by('A', 'north')), place('D', by('A', 'north')));
+    const [, ...others] = world.places.map(({ at }) => at);
+    expect(others[0]).toEqual({ x: 0, y: -80 });
+    for (const [i, { x, y }] of others.entries()) {
+      expect(-y).toBeGreaterThan(Math.abs(x) - 1e-9);
+      expect(farFrom({ x: 0, y: 0 }, { x, y })).toBeCloseTo(80);
+      for (const other of others.slice(i + 1)) expect(farFrom({ x, y }, other)).toBeGreaterThan(20);
+    }
+    expect([places.map(({ guess }) => guess), problems]).toEqual([[false, true, true, true], []]);
+  });
+
+  it('has no thing on the spot of one that the setting has there, whichever comes first', () => {
+    const { world } = read(null, place('B', by('A', 'north')), place('C', by('A', 'north', 'north of A')));
+    expect(world.places[2].at).toEqual({ x: 0, y: -80 });
+    expect(farFrom(world.places[1].at, world.places[2].at)).toBeGreaterThan(20);
+  });
+
+  it('tells which of two spots it is that the distances from two things leave', () => {
+    const { world } = read(null, { ...place('B', by('A', 'north', 'north of A')) }, { ...place('C', by('A', 'west')), where: [by('A', 'west'), by('B', 'west')] }, { ...place('D', by('A', 'east')), where: [by('A', 'east'), by('B', 'east')] });
+    expect(world.places[2].at.x).toBeLessThan(-40);
+    expect(world.places[3].at.x).toBeGreaterThan(40);
+    const coast = read(['east'], { ...place('B', by('A', 'north', 'north of A')) }, { ...place('C', by('A', 'west')), where: [by('A', 'west'), by('B', 'west')], by: 'sea' });
+    expect(coast.world.places[2].at.x).toBeGreaterThan(40);
+  });
+
+  it('is still one where a player changed the distance alone', () => {
+    const table = toldFromAnswer({ places: [place('A', by('A', 'here')), place('B', by('A', 'north'))] }, scope)!;
+    const changed = (words: object) => worldFromTold({ ...table, lands: [], lakes: [], rivers: [], places: [table.places[0], { ...table.places[1], where: [{ from: 'A', direction: 'north', distance: 30, words }] }] }, scope).places[1].guesses;
+    expect([changed({ direction: '' }), changed({})]).toEqual([['direction'], []]);
+  });
+
+  it('gives way to what the setting does say: another direction, and the side the sea is on', () => {
+    const { world, places, problems } = read(['west'], place('B', by('A', 'east', 'to the east')), { ...place('C', by('A', 'east')), where: [by('A', 'east'), { ...by('B', 'north', 'north of it'), distance: 60 }] }, place('D', by('A', 'east'), { by: 'sea' }));
+    expect(problems).toEqual([]);
+    expect(places.map(({ guess }) => guess)).toEqual([false, false, false, true]);
+    expect(world.places[3].at.x).toBeLessThan(0);
   });
 });
 
@@ -373,6 +423,23 @@ describe('worldFromAnswer', () => {
     });
   });
 
+  it('counts from the land in the middle where the only place is on one side of it', () => {
+    const land = (name: string, direction: string) => ({ name, where: where('The Plain', direction, direction === 'here' ? 0 : 80), radius: 30, height: 'flat', cover: 'grass' });
+    const { world, problems } = worldFromAnswer({ places: [{ name: 'Tower', kind: 'castle', where: where('The Plain', 'east', 90) }], lands: [land('The Moor', 'north'), land('The Plain', 'here')] }, { ...scope, lands: ['The Moor', 'The Plain'], places: [{ name: 'Tower', inside: [] }], lakes: [], rivers: [] })!;
+    expect([world.places[0].at, ...world.grounds!.map(({ at }) => at)]).toEqual([{ x: 90, y: 0 }, { x: 0, y: -80 }, { x: 0, y: 0 }]);
+    expect(problems).toEqual([]);
+  });
+
+  it('does not count from a land that nothing is placed by', () => {
+    const land = (name: string, from: string) => ({ name, where: where(from, 'here', 0), radius: 30, height: 'flat', cover: 'grass' });
+    const read = (tower: object, ...lands: object[]) => {
+      const { world, places, problems } = worldFromAnswer({ places: [{ name: 'Tower', kind: 'castle', where: tower }], lands }, { ...scope, lands: ['The Moor', 'The Plain'], places: [{ name: 'Tower', inside: [] }], lakes: [], rivers: [] })!;
+      return [world.places[0].at, places[0].guess, problems.map(({ code, name }) => `${code} ${name}`)];
+    };
+    expect(read(where('The Plain', 'east', 90), land('The Moor', 'The Moor'), land('The Plain', 'The Plain'))).toEqual([{ x: 90, y: 0 }, false, ['unconnected The Moor']]);
+    expect(read(where('The Plain', 'here', 0), land('The Plain', 'Tower'), land('The Moor', 'The Moor'))).toEqual([{ x: 0, y: 0 }, false, ['unconnected The Moor']]);
+  });
+
   it('has the sea between islands, unless there is to be none', () => {
     const land = (name: string, direction: string, distance: number, radius: number) => ({ name, where: where('Harrowgate', direction, distance), radius, height: 'flat', cover: 'grass', island: true });
     const answer = { ...ANSWER, lands: [land('The Downs', 'here', 0, 150), land('The Teeth', 'east', 100, 30)], places: ANSWER.places.map(place => ({ ...place, by: 'sea' })) };
@@ -430,16 +497,17 @@ describe('worldFromAnswer', () => {
     expect([farFromA('三四十里', 20, 'li'), farFromA('10-12 miles', 17.6, 'miles'), farFromA('half a day', 0.5, 'days_on_foot'), farFromA('ten miles', 16, 'miles')]).toEqual([10, 28.2, 15, 25.6]);
   });
 
-  it('takes no direction from an answer without the words for it, and no place beside another for one at a distance from it', () => {
+  it('takes a direction without the words for it for a guess, and no place beside another for one at a distance from it', () => {
     const at = (heading: string, direction: string, said: string, distance: number) => {
-      const { world, problems } = worldFromAnswer({ places: [{ name: 'A', kind: 'town' }, { name: 'B', kind: 'town', where: [{ from: 'A', heading, direction, said, unit: 'km', distance }] }] }, { ...scope, lands: [], lakes: [], rivers: [], places: [{ name: 'A', inside: [] }, { name: 'B', inside: [] }] })!;
-      expect(problems).toEqual([]);
+      const { world, places, problems } = worldFromAnswer({ places: [{ name: 'A', kind: 'town' }, { name: 'B', kind: 'town', where: [{ from: 'A', heading, direction, said, unit: 'km', distance }] }] }, { ...scope, lands: [], lakes: [], rivers: [], places: [{ name: 'A', inside: [] }, { name: 'B', inside: [] }] })!;
+      expect([problems, places[1].guess]).toEqual([[], heading.trim() === '']);
       return world.places[1].at;
     };
     expect(at('to the east', 'east', '80 km', 80)).toEqual({ x: 80, y: 0 });
     const open = at('', 'unsaid', '80 km', 80);
     expect(farFrom(open, { x: 0, y: 0 })).toBeCloseTo(80);
-    expect([at('', 'east', '80 km', 80), at(' ', 'east', '80 km', 80), at('', 'here', '80 km', 80)]).toEqual([open, open, open]);
+    expect(at('', 'here', '80 km', 80)).toEqual(open);
+    expect([at('', 'east', '80 km', 80), at(' ', 'east', '80 km', 80)]).toEqual([{ x: 80, y: 0 }, { x: 80, y: 0 }]);
     expect([at('', 'here', '', 5), at('in it', 'here', '', 0)]).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }]);
   });
 
