@@ -19,6 +19,9 @@ export const COVERS = {
   snow: { moisture: 0.5, temperature: 0.08 },
 } as const satisfies Readonly<Record<string, Nature>>;
 
+/** How large a land is, and how far it goes from its middle as a part of how far the map goes across. */
+export const SIZES = { small: 0.05, medium: 0.12, large: 0.2 } as const;
+
 /** What a place is to a model, what that is on a map, and what to tell the model of it. */
 export const SITES = {
   walled_city: { kind: 'city', walled: true, subject: 'a large town with a wall around it' },

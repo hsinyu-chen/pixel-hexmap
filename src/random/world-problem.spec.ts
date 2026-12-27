@@ -11,6 +11,7 @@ describe('sentenceOf', () => {
     [{ code: 'unknown-stop', of: 'river', name: 'Beck' }, 'Beck goes by something that is not on the map.'],
     [{ code: 'off-map', of: 'lake', name: 'Mirror' }, 'Mirror is outside of the map.'],
     [{ code: 'not-as-said', of: 'place', name: 'Mill', from: 'Keep' }, 'Mill is not where it is said to be from Keep.'],
+    [{ code: 'unknown-size', of: 'land', name: 'The Downs', taken: 'medium' }, 'How large The Downs is cannot be read, so it is taken for medium.'],
     [{ code: 'moved', of: 'place', name: 'Mill', units: 12.4 }, 'Mill is 12 from where it was to be: there is water, or another place, all around there.'],
   ])('says %o', (problem, sentence) => {
     expect(sentenceOf(problem)).toBe(sentence);

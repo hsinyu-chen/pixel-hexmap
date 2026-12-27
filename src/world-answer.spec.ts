@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Chance } from './random/chance.js';
 import { farFrom } from './random/grid.js';
 import { sentenceOf, worldMap } from './random/index.js';
-import { scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type PlannedScope, type ToldWorld } from './world-answer.js';
+import { landRadius, scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type PlannedScope, type ToldLand, type ToldWorld } from './world-answer.js';
 import { scopePrompt, worldPrompt } from './world-prompts.js';
 
 const SCOPE = { map_of: 'The Marches', extent: 'land', in_it: ['The Downs', 'Harrowgate'], plan: 'x', unit: 'km', across: 300, climate: 'temperate', age: 'Horses and carts.', ways: 'tracks', between: 'farmland', outside: ['The Empire', 'Nowhere'], lands: ['The Downs', 'The Teeth'], places: [{ name: 'Harrowgate', inside: ['The Old School', 'The Docks'] }, { name: 'Saltmouth', inside: [] }, { name: 'High Pass', inside: [] }], lakes: ['Mirror'], rivers: ['Harrow', 'Beck'], sea: ['west'], contradictions: ['The keep is both old and new.'] };
@@ -295,6 +295,24 @@ describe('worldFromAnswer', () => {
       const atPlace = { name: 'The Downs', where: where('High Pass', 'here', 0), radius: 120, height: 'flat', cover: 'grass' };
       const places = [harrowgate, place('High Pass', 'Harrowgate', 'south', 100), place('Saltmouth', 'High Pass', 'here', 0)];
       expect(worldFromAnswer({ places, lands: [atPlace] }, scope)!.world.grounds![0].radius).toBe(80);
+    });
+
+    it('as far as its size is on this map, where the table has that for a number', () => {
+      const landsOf = (radius: unknown, across: number, island: boolean) => {
+        const told = toldFromAnswer({ places: [harrowgate, place('Saltmouth', 'The Downs', 'east', 25)], lands: [{ name: 'The Downs', where: where('Harrowgate', 'south', 100), height: 'flat', cover: 'grass', island }] }, scope)!;
+        const { world: { grounds }, problems } = worldFromTold({ ...told, lands: [{ ...told.lands[0], radius: radius as ToldLand['radius'] }] }, { ...scope, across });
+        return { grounds, sizes: problems.filter(({ code }) => code === 'unknown-size') };
+      };
+      const radii = (['small', 'medium', 'large'] as const).map(size => [300, 400].map(across => landRadius(size, across)));
+      expect(radii).toEqual([[15, 20], [36, 48], [60, 80]]);
+      for (const [i, size] of ['small', 'medium', 'large'].entries()) for (const [j, across] of [300, 400].entries()) for (const island of [false, true]) expect(landsOf(size, across, island)).toEqual(landsOf(radii[i][j], across, island));
+      expect(landsOf('large', 300, true).grounds![0].radius).toBe(60);
+      expect(landsOf('large', 300, false).grounds![0].radius).toBe(20);
+      expect(landRadius(7, 300)).toBe(7);
+      for (const wrong of ['huge', 'toString', null, undefined]) {
+        expect(landRadius(wrong as unknown as ToldLand['radius'], 300)).toBe(36);
+        expect(landsOf(wrong, 300, true)).toEqual({ ...landsOf('medium', 300, true), sizes: [{ code: 'unknown-size', of: 'land', name: 'The Downs', taken: 'medium' }] });
+      }
     });
 
     it('as far as it was said to where it is an island', () => {
