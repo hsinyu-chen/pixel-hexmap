@@ -27,6 +27,8 @@ export type MapProblem =
   | Told<'unfit-cover', 'land'> & { readonly taken: keyof typeof COVERS }
   /** It cannot be both where it is said to be from `from` and from `other`; it is placed by `from`. */
   | Told<'contradiction', Solid> & { readonly from: string; readonly other: string }
+  /** It is an island, and there is no water between it and the land `from` where the setting has it. */
+  | Told<'no-strait', 'land'> & { readonly from: string }
   /** It is said to be so many `times` as far away as the map goes, and is nearer on it. */
   | Told<'too-far', 'place'> & { readonly times: number }
   /** Nothing says where it is from anything else on the map; it is on it all the same. */
@@ -57,6 +59,7 @@ export function sentenceOf(problem: MapProblem): string {
     case 'unknown-size': return `How large ${name} is cannot be read, so it is taken for ${problem.taken}.`;
     case 'unfit-cover': return `What covers ${name} does not go with this map, so it is taken for ${problem.taken}.`;
     case 'contradiction': return `${name} cannot be both where it is said to be from ${problem.from} and from ${problem.other}; it is placed by ${problem.from}.`;
+    case 'no-strait': return `There is no room for water between ${name}, which is an island, and ${problem.from}.`;
     case 'too-far': return `${name} is said to be ${Math.round(problem.times)} times as far away as the map goes; it is nearer on it.`;
     case 'unconnected': return `Nothing says where ${name} is from anything else on the map.`;
     case 'moved': return `${name} is ${Math.round(problem.units)} from where it was to be: there is water, or another place, all around there.`;

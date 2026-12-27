@@ -6,7 +6,7 @@ import type { MapProblem } from './random/world-problem.js';
 import { clamp, isRecord } from './tile-values.js';
 import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
 import { numberIn } from './world-said.js';
-import { FARTHEST, USUAL_OFF, apart, guessesOf, harboured, isSamePoint, isWordless, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
+import { FARTHEST, USUAL_OFF, apart, guessesOf, harboured, isSamePoint, isWordless, offLand, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
 
 const DIRECTION_NAMES = Object.keys(DIRECTIONS) as readonly Direction[];
 /** With more than `far` times as far as the map goes the unit was not meant, where the number alone is at least `near` of that. */
@@ -251,18 +251,22 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
   const saidLakes = told.lakes.map(({ name, where, radius }): Placed => ({ name, of: 'lake', where, radius: radiusOf(radius, scope) }));
 
   // Places first: the most important of them is where the others are counted from.
-  const all: readonly Placed[] = [...places, ...saidGrounds.map(({ thing }) => thing), ...saidLakes];
+  const { things: all, off } = offLand([...places, ...saidGrounds.map(({ thing }) => thing), ...saidLakes], saidGrounds.flatMap(({ island }, i) => (island ? [places.length + i] : [])), scope.across);
   const named = new Set(all.map(({ name }) => name));
   for (const { of, name } of asked) {
     if (!named.has(name)) report({ code: 'unplaced', of, name });
     named.add(name);
   }
-  const world = { all, places, across: scope.across, islands: saidGrounds.flatMap(({ island, thing: { radius } }, i) => (island ? [{ index: places.length + i, radius }] : [])) };
+  const world = { all, places, across: scope.across, islands: saidGrounds.flatMap(({ island }, i) => (island ? [{ index: places.length + i, radius: all[places.length + i].radius }] : [])) };
   // Of a place, a land and a lake of one name it is the point of the first, as a river has it.
   const held = new Map([...known].map(([name, at]) => [all.findIndex(thing => thing.name === name), at] as const).filter(([i]) => i >= 0));
   const usual = laidOut(world, held.size > 0 ? () => undefined : report);
   const { spots, isOn, islands, settled } = held.size > 0 ? laidOut(world, report, held, usual) : usual;
-  const grounds = saidGrounds.map(({ thing, ...ground }, i) => ({ ...ground, index: places.length + i, radius: ground.island ? thing.radius : reachOf(places.length + i, all, spots, scope.across) })).filter(({ index }) => isOn[index]);
+  const grounds = saidGrounds.map((ground, i) => ({ ...ground, index: places.length + i, radius: ground.island ? all[places.length + i].radius : reachOf(places.length + i, all, spots, scope.across) })).filter(({ index }) => isOn[index]);
+  for (const [island, lands] of off) {
+    const land = lands.find(i => isOn[i] && isOn[island] && farFrom(settled[island], settled[i]) < reachOf(i, all, spots, scope.across) + all[island].radius);
+    if (land !== undefined) report({ code: 'no-strait', of: 'land', name: all[island].name, from: all[land].name });
+  }
   const lakes = saidLakes.filter((_, i) => isOn[places.length + saidGrounds.length + i]);
   const beyond = all.flatMap(({ name }, i) => (isOn[i] ? [] : [{ name, direction: sideOf(spots[i].at, originOf(spots)) }]));
   const [things, points] = [all.filter((_, i) => isOn[i]), settled.filter((_, i) => isOn[i])];
@@ -351,7 +355,7 @@ const OTHER_SIZE = 'medium';
 /** What a cover is taken for that the map cannot have, as in a table whose `between` was changed. */
 const OTHER_COVER = 'grass';
 
-/** The `radius` of a land in a `ToldWorld` as a number, in the unit of `across`, which is how far the map goes from one side to the other. `worldFromTold` starts from the same; there a land can end earlier, before a place that is not in it or the next island. */
+/** The `radius` of a land in a `ToldWorld` as a number, in the unit of `across`, which is how far the map goes from one side to the other. `worldFromTold` starts from the same; there a land can end earlier, before a place that is not in it, and an island before the next one or the land that it is off. */
 export function landRadius(radius: ToldLand['radius'], across: number): number {
   return typeof radius === 'number' ? radius : SIZES[isKeyOf(SIZES, radius) ? radius : OTHER_SIZE] * across;
 }

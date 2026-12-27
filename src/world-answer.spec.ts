@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { neighborsOf } from './hex-layout.js';
 import { Chance } from './random/chance.js';
 import { farFrom } from './random/grid.js';
 import { sentenceOf, worldMap, type World } from './random/index.js';
@@ -538,6 +539,82 @@ describe('worldFromAnswer', () => {
     };
     expect(read(where('The Plain', 'east', 90), land('The Moor', 'The Moor'), land('The Plain', 'The Plain'))).toEqual([{ x: 90, y: 0 }, false, ['unconnected The Moor']]);
     expect(read(where('The Plain', 'here', 0), land('The Plain', 'Tower'), land('The Moor', 'The Moor'))).toEqual([{ x: 0, y: 0 }, false, ['unconnected The Moor']]);
+  });
+
+  describe('has water between an island and land that is as large', () => {
+    const land = (name: string, relation: object[], radius: number, more = {}) => ({ name, where: relation, radius, height: 'flat', cover: 'grass', ...more });
+    const guessed = { heading: '', said: '' };
+    const by = (from: string, direction: string, distance: number, more: object = guessed) => [{ ...where(from, direction, distance)[0], ...more }];
+    const asked = { ...scope, lands: ['The Downs', 'The Bar'], places: ['Harrowgate', 'Salthouse', 'Mill'].map(name => ({ name, inside: [] })), rivers: [], lakes: [] };
+    const tableOf = (bar: object, downs = 60) => toldFromAnswer({
+      places: [{ name: 'Harrowgate', kind: 'town' }, { name: 'Salthouse', kind: 'landmark', where: by('The Bar', 'here', 0) }, { name: 'Mill', kind: 'village', where: by('Harrowgate', 'north', 60, {}) }],
+      lands: [land('The Downs', by('Harrowgate', 'here', 0), downs), bar],
+    }, asked)!;
+    const read = (table: ToldWorld, known?: Parameters<typeof worldFromTold>[2]) => {
+      const told = worldFromTold(table, asked, known);
+      return { told, bar: told.world.grounds![1], downs: told.world.grounds![0], codes: told.problems.map(({ code }) => code) };
+    };
+
+    it('which makes it smaller, where it has room for that', () => {
+      const { bar, codes } = read(tableOf(land('The Bar', by('The Downs', 'south', 90), 100, { island: true }), 100));
+      expect([bar.at, bar.radius, codes]).toEqual([{ x: 0, y: 90 }, 21, []]);
+    });
+
+    it('and farther out with all that is on it, where its distance is a guess', () => {
+      const table = tableOf(land('The Bar', by('The Downs', 'southwest', 30, { heading: 'outside the harbour', said: '' }), 45, { island: true }));
+      const { told, bar, downs, codes } = read(table);
+      expect(codes).toEqual([]);
+      expect(Math.round(bar.radius / 5) * 5).toBe(15);
+      expect(farFrom(bar.at, downs.at)).toBeGreaterThanOrEqual(downs.radius + 2 * bar.radius);
+      expect(bar.at.x).toBeCloseTo(-bar.at.y);
+      expect(told.world.places[1].at).toEqual(bar.at);
+      const known = new Map([['Harrowgate', told.world.places[0].at], ['Salthouse', told.world.places[1].at], ['Mill', told.world.places[2].at], ['The Downs', downs.at], ['The Bar', bar.at]]);
+      expect(read(table, known).told).toEqual(told);
+      for (const name of known.keys()) expect(read(table, new Map([...known].filter(([other]) => other !== name))).told, `all but ${name}`).toEqual(told);
+      const inn = { name: 'Inn', kind: 'village' as const, by: 'none' as const, about: '', where: [{ from: 'Harrowgate', direction: 'east' as const, distance: 20 }] };
+      expect(read({ ...table, places: [...table.places, inn] }, known).bar).toMatchObject({ at: bar.at, radius: 15 });
+      for (let seed = 0; seed < 4; seed++) {
+        const { map, grounds } = worldMap({ world: told.world, cellSize: 5, seed });
+        const reached = new Set([grounds[1]]);
+        for (const cell of reached) for (const next of neighborsOf(map, cell)) if (map.looks[map.cells[next]] !== 'sea') reached.add(next);
+        expect(reached.has(grounds[0]), `seed ${seed}`).toBe(false);
+      }
+    });
+
+    it('or tells of it, where the setting says how far it is or a player has put it there', () => {
+      const table = tableOf(land('The Bar', by('The Downs', 'southwest', 30, { heading: 'southwest', said: '30 km' }), 45, { island: true }));
+      const { told, bar } = read(table);
+      expect(farFrom(bar.at, { x: 0, y: 0 })).toBeCloseTo(30);
+      expect(told.problems).toEqual([{ code: 'no-strait', of: 'land', name: 'The Bar', from: 'The Downs' }]);
+      const guess = tableOf(land('The Bar', by('The Downs', 'southwest', 30), 45, { island: true }));
+      expect(read(guess, new Map([['The Bar', { x: -20, y: 20 }]])).codes).toEqual(['no-strait']);
+    });
+
+    it('and between it and other land on its way out', () => {
+      const moor = toldFromAnswer({ places: [{ name: 'Harrowgate', kind: 'town' }], lands: [land('The Moor', by('Harrowgate', 'southwest', 85, { heading: 'southwest', said: '85 km' }), 30)] }, asked)!.lands[0];
+      const table = tableOf(land('The Bar', by('The Downs', 'southwest', 30), 45, { island: true }));
+      const { told, bar, codes } = read({ ...table, lands: [...table.lands, moor] });
+      const other = told.world.grounds![2];
+      expect(codes).toEqual([]);
+      expect(farFrom(bar.at, other.at)).toBeGreaterThan(bar.radius + other.radius);
+    });
+
+    it('also where it is on a side of a place in that land', () => {
+      const table = tableOf(land('The Bar', by('Harrowgate', 'southwest', 30), 45, { island: true }));
+      expect(farFrom(read(table).bar.at, { x: 0, y: 0 })).toBeGreaterThan(60);
+    });
+
+    it('but not where the land may be a part of it: smaller, as large where it is not off that itself, placed by it, or what it is in', () => {
+      for (const table of [
+        tableOf(land('The Bar', by('The Downs', 'southwest', 30), 90, { island: true })),
+        tableOf(land('The Bar', by('Harrowgate', 'north', 20), 60, { island: true })),
+        tableOf(land('The Bar', by('The Downs', 'here', 0), 45, { island: true })),
+        { ...tableOf(land('The Bar', by('Harrowgate', 'southwest', 30), 45, { island: true })), lands: toldFromAnswer({ places: [{ name: 'Harrowgate', kind: 'town' }], lands: [land('The Downs', by('The Bar', 'north', 30), 60), land('The Bar', by('Harrowgate', 'southwest', 30), 45, { island: true })] }, asked)!.lands },
+      ]) {
+        const { bar, codes } = read(table);
+        expect([bar.radius, codes]).toEqual([table.lands[1].radius, []]);
+      }
+    });
   });
 
   it('has the sea between islands, unless there is to be none', () => {
