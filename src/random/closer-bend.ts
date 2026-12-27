@@ -7,6 +7,12 @@ import { farFrom } from './grid.js';
 const PAD = 0.25;
 /** How far things are off a straight copy of the first map, how wide the largest bends are, in cells of it, and how rough they are: from 0.5 on more and more of the land would fold over the finer the closer map is. */
 const [OFF, ACROSS, ROUGH] = [0.22, 2.2, 0.45];
+/** No point is farther off a straight copy than this, in cells of the first map. */
+export const MOST_OFF = OFF / (1 - ROUGH);
+
+/** Where on a straight copy of a map, `finer` times as fine, what is `at` on it is, eastward or southward, and the other way. */
+export const finerBy = (finer: number, at: number): number => (at - PAD) * finer + PAD;
+export const coarserBy = (finer: number, at: number): number => (at - PAD) / finer + PAD;
 
 /**
  * Between a map and the closer one: a map has its settlements larger than they are, so on the closer one they are gathered around their middle, with the land
@@ -28,8 +34,8 @@ export class Bend {
   }
 
   /** The point of the closer map that {@link straightened} takes to `at`. */
-  crooked({ x, y }: MapPoint): MapPoint {
-    const straight = { x: (x - PAD) * this.finer + PAD, y: (y - PAD) * this.finer + PAD };
+  crooked(at: MapPoint): MapPoint {
+    const straight = { x: finerBy(this.finer, at.x), y: finerBy(this.finer, at.y) };
     let here = straight;
     for (let i = 0; i < 24; i++) {
       const off = this.off(here);
@@ -44,7 +50,7 @@ export class Bend {
   /** A point of the closer map in cells of the first, as if settlements were in their real size there. */
   straightened(at: MapPoint): MapPoint {
     const { x, y } = this.off(at);
-    return { x: (at.x + x - PAD) / this.finer + PAD, y: (at.y + y - PAD) / this.finer + PAD };
+    return { x: coarserBy(this.finer, at.x + x), y: coarserBy(this.finer, at.y + y) };
   }
 
   /** From where the map has something to where it is with settlements in their real size. */

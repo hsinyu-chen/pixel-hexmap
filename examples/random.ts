@@ -49,16 +49,13 @@ for (const problem of realm.problems) console.warn(problem);
 // #endregion
 
 // #region closer
-import { centerOf } from 'pixel-hexmap';
-import { closerMap } from 'pixel-hexmap/random';
+import { centerOf, type HexMap } from 'pixel-hexmap';
+import { closerCells, closerTown, closerWorld } from 'pixel-hexmap/random';
 
 const [harrowgate] = realm.places;
-const near = closerMap({
+const near = closerWorld({
   map: realm.map,
   cellSize: 5,
-  at: centerOf(realm.map, harrowgate),
-  cols: 66,
-  rows: 54,
   towns: [{
     cell: harrowgate,
     quarters: [
@@ -69,7 +66,15 @@ const near = closerMap({
     buildings: [{ at: { x: 0.2, y: -0.4 } }],
   }],
 });
-const [{ buildings: [cathedral] }] = near.towns;   // the cell it is on, for its name
+
+// 66 × 54 cells around it, from an even row on: its rows stand as they do on the whole.
+const { x, y } = near.closer(centerOf(realm.map, harrowgate));
+const part = { west: Math.round(x) - 33, north: 2 * Math.round((y - 27) / 2), cols: 66, rows: 54 };
+const { cells } = closerCells(near.job(part));
+const city: HexMap = { cols: part.cols, rows: part.rows, cells, looks: near.looks };
+
+const { buildings: [cathedral], gates, walk } = closerTown(near.townJob(0));
+const way = walk(gates[0], cathedral!);   // { meters, cells }, or null where there is none
 // #endregion
 
-export { biomes, cathedral, foodAt, island, map, near, realm, rivers, roads, scene, towns, world };
+export { biomes, cathedral, city, foodAt, island, map, near, part, realm, rivers, roads, scene, towns, way, world };

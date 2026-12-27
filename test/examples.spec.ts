@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
-import { UNSEEN, centerOf, daylight } from 'pixel-hexmap';
+import { UNSEEN, cellAt, centerOf, daylight } from 'pixel-hexmap';
 import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/draw';
 import { LOOK_PROMPTS, mapPrompt } from 'pixel-hexmap/prompt';
 import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
@@ -96,14 +96,17 @@ describe('the examples', () => {
   });
 
   it('random: makes a map, and one with biomes of its own', async () => {
-    const { biomes, cathedral, foodAt, island, map, near, rivers, roads, scene, towns } = await import('../examples/random.ts');
+    const { biomes, cathedral, city, foodAt, island, map, near, part, rivers, roads, scene, towns, way } = await import('../examples/random.ts');
     expect(paintMap(scene).width).toBe(40.5 * 24);
     expect(towns.length).toBeGreaterThan(1);
     expect([...rivers, ...roads].flat().every(cell => cell < map.cells.length)).toBe(true);
     const used = new Set(island.cells);
     expect(biomes.filter((_, i) => !used.has(i))).toEqual([]);
     expect(new Set(island.cells.map((_, cell) => foodAt(cell)))).toEqual(new Set([0, 1, 2, 5, 3, 6]));
-    expect(near.map.looks[near.map.cells[cathedral!]]).toEqual({ kind: 'structure', size: 'large' });
+    const on = cellAt(near, cathedral!)!;
+    expect(city.looks[city.cells[(Math.floor(on / near.cols) - part.north) * part.cols + on % near.cols - part.west]]).toEqual({ kind: 'structure', size: 'large' });
+    expect(way!.meters).toBeGreaterThan(500);
+    expect(way!.cells.at(-1)).toBe(on);
   });
 
   it('fog: hides what was not seen', async () => {

@@ -450,20 +450,17 @@ for (const problem of realm.problems) console.warn(problem);
 
 ### 從近處看
 
-一個國家的地圖上,城鎮只有幾格大,每格是好幾公里。`closerMap` 把這種地圖的一塊畫成身在其中的樣子,一格 150 公尺:海岸、河、路都是同樣那幾條,城鎮是真實的大小,有街道、城牆、城門和橋。
+一個國家的地圖上,城鎮只有幾格大,每格是好幾公里。`closerWorld` 是整張這種地圖身在其中的樣子,一格 150 公尺:海岸、河、路都是同樣那幾條,城鎮是真實的大小,有街道、城牆、城門和橋。整張一邊就有幾千格,所以分塊產生,要哪一塊才做哪一塊。
 
 <!-- examples/random.ts#closer -->
 ```ts
-import { centerOf } from 'pixel-hexmap';
-import { closerMap } from 'pixel-hexmap/random';
+import { centerOf, type HexMap } from 'pixel-hexmap';
+import { closerCells, closerTown, closerWorld } from 'pixel-hexmap/random';
 
 const [harrowgate] = realm.places;
-const near = closerMap({
+const near = closerWorld({
   map: realm.map,
   cellSize: 5,
-  at: centerOf(realm.map, harrowgate),
-  cols: 66,
-  rows: 54,
   towns: [{
     cell: harrowgate,
     quarters: [
@@ -474,16 +471,26 @@ const near = closerMap({
     buildings: [{ at: { x: 0.2, y: -0.4 } }],
   }],
 });
-const [{ buildings: [cathedral] }] = near.towns;   // the cell it is on, for its name
+
+// 66 × 54 cells around it, from an even row on: its rows stand as they do on the whole.
+const { x, y } = near.closer(centerOf(realm.map, harrowgate));
+const part = { west: Math.round(x) - 33, north: 2 * Math.round((y - 27) / 2), cols: 66, rows: 54 };
+const { cells } = closerCells(near.job(part));
+const city: HexMap = { cols: part.cols, rows: part.rows, cells, looks: near.looks };
+
+const { buildings: [cathedral], gates, walk } = closerTown(near.townJob(0));
+const way = walk(gates[0], cathedral!);   // { meters, cells }, or null where there is none
 ```
 
 <img src="docs/closer.png" width="798" alt="從近處看 Harrowgate:有城牆的城,兩條河從中間穿過,東邊是比較窮的房子,城牆外有墓園,周圍是田、樹林和一座山。">
 
-`map` 可以是村莊尺度以外的任何地圖:`worldMap`、`randomMap` 產生的,模型寫的,或有人畫的。`cellSize` 是它的一格有幾公里,最小 0.6。同一個 `seed` 不管要哪一塊,畫出來的都是同一片土地,所以要保存的是原本那張地圖、種子和 `towns` 寫的內容,不必保存畫出來的任何一塊。
+`map` 可以是村莊尺度以外的任何地圖:`worldMap`、`randomMap` 產生的,模型寫的,或有人畫的。`cellSize` 是它的一格有幾公里,最小 0.6。同一個 `seed` 畫出來的是同一片土地,一塊的格子也不會因為旁邊要了哪些塊而不同,所以要保存的是原本那張地圖、種子和 `towns` 寫的內容。細圖有 `cols` × `rows` 格,原本的一格是細圖的 `by` 格;細圖上的點和格子跟任何地圖一樣,可以用 `cellAt`、`centerOf`。每一塊的地形都查同一份 `looks`。
 
-城鎮裡哪裡有什麼寫在 `towns`,位置是離 `cell` 多遠:1 是城鎮中心到最外圈房子的距離,`x` 往東、`y` 往南。`quarters` 是城區,每棟房子屬於最近的那一區;`grounds` 是城外的地,範圍到 `size` 為止;`buildings` 是大建築,沒寫 `look` 就是 `structure`。單獨一座的城堡沒有房子,也就沒有城區。沒有寫到的城鎮,哪裡密、哪裡窮由種子決定。
-
-除了地圖,還會拿到 `within`(這張地圖的每一格在原本地圖的哪一格)和 `middles`(原本地圖每一格的正中間在這張的哪裡):點了這張要換回原本的格子用前者,旅途中的人在這張的哪裡用後者。`towns` 是各城區、城外的地與建築在哪一格,不在這張圖上的是 null,附近沒有乾的空地可以蓋的建築也是。
+- **分塊**:`job(part)` 收集這一塊用到的所有東西,是幾 KB 的純資料,`closerCells(job)` 只從它算出格子。所以可以放在 worker 裡算,worker 只需要這份資料;把它的 JSON 雜湊起來,就是保存這一塊用的鍵:地圖或城鎮改了,只有真的受影響的塊會換鍵。例外是某座城多了一種排在它前面的城都沒有的地形,或原本地圖的 `looks` 多了一種:排在後面、自己寫了地形的城也會換鍵。所以新的城加在 `towns` 最後面。256 × 256 格大約要三分之一秒。
+- **位置換算**:`closer(point)` 是原本地圖上的一點在細圖的哪裡,標旅途中的人用;`farther(point)` 是反方向,點了細圖要換回去用。跟格子一起拿到的 `within` 是每一格在原本地圖的哪一格,`quarters` 是在城鎮的哪一區,號碼查 job 的 `quarters`,不屬於任何一區是 -1。
+- **城鎮裡哪裡有什麼**寫在 `towns`,位置是離 `cell` 多遠:1 是城鎮中心到最外圈房子的距離,`x` 往東、`y` 往南。`quarters` 是城區,每棟房子屬於最近的那一區;`grounds` 是城外的地,範圍到 `size` 為止;`buildings` 是大建築,沒寫 `look` 就是 `structure`。`spots` 是只要標名字的地方,地圖不會因為它改變;沒有城鎮的格子也可以寫 `spots`,那時以公里為單位。單獨一座的城堡沒有房子,也就沒有城區。沒有寫到的城鎮,哪裡密、哪裡窮由種子決定。
+- **橋**:河穿過城鎮時,每兩塊有房子的岸之間最多三座橋,兩頭有街接過去。`bridges` 指定這座城鎮總共幾座,放不下就少幾座;寫 0 就只有渡船,原本地圖上的路也停在岸邊。只有 `city` 會跨過河:兩岸都是 `town` 的,算兩座城鎮。
+- **單獨一座城鎮**:`closerTown(townJob(place))`,`place` 是它在 `towns` 裡的第幾個,從 0 算起。它給 `middle`、`gates`、`quarters`、`grounds`、`spots`、`buildings` 在細圖上的位置,不在圖上的是 null,附近沒有乾的空地可以蓋的建築、離城超過 100 格的建築也是。`at(point)` 是那個位置在 `towns` 裡該怎麼寫。`walk(from, to)` 是走路的路線,過牆走城門,過河走橋。
 
 玩家只看過一部分時,也給它完整的地圖,再用迷霧蓋住 `within` 還沒看過的格子:城牆如果只給一部分,每多看到一點就會換一種走法。
 

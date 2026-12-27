@@ -5,7 +5,7 @@ import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, r
 import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
-import { near, realm, world } from '../examples/random.ts';
+import { city, realm, world } from '../examples/random.ts';
 import { scene as paperScene } from '../examples/style.ts';
 import { hero } from './hero.ts';
 import { LETTER_HEIGHT, Sheet, labelDots, labelWidth } from './sheet.ts';
@@ -197,7 +197,7 @@ function known(): void {
 
 /** Its city from close up. */
 function closer(): void {
-  const drawn = halved(picture(near.map));
+  const drawn = halved(picture(city));
   const sheet = new Sheet(drawn.width, drawn.height);
   sheet.lay(drawn, 0, 0);
   sheet.save('docs/closer.png');
