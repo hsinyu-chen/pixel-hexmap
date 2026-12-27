@@ -56,15 +56,21 @@ const WALL = -2;
 
 const SALT = { foam: 8, wash: 77, planks: 5 } as const;
 
-/** The whole picture of `scene` under `filters`, the first at the bottom; a null among them is passed over. Throws where one of them is wrong. */
-export function paintMap(scene: HexScene, filters: readonly (MapFilter | null)[] = []): Pixels {
+/** The whole picture of `scene` under `filters`, the first at the bottom; a null among them is passed over. With a `box` it is only what the picture has in that, in whole pixels, for which only
+ * the cells around it are looked at. Throws where a filter is wrong, and where the box is empty or not of whole pixels in the picture. */
+export function paintMap(scene: HexScene, filters: readonly (MapFilter | null)[] = [], box: PixelBox = wholeBox(scene)): Pixels {
+  assertBox(box, wholeBox(scene));
   const shown = shownFilters(filters, scene.terrain.length);
   const land = new Land(areLitBy(shown) ? litScene(scene) : scene);
-  const whole = wholeBox(scene);
-  if (shown.length === 0) return landPainter(land)(whole);
-  const { picture, ...guides } = mapPainter(land)(whole);
-  applyFilters(picture, guides, shown, filter => regionPainter(land, filter)(whole));
+  if (shown.length === 0) return landPainter(land)(box);
+  const { picture, ...guides } = mapPainter(land)(box);
+  applyFilters(picture, guides, shown, filter => regionPainter(land, filter)(box));
   return picture;
+}
+
+function assertBox({ left, top, right, bottom }: PixelBox, whole: PixelBox): void {
+  const isIn = left >= whole.left && top >= whole.top && right <= whole.right && bottom <= whole.bottom && left < right && top < bottom;
+  if (!isIn || ![left, top, right, bottom].every(Number.isInteger)) throw new Error(`The box from ${left}, ${top} to ${right}, ${bottom} is empty or not one of whole pixels in the picture, which goes from ${whole.left}, ${whole.top} to ${whole.right}, ${whole.bottom}.`);
 }
 
 /** A part of a map as it is painted: its picture, and what the filters over it need. */

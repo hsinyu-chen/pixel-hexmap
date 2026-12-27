@@ -71,7 +71,7 @@ await new HexCanvas(canvas).show(hexScene({
 
 ## A map in Node
 
-`paintMap` gives the pixels as RGBA, for any library that writes images; here [pngjs](https://www.npmjs.com/package/pngjs).
+`paintMap` gives the pixels as RGBA, for any library that writes images; here [pngjs](https://www.npmjs.com/package/pngjs). For a small picture of one place, `paintMap(scene, [], { left, top, right, bottom })` paints that part alone, in less time: a box of whole pixels inside the picture, or it throws. The second argument is for [filters](#day-night-and-fog).
 
 <!-- examples/node.ts#map -->
 ```ts

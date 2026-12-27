@@ -71,7 +71,7 @@ await new HexCanvas(canvas).show(hexScene({
 
 ## 在 Node 畫一張地圖
 
-`paintMap` 回傳 RGBA 像素,交給任何能寫圖檔的函式庫都行;這裡用 [pngjs](https://www.npmjs.com/package/pngjs)。
+`paintMap` 回傳 RGBA 像素,交給任何能寫圖檔的函式庫都行;這裡用 [pngjs](https://www.npmjs.com/package/pngjs)。只要一個地點的小圖,用 `paintMap(scene, [], { left, top, right, bottom })` 只畫那一塊,比較快。框以整數像素計,超出圖就會丟錯。第二個參數是[濾鏡](#日夜與迷霧)。
 
 <!-- examples/node.ts#map -->
 ```ts
