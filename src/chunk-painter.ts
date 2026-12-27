@@ -94,8 +94,6 @@ export type Answer =
 const MOST_READY = 200;
 /** How many ways to draw a source are kept ready: far more than a map has. */
 const MOST_DRAWN = 12;
-/** How many lands a painter keeps, those used last: more of them take memory and save hardly any time. */
-const MOST_LANDS = 1;
 
 /** A scene of all of a map, and how many cells around a part of it have to be known to paint that. */
 interface RoomyScene {
@@ -251,17 +249,14 @@ export class ChunkPainter {
     const kept = lands.get(key);
     const known = kept && (isLit ?? kept.isLit) === kept.isLit ? kept : null;
     const colors = known?.isLit ?? isLit ?? false;
+    // More than one land takes memory and saves hardly any time, and that before goes while the next is made.
+    for (const other of lands.keys()) if (other !== key) lands.delete(other);
     let land = known && (known.version === version || (from && known.from && isSameList(from.cells, known.from.cells))) ? known.land : null;
     if (!land) {
       const part = sceneFor(spot, scenes, colors, from);
       land = known && isSamePart(known.land.scene, part) ? known.land : new Land(part);
     }
-    lands.delete(key);
     lands.set(key, { version, isLit: colors, land, from });
-    for (const oldest of lands.keys()) {
-      if (lands.size <= MOST_LANDS) break;
-      lands.delete(oldest);
-    }
     return land;
   }
 

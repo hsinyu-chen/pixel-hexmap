@@ -107,7 +107,7 @@ export class HexView {
     this.stage = new ViewStage(this.frame, spot => this.shownOf(spot));
     this.lessMotion = box.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
     this.lessMotion?.addEventListener('change', () => this.followWater(), { signal: this.over.signal });
-    this.crew = new ChunkCrew(reply => this.hear(reply), options);
+    this.crew = new ChunkCrew(reply => this.hear(reply), () => this.levels && this.goOn(), options);
     this.sight = new SightWatcher(this.frame, () => this.watch());
   }
 
@@ -171,7 +171,7 @@ export class HexView {
     return this.stage.light(isOn, brightness);
   }
 
-  /** Takes the map off the page for good, stops the workers and gives all memory back. A {@link show} that is still open resolves to false, as does every later one. */
+  /** Takes the map off the page for good and gives all memory back, and stops the workers unless another view has them paint. A {@link show} that is still open resolves to false, as does every later one. */
   dispose(): void {
     this.isDisposed = true;
     clearTimeout(this.waking);

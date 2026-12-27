@@ -5,6 +5,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 ## 1.2.0
 
 - `HexView` takes about half the memory for a very large map, such as one of 1000 × 1000 cells, and paints it no slower. [More](README.md#large-maps).
+- All `HexView`s on a page share their workers, so that a second one takes little more memory, and let all but one of them go while nothing is to be painted. [More](README.md#large-maps).
 - The two small peaks of a mountain or a hill of a single cell, which stand there where no larger one fits, can be others than before.
 - `worldMap` of `pixel-hexmap/random` makes the map of a world that is written down: its towns, lands, rivers and lakes are where they are said to be, and the rest is made up around them. What does not fit is in its `problems` as data, and `sentenceOf` says each in English. With the `frame` of an earlier map most of the land stays as it was when something in the world changes. [More](README.md#a-world-that-is-known-already).
 - `scopePrompt` and `worldPrompt` of `pixel-hexmap/prompt` have a model read such a world out of a setting in any words, and `scopeFromAnswer` and `worldFromAnswer` read its answers. `toldFromAnswer` and `worldFromTold` are the two steps of the last, with a table in between that a player can correct, and what is not to move stays where it is. [More](README.md#a-world).

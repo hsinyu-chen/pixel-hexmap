@@ -1,7 +1,6 @@
-import type { Outcome } from '../chunk-crew.js';
-import { ChunkPainter, isNews, type News, type Question } from '../chunk-painter.js';
 import { mapSpan, type GridSize } from '../hex-layout.js';
 import type { PixelBox } from '../hex-scene.js';
+import { ViewPainters, type Errand, type Outcome } from '../paint-shop.js';
 import type { Pixels } from '../tile-pixels.js';
 import type { CanvasPut } from './mock-canvases.js';
 
@@ -70,19 +69,19 @@ export class WorkerHere extends EventTarget {
   onmessageerror: ((event: Event) => void) | null = null;
   isEnded = false;
   /** What it was sent, in order. */
-  readonly sent: (News | Question)[] = [];
-  private readonly painter = new ChunkPainter();
+  readonly sent: Errand[] = [];
+  private readonly painters = new ViewPainters();
   private isBroken = false;
 
-  postMessage(message: News | Question): void {
+  postMessage(message: Errand): void {
     this.sent.push(message);
     const copy = structuredClone(message);
     setTimeout(() => {
       if (this.isEnded || this.isBroken) return;
-      if (isNews(copy)) return this.painter.hear(copy);
       let outcome: Outcome;
       try {
-        const steps = this.painter.answer(copy);
+        const steps = this.painters.take(copy);
+        if (!steps) return;
         let step = steps.next();
         while (!step.done) step = steps.next();
         outcome = step.value;

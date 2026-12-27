@@ -37,7 +37,7 @@ describe('ChunkCrew', () => {
   beforeEach(() => {
     vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
     [workers, replies] = [[], []];
-    crew = new ChunkCrew(reply => replies.push(reply), { workers: 2, createWorker: () => {
+    crew = new ChunkCrew(reply => replies.push(reply), () => undefined, { workers: 2, createWorker: () => {
       const worker = new AskedWorker();
       workers.push(worker);
       return worker as unknown as Worker;
@@ -78,5 +78,45 @@ describe('ChunkCrew', () => {
     expect(workers.map(columnsOf)).toEqual([[0], []]);
     expect(crew.isPainting({ level: 0, x: 0, y: 0 }, ['day'])).toBe(true);
     expect(crew.isPainting({ level: 0, x: 1, y: 0 }, ['day'])).toBe(false);
+  });
+
+  it('has each of several views get some of its chunks painted, however many each has', () => {
+    const makeWorker = () => {
+      const worker = new AskedWorker();
+      workers.push(worker);
+      return worker as unknown as Worker;
+    };
+    const counts = [0, 0, 0];
+    const crews: ChunkCrew[] = counts.map((_, i) => new ChunkCrew(() => { counts[i]++; ask(i); }, () => ask(i), { workers: 2, createWorker: makeWorker }));
+    let column = 0;
+    const ask = (i: number) => crews[i].paint(chunks(...Array.from({ length: 4 }, () => column++)), true);
+    workers = workers.slice(-2);
+    crews.forEach((_, i) => ask(i));
+    for (let round = 0; round < 60; round++) for (const worker of workers) worker.answer([]);
+    for (const each of crews) each.end();
+    expect(Math.min(...counts)).toBeGreaterThan(30);
+  });
+
+  it('has as many workers as one of the views asks for that are there', () => {
+    const createWorker = () => {
+      const worker = new AskedWorker();
+      workers.push(worker);
+      return worker as unknown as Worker;
+    };
+    workers = [];
+    const [many, few] = [3, 1].map(count => new ChunkCrew(() => undefined, () => undefined, { workers: count, createWorker }));
+    expect(workers).toHaveLength(3);
+    many.end();
+    vi.useFakeTimers();
+    try {
+      few.paint(chunks(0), true);
+      workers[0].answer([]);
+      vi.advanceTimersByTime(6000);
+      few.paint(chunks(1, 2, 3, 4), true);
+      expect(workers).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+      few.end();
+    }
   });
 });

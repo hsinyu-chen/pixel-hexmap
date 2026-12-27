@@ -1131,10 +1131,10 @@ await view.show(map);
 - `show` takes the map itself, not a scene, and paints only what differs from the one before. It resolves to true once all in sight is there.
 - `setFilters` and `setHdrLights` do what those of `HexCanvas` do, and need no canvas for it. Nor does the water, which `moveWater` sets going from 12 pixels a cell on.
 - `cellAt` and `centerOf` tell where a cell is in the element, as shares of what `mapSpan` gives. What you put into the element lies over the map.
-- `new HexView(sheet, { workers, mostPixels })`: 3 workers without a word, and 16 million pixels that are kept of what was painted, at 4 bytes each. Fewer take less memory, and more is painted again when somebody comes back.
+- `new HexView(sheet, { workers, mostPixels })`: 3 workers without a word, and 16 million pixels that are kept of what was painted, at 4 bytes each. Fewer take less memory, and more is painted again when somebody comes back. All views on the page share their workers, those with a `createWorker` of their own where that is the same function. When nothing was to be painted for five seconds, all but one of the workers go.
 - A map can have a million cells: a worker makes ready only the land around what it paints. In Chrome the page with a map of 1000 × 1000 took at most about 800 MB with 3 workers, and about 900 MB with a filter over all of it.
 - Vite 8 and webpack find the worker by themselves. The development server of Vite 7 does with `optimizeDeps: { exclude: ['pixel-hexmap'] }` in its configuration. Angular does not for a package: import `pixel-hexmap/worker` in a worker file of your own, and give `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`. Where no worker starts, the page paints by itself, a little at a time.
-- `dispose()` stops the workers and takes the map off the page.
+- `dispose()` takes the map off the page, and stops the workers with the last view that uses them.
 
 What `HexCanvas` and `paintMap` draw is one picture. In it a cell is 24 pixels wide. On a map too large for that it gets smaller, down to 2 pixels, so that a picture has at most 4 million pixels and no side over 16,384, which every browser can draw; `pixelsPerCell` says how many a cell has. Below 24 the water stands still. From about a million cells, or 8,000 along one side, even 2 pixels are more than these limits.
 
