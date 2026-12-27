@@ -81,10 +81,12 @@ describe('the names in a scope', () => {
   it('are those inside the place that the map is of, where that is listed with the others: these are beside it', () => {
     const { lands, places } = read({ map_of: 'Harrowgate', lands: ['The Downs', 'The Old School'], places: [{ name: 'The Docks', inside: ['The Crane'] }, ...SCOPE.places, { name: 'Harrowgate', inside: [] }] });
     expect([lands, places]).toEqual([['The Old School'], [{ name: 'The Docks', inside: ['The Crane'] }]]);
-    expect(read({ map_of: 'Saltmouth' }).places.map(({ name }) => name)).toEqual(['Harrowgate', 'High Pass']);
   });
 
-  it('have the place that the map is named after where there is nothing else but lands', () => {
+  it('have the place that the map is named after where no other place is inside it', () => {
+    expect(read({ map_of: 'Saltmouth' }).places.map(({ name }) => name)).toEqual(['Saltmouth', 'Harrowgate', 'High Pass']);
+    expect(read({ map_of: 'Saltmouth', in_it: [], lands: [], lakes: [], rivers: [], places: [{ name: 'Saltmouth', inside: ['Saltmouth'] }, { name: 'Harrowgate', inside: [] }] }).places.map(({ name }) => name)).toEqual(['Saltmouth', 'Harrowgate']);
+    expect(read({ map_of: 'Harrowgate', in_it: [], lands: [], lakes: [], rivers: [], places: [{ name: 'Harrowgate', inside: [] }] })).toBeNull();
     const { mapOf, lands, places } = read({ map_of: 'Harrowgate', in_it: [], places: [{ name: 'Harrowgate', inside: ['The Downs'] }] });
     expect([mapOf, lands, places]).toEqual(['Harrowgate', ['The Downs'], [{ name: 'Harrowgate', inside: [] }]]);
   });

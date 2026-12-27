@@ -108,7 +108,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   const listed = eachOnce(answer['places'], MOST.places).map(({ name, inside }): ScopedPlace => ({ name: textOf(name), inside: namesOf(inside, MOST.inside) }));
   // Where the one that the map is of is listed too, what is inside it is on the map, and the others are beside it unless they were said to be in it.
   // Nothing is in itself: where that was said, it was of something larger.
-  const within = listed.find(({ name }) => name === mapOf)?.inside ?? [];
+  const within = (listed.find(({ name }) => name === mapOf)?.inside ?? []).filter(isOther);
   const inIt = namesOf(in_it, MOST.within);
   const isPart = (name: string) => within.length === 0 || within.includes(name) || (!inIt.includes(mapOf) && inIt.includes(name));
   const hasBeside = listed.some(({ name }) => name !== mapOf && !isPart(name));
@@ -120,8 +120,9 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   const inLands = listed.filter(({ name }) => lands.includes(name)).flatMap(({ inside }) => inside);
   const others = [...new Set([...within, ...inLands])].filter(name => isOnMap(name) && !known.has(name));
   const inLand = [...points, ...others.map((name): ScopedPlace => ({ name, inside: [] }))];
-  // Some models name a map of one place, with nothing but lands and waters around, after that place.
-  const places = inLand.length > 0 || lands.length + lakes.length + rivers.length === 0 ? inLand : listed.filter(({ name }) => name === mapOf).map(({ name }): ScopedPlace => ({ name, inside: [] }));
+  // Some models name a map after the place in its middle: that has no other place inside it then, and other things around it.
+  const isNamedAfterPlace = (within.length === 0 || inLand.length === 0) && inLand.length + lands.length + lakes.length + rivers.length > 0;
+  const places = isNamedAfterPlace ? [...listed.filter(({ name }) => name === mapOf).map(({ name }): ScopedPlace => ({ name, inside: [] })), ...inLand] : inLand;
   if (!mapOf || !(typeof across === 'number' && across > 0) || places.length === 0) return null;
   return {
     mapOf,
