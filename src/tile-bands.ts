@@ -810,7 +810,7 @@ function alongness(sides: readonly number[]): number {
 }
 
 /** The runs of sides beside each other that `sides` lie in around a cell, each clockwise. */
-function runsOf(sides: readonly number[]): number[][] {
+export function runsOf(sides: readonly number[]): number[][] {
   if (sides.length === SIDES.length) return [[...sides]];
   return sides.filter(side => !sides.includes(turned(side, 5))).map(first => {
     const end = ALL_SIDES.find(by => !sides.includes(turned(first, by))) ?? 0;

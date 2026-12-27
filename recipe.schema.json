@@ -470,6 +470,13 @@
       ],
       "description": "Whether the lines along a road show; without it they do where its edges are straight."
     },
+    "climb": {
+      "enum": [
+        "natural",
+        "level"
+      ],
+      "description": "How a road, a track or a river runs between mountains: up along their sides, or flat as anywhere else."
+    },
     "spill": {
       "enum": [
         "none",

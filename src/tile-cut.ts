@@ -1,0 +1,103 @@
+import { hash, noise } from './tile-noise.js';
+import { mixed, type Rgb } from './tile-pixels.js';
+import { CELL_SIDE } from './tile-recipe.js';
+import { SHADE } from './tile-summits.js';
+
+/** To which side of a way its mountain rises: up the map, or to the west (-1) or the east (1) of it. */
+export type Rise = 'up' | -1 | 1;
+
+/** How deep the step is, in widths of the way, up close and from further away, and how much of that the part past it is aside. */
+const DEPTH = { near: 1.7, far: 1.35, aside: 0.8 };
+/** Lengths in pixels at {@link CELL_SIDE} a cell: how much narrower the part past the way is to either side, how high the dark face of the cut is about, and how far from the way there is about no snow and how far its shade reaches. */
+const NOTCH = 1.5;
+const FACE = 2.2;
+const SNOWLESS = 6;
+const SHADY = 7;
+
+const SALT = { face: 161, snow: 162, side: 163 } as const;
+
+/** A point along the middle of a way and half its width there, in pixels of the picture. */
+export interface WaySpot {
+  readonly x: number;
+  readonly y: number;
+  readonly half: number;
+}
+
+/**
+ * The step a way is cut into the mountain that carries it: what of that is past the way stands back by the depth of the step,
+ * so that its outline, its ridge and its light and shade are broken off along the way and go on beside where they were.
+ */
+export class Cut {
+  /** Where the way is in each column of pixels, or in each row for one that has its mountain to a side, and half how wide it is along that. */
+  private readonly middles: Float32Array;
+  private readonly halves: Float32Array;
+  private readonly from: number;
+  private readonly unit: number;
+  /** How far the part past the way stands off its place, in pixels of the picture. */
+  readonly shift: { readonly x: number; readonly y: number };
+  /** How much narrower that is, in the same pixels. */
+  readonly notch: number;
+
+  /** The step along `spots` around `at`, on a map of `side` pixels a cell, as far as `reach` pixels to either side. */
+  constructor(spots: readonly WaySpot[], at: WaySpot, private readonly rise: Rise, private readonly side: number, reach: number, seed: number) {
+    this.unit = side / CELL_SIDE;
+    const isUp = rise === 'up';
+    const placed = spots.map(({ x, y, half }) => (isUp ? { along: x, across: y, half } : { along: y, across: x, half }));
+    const [start, first] = isUp ? [at.x, at.y] : [at.y, at.x];
+    this.from = Math.floor(start) - reach;
+    this.middles = new Float32Array(2 * reach + 1);
+    this.halves = new Float32Array(2 * reach + 1);
+    const byPlace = new Map<number, { across: number; half: number }[]>();
+    for (const { along, across, half } of placed) {
+      const place = Math.floor(along) - this.from;
+      const others = byPlace.get(place);
+      if (others) others.push({ across, half });
+      else byPlace.set(place, [{ across, half }]);
+    }
+    for (const way of [-1, 1]) {
+      let [was, slope, wide, gap] = [first, 0, at.half, 0];
+      for (let i = reach; i >= 0 && i <= 2 * reach; i += way) {
+        const near = byPlace.get(i)?.filter(({ across }) => Math.abs(across - was) < 3 + Math.min(gap, 3)) ?? [];
+        if (near.length > 0) {
+          const next = near.reduce((sum, { across }) => sum + across, 0) / near.length;
+          slope = slope * 0.7 + (next - was) / (gap + 1) * 0.3;
+          [was, wide, gap] = [next, near[0].half, 0];
+        } else gap++;
+        const isEnded = gap > 4;
+        // Past its end the step runs out along the slope, so that above it all of the mountain is past the way, and below it none.
+        this.middles[i] = isEnded && !isUp ? was + way * (rise as number) * 1.5 * (gap - 4) : was;
+        this.halves[i] = isEnded ? 0 : wide * Math.hypot(1, Math.min(2, Math.abs(slope)));
+      }
+    }
+    const depth = Math.max(2, Math.round(at.half * 2 * (this.unit < 1 ? DEPTH.far : DEPTH.near)));
+    const aside = Math.max(1, Math.round(depth * DEPTH.aside));
+    this.shift = isUp ? { x: hash(seed, 0, SALT.side) < 0.5 ? -aside : aside, y: -depth } : { x: rise * depth, y: -aside };
+    this.notch = Math.max(1, NOTCH * this.unit);
+  }
+
+  /** How far past the way a pixel is, up the mountain, or below 0 down it; 0 on the way. */
+  pastWay(px: number, py: number): number {
+    const isUp = this.rise === 'up';
+    const i = Math.max(0, Math.min(this.middles.length - 1, (isUp ? px : py) - this.from));
+    const off = isUp ? this.middles[i] - py - 0.5 : (px + 0.5 - this.middles[i]) * (this.rise as number);
+    // Nothing is cut or in the shade where there is no way.
+    return this.halves[i] === 0 ? Math.sign(off) * Infinity : Math.sign(off) * Math.max(0, Math.abs(off) - this.halves[i]);
+  }
+
+  /** Whether no snow lies on a pixel `past` the way: none down to it nor right below. */
+  isBare(px: number, py: number, past: number): boolean {
+    const along = (this.rise === 'up' ? px : py) / this.unit;
+    if (this.rise === 'up' && past <= 0) return true;
+    return Math.abs(past) / this.unit < SNOWLESS * (0.55 + 0.9 * noise(along / 2.6, 0, SALT.snow));
+  }
+
+  /** The `color` of the mountain at a pixel `past` the way: dark where it is cut, and in the shade of that. */
+  shaded(color: Rgb, px: number, py: number, past: number): Rgb {
+    if (past <= 0) return color;
+    const along = (this.rise === 'up' ? px : py) / this.unit;
+    const face = Math.max(this.unit < 1 ? 1 : 0, FACE * (0.5 + noise(along / 2.2, 1, SALT.face)) * this.unit);
+    if (past <= face) return mixed(color, SHADE, 0.6);
+    const far = (past - face) / (SHADY * this.unit);
+    return far < 1 ? mixed(color, SHADE, 0.3 * (1 - far)) : color;
+  }
+}
