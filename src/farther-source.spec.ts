@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import type { CellSource } from './cell-source.js';
+import { fartherSource } from './farther-source.js';
+import { neighborsOf, type MapPart } from './hex-layout.js';
+import { UNSEEN, type HexMap } from './hex-map.js';
+import { closerCells } from './random/closer-cells.js';
+import { closerWorld } from './random/closer-world.js';
+import { randomMap } from './random/random-map.js';
+import { worldMap } from './random/world-map.js';
+import { cutFrom, kindIn, piecesOf } from './testing/closer-parts.js';
+
+const wholeOf = ({ cols, rows }: CellSource): MapPart => ({ west: 0, north: 0, cols, rows });
+/** A map as a source, with the parts that it was asked for. */
+const sourceOf = (map: HexMap) => {
+  const asked: MapPart[] = [];
+  const source: CellSource = { cols: map.cols, rows: map.rows, looks: map.looks, cellsIn: part => { asked.push(part); return cutFrom(map.cells, { west: 0, north: 0, cols: map.cols, rows: map.rows }, part); } };
+  return { asked, source };
+};
+const mapOf = async (source: CellSource): Promise<HexMap> => ({ cols: source.cols, rows: source.rows, looks: source.looks, cells: await source.cellsIn(wholeOf(source)) });
+const kindsOf = (map: HexMap) => Array.from(map.cells, (_, cell) => kindIn(map, cell));
+const HOUSES = ['town', 'city', 'structure'];
+
+describe('fartherSource', () => {
+  it('has the same cells on every part, and asks for parts of 256 cells that are all on the map', async () => {
+    const { map } = randomMap({ cols: 640, rows: 330, seed: 3, land: 'continent' });
+    const { asked, source } = sourceOf(map);
+    for (const by of [3, 5]) {
+      const far = fartherSource(source, by);
+      expect([far.cols, far.rows]).toEqual([Math.ceil(640 / by), Math.ceil(330 / by)]);
+      const all = await far.cellsIn(wholeOf(far));
+      for (let north = 0; north < far.rows; north += 37) {
+        for (let west = 0; west < far.cols; west += 41) {
+          const part = { west, north, cols: Math.min(41, far.cols - west), rows: Math.min(37, far.rows - north) };
+          asked.length = 0;
+          expect([...await far.cellsIn(part)]).toEqual(cutFrom(all, wholeOf(far), part));
+          expect(asked).toEqual(far.partsUnder(part));
+          expect(asked.filter(one => one.west % 256 !== 0 || one.north % 256 !== 0 || one.cols !== Math.min(256, 640 - one.west) || one.rows !== Math.min(256, 330 - one.north))).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it('asks for four parts at once, and for no more once one has failed', async () => {
+    let [open, most, count] = [0, 0, 0];
+    const cellsIn = async ({ cols, rows }: MapPart) => {
+      count++;
+      most = Math.max(most, ++open);
+      await new Promise(resolve => { setTimeout(resolve, 1); });
+      open--;
+      return new Uint8Array(cols * rows);
+    };
+    const source = { cols: 1000, rows: 1000, looks: ['grass' as const], cellsIn };
+    await fartherSource(source, 5).cellsIn({ west: 0, north: 0, cols: 200, rows: 200 });
+    expect([most, count]).toEqual([4, 16]);
+    count = 0;
+    const failing = fartherSource({ ...source, cellsIn: async part => { if (part.west === 256) throw new Error('No such part.'); return cellsIn(part); } }, 5);
+    await expect(failing.cellsIn({ west: 0, north: 0, cols: 200, rows: 200 })).rejects.toThrow('No such part.');
+    await new Promise(resolve => { setTimeout(resolve, 20); });
+    expect(count).toBeLessThan(4);
+  });
+
+  it('keeps rivers and roads whole and one cell wide, and the settlements in sight', { timeout: 120_000 }, async () => {
+    const at = (x: number, y: number) => ({ x, y });
+    const { map } = worldMap({ cellSize: 5, seed: 1, world: {
+      sea: ['east'], ways: 'paved', width: 130, height: 100,
+      places: [{ name: 'A', at: at(0, 0), kind: 'city', walled: true }, { name: 'B', at: at(-35, 25), kind: 'village' }, { name: 'C', at: at(-30, -25), kind: 'castle' }, { name: 'D', at: at(25, -30), kind: 'town' }],
+      rivers: [{ name: 'R', through: [at(-40, 5), at(0, 2)], into: 'sea' }],
+    } });
+    const world = closerWorld({ map, cellSize: 5, seed: 1 });
+    const near = await mapOf({ ...world, cellsIn: part => closerCells(world.job(part)).cells });
+    const five = await mapOf(fartherSource(sourceOf(near).source, 5));
+    const fifteen = await mapOf(fartherSource(sourceOf(five).source, 3));
+    const [road, houses] = [kindsOf(near).indexOf('road'), piecesOf(near, HOUSES)];
+    expect(new Set(houses.values()).size).toBeGreaterThan(3);
+    for (const [far, by] of [[five, 5], [fifteen, 15]] as const) {
+      const farOf = (cell: number) => Math.floor(Math.floor(cell / near.cols) / by) * far.cols + Math.floor(cell % near.cols / by);
+      const kinds = kindsOf(far);
+      for (const over of [['road', 'track', 'gate', ...HOUSES], ['river', 'sea', 'road', 'track', 'gate', ...HOUSES], ['wall', 'river', 'sea', 'road', 'track', 'gate', ...HOUSES]]) {
+        const [pieces, before] = [piecesOf(far, over), piecesOf(near, over)];
+        // All that hangs together with one road from close up.
+        const together = [...before].filter(([, start]) => start === before.get(road)).map(([cell]) => pieces.get(farOf(cell)));
+        expect(new Set(together.filter(piece => piece !== undefined)).size).toBe(1);
+      }
+      const shown = new Set([...houses].filter(([cell]) => HOUSES.includes(kinds[farOf(cell)] ?? '')).map(([, piece]) => piece));
+      expect(shown).toEqual(new Set(houses.values()));
+      const rivers = [...kinds.keys()].filter(cell => kinds[cell] === 'river');
+      expect(rivers.length).toBeGreaterThan(8);
+      expect(rivers.filter(cell => neighborsOf(far, cell).filter(beside => kinds[beside] === 'river').length > 3).length).toBeLessThan(rivers.length / 10);
+    }
+  });
+
+  it('has what most of a cell is, and has it unseen where that is most', async () => {
+    const [G, F] = [0, 1];
+    const { source } = sourceOf({ cols: 6, rows: 3, looks: ['grass', 'forest', 'town'], cells: [G, G, F, UNSEEN, UNSEEN, UNSEEN, G, F, F, UNSEEN, UNSEEN, 2, F, G, F, G, G, G] });
+    expect([...await fartherSource(source, 3).cellsIn({ west: 0, north: 0, cols: 2, rows: 1 })]).toEqual([F, UNSEEN]);
+  });
+
+  it('says what cannot be', async () => {
+    const { source } = sourceOf({ cols: 30, rows: 30, looks: ['grass'], cells: Array<number>(900).fill(0) });
+    for (const by of [1, 4, 2.5, NaN]) expect(() => fartherSource(source, by)).toThrow(`\`by\` is ${by}; it takes an odd number from 3.`);
+    const far = fartherSource(source, 5);
+    await expect(far.cellsIn({ west: 0, north: 0, cols: 7, rows: 1 })).rejects.toThrow('The part goes to column 7 and row 1; the map has 6 and 6.');
+    await expect(far.cellsIn({ west: 9e6, north: 9e6, cols: 1, rows: 1 })).rejects.toThrow('The part goes to column 9000001');
+    await expect(fartherSource({ ...source, cellsIn: () => [0, 0] }, 5).cellsIn({ west: 0, north: 0, cols: 1, rows: 1 })).rejects.toThrow('`cells` has 2 entries; the map has 900 cells.');
+    await expect(fartherSource({ ...source, cellsIn: () => Array<number>(900).fill(1) }, 5).cellsIn({ west: 0, north: 0, cols: 1, rows: 1 })).rejects.toThrow('`cells[0]` is 1');
+  });
+});

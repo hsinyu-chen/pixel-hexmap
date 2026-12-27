@@ -60,7 +60,7 @@ describe('worldMap', () => {
   it('is the same for the same settings, today as when this was written, and another for another seed', () => {
     expect(of(COUNTRY, { cellSize: 5, seed: 2 })).toEqual(countries[2]);
     const numbers = [...countries, of(ISLES, { cellSize: 1 })].flatMap(({ map, places, rivers, roads }) => [...map.cells, ...places, ...rivers.flat(), ...roads.flat()]);
-    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('e7c875da');
+    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('324bfacc');
     expect(new Set(countries.map(({ map }) => map.cells.join())).size).toBe(SEEDS.length);
   });
 
@@ -80,6 +80,7 @@ describe('worldMap', () => {
       const wall = around(made, city, 3).filter(cell => !around(made, city, 2).includes(cell)).map(cell => lookAt(made, cell));
       expect(share(wall, 'wall', 'gate', 'river')).toBe(1);
       expect(wall).toContain('gate');
+      for (const steps of [1, 2]) expect(share(looksAround(made, city, steps), 'road', 'track')).toBeGreaterThan(0);
       expect(looksAround(made, pass, 2)).toContain('mountain');
       expect(share(looksAround(made, spot, 1), 'track', 'road', 'town', 'structure', 'city')).toBe(0);
     }
@@ -218,6 +219,19 @@ describe('worldMap', () => {
     }
   });
 
+  it('has no villages of its own in the wild, but for those that are asked for', () => {
+    expect(of({ ...COUNTRY, wild: true }, { cellSize: 5 }).villages).toEqual([]);
+    expect(of({ ...COUNTRY, wild: true }, { cellSize: 5, villages: 3 }).villages).toHaveLength(3);
+  });
+
+  it('tells where the middle of each ground is', () => {
+    const grounds: World['grounds'] = [{ at: at(100, 0), radius: 30, height: 0.95 }, { at: at(0, 80), radius: 30, height: 0.2 }];
+    const made = of({ places: [COUNTRY.places[0]], grounds }, { cellSize: 5 });
+    expect(made.grounds).toHaveLength(2);
+    const [harrow, ...middles] = [made.places[0], ...made.grounds].map(cell => centerOf(made.map, cell));
+    middles.forEach((middle, i) => expect(apart(at((middle.x - harrow.x) * 5, (middle.y - harrow.y) * 5), grounds[i].at)).toBeLessThan(15));
+  });
+
   it('says what it could not do', () => {
     const inLake: World = { places: [{ name: 'Drowned', at: at(0, 0), kind: 'village' }, { name: 'Far', at: at(60, 0), kind: 'village' }], lakes: [{ name: 'Deep', at: at(0, 0), radius: 12 }] };
     expect(of(inLake, { cellSize: 1 }).problems).toEqual([expect.stringMatching(/^Drowned is \d+ from where it was to be/)]);
@@ -272,8 +286,16 @@ describe('worldMap', () => {
     }
   });
 
+  it('lets the sea into a wide ground to a place that is by it, and leaves the middle of the ground dry', () => {
+    for (const seed of SEEDS) {
+      const { map, problems, grounds } = of({ sea: ['south'], places: [{ name: 'Harbour', at: at(0, 0), kind: 'town', bySea: true }], grounds: [{ at: at(60, 60), radius: 110 }] }, { cellSize: 5, seed });
+      expect(problems).toEqual([]);
+      expect(map.looks[map.cells[grounds[0]]]).not.toBe('sea');
+    }
+  });
+
   it('makes no sea of a bay that other land lies across', () => {
-    const { map, problems } = of({ sea: ['south'], places: [{ name: 'Landlocked', at: at(0, 0), kind: 'town', bySea: true }], grounds: [{ at: at(0, 150), radius: 110 }] }, { cellSize: 5 });
+    const { map, problems } = of({ sea: ['south'], places: [{ name: 'Landlocked', at: at(0, 0), kind: 'town', bySea: true }], lakes: [{ name: 'The Broad', at: at(0, 130), radius: 80 }] }, { cellSize: 5 });
     expect(problems).toEqual(['Landlocked is not by the sea.']);
     const seaCells = map.cells.flatMap((look, cell) => (map.looks[look] === 'sea' ? [cell] : []));
     const reached = new Set(seaCells.filter(cell => cell >= map.cells.length - map.cols));

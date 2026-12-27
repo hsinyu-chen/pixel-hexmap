@@ -3,15 +3,17 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
-import { UNSEEN, centerOf, daylight } from 'pixel-hexmap';
+import { UNSEEN, cellAt, centerOf, daylight } from 'pixel-hexmap';
 import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/draw';
-import { LOOK_PROMPTS, mapPrompt } from 'pixel-hexmap/prompt';
+import { LOOK_PROMPTS, mapPrompt, scopeFromAnswer, scopePrompt, worldPrompt } from 'pixel-hexmap/prompt';
+import type { CloserCells } from 'pixel-hexmap/random';
 import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ISLAND, VILLAGE } from '../examples/maps.ts';
 import { fakeFrames, firePointer, fireWheel } from '../src/testing/fake-gestures.ts';
 import { PARTS_ANSWER } from '../src/testing/look-answers.ts';
 import { CASTLE_ANSWER } from '../src/testing/map-answers.ts';
+import { DUCHY_ANSWER, DUCHY_SCOPE } from '../src/testing/world-answers.ts';
 
 /** Painting the island takes a slow machine many seconds. */
 const PATIENCE = { timeout: 50_000 };
@@ -56,15 +58,16 @@ describe('the examples', () => {
     expect(paintMap(scene).width).toBe(3.5 * 24);
   });
 
-  it('model: asks for a look and for a map, reads them from between other words and draws them', async () => {
+  it('model: asks for a look, for a map and for a world, reads them from between other words and draws them', async () => {
     const said = (answer: object) => Response.json({ choices: [{ message: { content: `Here it is:\n\`\`\`json\n${JSON.stringify(answer)}\n\`\`\`` } }] });
-    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(said(PARTS_ANSWER)).mockResolvedValueOnce(said(CASTLE_ANSWER));
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(said(PARTS_ANSWER)).mockResolvedValueOnce(said(CASTLE_ANSWER)).mockResolvedValueOnce(said(DUCHY_SCOPE)).mockResolvedValueOnce(said(DUCHY_ANSWER));
     const log = vi.spyOn(console, 'log').mockReturnValue();
-    const { glass, planned, scene, winter } = await import('../examples/model.ts');
-    expect(send.mock.calls.map(([url]) => url)).toEqual(Array(2).fill('http://localhost:8080/v1/chat/completions'));
-    const [forLook, forMap] = send.mock.calls.map(([, init]) => JSON.parse(init?.body as string) as unknown);
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    const { duchy, glass, planned, scene, told, winter } = await import('../examples/model.ts');
+    expect(send.mock.calls.map(([url]) => url)).toEqual(Array(4).fill('http://localhost:8080/v1/chat/completions'));
+    const [forLook, forMap, forScope, forWorld] = send.mock.calls.map(([, init]) => JSON.parse(init?.body as string) as unknown);
     const asked = ({ system, schema }: { system: string; schema: object }, content: string) => ({
-      max_tokens: 4096, messages: [{ content: system }, { content }], response_format: { type: 'json_schema', json_schema: { schema } },
+      max_tokens: 8192, messages: [{ content: system }, { content }], response_format: { type: 'json_schema', json_schema: { schema } },
     });
     expect(forLook).toMatchObject(asked(LOOK_PROMPTS.parts, 'Terrain: Glass desert\nSand melted into glass that glows at night.'));
     expect(glass?.recipe.props).toHaveLength(3);
@@ -74,6 +77,11 @@ describe('the examples', () => {
     expect(log).toHaveBeenCalledWith(CASTLE_ANSWER.plan);
     expect(planned?.map.looks).toEqual(expect.arrayContaining(['snow', 'structure', 'road', 'town']));
     expect(paintMap(winter!).width).toBe(32.5 * 24);
+    expect(forScope).toMatchObject(asked(scopePrompt(), expect.stringContaining('Harrowgate is a walled city') as unknown as string));
+    expect(forWorld).toMatchObject(asked(worldPrompt(scopeFromAnswer(DUCHY_SCOPE)!), expect.stringContaining("the Kings' Wood") as unknown as string));
+    expect(told?.places.map(({ name }) => name)).toEqual(DUCHY_SCOPE.places.map(({ name }) => name));
+    expect(warn).not.toHaveBeenCalled();
+    expect(duchy?.places.map(cell => duchy.map.looks[duchy.map.cells[cell]])).toEqual(['structure', 'town']);
   });
 
   it('style: draws a map in a style of its own', async () => {
@@ -96,14 +104,40 @@ describe('the examples', () => {
   });
 
   it('random: makes a map, and one with biomes of its own', async () => {
-    const { biomes, cathedral, foodAt, island, map, near, rivers, roads, scene, towns } = await import('../examples/random.ts');
+    const { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, map, near, part, rivers, roads, scene, towns, way } = await import('../examples/random.ts');
     expect(paintMap(scene).width).toBe(40.5 * 24);
     expect(towns.length).toBeGreaterThan(1);
     expect([...rivers, ...roads].flat().every(cell => cell < map.cells.length)).toBe(true);
     const used = new Set(island.cells);
     expect(biomes.filter((_, i) => !used.has(i))).toEqual([]);
     expect(new Set(island.cells.map((_, cell) => foodAt(cell)))).toEqual(new Set([0, 1, 2, 5, 3, 6]));
-    expect(near.map.looks[near.map.cells[cathedral!]]).toEqual({ kind: 'structure', size: 'large' });
+    const on = cellAt(near, cathedral!.at)!;
+    expect(city.looks[city.cells[(Math.floor(on / near.cols) - part.north) * part.cols + on % near.cols - part.west]]).toEqual({ kind: 'structure', size: 'large' });
+    expect(way!.meters).toBeGreaterThan(500);
+    expect(way!.cells.at(-1)).toBe(on);
+    expect(Array.from(farOff.cells, cell => farOff.looks[cell])).toEqual(expect.arrayContaining(['river', 'road']));
+    const corner = { west: 0, north: 0, cols: 10, rows: 10 };
+    expect(new Set([corner, { ...corner, west: 20 }, { ...corner, cols: 20 }].map(keyFive)).size).toBe(3);
+    expect(fifteen.cols).toBe(Math.ceil(near.cols / 15));
+  });
+
+  it('closer-worker, closer-page: has the world in a worker, and points at once on the page', async () => {
+    const [toWorker, toPage] = [new EventTarget(), new EventTarget()];
+    vi.stubGlobal('Worker', class {
+      addEventListener = toPage.addEventListener.bind(toPage);
+      postMessage = (data: unknown) => { toWorker.dispatchEvent(new MessageEvent('message', { data: structuredClone(data) })); };
+    });
+    vi.stubGlobal('addEventListener', toWorker.addEventListener.bind(toWorker));
+    vi.stubGlobal('postMessage', (data: unknown) => { queueMicrotask(() => toPage.dispatchEvent(new MessageEvent('message', { data: structuredClone(data) }))); });
+    await import('../examples/closer-worker.ts');
+    const { farther, map, near, places, traveller } = await import('../examples/closer-page.ts');
+    const cells = new Promise<CloserCells>(resolve => { toPage.addEventListener('message', event => resolve((event as MessageEvent<CloserCells>).data)); });
+    toWorker.dispatchEvent(new MessageEvent('message', { data: { part: { west: Math.round(traveller.x), north: Math.round(traveller.y), cols: 1, rows: 1 } } }));
+    expect((await cells).within[0]).toBe(places[0]);
+    vi.unstubAllGlobals();
+    expect(cellAt(map, farther(traveller))).toBe(places[0]);
+    expect([near.by, near.cols]).toEqual([33, Math.ceil((map.cols + 0.5) * 33)]);
+    expect(near.towns[0].middle.x).toBeCloseTo(traveller.x, 0);
   });
 
   it('fog: hides what was not seen', async () => {

@@ -1,0 +1,56 @@
+import type { GridSize, MapPart, MapPoint } from '../hex-layout.js';
+import type { DrawnCurve, Spot } from './closer-drawn.js';
+import type { KnownCell, KnownLand } from './closer-land.js';
+import type { Slide } from './closer-slide.js';
+import type { Gathering, Kind } from './closer-towns.js';
+
+/** Goes up whenever the same job gives other cells. */
+export const VERSION = 1;
+
+/** One of the quarters of a {@link CloserJob}. */
+export interface JobQuarter {
+  /** The `cell` that its town is given by in the settings, and its place among the `quarters` of that. */
+  readonly cell: number;
+  readonly quarter: number;
+  readonly town: number;
+  readonly look: number;
+  readonly middle: MapPoint;
+}
+
+/** How points go between a map and the closer one, as plain data that goes through `JSON` and to a worker as it is. What it has can be other fields in any version. */
+export interface CloserBend {
+  readonly seed: string | number;
+  /** How many kilometres a cell of the first map is across, and how many cells of the closer one that is. */
+  readonly cellSize: number;
+  readonly by: number;
+  readonly gatherings: readonly Gathering[];
+  readonly slides: readonly Slide[];
+}
+
+/**
+ * All that a part of a closer map depends on, as plain data that goes through `JSON` and to a worker as it is: the same job always gives the same cells, and
+ * what changes somewhere else on the map changes nothing in it, but for the numbers of the looks that are said of towns: a look that none of the `towns` before it has, and a further one of the map, move those of the towns after it. Settlements have numbers of their own in it. All but the part, `version` and `quarters` can be other fields in any version.
+ */
+export interface CloserJob extends MapPart, CloserBend {
+  /** That of what makes the cells: another one makes others. */
+  readonly version: number;
+  /** How large the first map is. */
+  readonly first: GridSize;
+  /** The cells of the first map around, the land of those that have none of their own, and what the looks are that these and the lines have. */
+  readonly cells: readonly KnownCell[];
+  readonly lands: readonly KnownLand[];
+  readonly kinds: readonly (readonly [look: number, kind: Kind])[];
+  readonly rivers: readonly DrawnCurve[];
+  readonly walls: readonly DrawnCurve[];
+  readonly roads: readonly DrawnCurve[];
+  /** The cells of bridges in towns and of the streets to them, and those of rivers that no road goes over. */
+  readonly bridges: readonly Spot[];
+  readonly ferries: readonly Spot[];
+  /** The quarters of the towns around: what `quarters` of {@link closerCells} has the places in. */
+  readonly quarters: readonly JobQuarter[];
+  /** Cells that have houses of a settlement where the first map has none of it, in a row from one column to another, and the look of those houses. */
+  readonly homes: readonly { readonly town: number; readonly look: number; readonly rows: readonly (readonly [row: number, west: number, east: number])[] }[];
+  readonly grounds: readonly { readonly middle: MapPoint; readonly far: number; readonly look: number }[];
+  /** The large buildings in their order: where each is, the settlement whose houses it takes the place of if there is no room right there, -1 for any and null for one that has room, and its look, -1 for a large `structure`. */
+  readonly buildings: readonly { readonly at: Spot; readonly town: number | null; readonly look: number }[];
+}

@@ -67,6 +67,8 @@ export interface World {
   readonly sea?: readonly Direction[];
   /** `tracks` without it. */
   readonly ways?: Ways;
+  /** Whether nobody lives between its places; without it there are villages that it does not name. */
+  readonly wild?: boolean;
   /** What the land is like where no ground says so; `CLIMATES.temperate` without it. */
   readonly climate?: Climate;
   /** How far the map goes at least from west to east, and from north to south; as far as all that is in it without them. */

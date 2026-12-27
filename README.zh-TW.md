@@ -255,7 +255,7 @@ async function answerOf({ system, schema }: { system: string; schema: object }, 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: 'your-model',
-      max_tokens: 4096,
+      max_tokens: 8192,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: question },
@@ -315,6 +315,30 @@ const winter = planned && hexScene(planned.map);
 讀不懂的一樣會略過;沒有剩下任何東西可以放,或是讀不到整張地圖的底色地形時,才會是 `null`。
 
 量過的是 32 × 20 與 36 × 22 格的地圖,模型從 26B 起;更小的模型會漏掉一部分要求。提示裡的地形與風格都是套件內建的名字,只有 `snow` 在那裡叫 `tundra`;地圖不會帶新的圖樣。
+
+### 有設定的世界
+
+已經寫好的世界設定,不管一頁還是很多頁,也能變成地圖:上面是設定提到的城鎮、土地、河與湖。要問兩次。第一次問地圖要畫哪些東西、橫跨多遠;第二次問每樣東西在哪裡。兩次的使用者訊息都是設定的原文。
+
+<!-- examples/model.ts#world -->
+```ts
+import { scopeFromAnswer, scopePrompt, worldFromAnswer, worldPrompt } from 'pixel-hexmap/prompt';
+import { worldMap } from 'pixel-hexmap/random';
+
+const setting = `
+Harrowgate is a walled city on the Harrow, which comes from the mountains in the east and flows into the western sea.
+Saltmouth, its harbour, is a day's ride down the river. Between the two there is farmland, and north of it the Kings' Wood.
+`;
+const scope = scopeFromAnswer(await answerOf(scopePrompt(), setting));
+const told = scope && worldFromAnswer(await answerOf(worldPrompt(scope), setting), scope);
+
+const duchy = told && worldMap({ world: told.world, cellSize: scope.across / 60 });
+if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(problem);
+```
+
+模型不寫任何一格:它照設定的說法,寫一樣東西離另一樣多遠、在哪個方向,再由 [`worldMap`](#已經有設定的世界) 造出土地。所以地圖多大都可以,回答也不會因此變長。只想畫其中一個地方,就把名字給 `scopePrompt`,例如 `scopePrompt('the old school')`;範圍小的時候 `scope.unit` 會是 `m`(公尺)。
+
+`scope` 的內容在問第二次之前都可以改,由你的遊戲改或讓玩家改:換掉名字、把 `across` 加大讓範圍變廣、把 `sea` 設成 `[]` 就不要海。`scope.places` 的每個地點都附上裡面有哪些地方的名字(`inside`),也就是單獨畫那個地點時會出現的東西;`scope.outside` 是不在這張圖上的地方。設定沒說海在哪一邊時,`sea` 是 `null`,海會放在靠海的地點那一側。`scope.contradictions` 是設定裡自相矛盾的地方,`told.problems` 是沒辦法照原文放上去的東西,每一條都是一句話,可以給玩家看,也可以交回給模型。`told.places` 是每個地點的一句說明,順序和 `duchy.places` 相同;`told.lands` 是各塊土地(領地、樹林、山脈)的名字,順序和 `duchy.grounds` 相同,也就是可以標名字的那幾格。`told.outside` 是要去圖外的那些地方,該從哪個方向離開;離得超過地圖寬度三倍的地或湖也列在這裡,流向那種湖的河會流出地圖。地點越多,第二次的回答越長,`max_tokens` 要留夠。
 
 ## 自己的風格
 
@@ -444,26 +468,25 @@ for (const problem of realm.problems) console.warn(problem);
 | `rivers`、`lakes` | 河從第一個點附近發源,依序經過其他的點;`into` 寫 `sea` 流進海,寫 `edge` 流出地圖,不寫就流到最近的水或地圖邊緣。 |
 | `sea` | 哪幾邊是海。 |
 | `ways` | 地點之間的路(不會越過海或湖):`tracks`、`paved_near_cities`、`paved` 或 `none`。 |
+| `wild` | 地點之間沒有人住就寫 `true`;不寫就會自動補上沒有名字的村莊。 |
 | `climate` | 沒有特別寫的陸地是什麼樣子,例如 `CLIMATES` 裡的一組。 |
+| `width`、`height` | 地圖至少要多寬、多高;不寫就剛好放得下世界裡的東西。 |
 
-回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`rivers` 先列世界裡寫的那幾條。`problems` 用句子說明哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`。
+回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`grounds` 是離每塊土地中間最近的陸地格子,`rivers` 先列世界裡寫的那幾條。`problems` 用句子說明哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`。
 
 ### 從近處看
 
-一個國家的地圖上,城鎮只有幾格大,每格是好幾公里。`closerMap` 把這種地圖的一塊畫成身在其中的樣子,一格 150 公尺:海岸、河、路都是同樣那幾條,城鎮是真實的大小,有街道、城牆、城門和橋。
+一個國家的地圖上,城鎮只有幾格大,每格是好幾公里。`closerWorld` 是整張這種地圖身在其中的樣子,一格 150 公尺:海岸、河、路都是同樣那幾條,城鎮是真實的大小,有街道、城牆、城門和橋。整張一邊就有幾千格,所以分塊產生,要哪一塊才做哪一塊。
 
 <!-- examples/random.ts#closer -->
 ```ts
-import { centerOf } from 'pixel-hexmap';
-import { closerMap } from 'pixel-hexmap/random';
+import { centerOf, type HexMap } from 'pixel-hexmap';
+import { closerCells, closerTown, closerWorld } from 'pixel-hexmap/random';
 
 const [harrowgate] = realm.places;
-const near = closerMap({
+const near = closerWorld({
   map: realm.map,
   cellSize: 5,
-  at: centerOf(realm.map, harrowgate),
-  cols: 66,
-  rows: 54,
   towns: [{
     cell: harrowgate,
     quarters: [
@@ -474,16 +497,61 @@ const near = closerMap({
     buildings: [{ at: { x: 0.2, y: -0.4 } }],
   }],
 });
-const [{ buildings: [cathedral] }] = near.towns;   // the cell it is on, for its name
+
+// 66 × 54 cells around it, from an even row on: its rows stand as they do on the whole.
+const { x, y } = near.closer(centerOf(realm.map, harrowgate));
+const part = { west: Math.round(x) - 33, north: 2 * Math.round((y - 27) / 2), cols: 66, rows: 54 };
+const { cells } = closerCells(near.job(part));
+const city: HexMap = { cols: part.cols, rows: part.rows, cells, looks: near.looks };
+
+const { buildings: [cathedral], gates, walk } = closerTown(near.townJob(0));
+const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where there is none
 ```
 
 <img src="docs/closer.png" width="798" alt="從近處看 Harrowgate:有城牆的城,兩條河從中間穿過,東邊是比較窮的房子,城牆外有墓園,周圍是田、樹林和一座山。">
 
-`map` 可以是村莊尺度以外的任何地圖:`worldMap`、`randomMap` 產生的,模型寫的,或有人畫的。`cellSize` 是它的一格有幾公里,最小 0.6。同一個 `seed` 不管要哪一塊,畫出來的都是同一片土地,所以要保存的是原本那張地圖、種子和 `towns` 寫的內容,不必保存畫出來的任何一塊。
+`map` 可以是村莊尺度以外的任何地圖:`worldMap`、`randomMap` 產生的,模型寫的,或有人畫的。`cellSize` 是它的一格有幾公里,最小 0.6。同一個 `seed` 畫出來的是同一片土地,一塊的格子也不會因為旁邊要了哪些塊而不同,所以要保存的是原本那張地圖、種子和 `towns` 寫的內容。細圖有 `cols` × `rows` 格,原本的一格是細圖的 `by` 格;細圖上的點和格子跟任何地圖一樣,可以用 `cellAt`、`centerOf`。每一塊的地形都查同一份 `looks`。
 
-城鎮裡哪裡有什麼寫在 `towns`,位置是離 `cell` 多遠:1 是城鎮中心到最外圈房子的距離,`x` 往東、`y` 往南。`quarters` 是城區,每棟房子屬於最近的那一區;`grounds` 是城外的地,範圍到 `size` 為止;`buildings` 是大建築,沒寫 `look` 就是 `structure`。單獨一座的城堡沒有房子,也就沒有城區。沒有寫到的城鎮,哪裡密、哪裡窮由種子決定。
+- **分塊**:`job(part)` 收集這一塊用到的所有東西,是幾 KB 的純資料,`closerCells(job)` 只從它算出格子。所以可以放在 worker 裡算,worker 只需要這份資料;把它的 JSON 雜湊起來,就是保存這一塊用的鍵:地圖或城鎮改了,只有真的受影響的塊會換鍵。例外是某座城多了一種排在它前面的城都沒有的地形,或原本地圖的 `looks` 多了一種:排在後面、自己寫了地形的城也會換鍵。所以新的城加在 `towns` 最後面。256 × 256 格大約要三分之一秒。
+- **位置換算**:`closer(point)` 是原本地圖上的一點在細圖的哪裡,標旅途中的人用;`farther(point)` 是反方向,點了細圖要換回去用。跟格子一起拿到的 `within` 是每一格在原本地圖的哪一格,`quarters` 是在城鎮的哪一區,號碼查 job 的 `quarters`,不屬於任何一區是 -1。
+- **城鎮裡哪裡有什麼**寫在 `towns`,位置是離 `cell` 多遠:1 是城鎮中心到最外圈房子的距離,`x` 往東、`y` 往南。`quarters` 是城區,每棟房子屬於最近的那一區,離城中心 1.3 以內的每一區,中心周圍都有房子,也有街接到其他區;`grounds` 是城外的地,範圍到 `size` 為止;`buildings` 是大建築,沒寫 `look` 就是 `structure`。`spots` 是只要標名字的地方,地圖不會因為它改變;沒有城鎮的格子也可以寫 `spots`,那時以公里為單位。單獨一座的城堡沒有房子,也就沒有城區。沒有寫到的城鎮,哪裡密、哪裡窮由種子決定。
+- **東西站得住腳**:城區、建築、`spots` 會落在水裡的,移到最近的陸地;城裡(離中心 1.3 以內)的建築和 `spots` 都在房子旁邊。城區、建築、`spots` 可以寫 `by: 'sea'`、`'lake'` 或 `'river'`,就放到離 `at` 最近的岸邊。
+- **靠水的城鎮**:原本的地圖上離海或湖三格以內,或緊鄰河的城鎮,在細圖上會到岸邊;同時靠河和靠海的,往河口靠。它連同周圍的土地一起移過去,`closer` 和 `farther` 都照移過的位置換算。河從中間穿過的城鎮不動,被旁邊的城鎮擋住、沒有空間移的也不動。
+- **橋**:河穿過城鎮時,每兩塊有房子的岸之間最多三座橋,兩頭有街接過去。`bridges` 指定這座城鎮總共幾座,放不下就少幾座;寫 0 就只有渡船,原本地圖上的路也停在岸邊。只有 `city` 會跨過河:兩岸都是 `town` 的,算兩座城鎮。
+- **單獨一座城鎮**:`closerTown(townJob(place))`,`place` 是它在 `towns` 裡的第幾個,從 0 算起。它給 `middle`、`gates` 在細圖上的點,還有每一個 `quarters`、`grounds`、`spots`、`buildings`,不在圖上或放不下的是 null:`at` 是實際的位置,`on` 是它站在哪種地形上(查 `looks`),`moved`、`houses`、`water` 是離原本說的位置、最近的房子、最近的水各幾公尺。讓模型排位置時,可以用這些告訴它哪裡要重排。`at(point)` 是那個位置在 `towns` 裡該怎麼寫。`walk(from, to)` 是走路的路線,過牆走城門,過河走橋。
 
-除了地圖,還會拿到 `within`(這張地圖的每一格在原本地圖的哪一格)和 `middles`(原本地圖每一格的正中間在這張的哪裡):點了這張要換回原本的格子用前者,旅途中的人在這張的哪裡用後者。`towns` 是各城區、城外的地與建築在哪一格,不在這張圖上的是 null,附近沒有乾的空地可以蓋的建築也是。
+整個國家的 `closerWorld` 和一座城鎮的第一個 job 都要零點幾秒,放在 worker 裡做比較好。畫面要馬上用的 `closer`、`farther`,由 `closerBend` 從 `bend` 做出同樣的兩個;`bend` 是幾 KB 的純資料,做起來幾乎不花時間。
+
+<!-- examples/closer-worker.ts#worker -->
+```ts
+import { closerCells, closerWorld, type CloserWorld } from 'pixel-hexmap/random';
+
+let world: CloserWorld;
+addEventListener('message', ({ data: { settings, part } }) => {
+  if (settings) {
+    world = closerWorld(settings);
+    const { cols, rows, by, looks, towns, bend } = world;
+    postMessage({ cols, rows, by, looks, towns, bend });
+  } else {
+    postMessage(closerCells(world.job(part)));
+  }
+});
+```
+
+<!-- examples/closer-page.ts#page -->
+```ts
+import { centerOf } from 'pixel-hexmap';
+import { closerBend, type CloserWorld } from 'pixel-hexmap/random';
+
+const worker = new Worker(new URL('./closer-worker.ts', import.meta.url), { type: 'module' });
+worker.postMessage({ settings });
+const near = await new Promise<Pick<CloserWorld, 'cols' | 'rows' | 'by' | 'looks' | 'towns' | 'bend'>>(resolve => {
+  worker.addEventListener('message', ({ data }) => resolve(data), { once: true });
+});
+
+const { closer, farther } = closerBend(near.bend);   // at once, on the page
+const traveller = closer(centerOf(map, places[0]));
+```
 
 玩家只看過一部分時,也給它完整的地圖,再用迷霧蓋住 `within` 還沒看過的格子:城牆如果只給一部分,每多看到一點就會換一種走法。
 
@@ -1049,6 +1117,49 @@ await view.show(map);
 - `dispose()` 會停掉 Worker,並把地圖從網頁上拿掉。
 
 `HexCanvas` 和 `paintMap` 畫的是一整張圖,一格寬 24 像素。地圖太大時格子會縮小,最小 2 像素,讓一張圖不超過 400 萬像素、單邊不超過 16,384 像素,這是各家瀏覽器都畫得出來的大小;`pixelsPerCell` 會告訴你一格是幾像素。小於 24 時水不會動。大約從一百萬格、或單邊八千格起,就算每格 2 像素也會超過上限。
+
+### 一塊一塊做的地圖
+
+一邊幾千格的地圖,不會為了看而整張做出來。`CellSource` 是一次給一塊的地圖:`cols`、`rows`、`looks` 和 `HexMap` 一樣,`cellsIn(part)` 給出其中一個長方形的格子,從那一塊自己的左上角算 `row * cols + col`,可以馬上給,也可以晚點給。格子可以像這裡要了才算,也可以來自 worker、資料庫或伺服器。
+
+<!-- examples/random.ts#farther -->
+```ts
+import { fartherSource, type CellSource, type MapPart } from 'pixel-hexmap';
+
+const source: CellSource = { cols: near.cols, rows: near.rows, looks: near.looks, cellsIn: asked => closerCells(near.job(asked)).cells };
+
+/** `of`, with each part kept under a key that is another one when the cells are. */
+function keeping(of: CellSource, keyOf: (asked: MapPart) => string): CellSource {
+  const kept = new Map<string, Promise<ArrayLike<number>>>();
+  const cellsIn = (asked: MapPart) => {
+    const key = keyOf(asked);
+    const known = kept.get(key);
+    if (known) return known;
+    const cells = Promise.resolve(of.cellsIn(asked));
+    kept.set(key, cells);
+    cells.catch(() => kept.delete(key));
+    return cells;
+  };
+  return { ...of, cellsIn };
+}
+
+const keyNear = (asked: MapPart) => JSON.stringify(near.job(asked));
+const five = fartherSource(keeping(source, keyNear), 5);   // 5 × 5 cells in each
+const keyFive = (asked: MapPart) => JSON.stringify([5, asked, five.partsUnder(asked).map(keyNear)]);
+const fifteen = fartherSource(keeping(five, keyFive), 3);   // 15 × 15 of the closest ones
+
+// Harrowgate with the land around it.
+const around = { west: Math.round(x / 5) - 20, north: 2 * Math.round(y / 10) - 16, cols: 40, rows: 32 };
+const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), looks: five.looks };
+```
+
+`fartherSource(source, by)` 是同一片土地從更遠的地方看,一格是原本的 `by` × `by` 格,`by` 是奇數。畫整個國家時用它。它也是一個 `CellSource`,所以更遠的一層從它做,不必從最近的格子做。
+
+- 一格取裡面最多的那種地形。河、路、牆、城門只要經過就算,原本相連的還是相連,一格寬;原本比 `by` 還寬的,會不只一格。誰蓋住誰的順序是城門、房子、路、河、牆。
+- 房子佔一格的三分之一以上時會顯示,比相鄰每一格的房子都多時也會,所以小村子還是找得到。好幾座緊鄰時可能只剩最大的那座;有城牆的小鎮從很遠的地方看,可能只剩城門。
+- 一格裡沒看過的超過一半,就是沒看過。所以先用全部的格子縮,再蓋上迷霧。
+- 一塊的格子不會因為旁邊要了哪些塊而不同。它向來源要的是從地圖左上角算起、256 × 256 格的塊,每次要的時候同時最多四塊,用完不留,所以地圖多大都不佔記憶體。算起來久的,像 `keeping` 那樣自己留著;它不會丟掉任何東西。
+- `partsUnder(part)` 是這一塊由下面哪些塊做成。下面每一塊都有鍵時(例如 `closerWorld` 的 job),把它們、`by` 和這一塊本身合起來,就是這一塊的鍵(同一組下面的塊可以做出很多不同的塊):一座城鎮改了,只有蓋到它的塊換鍵,其他的都還能用。要長期存在資料庫裡的鍵,用這段長文字的雜湊比較好,而且要把 `looks` 也算進去,因為每個圖樣是哪一種地形,會決定顯示什麼。
 
 ## 限制
 

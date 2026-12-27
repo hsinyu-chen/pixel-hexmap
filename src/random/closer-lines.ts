@@ -1,5 +1,5 @@
 import type { MapPoint } from '../hex-layout.js';
-import { ALONE, RING, WATER, type Kind, type Settlements } from './closer-towns.js';
+import { RING, WATER, type Kind, type Settlements } from './closer-towns.js';
 import { farFrom, stepsFrom, type Grid } from './grid.js';
 
 type Kinds = readonly Kind[];
@@ -14,18 +14,32 @@ export interface Lines {
   readonly walls: Net;
   /** For each cell of a river how many it has come through at most. */
   readonly lengths: ReadonlyMap<number, number>;
-  readonly kinds: Kinds;
-  readonly centres: readonly MapPoint[];
 }
 
-const WAY: Kinds = ['road', 'track', 'gate'];
+/** A piece of a line on the first map: it goes from one point to another, drawn towards a third in between. */
+export interface Curve {
+  readonly from: MapPoint;
+  readonly over: MapPoint;
+  readonly to: MapPoint;
+  /** The cell that has its look; null for a street that the map does not have. */
+  readonly source: number | null;
+  /** How many of the cells beside each of its own are of it too, counted from the east. */
+  readonly more: number;
+}
+
+export const WAY: Kinds = ['road', 'track', 'gate'];
+/** From how many cells of the first map on a river has how many cells beside each of its middle ones: all, or the two to the east and southeast, which make it two wide whichever way it goes. */
+const WIDTHS = [{ from: 25, more: 6 }, { from: 11, more: 2 }];
+/** How far a road goes straight on where it crosses something, and how far beside a river or a wall one runs that goes along it, in cells of the first map. */
+const [STRAIGHT, BESIDE] = [0.35, 0.3];
 /** How many cells of road hide a river at most. */
 const LONGEST_BRIDGE = 3;
 /** How many cells a street goes at most to the middle of a settlement, and the land that a line takes is at most away. */
 const FARTHEST = 9;
 
-export function linesOf(grid: Grid, kinds: Kinds, { all }: Settlements): Lines {
-  const { neighbours, centres } = grid;
+/** The rivers of a map, under its bridges too. */
+export function riversOf(grid: Grid, kinds: Kinds): Net {
+  const { neighbours } = grid;
   const rivers = new Line(grid, kinds, ['river']);
   for (const cell of [...rivers.on.keys()]) {
     const [from, second] = rivers.on.get(cell)!;
@@ -34,7 +48,11 @@ export function linesOf(grid: Grid, kinds: Kinds, { all }: Settlements): Lines {
     if (water.length > 0) for (const end of endsAt(grid, from, cell, water)) rivers.link([cell, end]);
     else rivers.link(past(grid, cell, from, beside => WAY.includes(kinds[beside]), far => kinds[far] === 'river', LONGEST_BRIDGE));
   }
+  return rivers.on;
+}
 
+export function linesOf(grid: Grid, kinds: Kinds, { all }: Settlements, rivers: Net): Lines {
+  const { neighbours } = grid;
   const roads = new Line(grid, kinds, WAY);
   for (const { cells, heart } of all) {
     const streets = [...new Set(cells.flatMap(cell => neighbours[cell]))].filter(cell => WAY.includes(kinds[cell]));
@@ -60,7 +78,7 @@ export function linesOf(grid: Grid, kinds: Kinds, { all }: Settlements): Lines {
     if (river.length > 0) for (const end of endsAt(grid, from, cell, river)) walls.link([cell, end]);
     else walls.link(past(grid, cell, from, beside => all.some(({ cells }) => cells.includes(beside)), far => RING.includes(kinds[far]), 1));
   }
-  return { rivers: rivers.on, roads: roads.on, walls: walls.on, lengths: lengthsOf(rivers.on, cell => WATER.includes(kinds[cell])), kinds, centres };
+  return { rivers, roads: roads.on, walls: walls.on, lengths: lengthsOf(rivers, cell => WATER.includes(kinds[cell])) };
 }
 
 /** The cells of some kinds, each with those beside it. */
@@ -161,44 +179,68 @@ function lengthsOf(net: Net, isMouth: (cell: number) => boolean): ReadonlyMap<nu
   return lengths;
 }
 
-/** Whose land there is where a map has a line. */
-export interface LandUnder {
-  /** The cell of the map whose land a point has that is in the cell `within`: that itself, or where that has a line on it the nearest beside it that has none, on the same side of a wall; -1 where nobody ever saw one. */
-  at(within: number, point: MapPoint): number;
-  /** In the same way what a point in `within` has that is on the side of a wall or a river that the cell `side` is on. */
-  beside(side: number, within: number, point: MapPoint): number;
-  /** Whether a wall goes through a cell, or a river that a town ends at, so that it is on both sides. */
-  isBetween(cell: number): boolean;
-}
-
-export function landUnder(grid: Grid, kinds: Kinds, { all, of, walledIn }: Settlements, walls: Net, isSeen: (cell: number) => boolean): LandUnder {
-  const { neighbours, centres } = grid;
-  const areAlone = all.map(({ cells }) => cells.every(cell => ALONE.includes(kinds[cell])));
-  const isAlone = (cell: number) => ALONE.includes(kinds[cell]) && areAlone[of[cell]];
-  const isLand = (cell: number) => !([...RING, ...WAY, 'river'] as Kinds).includes(kinds[cell]) && !isAlone(cell);
-  const nearestOf = (cells: readonly number[], point: MapPoint) => cells.reduce((best, one) => (farFrom(centres[one], point) < farFrom(centres[best], point) ? one : best), cells[0]) as number | undefined;
-  /** The settlement that `cell` is in the middle of, not only at its edge. */
-  const inTown = (cell: number) => (walledIn[cell] >= 0 ? walledIn[cell] : neighbours[cell].map(beside => of[beside]).find((town, i, towns) => town >= 0 && towns.indexOf(town) < i) ?? -1);
-  const around = new Map<string, readonly number[]>();
-  const landAround = (cell: number, inside: number): readonly number[] => {
-    const key = `${cell} ${inside}`;
-    let land = around.get(key);
-    if (land) return land;
-    const town = inside >= 0 ? inside : inTown(cell);
-    land = [];
-    for (let far = 1; land.length === 0 && far < FARTHEST; far++) {
-      land = [...stepsFrom(grid, cell, far).keys()].filter(one => isLand(one) && isSeen(one) && !WATER.includes(kinds[one]) && walledIn[one] === inside && (of[one] < 0 || of[one] === town));
-    }
-    around.set(key, land);
-    return land;
+/** The lines of a map as they are drawn on the closer one, in their order: of two rivers and of two walls in one place the later one counts, of two roads the first. */
+export function curvesOf({ rivers, roads, walls, lengths }: Lines, { centres, neighbours }: Grid, kinds: Kinds, { walledIn }: Settlements): Readonly<Record<'rivers' | 'roads' | 'walls', readonly Curve[]>> {
+  const between = (one: number, other: number): MapPoint => ({ x: (centres[one].x + centres[other].x) / 2, y: (centres[one].y + centres[other].y) / 2 });
+  const through = (cell: number, on: readonly number[], look: Pick<Curve, 'source' | 'more'>, end = centres[cell]): Curve[] => (on.length === 2
+    ? [{ from: between(cell, on[0]), over: centres[cell], to: between(cell, on[1]), ...look }]
+    : [end, ...on.map(other => between(cell, other))].map(from => ({ from, over: end, to: end, ...look })));
+  /** Where the river in `cell` is, which cuts the corner where it bends. */
+  const inRiver = (cell: number): MapPoint => {
+    const on = rivers.get(cell);
+    if (on?.length !== 2) return centres[cell];
+    const [a, b, over] = [between(cell, on[0]), between(cell, on[1]), centres[cell]];
+    return { x: (a.x + b.x) / 4 + over.x / 2, y: (a.y + b.y) / 4 + over.y / 2 };
   };
-  const beside = (side: number, within: number, point: MapPoint): number => {
-    if (side !== within && WATER.includes(kinds[side])) return nearestOf(landAround(within, walledIn[side]), point) ?? -1;
-    return isLand(side) ? side : nearestOf(landAround(side, walledIn[side]), point) ?? -1;
+  /** The cell of a line whose look it has in `cell`: the first one along it from there that is of `are`. */
+  const lookOf = (net: Net, cell: number, are: Kinds): number | undefined => {
+    const along = new Set([cell]);
+    for (const one of along) {
+      if (are.includes(kinds[one])) return one;
+      for (const next of net.get(one) ?? []) along.add(next);
+    }
+    return undefined;
+  };
+  const isRoad = (cell: number) => kinds[cell] === 'road' || kinds[cell] === 'track';
+  const isAlongWall = (cell: number, other: number) => walls.get(cell)?.includes(other) ?? false;
+  /** A point beside the wall from one gate to the next, on the side that the town is on. */
+  const insideOf = (cell: number, other: number): MapPoint => {
+    const [one, last] = [Math.min(cell, other), Math.max(cell, other)];
+    const [left, right] = [aside(centres[one], centres[last], between(one, last)), aside(centres[last], centres[one], between(one, last))];
+    const town = neighbours[one].find(beside => walledIn[beside] >= 0 && neighbours[last].includes(beside));
+    return town !== undefined && farFrom(right, centres[town]) < farFrom(left, centres[town]) ? right : left;
+  };
+  const roadsIn = (cell: number, on: readonly number[]): Curve[] => {
+    const here = centres[cell];
+    const curve = (source: number | null, from: MapPoint, over: MapPoint, to: MapPoint): Curve => ({ from, over, to, source, more: 0 });
+    const crossed = [walls, rivers].map(net => net.get(cell)).find(ends => ends?.length === 2);
+    const ends = on.map(other => (rivers.get(cell)?.includes(other) ? aside(centres[Math.min(cell, other)], centres[Math.max(cell, other)], between(cell, other)) : isAlongWall(cell, other) ? insideOf(cell, other) : between(cell, other)));
+    const sourceTo = (other: number) => [cell, other].find(isRoad) ?? null;
+    if (on.length === 0) return [curve(isRoad(cell) ? cell : null, here, here, here)];
+    // One that comes along the wall to a gate, and goes on on the same side of it, does not go through.
+    if (on.length === 2 && crossed && on.some(other => isAlongWall(cell, other))) {
+      const [one, other] = ends.map(end => acrossFrom(here, centres[crossed[0]], centres[crossed[1]], end));
+      if (farFrom(one, other) < STRAIGHT) return [curve(sourceTo(on[0]), ends[0], one, ends[1])];
+    }
+    if (on.length === 2 && !crossed) return [curve(sourceTo(on[0]), ends[0], here, ends[1])];
+    return on.map((other, i) => curve(sourceTo(other), ends[i], crossed ? acrossFrom(here, centres[crossed[0]], centres[crossed[1]], ends[i]) : here, here));
   };
   return {
-    beside,
-    at: (within, point) => (isSeen(within) ? beside(walls.has(within) ? nearestOf(neighbours[within].filter(one => !walls.has(one) && isSeen(one)), point) ?? within : within, within, point) : within),
-    isBetween: cell => walls.has(cell) || kinds[cell] === 'river' && walledIn[cell] >= 0 && neighbours[cell].some(one => walledIn[one] < 0 && isLand(one)),
+    rivers: [...rivers].flatMap(([cell, on]) => through(cell, on, { source: lookOf(rivers, cell, ['river'])!, more: WIDTHS.find(({ from }) => lengths.get(cell)! >= from)?.more ?? 0 })),
+    walls: [...walls].flatMap(([cell, on]) => through(cell, on, { source: [cell, ...on].find(one => kinds[one] === 'wall' || kinds[one] === 'fence') ?? lookOf(walls, cell, RING)!, more: 0 }, inRiver(cell))),
+    roads: [...roads].flatMap(([cell, on]) => roadsIn(cell, on)),
   };
+}
+
+/** A point beside `middle`, which is on the way from `one` to `other`. */
+function aside(one: MapPoint, other: MapPoint, middle: MapPoint): MapPoint {
+  return { x: middle.x - (other.y - one.y) * BESIDE, y: middle.y + (other.x - one.x) * BESIDE };
+}
+
+/** A point straight across from `here`, on a line from `one` to `other`, on the side of it that `to` is on. */
+function acrossFrom(here: MapPoint, one: MapPoint, other: MapPoint, to: MapPoint): MapPoint {
+  const far = farFrom(one, other);
+  const [x, y] = [(one.y - other.y) / far, (other.x - one.x) / far];
+  const side = (to.x - here.x) * x + (to.y - here.y) * y < 0 ? -STRAIGHT : STRAIGHT;
+  return { x: here.x + x * side, y: here.y + y * side };
 }

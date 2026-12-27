@@ -1,54 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { centerOf, type MapPoint } from '../hex-layout.js';
+import { cellAt, centerOf, type MapPart } from '../hex-layout.js';
 import { UNSEEN, type HexMap } from '../hex-map.js';
 import { readLook, type TerrainLook } from '../looks.js';
 import { STYLE_IDS } from '../styles.js';
-import { closerMap, type CloserMap, type CloserMapSettings } from './closer-map.js';
-import { gridOf, stepsFrom } from './grid.js';
-import { worldMap } from './world-map.js';
-import type { World } from './world.js';
+import { CAPITAL, CASTLE, COASTS, SECOND, cellsIn, countOf, cutFrom, drawn, kindIn, map, near, partAt, partOf, piecesOf, places, rowOf, type Part } from '../testing/closer-parts.js';
+import { hash } from '../tile-noise.js';
+import { closerBend } from './closer-bend.js';
+import { closerCells } from './closer-cells.js';
+import type { CloserBend, CloserJob } from './closer-job.js';
+import { closerWorld, type CloserTown, type CloserWorld } from './closer-world.js';
+import { farFrom, gridOf, stepsFrom } from './grid.js';
+import { randomMap } from './random-map.js';
 
-const WORLD: World = {
-  sea: ['west'], ways: 'paved_near_cities', width: 300, height: 260,
-  places: [
-    { name: 'A', at: { x: 0, y: 0 }, kind: 'city', walled: true, bySea: true }, { name: 'B', at: { x: 90, y: 40 }, kind: 'city', walled: true }, { name: 'C', at: { x: 60, y: -70 }, kind: 'castle' },
-    { name: 'D', at: { x: 110, y: 80 }, kind: 'town' }, { name: 'E', at: { x: 130, y: -40 }, kind: 'village' },
-  ],
-  grounds: [{ at: { x: 100, y: -60 }, radius: 60, height: 0.95 }, { at: { x: 60, y: 60 }, radius: 60, height: 0.1, fields: 0.6 }],
-  lakes: [{ name: 'L', at: { x: 50, y: 90 }, radius: 14 }],
-  rivers: [{ name: 'R', through: [{ x: 120, y: -90 }, { x: 90, y: 38 }, { x: 0, y: 4 }] }],
-};
-const { map, places } = worldMap({ world: WORLD, cellSize: 5, seed: 'closer' });
-const [CAPITAL, SECOND, CASTLE] = places;
-
-const kindIn = ({ looks, cells }: HexMap, cell: number) => {
-  const look = cells[cell] === UNSEEN ? null : looks[cells[cell]];
-  return typeof look === 'string' ? look : look && 'kind' in look ? look.kind : null;
-};
-const near = (cell: number, more: Partial<CloserMapSettings> = {}) => closerMap({ map, cellSize: 5, at: centerOf(map, cell), cols: 72, rows: 58, seed: 'near', ...more });
-/** A map from rows of letters. */
-const drawn = (rows: string, looks: Readonly<Record<string, TerrainLook>>): HexMap => {
-  const lines = rows.trim().split('\n').map(row => row.trim().split(' '));
-  const letters = Object.keys(looks);
-  return { cols: lines[0].length, rows: lines.length, looks: Object.values(looks), cells: lines.flat().map(letter => (letter === '?' ? UNSEEN : letters.indexOf(letter))) };
-};
-
-/** The pieces that the cells of `kinds` hang together in, each cell of them with the first one of its own. */
-const piecesOf = (one: HexMap, kinds: readonly string[]) => {
-  const grid = gridOf(one);
-  const isOf = Array.from(one.cells, (_, cell) => kinds.includes(kindIn(one, cell) ?? ''));
-  const pieces = new Map<number, number>();
-  isOf.forEach((is, start) => {
-    if (!is || pieces.has(start)) return;
-    const piece = new Set([start]);
-    for (const cell of piece) for (const next of grid.neighbours[cell]) if (isOf[next]) piece.add(next);
-    for (const cell of piece) pieces.set(cell, start);
-  });
-  return pieces;
-};
-const countOf = (one: HexMap, ...kinds: readonly string[]) => Array.from(one.cells).filter((_, cell) => kinds.includes(kindIn(one, cell) ?? '')).length;
 /** How many pairs of cells of `of` that are beside each other on the first map have both ends on `part`, and those of them that do not hang together there. */
-const apart = (whole: HexMap, { map: part, middles }: CloserMap, of: readonly string[], over: readonly string[]) => {
+const apart = (whole: HexMap, { map: part, middles }: Part, of: readonly string[], over: readonly string[]) => {
   const [grid, closer] = [gridOf(whole), gridOf(part)];
   const nearest = (cell: number) => [...stepsFrom(closer, middles.get(cell)!, 14).keys()].find(at => over.includes(kindIn(part, at) ?? ''));
   const pieces = piecesOf(part, over);
@@ -57,28 +22,124 @@ const apart = (whole: HexMap, { map: part, middles }: CloserMap, of: readonly st
   return { pairs: pairs.length, broken: pairs.filter(([cell, beside]) => { const [a, b] = [nearest(cell), nearest(beside)]; return a === undefined || b === undefined || pieces.get(a) !== pieces.get(b); }) };
 };
 
-describe('closerMap', () => {
-  it('has the same land on two parts that share some of it', () => {
-    let shared = 0;
-    for (const [i, cell] of [CAPITAL, SECOND, CASTLE].entries()) {
-      const { x, y } = centerOf(map, cell);
-      const one = near(cell);
-      for (const by of [{ x: 0.35, y: 0.1 }, { x: -0.6, y: 0.33 + i / 50 }, { x: 0.02, y: -0.7 }]) {
-        const other = near(cell, { at: { x: x + by.x, y: y + by.y } });
-        const both = [...one.middles.keys()].find(middle => other.middles.has(middle))!;
-        const [a, b] = [one.middles.get(both)!, other.middles.get(both)!];
-        const [right, down] = [b % 72 - a % 72, Math.floor(b / 72) - Math.floor(a / 72)];
-        expect(Math.abs(down % 2)).toBe(0);
-        const looksOf = ({ map: { looks, cells }, within }: CloserMap, at: number) => [looks[cells[at]], within[at]];
-        for (let row = Math.max(0, -down); row < Math.min(58, 58 - down); row++) {
-          for (let col = Math.max(0, -right); col < Math.min(72, 72 - right); col++) {
-            shared++;
-            expect(looksOf(other, (row + down) * 72 + col + right), `${i} ${col},${row}`).toEqual(looksOf(one, row * 72 + col));
-          }
-        }
+/** Checks that parts of a part have the cells that it has, and come from their jobs as text too. */
+const expectSame = (world: CloserWorld, whole: MapPart, side: number) => {
+  const all = cellsIn(world, whole);
+  const quartersOf = ({ quarters }: CloserJob, places: ArrayLike<number>) => Array.from(places, place => (place < 0 ? null : [quarters[place].cell, quarters[place].quarter]));
+  for (let north = whole.north; north < whole.north + whole.rows; north += side) {
+    for (let west = whole.west; west < whole.west + whole.cols; west += side) {
+      const part = { west, north, cols: Math.min(side, whole.west + whole.cols - west), rows: Math.min(side, whole.north + whole.rows - north) };
+      const job = JSON.parse(JSON.stringify(world.job(part))) as CloserJob;
+      const { cells, within, quarters } = closerCells(job);
+      expect([...cells]).toEqual(cutFrom(all.cells, whole, part));
+      expect([...within]).toEqual(cutFrom(all.within, whole, part));
+      expect(quartersOf(job, quarters)).toEqual(quartersOf(world.job(whole), cutFrom(all.quarters, whole, part)));
+    }
+  }
+};
+/** A town that has the sea behind a beach, with things all around. */
+const byTheSea = (seed: number) => {
+  const [one, cell] = COASTS.beach;
+  return { one, world: closerWorld({ map: one, cellSize: 5, seed, towns: [{ cell, quarters: [{ at: { x: -1.2, y: 0 }, look: 'industry' }, { at: { x: 0, y: 0 }, by: 'sea', look: 'city' }], buildings: [{ at: { x: 0.5, y: 0 }, by: 'sea' }, { at: { x: 0, y: -1.2 } }] }] }) };
+};
+
+describe('closerWorld', () => {
+  it('has the same land on every part, from a job that went to a worker and back', () => {
+    const world = closerWorld({ map, cellSize: 5, seed: 'near', towns: [{ cell: CAPITAL, quarters: [{ at: { x: -0.5, y: 0 }, look: 'city' }, { at: { x: 0.5, y: 0 }, look: 'industry' }], buildings: rowOf(60) }, { cell: SECOND, buildings: rowOf(40) }] });
+    for (const cell of [CAPITAL, SECOND, CASTLE]) expectSame(world, partAt(world, world.closer(centerOf(map, cell)), 120, 100), 40);
+    expectSame(world, { west: 0, north: 1, cols: 60, rows: 41 }, 23);
+    // A town that is moved to the shore, with houses, streets and buildings where the first map has none.
+    const { world: coast } = byTheSea(3);
+    expectSame(coast, partAt(coast, coast.towns[0].middle, 120, 100), 40);
+  });
+
+  it('has the same land on every part of maps of all sizes', () => {
+    [0.6, 1.2, 3, 8].forEach((cellSize, i) => {
+      const { map: one, towns } = randomMap({ cols: 40, rows: 32, seed: i, land: 'continent', towns: 6, rivers: 6 });
+      const world = closerWorld({ map: one, cellSize, seed: i });
+      for (const cell of [towns[0], 0, one.cells.length - 1]) expectSame(world, partAt(world, world.closer(centerOf(one, cell)), 90, 60), 45);
+    });
+  });
+
+  it('makes the same cells as before, unless `VERSION` goes up', () => {
+    const world = closerWorld({ map, cellSize: 5, seed: 'fixed', towns: [{ cell: SECOND, quarters: [{ at: { x: 0, y: 0 }, look: 'city' }], buildings: rowOf(3) }] });
+    const { world: coast } = byTheSea(1);
+    const parts = [...[CAPITAL, SECOND, CASTLE].map(cell => cellsIn(world, partAt(world, world.closer(centerOf(map, cell)), 80, 60))), cellsIn(coast, partAt(coast, coast.towns[0].middle, 80, 60))];
+    const numbers = parts.flatMap(({ cells, within, quarters }) => [...cells, ...within, ...quarters]);
+    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('8778b569');
+    expect(world.job(partAt(world, world.closer(centerOf(map, SECOND)), 80, 60)).bridges.length).toBeGreaterThan(5);
+  });
+
+  it('has nothing in a job of what is far away', () => {
+    const { x, y } = centerOf(map, SECOND);
+    const jobs = (one: HexMap, towns: readonly CloserTown[] = [{ cell: SECOND, buildings: rowOf(3) }]) => {
+      const world = closerWorld({ map: one, cellSize: 5, seed: 1, towns });
+      return [SECOND, CASTLE].map(cell => world.job(partAt(world, world.closer(centerOf(one, cell)), 64, 64)));
+    };
+    const plain = jobs(map);
+    const farOff = [...map.cells.keys()].filter(cell => { const at = centerOf(map, cell); return kindIn(map, cell) === 'grass' && farFrom(at, { x, y }) > 14 && farFrom(at, centerOf(map, CASTLE)) > 14; });
+    const withLook = (cells: readonly number[], look: TerrainLook): HexMap => ({ ...map, cells: map.cells.map((own, cell) => (cells.includes(cell) ? map.looks.length : own)), looks: [...map.looks, look] });
+    expect(jobs(withLook(farOff.slice(0, 1), 'town'), [])).toEqual(jobs(map, []));
+    expect(jobs(withLook(farOff.slice(0, 12), 'river'), [])).toEqual(jobs(map, []));
+    expect(jobs(map, [{ cell: CAPITAL, quarters: [{ at: { x: 0, y: 0 }, look: 'ruins' }], buildings: rowOf(4) }, { cell: SECOND, buildings: rowOf(3) }])).toEqual(plain);
+    const quarters = (look: TerrainLook) => [{ at: { x: 0, y: 0 }, look }];
+    const second = { cell: SECOND, quarters: quarters('ruins') };
+    for (const further of [[{ cell: CAPITAL, quarters: quarters('ruins') }, second], [second, { cell: CAPITAL, quarters: quarters('industry') }]]) expect(jobs(map, further)).toEqual(jobs(map, [second]));
+    // Another way to draw a look is none to the cells, and the road next to this one is.
+    expect(jobs({ ...map, looks: map.looks.map(look => (look === 'forest' ? { kind: 'forest', season: 'autumn' } : look)) })).toEqual(plain);
+    expect(jobs(withLook([map.cells.findIndex((_, cell) => gridOf(map).neighbours[SECOND].includes(cell))], 'ruins'))[0]).not.toEqual(plain[0]);
+  });
+
+  it('has every town of a long coast at the sea, and none another way for one that is far along it', () => {
+    const rows = [8, 11, 14, 17, 20, 23, 26];
+    const coast = (...towns: readonly number[]): HexMap => ({ cols: 20, rows: 32, looks: ['grass', 'town', 'sea'], cells: Array.from({ length: 20 * 32 }, (_, cell) => (cell % 20 < 5 ? 2 : cell % 20 === 7 && towns.includes(Math.floor(cell / 20)) ? 1 : 0)) });
+    const jobs = (one: HexMap) => {
+      const world = closerWorld({ map: one, cellSize: 5, seed: 1 });
+      return rows.map(row => world.job(partAt(world, world.closer(centerOf(one, row * 20 + 7)), 40, 40)));
+    };
+    const alone = jobs(coast(...rows));
+    for (const job of alone) {
+      const cells = [...closerCells(job).cells].map(cell => Math.floor(cell / 15));
+      const [grid, houses] = [gridOf(job), [...cells.keys()].filter(cell => cells[cell] === 1)];
+      expect(houses.some(house => [...stepsFrom(grid, house, 2).keys()].some(cell => cells[cell] === 2))).toBe(true);
+    }
+    expect(jobs(coast(2, ...rows)).slice(2)).toEqual(alone.slice(2));
+  });
+
+  it('has a building that is far outside of its town on the part where it is', () => {
+    const world = closerWorld({ map, cellSize: 5, seed: 1, towns: [{ cell: CASTLE, buildings: [{ at: { x: 45, y: 0 }, look: 'graveyard' }] }] });
+    const [{ middle, size }] = world.towns;
+    const { cells } = cellsIn(world, partAt(world, { x: middle.x + 45 * size, y: middle.y }, 40, 40));
+    expect(size * 45).toBeGreaterThan(100);
+    expect(cells.filter(cell => world.looks[cell] === 'graveyard').length).toBe(1);
+  });
+
+  it('takes points there and back', () => {
+    const world = closerWorld({ map, cellSize: 5, seed: 2 });
+    expect([world.cols, world.rows, world.by]).toEqual([Math.ceil((map.cols + 0.5) * 33), Math.ceil((map.rows + 0.5) * 33), 33]);
+    for (let cell = 0; cell < map.cells.length; cell += 7) {
+      const at = centerOf(map, cell);
+      const there = world.closer(at);
+      expect(farFrom(world.farther(there), at)).toBeLessThan(0.08);
+      expect(cellAt(map, world.farther(there))).toBe(cell);
+    }
+    const { one, world: coast } = byTheSea(2);
+    expect(coast.job(partAt(coast, coast.towns[0].middle, 10, 10)).slides.length).toBe(1);
+    for (let cell = 0; cell < one.cells.length; cell++) expect(cellAt(one, coast.farther(coast.closer(centerOf(one, cell))))).toBe(cell);
+  });
+
+  it('takes them so from its `bend` alone, as JSON', () => {
+    const [river] = COASTS.mouth;
+    for (const [first, world] of [[map, closerWorld({ map, cellSize: 5, seed: 2 })], [byTheSea(2).one, byTheSea(2).world], [river, closerWorld({ map: river, cellSize: 5, seed: 'a' })]] as const) {
+      const { closer, farther } = closerBend(JSON.parse(JSON.stringify(world.bend)) as CloserBend);
+      expect(world.bend.gatherings.length).toBeGreaterThan(0);
+      for (let cell = 0; cell < first.cells.length; cell++) {
+        const at = centerOf(first, cell);
+        const there = world.closer(at);
+        expect([closer(at), farther(there)]).toEqual([there, world.farther(there)]);
       }
     }
-    expect(shared).toBeGreaterThan(10_000);
+    expect(closerWorld({ map: river, cellSize: 5, seed: 'a' }).bend.slides.length).toBe(1);
   });
 
   it('has land where the map has land in the middle of a cell, and the same water', () => {
@@ -130,7 +191,7 @@ describe('closerMap', () => {
       g g g # c c c # g g g g
       g g g # # # # g g g g g
       g g g g g g g g g g g g`.trim().split('\n').map((row, i) => more[i] ?? row).join('\n'), { g: 'grass', '#': 'wall', c: 'city', S: 'structure', t: 'town', s: 'sea' });
-  const city = (one: HexMap, seed: number) => closerMap({ map: one, cellSize: 5, at: centerOf(one, 53), cols: 72, rows: 60, seed }).map;
+  const city = (one: HexMap, seed: number) => partOf({ map: one, cellSize: 5, at: centerOf(one, 53), cols: 72, rows: 60, seed }).map;
 
   it('keeps a city in its size whatever stands beside its walls', () => {
     const alone = city(walled(), 1);
@@ -164,14 +225,14 @@ describe('closerMap', () => {
       f f f f f f f f f
       f f f f f f f f f`, { f: 'forest', '=': 'road', t: 'town' });
     for (let seed = 0; seed < 6; seed++) {
-      expect(countOf(closerMap({ map: one, cellSize: 5, at: centerOf(one, 31), cols: 100, rows: 80, seed }).map, 'town')).toBeLessThan(90);
+      expect(countOf(partOf({ map: one, cellSize: 5, at: centerOf(one, 31), cols: 100, rows: 80, seed }).map, 'town')).toBeLessThan(90);
     }
   });
 
   it('has ponds in a swamp, but none that a road breaks off at', () => {
     const one = drawn(Array.from({ length: 9 }, (_, row) => Array(16).fill(row === 4 ? '=' : 'w').join(' ')).join('\n'), { w: 'swamp', '=': 'road' });
     for (let seed = 0; seed < 4; seed++) {
-      const { map: part, middles } = closerMap({ map: one, cellSize: 5, at: { x: 8, y: 4.75 }, cols: 300, rows: 60, seed });
+      const { map: part, middles } = partOf({ map: one, cellSize: 5, at: { x: 8, y: 4.75 }, cols: 300, rows: 60, seed });
       expect(countOf(part, 'lake')).toBeGreaterThan(0);
       expect([...middles.values()].filter(cell => kindIn(part, cell) === 'lake')).toEqual([]);
       const roads = piecesOf(part, ['road']);
@@ -187,12 +248,28 @@ describe('closerMap', () => {
       l l r l l
       g g g g g`, { g: 'grass', l: 'lake', r: 'river' });
     for (let seed = 0; seed < 6; seed++) {
-      const part = closerMap({ map: between, cellSize: 3, at: centerOf(between, 7), cols: 90, rows: 50, seed }).map;
+      const part = partOf({ map: between, cellSize: 3, at: centerOf(between, 7), cols: 90, rows: 50, seed }).map;
       expect(new Set(piecesOf(part, ['river', 'lake']).values()).size).toBe(1);
     }
     for (const kind of ['road', 'track', 'river', 'wall', 'fence', 'gate', 'structure', 'manor'] as const) {
       const one: HexMap = { cols: 5, rows: 5, looks: ['grass', kind], cells: Array.from({ length: 25 }, (_, cell) => (cell === 12 ? 1 : 0)) };
-      expect(countOf(closerMap({ map: one, cellSize: 3, at: centerOf(one, 12), cols: 40, rows: 40 }).map, kind), kind).toBe(1);
+      expect(countOf(partOf({ map: one, cellSize: 3, at: centerOf(one, 12), cols: 40, rows: 40 }).map, kind), kind).toBe(1);
+    }
+  });
+
+  it('has a look for every cell, also where three rows of road are over a river', () => {
+    const one = drawn(`
+      g g g r g g g
+      g g g r g g g
+      = = = = = = =
+      = = = = = = =
+      = = = = = = =
+      g g g r g g g
+      g g g r g g g`, { g: 'grass', r: 'river', '=': 'road' });
+    for (let seed = 0; seed < 3; seed++) {
+      const { map: { cells, looks } } = partOf({ map: one, cellSize: 5, at: centerOf(one, 24), cols: 247, rows: 247, seed });
+      expect(cells.filter(cell => !(cell >= 0 && cell < looks.length))).toEqual([]);
+      expect([...new Set(cells.map(cell => looks[cell]))].filter(look => look === 'river' || look === 'road')).toHaveLength(2);
     }
   });
 
@@ -200,7 +277,7 @@ describe('closerMap', () => {
     const east = drawn(`${Array(40).fill('g').join(' ')}\n${Array(40).fill('r').join(' ')}\n${Array(40).fill('g').join(' ')}`, { g: 'grass', r: 'river' });
     const south: HexMap = { cols: 3, rows: 40, looks: ['grass', 'river'], cells: Array.from({ length: 120 }, (_, cell) => (cell % 3 === 1 ? 1 : 0)) };
     for (const [one, cellOf] of [[east, (i: number) => 40 + i], [south, (i: number) => i * 3 + 1]] as const) {
-      const lengthAt = (i: number) => countOf(closerMap({ map: one, cellSize: 6, at: centerOf(one, cellOf(i)), cols: 40, rows: 40 }).map, 'river') / 40;
+      const lengthAt = (i: number) => countOf(partOf({ map: one, cellSize: 6, at: centerOf(one, cellOf(i)), cols: 40, rows: 40 }).map, 'river') / 40;
       const [ends, more, most] = [Math.min(lengthAt(3), lengthAt(36)), lengthAt(18), Math.max(lengthAt(3), lengthAt(36))];
       expect(ends).toBeLessThan(1.6);
       expect(more).toBeGreaterThan(1.7);
@@ -211,14 +288,14 @@ describe('closerMap', () => {
 
   it('has a coast that bends, and fields around its towns but none inside of walls', () => {
     const coast: HexMap = { cols: 16, rows: 9, looks: ['sea', 'grass'], cells: Array.from({ length: 144 }, (_, cell) => (Math.floor(cell / 16) < 4 ? 0 : 1)) };
-    const { map: bent } = closerMap({ map: coast, cellSize: 5, at: { x: 8, y: 4.25 }, cols: 200, rows: 60 });
+    const { map: bent } = partOf({ map: coast, cellSize: 5, at: { x: 8, y: 4.25 }, cols: 200, rows: 60 });
     const depths = Array.from({ length: 200 }, (_, col) => Array.from({ length: 60 }, (_row, row) => row).filter(row => kindIn(bent, row * 200 + col) === 'sea').length);
     // From each cell of the first map to the next the coast is not the same again, 33 cells on.
     expect(depths.slice(33).filter((depth, col) => Math.abs(depth - depths[col]) > 3).length).toBeGreaterThan(40);
 
     const yard = walled({ 2: 'g g g # g g g # g g g g', 6: 'g g g # g g g # g g g g' });
     for (let seed = 0; seed < 4; seed++) {
-      const { map: one, within } = closerMap({ map: yard, cellSize: 5, at: centerOf(yard, 53), cols: 90, rows: 80, seed });
+      const { map: one, within } = partOf({ map: yard, cellSize: 5, at: centerOf(yard, 53), cols: 90, rows: 80, seed });
       const fields = [...one.cells.keys()].filter(cell => kindIn(one, cell) === 'farmland').map(cell => within[cell]);
       expect(fields.length).toBeGreaterThan(200);
       expect(fields.filter(cell => [28, 29, 30, 76, 77, 78].includes(cell))).toEqual([]);
@@ -243,7 +320,7 @@ describe('closerMap', () => {
       = = = = = = = =
       g g c c c c g g
       g g c c c c g g`, { g: 'grass', c: 'city', '=': { kind: 'road', width: 'narrow' } });
-    const { map: part, within } = closerMap({ map: crossed, cellSize: 5, at: centerOf(crossed, 19), cols: 72, rows: 40 });
+    const { map: part, within } = partOf({ map: crossed, cellSize: 5, at: centerOf(crossed, 19), cols: 72, rows: 40 });
     const streets = [...part.cells.keys()].filter(cell => kindIn(part, cell) === 'road' && kindIn(crossed, within[cell]) === 'road');
     expect(streets.length).toBeGreaterThan(50);
     expect(streets.filter(cell => part.looks[part.cells[cell]] === 'road')).toEqual([]);
@@ -259,27 +336,6 @@ describe('closerMap', () => {
     expect(seen.flatMap(look => readLook(look).problems)).toEqual([]);
   });
 
-  it('puts what is said of two places in one town together', () => {
-    const one = walled();
-    const { map: { cells, looks }, towns } = closerMap({ map: one, cellSize: 5, at: centerOf(one, 53), cols: 72, rows: 60, seed: 1, towns: [
-      { cell: 53, quarters: [{ at: { x: -0.4, y: 0 }, look: 'industry' }] }, { cell: 54, quarters: [{ at: { x: 0.4, y: 0 }, look: 'ruins' }] }] });
-    expect(towns.map(({ quarters: [cell] }) => looks[cells[cell!]])).toEqual(['industry', 'ruins']);
-  });
-
-  it('puts the quarters and the buildings of a town where they are said to be', () => {
-    const at = (x: number, y: number): MapPoint => ({ x, y });
-    const [west, east]: TerrainLook[] = [{ kind: 'town', density: 'dense' }, 'industry'];
-    const part = near(CAPITAL, { towns: [{ cell: CAPITAL, quarters: [{ at: at(-0.6, 0), look: west }, { at: at(0.6, 0.2), look: east }], grounds: [{ at: at(0, 1.4), size: 0.3, look: 'graveyard' }],
-      buildings: [{ at: at(0.5, 0) }, { at: at(-0.5, 0.2), look: 'ruins' }] }] });
-    const [{ quarters, grounds, buildings }] = part.towns;
-    const lookAt = (cell: number | null) => part.map.looks[part.map.cells[cell!]];
-    expect(quarters.map(lookAt)).toEqual([west, east]);
-    expect(quarters[0]! % 72).toBeLessThan(quarters[1]! % 72);
-    expect(lookAt(grounds[0])).toBe('graveyard');
-    expect(buildings.map(lookAt)).toEqual([{ kind: 'structure', size: 'large' }, 'ruins']);
-    expect(near(SECOND, { towns: [{ cell: CAPITAL, buildings: [{ at: at(0, 0) }] }] }).towns[0].buildings).toEqual([null]);
-  });
-
   it('leaves what was never seen unseen, and looks of their own as they are', () => {
     const own: TerrainLook = { size: 32, colors: { a: '#123456' }, draw: [{ op: 'fill', color: 'a' }] } as unknown as TerrainLook;
     const one = drawn(`
@@ -287,7 +343,7 @@ describe('closerMap', () => {
       g o o ? ? ?
       g o o ? ? ?
       g g g g g g`, { g: 'grass', o: own });
-    const { map: part, within } = closerMap({ map: one, cellSize: 1, at: { x: 3, y: 2 }, cols: 40, rows: 26 });
+    const { map: part, within } = partOf({ map: one, cellSize: 1, at: { x: 3, y: 2 }, cols: 40, rows: 26 });
     const [seen, looks] = [part.cells.map(cell => cell !== UNSEEN), part.cells.map(cell => part.looks[cell])];
     expect(seen).toEqual(within.map(cell => one.cells[cell] !== UNSEEN));
     expect(looks.map(look => look === own)).toEqual(within.map(cell => one.cells[cell] === 1));
@@ -299,7 +355,7 @@ describe('closerMap', () => {
       ? ? ? ? ? ? ? ?
       = = = = = = = =
       ? ? ? ? ? ? ? ?`, { '=': 'road' });
-    const { map: part, within } = closerMap({ map: one, cellSize: 1, at: { x: 4, y: 2 }, cols: 50, rows: 20 });
+    const { map: part, within } = partOf({ map: one, cellSize: 1, at: { x: 4, y: 2 }, cols: 50, rows: 20 });
     expect(countOf(part, 'road')).toBeGreaterThan(45);
     expect(part.cells.map(cell => cell !== UNSEEN)).toEqual(within.map(cell => one.cells[cell] !== UNSEEN));
   });
@@ -315,7 +371,7 @@ describe('closerMap', () => {
       g g g r g g g
       s s s s s s s`, { g: 'grass', r: 'river', '#': 'wall', G: 'gate', '=': 'road', c: 'city', t: 'track', s: 'sea' });
     for (const id of STYLE_IDS) {
-      const part = closerMap({ map: { ...one, style: id }, cellSize: 1, at: { x: 3.5, y: 4 }, cols: 53, rows: 57 });
+      const part = partOf({ map: { ...one, style: id }, cellSize: 1, at: { x: 3.5, y: 4 }, cols: 53, rows: 57 });
       expect(part.map.style).toBe(id);
       const river = [...part.middles].filter(([cell]) => kindIn(one, cell) === 'river').map(([, at]) => at);
       expect(river.length).toBeGreaterThan(4);
@@ -330,12 +386,17 @@ describe('closerMap', () => {
     expect(() => near(CAPITAL, { cellSize: 0.3 })).toThrow('`cellSize` is 0.3; there is a closer map from 0.6 km a cell.');
     expect(() => near(CAPITAL, { cellSize: 0.59 })).toThrow('from 0.6 km');
     expect(() => near(CAPITAL, { cellSize: NaN })).toThrow('`cellSize` is NaN');
-    expect(() => near(CAPITAL, { at: { x: NaN, y: 1 } })).toThrow('it takes two numbers');
     expect(() => near(CAPITAL, { seed: NaN })).toThrow('`seed` is NaN');
     expect(() => near(CAPITAL, { towns: [{ cell: CAPITAL, buildings: [{ at: { x: 0, y: Infinity } }] }] })).toThrow('it takes two numbers');
     expect(() => near(CAPITAL, { towns: [{ cell: CAPITAL, grounds: [{ at: { x: 0, y: 2 }, size: NaN, look: 'barren' }] }] })).toThrow('`size` is NaN');
-    expect(() => near(CAPITAL, { cols: 0 })).toThrow('`cols` is 0');
+    expect(() => near(CAPITAL, { towns: [{ cell: CAPITAL, bridges: 1.5 }] })).toThrow('`bridges` is 1.5');
     expect(() => near(CAPITAL, { map: { ...map, scale: 'village' } })).toThrow('single houses');
-    expect(() => near(CAPITAL, { towns: [{ cell: 0 }] })).toThrow('`towns` has the cell 0');
+    expect(() => near(CAPITAL, { towns: [{ cell: 0, buildings: rowOf(2) }] })).toThrow('`towns` has the cell 0, where there is no settlement');
+    expect(() => near(CAPITAL, { towns: [{ cell: map.cells.length }] })).toThrow(`\`towns\` has the cell ${map.cells.length}`);
+    const world = closerWorld({ map, cellSize: 5 });
+    expect(() => world.job({ west: 0, north: 0, cols: 0, rows: 1 })).toThrow('`cols` is 0');
+    expect(() => world.job({ west: -1, north: 0, cols: 5, rows: 5 })).toThrow('`west` is -1');
+    expect(() => world.job({ west: 0, north: world.rows - 4, cols: 5, rows: 5 })).toThrow(`The part goes to column 5 and row ${world.rows + 1}; the map has ${world.cols} and ${world.rows}.`);
+    expect(() => world.townJob(0)).toThrow('The town is 0; `towns` has 0');
   });
 });
