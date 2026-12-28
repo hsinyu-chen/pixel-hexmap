@@ -20,7 +20,7 @@ export class ScrolledMap {
   readonly map = input.required<HexMap | GrowingMap>();
   /** How many workers paint; as many as the package has without it. */
   readonly painters = input<number>();
-  /** Tells that something of a map shows, however rough, or that it cannot be painted. */
+  /** Tells that the first piece of a map shows, or that it cannot be painted. */
   readonly shown = output<HexMap | GrowingMap>();
   readonly filters = input<readonly (MapFilter | null)[]>([]);
 
@@ -42,7 +42,7 @@ export class ScrolledMap {
       write: onCleanup => {
         const [view, map] = [this.view(), this.map()];
         let isLast = true;
-        view.show(map, { onRough: () => this.shown.emit(map) }).then(() => isLast && this.failure.set(false), (e: unknown) => {
+        view.show(map, { onFirst: () => this.shown.emit(map) }).then(() => isLast && this.failure.set(false), (e: unknown) => {
           console.error('The map could not be painted.', e);
           if (!isLast) return;
           this.failure.set(true);
