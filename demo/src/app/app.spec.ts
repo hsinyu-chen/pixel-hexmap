@@ -52,6 +52,7 @@ describe('App', () => {
     fixture.destroy();
     location.hash = '';
     localStorage.clear();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -285,18 +286,24 @@ describe('App', () => {
 
     it('glides to another size with what is under the cursor staying there, and goes on from there with the next turn of the wheel', async () => {
       hasLessMotion(false);
+      // On a busy computer a whole glide can go by between two frames.
+      vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
       const at = centerOn(12, 7);
       const seen = [width() / span().width];
       const turn = () => fireWheel(surface(), { clientX: at.x, clientY: at.y, deltaY: 100 });
-      turn();
-      await frame();
-      turn();
-      while (seen[seen.length - 1] !== 12) {
-        await new Promise(resolve => setTimeout(resolve, 20));
+      const pass = async () => {
+        vi.advanceTimersByTime(20);
         await fixture.whenStable();
+      };
+      turn();
+      await pass();
+      turn();
+      for (let i = 0; i < 50 && seen[seen.length - 1] !== 12; i++) {
+        await pass();
         seen.push(width() / span().width);
         expect(centerOn(12, 7).x).toBeCloseTo(at.x);
       }
+      expect(seen[seen.length - 1]).toBe(12);
       expect(seen).toEqual([...seen].sort((a, b) => b - a));
       expect(seen.some(side => side < 48 && side > 12)).toBe(true);
     });
