@@ -6,9 +6,10 @@ import { CAPITAL, COASTS, LETTERS, SECOND, cellOn, cellsIn, countOf, drawn, kind
 import { Chance } from './chance.js';
 import { closerBend } from './closer-bend.js';
 import { TAKEN, closerCells, laidOut, rowsOf } from './closer-cells.js';
+import { spotOf } from './closer-drawn.js';
 import { closerTown, type CloserTownJob, type TownPlan, type TownThing } from './closer-town.js';
 import { closerWorld, type CloserTown, type CloserWorld } from './closer-world.js';
-import { farFrom, gridOf, stepsFrom } from './grid.js';
+import { farFrom, gridOf, piecesOf as piecesIn, stepsFrom } from './grid.js';
 import { LANDS } from './land.js';
 import { randomMap } from './random-map.js';
 
@@ -106,6 +107,37 @@ const WALLED = {
     g g g g # # # # r g g g g
     g g g g g g g g r g g g g
     g g g g g g g g r g g g g`, { ...LETTERS, T: 'structure' }), 70],
+} as const;
+/** The same with fields between the wall and the houses. */
+const FIELDS = {
+  // The wall leaves room between itself and the houses, on both sides of the river that goes out through it.
+  field: [drawn(`
+    g g g g g g g g g g g g g g
+    g g g # # # # g g g g g g g
+    g g g T c c c # g g g g g g
+    g g # = c c c # g g g g g g
+    g g # c = T = c # g g g g g
+    g g # r r r = # g g g g g g
+    g f f r c c r G g g g g g g
+    g r r # # # r = g g g g g g
+    g g g g g g g r g g g g g g
+    g g g g g g g r g g g g g g
+    g g g g g g g g r g g g g g
+    g g g g g g g g r g g g g g`, { ...LETTERS, f: 'farmland', T: 'structure' }), 61],
+  // The same without the gate, where nothing is in its place.
+  open: [drawn(`
+    g g g g g g g g g g g g g g
+    g g g # # # # g g g g g g g
+    g g g T c c c # g g g g g g
+    g g # = c c c # g g g g g g
+    g g # c = T = c # g g g g g
+    g g # r r r = # g g g g g g
+    g f f r c c r g g g g g g g
+    g r r # # # r g g g g g g g
+    g g g g g g g r g g g g g g
+    g g g g g g g r g g g g g g
+    g g g g g g g g r g g g g g
+    g g g g g g g g r g g g g g`, { ...LETTERS, f: 'farmland', T: 'structure' }), 61],
 } as const;
 /** Two points on either side of the middle of a town. */
 const ACROSS = [{ at: at(-0.6, 0.2) }, { at: at(0.6, 0.2) }];
@@ -249,7 +281,7 @@ describe('closerTown', () => {
       return { plan, one, all, grid: gridOf(one) };
     };
 
-    it.each<[string, HexMap, number]>([['a capital by the sea', map, CAPITAL], ['a city inland', map, SECOND], ['one with a river in it', ...WALLED.river]])('is all between the walls with these, and nothing outside: %s', (_case, country, cell) => {
+    it.each<[string, HexMap, number]>([['a capital by the sea', map, CAPITAL], ['a city inland', map, SECOND], ['one with a river in it', ...WALLED.river], ['one with fields inside its walls', ...FIELDS.field]])('is all between the walls with these, and nothing outside: %s', (_case, country, cell) => {
       for (const seed of [1, 2]) {
         const { all, grid } = insideOf(worldOf(country, seed, { cell }));
         const isWall = ({ kind }: { readonly kind: string | null }) => kind === 'wall' || kind === 'gate';
@@ -271,6 +303,70 @@ describe('closerTown', () => {
       }
     });
 
+    it('ends in a short line where the walls are open', () => {
+      const isDry = ({ kind }: { readonly kind: string | null }) => !['wall', 'gate', 'river'].includes(kind!);
+      for (const seed of [1, 2]) {
+        const { one, all, grid } = insideOf(worldOf(FIELDS.open[0], seed, { cell: FIELDS.open[1] }));
+        const isHouse = ({ kind }: { readonly kind: string | null }) => kind === 'city' || kind === 'town';
+        expect(all.filter(({ isIn, ...cell }) => isIn && isDry(cell) && !isHouse(cell) && cell.kind !== 'road').length).toBeGreaterThan(60);
+        const ends = all.filter(cell => cell.isIn && isDry(cell) && grid.neighbours[cell.on].some(on => !all[on].isIn && isDry(all[on]))).map(({ on }) => centerOf(one, on));
+        const long = Math.max(...ends.flatMap(end => ends.map(other => farFrom(end, other))));
+        expect(ends.length).toBeGreaterThan(4);
+        expect(ends.length).toBeLessThan(1.3 * long + 2);
+      }
+    });
+
+    it('is all of a town with open land between its walls', () => {
+      const world = worldOf(drawn(`
+        g g g g g g g g g g g g
+        g g # # # # # # # # g g
+        g g # c c g g g g # g g
+        g g # # # # # # # # g g
+        g g g g g g g g g g g g`, LETTERS), 1, { cell: 27 });
+      const { grid, cellAt: cellIn, townAt } = laidOut(world.job({ west: 0, north: 0, cols: world.cols, rows: world.rows }));
+      const isIn = new Set(planOf(world).inside.flatMap(([row, west, east]) => Array.from({ length: east - west + 1 }, (_, i) => cellIn([west + i, row])!)));
+      const own = [...grid.neighbours.keys()].filter(on => townAt(on) === 0);
+      expect(own.length).toBeGreaterThan(5000);
+      expect(own.filter(on => !isIn.has(on))).toEqual([]);
+      expect(isIn.size).toBeGreaterThan(own.length);
+      expect(isIn.size).toBeLessThan(own.length * 1.1);
+    });
+
+    it('has the fields between the walls of a town by the sea, which has walls on the side of the land alone', () => {
+      const bay = drawn(`
+        g g g g g g g g g g g g
+        g g g # # # # # g g g g
+        g g # f c c c f # g g g
+        g g # f c c c c f # g g
+        g g # c c T c c # g g g
+        s s s s s s s s s s s s
+        s s s s s s s s s s s s
+        s s s s s s s s s s s s`, { ...LETTERS, f: 'farmland', T: 'structure' });
+      for (const seed of [1, 2, 5, 6]) {
+        const { all, grid } = insideOf(worldOf(bay, seed, { cell: 53 }));
+        const isShut = (on: number) => ['wall', 'gate', 'sea'].includes(all[on].kind!);
+        const outside = new Set(all.map(({ on }) => on).filter(on => grid.neighbours[on].length < 6 && !isShut(on)));
+        for (const on of outside) for (const beside of grid.neighbours[on]) if (!isShut(beside)) outside.add(beside);
+        expect(all.filter(({ on, isIn }) => !isShut(on) && !outside.has(on) && !isIn)).toEqual([]);
+        expect(all.filter(({ kind, isIn }) => kind === 'farmland' && isIn).length).toBeGreaterThan(40);
+      }
+    });
+
+    it('is no more than the town, and soon there, for one that goes on over the edge of the map', () => {
+      const west = drawn(`
+        # # # g g g g g g g g
+        c c c # g g g g g g g
+        c c c # g g g g g g g
+        = T = c # g g g g g g
+        r r = # g g g g g g g
+        c c r G g g g g g g g
+        # # r = g g g g g g g`, { ...LETTERS, T: 'structure' });
+      const job = closerWorld({ map: west, cellSize: 12, seed: 1, towns: [{ cell: 34 }] }).townJob(0);
+      const { grid, townAt, isInPart } = laidOut(job.land);
+      const { inside } = closerTown(job);
+      expect(inside.reduce((sum, [, from, to]) => sum + to - from + 1, 0)).toBe([...grid.neighbours.keys()].filter(on => isInPart(on) && townAt(on) === 0).length);
+    }, 60_000);
+
     it('is the houses of one without walls, with the streets and the river between them', () => {
       for (const [country, cell] of [RIVERS.one, RIVERS.road]) {
         const { all, grid } = insideOf(worldOf(country, 1, { cell }));
@@ -286,12 +382,6 @@ describe('closerTown', () => {
     });
 
     it.each<[string, string, number]>([
-      ['with open land between its walls', `
-        g g g g g g g g g g g g
-        g g # # # # # # # # g g
-        g g # c c g g g g # g g
-        g g # # # # # # # # g g
-        g g g g g g g g g g g g`, 27],
       ['with a river between it and the edge of the map', `
         r g g g g g g
         r g g g g g g
@@ -331,6 +421,64 @@ describe('closerTown', () => {
       expect([Math.min(...plan.inside.map(([row]) => row)), Math.min(...plan.inside.map(([, west]) => west))]).toEqual([0, 0]);
       expect(planOf(world, 1).inside).toEqual(plan.inside);
       expect([2, 3].map(town => planOf(world, town).inside)).toEqual([[], []]);
+    });
+
+    describe('by quarters', () => {
+      const [one, cell] = RIVERS.one;
+      const [middle, east] = [{ at: at(0, 0), look: 'city' }, { at: at(0.35, 0), look: 'town' }] as const;
+      /** The plan of a town, its cells each with their quarter, and on which piece of dry land each of these is. */
+      const quartered = (town: Partial<CloserTown>, map: HexMap = one, on: number = cell) => {
+        const world = worldOf(map, 1, { cell: on, ...town });
+        const plan = planOf(world);
+        const parts = plan.insideByQuarter.flatMap(([row, from, to, quarter]) => Array.from({ length: to - from + 1 }, (_, i) => ({ row, col: from + i, quarter })));
+        const { grid, isDry, cellAt: cellIn } = laidOut(world.townJob(0).land);
+        const banks = piecesIn(grid, isDry);
+        return { plan, parts: parts.map(part => ({ ...part, bank: banks[cellIn([part.col, part.row])!], at: centerOf(world, part.row * world.cols + part.col) })), bankOf: (quarter: number) => banks[cellIn(spotOf(plan.quarters[quarter]!.at))!] };
+      };
+
+      it('has each of its cells once, in rows from the north and the west, and none without quarters', () => {
+        const { plan, parts } = quartered({ quarters: [middle, east] });
+        expect(plan.insideByQuarter).toEqual([...plan.insideByQuarter].sort(([a, from], [b, other]) => a - b || from - other));
+        expect(parts.map(({ row, col }) => `${row} ${col}`)).toEqual(plan.inside.flatMap(([row, from, to]) => Array.from({ length: to - from + 1 }, (_, i) => `${row} ${from + i}`)));
+        expect(new Set(parts.map(({ quarter }) => quarter))).toEqual(new Set([0, 1]));
+        expect(planOf(worldOf(one, 1, { cell })).insideByQuarter).toEqual([]);
+        // The first of two in the same place has all of it.
+        expect(new Set(quartered({ quarters: [middle, middle] }).parts.map(({ quarter }) => quarter))).toEqual(new Set([0]));
+      });
+
+      /** What is in the middle has a river on both sides. */
+      const island = drawn(Array.from({ length: 13 }, (_, row) => (row > 3 && row < 9 ? 'g c r c c c r c g' : 'g g r g g g r g g')).join('\n'), LETTERS);
+
+      it.each([0, 5])('has nothing of a bank that has a quarter of its own in the quarter in the middle, with %i bridges to it', bridges => {
+        for (const [map, on, quarters] of [
+          [...RIVERS.one, [middle, east]],
+          [island, 58, [middle, { at: at(-0.8, 0), look: 'town' }, { at: at(0.8, 0), look: 'town' }]],
+        ] as const) {
+          const { plan, parts, bankOf } = quartered({ quarters, bridges }, map, on);
+          const banks = quarters.map((_, quarter) => bankOf(quarter));
+          expect(new Set(banks).size).toBe(quarters.length);
+          expect(plan.walk(plan.quarters[0]!.at, plan.quarters[1]!.at) !== null).toBe(bridges > 0);
+          expect(parts.filter(({ bank, quarter }) => quarter === 0 && banks.indexOf(bank) > 0)).toEqual([]);
+          const farTo = (quarter: number, point: MapPoint) => farFrom(point, plan.quarters[quarter]!.at);
+          expect(parts.filter(({ bank, at: point }) => bank === banks[0] && farTo(1, point) < farTo(0, point)).length).toBeGreaterThan(20);
+        }
+      });
+
+      it('goes by how far a quarter is that is right outside, also where the way to it leaves the town', () => {
+        const two = drawn(`
+          g g g g g g g g g
+          g g g g g g g g g
+          g g c c c c g g g
+          g g c c c c g g g
+          g g c c c c g g g
+          g g g g g g g g g
+          g g g g g g g g g`, LETTERS);
+        const { plan, parts } = quartered({ quarters: [{ at: at(-0.8, 0), look: 'city' }, { at: at(1.15, 0), look: 'town' }] }, two, 31);
+        const meters = (quarter: number, point: MapPoint) => plan.walk(plan.quarters[quarter]!.at, point)?.meters ?? Infinity;
+        const checked = parts.filter(({ row, col }) => row % 6 === 0 && col % 6 === 0);
+        expect(checked.length).toBeGreaterThan(15);
+        expect(checked.filter(({ quarter, at: point }) => meters(quarter, point) > 1.5 * meters(1 - quarter, point) + 300)).toEqual([]);
+      });
     });
   });
 

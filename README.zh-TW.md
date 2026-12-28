@@ -541,7 +541,7 @@ const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where
 - **東西站得住腳**:城區、建築、`spots` 會落在水裡的,移到最近的陸地;城裡(離中心 1.3 以內)的建築和 `spots` 都在房子旁邊。城區、建築、`spots` 可以寫 `by: 'sea'`、`'lake'` 或 `'river'`,就放到離 `at` 最近的岸邊。
 - **靠水的城鎮**:原本的地圖上離海或湖三格以內,或緊鄰河的城鎮,在細圖上會到岸邊;同時靠河和靠海的,往河口靠。它連同周圍的土地一起移過去,`closer` 和 `farther` 都照移過的位置換算;`straight` 給的則是移過之後的位置。河從中間穿過的城鎮不動,被旁邊的城鎮擋住、沒有空間移的也不動。
 - **橋**:河穿過城鎮時,每兩塊有房子的岸之間最多三座橋,兩頭有街接過去。`bridges` 指定這座城鎮總共幾座,放不下就少幾座;寫 0 就只有渡船,原本地圖上的路也停在岸邊。只有 `city` 會跨過河:兩岸都是 `town` 的,算兩座城鎮。
-- **單獨一座城鎮**:`closerTown(townJob(place))`,`place` 是它在 `towns` 裡的第幾個,從 0 算起。它給 `middle`、`gates` 在細圖上的點,`inside` 是它佔的格子,連街道、城牆和牆裡的一切,寫成一列列 `[row, west, east]`,還有每一個 `quarters`、`grounds`、`spots`、`buildings`,不在圖上或放不下的是 null:`at` 是實際的位置,`on` 是它站在哪種地形上(查 `looks`),`moved`、`houses`、`water` 是離原本說的位置、最近的房子、最近的水各幾公尺。讓模型排位置時,可以用這些告訴它哪裡要重排。`at(point)` 是那個位置在 `towns` 裡該怎麼寫。`walk(from, to)` 是走路的路線,過牆走城門,過河走橋。
+- **單獨一座城鎮**:`closerTown(townJob(place))`,`place` 是它在 `towns` 裡的第幾個,從 0 算起。它給 `middle`、`gates` 在細圖上的點,`inside` 是它佔的格子,連街道、城牆和牆裡的一切,田地和水也算,寫成一列列 `[row, west, east]`;牆在河邊或岸邊有缺口時,到缺口上一條短線為止。牆裡的田離房子超過第一張圖的一格,或在地圖邊緣時,可能不算在內。`insideByQuarter` 是同樣的格子,寫成 `[row, west, east, quarter]`,`quarter` 是那一格所屬的城區在 `quarters` 裡的第幾個:取最近的,水面算 12 倍遠,有橋也一樣,城牆算 6 倍,所以河對岸多半屬於別的城區;沒有城區的城鎮是空的。另外還有每一個 `quarters`、`grounds`、`spots`、`buildings`,不在圖上或放不下的是 null:`at` 是實際的位置,`on` 是它站在哪種地形上(查 `looks`),`moved`、`houses`、`water` 是離原本說的位置、最近的房子、最近的水各幾公尺。讓模型排位置時,可以用這些告訴它哪裡要重排。`at(point)` 是那個位置在 `towns` 裡該怎麼寫。`walk(from, to)` 是走路的路線,過牆走城門,過河走橋。
 
 整個國家的 `closerWorld` 和一座城鎮的第一個 job 都要零點幾秒,放在 worker 裡做比較好。畫面要馬上用的 `closer`、`farther`、`straight`,由 `closerBend` 從 `bend` 做出同樣的三個;`bend` 是幾 KB 的純資料,做起來幾乎不花時間。
 
@@ -1246,7 +1246,7 @@ view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, r
 - 外面來的配方與名稱先用 `readTileRecipe` 或 `readLook` 讀過。地圖本身有問題時 `hexScene` 會丟出錯誤,但它不檢查配方。
 - 一份配方只準備一次。要改自己的配方,就做一個新的物件。
 - `paintWater` 要剛好 `WATER_CANVASES` 張 canvas。
-- 地圖一格很大(例如 24 公里)、角落又有一座大城時,那座城的 `closerTown` 要好幾秒,記憶體用到將近 1 GB。
+- 地圖一格很大(例如 24 公里)、角落又有一座大城時,那座城的 `closerTown` 可能要 20 多秒,記憶體用到將近 1 GB。
 - `hexScene` 回傳的東西只給其他函式用,裡面的欄位可能會變。
 - 格式和函式只在主版本更新時改變。次版本更新可能會改變畫出來的樣子,[更新紀錄](CHANGELOG.md)會寫明。
 

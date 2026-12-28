@@ -3,11 +3,16 @@ import { bendOf } from './closer-bend.js';
 import { laidOut, rowsOf, TAKEN } from './closer-cells.js';
 import { spotOf, type Spot } from './closer-drawn.js';
 import type { CloserJob } from './closer-job.js';
+import { enclosed } from './enclosed.js';
 import { cellsWhere, farFrom, stepsFrom } from './grid.js';
 import { reach, wayBack, type Reach } from './reach.js';
 
 /** How many times as far a way through houses and over land counts beside one along a street. */
 const OFF_STREET = 2;
+/** How many times as far as over land and streets it counts over water, on a bridge too, and over a wall, for the quarter that a cell belongs to. */
+const [OVER_WATER, OVER_WALL] = [12, 6];
+/** How much more it takes to shut in a cell of land than one of water, where the walls of a town are open. */
+const LAND_TO_SHUT = 4;
 
 /** All that {@link closerTown} tells about a town from, as plain data. Its fields may change in any version. */
 export interface CloserTownJob {
@@ -51,8 +56,13 @@ export interface TownPlan {
   /** How many cells from the middle its outermost houses are: 1 in what `towns` says. */
   readonly size: number;
   readonly gates: readonly MapPoint[];
-  /** The cells of the closer map that the settlement takes up, in rows from one column to another: its houses, streets and rivers, its walls with the gates, and all that is inside of them. Empty for a building that stands by itself, and where no settlement is. */
+  /** The cells of the closer map that the settlement takes up, in rows from one column to another: its houses, streets and rivers, its walls with the gates, and all that is inside of them, be it a field or water, also where they are open for a river or the shore: there it ends in as short a line as can be. A wall between two towns is in both. Fields between the walls that are more than a cell of the first map away from all that is built can be left out, and so can some at the edge of the map. Empty for a building that stands by itself, and where no settlement is. */
   readonly inside: readonly (readonly [row: number, west: number, east: number])[];
+  /**
+   * The same cells with the one of its `quarters` that each belongs to, by its place among them: the nearest, where water, also under a bridge, counts 12 times as far as land and streets and a wall 6 times. So the far bank of a
+   * river is mostly in another one. In rows from the north, and in these from the west; empty where it has no quarter on the map.
+   */
+  readonly insideByQuarter: readonly (readonly [row: number, west: number, east: number, quarter: number])[];
   /** The middle of each of its `quarters`, `grounds` and `spots`; null for one that is off the map, and for one with nothing but water and small islands around. */
   readonly quarters: readonly (TownThing | null)[];
   readonly grounds: readonly (TownThing | null)[];
@@ -71,7 +81,7 @@ export interface TownPlan {
 /** What one of the `towns` has where, from what `townJob` of `closerWorld` says of it. */
 export function closerTown({ land, map, town, middle, unit, ...things }: CloserTownJob): TownPlan {
   const laid = laidOut(land);
-  const { grid, cellAt, spotAt, isInPart, cells: looks, taken, isBarred, waterAt, walls, builtAt, townAt, buildings } = laid;
+  const { grid, cellAt, spotAt, isInPart, cells: looks, taken, isBarred, waterAt, walls, builtAt, walledAt, townAt, buildings } = laid;
   const { bend } = bendOf(land);
   const metersOf = (cells: number) => Math.round(cells * land.cellSize / land.by * 1000);
   const homes = cellsWhere(grid, cell => taken[cell] === TAKEN.houses && town >= 0 && builtAt(cell) === town);
@@ -84,13 +94,44 @@ export function closerTown({ land, map, town, middle, unit, ...things }: CloserT
     const moved = metersOf(farFrom(at, centerAt(...one.asked)));
     return cell === null ? { at, on: null, moved, houses: null, water: null } : { at, on: stood.get(cell) ?? looks[cell], moved, houses: farTo(at, homes), water: farTo(at, waters) };
   });
-  const isGate = (cell: number) => walls.has(cell) && taken[cell] === TAKEN.road && isInPart(cell);
-  const gates = [...walls.keys()].filter(cell => isGate(cell) && town >= 0 && townAt(cell) === town).sort((a, b) => a - b);
+  const isOnMap = (cell: number) => {
+    const [col, row] = spotAt(cell);
+    return col >= 0 && row >= 0 && col < map.cols && row < map.rows;
+  };
+  const own = town < 0 ? [] : cellsWhere(grid, cell => townAt(cell) === town);
+  /** All that the walls of the town enclose with them; nothing for one without walls, or with some that stand along less than half of the land around it. */
+  const inWalls = (): readonly number[] => {
+    if (!own.some(cell => walls.has(cell))) return [];
+    const homely = own.filter(cell => !walls.has(cell) && waterAt(cell) === null);
+    const walled = homely.filter(cell => walledAt(cell) === town);
+    // Nothing that a cell of the first map lies between belongs to it.
+    const { far } = reach(grid, own, steps => (steps < land.by ? steps + 1 : Infinity));
+    const shut = enclosed(grid, walled.length > 0 ? walled : homely, {
+      costOf: cell => (walls.has(cell) || !isOnMap(cell) ? 0 : waterAt(cell) === null ? LAND_TO_SHUT : 1),
+      isOut: cell => far[cell] === Infinity || grid.neighbours[cell].length < 6 || (townAt(cell) >= 0 && townAt(cell) !== town),
+    });
+    const beside = [...new Set([...shut].flatMap(cell => grid.neighbours[cell].filter(one => !shut.has(one))))];
+    const around = beside.filter(cell => walls.has(cell));
+    const open = beside.filter(cell => !walls.has(cell) && isOnMap(cell) && waterAt(cell) === null);
+    return around.length < open.length ? [] : [...shut, ...around];
+  };
+  const inside = new Set([...own, ...inWalls()].filter(isInPart));
+  const isGate = (cell: number) => walls.has(cell) && taken[cell] === TAKEN.road;
+  const gates = [...inside].filter(isGate).sort((a, b) => a - b);
 
   const isStreet = (cell: number) => taken[cell] === TAKEN.road;
   const isWay = (cell: number) => isInPart(cell) && !isBarred(cell) && (isStreet(cell) || taken[cell] <= TAKEN.ground);
   const lengthOf = (one: number, other: number) => farFrom(grid.centres[one], grid.centres[other]);
   const costOf = (one: number, other: number) => lengthOf(one, other) * (isStreet(one) && isStreet(other) ? 1 : OFF_STREET);
+  const quarters = thingsOf(things.quarters);
+  /** The cells inside by the quarter that they belong to. */
+  const byQuarter = (): readonly (readonly number[])[] => {
+    const starts = quarters.map(quarter => quarter && cellAt(spotOf(quarter.at)));
+    const costOver = (one: number, other: number) => lengthOf(one, other) * (waterAt(other) !== null ? OVER_WATER : taken[other] === TAKEN.wall ? OVER_WALL : 1);
+    const { startOf } = reach(grid, starts.filter(cell => cell !== null), (far, next, cell) => far + costOver(cell, next));
+    const cells = [...inside];
+    return starts.map((start, quarter) => (start === null || starts.indexOf(start) < quarter ? [] : cells.filter(cell => startOf[cell] === start)));
+  };
   let last: { readonly start: number; readonly reached: Reach } | null = null;
   const reachedFrom = (start: number) => {
     if (last?.start !== start) last = { start, reached: reach(grid, [start], (far, next, cell) => (isWay(next) ? far + costOf(cell, next) : Infinity)) };
@@ -109,8 +150,9 @@ export function closerTown({ land, map, town, middle, unit, ...things }: CloserT
     middle: bend.crooked(middle),
     size: unit * land.by,
     gates: gates.filter((cell, i) => !gates.slice(0, i).some(other => stepsFrom(grid, cell, 1).has(other))).map(cell => grid.centres[cell]),
-    inside: rowsOf(laid, cellsWhere(grid, cell => town >= 0 && isInPart(cell) && townAt(cell) === town)),
-    quarters: thingsOf(things.quarters),
+    inside: rowsOf(laid, [...inside]),
+    insideByQuarter: byQuarter().flatMap((cells, quarter) => rowsOf(laid, cells).map(row => [...row, quarter] as const)).sort(([a, west], [b, other]) => a - b || west - other),
+    quarters,
     grounds: thingsOf(things.grounds),
     spots: thingsOf(things.spots),
     buildings: thingsOf(things.buildings),
