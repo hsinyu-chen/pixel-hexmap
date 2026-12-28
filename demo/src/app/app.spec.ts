@@ -698,6 +698,8 @@ describe('App', () => {
   });
 
   describe('with Taiwan', () => {
+    const STILL_PAINTING = new Promise<boolean>(() => { /* Never. */ });
+
     it('opens it from far away, and is as near as before with the next map', async () => {
       const width = () => parseFloat(surface().style.width) / mapSpan(state.size()).width;
       const before = width();
@@ -711,6 +713,49 @@ describe('App', () => {
       state.undo();
       await fixture.whenStable();
       expect(width()).toBe(before);
+    });
+
+    it('says that it opens until something of it shows, and nothing once somebody paints on it', async () => {
+      const making = () => host.querySelector('.making')?.textContent;
+      const show = vi.spyOn(HexView.prototype, 'show').mockReturnValue(STILL_PAINTING);
+      await open('Taiwan');
+      expect([state.isMaking(), making()]).toEqual([false, expect.stringContaining('Opening the map')]);
+      show.mock.lastCall![1]!.onRough!();
+      await fixture.whenStable();
+      expect(making()).toBeUndefined();
+      state.take(placeOf('void'));
+      state.paint([0], true);
+      await fixture.whenStable();
+      expect(making()).toBeUndefined();
+    });
+
+    it('goes on saying so where the map before that shows late', async () => {
+      const show = vi.spyOn(HexView.prototype, 'show').mockReturnValue(STILL_PAINTING);
+      await open('Island');
+      const { onRough } = show.mock.lastCall![1]!;
+      await open('Taiwan');
+      onRough!();
+      await fixture.whenStable();
+      expect(host.querySelector('.making')?.textContent).toContain('Opening the map');
+    });
+
+    it('does not shut the keyboard out of the map while one that comes back opens', async () => {
+      await open('Taiwan');
+      await click('.bar button', 'Random map');
+      vi.spyOn(HexView.prototype, 'show').mockReturnValue(STILL_PAINTING);
+      state.undo();
+      await fixture.whenStable();
+      expect([host.querySelector('.making')?.textContent, host.querySelector<HTMLElement>('.scroll')!.inert]).toEqual([expect.stringContaining('Opening the map'), false]);
+    });
+
+    it('says no more that it opens where it cannot be painted', async () => {
+      vi.spyOn(console, 'error').mockReturnValue();
+      vi.spyOn(HexView.prototype, 'show').mockRejectedValue(new Error('no memory'));
+      await open('Taiwan');
+      await eventually(async () => {
+        await fixture.whenStable();
+        expect([host.querySelector('.making'), host.querySelector('app-scrolled-map p')?.textContent]).toEqual([null, expect.any(String)]);
+      });
     });
 
     it('says whose data it is made of for as long as it is there, painted on or not', async () => {
