@@ -1,6 +1,6 @@
 import type { MapOfLevels } from './cell-source.js';
 import { ChunkCrew, type ChunkOrder, type CrewOptions, type Reply } from './chunk-crew.js';
-import { DAY, LIT, NOTHING, isMap, packed, waterOf, type Answer, type ChunkPart, type PackedMap } from './chunk-painter.js';
+import { DAY, LIT, NOTHING, isWater, packed, waterOf, type Answer, type ChunkPart, type PackedMap } from './chunk-painter.js';
 import type { ShownChunk } from './chunk-sheet.js';
 import { ChunkStore } from './chunk-store.js';
 import { assertBrightness } from './hdr-lights.js';
@@ -347,7 +347,8 @@ export class HexView {
 
   /** All regions that something is painted for, or may be: those that are laid by now, and then those that still show. */
   private get regions(): readonly Region[] {
-    return [...new Set([this.lastLook, this.nextLook, this.look].flatMap(({ regions }) => regions))];
+    // One that is laid twice lies there twice.
+    return [this.nextLook, this.look].reduce((all, { regions }) => [...all, ...regions.filter(region => !all.includes(region))], this.lastLook.regions);
   }
 
   /** The filters that the stage has pictures for: over a map that comes a part at a time those that still show too. */
@@ -373,7 +374,7 @@ export class HexView {
     this.lastLook = next;
   }
 
-  /** Has what the filters need painted, once that is there which those before do: whoever changes them faster than that sees them change all the same. */
+  /** Has what the filters need painted, once that is there which those before do: whoever changes them faster than that sees them change all the same, unless the map becomes another meanwhile. */
   private takeFilters(): void {
     const { look, lastLook: next, parted } = this;
     if (partsOf(next).join() === partsOf(this.nextLook).join()) return;
@@ -384,7 +385,10 @@ export class HexView {
     this.nextLook = next;
     this.hasTold = false;
     this.cover();
-    if (!isWaiting) clearTimeout(this.turning);
+    if (isWaiting) {
+      this.stage.take(this.staged);
+      this.stage.fill();
+    } else clearTimeout(this.turning);
     // What comes a part at a time can take for ever.
     if (parted && !isWaiting) {
       this.turning = setTimeout(() => {
@@ -433,7 +437,7 @@ export class HexView {
   private keep({ spot, parts, version }: Extract<Answer, { readonly kind: 'chunk' }>): void {
     const known = [...this.regions.flatMap(({ name, before }) => [name, ...before]), ...[this.look, this.nextLook].map(mapOf).flatMap(name => [name, ...(this.flows ? [waterOf(name)] : [])])];
     for (const [name, part] of parts) if (known.includes(name) && this.store.versionOf(spot, name) < version) this.store.add(spot, name, part, version);
-    if ([...parts.keys()].some(isMap)) this.parted?.painted(spot);
+    if (![...parts.keys()].every(isWater)) this.parted?.painted(spot);
     this.stage.put(spot);
     this.store.trim(this.mostPixels, this.wanted.map(wanted => wanted.spot));
   }
@@ -614,7 +618,8 @@ export class HexView {
   private orderOf(spot: ChunkSpot, parts: readonly string[], isUrgent: boolean): ChunkOrder | null {
     // What is there of the map before can turn out to be the same.
     const missing = this.store.missing(spot, parts, name => (this.isComparing ? 0 : this.neededOf(spot, name)));
-    if (this.parted) return this.parted.orderOf(spot, missing, isUrgent);
-    return missing.length > 0 ? { spot, parts: missing, block: this.levels!.blockOf(spot) } : null;
+    if (!this.parted) return missing.length > 0 ? { spot, parts: missing, block: this.levels!.blockOf(spot) } : null;
+    if (missing.length === 0 && !parts.every(isWater)) this.parted.settle(spot);
+    return this.parted.orderOf(spot, missing, isUrgent);
   }
 }

@@ -19,6 +19,7 @@ export const LIT = 'lit';
 /** Whether a part of a chunk is the map itself. */
 export const isMap = (name: string) => name === DAY || name === LIT;
 export const waterOf = (map: typeof DAY | typeof LIT) => `${map} water` as const;
+export const isWater = (name: string) => name === waterOf(DAY) || name === waterOf(LIT);
 
 /** A filter over some cells; those of a map in parts come with what a chunk is painted from. */
 export interface Region {
@@ -268,7 +269,7 @@ export class ChunkPainter {
       const paint = mapPainter(this.landOf(spot, scenes, from, name === LIT));
       return box => ({ ...NOTHING, ...paint(box) });
     }
-    if (name === waterOf(DAY) || name === waterOf(LIT)) {
+    if (isWater(name)) {
       const paint = waterPainter(this.landOf(spot, scenes, from, name === waterOf(LIT)));
       return box => {
         const [wave1 = null, wave2 = null, wave3 = null] = paint(box) ?? [];

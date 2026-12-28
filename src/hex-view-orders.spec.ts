@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NOTHING, isMap, type ChunkPart } from './chunk-painter.js';
+import { NOTHING, isMap, isWater, type ChunkPart } from './chunk-painter.js';
 import { ChunkSheet, type ShownChunk } from './chunk-sheet.js';
 import type { HexMap } from './hex-map.js';
 import { FILTERS, type MapFilter, type PartFilter } from './map-filter.js';
@@ -33,8 +33,10 @@ const painted = new WeakMap<ChunkPart, boolean>();
 /** What the sheets on the page show: of a chunk whether the land there is the bright one, and which of its filters lie over it. */
 const shown = new Map<ChunkSheet, { laid: number; readonly chunks: Map<string, readonly boolean[]> }>();
 
-/** When a worker was told to paint something, and of which level. */
-const errands: { readonly at: number; readonly level: number }[] = [];
+/** When a worker was told to paint something, of which level, and what. */
+const errands: { readonly at: number; readonly level: number; readonly parts: readonly string[] }[] = [];
+/** Chunks that were put on the page with other than one picture for each filter over some cells, which hides a filter or its neighbours. */
+const uneven: string[] = [];
 
 /** Paints in no time what it says it does, some ms after it is asked and in that order. */
 class QuickWorker {
@@ -47,7 +49,7 @@ class QuickWorker {
   postMessage(errand: Errand): void {
     if (errand.kind === 'sources') this.version = errand.version;
     if (errand.kind !== 'room' && errand.kind !== 'paint') return;
-    if (errand.kind === 'paint') errands.push({ at: performance.now(), level: errand.spot.level });
+    if (errand.kind === 'paint') errands.push({ at: performance.now(), level: errand.spot.level, parts: errand.parts });
     this.readyAt = Math.max(this.readyAt, performance.now() + this.delay());
     setTimeout(() => this.onmessage?.({ data: errand.kind === 'room' ? { kind: 'room', version: this.version, level: errand.level, room: 2 } : this.chunkOf(errand) }), this.readyAt - performance.now());
   }
@@ -61,7 +63,7 @@ class QuickWorker {
     const middle = Math.min(Math.max(Math.round((spot.x + 0.5) * ACROSS / LEVELS.all[spot.level].side), part.west), part.west + part.cols - 1) - part.west;
     const made = parts.map((name): [string, ChunkPart] => {
       const one = { ...NOTHING };
-      painted.set(one, (isMap(name) ? cells : under.get(name)!)[middle] === 1);
+      painted.set(one, (isMap(name) || isWater(name) ? cells : under.get(name)!)[middle] === 1);
       return [name, one];
     });
     return { kind: 'chunk', version, spot, parts: new Map(made), blocks: [] };
@@ -81,6 +83,7 @@ describe('HexView with fogs over a map of levels, whatever comes when', () => {
     vi.spyOn(ChunkSheet.prototype, 'lay').mockReturnValue();
     vi.spyOn(ChunkSheet.prototype, 'put').mockImplementation(function (this: ChunkSheet, spot: ChunkSpot, { parts: [map, ...regions] }: ShownChunk) {
       const { laid, chunks } = of(this);
+      if (laid !== regions.length) uneven.push(`${keyOf(spot)} at ${performance.now()}: ${laid} filters, ${regions.length} pictures`);
       chunks.set(keyOf(spot), [map, ...laid > 0 ? regions : []].map(part => painted.get(part) ?? false));
     });
     vi.spyOn(ChunkSheet.prototype, 'take').mockImplementation(function (this: ChunkSheet, filters: readonly (MapFilter | PartFilter)[]) {
@@ -102,7 +105,7 @@ describe('HexView with fogs over a map of levels, whatever comes when', () => {
   afterEach(() => {
     bench.dispose();
     shown.clear();
-    errands.length = 0;
+    errands.length = uneven.length = 0;
   });
 
   /** What somebody sees every quarter of a chunk along what is in sight: whether the land there is the bright one, and which of the filters lie over it; null where nothing shows. */
@@ -212,7 +215,74 @@ describe('HexView with fogs over a map of levels, whatever comes when', () => {
       bench.view.dispose();
     }
     expect(all.chances).toBeGreaterThan(50);
-    expect([all.bright, all.wrong]).toEqual([[], []]);
+    expect([all.bright, all.wrong, uneven]).toEqual([[], [], []]);
+  });
+
+  /** A fog over all of the land that answers after `ms`. */
+  const fogAfter = (ms: number): PartFilter => ({ ...FILTERS.remembered, cells: ({ cols, rows }) => new Promise(resolve => { if (ms < Infinity) setTimeout(() => resolve(new Uint8Array(cols * rows).fill(1)), ms); }) });
+  const begin = async (filters: readonly PartFilter[]): Promise<ToldSource> => {
+    bench.setWindow(700, 160);
+    bench.open({ createWorker: () => new QuickWorker(() => 0) as unknown as Worker }, SIDE, LANDS[0]);
+    const source = new ToldSource(LANDS[1]);
+    bench.view.setFilters(filters);
+    void bench.view.show({ scale: 'village', levels: [source] });
+    await clock.go(5000);
+    return source;
+  };
+
+  it.each([false, true])('shows one of two new fogs after a second where the other never answers, also where the water moves: %s', async isMoving => {
+    await begin([]);
+    bench.view.moveWater(isMoving);
+    await clock.go(2000);
+    expect(errands.some(({ parts }) => parts.some(isWater))).toBe(isMoving);
+    bench.view.setFilters([fogAfter(0), fogAfter(Infinity)]);
+    await clock.go(LATE_MS + 100);
+    expect(seen().every(one => one?.[1])).toBe(true);
+  });
+
+  it('has a fog that is laid twice lie there twice, however often it is laid', async () => {
+    const fog = fogAfter(0);
+    await begin([fog, fog]);
+    for (const filters of [[fog, fog], [fogAfter(500), fog, fog], [fog, fog]]) {
+      bench.view.setFilters(filters);
+      await clock.go(100);
+      expect(seen().every(one => one!.filter((is, i) => i > 0 && is).length >= 2)).toBe(true);
+      await clock.go(4000);
+      expect(seen().map(one => one!.slice(1))).toEqual(seen().map(() => filters.map(() => true)));
+    }
+    expect(uneven).toEqual([]);
+  });
+
+  it('has land wait anew for the fog that is laid after one was painted without it', async () => {
+    const source = await begin([fogAfter(0)]);
+    source.answer = (_, cells) => new Promise(resolve => { setTimeout(() => resolve(cells), 5000); });
+    source.map = LANDS[0];
+    bench.view.renew({ west: 0, north: 0, cols: COLS, rows: ROWS });
+    bench.view.setFilters([fogAfter(0)]);
+    await clock.go(4900);
+    const [start, count] = [performance.now(), errands.length];
+    bench.view.setFilters([fogAfter(500)]);
+    await clock.go(3000);
+    const [first] = errands.slice(count);
+    expect(first.at - start).toBeGreaterThanOrEqual(500);
+    expect([first.parts.some(isMap), first.parts.some(name => !isMap(name))]).toEqual([true, true]);
+  });
+
+  it('has land wait for its fog also where the water was painted anew before', async () => {
+    let ms = 0;
+    const source = await begin([{ ...FILTERS.remembered, cells: ({ cols, rows }) => new Promise(resolve => { setTimeout(() => resolve(new Uint8Array(cols * rows).fill(1)), ms === 0 ? 0 : ms + 400); }) }]);
+    source.answer = (_, cells) => new Promise(resolve => { setTimeout(() => resolve(cells), ms); });
+    bench.view.moveWater(true);
+    await clock.go(2000);
+    ms = 8000;
+    source.map = LANDS[0];
+    const start = performance.now();
+    bench.view.renew({ west: 0, north: 0, cols: COLS, rows: ROWS });
+    await clock.go(500);
+    bench.page.scrollTo(10 * ACROSS, 0);
+    await clock.go(12_000);
+    const after = errands.filter(({ at, parts }) => at >= start + ms && !parts.every(isWater));
+    expect(after[0].at - start).toBeGreaterThanOrEqual(ms + 400);
   });
 
   it.each([

@@ -1,6 +1,6 @@
 import type { CellSource, MapOfLevels } from './cell-source.js';
 import type { ChunkOrder } from './chunk-crew.js';
-import { drawnText, type PackedSource } from './chunk-painter.js';
+import { drawnText, isWater, type PackedSource } from './chunk-painter.js';
 import { RIM } from './farther-source.js';
 import { HeldParts, type PartReader } from './held-parts.js';
 import type { CellRect, MapPart } from './hex-layout.js';
@@ -58,7 +58,7 @@ export class PartedMap {
   /** By the names of the regions, and those of them that are to be painted. */
   private covers: ReadonlyMap<string, Cover>;
   private wanted: readonly string[] = [];
-  /** By a chunk that waits for its regions since when. */
+  /** By a chunk whose land and regions wait for each other since when. */
   private readonly heldSince: Map<string, number>;
   private waking: ReturnType<typeof setTimeout> | undefined;
   private wakesAt = Infinity;
@@ -137,10 +137,10 @@ export class PartedMap {
     // Those of what is painted were let go of so that there is room for others.
     cells.ask(source, rect, { isUrgent, isNeeded: parts.length > 0 });
     for (const name of this.wanted) this.coverOf(name)!.ask(source, rect, { isUrgent, isNeeded: parts.includes(name) });
-    if (parts.length === 0 && !this.isAwaited(spot, parts)) this.painted(spot);
     const known = parts.filter(name => this.coverOf(name)?.hasAll(source, rect) ?? true);
     if (known.length === 0 || this.hasFailed(spot) || !cells.hasAll(source, rect)) return null;
-    if (this.isHeldBack(spot, parts)) return null;
+    // Water shows only over the land that it belongs to, and would use up the time that this has to wait.
+    if (!parts.every(isWater) && this.isHeldBack(spot, parts)) return null;
     const under = () => new Map(known.flatMap(name => {
       const covered = this.coverOf(name)?.cellsIn(source, rect);
       return covered ? [[name, covered.cells]] : [];
@@ -173,7 +173,12 @@ export class PartedMap {
     return this.cells.isAwaited(source, rect, false) || this.wanted.some(name => this.coverOf(name)!.isAwaited(source, rect, parts.includes(name)));
   }
 
-  /** Has been told that a chunk is painted, or as it is to be: what comes next can wait for its regions again. */
+  /** Nothing is to be painted of a chunk by now: unless something on its way can change that, what comes next can wait again. */
+  settle(spot: ChunkSpot): void {
+    if (this.roomAt(spot.level) !== null && !this.isAwaited(spot, [])) this.painted(spot);
+  }
+
+  /** Has been told that the land of a chunk is painted, or a region of it: what comes next can wait again. */
   painted(spot: ChunkSpot): void {
     this.heldSince.delete(keyOf(spot));
   }
