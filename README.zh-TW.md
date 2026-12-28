@@ -1133,7 +1133,7 @@ await view.show(map);
 - `show` 收的是地圖本身,不是 scene,而且只畫和上一張不同的地方。看得到的部分都畫好時,結果是 true。
 - `setFilters` 和 `setHdrLights` 的作用和 `HexCanvas` 的一樣,但不用給 canvas。水也不用,`moveWater` 讓它在一格 12 像素以上時流動。
 - 一格在元素裡的位置用 `cellAt` 和 `centerOf` 算,換算成 `mapSpan` 的比例。你放進這個元素的東西會疊在地圖上面。
-- `new HexView(sheet, { workers, mostPixels })`:不寫的話用 3 個 Worker,畫好的部分最多留 1,600 萬像素,每個 4 位元組。留少一點比較省記憶體,但捲回來時要重畫的比較多。網頁上所有的 `HexView` 共用 Worker;自己傳 `createWorker` 的,傳同一個函式才會共用。五秒沒有東西要畫,就只留一個 Worker。
+- `new HexView(sheet, { workers, mostPixels })`:不寫的話用 3 個 Worker,畫好的部分最多留 1,600 萬像素,每個 4 位元組。留少一點比較省記憶體,但捲回來時要重畫的比較多。每個 Worker 都要佔自己的記憶體,所以手機上要開少一點:在 Chrome 裡,只要有一個記憶體不夠,整個網頁就會當掉。網頁上所有的 `HexView` 共用 Worker;自己傳 `createWorker` 的,傳同一個函式才會共用。五秒沒有東西要畫,就只留一個 Worker。
 - 地圖可以大到一百萬格:Worker 只準備它要畫的那一塊和周圍的地。在 Chrome 裡,1000 × 1000 格的地圖用 3 個 Worker,網頁最多大約用 800 MB;再蓋上一個遮住整張地圖的濾鏡,大約 900 MB。
 - Vite 8 和 webpack 會自己找到 Worker 的程式。Vite 7 的開發伺服器要在設定裡加上 `optimizeDeps: { exclude: ['pixel-hexmap'] }`。Angular 不會處理套件裡的 Worker:在你自己的 worker 檔裡 import `pixel-hexmap/worker`,再傳入 `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`。Worker 開不起來時,由網頁自己一點一點畫。
 - `dispose()` 會把地圖從網頁上拿掉。最後一個用到 Worker 的 `HexView` 拿掉時,Worker 也會停。
@@ -1177,7 +1177,7 @@ const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), 
 
 `fartherSource(source, by)` 是同一片土地從更遠的地方看,一格是原本的 `by` × `by` 格,`by` 是奇數。畫整個國家時用它。它也是一個 `CellSource`,所以更遠的一層從它做,不必從最近的格子做。
 
-- 一格取裡面最多的那種地形。河、路、牆、城門只要經過就算,原本相連的還是相連,一格寬;原本比 `by` 還寬的,會不只一格。誰蓋住誰的順序是城門、房子、路、河、牆。
+- 一格取裡面最多的那種地形,`looks` 裡每個號碼分開數。`closerWorld` 的同一種地會有好幾個號碼,例如交給它的 `map` 上的森林,和草地裡長出來的小樹林,所以有少數幾格顯示的不是真正最多的那種。河、路、牆、城門只要經過就算,原本相連的還是相連,一格寬;原本比 `by` 還寬的,會不只一格。誰蓋住誰的順序是城門、房子、路、河、牆。
 - 房子佔一格的三分之一以上時會顯示,比相鄰每一格的房子都多時也會,所以小村子還是找得到。好幾座緊鄰時可能只剩最大的那座;有城牆的小鎮從很遠的地方看,可能只剩城門。
 - 一格裡沒看過的超過一半,就是沒看過。所以先用全部的格子縮,再蓋上迷霧。
 - 一塊的格子不會因為旁邊要了哪些塊而不同。它向來源要的是從地圖左上角算起、256 × 256 格的塊,每次要的時候同時最多四塊,用完不留,所以地圖多大都不佔記憶體。算起來久的,像 `keeping` 那樣自己留著;它不會丟掉任何東西。
