@@ -9,6 +9,8 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
+    # A spec waits minutes for what never comes, and there can be many of them.
+    timeout-minutes: 30
     strategy:
       matrix:
         node: [22, 24]
@@ -27,6 +29,7 @@ jobs:
 
   demo:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     defaults:
       run:
         working-directory: demo
