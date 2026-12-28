@@ -77,7 +77,9 @@ export interface Laid {
   readonly walls: DrawnLine;
   /** The settlement that is built where a cell is, its streets and rivers with it; -1 for none. */
   readonly builtAt: (cell: number) => number;
-  /** The same with walls, and what is inside of them. */
+  /** The one whose walls are around the land of a cell; -1 for none. */
+  readonly walledAt: (cell: number) => number;
+  /** The same as what is built, with walls, and what is inside of them. */
   readonly townAt: (cell: number) => number;
   /** The place in the `quarters` of the job of the one of a settlement that is nearest to a cell; -1 where it has none. */
   readonly quarterAt: (cell: number, town: number) => number;
@@ -252,12 +254,13 @@ export function laidOut(job: CloserJob): Laid {
     return { cell, on };
   });
 
-  const townOn = (cell: number) => (builtAt(cell) >= 0 ? builtAt(cell) : land.insideOf(ground[cell]));
+  const walledAt = (cell: number) => land.insideOf(ground[cell]);
+  const townOn = (cell: number) => (builtAt(cell) >= 0 ? builtAt(cell) : walledAt(cell));
   const townAt = (cell: number): number => {
     const town = townOn(cell);
     return town >= 0 || !drawn.walls.has(cell) || isBarred(cell) ? town : grid.neighbours[cell].map(townOn).find(one => one >= 0) ?? -1;
   };
-  return { grid, cellAt, spotAt, isInPart, cells, within, taken, isBarred, waterAt, isDry, off: fields.rises, rivers: drawn.rivers, walls: drawn.walls, builtAt, townAt, quarterAt, buildings };
+  return { grid, cellAt, spotAt, isInPart, cells, within, taken, isBarred, waterAt, isDry, off: fields.rises, rivers: drawn.rivers, walls: drawn.walls, builtAt, walledAt, townAt, quarterAt, buildings };
 }
 
 /** Cells by their rows on the closer map, from one column to another. */
