@@ -1,4 +1,4 @@
-import { cellsWhere, offEdge, type Grid } from './grid.js';
+import { cellsWhere, isAtOpen, offEdge, type Grid } from './grid.js';
 import { Queue, reach, type Reach } from './reach.js';
 
 /** The water on the land. */
@@ -26,17 +26,17 @@ export function flowOf(grid: Grid, isLand: Uint8Array, heights: Float64Array): R
 
 /**
  * The water of a map: the cells `lakes` and what sea the land shuts in, the rivers `laid`, and at most `many` more along `flow`. Each of those
- * laid goes from its spring to the cell of the water it flows into, or to the edge of the map.
+ * laid goes from its spring to the cell of the water it flows into, or to the edge of the map. None of the others comes through a cell that `isShut`, but in a river laid.
  */
-export function watersOf(grid: Grid, isLand: Uint8Array, lakes: readonly number[], flow: Reach, laid: Waters['rivers'], many: number): Waters {
+export function watersOf(grid: Grid, isLand: Uint8Array, lakes: readonly number[], flow: Reach, laid: Waters['rivers'], many: number, isShut: (cell: number) => boolean = () => false): Waters {
   const isLake = pondsOf(grid, isLand);
   for (const cell of lakes) isLake[cell] = 1;
-  return { isLake, rivers: riversOf(grid, isLand, isLake, flow, laid, many) };
+  return { isLake, rivers: riversOf(grid, isLand, isLake, flow, laid, many, isShut) };
 }
 
 /** By cell, whether it is sea shut in by land. */
 function pondsOf(grid: Grid, isLand: Uint8Array): Uint8Array {
-  const open = reach(grid, cellsWhere(grid, cell => !isLand[cell] && offEdge(grid, cell) === 0), (far, next) => (isLand[next] ? Infinity : far));
+  const open = reach(grid, cellsWhere(grid, cell => !isLand[cell] && isAtOpen(grid, cell)), (far, next) => (isLand[next] ? Infinity : far));
   return open.far.reduce((isPond, far, cell) => {
     if (!isLand[cell] && far > 0) isPond[cell] = 1;
     return isPond;
@@ -56,7 +56,7 @@ export function hollowsOf({ count, neighbours }: Grid, isLand: Uint8Array, heigh
 }
 
 /** The rivers `laid` and at most `many` more along the flow, the longest first; one that comes beside another goes into it. */
-function riversOf({ count, span, neighbours }: Grid, isLand: Uint8Array, isLake: Uint8Array, { order, before }: Reach, laid: Waters['rivers'], many: number): number[][] {
+function riversOf({ count, span, neighbours }: Grid, isLand: Uint8Array, isLake: Uint8Array, { order, before }: Reach, laid: Waters['rivers'], many: number, isShut: (cell: number) => boolean): number[][] {
   const land = order.filter(cell => isLand[cell]);
   const place = new Int32Array(count);
   order.forEach((cell, i) => {
@@ -95,9 +95,12 @@ function riversOf({ count, span, neighbours }: Grid, isLand: Uint8Array, isLake:
   // By their places in `order`, the longest first: of two alike the one nearer to the sea.
   const springs = new Queue();
   const lengths = new Int32Array(count);
+  /** By cell, whether what flows from it comes to its mouth or to a river laid without one that `isShut`. */
+  const isFree = new Uint8Array(count);
   for (const cell of land) {
     lengths[cell] = (isLake[cell] ? 0 : 1) + (next[cell] < 0 ? 0 : lengths[next[cell]]);
-    if (!isLake[cell] && lengths[cell] >= leastLength) springs.add(place[cell], -lengths[cell]);
+    if (!isShut(cell) && (next[cell] < 0 || isBeside[cell] || !isLand[next[cell]] || isFree[next[cell]])) isFree[cell] = 1;
+    if (isFree[cell] && !isLake[cell] && lengths[cell] >= leastLength) springs.add(place[cell], -lengths[cell]);
   }
   const longestSpring = (): number => {
     for (let first = springs.first(); first !== null; first = springs.first()) {

@@ -25,6 +25,8 @@ export interface CloserBend {
   readonly by: number;
   readonly gatherings: readonly Gathering[];
   readonly slides: readonly Slide[];
+  /** Where the corner of the map was before it grew, in cells of the closer one. */
+  readonly corner?: MapPoint;
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { MapPoint } from '../hex-layout.js';
 import { hash } from '../tile-noise.js';
-import type { Grid } from './grid.js';
+import { isInFirst, type Grid } from './grid.js';
 
 const WHOLE = 4294967296;
 /** What takes a point to the grid of triangles that {@link rolling} is made on, and back. */
@@ -20,7 +20,8 @@ export class Chance {
   private readonly salt: number;
   private calls = 0;
 
-  constructor(seed: string | number) {
+  /** @param corner Where the corner of the map was before it grew: hills and hollows are counted from there. */
+  constructor(seed: string | number, private readonly corner: MapPoint = { x: 0, y: 0 }) {
     let salt = 0;
     [...String(seed)].forEach((letter, i) => {
       salt = hash(letter.codePointAt(0)!, i + 1, salt) * WHOLE;
@@ -50,7 +51,9 @@ export class Chance {
       layers.push({ across, share, salt: this.nextSalt() });
       share *= rough;
     }
-    return ({ x, y }) => {
+    const { corner } = this;
+    return at => {
+      const [x, y] = [at.x - corner.x, at.y - corner.y];
       let height = 0;
       for (const layer of layers) height += rolling(x / layer.across, y / layer.across, layer.salt) * layer.share;
       return height;
@@ -89,15 +92,33 @@ function slope(dx: number, dy: number, i: number, j: number, salt: number): numb
 
 /**
  * By cell, how `values` of `cells` compare, from 0 to 1: spread out by their order alone, and then so that half of them lie under `middle`.
- * With a `middle` of 0 all are 0, with 1 all are 1. Other cells have 0.
+ * With a `middle` of 0 all are 0, with 1 all are 1. Other cells have 0. One that came when the map grew has that of the nearest above it of those before.
  */
-export function sharesOf({ count }: Grid, cells: readonly number[], values: Float64Array, middle: number): Float64Array {
-  const shares = new Float64Array(count);
-  [...cells].sort((a, b) => values[a] - values[b] || a - b).forEach((cell, i) => {
+export function sharesOf(grid: Grid, cells: readonly number[], values: Float64Array, middle: number): Float64Array {
+  const shares = new Float64Array(grid.count);
+  const before = cells.filter(cell => isInFirst(grid, cell));
+  const compared = (before.length > 0 ? before : [...cells]).sort((a, b) => values[a] - values[b] || a - b);
+  const shareAt = (place: number) => {
     // Never 0 or 1, where one of the ends of `middle` would divide by 0.
-    const even = (i + 0.5) / cells.length;
+    const even = (place + 0.5) / compared.length;
     const under = even * middle;
-    shares[cell] = under / (under + (1 - even) * (1 - middle));
+    return under / (under + (1 - even) * (1 - middle));
+  };
+  compared.forEach((cell, i) => {
+    shares[cell] = shareAt(i);
   });
+  if (compared.length === cells.length) return shares;
+  for (const cell of cells) if (!isInFirst(grid, cell)) shares[cell] = shareAt(Math.min(placeIn(compared, values, values[cell]), compared.length - 1));
   return shares;
+}
+
+/** How many of `sorted` have less than `value`. */
+function placeIn(sorted: readonly number[], values: Float64Array, value: number): number {
+  let [low, high] = [0, sorted.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (values[sorted[middle]] < value) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }

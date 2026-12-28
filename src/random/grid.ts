@@ -3,14 +3,21 @@ import { centerAt, neighborsOf, type GridSize, type MapPoint } from '../hex-layo
 /** The cells of a map by their numbers, with where each is and what is beside it. */
 export interface Grid extends GridSize {
   readonly count: number;
-  /** The shorter side of the map, in cells: what the size of things on it goes by. */
+  /** The shorter side of the map, in cells, before it grew: what the size of things on it goes by. */
   readonly span: number;
   readonly centres: readonly MapPoint[];
   readonly neighbours: readonly (readonly number[])[];
+  readonly first: First;
 }
 
-export function gridOf(size: GridSize): Grid {
-  return gridFrom(size, 0, 0, neighboursIn(size));
+/** The size of a map before it grew, which all that goes by the size of it still goes by, and how many columns and rows there are before that now. Its corner is where points are counted from. */
+export interface First extends GridSize {
+  readonly left: number;
+  readonly top: number;
+}
+
+export function gridOf(size: GridSize, first: First = { cols: size.cols, rows: size.rows, left: 0, top: 0 }): Grid {
+  return gridFrom(size, -first.left, -first.top, neighboursIn(size), first);
 }
 
 /** What is beside what in the part that was made last: nearly all parts of a map are of one size, and this takes the most time and memory of a grid. */
@@ -22,9 +29,9 @@ export function gridOfPart({ cols, rows }: GridSize, left: number, top: number):
   return gridFrom({ cols, rows }, left, top, lastPart.neighbours);
 }
 
-function gridFrom({ cols, rows }: GridSize, left: number, top: number, neighbours: Grid['neighbours']): Grid {
+function gridFrom({ cols, rows }: GridSize, left: number, top: number, neighbours: Grid['neighbours'], first: First = { cols, rows, left: 0, top: 0 }): Grid {
   const count = cols * rows;
-  return { cols, rows, count, span: Math.min(cols, rows), centres: Array.from({ length: count }, (_, cell) => centerAt(left + cell % cols, top + Math.floor(cell / cols))), neighbours };
+  return { cols, rows, count, first, span: Math.min(first.cols, first.rows), centres: Array.from({ length: count }, (_, cell) => centerAt(left + cell % cols, top + Math.floor(cell / cols))), neighbours };
 }
 
 function neighboursIn({ cols, rows }: GridSize): Grid['neighbours'] {
@@ -45,8 +52,34 @@ export function offEdge({ cols, rows }: Grid, cell: number): number {
 }
 
 /** Whether a point, in cells, is past the edge of the map. */
-export function isOff({ cols, rows }: GridSize, { x, y }: MapPoint): boolean {
-  return x < 0 || y < 0 || x > cols || y > rows;
+export function isOff({ cols, rows, first: { left, top } }: Grid, { x, y }: MapPoint): boolean {
+  return x < -left || y < -top || x > cols - left || y > rows - top;
+}
+
+/** Whether a cell was on the map before it grew. */
+export function isInFirst({ cols, first }: Grid, cell: number): boolean {
+  const [col, row] = [cell % cols - first.left, Math.floor(cell / cols) - first.top];
+  return col >= 0 && row >= 0 && col < first.cols && row < first.rows;
+}
+
+/** Whether the sea is open in a cell where it is: at the edge of the map, and where that was before the map grew. */
+export function isAtOpen(grid: Grid, cell: number): boolean {
+  const { cols, first } = grid;
+  const [col, row] = [cell % cols - first.left, Math.floor(cell / cols) - first.top];
+  return offEdge(grid, cell) === 0 || (isInFirst(grid, cell) && (col === 0 || row === 0 || col === first.cols - 1 || row === first.rows - 1));
+}
+
+/** More than there are of anything in a row or a column of a map. */
+const MANY = 1 << 21;
+
+/** The number of what is in a column and a row, `cols` of which there were before the map grew: that number still, and another one for each that came since. */
+export function numberIn(cols: number, rows: number, col: number, row: number): number {
+  return col >= 0 && row >= 0 && col < cols && row < rows ? row * cols + col : (row + MANY / 2) * MANY + col + MANY / 2;
+}
+
+/** A number for a cell that it keeps when the map grows: what is left to chance goes by it. */
+export function lastingNumber({ cols, first }: Grid, cell: number): number {
+  return numberIn(first.cols, first.rows, cell % cols - first.left, Math.floor(cell / cols) - first.top);
 }
 
 /** How far two points are apart. */

@@ -48,6 +48,15 @@ const realm = worldMap({ world, cellSize: 5 });
 for (const problem of realm.problems) console.warn(sentenceOf(problem));
 // #endregion
 
+// #region grow
+import { frameFor } from 'pixel-hexmap/random';
+
+const wider: World = { ...world, places: [...world.places, { name: 'Northgate', at: { x: 20, y: -160 }, kind: 'town' }] };
+const frames = [realm.frame, frameFor(wider, 5, realm.frame)];
+const grown = worldMap({ world: wider, cellSize: 5, frame: frames });
+frames[1] = grown.frame;   // the list to keep with the map
+// #endregion
+
 // #region closer
 import { centerOf, type HexMap } from 'pixel-hexmap';
 import { closerCells, closerTown, closerWorld } from 'pixel-hexmap/random';

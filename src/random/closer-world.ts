@@ -17,6 +17,8 @@ import type { CloserTownJob } from './closer-town.js';
 import { workOn, type Place, type Plan, type Work } from './closer-work.js';
 import { farFrom, gridOf } from './grid.js';
 import { assertSeed } from './settings.js';
+import { framesIn, grownIn } from './stages.js';
+import type { WorldFrame } from './world.js';
 
 /** How many kilometres a cell of a closer map is across, or a little more or less where that goes into a cell of the first map a whole number of times. */
 export const CLOSER_CELL = 0.15;
@@ -61,6 +63,11 @@ export interface CloserWorldSettings {
   /** The same seed makes the same land. */
   readonly seed?: string | number;
   readonly towns?: readonly CloserTown[];
+  /**
+   * For a map that grew, all the frames that it had, as for `worldMap`, the last of them the one that this told with `map`: without them the land that was there
+   * looks another way from close up.
+   */
+  readonly frame?: WorldFrame | readonly WorldFrame[];
 }
 
 /** All of a map as somebody sees it who is there. Its size is that of the closer map, on which points and cells are those of any map of that size. */
@@ -108,13 +115,15 @@ interface Extent {
  * their real size, about a kilometre for a cell of the first map, with streets, walls, gates and bridges, and the woods, hills and fields that are too small for that. It is made part by part, each when it is asked for. Throws where the map has cells which
  * are as close already, or is a map with single houses.
  */
-export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorldSettings): CloserWorld {
+export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: CloserWorldSettings): CloserWorld {
   assertHexMap(map);
   if (!(cellSize >= 4 * CLOSER_CELL && cellSize < Infinity)) throw new Error(`\`cellSize\` is ${String(cellSize)}; there is a closer map from 0.6 km a cell.`);
   if (map.scale === 'village') throw new Error('A map with single houses has no closer one.');
   assertSeed(seed);
   assertTowns(towns, map);
   const by = Math.round(cellSize / CLOSER_CELL);
+  const { x, y } = frame ? grownIn(framesIn(frame), map) : { x: 0, y: 0 };
+  const grown = x > 0 || y > 0 ? { corner: { x: x * by, y: y * by } } : {};
   const size: GridSize = { cols: Math.ceil((map.cols + 0.5) * by), rows: Math.ceil((map.rows + 0.5) * by) };
   const first = gridOf(map);
   const looks = new CloserLooks(map.looks);
@@ -126,8 +135,8 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
   const land = new FirstLand(first, kinds, settlements, lines.walls, cell => map.cells[cell] !== UNSEEN);
   const gatherings = [...gatheringsOf(settlements.all)].sort((a, b) => a.middle.y - b.middle.y || a.middle.x - b.middle.x);
   const curves = curvesOf(lines, first, kinds, settlements);
-  const { towns: atWater, slides } = shoresOf(first, kinds, settlements, gatherings, bendOf({ cellSize, by, seed, gatherings, slides: [] }).bend, curves.rivers.map(pointsOn), by);
-  const bending: CloserBend = { cellSize, by, seed, gatherings, slides };
+  const { towns: atWater, slides } = shoresOf(first, kinds, settlements, gatherings, bendOf({ cellSize, by, seed, gatherings, slides: [], ...grown }).bend, curves.rivers.map(pointsOn), by);
+  const bending: CloserBend = { cellSize, by, seed, gatherings, slides, ...grown };
   const { bend } = bendOf(bending);
   const placed = { rivers: placedOf(curves.rivers), walls: placedOf(curves.walls), roads: placedOf(curves.roads) };
   const moving = [...gatherings.map(gatheringExtent), ...slides.map(slideExtent)];
@@ -248,7 +257,7 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [] }: CloserWorld
     const homes = works.map(({ town, work }) => homesOf(town, numberOf(town), work.homes.filter(([row, west, east]) => row >= whole.north && row < whole.south && east >= whole.west && west < whole.east))).filter(({ rows }) => rows.length > 0);
     const seen = inOrder([...cells.map(lookOf), ...[...rivers, ...walls, ...roads].map(([, , , , , , look]) => look), ...homes.map(({ look }) => look)]).filter(look => look >= 0);
     const job: CloserJob = {
-      version: VERSION, west: part.west, north: part.north, cols: part.cols, rows: part.rows, seed, cellSize, by, first: { cols: map.cols, rows: map.rows },
+      version: VERSION, west: part.west, north: part.north, cols: part.cols, rows: part.rows, seed, cellSize, by, ...grown, first: { cols: map.cols, rows: map.rows },
       cells: cells.map(cell => [cell, lookOf(cell), numberOf(settlements.of[cell]), numberOf(settlements.walledIn[cell]), land.traitsOf(cell)]),
       lands: [...lands.values()].map(([cell, inside, ...from]) => [cell, numberOf(inside), ...from]),
       kinds: seen.map(look => [look, kindOf(looks.all[look])]),

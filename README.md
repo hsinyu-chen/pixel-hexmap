@@ -347,7 +347,7 @@ After a change, only what belongs to it is to move. The third argument has the p
 - Give the old points of all that is to stay too, as they are and not rounded, or it may come to lie elsewhere.
 - All is counted from the first place, or from what that is placed by in the end, such as a land in the middle. To move it alone, give the points of all the others.
 - Where `scope.sea` is `null` and the `sea` of the first world has sides, set it to these, or the sea may change sides. Leave it `null` where that is empty: `[]` is for no sea at all, and no islands.
-- Give `worldMap` the [`frame`](#a-world-that-is-known-already) of the first map.
+- Give `worldMap` the [`frame`](#a-world-that-is-known-already) of the first map, or all that it had once it grew.
 - Where a place, a land and a lake have the same name, the point is that of the first of these. Give things names of their own to hold each.
 
 `guess` still tells of the setting alone, and a point that does not fit what that says is told as `not-as-said`. After a change that can be an island or a harbour on it too, as they were brought together when they were placed.
@@ -495,7 +495,31 @@ What comes back is a map and where things are on it: `places` has the cell of ea
 - With `streets`, `yards` or `halls` a ground with nothing but a `height` is built over like all around it, up to about 0.7, where hills begin. Give `worldMap` the `scale` that you draw the map in, `worldMap({ world, cellSize: 10, scale: 'village' })`: there `streets` are blocks of single houses, and yards and halls have a floor of `square`; without it `streets` are parts of a city, and the floor is `road`. No wall goes around a `walled` place in them.
 - A `pass` stays where it is said to be and gets mountains around it, but not with those three. Nothing tells whether a road goes over it, or whether there are other mountains there.
 
-When something in the world changes, a town that the player moves for example, give the `frame` of the first map again, `worldMap({ world, cellSize, frame: realm.frame })`: the land, the woods and the hills away from the change stay as they were for the most part. The first sea or island of a world changes more, about a fifth of what is far from it. Without it a town at the edge that moves makes another map of all. It takes the same `cellSize` and `seed` too. What lies outside of a given frame is told as `off-map`, but for `grounds`, which have no names; for a map with room for it leave `frame` out, which makes all of it another. A larger `width` and `height` of the world leave that room in the first map already. `frame` also has where a cell is in the world: `x` is `frame.left + centerOf(map, cell).x * cellSize`, and `y` is `frame.top + centerOf(map, cell).y * cellSize`.
+When something in the world changes, a town that the player moves for example, give the `frame` of the first map again, `worldMap({ world, cellSize, frame: realm.frame })`: the land, the woods and the hills away from the change stay as they were for the most part. The first sea or island of a world changes more, about a fifth of what is far from it. Without it a town at the edge that moves makes another map of all. It takes the same `cellSize` and `seed` too. What lies outside of a given frame is told as `off-map`, but for `grounds`, which have no names; [a map can grow](#a-map-that-grows) to have it too. `frame` also has where a cell is in the world: `x` is `frame.left + centerOf(map, cell).x * cellSize`, and `y` is `frame.top + centerOf(map, cell).y * cellSize`.
+
+### A map that grows
+
+To add something past the edge, a town in the north for example, let `frameFor` tell the frame that has it too, and give `worldMap` all the frames that the map had, the first one first. The coasts, woods, rivers and roads that were there stay in their cells.
+
+<!-- examples/random.ts#grow -->
+```ts
+import { frameFor } from 'pixel-hexmap/random';
+
+const wider: World = { ...world, places: [...world.places, { name: 'Northgate', at: { x: 20, y: -160 }, kind: 'town' }] };
+const frames = [realm.frame, frameFor(wider, 5, realm.frame)];
+const grown = worldMap({ world: wider, cellSize: 5, frame: frames });
+frames[1] = grown.frame;   // the list to keep with the map
+```
+
+The next time `frameFor(next, 5, grown.frame)` goes at the end of that list. `frameFor` gives back the same frame where nothing is missing, and it need not be added again. Give the list to [`closerWorld`](#the-land-from-close-up) too, as its `frame`: nothing tells when it is forgotten, and once the map has grown to the west or the north about a quarter of the land from close up is another.
+
+- On maps like the one above 1 or 2 in 100 of the old cells change on average, most of them for a road to a new place, or a river that goes another way to a new point. A new island or strait changes more, about 8 in 100.
+- It takes the same `cellSize` and `seed`. With another `cellSize` the map is another, and the list begins anew with its `frame`.
+- `villages` and `streams` are still the most on all of the map. Without them there are more as it grows.
+- The side that the sea is on goes by the first frame: a town added in the sea there has only a little land around it. One `bySea` on a side without a sea makes more than half of the map another.
+- To the west or the north a single tree, a house or the edge of a coast can be drawn another way, though each cell has what it had. To the east and the south the picture stays.
+- From close up a river that goes on past the old edge can be wider or narrower on some stretches, as it goes by the length of all of it.
+- Each frame in the list takes about as long as a map of its size, so leave out one that added nothing.
 
 ### The land from close up
 
@@ -533,9 +557,9 @@ const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where
 
 <img src="docs/closer.png" width="798" alt="Harrowgate from close up: a walled city with two rivers through it, the poorer houses in the east, a graveyard outside of the walls, fields, woods and a mountain around it.">
 
-`map` is any map that is not one of a village: one of `worldMap` or `randomMap`, one that a model wrote or one that somebody painted. `cellSize` is how many kilometres a cell of it is across, from 0.6. The same `seed` makes the same land, and a part has the same cells whatever is asked for beside it, so what is to be kept is the first map, the seed and what `towns` says. The closer map has `cols` × `rows` cells, `by` of them to one of the first map; points and cells on it are those of any map, for `cellAt` and `centerOf`. All of its parts have the same `looks`.
+`map` is any map that is not one of a village: one of `worldMap` or `randomMap`, one that a model wrote or one that somebody painted. `cellSize` is how many kilometres a cell of it is across, from 0.6. The same `seed` makes the same land, and a part has the same cells whatever is asked for beside it, so what is to be kept is the first map, the seed, what `towns` says and, for [a map that grew](#a-map-that-grows), the list of its frames. The closer map has `cols` × `rows` cells, `by` of them to one of the first map; points and cells on it are those of any map, for `cellAt` and `centerOf`. All of its parts have the same `looks`.
 
-- **Parts**: `job(part)` collects all that a part depends on, some kilobytes of plain data, and `closerCells(job)` makes the cells from that alone. So it can run in a worker, which needs no more than the job, and a hash of the job as JSON is the key to keep the cells under: when the map or a town changes, only the parts have another one that the change reaches. Only where a town gets a look that none before it in `towns` has, or the map a further one, the towns after it that have looks of their own are made anew too. So add new towns at the end. 256 × 256 cells take a third of a second.
+- **Parts**: `job(part)` collects all that a part depends on, some kilobytes of plain data, and `closerCells(job)` makes the cells from that alone. So it can run in a worker, which needs no more than the job, and a hash of the job as JSON is the key to keep the cells under: when the map or a town changes, only the parts have another one that the change reaches, but all of them where it grew to the west or the north. Only where a town gets a look that none before it in `towns` has, or the map a further one, the towns after it that have looks of their own are made anew too. So add new towns at the end. 256 × 256 cells take a third of a second.
 - **Where things are**: `closer(point)` tells where a point of the first map is on this one, for somebody on a journey, and `farther(point)` the other way, for a click. The first map has its towns larger than they are, and `straight(point)` is the other way as if it had them in their real size. So it tells what a click in or around a town is in `towns`: `(straight(point).x - straight(middle).x) * by / size` is the `x` of its `at`, with the `middle` and the `size` that the world has of that town, and `y` is the same. With the cells come `within`, the cell of the first map that each is in, and `quarters`, the quarter of a town, by its place in the `quarters` of the job, -1 for none.
 - **What a town has where** is in `towns`, each place by how far it is from `cell`: 1 is as far as the outermost houses are from the middle of the town, with `x` eastward and `y` southward. `quarters` are its parts: each house is of the nearest one, and there are houses around the middle of each that is at most 1.3 from that of the town, with a street to the others; `grounds` are what is outside, as far as their `size`; `buildings` are large ones, a `structure` unless they have a `look`. `spots` are what only has a name: they leave the map as it is, and a cell without a settlement can have them too, in kilometres. A castle that stands alone has no houses, and so no quarters. A town that nothing is said of has denser and poorer parts by chance.
 - **Nothing stands where it cannot**: a quarter, a building or a spot that would be in water is on the nearest land instead, and buildings and spots in a town, up to 1.3 from its middle, are beside houses. With `by: 'sea'`, `'lake'` or `'river'` a quarter, a building or a spot is at the shore, as near to `at` as there is one.

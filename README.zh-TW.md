@@ -347,7 +347,7 @@ if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.
 - 不該動的東西,也把舊的點一起給,照原值不要四捨五入;不給就可能換位置。
 - 所有東西都從第一個地點量起;它本身照別的東西來放時(例如中間的一塊地),就從那個東西量起。只想移動它,就把其他東西的點全部給進來。
 - `scope.sea` 是 `null`、第一次的 `world.sea` 又有方向時,把那些方向填進去,不然海可能換邊。第一次是空的就維持 `null`:`[]` 是完全沒有海,也沒有島。
-- `worldMap` 要給第一張地圖的 [`frame`](#已經有設定的世界)。
+- `worldMap` 要給第一張地圖的 [`frame`](#已經有設定的世界);地圖變大過就給它有過的每一個。
 - 地點、土地和湖同名時,給的點依這個順序只算第一個的。要各自固定,就取不同的名字。
 
 `guess` 仍然只看設定;定下來的點和設定的說法不合時,會列出 `not-as-said`。改動之後,島和島上的港口也可能列出來,因為放的時候就把它們移到一起了。
@@ -495,7 +495,31 @@ for (const problem of realm.problems) console.warn(sentenceOf(problem));
 - 用 `streets`、`yards`、`halls` 時,只寫了 `height` 的土地會跟周圍一樣蓋滿,高到 0.7 左右才會變成丘陵。`worldMap` 要給畫圖時用的 `scale`,例如 `worldMap({ world, cellSize: 10, scale: 'village' })`:這時 `streets` 是一棟棟房子組成的街廓,院子和廳室的地面是 `square`;不給的話,`streets` 是整片城市,地面是 `road`。`walled` 的地點在這三種裡沒有城牆。
 - `pass` 留在原本說的位置,周圍補上山(上面那三種除外)。有沒有路經過、附近有沒有別的山,都不會說。
 
-世界有變動時,例如玩家移動了一座城鎮,把第一張地圖的 `frame` 給回來,`worldMap({ world, cellSize, frame: realm.frame })`:離變動處遠的土地、樹林和丘陵大多維持原樣;世界第一次有海或島時變得多一些,遠處約有五分之一不同。不給的話,邊緣的城鎮一動,整張圖都會換掉。`cellSize` 和 `seed` 也要和第一張相同。落在 `frame` 外面的東西會列出 `off-map`,只有 `grounds` 沒有名字,不會列;要更大的圖就不給 `frame`,但整張圖都會換掉。第一張圖就把世界的 `width` 和 `height` 設大一點,可以先留下空間。`frame` 也能把格子換回世界的座標:`x` 是 `frame.left + centerOf(map, cell).x * cellSize`,`y` 是 `frame.top + centerOf(map, cell).y * cellSize`。
+世界有變動時,例如玩家移動了一座城鎮,把第一張地圖的 `frame` 給回來,`worldMap({ world, cellSize, frame: realm.frame })`:離變動處遠的土地、樹林和丘陵大多維持原樣;世界第一次有海或島時變得多一些,遠處約有五分之一不同。不給的話,邊緣的城鎮一動,整張圖都會換掉。`cellSize` 和 `seed` 也要和第一張相同。落在 `frame` 外面的東西會列出 `off-map`,只有 `grounds` 沒有名字,不會列;要把它們放進來,可以[把地圖變大](#把地圖變大)。`frame` 也能把格子換回世界的座標:`x` 是 `frame.left + centerOf(map, cell).x * cellSize`,`y` 是 `frame.top + centerOf(map, cell).y * cellSize`。
+
+### 把地圖變大
+
+要在地圖外面加東西,例如北邊的一座城鎮,用 `frameFor` 算出連它也包進來的 `frame`,再把這張地圖有過的每個 `frame` 都給 `worldMap`,第一個放最前面。原來的海岸、樹林、河和路都留在原來的格子上。
+
+<!-- examples/random.ts#grow -->
+```ts
+import { frameFor } from 'pixel-hexmap/random';
+
+const wider: World = { ...world, places: [...world.places, { name: 'Northgate', at: { x: 20, y: -160 }, kind: 'town' }] };
+const frames = [realm.frame, frameFor(wider, 5, realm.frame)];
+const grown = worldMap({ world: wider, cellSize: 5, frame: frames });
+frames[1] = grown.frame;   // the list to keep with the map
+```
+
+下次把 `frameFor(next, 5, grown.frame)` 加到這份列表的最後。沒有東西在外面時,`frameFor` 會傳回同一個 `frame`,不用再加一次。[`closerWorld`](#從近處看) 也要給同一份列表,設定名稱是 `frame`:忘了給不會有任何訊息,但地圖往西或往北變大過的話,從近處看的土地大約有四分之一會不一樣。
+
+- 像上面這種地圖,原來的格子平均每 100 格換掉 1 到 2 格,多半是通往新地點的路,或繞去新的點的河。新的島或海峽換得比較多,大約 100 格裡有 8 格。
+- `cellSize` 和 `seed` 要相同。換了 `cellSize` 就是另一張地圖,列表從它的 `frame` 重新開始。
+- `villages` 和 `streams` 仍然是整張地圖的上限;不給的話,地圖變大就會跟著變多。
+- 海在哪一側是照第一個 `frame` 定的:在那一側的海裡加城鎮,周圍只會有一小塊陸地。在沒有海的那一側加 `bySea` 的城鎮,一半以上的地圖會換掉。
+- 往西或往北變大時,格子的內容不變,但單棵樹、房子和海岸的邊緣可能畫得不一樣。往東和往南則連圖都不變。
+- 從近處看,接到舊邊緣外面的河,有些河段會變寬或變窄,因為河寬是照整條河的長度算的。
+- 列表裡每個 `frame` 大約要花做一張同樣大的地圖的時間,沒有多出東西的就不要放進去。
 
 ### 從近處看
 
@@ -533,9 +557,9 @@ const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where
 
 <img src="docs/closer.png" width="798" alt="從近處看 Harrowgate:有城牆的城,兩條河從中間穿過,東邊是比較窮的房子,城牆外有墓園,周圍是田、樹林和一座山。">
 
-`map` 可以是村莊尺度以外的任何地圖:`worldMap`、`randomMap` 產生的,模型寫的,或有人畫的。`cellSize` 是它的一格有幾公里,最小 0.6。同一個 `seed` 畫出來的是同一片土地,一塊的格子也不會因為旁邊要了哪些塊而不同,所以要保存的是原本那張地圖、種子和 `towns` 寫的內容。細圖有 `cols` × `rows` 格,原本的一格是細圖的 `by` 格;細圖上的點和格子跟任何地圖一樣,可以用 `cellAt`、`centerOf`。每一塊的地形都查同一份 `looks`。
+`map` 可以是村莊尺度以外的任何地圖:`worldMap`、`randomMap` 產生的,模型寫的,或有人畫的。`cellSize` 是它的一格有幾公里,最小 0.6。同一個 `seed` 畫出來的是同一片土地,一塊的格子也不會因為旁邊要了哪些塊而不同,所以要保存的是原本那張地圖、種子和 `towns` 寫的內容;[變大過的地圖](#把地圖變大)還要保存 `frame` 的列表。細圖有 `cols` × `rows` 格,原本的一格是細圖的 `by` 格;細圖上的點和格子跟任何地圖一樣,可以用 `cellAt`、`centerOf`。每一塊的地形都查同一份 `looks`。
 
-- **分塊**:`job(part)` 收集這一塊用到的所有東西,是幾 KB 的純資料,`closerCells(job)` 只從它算出格子。所以可以放在 worker 裡算,worker 只需要這份資料;把它的 JSON 雜湊起來,就是保存這一塊用的鍵:地圖或城鎮改了,只有真的受影響的塊會換鍵。例外是某座城多了一種排在它前面的城都沒有的地形,或原本地圖的 `looks` 多了一種:排在後面、自己寫了地形的城也會換鍵。所以新的城加在 `towns` 最後面。256 × 256 格大約要三分之一秒。
+- **分塊**:`job(part)` 收集這一塊用到的所有東西,是幾 KB 的純資料,`closerCells(job)` 只從它算出格子。所以可以放在 worker 裡算,worker 只需要這份資料;把它的 JSON 雜湊起來,就是保存這一塊用的鍵:地圖或城鎮改了,只有真的受影響的塊會換鍵;往西或往北變大時,每一塊都會換。例外是某座城多了一種排在它前面的城都沒有的地形,或原本地圖的 `looks` 多了一種:排在後面、自己寫了地形的城也會換鍵。所以新的城加在 `towns` 最後面。256 × 256 格大約要三分之一秒。
 - **位置換算**:`closer(point)` 是原本地圖上的一點在細圖的哪裡,標旅途中的人用;`farther(point)` 是反方向,點了細圖要換回去用。原本的地圖把城鎮畫得比實際大;`straight(point)` 也是反方向,但當作城鎮在那張圖上就是實際大小。要知道在城裡或城外點的一點,在 `towns` 裡該怎麼寫,就用它:`at` 的 `x` 是 `(straight(point).x - straight(middle).x) * by / size`,`middle` 和 `size` 用 `closerWorld` 給那座城鎮的;`y` 也一樣算。跟格子一起拿到的 `within` 是每一格在原本地圖的哪一格,`quarters` 是在城鎮的哪一區,號碼查 job 的 `quarters`,不屬於任何一區是 -1。
 - **城鎮裡哪裡有什麼**寫在 `towns`,位置是離 `cell` 多遠:1 是城鎮中心到最外圈房子的距離,`x` 往東、`y` 往南。`quarters` 是城區,每棟房子屬於最近的那一區,離城中心 1.3 以內的每一區,中心周圍都有房子,也有街接到其他區;`grounds` 是城外的地,範圍到 `size` 為止;`buildings` 是大建築,沒寫 `look` 就是 `structure`。`spots` 是只要標名字的地方,地圖不會因為它改變;沒有城鎮的格子也可以寫 `spots`,那時以公里為單位。單獨一座的城堡沒有房子,也就沒有城區。沒有寫到的城鎮,哪裡密、哪裡窮由種子決定。
 - **東西站得住腳**:城區、建築、`spots` 會落在水裡的,移到最近的陸地;城裡(離中心 1.3 以內)的建築和 `spots` 都在房子旁邊。城區、建築、`spots` 可以寫 `by: 'sea'`、`'lake'` 或 `'river'`,就放到離 `at` 最近的岸邊。

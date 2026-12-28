@@ -9,5 +9,6 @@ export { LANDS, type Land } from './land.js';
 export { randomMap, type RandomMap } from './random-map.js';
 export type { RandomMapSettings } from './settings.js';
 export { worldMap, type WorldMap, type WorldMapSettings } from './world-map.js';
+export { frameFor } from './stages.js';
 export { sentenceOf, type MapProblem, type ThingKind } from './world-problem.js';
 export { BETWEENS, DIRECTIONS, WAYS, WORLD_PLACE_KINDS, type Between, type Direction, type Ways, type World, type WorldFrame, type WorldGround, type WorldLake, type WorldPlace, type WorldPlaceKind, type WorldRiver } from './world.js';

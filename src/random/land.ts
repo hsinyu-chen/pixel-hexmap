@@ -37,7 +37,7 @@ export function heightsOf(grid: Grid, isLand: Uint8Array, rough: Float64Array, c
 
 /** How warm and how wet it is by cell, each against the other cells of the map. */
 export function warmthOf(grid: Grid, chance: Chance): Float64Array {
-  return chance.field(grid, Math.max(5, grid.span / 1.3), 0.42).map((value, cell) => value + NORTH * Math.floor(cell / grid.cols) / grid.rows);
+  return chance.field(grid, Math.max(5, grid.span / 1.3), 0.42).map((value, cell) => value + NORTH * (Math.floor(cell / grid.cols) - grid.first.top) / grid.first.rows);
 }
 
 export function wetnessOf(grid: Grid, chance: Chance): Float64Array {
@@ -50,8 +50,8 @@ function marked({ count }: Grid, cells: readonly number[]): Uint8Array {
   return is;
 }
 
-/** Where a cell is on the map, from -1 at one edge to 1 at the other, eastward and southward. */
-export function placeOf({ cols, rows, centres }: Grid, cell: number): readonly [x: number, y: number] {
+/** Where a cell is on the map as it was before it grew, from -1 at one edge of that to 1 at the other, eastward and southward. */
+export function placeOf({ first: { cols, rows }, centres }: Grid, cell: number): readonly [x: number, y: number] {
   return [2 * centres[cell].x / (cols + 0.5) - 1, 2 * centres[cell].y / (rows + 0.5) - 1];
 }
 

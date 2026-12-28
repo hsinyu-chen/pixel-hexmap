@@ -47,7 +47,7 @@ export function randomMap(settings: RandomMapSettings = {}): RandomMap {
   };
   const { groundOf, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, BUILT);
 
-  const towns = townsOf(grid, dry.filter(cell => !isWater(cell)), groundOf, isWater, mostTowns, chance);
+  const towns = townsOf(grid, dry.filter(cell => !isWater(cell)), groundOf, isWater, mostTowns, chance.rolls());
   const roads = roadsOf(grid, towns, roadLand);
   put('road', roads.flat());
   put('structure', towns);
