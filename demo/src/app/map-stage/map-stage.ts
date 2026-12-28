@@ -63,9 +63,10 @@ export class MapStage {
     const near = this.near.map();
     return near ? { levels: near.levels, ...this.state.style(), onBetter: listener => near.onBetter(listener) } : this.state.map();
   });
-  private readonly shown = signal<HexMap | GrowingMap | null>(null);
-  /** The land from close up is asked for, and nothing of it shows yet. */
-  protected readonly isOpening = computed(() => this.near.isOpening() || (this.near.map() !== null && !this.isGrowing(this.shown())));
+  /** The last map that showed, and which of {@link MapState.opened} that was. */
+  private readonly shown = signal<{ readonly map: HexMap | GrowingMap; readonly opened: object } | null>(null);
+  /** There is nothing to see yet since the last map was opened: for a large one that takes far longer than to fetch it. */
+  protected readonly isOpening = computed(() => this.near.isOpening() || (this.near.map() ? !this.isGrowing(this.shown()?.map) : this.shown()?.opened !== this.state.opened()));
   private readonly sight = signal<Sight | null>(null);
   /** Some of what is in the window is rough still. */
   protected readonly isGettingBetter = computed(() => {
@@ -204,11 +205,12 @@ export class MapStage {
   }
 
   protected noteShown(map: HexMap | GrowingMap): void {
-    this.shown.set(map);
+    // The one before can still be told of after another was opened.
+    if (map === this.pictured()) this.shown.set({ map, opened: this.state.opened() });
   }
 
-  private isGrowing(map: HexMap | GrowingMap | null): boolean {
-    return map !== null && 'levels' in map && map.levels === this.near.map()?.levels;
+  private isGrowing(map: HexMap | GrowingMap | undefined): boolean {
+    return map !== undefined && 'levels' in map && map.levels === this.near.map()?.levels;
   }
 
   private listen(): void {

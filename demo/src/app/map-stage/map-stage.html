@@ -1,4 +1,4 @@
-<div #box class="scroll" [inert]="state.isMaking() || isOpening()" (pointerdown)="press($event)" (pointermove)="move($event)" (pointerup)="isHeld.set(false)" (pointercancel)="isHeld.set(false)" (lostpointercapture)="isHeld.set(false)" (pointerleave)="leave()" (scroll)="look()">
+<div #box class="scroll" [inert]="state.isMaking() || (state.near() !== null && isOpening())" (pointerdown)="press($event)" (pointermove)="move($event)" (pointerup)="isHeld.set(false)" (pointercancel)="isHeld.set(false)" (lostpointercapture)="isHeld.set(false)" (pointerleave)="leave()" (scroll)="look()">
   <div #surface class="surface" role="application" tabindex="0" [attr.aria-label]="label()" aria-describedby="map-keys"
     [class.exploring]="state.tool() === 'explore'" [class.moving]="state.near()" [class.held]="isHeld()" [style.width.px]="span().width * side()" [style.height.px]="span().height * side()"
     (click)="tap($event)" (keydown)="key($event)" (focus)="focus($event)">
