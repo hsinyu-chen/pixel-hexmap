@@ -47,13 +47,28 @@ nav button {
   gap: 0.35rem;
 }
 
-.top button, .bar button {
+.source {
+  display: flex;
+  align-items: center;
+  padding-inline: 0.45em;
+  border: 1px solid;
+  border-radius: 2px;
+  font-size: 0.875rem;
+}
+
+.source svg {
+  width: 1.3em;
+  height: 1.3em;
+  fill: currentColor;
+}
+
+.top button, .source, .bar button {
   border-color: #6f8496;
   background: #22303d;
   color: #f4ecdb;
 }
 
-.top button:hover, .bar button:hover:not(:disabled) {
+.top button:hover, .source:hover, .bar button:hover:not(:disabled) {
   background: #33475a;
 }
 

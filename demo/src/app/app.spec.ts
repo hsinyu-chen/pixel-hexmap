@@ -636,6 +636,15 @@ describe('App', () => {
     expect(document.activeElement!.textContent.trim()).toBe('English');
   });
 
+  it('leads to the source code, on a page of its own so that the map stays', async () => {
+    const link = host.querySelector<HTMLAnchorElement>('nav a')!;
+    expect(link.href).toBe('https://github.com/hsinyu-chen/pixel-hexmap');
+    expect(link.target).toBe('_blank');
+    expect(link.getAttribute('aria-label')).toBe('Source code on GitHub');
+    await click('nav button', '中文');
+    expect(link.getAttribute('aria-label')).toBe('GitHub 上的原始碼');
+  });
+
   describe('where the link is copied', () => {
     const LINK = /^(.*)#map=(.+)$/;
     afterEach(() => history.replaceState(null, '', '/'));

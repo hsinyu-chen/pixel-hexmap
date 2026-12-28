@@ -7,6 +7,7 @@ export const ZH_TW: Words = {
   introPaint: '這一張可以直接畫。',
   savePicture: '存成圖片',
   copyLink: '複製連結',
+  sourceCode: 'GitHub 上的原始碼',
 
   map: '地圖',
   mapOf: name => `${name}的地圖`,
