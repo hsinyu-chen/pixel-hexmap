@@ -24,8 +24,8 @@ export function closerBend(data: CloserBend): { closer(point: MapPoint): MapPoin
   return { closer: point => bend.closer(point), farther: point => bend.spread(bend.straightened(point)), straight: point => bend.straightened(point) };
 }
 
-export function bendOf({ cellSize, by, seed, gatherings, slides }: CloserBend): { readonly bend: Bend; readonly chance: Chance } {
-  const chance = new Chance(seed);
+export function bendOf({ cellSize, by, seed, gatherings, slides, corner }: CloserBend): { readonly bend: Bend; readonly chance: Chance } {
+  const chance = new Chance(seed, corner);
   return { bend: new Bend(gatherings, slides, by, Math.min(1, TOWN_CELL / cellSize), chance), chance };
 }
 

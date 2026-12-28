@@ -20,7 +20,8 @@ export class Chance {
   private readonly salt: number;
   private calls = 0;
 
-  constructor(seed: string | number) {
+  /** @param corner Where the corner of the map was before it grew: hills and hollows are counted from there. */
+  constructor(seed: string | number, private readonly corner: MapPoint = { x: 0, y: 0 }) {
     let salt = 0;
     [...String(seed)].forEach((letter, i) => {
       salt = hash(letter.codePointAt(0)!, i + 1, salt) * WHOLE;
@@ -50,7 +51,9 @@ export class Chance {
       layers.push({ across, share, salt: this.nextSalt() });
       share *= rough;
     }
-    return ({ x, y }) => {
+    const { corner } = this;
+    return at => {
+      const [x, y] = [at.x - corner.x, at.y - corner.y];
       let height = 0;
       for (const layer of layers) height += rolling(x / layer.across, y / layer.across, layer.salt) * layer.share;
       return height;

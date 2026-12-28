@@ -11,6 +11,8 @@ import type { CloserBend, CloserJob } from './closer-job.js';
 import { closerWorld, type CloserTown, type CloserWorld } from './closer-world.js';
 import { farFrom, gridOf, stepsFrom } from './grid.js';
 import { randomMap } from './random-map.js';
+import { worldMap, type WorldMap } from './world-map.js';
+import type { World, WorldFrame } from './world.js';
 
 /** How many pairs of cells of `of` that are beside each other on the first map have both ends on `part`, and those of them that do not hang together there. */
 const apart = (whole: HexMap, { map: part, middles }: Part, of: readonly string[], over: readonly string[]) => {
@@ -51,6 +53,31 @@ describe('closerWorld', () => {
     // A town that is moved to the shore, with houses, streets and buildings where the first map has none.
     const { world: coast } = byTheSea(3);
     expectSame(coast, partAt(coast, coast.towns[0].middle, 120, 100), 40);
+  });
+
+  it('has the same land where a map was before it grew, with all of its frames', () => {
+    const [cellSize, seed] = [5, 4];
+    const world: World = { width: 300, height: 250, ways: 'tracks', sea: ['east'], places: [{ name: 'A', at: { x: 0, y: 0 }, kind: 'city' }, { name: 'B', at: { x: -60, y: 40 }, kind: 'village' }] };
+    const first = worldMap({ world, cellSize, seed });
+    const grown = worldMap({ world, cellSize, seed, frame: [first.frame, { ...first.frame, left: first.frame.left - 15, top: first.frame.top - 20 }] });
+    const frame = [first.frame, grown.frame];
+    const from = ({ map, places }: WorldMap, frames: readonly WorldFrame[]) => closerWorld({ map, cellSize, seed, towns: [{ cell: places[0], buildings: rowOf(3) }], frame: frames });
+    const [before, after] = [from(first, frame.slice(0, 1)), from(grown, frame)];
+    const looksOn = (one: CloserWorld, part: MapPart) => Array.from(cellsIn(one, part).cells, look => (look < 0 ? null : one.looks[look]));
+    for (const cell of first.places) {
+      const part = partAt(before, before.closer(centerOf(first.map, cell)), 120, 80);
+      expect(looksOn(after, { ...part, west: part.west + 3 * after.by, north: part.north + 4 * after.by })).toEqual(looksOn(before, part));
+    }
+  });
+
+  it('throws for frames whose last is not that of the map', () => {
+    const last = { left: 0, top: 0, right: map.cols * 5, bottom: map.rows * 5 };
+    const first = { ...last, left: 10, top: 10 };
+    expect(() => closerWorld({ map, cellSize: 5, frame: [first, last] })).not.toThrow();
+    for (const other of [{ ...last, bottom: last.bottom + 5 }, { ...last, left: 2 }, { ...last, top: 5, bottom: last.bottom + 5 }]) expect(() => closerWorld({ map, cellSize: 5, frame: [first, other] })).toThrow('The last `frame` is ');
+    // The map grew, and its last frame was left out.
+    for (const frame of [{ ...last, right: last.right - 10 }, [{ ...last, right: last.right - 10 }]]) expect(() => closerWorld({ map, cellSize: 5, frame })).toThrow('The last `frame` is ');
+    expect(() => closerWorld({ map, cellSize: 5, frame: [] })).toThrow('`frame` is ');
   });
 
   it('has the same land on every part of maps of all sizes', () => {

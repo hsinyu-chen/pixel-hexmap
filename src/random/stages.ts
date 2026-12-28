@@ -1,3 +1,4 @@
+import type { GridSize, MapPoint } from '../hex-layout.js';
 import { gridOf, type First, type Grid } from './grid.js';
 import { frameOf } from './world-land.js';
 import type { World, WorldFrame } from './world.js';
@@ -89,4 +90,16 @@ export function frameFor(world: World, cellSize: number, shown: WorldFrame): Wor
     right: left + stepsTo((Math.max(shown.right, wanted.right) - left) / cellSize) * cellSize,
     bottom: top + stepsTo((Math.max(shown.bottom, wanted.bottom) - top) / cellSize) * cellSize,
   };
+}
+
+/** How many columns and rows the last of `frames` has before the first, by the size of its `map`: the unit of the frames can be another than that of the map. Throws where the last is not that of the map. */
+export function grownIn(frames: readonly WorldFrame[], { cols, rows }: GridSize): MapPoint {
+  const [first, last] = [frames[0], frames[frames.length - 1]];
+  const [wide, high] = [last.right - last.left, last.bottom - last.top];
+  // The cells at the right and at the bottom of a map that has not grown can go past its frame.
+  const isOfSize = Math.max(wide / cols, high / rows) < Math.min(wide / (cols - 1), high / (rows - 1)) * (1 + COUNTED_OFF);
+  const [x, y] = [first.left - last.left, first.top - last.top].map(far => far * cols / wide);
+  const isWhole = (far: number) => far > -COUNTED_OFF && Math.abs(far - Math.round(far)) < COUNTED_OFF * cols;
+  if (!isOfSize || !isWhole(x) || !isWhole(y) || Math.round(y) % ROWS !== 0) throw new Error(`The last \`frame\` is ${JSON.stringify(last)}, which is not that of the \`map\` of ${cols} × ${rows} cells; it takes the \`frame\` that \`worldMap\` told with it, after those before.`);
+  return { x: Math.round(x), y: Math.round(y) };
 }
