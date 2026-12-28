@@ -18,10 +18,10 @@ export const MOST_OFF = OFF / (1 - ROUGH);
 export const finerBy = (finer: number, at: number): number => (at - PAD) * finer + PAD;
 export const coarserBy = (finer: number, at: number): number => (at - PAD) / finer + PAD;
 
-/** Where points of a map are on the closer one, and the other way: what `closer` and `farther` of `closerWorld` do, from its `bend` alone. */
-export function closerBend(data: CloserBend): { closer(point: MapPoint): MapPoint; farther(point: MapPoint): MapPoint } {
+/** Where points of a map are on the closer one, and the other way: what `closer`, `farther` and `straight` of `closerWorld` do, from its `bend` alone. */
+export function closerBend(data: CloserBend): { closer(point: MapPoint): MapPoint; farther(point: MapPoint): MapPoint; straight(point: MapPoint): MapPoint } {
   const { bend } = bendOf(data);
-  return { closer: point => bend.closer(point), farther: point => bend.spread(bend.straightened(point)) };
+  return { closer: point => bend.closer(point), farther: point => bend.spread(bend.straightened(point)), straight: point => bend.straightened(point) };
 }
 
 export function bendOf({ cellSize, by, seed, gatherings, slides }: CloserBend): { readonly bend: Bend; readonly chance: Chance } {

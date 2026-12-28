@@ -131,12 +131,12 @@ describe('closerWorld', () => {
   it('takes them so from its `bend` alone, as JSON', () => {
     const [river] = COASTS.mouth;
     for (const [first, world] of [[map, closerWorld({ map, cellSize: 5, seed: 2 })], [byTheSea(2).one, byTheSea(2).world], [river, closerWorld({ map: river, cellSize: 5, seed: 'a' })]] as const) {
-      const { closer, farther } = closerBend(JSON.parse(JSON.stringify(world.bend)) as CloserBend);
+      const { closer, farther, straight } = closerBend(JSON.parse(JSON.stringify(world.bend)) as CloserBend);
       expect(world.bend.gatherings.length).toBeGreaterThan(0);
       for (let cell = 0; cell < first.cells.length; cell++) {
         const at = centerOf(first, cell);
         const there = world.closer(at);
-        expect([closer(at), farther(there)]).toEqual([there, world.farther(there)]);
+        expect([closer(at), farther(there), straight(there)]).toEqual([there, world.farther(there), world.straight(there)]);
       }
     }
     expect(closerWorld({ map: river, cellSize: 5, seed: 'a' }).bend.slides.length).toBe(1);

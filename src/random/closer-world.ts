@@ -71,12 +71,14 @@ export interface CloserWorld extends GridSize {
   readonly looks: readonly TerrainLook[];
   /** For each of the `towns` where its middle is, and how many cells from there its outermost houses are: 1 in what the settings say. */
   readonly towns: readonly { readonly middle: MapPoint; readonly size: number }[];
-  /** What `closerBend` has {@link closer} and {@link farther} from, where the world itself is not, such as beside a worker that has it. */
+  /** What `closerBend` has {@link closer}, {@link farther} and {@link straight} from, where the world itself is not, such as beside a worker that has it. */
   readonly bend: CloserBend;
   /** Where a point of the first map is on this one. */
   closer(point: MapPoint): MapPoint;
   /** Where a point of this one is on the first map. */
   farther(point: MapPoint): MapPoint;
+  /** Where a point of this one would be on the first map with every settlement there in its real size, and at the shore where it was moved to that. From there to the same of the `middle` of a town is what `at` is in the settings, times its `size` over {@link by}. */
+  straight(point: MapPoint): MapPoint;
   /** What `closerCells` makes a part from. Throws for one that is not all on the map. */
   job(part: MapPart): CloserJob;
   /** What `closerTown` tells about one of the `towns` from, by its place among them. */
