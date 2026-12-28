@@ -12,9 +12,13 @@ const [RAGGED, LEAST_LAND] = [0.4, 30];
 /** Where something should be in a town. */
 export interface Wish {
   readonly at: number;
+  /** The same where it is not at any water: with its quarter, which can be somewhere else than was said. */
+  readonly inland: number;
   readonly by: Water | undefined;
   /** Whether it is in the town and not only near it. */
   readonly isIn: boolean;
+  /** Whether a cell at the water is one that it can be put on. */
+  readonly isClose: (cell: number) => boolean;
 }
 
 /** Cells in rows, from one column to another. */
@@ -25,6 +29,8 @@ export class Stands {
   readonly hasHouses: boolean;
 
   private readonly taken: Uint8Array;
+  /** The cells that something without a building is at. */
+  private readonly spots = new Set<number>();
   /** Whether a cell is dry, no wall, and on no small island but one with houses of the town. */
   private readonly isFirm: (cell: number) => boolean;
 
@@ -38,14 +44,26 @@ export class Stands {
     this.isFirm = cell => pieces[cell] >= 0 && (sizes.get(pieces[cell])! >= LEAST_LAND || settled.has(pieces[cell])) && !laid.walls.has(cell);
   }
 
-  /** The cell that something without a building is at; null where nothing is dry. One that is to be by water of which there is none is where it would be without. */
+  /** The cell that something without a building is at; null where nothing is dry. One that is to be by water of which there is none close by is where it would be without. */
+  place(wish: Wish): number | null {
+    return this.shore(wish) ?? this.placeOf({ ...wish, at: wish.inland, by: undefined });
+  }
+
+  /** The same for something that nothing else is to be at. */
   spot(wish: Wish): number | null {
-    return this.placeOf(wish) ?? (wish.by ? this.placeOf({ ...wish, by: undefined }) : null);
+    const cell = this.place(wish);
+    if (cell !== null) this.spots.add(cell);
+    return cell;
+  }
+
+  /** The cell at the water that something without a building is to be by; null for one that is to be by none, and where none is close. */
+  shore(wish: Wish): number | null {
+    return wish.by ? this.placeOf(wish) : null;
   }
 
   /** The cell that a large building stands on, and keeps the next one from; null where it has no room. */
   building(wish: Wish): number | null {
-    const cell = this.roomFor(wish) ?? (wish.by ? this.roomFor({ ...wish, by: undefined }) : null);
+    const cell = (wish.by ? this.roomFor(wish) : null) ?? this.roomFor({ ...wish, at: wish.inland, by: undefined });
     if (cell !== null) this.taken[cell] = TAKEN.building;
     return cell;
   }
@@ -83,26 +101,29 @@ export class Stands {
     return this.taken[cell] === TAKEN.houses && this.laid.builtAt(cell) === this.town;
   }
 
-  private placeOf({ at, by, isIn }: Wish): number | null {
+  private placeOf(wish: Wish): number | null {
+    const { at, by, isIn } = wish;
     const { grid } = this.laid;
-    const isRight = this.isRightFor(by);
+    const isFit = this.isRightFor(wish);
+    const isRight = (cell: number) => isFit(cell) && !this.spots.has(cell);
     if (by || !isIn || !this.hasHouses) return this.nearest(at, isRight);
     if (isRight(at) && [...stepsFrom(grid, at, AMONG).keys()].some(cell => this.isHouse(cell))) return at;
-    return this.nearest(at, cell => this.isFirm(cell) && (this.isHouse(cell) || grid.neighbours[cell].some(beside => this.isHouse(beside))));
+    return this.nearest(at, cell => isRight(cell) && (this.isHouse(cell) || grid.neighbours[cell].some(beside => this.isHouse(beside))));
   }
 
-  private roomFor({ at, by, isIn }: Wish): number | null {
+  private roomFor(wish: Wish): number | null {
+    const { at, by, isIn } = wish;
     const { grid } = this.laid;
-    const isRight = this.isRightFor(by);
+    const isRight = this.isRightFor(wish);
     const isFree = (cell: number) => isFreeFor(grid, this.taken, cell) && isRight(cell);
     const among = !by && isIn && this.hasHouses
       ? this.nearest(at, cell => this.isHouse(cell) && isFree(cell)) ?? this.nearest(at, cell => isFree(cell) && grid.neighbours[cell].some(beside => this.isHouse(beside))) : null;
     return among ?? this.nearest(at, isFree);
   }
 
-  private isRightFor(by: Water | undefined): (cell: number) => boolean {
+  private isRightFor({ by, isClose }: Wish): (cell: number) => boolean {
     const { grid, waterAt } = this.laid;
-    return cell => this.isFirm(cell) && (!by || grid.neighbours[cell].some(beside => waterAt(beside) === by));
+    return cell => this.isFirm(cell) && (!by || (isClose(cell) && grid.neighbours[cell].some(beside => waterAt(beside) === by)));
   }
 
   private isGround(cell: number): boolean {

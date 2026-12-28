@@ -584,15 +584,93 @@ describe('closerTown', () => {
   it('puts what is to be by the water at the shore, and says how far that is from where it was to be', () => {
     const [one, cell] = RIVERS.edge;
     const wish = { at: at(-0.8, 0) };
-    const plan = planOf(worldOf(one, 2, { cell, quarters: [{ ...wish, by: 'river', look: 'ruins' }], buildings: [{ ...wish, by: 'river' }, wish], spots: [{ ...wish, by: 'river' }, { ...wish, by: 'sea' }, wish] }));
+    const plan = planOf(worldOf(one, 2, { cell, quarters: [{ ...wish, by: 'river', look: 'ruins' }], buildings: [{ ...wish, by: 'river' }], spots: [{ ...wish, by: 'river' }] }));
     for (const thing of [plan.quarters[0]!, plan.buildings[0]!, plan.spots[0]!]) {
       expect(thing.water).toBeLessThan(1.2 * 5000 / 33);
       expect(thing.moved).toBeGreaterThan(500);
     }
     // There is no sea.
-    expect(plan.spots[1]).toEqual(plan.spots[2]);
-    expect(plan.spots[2]!.water).toBeGreaterThan(500);
-    expect(plan.buildings[1]!.moved).toBeLessThan(plan.buildings[0]!.moved);
+    const withSpot = (spot: { by?: 'sea' }) => planOf(worldOf(one, 2, { cell, buildings: [wish], spots: [{ ...wish, ...spot }] }));
+    const { buildings, spots } = withSpot({});
+    expect(withSpot({ by: 'sea' }).spots).toEqual([{ ...spots[0], water: null }]);
+    expect(spots[0]!.water).toBeGreaterThan(500);
+    expect(buildings[0]!.moved).toBeLessThan(plan.buildings[0]!.moved);
+  });
+
+  it('has what is in a quarter that is put at the water go along, but not what is nearer to another or at a water of its own', () => {
+    const [one, cell] = RIVERS.edge;
+    const [port, hill] = [{ at: at(-0.4, 0), by: 'river', look: 'ruins' }, { at: at(-0.8, 0.5), look: 'town' }] as const;
+    const things = [{ at: at(-0.4, 0.15) }, { at: at(-0.8, 0.4) }];
+    const plan = planOf(worldOf(one, 2, { cell, quarters: [port, hill], buildings: things, spots: [...things, { at: at(-0.4, -0.15), by: 'sea' }] }));
+    const farFromPort = (thing: TownThing | null) => farFrom(thing!.at, plan.quarters[0]!.at) / plan.size;
+    expect(plan.quarters[0]!.moved).toBeGreaterThan(500);
+    for (const thing of [plan.buildings[0], plan.spots[0], plan.spots[2]]) expect(farFromPort(thing)).toBeLessThan(0.45);
+    for (const thing of [plan.buildings[1], plan.spots[1]]) expect(thing!.moved).toBeLessThan(400);
+  });
+
+  it('leaves what is in a town where it is when a quarter outside of it goes to the water', () => {
+    const [one, cell] = COASTS.beach;
+    const things = [{ at: at(0, -0.9) }, { at: at(0, -1) }];
+    const planWith = (more: object) => {
+      const { quarters, buildings, spots } = planOf(worldOf(one, 1, { cell, quarters: [{ at: at(0, 0), look: 'town' }, { at: at(0, -1.5), look: 'industry', ...more }], buildings: things, spots: things }));
+      return { port: quarters[1]!.at, things: [...buildings, ...spots].map(thing => thing!.at) };
+    };
+    const [port, inland] = [planWith({ by: 'sea' }), planWith({})];
+    expect(farFrom(port.port, inland.port)).toBeGreaterThan(5);
+    expect(port.things).toEqual(inland.things);
+  });
+
+  it('has a town whose quarter finds no water of its kind as it would be without that', () => {
+    const [one, cell] = COASTS.beach;
+    const things = [{ at: at(1.1, 0.1) }, { at: at(0.9, -0.3) }];
+    const planWith = (more: object) => {
+      const world = worldOf(one, 1, { cell, quarters: [{ at: at(1.5, 0), look: 'city', ...more }, { at: at(0, 0), look: 'town' }], buildings: things, spots: things });
+      const { quarters, buildings, spots } = planOf(world);
+      return { quarters: quarters.map(quarter => quarter!.at), buildings, spots, bridges: world.townJob(0).land.bridges };
+    };
+    expect(planWith({ by: 'river' })).toEqual(planWith({}));
+  });
+
+  it('looks for the water of something in a town no farther than 1.5 from its middle, and for that of something farther out where it is', () => {
+    const [row, bare] = ['g g T g r g g g g', 'g g g g r g g g g'];
+    const [one, cell] = [drawn([bare, bare, bare, bare, row, bare, bare, bare, bare].join('\n'), { ...LETTERS, T: 'town' }), 4 * 9 + 2];
+    const wish = (x: number) => ({ at: at(x, 0), by: 'river' }) as const;
+    const spotsOf = (...spots: NonNullable<CloserTown['spots']>) => planOf(worldOf(one, 1, { cell, spots }));
+    const { spots, size } = spotsOf(wish(1), wish(20));
+    expect(2 * 33 / size).toBeGreaterThan(2);
+    expect(spots[0]).toEqual(spotsOf({ at: at(1, 0) }).spots[0]);
+    expect(spots[1]!.water).toBeLessThan(1.2 * 5000 / 33);
+  });
+
+  it('has no two spots in one cell', () => {
+    const [one, cell] = RIVERS.edge;
+    const { spots } = planOf(worldOf(one, 2, { cell, spots: Array.from({ length: 6 }, (_, i) => ({ at: at(0.2, 0), ...(i % 2 === 0 && { by: 'river' as const }) })) }));
+    expect(new Set(spots.map(spot => `${spot!.at.x} ${spot!.at.y}`)).size).toBe(6);
+  });
+
+  it('keeps quarters at one water apart as long as there is shore', () => {
+    const [one, cell] = RIVERS.edge;
+    const quarter = { at: at(0, 0), by: 'river', look: 'town' } as const;
+    const { quarters, size } = planOf(worldOf(one, 2, { cell, quarters: [quarter, quarter, quarter] }));
+    const far = (i: number, k: number) => farFrom(quarters[i]!.at, quarters[k]!.at) / size;
+    for (const [i, k] of [[0, 1], [0, 2], [1, 2]]) expect(far(i, k)).toBeGreaterThan(0.3);
+    for (const { water } of quarters.map(one => one!)) expect(water).toBeLessThan(1.2 * 5000 / 33);
+  });
+
+  it('has the quarters apart whichever comes first, also where there is no water of the kind that one is to be at', () => {
+    const [one, cell] = COASTS.beach;
+    const port = { at: at(1.1, 0), by: 'sea', look: 'city' } as const;
+    const mill = { at: at(1.1, 0), look: 'town' } as const;
+    const planWith = (...quarters: NonNullable<CloserTown['quarters']>) => {
+      const plan = planOf(worldOf(one, 2, { cell, quarters }));
+      return { size: plan.size, at: plan.quarters.map(quarter => quarter!.at) };
+    };
+    const { size, at: [sea, land] } = planWith(port, mill);
+    expect(farFrom(sea, land) / size).toBeGreaterThan(0.3);
+    for (const other of [mill, { ...mill, by: 'river' }, { ...mill, by: 'lake' }] as const) {
+      expect(planWith(port, other).at).toEqual([sea, land]);
+      expect(planWith(other, port).at).toEqual([land, sea]);
+    }
   });
 
   it('has a town beside water on the first map at that, and one with a river through it where it was', () => {
