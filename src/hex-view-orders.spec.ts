@@ -1,0 +1,189 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NOTHING, isMap, type ChunkPart } from './chunk-painter.js';
+import { ChunkSheet, type ShownChunk } from './chunk-sheet.js';
+import type { HexMap } from './hex-map.js';
+import { FILTERS, type MapFilter, type PartFilter } from './map-filter.js';
+import type { Errand } from './paint-shop.js';
+import { OwnClock } from './testing/own-clock.js';
+import { ToldSource } from './testing/told-source.js';
+import { ViewBench } from './testing/view-bench.js';
+import { hash } from './tile-noise.js';
+import { ViewLevels, keyOf, type ChunkSpot } from './view-levels.js';
+
+const [COLS, ROWS, SIDE] = [300, 12, 24];
+/** How many pixels a chunk is across. */
+const ACROSS = 256;
+/** The land before somebody sees what is there, which is dark, and what is there. */
+const LANDS = [0, 1].map((look): HexMap => ({ cols: COLS, rows: ROWS, scale: 'village', looks: ['mountain', { kind: 'city', style: 'cyberpunk' }], cells: Array<number>(COLS * ROWS).fill(look) }));
+
+/** What somebody has a view show: a land, which of the fogs lie over all of it, and those of them that are laid. */
+interface Goal {
+  readonly land: number;
+  readonly over: readonly boolean[];
+  readonly laid: readonly number[];
+}
+
+const LEVELS = ViewLevels.ofSources([LANDS[0]]);
+
+/** What is painted, by the picture of it: whether that is of the bright land, or of a filter that lies there. */
+const painted = new WeakMap<ChunkPart, boolean>();
+/** What the sheets on the page show: of a chunk whether the land there is the bright one, and which of its filters lie over it. */
+const shown = new Map<ChunkSheet, { laid: number; readonly chunks: Map<string, readonly boolean[]> }>();
+
+/** Paints in no time what it says it does, some ms after it is asked and in that order. */
+class QuickWorker {
+  onmessage: ((event: { readonly data: unknown }) => void) | null = null;
+  private readyAt = 0;
+  private version = 0;
+
+  constructor(private readonly delay: () => number) {}
+
+  postMessage(errand: Errand): void {
+    if (errand.kind === 'sources') this.version = errand.version;
+    if (errand.kind !== 'room' && errand.kind !== 'paint') return;
+    this.readyAt = Math.max(this.readyAt, performance.now() + this.delay());
+    setTimeout(() => this.onmessage?.({ data: errand.kind === 'room' ? { kind: 'room', version: this.version, level: errand.level, room: 2 } : this.chunkOf(errand) }), this.readyAt - performance.now());
+  }
+
+  terminate(): void {
+    this.onmessage = null;
+  }
+
+  private chunkOf({ spot, parts, land }: Extract<Errand, { readonly kind: 'paint' }>): unknown {
+    const { cells, under, part, version } = land!;
+    const middle = Math.min(Math.max(Math.round((spot.x + 0.5) * ACROSS / LEVELS.all[spot.level].side), part.west), part.west + part.cols - 1) - part.west;
+    const made = parts.map((name): [string, ChunkPart] => {
+      const one = { ...NOTHING };
+      painted.set(one, (isMap(name) ? cells : under.get(name)!)[middle] === 1);
+      return [name, one];
+    });
+    return { kind: 'chunk', version, spot, parts: new Map(made), blocks: [] };
+  }
+}
+
+describe('HexView with fogs over a map of levels, whatever comes when', () => {
+  let bench: ViewBench;
+  let clock: OwnClock;
+
+  beforeEach(() => {
+    bench = new ViewBench();
+    clock = new OwnClock();
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
+    const { take, place, dispose } = ChunkSheet.prototype;
+    const of = (sheet: ChunkSheet) => shown.get(sheet) ?? shown.set(sheet, { laid: 0, chunks: new Map() }).get(sheet)!;
+    vi.spyOn(ChunkSheet.prototype, 'lay').mockReturnValue();
+    vi.spyOn(ChunkSheet.prototype, 'put').mockImplementation(function (this: ChunkSheet, spot: ChunkSpot, { parts: [map, ...regions] }: ShownChunk) {
+      const { laid, chunks } = of(this);
+      chunks.set(keyOf(spot), [map, ...laid > 0 ? regions : []].map(part => painted.get(part) ?? false));
+    });
+    vi.spyOn(ChunkSheet.prototype, 'take').mockImplementation(function (this: ChunkSheet, filters: readonly (MapFilter | PartFilter)[]) {
+      const sheet = of(this);
+      sheet.laid = filters.filter(({ cells }) => cells).length;
+      if (filters.length === 0) for (const [spot, [land]] of sheet.chunks) sheet.chunks.set(spot, [land]);
+      take.call(this, filters);
+    });
+    vi.spyOn(ChunkSheet.prototype, 'place').mockImplementation(function (this: ChunkSheet, box) {
+      of(this).chunks.clear();
+      place.call(this, box);
+    });
+    vi.spyOn(ChunkSheet.prototype, 'dispose').mockImplementation(function (this: ChunkSheet) {
+      dispose.call(this);
+      shown.delete(this);
+    });
+  });
+
+  afterEach(() => {
+    bench.dispose();
+    shown.clear();
+  });
+
+  /** What somebody sees every quarter of a chunk along what is in sight: whether the land there is the bright one, and which of the filters lie over it; null where nothing shows. */
+  const seen = (): readonly (readonly boolean[] | null)[] => {
+    const { left, right } = bench.page.sight;
+    const { width } = bench.page.box.getBoundingClientRect();
+    const sheets = [...shown].filter(([{ root: { style } }]) => style.opacity !== '0').sort(([a], [b]) => (a.root.compareDocumentPosition(b.root) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : -1));
+    return Array.from({ length: Math.ceil((right - left) / 64) }, (_, i) => {
+      const at = (left + i * 64 + 32) / width;
+      for (const [{ level }, { chunks }] of sheets) {
+        const chunk = chunks.get(keyOf({ level, x: Math.floor((LEVELS.startOf(level) + at * LEVELS.spanOf(level).width) / ACROSS), y: 0 }));
+        if (chunk) return chunk;
+      }
+      return null;
+    });
+  };
+
+  /** One view that somebody has show other things at times that `seed` tells: what of these was wrong in the end. */
+  const tried = async (seed: number) => {
+    let count = 0;
+    const random = () => hash(++count, seed, 1);
+    const oneOf = <T>(...all: readonly T[]): T => all[Math.floor(random() * all.length)];
+    const later = <T>(value: T): Promise<T> | T => {
+      const ms = oneOf(0, 10, 60, 150, 1300);
+      return ms === 0 ? value : new Promise(resolve => { setTimeout(() => resolve(value), ms); });
+    };
+    let goal: Goal = { land: 0, over: [true, true, true], laid: [0] };
+    const fogs = [0, 1, 2].map((fog): PartFilter => ({ ...FILTERS.remembered, cells: ({ cols, rows }) => later(new Uint8Array(cols * rows).fill(goal.over[fog] ? 1 : 0)) }));
+    let source: ToldSource;
+    const show = () => {
+      source = new ToldSource(LANDS[goal.land]);
+      source.answer = (_, cells) => later(cells);
+      void bench.view.show({ scale: 'village', levels: [source] });
+    };
+    let isNight = false;
+    const lay = () => bench.view.setFilters([isNight ? FILTERS.night : null, ...goal.laid.map(fog => fogs[fog])]);
+    const places = [0, 20 * ACROSS, 23 * ACROSS];
+    const change = async () => {
+      const kind = oneOf('fogs', 'fogs', 'renewed', 'renewed', 'shown', 'both', 'both', 'night', 'scrolled', 'zoomed');
+      const land = oneOf(0, 1);
+      const over = goal.over.map(is => (random() < 0.6 ? !is : is));
+      const laid = oneOf([0], [1], [2], [0, 1], [1, 0], [2, 0], []);
+      if (kind === 'fogs') goal = { ...goal, laid };
+      if (kind === 'renewed') goal = { ...goal, land, over };
+      if (kind === 'shown') goal = { ...goal, land };
+      if (kind === 'both') goal = { land, over, laid };
+      if (kind === 'night') isNight = !isNight;
+      if (kind === 'shown') show();
+      if (kind === 'renewed' || kind === 'both') {
+        source.map = LANDS[goal.land];
+        bench.view.renew({ west: 0, north: 0, cols: COLS, rows: ROWS });
+      }
+      if (kind === 'fogs' || kind === 'night' || kind === 'both') lay();
+      if (kind === 'scrolled') bench.page.scrollTo(oneOf(...places), 0);
+      if (kind === 'zoomed') {
+        bench.page.zoom(LANDS[0], SIDE / 2);
+        await clock.go(oneOf(20, 100));
+        bench.page.zoom(LANDS[0], SIDE);
+      }
+      return kind;
+    };
+
+    bench.setWindow(700, 160);
+    bench.open({ createWorker: () => new QuickWorker(() => oneOf(3, 20, 40)) as unknown as Worker }, SIDE, LANDS[0]);
+    lay();
+    show();
+    await clock.go(3000);
+    const wrong: string[] = [];
+    for (let turn = 0; turn < 4; turn++) {
+      const done: string[] = [];
+      const changes = oneOf(1, 1, 2, 3, 5);
+      for (let i = 0; i < changes; i++) {
+        done.push(await change());
+        await clock.go(oneOf(0, 10, 50, 120));
+      }
+      await clock.go(4000);
+      const right = JSON.stringify([goal.land === 1, ...goal.laid.map(fog => goal.over[fog])]);
+      if (seen().some(one => JSON.stringify(one) !== right)) wrong.push(`${seed}.${turn}: ${done.join()}`);
+    }
+    return wrong;
+  };
+
+  it('shows in the end what it was told last', async () => {
+    const wrong: string[] = [];
+    for (let seed = 0; seed < 200; seed++) {
+      wrong.push(...await tried(seed));
+      bench.view.dispose();
+    }
+    expect(wrong).toEqual([]);
+  });
+});

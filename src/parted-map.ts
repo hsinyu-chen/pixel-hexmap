@@ -1,6 +1,6 @@
 import type { CellSource, MapOfLevels } from './cell-source.js';
 import type { ChunkOrder } from './chunk-crew.js';
-import { drawnText, type PackedSource } from './chunk-painter.js';
+import { drawnText, isMap, type PackedSource } from './chunk-painter.js';
 import { RIM } from './farther-source.js';
 import { HeldParts, type PartReader } from './held-parts.js';
 import type { CellRect, MapPart } from './hex-layout.js';
@@ -14,6 +14,9 @@ import { ViewLevels, keyOf, type ChunkSpot } from './view-levels.js';
 const MOST_PARTS = 256;
 /** The same for the cells that a filter lies over: 8 MB. */
 const MOST_COVERED = 128;
+
+/** For how long something is held back for what is still missing of it, in ms. */
+export const LATE_MS = 1000;
 
 /** What a {@link PartedMap} needs of the view it is shown in. */
 export interface PartedMapView {
@@ -30,6 +33,8 @@ export interface PartedMapView {
 interface Cover {
   readonly of: PartFilter['cells'];
   readonly held: HeldParts<Uint8Array>;
+  /** Nothing painted before this is of its cells. */
+  readonly since: number;
 }
 
 /** Something that went wrong. */
@@ -53,6 +58,8 @@ export class PartedMap {
   /** By the names of the regions, and those of them that are to be painted. */
   private covers: ReadonlyMap<string, Cover>;
   private wanted: readonly string[] = [];
+  /** By a chunk that waits for its regions since when. */
+  private readonly heldSince: Map<string, number>;
   private waking: ReturnType<typeof setTimeout> | undefined;
   private wakesAt = Infinity;
 
@@ -77,6 +84,7 @@ export class PartedMap {
       this.since = view.newVersion();
     }
     this.covers = before && this.isAsLarge(before) ? before.covers : new Map();
+    this.heldSince = before && this.isAsLarge(before) ? before.heldSince : new Map();
     if (before?.covers === this.covers) before.covers = new Map();
     for (const { held } of this.covers.values()) held.retryAll();
     clearTimeout(before?.waking);
@@ -89,7 +97,7 @@ export class PartedMap {
     for (const { name, filter: { cells } } of regions) {
       if (typeof cells !== 'function') continue;
       let cover = known.find(({ of }) => of === cells);
-      if (!cover) known.push(cover = { of: cells, held: this.heldOf(cells) });
+      if (!cover) known.push(cover = { of: cells, held: this.heldOf(cells), since: this.view.newVersion() });
       covers.set(name, cover);
     }
     const kept = new Set(covers.values());
@@ -113,7 +121,8 @@ export class PartedMap {
     const room = this.roomAt(spot.level);
     if (room === null) return this.since;
     const [source, rect] = [this.sourceOf(spot), this.levels.cellsOfChunk(spot, room)];
-    return Math.max(this.since, this.cells.changedAt(source, rect), this.coverOf(region)?.changedAt(source, rect) ?? 0);
+    const cover = region === undefined ? undefined : this.covers.get(region);
+    return Math.max(this.since, this.cells.changedAt(source, rect), cover?.since ?? 0, cover?.held.changedAt(source, rect) ?? 0);
   }
 
   /** What a chunk is painted from as it is known now, asked for as far as it is not; null while that is not enough. */
@@ -129,9 +138,9 @@ export class PartedMap {
     cells.ask(source, rect, { isUrgent, isNeeded: parts.length > 0 });
     for (const name of this.wanted) this.coverOf(name)!.ask(source, rect, { isUrgent, isNeeded: parts.includes(name) });
     const known = parts.filter(name => this.coverOf(name)?.hasAll(source, rect) ?? true);
-    if (known.length === 0 || this.hasFailed(spot) || !cells.hasAll(source, rect)) return this.wait(spot, parts);
-    // Without all that lies over it nobody is to see it at once.
-    if (known.some(name => !this.covers.has(name)) && parts.some(name => !known.includes(name) && this.isAwaited(spot, name))) return this.wait(spot, parts);
+    if (known.length === 0 || this.hasFailed(spot) || !cells.hasAll(source, rect)) return null;
+    // Without all that lies over it as it is now nobody is to see it at once: what is hidden by one filter could show before the next one is there.
+    if (known.some(isMap) && this.isHeldBack(spot, parts)) return null;
     const under = () => new Map(known.flatMap(name => {
       const covered = this.coverOf(name)?.cellsIn(source, rect);
       return covered ? [[name, covered.cells]] : [];
@@ -139,10 +148,29 @@ export class PartedMap {
     return { spot, parts: known, block: levels.blockOf(spot), landOf: () => ({ version: view.version(), ...cells.cellsIn(source, rect)!, under: under() }) };
   }
 
-  /** Whether a chunk that nobody has seen waits for a region of it, which did not fail and is not late. */
-  private isAwaited(spot: ChunkSpot, region: string): boolean {
+  /** Whether a chunk whose cells are there still waits for the regions of it, where `parts` are to be painted: for a second at most since they are, whatever comes of either meanwhile. */
+  private isHeldBack(spot: ChunkSpot, parts: readonly string[]): boolean {
     const [source, rect] = [this.sourceOf(spot), this.levels.cellsOfBlock(spot, this.roomAt(spot.level)!)];
-    return !this.isLost(spot, region) && this.coverOf(region)!.patienceIn(source, rect) > 0;
+    if (!this.wanted.some(name => this.coverOf(name)!.isAwaited(source, rect, parts.includes(name)))) return false;
+    const now = performance.now();
+    const since = this.heldSince.get(keyOf(spot)) ?? now;
+    this.heldSince.set(keyOf(spot), since);
+    const at = since + LATE_MS;
+    if (at <= now) return false;
+    if (at < this.wakesAt) {
+      clearTimeout(this.waking);
+      this.wakesAt = at;
+      this.waking = setTimeout(() => {
+        this.wakesAt = Infinity;
+        this.view.onAnswer();
+      }, at - now);
+    }
+    return true;
+  }
+
+  /** Has been told that a chunk is painted: what comes next can wait for its regions again. */
+  painted(spot: ChunkSpot): void {
+    this.heldSince.delete(keyOf(spot));
   }
 
   /** Whether a region of a chunk is not to be had. */
@@ -182,6 +210,7 @@ export class PartedMap {
   /** Has what failed of a chunk tried again. */
   retry(spot: ChunkSpot): void {
     this.failures.delete(keyOf(spot));
+    this.heldSince.delete(keyOf(spot));
     const room = this.roomAt(spot.level);
     if (room !== null) for (const held of this.all) held.retry(this.sourceOf(spot), this.levels.cellsOfBlock(spot, room));
   }
@@ -232,21 +261,6 @@ export class PartedMap {
 
   private heldOf(cells: PartFilter['cells']): HeldParts<Uint8Array> {
     return new HeldParts<Uint8Array>(this.sources, { ask: cells, read: coverIn }, { empty: count => new Uint8Array(count), most: MOST_COVERED, newVersion: this.view.newVersion, onAnswer: this.view.onAnswer });
-  }
-
-  /** Has the view look again once one of the `parts` of a chunk that are not known is late. */
-  private wait(spot: ChunkSpot, parts: readonly string[]): null {
-    const [source, rect] = [this.sourceOf(spot), this.levels.cellsOfBlock(spot, this.roomAt(spot.level)!)];
-    const left = Math.min(...parts.filter(name => this.covers.has(name) && this.isAwaited(spot, name)).map(name => this.coverOf(name)!.patienceIn(source, rect)));
-    const at = performance.now() + left;
-    if (at >= this.wakesAt) return null;
-    clearTimeout(this.waking);
-    this.wakesAt = at;
-    this.waking = setTimeout(() => {
-      this.wakesAt = Infinity;
-      this.view.onAnswer();
-    }, left);
-    return null;
   }
 
   private hasFailed(spot: ChunkSpot): boolean {

@@ -1,15 +1,14 @@
 import type { MapOfLevels } from './cell-source.js';
 import { ChunkCrew, type ChunkOrder, type CrewOptions, type Reply } from './chunk-crew.js';
-import { DAY, LIT, NOTHING, packed, waterOf, type Answer, type ChunkPart, type PackedMap } from './chunk-painter.js';
+import { DAY, LIT, NOTHING, isMap, packed, waterOf, type Answer, type ChunkPart, type PackedMap } from './chunk-painter.js';
 import type { ShownChunk } from './chunk-sheet.js';
 import { ChunkStore } from './chunk-store.js';
 import { assertBrightness } from './hdr-lights.js';
 import { mapSpan, type MapPart } from './hex-layout.js';
-import { LATE_MS } from './held-parts.js';
 import { assertHexMap, type HexMap } from './hex-map.js';
 import { recipeOf } from './hex-scene.js';
 import { areLitBy, shownFilters, type MapFilter, type PartFilter } from './map-filter.js';
-import { PartedMap } from './parted-map.js';
+import { LATE_MS, PartedMap } from './parted-map.js';
 import { assertStyle } from './styles.js';
 import { ViewLevels, chunksIn, keyOf, type ChunkSpot } from './view-levels.js';
 import { WHYS, boxAround, chunksWanted, type Course, type Wanted } from './view-plan.js';
@@ -33,6 +32,8 @@ interface Region {
   readonly filter: MapFilter | PartFilter;
   /** The names of those whose pictures show in its place where it is not there yet, the last one first. */
   readonly before: readonly string[];
+  /** The first version of the map since it is there. */
+  readonly since: number;
 }
 
 /** What shows of a map beside the colours over all of it: whether patterns have their `lit` colours, and the filters over some cells. */
@@ -79,6 +80,8 @@ export class HexView {
   /** What shows, and what does once all of that in sight is painted. */
   private look: Look = { isLit: false, regions: [] };
   private nextLook = this.look;
+  /** What comes after that: the filters as they are laid by now. */
+  private lastLook = this.look;
   private regionCount = 0;
   /** The next look once it is late: it then shows where it is there. */
   private late: Look | null = null;
@@ -153,8 +156,11 @@ export class HexView {
   setFilters(filters: readonly (MapFilter | PartFilter | null)[]): void {
     this.filters = shownFilters(filters);
     if (this.isDisposed) return;
+    const before = this.lastLook;
+    this.takeLast();
     this.takeFilters();
     this.stage.take(this.laid);
+    if (this.parted && this.lastLook !== before) this.stage.fill();
     this.goOn();
   }
 
@@ -207,8 +213,7 @@ export class HexView {
   }
 
   private followWater(): void {
-    const regions = [this.look, this.nextLook].flatMap(look => look.regions);
-    if (!this.flows) this.store.keep([DAY, LIT, ...regions.flatMap(({ name, before }) => [name, ...before])].map(name => [name]));
+    if (!this.flows) this.store.keep([DAY, LIT, ...this.regions.flatMap(({ name, before }) => [name, ...before])].map(name => [name]));
     this.stage.fill();
     this.watch();
   }
@@ -218,13 +223,22 @@ export class HexView {
     return this.parted?.changedAt(spot, region) ?? this.version;
   }
 
-  /** What shows of a chunk; null while that is not there. A map that comes a part at a time shows as soon as that is there, with what there is of the look before or the next, or nothing, where the filters are not. */
+  /**
+   * What shows of a chunk; null while that is not there. A map that comes a part at a time shows as soon as that is there, with the filters as they are laid by now, or those before or nothing where they are not there.
+   * They come all at once, but on land that was painted since they are laid at once: those before could show what they hide.
+   */
   private partsIn(spot: ChunkSpot): readonly ChunkPart[] | null {
-    const { look, nextLook, store } = this;
+    const { look, nextLook, lastLook, store } = this;
     if (!this.parted) return store.partsOf(spot, partsOf(look));
-    const firstOf = (...names: readonly (string | undefined)[]) => names.flatMap(name => (name === undefined ? [] : store.partsOf(spot, [name]) ?? []))[0];
-    const map = firstOf(mapOf(look), mapOf(nextLook), DAY, LIT);
-    return map ? [map, ...look.regions.map(({ name, before }, i) => firstOf(name, nextLook.regions[i]?.name, ...before) ?? NOTHING)] : null;
+    const firstOf = (names: readonly string[]) => names.find(name => store.versionOf(spot, name) >= 0);
+    const map = firstOf([mapOf(look), mapOf(nextLook), DAY, LIT]);
+    if (map === undefined) return null;
+    const regions = lastLook.regions.map(region => {
+      const isLaid = look.regions.includes(region) || store.versionOf(spot, map) >= region.since;
+      const name = firstOf(isLaid ? [region.name, ...region.before] : region.before);
+      return name === undefined ? NOTHING : store.partsOf(spot, [name])![0];
+    });
+    return [...store.partsOf(spot, [map])!, ...regions];
   }
 
   private shownOf(spot: ChunkSpot): ShownChunk | null {
@@ -310,6 +324,7 @@ export class HexView {
   }
 
   private retake(isAnew: boolean): void {
+    this.takeLast();
     this.takeFilters();
     // Nothing is there that could stay until the next look is.
     if (isAnew) this.look = this.nextLook;
@@ -321,19 +336,31 @@ export class HexView {
     return this.filters.filter(({ cells }) => !cells || (typeof cells === 'function') === (this.parted !== null));
   }
 
+  /** All regions that something is painted for, or may be. */
+  private get regions(): readonly Region[] {
+    return [...new Set([this.look, this.nextLook, this.lastLook].flatMap(({ regions }) => regions))];
+  }
+
+  /** Takes the filters as they are laid by now. */
+  private takeLast(): void {
+    const { regions: known, lastLook, laid, parted } = this;
+    const overCells = laid.filter(({ cells }) => cells);
+    const kept = overCells.map(filter => known.find(({ filter: { cells, color, opacity } }) => cells === filter.cells && color === filter.color && opacity === filter.opacity));
+    const isKnown = (name: string) => this.store.hasAny(name) || [this.look, this.nextLook].some(({ regions }) => regions.some(region => region.name === name));
+    const regions = overCells.map((filter, i): Region => {
+      if (kept[i]) return kept[i];
+      const old = parted ? lastLook.regions[i] : undefined;
+      const before = old && !kept.includes(old) ? [old.name, ...old.before].filter(isKnown) : [];
+      return { name: `region ${this.regionCount++}`, filter, before, since: parted ? ++this.version : 0 };
+    });
+    const next: Look = { isLit: this.hasLit && areLitBy(laid), regions };
+    if (partsOf(next).join() !== partsOf(lastLook).join()) this.lastLook = next;
+  }
+
   /** Has what the filters need painted, once that is there which those before do: whoever changes them faster than that sees them change all the same. */
   private takeFilters(): void {
-    if (this.nextLook !== this.look) return;
-    const { look, laid, parted } = this;
-    const madeFor = (filter: Region['filter'], i: number): Region => {
-      const old = parted ? look.regions[i] : undefined;
-      return { name: `region ${this.regionCount++}`, filter, before: old ? [old.name, ...old.before].filter(name => this.store.hasAny(name)) : [] };
-    };
-    const regions = laid.filter(({ cells }) => cells).map((filter, i): Region => (
-      look.regions.find(({ filter: { cells, color, opacity } }) => cells === filter.cells && color === filter.color && opacity === filter.opacity) ?? madeFor(filter, i)
-    ));
-    const next: Look = { isLit: this.hasLit && areLitBy(laid), regions };
-    if (partsOf(next).join() === partsOf(look).join()) return;
+    const { look, lastLook: next, parted } = this;
+    if (this.nextLook !== look || partsOf(next).join() === partsOf(look).join()) return;
     this.nextLook = next;
     this.hasTold = false;
     this.cover();
@@ -345,12 +372,12 @@ export class HexView {
         this.goOn();
       }, LATE_MS);
     }
-    this.crew.tell({ kind: 'regions', regions: [...look.regions, ...regions].map(({ name, filter: { color, opacity, cells } }) => ({ name, filter: { color, opacity, ...(typeof cells === 'function' ? {} : { cells }) } })) });
+    this.crew.tell({ kind: 'regions', regions: [...look.regions, ...next.regions].map(({ name, filter: { color, opacity, cells } }) => ({ name, filter: { color, opacity, ...(typeof cells === 'function' ? {} : { cells }) } })) });
   }
 
   /** Has a map in parts know the cells that the regions are over. */
   private cover(): void {
-    this.parted?.cover([...this.look.regions, ...this.nextLook.regions], partsOf(this.nextLook));
+    this.parted?.cover(this.regions, partsOf(this.nextLook));
   }
 
   private hear(reply: Reply): void {
@@ -384,8 +411,9 @@ export class HexView {
   }
 
   private keep({ spot, parts, version }: Extract<Answer, { readonly kind: 'chunk' }>): void {
-    const known = [this.look, this.nextLook].flatMap(look => [...partsOf(look), ...(this.flows ? [waterOf(mapOf(look))] : [])]);
+    const known = [...this.regions.flatMap(({ name, before }) => [name, ...before]), ...[this.look, this.nextLook].map(mapOf).flatMap(name => [name, ...(this.flows ? [waterOf(name)] : [])])];
     for (const [name, part] of parts) if (known.includes(name) && this.store.versionOf(spot, name) < version) this.store.add(spot, name, part, version);
+    if ([...parts.keys()].some(isMap)) this.parted?.painted(spot);
     this.stage.put(spot);
     this.store.trim(this.mostPixels, this.wanted.map(wanted => wanted.spot));
   }
@@ -502,10 +530,9 @@ export class HexView {
     clearTimeout(this.turning);
     this.late = null;
     this.look = this.nextLook;
-    const { regions } = this.look;
     const map = mapOf(this.look);
     this.stage.fill();
-    this.store.keep([this.parted ? [map, DAY, LIT] : [map], [waterOf(map)], ...regions.map(({ name, before }) => [name, ...before])]);
+    this.store.keep([this.parted ? [map, DAY, LIT] : [map], [waterOf(map)], ...this.regions.map(({ name, before }) => [name, ...before])]);
     this.cover();
   }
 
