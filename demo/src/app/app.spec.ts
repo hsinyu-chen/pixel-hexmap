@@ -12,6 +12,7 @@ import { MapState } from './map-state';
 import { FRESH_SEED } from './random-map';
 import { READY_MAPS } from './ready-maps';
 import { packed, unpacked } from './share';
+import { eventually } from './testing/eventually';
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
@@ -66,7 +67,7 @@ describe('App', () => {
   async function open(name: string): Promise<void> {
     await click('[role=tab]', 'Gallery');
     await click('article button', `Open “${name}”`);
-    await vi.waitFor(() => expect(state.isMaking()).toBe(false));
+    await eventually(() => expect(state.isMaking()).toBe(false));
     await fixture.whenStable();
   }
   const status = () => host.querySelector('[role=status]')!.textContent;
@@ -367,7 +368,7 @@ describe('App', () => {
     state.paint([0, 1, 2], true);
     const shared = state.shared();
     await visitLink((await packed(shared))!);
-    await vi.waitFor(() => expect(state.shared()).toEqual(shared));
+    await eventually(() => expect(state.shared()).toEqual(shared));
     await fixture.whenStable();
     expect([selected(), state.canUndo()]).toEqual(['Paint', false]);
     await click('[role=tab]', 'Map');
@@ -376,7 +377,7 @@ describe('App', () => {
 
   it('opens on Map where the link cannot be read, and says so', async () => {
     await visitLink('xyz');
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       await fixture.whenStable();
       expect(status()).toContain('could not be read');
     });
@@ -633,7 +634,7 @@ describe('App', () => {
       history.replaceState(null, '', `/some/index.html?a=1${hash}`);
       const address = location.href;
       await click('.top .main');
-      await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+      await eventually(() => expect(write).toHaveBeenCalledOnce());
       const [, page, map] = LINK.exec(write.mock.calls[0][0])!;
       expect(page).toBe(address.split('#')[0]);
       expect(await unpacked(map)).toEqual(state.shared());
@@ -644,12 +645,12 @@ describe('App', () => {
       await open('Island');
       const opened = await packed(state.shared());
       await visitLink(opened!);
-      await vi.waitFor(() => expect(state.isRandom()).toBe(false));
+      await eventually(() => expect(state.isRandom()).toBe(false));
       state.take(placeOf('void'));
       state.paint([0, 1, 2], true);
       const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
       await click('.top .main');
-      await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+      await eventually(() => expect(write).toHaveBeenCalledOnce());
       expect((await unpacked(LINK.exec(write.mock.calls[0][0])![2]))!.cells).toEqual(state.cells());
       expect(location.hash).toBe(`#map=${opened}`);
     });
@@ -659,7 +660,7 @@ describe('App', () => {
       const address = location.href;
       await click('.top .main');
       const box = host.querySelector<HTMLDialogElement>('dialog[aria-labelledby=link-title]')!;
-      await vi.waitFor(() => expect(box.open).toBe(true));
+      await eventually(() => expect(box.open).toBe(true));
       const field = box.querySelector('input')!;
       expect(await unpacked(LINK.exec(field.value)![2])).toEqual(state.shared());
       expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
@@ -675,7 +676,7 @@ describe('App', () => {
       const cells = state.cells();
       await click('.top .main');
       const box = host.querySelector<HTMLDialogElement>('dialog[aria-labelledby=link-title]')!;
-      await vi.waitFor(() => expect(box.open).toBe(true));
+      await eventually(() => expect(box.open).toBe(true));
       const undo = () => box.querySelector('button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
       undo();
       expect(state.cells()).toBe(cells);
@@ -722,7 +723,7 @@ describe('App', () => {
       const copied = async () => {
         write.mockClear();
         await click('.top .main');
-        await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+        await eventually(() => expect(write).toHaveBeenCalledOnce());
         return write.mock.calls[0][0].split('#')[1];
       };
       await open('Taiwan');
@@ -737,7 +738,7 @@ describe('App', () => {
       state.gridLines.set(true);
       state.set('density', 'dense');
       location.hash = 'taiwan';
-      await vi.waitFor(() => expect(state.ready()).toBe('taiwan'));
+      await eventually(() => expect(state.ready()).toBe('taiwan'));
       expect([state.fog(), state.gridLines(), state.blocks()[placeOf('forest')].look]).toEqual([false, false, { kind: 'forest' }]);
     });
 
@@ -747,13 +748,13 @@ describe('App', () => {
       state.paint([0, 1], true);
       const cells = state.cells();
       await open('Taiwan');
-      await vi.waitFor(() => expect(status()).toContain('could not be loaded'));
+      await eventually(() => expect(status()).toContain('could not be loaded'));
       expect([state.cells(), state.ready(), state.canUndo()]).toEqual([cells, null, true]);
     });
 
     it('opens at the link of its name, among the ready-made maps and with nothing to undo', async () => {
       await visitAt('taiwan');
-      await vi.waitFor(() => expect(state.ready()).toBe('taiwan'));
+      await eventually(() => expect(state.ready()).toBe('taiwan'));
       await fixture.whenStable();
       expect([selected(), state.canUndo()]).toEqual(['Gallery', false]);
     });
@@ -762,12 +763,12 @@ describe('App', () => {
   it('opens the map of a link that is pasted later, on Paint, and stays where it is when it cannot', async () => {
     expect(selected()).toBe('Map');
     location.hash = `map=${await packed({ ...state.shared(), style: 'oasis' })}`;
-    await vi.waitFor(() => expect(state.styleId()).toBe('oasis'));
+    await eventually(() => expect(state.styleId()).toBe('oasis'));
     await fixture.whenStable();
     expect(selected()).toBe('Paint');
     await click('[role=tab]', 'Style');
     location.hash = 'map=xyz';
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       await fixture.whenStable();
       expect(status()).toContain('could not be read');
     });

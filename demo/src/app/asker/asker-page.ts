@@ -11,6 +11,7 @@ import { CONNECT, type Connection } from '../models/asking';
 import { BuiltIn, LANGUAGE_MODELS, type Availability, type LanguageModels } from '../models/built-in';
 import { fakeLanguageModels } from '../models/fake-language-models';
 import { BUILT_IN, MODELS_DATABASE, SavedModels } from '../models/saved-models';
+import { eventually } from '../testing/eventually';
 
 /** The whole page for the tests of a file, each of which begins with the tab at `tab` open, where `selector` asks a model that answers with `usual` unless a test says otherwise. */
 export function askerPage(tab: number, selector: string, usual: object) {
@@ -113,12 +114,12 @@ export function askerPage(tab: number, selector: string, usual: object) {
   const draw = async () => {
     const before = asked.length;
     maker().querySelector<HTMLButtonElement>('button[type=submit]')!.click();
-    await vi.waitFor(() => expect(asked.length).toBe(before + 1));
+    await eventually(() => expect(asked.length).toBe(before + 1));
     await fixture.whenStable();
   };
   const answer = async (chunk: LLMStreamChunk | Error = { text: JSON.stringify(usual) }) => {
     asked.at(-1)!.answer(chunk);
-    await vi.waitFor(() => expect(button('Stop')).toBeUndefined());
+    await eventually(() => expect(button('Stop')).toBeUndefined());
     await fixture.whenStable();
   };
   // Without a layout nothing can be said of colours.

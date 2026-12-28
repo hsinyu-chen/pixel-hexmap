@@ -2,11 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { LLMHttpError } from '@hcs/llm-core';
 import { TERRAIN_KINDS, UNSEEN } from 'pixel-hexmap';
 import { mapPrompt } from 'pixel-hexmap/prompt';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CASTLE_ANSWER, RIVER_ANSWER, WALL_ANSWER } from '../../../../src/testing/map-answers';
 import { askerPage } from '../asker/asker-page';
 import { BUILT_IN, SavedModels } from '../models/saved-models';
 import { packed, unpacked } from '../share';
+import { eventually } from '../testing/eventually';
 import { mapQuestion } from './map-question';
 
 const PAINT = 0;
@@ -211,7 +212,7 @@ describe('DescribedMap', () => {
     await type('A river');
     const opened = async (style: 'oasis' | 'gothic') => {
       location.hash = `map=${await packed({ ...page.state.shared(), style })}`;
-      await vi.waitFor(() => expect(page.state.styleId()).toBe(style));
+      await eventually(() => expect(page.state.styleId()).toBe(style));
       await openTab(MAP);
     };
     await draw();
@@ -234,7 +235,7 @@ describe('DescribedMap', () => {
     await draw();
     await openTab(2);
     page.asked[0].answer({ text: JSON.stringify(ANSWER) });
-    await vi.waitFor(() => expect(isShown()).toBe(true));
+    await eventually(() => expect(isShown()).toBe(true));
     await openTab(MAP);
     expect(told()).toContain(ANSWER.plan);
   });
@@ -288,7 +289,7 @@ describe('DescribedMap', () => {
       expect([page.asked.length, submit(blocks()).getAttribute('aria-disabled')]).toEqual([1, 'true']);
       expect(blocks().querySelector('.told:not(.visually-hidden)')!.textContent.trim()).toBe('The model is drawing your map.');
       page.asked[0].answer(new Error('no'));
-      await vi.waitFor(() => expect(submit(blocks()).getAttribute('aria-disabled')).toBe('false'));
+      await eventually(() => expect(submit(blocks()).getAttribute('aria-disabled')).toBe('false'));
       expect(blocks().querySelector('.told')).toBeNull();
       await openTab(MAP);
       expect(told()).toContain('The service could not do it.');
@@ -300,7 +301,7 @@ describe('DescribedMap', () => {
       await openTab(PAINT);
       await fill(blocks(), 'Glass');
       submit(blocks()).click();
-      await vi.waitFor(() => expect(page.asked.length).toBe(1));
+      await eventually(() => expect(page.asked.length).toBe(1));
       await openTab(MAP);
       submit(maker()).click();
       await new Promise(resolve => setTimeout(resolve, 20));
@@ -319,7 +320,7 @@ describe('DescribedMap', () => {
       await openTab(PAINT);
       await fill(blocks(), 'Glass');
       submit(blocks()).click();
-      await vi.waitFor(() => expect(page.asked.length).toBe(2));
+      await eventually(() => expect(page.asked.length).toBe(2));
       await openTab(MAP);
       const boxes = () => [...maker().querySelectorAll('.told:not(.visually-hidden)')].map(({ textContent, classList }) => [textContent.includes('is making your block'), classList.contains('failed')]);
       expect(boxes()).toEqual([[false, true], [true, false]]);
@@ -336,7 +337,7 @@ describe('DescribedMap', () => {
       await openTab(PAINT);
       await fill(blocks(), 'Glass');
       submit(blocks()).click();
-      await vi.waitFor(() => expect(page.asked.length).toBe(2));
+      await eventually(() => expect(page.asked.length).toBe(2));
       await openTab(MAP);
       expect(told()).toMatch(/^The model is making your block\..*Your map is drawn/);
       expect(maker().querySelector('.tellings')!.nextElementSibling).toBe(button('Use this map instead'));
@@ -379,7 +380,7 @@ describe('DescribedMap', () => {
       field.dispatchEvent(new Event('input'));
       await page.fixture.whenStable();
       block.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
-      await vi.waitFor(() => expect(browser.asked.length).toBe(1));
+      await eventually(() => expect(browser.asked.length).toBe(1));
       await openTab(MAP);
       expect([told(), maker().querySelector('.clock')!.textContent]).toEqual(['The model is making your block.', 'Drawing, 0 s']);
       expect(await violations()).toEqual([]);
@@ -420,7 +421,7 @@ describe('DescribedMap', () => {
     await draw();
     expect(await violations()).toEqual([]);
     page.asked[0].answer({ text: JSON.stringify(ANSWER) });
-    await vi.waitFor(() => expect(isShown()).toBe(true));
+    await eventually(() => expect(isShown()).toBe(true));
     await page.fixture.whenStable();
     expect(await violations()).toEqual([]);
   });

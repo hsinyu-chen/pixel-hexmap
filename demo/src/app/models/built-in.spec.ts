@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { eventually } from '../testing/eventually';
 import { Asking, type Question } from './asking';
 import { BuiltIn, LANGUAGE_MODELS, type Availability } from './built-in';
 import { fakeLanguageModels } from './fake-language-models';
@@ -25,7 +26,7 @@ describe('BuiltIn', () => {
     /** Asks, and gives the answer to come once the model has the question. */
     const ask = async (question = QUESTION) => {
       const [before, answer] = [browser.asked.length, asking.ask('block', () => Promise.resolve(question))];
-      await vi.waitFor(() => expect(browser.asked.length).toBe(before + 1));
+      await eventually(() => expect(browser.asked.length).toBe(before + 1));
       return { answer };
     };
     return { browser, builtIn, models, asking, ask };
@@ -98,7 +99,7 @@ describe('BuiltIn', () => {
     const { browser, asking, ask } = await visit('available');
     browser.isSlow = true;
     const first = asking.ask('block', () => Promise.resolve(QUESTION));
-    await vi.waitFor(() => expect(browser.createdFrom.length).toBe(1));
+    await eventually(() => expect(browser.createdFrom.length).toBe(1));
     asking.stop();
     expect(browser.signals[0]!.aborted).toBe(true);
     if (how === 'comes late') browser.arrive();
