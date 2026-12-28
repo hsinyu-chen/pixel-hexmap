@@ -1,6 +1,6 @@
 <header class="top">
   <h1><img src="logo.svg" alt="pixel-hexmap" width="284" height="32"></h1>
-  <p>{{ words().intro }}</p>
+  <p>{{ words().intro }} @if (!state.near()) { {{ words().introPaint }} }</p>
   <nav [attr.aria-label]="words().map">
     <button type="button" (click)="save()">{{ words().savePicture }}</button>
     <button type="button" class="main" (click)="share()">{{ words().copyLink }}</button>
@@ -13,12 +13,15 @@
 <main #main>
   <app-map-stage />
 
+  @if (state.near()) {
+    <p class="data">{{ nearMaps.hasFailed() ? words().onlyFromFar : words().toLookAt }}</p>
+  }
   @if (dataOf(); as owners) {
     <p class="data">{{ words().dataOf(owners) }} <button type="button" class="plain" (click)="goToTab('ready')">{{ words().inFull }}</button></p>
   }
 
   <div class="bar" role="group" [attr.aria-label]="words().view">
-    <label class="toggle"><input type="checkbox" [checked]="state.fog()" (change)="state.fog.set(!state.fog())"> {{ words().fog }}</label>
+    <label class="toggle"><input type="checkbox" [disabled]="state.near() !== null" [checked]="state.fog()" (change)="state.fog.set(!state.fog())"> {{ words().fog }}</label>
     <app-choice [label]="words().timeOfDay" [options]="times" [names]="words().times" [value]="day.time()" (valueChange)="day.choose($event)" />
     @if (hdr.isOffered()) {
       <label class="toggle"><input type="checkbox" aria-describedby="hdr-warning" [checked]="hdr.isOn()" (change)="hdr.turn(!hdr.isOn())"> {{ words().hdrLights }}</label>
@@ -31,7 +34,7 @@
       <input type="checkbox" [disabled]="state.lessMotion()" [checked]="state.waterMoves() && !state.lessMotion()" (change)="state.waterMoves.set(!state.waterMoves())">
       {{ words().movingWater }}{{ state.lessMotion() ? words().lessMotion : '' }}
     </label>
-    <label class="toggle"><input type="checkbox" [checked]="state.gridLines()" (change)="state.gridLines.set(!state.gridLines())"> {{ words().gridLines }}</label>
+    <label class="toggle"><input type="checkbox" [disabled]="state.near() !== null" [checked]="state.gridLines()" (change)="state.gridLines.set(!state.gridLines())"> {{ words().gridLines }}</label>
     @if (state.fog()) {
       <app-choice [label]="words().clickTo" [options]="tools" [names]="words().tools" [(value)]="state.tool" />
     }

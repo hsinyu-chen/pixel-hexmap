@@ -1,11 +1,13 @@
-import { Component, DOCUMENT, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, inject, signal, untracked, viewChild } from '@angular/core';
-import { cellAt, centerOf, halfHeightAt, mapSpan } from 'pixel-hexmap';
+import { Component, DOCUMENT, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { cellAt, centerOf, halfHeightAt, mapSpan, type HexMap } from 'pixel-hexmap';
 import { MapGestures, type ScreenPoint } from 'pixel-hexmap/gestures';
 import { Hdr } from '../hdr';
 import { Language } from '../language';
 import { pngOf } from '../map-png';
 import { MapState } from '../map-state';
-import { ScrolledMap } from '../scrolled-map/scrolled-map';
+import { NEAR_CREW, NearMaps } from '../near-map/near-maps';
+import type { Sight } from '../near-map/near-map';
+import { ScrolledMap, type GrowingMap } from '../scrolled-map/scrolled-map';
 
 /** The corners of a hexagon around its centre, in cells. */
 const CORNERS = [[0, -1], [0.5, -1], [0.5, 1], [0, 1], [-0.5, 1], [-0.5, -1]].map(([x, side]) => `${x},${side * halfHeightAt(x)}`).join(' ');
@@ -14,6 +16,20 @@ const STEPS: Readonly<Record<string, readonly [cols: number, rows: number]>> = {
 
 /** How many pixels of the page a cell can be wide: each a whole number of pixels for every one of the picture. */
 const SIDES = [1, 2, 4, 6, 12, 24, 48, 72, 96];
+/** The same for a map that shows its land from close up, whose cells are {@link FARTHEST} times as wide from far away. */
+const NEAR_SIDES = [1 / 15, 2 / 15, 4 / 15, 2 / 5, 4 / 5, 6 / 5, 2, 4, 6, 12, 24, 48];
+const FARTHEST = 15;
+/** From which size on the streets of a town show, and with them the names of what is in it. */
+const STREETS_SIDE = 4;
+/** How high a name on the map is with some room, and how wide it is about, in pixels of the page. */
+const NAME_HIGH = 24;
+function widthOf(name: string): number {
+  return 16 + [...name].reduce((sum, char) => sum + (char > '\u2e80' ? 14 : 7.5), 0);
+}
+/** Where the middle of a name is from what it names, in its own width and height: under that, over it, or at a side. */
+const BESIDE = [[0, 0.8], [0, -0.8], [0.6, 0], [-0.6, 0]] as const;
+/** How much of the window an arrow key moves such a map by. */
+const KEY_SHARE = 0.25;
 /** How long the map takes from one size to the next, in ms. */
 const GLIDE_MS = 200;
 /** The one a cell has at first, the same in every window, whatever of the map shows in it. */
@@ -27,6 +43,7 @@ const FAR_SIDE = 6;
   imports: [ScrolledMap],
   templateUrl: './map-stage.html',
   styleUrl: './map-stage.css',
+  host: { '(window:resize)': 'look()' },
 })
 export class MapStage {
   protected readonly state = inject(MapState);
@@ -34,26 +51,62 @@ export class MapStage {
   protected readonly words = this.language.words;
   private readonly document = inject(DOCUMENT);
   private readonly destroyed = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   protected readonly hdr = inject(Hdr);
+  protected readonly near = inject(NearMaps);
+  protected readonly painters = inject(NEAR_CREW).painters;
+
+  /** What is on the page: the map there is, or its land from close up once that is there. */
+  protected readonly pictured = computed((): HexMap | GrowingMap => {
+    const near = this.near.map();
+    return near ? { levels: near.levels, ...this.state.style(), onBetter: listener => near.onBetter(listener) } : this.state.map();
+  });
+  private readonly shown = signal<HexMap | GrowingMap | null>(null);
+  /** The land from close up is asked for, and nothing of it shows yet. */
+  protected readonly isOpening = computed(() => this.near.isOpening() || (this.near.map() !== null && !this.isGrowing(this.shown())));
+  private readonly sight = signal<Sight | null>(null);
+  /** Some of what is in the window is rough still. */
+  protected readonly isGettingBetter = computed(() => {
+    const [near, sight] = [this.near.map(), this.sight()];
+    return near !== null && sight !== null && near.lacks(sight);
+  });
 
   /** How many pixels of the page a cell is wide; none of {@link SIDES} while two fingers are on the map. */
   protected readonly side = signal(FIRST_SIDE);
   protected readonly corners = CORNERS;
-  protected readonly span = computed(() => mapSpan(this.state.size()));
+  protected readonly span = computed(() => mapSpan(this.near.map()?.levels[0] ?? this.state.size()));
   protected readonly viewBox = computed(() => `0 0 ${this.span().width} ${this.span().height}`);
 
   /** The cell with the mark; null for none. */
   private readonly marked = signal<number | null>(null);
   protected readonly mark = computed(() => {
     const cell = this.marked();
-    return cell !== null && cell < this.state.cells().length ? this.centerOf(cell) : null;
+    return cell !== null && !this.state.near() && cell < this.state.cells().length ? this.centerOf(cell) : null;
+  });
+  /** What has a name on the land from close up, beside what it names, but where others that come before it take all the room there. */
+  protected readonly names = computed(() => {
+    const side = this.side();
+    const names: { readonly text: string; readonly isPlace: boolean; readonly x: number; readonly y: number; readonly wide: number }[] = [];
+    for (const { at, text, isPlace } of this.near.names()) {
+      if (!isPlace && side < STREETS_SIDE) continue;
+      const wide = widthOf(text);
+      const spots = BESIDE.map(([right, down]) => ({ x: at.x * side + right * wide, y: at.y * side + down * NAME_HIGH }));
+      const free = spots.find(({ x, y }) => names.every(other => Math.abs(other.x - x) > (other.wide + wide) / 2 || Math.abs(other.y - y) > NAME_HIGH));
+      if (free) names.push({ text, isPlace, ...free, wide });
+    }
+    return names;
+  });
+  /** What the map is called, for whoever does not see it. */
+  protected readonly label = computed(() => {
+    const [ready, words] = [this.state.ready(), this.words()];
+    return ready ? words.mapOf(words.readyMaps[ready.id].name) : words.map;
   });
   protected readonly walker = computed(() => (this.state.fog() ? this.centerOf(this.state.here()) : null));
   protected readonly told = computed(() => {
     const cell = this.marked();
-    if (cell === null || cell >= this.state.cells().length) return '';
+    if (cell === null || this.state.near() || cell >= this.state.cells().length) return '';
     const { cols } = this.state.size();
     const block = this.state.blockAt(cell);
     return this.words().cell(cell % cols + 1, Math.floor(cell / cols) + 1, block ? this.language.nameOf(block) : this.words().unseen);
@@ -66,7 +119,7 @@ export class MapStage {
   /** What two fingers have hold of, and how wide a cell was then. */
   private pinch: { readonly spot: ScreenPoint; readonly side: number } | null = null;
   /** The size there was before a map that opened from far away. */
-  private near: number | null = null;
+  private sideBefore: number | null = null;
   /** To what size of a cell the map glides. */
   private gliding: { readonly side: number; readonly frame: number } | null = null;
   /** The mouse holds the map to drag it. */
@@ -97,7 +150,17 @@ export class MapStage {
     afterRenderEffect({
       read: () => {
         const { isFar } = this.state.opened();
+        this.near.map();
         untracked(() => this.stand(isFar));
+      },
+    });
+    afterRenderEffect({
+      read: () => {
+        this.side();
+        this.place();
+        const near = this.near.map();
+        if (near) untracked(() => this.look());
+        else this.sight.set(null);
       },
     });
     afterRenderEffect({
@@ -126,6 +189,28 @@ export class MapStage {
     this.isHeld.set(false);
   }
 
+  /** Takes note of what of the land from close up is in the window. */
+  protected look(): void {
+    const near = this.near.map();
+    if (!near) return;
+    const box = this.box().nativeElement;
+    const { left, top } = box.getBoundingClientRect();
+    const [side, scale] = [this.side(), this.document.defaultView?.devicePixelRatio ?? 1];
+    const [from, to] = [this.spotAt({ x: left, y: top }), this.spotAt({ x: left + box.clientWidth, y: top + box.clientHeight })];
+    const { width, height } = this.span();
+    const { rows } = near.levels[0];
+    near.look({ x: (from.x + to.x) / 2 * width, y: (from.y + to.y) / 2 * height });
+    this.sight.set({ west: from.x * width, east: to.x * width, north: from.y * rows, south: to.y * rows, pixels: side * scale });
+  }
+
+  protected noteShown(map: HexMap | GrowingMap): void {
+    this.shown.set(map);
+  }
+
+  private isGrowing(map: HexMap | GrowingMap | null): boolean {
+    return map !== null && 'levels' in map && map.levels === this.near.map()?.levels;
+  }
+
   private listen(): void {
     const box = this.box().nativeElement;
     const gestures = new MapGestures(box, {
@@ -146,7 +231,8 @@ export class MapStage {
         this.stroke = null;
       },
     });
-    gestures.press = 'stroke';
+    // With nothing to paint on, the mouse moves the map.
+    effect(() => { gestures.press = this.state.near() ? 'drag' : 'stroke'; }, { injector: this.injector });
     this.gestures = gestures;
     this.destroyed.onDestroy(() => {
       gestures.dispose();
@@ -164,7 +250,7 @@ export class MapStage {
   }
 
   protected press({ pointerType, button }: PointerEvent): void {
-    this.isHeld.set(pointerType === 'mouse' && button !== 0);
+    this.isHeld.set(pointerType === 'mouse' && (button !== 0 || this.state.near() !== null));
   }
 
   protected move(event: PointerEvent): void {
@@ -188,7 +274,11 @@ export class MapStage {
     const { cols, rows } = this.state.size();
     const at = this.marked() ?? this.state.here();
     const step = STEPS[event.key];
-    if (step) {
+    if (this.state.near()) {
+      if (!step) return;
+      const { clientWidth, clientHeight } = this.box().nativeElement;
+      this.box().nativeElement.scrollBy({ left: step[0] * clientWidth * KEY_SHARE, top: step[1] * clientHeight * KEY_SHARE });
+    } else if (step) {
       const [col, row] = [at % cols + step[0], Math.floor(at / cols) + step[1]];
       if (col >= 0 && row >= 0 && col < cols && row < rows) this.marked.set(row * cols + col);
       this.scrollToMark();
@@ -205,7 +295,7 @@ export class MapStage {
 
   /** Does with `cells`, touched at once, what the tool does. */
   private use(cells: readonly number[]): void {
-    if (cells.length === 0) return;
+    if (cells.length === 0 || this.state.near()) return;
     if (this.state.tool() === 'explore') return this.state.walk(cells[cells.length - 1]);
     const hasPainted = this.state.paint(cells, !this.stroke?.hasPainted);
     if (this.stroke && hasPainted) this.stroke.hasPainted = true;
@@ -223,14 +313,15 @@ export class MapStage {
     const { clientWidth, clientHeight } = this.box().nativeElement;
     const scale = this.document.defaultView?.devicePixelRatio ?? 1;
     const fits = (side: number) => width * side <= clientWidth && height * side <= clientHeight;
+    if (this.near.map()) return NEAR_SIDES.filter((side, i) => side * scale * FARTHEST >= 2 && !fits(NEAR_SIDES[i + 1]));
     return SIDES.filter((side, i) => side * scale >= 2 && (side > FAR_SIDE || !fits(SIDES[i + 1])));
   }
 
   /** Goes as far away as can be, or back to where that was from. */
   private stand(isFar: boolean): void {
-    if (isFar) this.near ??= this.side();
-    const side = isFar ? this.sides()[0] : this.near;
-    if (!isFar) this.near = null;
+    if (isFar) this.sideBefore ??= this.side();
+    const side = isFar ? this.sides()[0] : this.sideBefore;
+    if (!isFar) this.sideBefore = null;
     if (side !== null) this.side.set(side);
   }
 

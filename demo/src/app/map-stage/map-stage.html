@@ -1,8 +1,10 @@
-<div #box class="scroll" [inert]="state.isMaking()" (pointerdown)="press($event)" (pointermove)="move($event)" (pointerup)="isHeld.set(false)" (pointercancel)="isHeld.set(false)" (lostpointercapture)="isHeld.set(false)" (pointerleave)="leave()">
-  <div #surface class="surface" role="application" tabindex="0" [attr.aria-label]="words().map" aria-describedby="map-keys"
-    [class.exploring]="state.tool() === 'explore'" [class.held]="isHeld()" [style.width.px]="span().width * side()" [style.height.px]="span().height * side()"
+<div #box class="scroll" [inert]="state.isMaking() || isOpening()" (pointerdown)="press($event)" (pointermove)="move($event)" (pointerup)="isHeld.set(false)" (pointercancel)="isHeld.set(false)" (lostpointercapture)="isHeld.set(false)" (pointerleave)="leave()" (scroll)="look()">
+  <div #surface class="surface" role="application" tabindex="0" [attr.aria-label]="label()" aria-describedby="map-keys"
+    [class.exploring]="state.tool() === 'explore'" [class.moving]="state.near()" [class.held]="isHeld()" [style.width.px]="span().width * side()" [style.height.px]="span().height * side()"
     (click)="tap($event)" (keydown)="key($event)" (focus)="focus($event)">
-    <app-scrolled-map [map]="state.map()" [filters]="state.filters()" [waterMoves]="state.waterMoves()" [hdrLights]="hdr.isAsked()" (hdrWorks)="hdr.works.set($event)" />
+    @if (!near.isOpening()) {
+      <app-scrolled-map [map]="pictured()" [painters]="state.near() ? painters : undefined" (shown)="noteShown($event)" [filters]="state.filters()" [waterMoves]="state.waterMoves()" [hdrLights]="hdr.isAsked()" (hdrWorks)="hdr.works.set($event)" />
+    }
     <svg class="marks" aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="viewBox()">
       @if (walker(); as at) {
         <g class="walker" [attr.transform]="'translate(' + at.x + ' ' + at.y + ')'">
@@ -14,15 +16,21 @@
         <polygon class="mark" [attr.points]="corners" [attr.transform]="'translate(' + at.x + ' ' + at.y + ')'" />
       }
     </svg>
+    @for (name of names(); track $index) {
+      <span class="name" [class.place]="name.isPlace" [style.left.px]="name.x" [style.top.px]="name.y">{{ name.text }}</span>
+    }
   </div>
 </div>
-<p id="map-keys" class="visually-hidden">{{ words().mapKeys(task()) }}</p>
+@if (isGettingBetter() && !isOpening()) {
+  <p class="better"><svg viewBox="-0.7 -0.8 1.4 1.6" aria-hidden="true"><polygon [attr.points]="corners" pathLength="6" /></svg>{{ words().gettingBetter }}</p>
+}
+<p id="map-keys" class="visually-hidden">{{ state.near() ? words().mapMoves : words().mapKeys(task()) }}</p>
 <p class="told" aria-live="polite">{{ told() }}</p>
 <div aria-live="polite">
-  @if (state.isMaking()) {
+  @if (state.isMaking() || isOpening()) {
     <div class="making">
       <svg viewBox="-0.7 -0.8 1.4 1.6" aria-hidden="true"><polygon [attr.points]="corners" pathLength="6" /></svg>
-      @if (state.isOpening()) {
+      @if (state.isOpening() || isOpening()) {
         <p>{{ words().opening }}</p>
       } @else {
         <p>{{ words().making }}</p>

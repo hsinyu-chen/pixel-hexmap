@@ -16,11 +16,13 @@ type NamesOf<K extends string> = Record<K, string>;
 /** All that the page says in English, where kinds and styles go by the names the package has for them. Text between two backticks is shown as code. */
 export const EN = {
   title: 'pixel-hexmap: LLM-first pixel art hex map generator',
-  intro: 'Hexagon maps in pixel art, drawn from plain data. Paint on this one.',
+  intro: 'Hexagon maps in pixel art, drawn from plain data.',
+  introPaint: 'Paint on this one.',
   savePicture: 'Save picture',
   copyLink: 'Copy link',
 
   map: 'Map',
+  mapOf: (name: string) => `Map of ${name}`,
   view: 'View',
   fog: 'Fog of war',
   timeOfDay: 'Time of day',
@@ -41,6 +43,10 @@ export const EN = {
   paintWith: (block: string) => `paint “${block}”`,
   cell: (col: number, row: number, what: string) => `Column ${col}, row ${row}: ${what}`,
   unseen: 'not seen yet',
+  mapMoves: 'The arrow keys move the map.',
+  toLookAt: 'This map is to look at: drag it, and zoom in to see its towns from close up.',
+  onlyFromFar: 'This browser cannot make the land from close up, so here is the country from far away.',
+  gettingBetter: 'Adding detail…',
   notPainted: 'This browser could not paint the map.',
 
   sidebar: 'Blocks, map and style',
@@ -199,11 +205,12 @@ export const EN = {
   codeNotCopied: 'This browser did not copy the code. Select it and copy it yourself.',
 
   readyMade: 'Ready-made maps',
-  readyHelp: 'You can paint on them, too, and a link you copy opens the map with what you painted.',
+  readyHelp: 'You can paint on them, too, all but the Kingdom, and a link you copy opens the map with what you painted.',
   opening: 'Opening the map…',
   openMap: (map: string) => `Open “${map}”`,
   readyMaps: {
     taiwan: { name: 'Taiwan', about: 'The real island, made from public geodata: 571 × 775 cells of 500 m each. Mountains, rivers, towns and main roads are where they are in fact.' },
+    kingdom: { name: 'Kingdom', about: 'A country out of a story, 800 km across. Zoom in to see the streets, quarters and buildings of its towns, at 150 m a cell.' },
     island: { name: 'Island', about: 'A small island with a walled city, a port and snowy mountains.' },
     village: { name: 'Village', about: 'A village from close up: single houses, gardens and a square.' },
   } satisfies Record<ReadyMapId, NamesOf<'name' | 'about'>>,

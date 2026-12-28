@@ -1,10 +1,10 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { FILTERS, mapSpan, type HexMap } from 'pixel-hexmap';
+import { FILTERS, mapSpan, type HexMap, type MapPart } from 'pixel-hexmap';
 import { HexView } from 'pixel-hexmap/draw';
 import { mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eventually } from '../testing/eventually';
-import { ScrolledMap } from './scrolled-map';
+import { ScrolledMap, type GrowingMap } from './scrolled-map';
 
 const MAP: HexMap = { cols: 5, rows: 4, cells: Array.from({ length: 20 }, (_, cell) => cell % 3), looks: ['grass', 'forest', 'sea'] };
 
@@ -50,6 +50,39 @@ describe('ScrolledMap', () => {
       fixture.detectChanges();
       expect(host.querySelector('p')).toBeNull();
     });
+  });
+
+  it('tells once something of a map shows, and that it could not be painted', async () => {
+    const shown = vi.fn();
+    fixture.componentInstance.shown.subscribe(shown);
+    const next = { ...MAP };
+    fixture.componentRef.setInput('map', next);
+    await eventually(() => expect(shown).toHaveBeenCalledWith(next));
+    vi.spyOn(console, 'error').mockReturnValue();
+    const wrong = { ...MAP, cells: [0] };
+    fixture.componentRef.setInput('map', wrong);
+    await eventually(() => expect(shown).toHaveBeenLastCalledWith(wrong));
+  });
+
+  it('paints again what of a map in levels is better, for as long as that is the one', async () => {
+    const renewed = vi.spyOn(HexView.prototype, 'renew');
+    const listeners = new Set<(part: MapPart) => void>();
+    const { cols, rows, looks, cells } = MAP;
+    const growing: GrowingMap = {
+      levels: [{ cols, rows, looks, cellsIn: () => Promise.resolve(cells) }],
+      onBetter: listener => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    fixture.componentRef.setInput('map', growing);
+    await fixture.whenStable();
+    const part = { west: 0, north: 0, cols, rows };
+    for (const listener of listeners) listener(part);
+    expect(renewed.mock.calls).toEqual([[part]]);
+    fixture.componentRef.setInput('map', MAP);
+    await fixture.whenStable();
+    expect(listeners.size).toBe(0);
   });
 
   it('gives its view back when it goes', () => {

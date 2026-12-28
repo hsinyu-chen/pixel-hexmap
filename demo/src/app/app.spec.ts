@@ -9,6 +9,8 @@ import { App } from './app';
 import { MOST_ADDED } from './blocks';
 import { Day } from './day';
 import { MapState } from './map-state';
+import { crewHere, SMALL_COUNTRY } from './near-map/near-page';
+import { NEAR_CREW } from './near-map/near-maps';
 import { FRESH_SEED } from './random-map';
 import { READY_MAPS } from './ready-maps';
 import { packed, unpacked } from './share';
@@ -18,16 +20,18 @@ describe('App', () => {
   let fixture: ComponentFixture<App>;
   let host: HTMLElement;
   let state: MapState;
+  let crew: ReturnType<typeof crewHere>;
 
   beforeEach(async () => {
     mockCanvases();
+    crew = crewHere();
     await visit();
   });
 
   /** Opens the page as somebody does who comes to it. */
   async function visit(): Promise<void> {
     let drawn = 0;
-    TestBed.configureTestingModule({ providers: [{ provide: FRESH_SEED, useValue: () => `seed${++drawn}` }] });
+    TestBed.configureTestingModule({ providers: [{ provide: FRESH_SEED, useValue: () => `seed${++drawn}` }, { provide: NEAR_CREW, useValue: crew }] });
     fixture = TestBed.createComponent(App);
     host = fixture.nativeElement as HTMLElement;
     document.body.append(host);
@@ -170,7 +174,7 @@ describe('App', () => {
     expect(state.filters()).toContain(FILTERS.night);
     state.another();
     await fixture.whenStable();
-    expect(shown).toHaveBeenLastCalledWith(state.map());
+    expect(shown).toHaveBeenLastCalledWith(state.map(), expect.anything());
   });
 
   describe('with a mouse and fingers', () => {
@@ -745,7 +749,7 @@ describe('App', () => {
       state.gridLines.set(true);
       state.set('density', 'dense');
       location.hash = 'taiwan';
-      await eventually(() => expect(state.ready()).toBe('taiwan'));
+      await eventually(() => expect(state.ready()?.id).toBe('taiwan'));
       expect([state.fog(), state.gridLines(), state.blocks()[placeOf('forest')].look]).toEqual([false, false, { kind: 'forest' }]);
     });
 
@@ -761,9 +765,118 @@ describe('App', () => {
 
     it('opens at the link of its name, among the ready-made maps and with nothing to undo', async () => {
       await visitAt('taiwan');
-      await eventually(() => expect(state.ready()).toBe('taiwan'));
+      await eventually(() => expect(state.ready()?.id).toBe('taiwan'));
       await fixture.whenStable();
       expect([selected(), state.canUndo()]).toEqual(['Gallery', false]);
+    });
+  });
+
+  describe('with the kingdom', () => {
+    beforeEach(() => {
+      vi.spyOn(READY_MAPS, 'kingdom').mockResolvedValue(SMALL_COUNTRY);
+      // Without a layout nothing of a map is in sight.
+      vi.spyOn(HexView.prototype, 'show').mockImplementation((_, { onRough } = {}) => {
+        onRough?.();
+        return Promise.resolve(true);
+      });
+    });
+
+    const labels = () => all('.surface .name').map(({ textContent }) => textContent);
+    const scroll = () => host.querySelector<HTMLElement>('.scroll')!;
+    const isThere = () => eventually(async () => {
+      await fixture.whenStable();
+      expect([state.near() !== null, scroll().inert]).toEqual([true, false]);
+    });
+    const openIt = async () => {
+      await open('Kingdom');
+      await isThere();
+    };
+    const zoom = async (way: 'in' | 'out', times: number) => {
+      for (let i = 0; i < times; i++) await click(`.bar button[aria-label="Zoom ${way}"]`);
+    };
+    const isWhole = () => eventually(async () => {
+      await fixture.whenStable();
+      expect(host.querySelector('.better')).toBeNull();
+      expect(crew.started.every(({ isEnded }) => isEnded)).toBe(true);
+    });
+
+    it('names its places from far away, and what is in them once the streets show', async () => {
+      await openIt();
+      await isWhole();
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+      await zoom('out', 20);
+      expect(labels()).toEqual(['Town', 'Wood']);
+      await zoom('in', 20);
+      expect(labels()).toEqual(['Town', 'Wood', 'Old quarter', 'Tower']);
+      await click('nav button', '中文');
+      expect(labels()).toEqual(['城', '林', '舊區', '塔']);
+    });
+
+    it('says that it is to look at, with nothing to paint, no fog and no grid lines, until another map comes', async () => {
+      const [intro, said] = [() => host.querySelector('.top p')!.textContent, () => all('main .data', 'This map is to look at')];
+      expect([intro(), said()]).toEqual([expect.stringContaining('Paint on this one'), []]);
+      await openIt();
+      expect([intro(), said().length]).toEqual([expect.not.stringContaining('Paint'), 1]);
+      const cells = state.cells();
+      firePointer(surface(), 'pointerdown', { x: 0, y: 0, type: 'mouse' });
+      firePointer(surface(), 'pointerup', { x: 0, y: 0, type: 'mouse' });
+      surface().click();
+      expect(state.cells()).toBe(cells);
+      const boxes = () => ['Fog', 'Grid lines'].map(label => all<HTMLLabelElement>('.toggle', label)[0].querySelector('input')!.disabled);
+      expect(boxes()).toEqual([true, true]);
+      const { violations } = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
+      expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0].html}`)).toEqual([]);
+      await click('.bar button', 'Random map');
+      expect([boxes(), labels(), said()]).toEqual([[false, false], [], []]);
+      expect(crew.started.every(({ isEnded }) => isEnded)).toBe(true);
+    });
+
+    it('moves by the arrow keys', async () => {
+      await openIt();
+      vi.spyOn(scroll(), 'clientWidth', 'get').mockReturnValue(800);
+      vi.spyOn(scroll(), 'clientHeight', 'get').mockReturnValue(400);
+      const moved = vi.spyOn(scroll(), 'scrollBy').mockReturnValue();
+      for (const key of ['ArrowRight', 'ArrowUp', 'Enter']) surface().dispatchEvent(new KeyboardEvent('keydown', { key }));
+      expect(moved.mock.calls).toEqual([[{ left: 200, top: 0 }], [{ left: 0, top: -100 }]]);
+    });
+
+    it('is a link of its name, whatever was open before it and after it, and the page stays where it is', async () => {
+      const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      const copied = async () => {
+        write.mockClear();
+        const address = location.href;
+        await click('.top .main');
+        await eventually(() => expect(write).toHaveBeenCalledOnce());
+        expect(location.href).toBe(address);
+        return write.mock.calls[0][0].split('#')[1];
+      };
+      await open('Island');
+      await openIt();
+      expect(await copied()).toBe('kingdom');
+      await visitAt('kingdom');
+      await isThere();
+      expect([selected(), state.canUndo(), await copied()]).toEqual(['Gallery', false, 'kingdom']);
+      await visitAt('taiwan');
+      await eventually(() => expect(state.ready()?.id).toBe('taiwan'));
+      await openIt();
+      expect(await copied()).toBe('kingdom');
+      await open('Village');
+      expect(await copied()).toBe('village');
+      await click('.bar button', 'Undo');
+      await isThere();
+      expect(await copied()).toBe('kingdom');
+    });
+
+    it('shows from far away alone where no worker can make it, and says so', async () => {
+      vi.spyOn(console, 'error').mockReturnValue();
+      const { startMaker } = crew;
+      crew = Object.assign(crewHere(), { startMaker: () => Object.assign(startMaker(), { fateOf: () => 'loss' }) });
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      await visit();
+      await open('Kingdom');
+      await isThere();
+      expect([all('main .data', 'This browser cannot').length, labels()]).toEqual([1, []]);
     });
   });
 

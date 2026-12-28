@@ -1,15 +1,15 @@
 import { MAP_SCALES, type GridSize, type MapScale } from 'pixel-hexmap';
 import { BUILTIN_BLOCKS, placedOn, readBlocks, type Placed } from './blocks';
-import { isPageStyleId, type NewMap, type PageStyleId } from './map-state';
+import { isPageStyleId, type PageStyleId } from './map-state';
 import { madeOf, readRandom, whenMade, type RandomSettings } from './random-map';
-import { isReadyMapId, whenReady, type ReadyMapId } from './ready-maps';
+import { isReadyMapId, whenReady, type ReadyMap, type ReadyMapId } from './ready-maps';
 
 /** A map with all that decides how it looks, as a link carries it. */
 export interface SharedMap extends GridSize, Placed {
   /** What it was made with before somebody painted on it; a link carries that and what was painted instead of every cell. */
   readonly random?: RandomSettings;
   /** The ready-made map that somebody painted on, of which a link carries as little. */
-  readonly ready?: ReadyMapId;
+  readonly ready?: ReadyMap;
   readonly style: PageStyleId;
   readonly scale: MapScale;
   readonly gridLines: boolean;
@@ -28,7 +28,7 @@ const MOST_TEXT = 200_000;
 
 /** `map` as text for the end of a link; null for one that is too long to be read back. */
 export async function packed(map: SharedMap): Promise<string | null> {
-  const whole = new TextEncoder().encode(JSON.stringify(map.random ? ofRandom(map, map.random) : map.ready ? ofReady(map, await whenReady(map.ready)) : { v: VERSION, ...map }));
+  const whole = new TextEncoder().encode(JSON.stringify(map.random ? ofRandom(map, map.random) : map.ready ? ofReady(map, map.ready) : { v: VERSION, ...map }));
   if (whole.length > MOST_TEXT) return null;
   const bytes = await through(whole, new CompressionStream('deflate-raw'));
   return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
@@ -74,10 +74,9 @@ function ofRandom(map: SharedMap, random: RandomSettings): object {
   return { v: RANDOM_VERSION, ...paintedOver(cellsOf(random), map) };
 }
 
-function ofReady(map: SharedMap, ready: NewMap): object {
-  const looks = Array.from(ready.cells);
-  const places = placesOf(looks, map.cells);
-  return { v: READY_VERSION, ...paintedOver(looks.map(look => places[look]), map), places };
+function ofReady(map: SharedMap, { id, looks, cells }: ReadyMap): object {
+  const places = placesOf(looks.length, cells, map.cells);
+  return { v: READY_VERSION, ...paintedOver(Array.from(cells, look => places[look]), map), ready: id, places };
 }
 
 /** `map` with what was painted over `before`, a cell and its place each, instead of its cells. */
@@ -86,14 +85,11 @@ function paintedOver(before: readonly number[], map: SharedMap): object {
   return { ...map, cols: undefined, rows: undefined, cells: undefined, painted: map.cells.flatMap((place, cell) => (place === before[cell] ? [] : [cell, place])) };
 }
 
-/** For each of `looks` the place that most of its cells have in `cells`: that of its block, whichever were added or removed and whatever was painted. */
-function placesOf(looks: readonly number[], cells: readonly number[]): number[] {
-  const counts: Map<number, number>[] = [];
-  for (const [cell, look] of looks.entries()) {
-    const places = counts[look] ??= new Map<number, number>();
-    places.set(cells[cell], (places.get(cells[cell]) ?? 0) + 1);
-  }
-  return counts.map(places => [...places].reduce((most, one) => (one[1] > most[1] ? one : most))[0]);
+/** For each of `count` looks the place that most of its cells, as they `were`, have in `cells`: that of its block, whichever were added or removed and whatever was painted. */
+function placesOf(count: number, were: ArrayLike<number>, cells: readonly number[]): number[] {
+  const counts = Array.from({ length: count }, () => new Map<number, number>());
+  for (const [cell, place] of cells.entries()) counts[were[cell]].set(place, (counts[were[cell]].get(place) ?? 0) + 1);
+  return counts.map(places => [...places].reduce((most, one) => (one[1] > most[1] ? one : most), [0, 0])[0]);
 }
 
 /** The places of the blocks in a random map: it names nothing but kinds, which have the same place in every list. */
@@ -111,7 +107,7 @@ function readyOf(raw: unknown): ReadyMapId | null {
 }
 
 /** The map `raw` is, which anybody can have written, painted over `random` or `ready` where it says so; null where it does not hold together. */
-export function readShared(raw: unknown, random = randomOf(raw), ready: NewMap | null = null): SharedMap | null {
+export function readShared(raw: unknown, random = randomOf(raw), ready: ReadyMap | null = null): SharedMap | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { v, blocks: list, style, scale, gridLines, fog, walked, ...rest } = raw as Readonly<Record<string, unknown>>;
   const blocks = readBlocks(list);
@@ -138,7 +134,8 @@ function gridOf(random: RandomSettings): Grid {
   return { cols, rows, cells: cellsOf(random), random };
 }
 
-function placedReady({ places }: Readonly<Record<string, unknown>>, { cols, rows, cells, looks, ready }: NewMap, blockCount: number): Grid | null {
+function placedReady({ places }: Readonly<Record<string, unknown>>, ready: ReadyMap, blockCount: number): Grid | null {
+  const { cols, rows, cells, looks } = ready;
   if (!Array.isArray(places) || places.length !== looks.length || !places.every(isBelow(blockCount))) return null;
   return { cols, rows, cells: Array.from(cells, look => places[look]), ready };
 }

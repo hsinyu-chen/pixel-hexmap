@@ -8,7 +8,7 @@ import { parchment } from '../../../examples/style';
 import { BUILTIN_BLOCKS, FIRST_BLOCKS, MOST_BLOCKS, copyOf, isSameLook, newBlock, placedOn, readBlockLook, readName, standIn, without, type Block, type BlockLook } from './blocks';
 import { Day } from './day';
 import { FIRST_RANDOM, FRESH_SEED, MAP_SIZES, MOST_CARRIED, madeOf, makeAside, type RandomSettings } from './random-map';
-import type { ReadyMapId } from './ready-maps';
+import type { ReadyMap } from './ready-maps';
 import type { SharedMap } from './share';
 import { written } from './written';
 
@@ -21,8 +21,6 @@ export interface NewMap extends Pick<HexMap, 'cols' | 'rows' | 'cells' | 'looks'
   readonly walked?: readonly number[];
   /** The one it is to be seen in; in the one there is without it. */
   readonly style?: PageStyleId;
-  /** The ready-made map it is. */
-  readonly ready?: ReadyMapId;
 }
 
 /** The text of a recipe as somebody types it, the look that could last be read from it, and the block it is of. */
@@ -76,8 +74,12 @@ export class MapState {
   readonly walked = signal<readonly number[]>([0]);
   readonly here = computed(() => this.walked()[this.walked().length - 1]);
   /** The ready-made map that was opened, whatever was painted over it since; null for any other. */
-  private readonly readyMap = signal<ReadyMapId | null>(null);
+  private readonly readyMap = signal<ReadyMap | null>(null);
   readonly ready = this.readyMap.asReadonly();
+  /** What it shows from close up; null for a map to paint and walk on. */
+  readonly near = computed(() => this.ready()?.near ?? null);
+  /** The blocks that came with ready-made maps, as they came: a changed one is another object. */
+  private readonly brought = new WeakSet<Block>();
   private readonly opening = signal<{ readonly isFar: boolean }>({ isFar: false });
   /** Another object each time the map is replaced, by a new one or by one that comes back; not when somebody paints or walks. One that `isFar` is to be seen from as far away as can be. */
   readonly opened = this.opening.asReadonly();
@@ -227,11 +229,14 @@ export class MapState {
     this.blocks.update(blocks => blocks.map((block, place) => (place === chosen ? { ...block, ...changed } : block)));
   }
 
-  /** Puts `map` in the place of the one there is, with a block for each look it uses, as {@link placedOn} finds them. False, with nothing changed, where those would be too many. */
-  show(map: NewMap): boolean {
-    const placed = this.placed(map);
+  /** Puts `map` in the place of the one there is, with a block for each look it uses, as {@link placedOn} finds them; those that came with other ready-made maps go when one is opened. False, with nothing changed, where there would be too many. */
+  show(map: NewMap | ReadyMap): boolean {
+    const isReady = 'id' in map;
+    const kept = isReady ? this.blocks().filter(block => !this.brought.has(block)) : this.blocks();
+    const placed = this.placed(map, kept);
     if (!placed) return false;
-    this.noteMap(map.style && { style: this.styleId() });
+    if (isReady) for (const block of placed.blocks!) if (!kept.includes(block)) this.brought.add(block);
+    this.noteMap({ ...(map.style && { style: this.styleId() }), ...(isReady && map.near && { gridLines: this.gridLines(), fog: this.fog() }) });
     this.put(placed);
     return true;
   }
@@ -287,9 +292,10 @@ export class MapState {
     this.makeRandom({ seed: this.freshSeed() });
   }
 
-  private placed({ cols, rows, cells, looks, scale = 'region', walked = [0], style, ready }: NewMap): Before | null {
-    const placed = placedOn(this.blocks(), { cells, looks });
-    return placed && { cols, rows, ...placed, scale, walked, style, ready };
+  private placed(map: NewMap | ReadyMap, blocks = this.blocks()): Before | null {
+    const { cols, rows, scale = 'region', walked = [0], style } = map;
+    const placed = placedOn(blocks, map);
+    return placed && { cols, rows, ...placed, scale, walked, style, ready: 'id' in map ? map : undefined };
   }
 
   private noteMap(more: Before = {}): void {
@@ -344,6 +350,8 @@ export class MapState {
 
   open(shared: SharedMap): void {
     this.note({ ...this.shared(), random: this.random(), ready: this.ready() ?? undefined });
+    const came = shared.ready ? asItComes(shared.ready).blocks.slice(FIRST_BLOCKS.length).map(block => JSON.stringify(block)) : [];
+    for (const block of shared.blocks) if (came.includes(JSON.stringify(block))) this.brought.add(block);
     this.put(shared);
   }
 
@@ -369,12 +377,18 @@ export class MapState {
     if (style !== undefined) this.styleId.set(style);
     if (gridLines !== undefined) this.gridLines.set(gridLines);
     if (fog !== undefined) this.fog.set(fog);
+    // Neither shows on a map that is to be looked at alone, and nobody could turn them off there.
+    if (this.near()) {
+      this.gridLines.set(false);
+      this.fog.set(false);
+    }
   }
 }
 
 /** `map` as a page that was just opened shows it. */
-export function asItComes({ cols, rows, cells, looks, scale = 'region', style = 'medieval', walked = [0], ready }: NewMap): SharedMap {
-  return { cols, rows, ...placedOn(FIRST_BLOCKS, { cells, looks })!, style, scale, walked, gridLines: false, fog: false, ready };
+export function asItComes(ready: ReadyMap): SharedMap {
+  const { cols, rows, scale = 'region', style = 'medieval', walked = [0] } = ready;
+  return { cols, rows, ...placedOn(FIRST_BLOCKS, ready)!, style, scale, walked, gridLines: false, fog: false, ready };
 }
 
 /** How far each cell is from the nearest of `middles`, for those not farther from it than `most`, by the cell. */

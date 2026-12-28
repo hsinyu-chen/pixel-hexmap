@@ -110,7 +110,7 @@ describe('a link', () => {
     it('carries what was painted on it, whatever became of its blocks, and is short', async () => {
       const one = await painted();
       const shared = one.shared();
-      expect(shared).toMatchObject({ ready: 'taiwan', cols: 571, rows: 775 });
+      expect(shared).toMatchObject({ ready: { id: 'taiwan' }, cols: 571, rows: 775 });
       const text = (await packed(shared))!;
       expect(text.length).toBeLessThan(1500);
       expect(await unpacked(text)).toEqual(shared);
@@ -126,7 +126,7 @@ describe('a link', () => {
       const { cells: _cells, cols: _cols, rows: _rows, ...shared } = (await painted()).shared();
       const good = { v: 5, ...shared, places: Array<number>(18).fill(0), painted: [0, 1] };
       const taiwan = await whenReady('taiwan');
-      expect(readShared(good, null, taiwan)).toMatchObject({ cols: 571, rows: 775, ready: 'taiwan' });
+      expect(readShared(good, null, taiwan)).toMatchObject({ cols: 571, rows: 775, ready: { id: 'taiwan' } });
       expect(readShared(good)).toBeNull();
       for (const wrong of [{ painted: [0] }, { painted: [442_525, 1] }, { places: [0] }, { places: Array<number>(18).fill(99) }, { places: null }, { v: 3 }]) {
         expect(readShared({ ...good, ...wrong }, null, taiwan)).toBeNull();
