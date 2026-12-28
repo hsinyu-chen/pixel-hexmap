@@ -2,9 +2,9 @@ import { ClimbCells } from '../climb-cells.js';
 import { ClimbMountains } from '../climb-mountains.js';
 import { ClimbWays, type Stop } from '../climb-ways.js';
 import { colIn, numberIn, rowIn } from '../hex-layout.js';
-import type { HexMap } from '../hex-map.js';
+import { UNSEEN, type HexMap } from '../hex-map.js';
 import type { HexScene } from '../hex-scene.js';
-import type { Look } from '../looks.js';
+import type { Look, TerrainLook } from '../looks.js';
 import { partOf } from '../scene-part.js';
 import { Bands } from '../tile-bands.js';
 import { hash, noise } from '../tile-noise.js';
@@ -29,6 +29,11 @@ export function climbsOf(scene: HexScene): { readonly cells: ClimbCells; readonl
   return { cells, ways, mountains: new ClimbMountains(scene, cells, ways) };
 }
 
+/** The mountains along what climbs in a cell, with what tells the steps in them apart. */
+export function plainHostsOf(mountains: Pick<ClimbMountains, 'hostsOf'>, cell: number): readonly unknown[] {
+  return mountains.hostsOf(cell).map(host => ({ ...host, cut: host.cut?.key }));
+}
+
 /** Mountains with much running through them that turns, meets and ends at every second cell or so, and a wall, a lake and a dark cell here and there. */
 export function wildMountains(seed: number, cols: number, rows: number): HexMap {
   const letterAt = (cell: number) => {
@@ -37,6 +42,19 @@ export function wildMountains(seed: number, cols: number, rows: number): HexMap 
     return hash(cell, 3, seed) < 0.78 ? 'mM'[Math.floor(hash(cell, 4, seed) * 2)] : 'gh.'[Math.floor(hash(cell, 5, seed) * 3)];
   };
   return letterMap(Array.from({ length: rows }, (_, row) => Array.from({ length: cols }, (_, col) => letterAt(row * cols + col)).join('')), MOUNTAIN_LOOKS);
+}
+
+/** Mountains with ways and rivers through them, but nothing else that stands up, and nothing in the dark. */
+export function wildWays(seed: number, color: string, cols = 34, rows = 28): HexMap {
+  const map = wildMountains(seed, cols, rows);
+  const letters = Object.keys(MOUNTAIN_LOOKS);
+  const way: TerrainLook = { ground: { base: color, layers: [] }, height: 3, liquid: false, strip: { width: 4 }, climb: 'natural', props: [] };
+  const [road, river, mountain] = ['r', 'w', 'm'].map(letter => letters.indexOf(letter));
+  const others = ['s', 't', 'l', 'n', 'x', 'G'].map(letter => letters.indexOf(letter));
+  return { ...map, looks: map.looks.map((look, i) => (i === road ? way : look)), cells: Array.from(map.cells, (look, cell) => {
+    if (Math.floor(cell / map.cols) % 7 === 3) return road;
+    return cell % map.cols % 8 === 4 ? river : look === UNSEEN || others.includes(look) ? mountain : look;
+  }) };
 }
 
 /** How far something with its foot at `x`, `foot`, `high` pixels high and `half` as wide to either side, reaches over a stop, in cells to the side; below 0 where that is beside it or over its top. */

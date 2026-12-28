@@ -4,7 +4,7 @@ import { cellIn, centerIn } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { scenesOf, type HexScene } from './hex-scene.js';
 import { letterMap } from './testing/letter-map.js';
-import { MOUNTAIN_LOOKS, climbsOf, overlap, partAround, wildMountains } from './testing/mountain-ways.js';
+import { MOUNTAIN_LOOKS, climbsOf, overlap, partAround, plainHostsOf, wildMountains } from './testing/mountain-ways.js';
 import { hash } from './tile-noise.js';
 import { CELL_SIDE } from './tile-recipe.js';
 
@@ -126,11 +126,11 @@ describe('a part of a map', () => {
     for (let seed = 110; seed < 116; seed++) {
       const whole = wildScene(seed, 56, 54);
       const [{ mountains }, { mountains: again }] = [climbsOf(whole), climbsOf(whole)];
-      const all = cellsIn(whole).reverse().map(cell => again.hostsOf(cell)).reverse();
+      const all = cellsIn(whole).reverse().map(cell => plainHostsOf(again, cell)).reverse();
       for (const cell of cellsIn(whole).filter(at => all[at].length > 0 && hash(at, 5, seed) < 0.2)) {
-        expect(mountains.hostsOf(cell)).toEqual(all[cell]);
+        expect(plainHostsOf(mountains, cell)).toEqual(all[cell]);
         const [part, here] = partAround(whole, cell, MOUNTAINS_ROOM);
-        expect(climbsOf(part).mountains.hostsOf(here), `${cell} of ${seed}`).toEqual(all[cell]);
+        expect(plainHostsOf(climbsOf(part).mountains, here), `${cell} of ${seed}`).toEqual(all[cell]);
         some++;
       }
     }

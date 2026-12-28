@@ -3,7 +3,7 @@ import { UNSEEN } from './hex-map.js';
 import { CLOSE } from './far-view.js';
 import { litScene, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { areLitBy, shownFilters, type MapFilter } from './map-filter.js';
-import { PIECES_REACH } from './climb-paint.js';
+import { PIECES_REACH } from './climb-pieces.js';
 import { cellsReaching, farthest, meet, type Box } from './tile-box.js';
 import { beforeWay, cutInTwo } from './tile-cut.js';
 import { applyFilters, faded, regionPainter, waverAt, type FilterGuides } from './tile-filter.js';

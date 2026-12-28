@@ -1,5 +1,5 @@
 import { mayClimb } from './climb-cells.js';
-import { PIECES_REACH, PIECES_ROOM } from './climb-paint.js';
+import { PIECES_REACH, PIECES_ROOM } from './climb-pieces.js';
 import { WAYS_ROOM } from './climb-ways.js';
 import { SIDES, besideIn, cellIn, cellsIn, centerAt, centerIn, colIn, hexDistance, numberIn, pastSide, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';

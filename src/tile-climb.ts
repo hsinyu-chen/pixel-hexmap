@@ -1,6 +1,7 @@
+import type { ClimbPiece } from './climb-canvas.js';
 import { ClimbCells } from './climb-cells.js';
 import { ClimbMountains, type Host } from './climb-mountains.js';
-import { ClimbPaint, type WayPiece } from './climb-paint.js';
+import { ClimbPieces } from './climb-pieces.js';
 import { ClimbWays } from './climb-ways.js';
 import { placeOf, type MapPart, type MapPoint } from './hex-layout.js';
 import type { HexScene } from './hex-scene.js';
@@ -25,7 +26,7 @@ export class Climbs {
   private readonly part: MapPart;
   private readonly ways: ClimbWays;
   private readonly mountains: ClimbMountains;
-  private readonly paint: ClimbPaint;
+  private readonly pieces: ClimbPieces;
   /** {@link ClimbCells.apart}: nearly all of a map is far from any, and this tells it at once. */
   private readonly apart: Uint8Array;
 
@@ -34,7 +35,7 @@ export class Climbs {
     this.risen = cells.risen;
     this.ways = new ClimbWays(scene, cells, bands);
     this.mountains = new ClimbMountains(scene, cells, this.ways);
-    this.paint = new ClimbPaint(this.risen, this.ways);
+    this.pieces = new ClimbPieces(this.risen, this.ways);
     this.apart = cells.apart;
   }
 
@@ -47,9 +48,9 @@ export class Climbs {
     return this.apart[cell] === 0 ? this.mountains.hostsOf(cell) : [];
   }
 
-  /** {@link ClimbPaint.piecesIn}. */
-  piecesIn(cell: number, box: Box): readonly WayPiece[] {
-    return this.apart[cell] === 0 ? this.paint.piecesIn(cell, box) : [];
+  /** {@link ClimbPieces.piecesIn}. */
+  piecesIn(cell: number, box: Box): readonly ClimbPiece[] {
+    return this.apart[cell] === 0 ? this.pieces.piecesIn(cell, box) : [];
   }
 
   /** {@link ClimbMountains.highestAt}. */
@@ -72,9 +73,9 @@ export class Climbs {
     return this.isNear(point, AT_POINT) && this.ways.isWayAt(point);
   }
 
-  /** {@link ClimbPaint.keyOf}; empty where none climbs. */
+  /** {@link ClimbPieces.keyOf}; empty where none climbs. */
   keyOf(cell: number): string {
-    return this.apart[cell] === 0 ? this.paint.keyOf(cell) : '';
+    return this.apart[cell] === 0 ? this.pieces.keyOf(cell) : '';
   }
 
   /** Whether a cell that climbs can be in a column and a row no more than `by` off those that a point is in. */

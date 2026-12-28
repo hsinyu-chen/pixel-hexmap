@@ -173,9 +173,10 @@ export class ClimbMountains {
   /** The step of the way at `stop` in the mountain that rises to its side `rise`. */
   private cutAt(stop: Stop, rise: Rise, seed: number): Cut {
     const { side } = this.scene;
-    const near = this.ways.linesNear({ west: stop.x - CUT_REACH - 1, north: stop.y - CUT_REACH - 1, east: stop.x + CUT_REACH, south: stop.y + CUT_REACH });
     const inPixels = ({ x, y, half }: Stop) => ({ x: x * side, y: y * side, half: half * side });
-    return new Cut(near.flatMap(line => (this.isWater(line) ? [] : line.stops.map(inPixels))), inPixels(stop), rise, side, Math.ceil(CUT_REACH * side), seed);
+    const near = () => this.ways.linesNear({ west: stop.x - CUT_REACH - 1, north: stop.y - CUT_REACH - 1, east: stop.x + CUT_REACH, south: stop.y + CUT_REACH });
+    const spots = () => near().flatMap(line => (this.isWater(line) ? [] : line.stops.map(inPixels)));
+    return new Cut(spots, inPixels(stop), rise, side, Math.ceil(CUT_REACH * side), seed);
   }
 
   /** `wanted` by what runs through `cell`, as high as leaves that and all else that climbs to be seen; null where nothing can stand. */

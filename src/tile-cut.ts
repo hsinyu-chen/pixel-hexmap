@@ -29,6 +29,12 @@ export interface WaySpot {
   readonly half: number;
 }
 
+/** Where a way is in each column of pixels, or in each row for one that has its mountain to a side, and half how wide it is along that. */
+interface Course {
+  readonly middles: Float32Array;
+  readonly halves: Float32Array;
+}
+
 /** How deep the step of a way `half` as wide to either side is, and how far to a side what is past it stands: in pixels of a picture with `side` pixels a cell, as `half` is. */
 export function stepOf(half: number, side: number): { readonly depth: number; readonly aside: number } {
   const depth = Math.max(2, Math.round(half * 2 * (side < CELL_SIDE ? DEPTH.far : DEPTH.near)));
@@ -40,9 +46,7 @@ export function stepOf(half: number, side: number): { readonly depth: number; re
  * so that its outline, its ridge and its light and shade are broken off along the way and go on beside where they were.
  */
 export class Cut {
-  /** Where the way is in each column of pixels, or in each row for one that has its mountain to a side, and half how wide it is along that. */
-  private readonly middles: Float32Array;
-  private readonly halves: Float32Array;
+  private found: Course | null = null;
   private readonly from: number;
   private readonly unit: number;
   /** How far the part past the way stands off its place, in pixels of the picture. */
@@ -50,24 +54,34 @@ export class Cut {
   /** How much narrower that is, in the same pixels. */
   readonly notch: number;
 
-  /** The step along `spots` around `at`, on a map of `side` pixels a cell, as far as `reach` pixels to either side. */
-  constructor(spots: readonly WaySpot[], at: WaySpot, private readonly rise: Rise, private readonly side: number, reach: number, seed: number) {
+  /** The step along the `spots` of the ways there around `at`, on a map of `side` pixels a cell, as far as `reach` pixels to either side. Those are asked for only once some of it is to be drawn. */
+  constructor(private readonly spots: () => readonly WaySpot[], private readonly at: WaySpot, private readonly rise: Rise, private readonly side: number, private readonly reach: number, seed: number) {
     this.unit = side / CELL_SIDE;
     const isUp = rise === 'up';
-    const placed = spots.map(({ x, y, half }) => (isUp ? { along: x, across: y, half } : { along: y, across: x, half }));
-    const [start, first] = isUp ? [at.x, at.y] : [at.y, at.x];
-    this.from = Math.floor(start) - reach;
-    this.middles = new Float32Array(2 * reach + 1);
-    this.halves = new Float32Array(2 * reach + 1);
+    this.from = Math.floor(isUp ? at.x : at.y) - reach;
+    const { depth, aside } = stepOf(at.half, side);
+    this.shift = isUp ? { x: hash(seed, 0, SALT.side) < 0.5 ? -aside : aside, y: -depth } : { x: rise * depth, y: -aside };
+    this.notch = Math.max(1, NOTCH * this.unit);
+  }
+
+  private get course(): Course {
+    return this.found ??= this.newCourse();
+  }
+
+  private newCourse(): Course {
+    const { at, rise, reach } = this;
+    const isUp = rise === 'up';
+    const [middles, halves] = [new Float32Array(2 * reach + 1), new Float32Array(2 * reach + 1)];
     const byPlace = new Map<number, { across: number; half: number }[]>();
-    for (const { along, across, half } of placed) {
+    for (const { x, y, half } of this.spots()) {
+      const [along, across] = isUp ? [x, y] : [y, x];
       const place = Math.floor(along) - this.from;
       const others = byPlace.get(place);
       if (others) others.push({ across, half });
       else byPlace.set(place, [{ across, half }]);
     }
     for (const way of [-1, 1]) {
-      let [was, slope, wide, gap] = [first, 0, at.half, 0];
+      let [was, slope, wide, gap] = [isUp ? at.y : at.x, 0, at.half, 0];
       for (let i = reach; i >= 0 && i <= 2 * reach; i += way) {
         const near = byPlace.get(i)?.filter(({ across }) => Math.abs(across - was) < 3 + Math.min(gap, 3)) ?? [];
         if (near.length > 0) {
@@ -77,18 +91,16 @@ export class Cut {
         } else gap++;
         const isEnded = gap > 4;
         // Past its end the step runs out along the slope, so that above it all of the mountain is past the way, and below it none.
-        this.middles[i] = isEnded && !isUp ? was + way * (rise as number) * 1.5 * (gap - 4) : was;
-        this.halves[i] = isEnded ? 0 : wide * Math.hypot(1, Math.min(2, Math.abs(slope)));
+        middles[i] = isEnded && !isUp ? was + way * rise * 1.5 * (gap - 4) : was;
+        halves[i] = isEnded ? 0 : wide * Math.hypot(1, Math.min(2, Math.abs(slope)));
       }
     }
-    const { depth, aside } = stepOf(at.half, side);
-    this.shift = isUp ? { x: hash(seed, 0, SALT.side) < 0.5 ? -aside : aside, y: -depth } : { x: rise * depth, y: -aside };
-    this.notch = Math.max(1, NOTCH * this.unit);
+    return { middles, halves };
   }
 
   /** What tells it from others. */
   get key(): readonly unknown[] {
-    const { rise, from, shift: { x, y }, middles, halves } = this;
+    const { rise, from, shift: { x, y }, course: { middles, halves } } = this;
     return [rise, from, x, y, ...middles, ...halves];
   }
 
@@ -96,22 +108,24 @@ export class Cut {
   rowsIn(from: number, to: number): { readonly top: number; readonly bottom: number } {
     let [top, bottom] = [Infinity, -Infinity];
     if (this.rise !== 'up') return { top: bottom, bottom: top };
-    const last = this.middles.length - 1;
+    const { middles, halves } = this.course;
+    const last = middles.length - 1;
     for (let i = Math.min(last, Math.max(0, from - this.from)); i <= Math.min(last, Math.max(0, to - this.from)); i++) {
-      top = Math.min(top, this.middles[i] - this.halves[i]);
-      bottom = Math.max(bottom, this.middles[i]);
+      top = Math.min(top, middles[i] - halves[i]);
+      bottom = Math.max(bottom, middles[i]);
     }
     return { top: Math.floor(top) - 1, bottom: Math.ceil(bottom) };
   }
 
   /** How far past the way a pixel is, up the mountain, or below 0 down it; 0 on the way. */
   pastWay(px: number, py: number): number {
+    const { middles, halves } = this.course;
     const isUp = this.rise === 'up';
-    const i = Math.max(0, Math.min(this.middles.length - 1, (isUp ? px : py) - this.from));
-    const off = isUp ? this.middles[i] - py - 0.5 : (px + 0.5 - this.middles[i]) * (this.rise as number);
+    const i = Math.max(0, Math.min(middles.length - 1, (isUp ? px : py) - this.from));
+    const off = isUp ? middles[i] - py - 0.5 : (px + 0.5 - middles[i]) * (this.rise as number);
     // Nothing is cut or in the shade where there is no way.
-    if (this.halves[i] === 0) return off > 0 ? Infinity : -Infinity;
-    return Math.sign(off) * Math.max(0, Math.abs(off) - this.halves[i]);
+    if (halves[i] === 0) return off > 0 ? Infinity : -Infinity;
+    return Math.sign(off) * Math.max(0, Math.abs(off) - halves[i]);
   }
 
   /** Whether no snow lies on a pixel `past` the way: none down to it nor right below. */

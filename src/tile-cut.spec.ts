@@ -14,7 +14,7 @@ function cutAlong(rise: Rise, { length = REACH + 10, slope = 0, side = 24, seed 
     const on = i - length;
     return rise === 'up' ? { x: MIDDLE.x + on, y: MIDDLE.y + slope * on, half: HALF } : { x: MIDDLE.x + slope * on, y: MIDDLE.y + on, half: HALF };
   });
-  const cut = new Cut(spots, MIDDLE, rise, side, REACH, seed);
+  const cut = new Cut(() => spots, MIDDLE, rise, side, REACH, seed);
   const pixelAt = (on: number, up: number): [number, number] => (rise === 'up' ? [MIDDLE.x + on, MIDDLE.y + Math.round(slope * on) - up] : [MIDDLE.x + Math.round(slope * on) + rise * up, MIDDLE.y + on]);
   return { cut, pixelAt, pastAt: (on: number, up: number) => cut.pastWay(...pixelAt(on, up)) };
 }
@@ -111,7 +111,7 @@ describe('a summit that a way is cut into', () => {
 });
 
 it('leaves no pixel out of both parts of a summit where there is no way, also right between two', () => {
-  const none = new Cut([], { x: 100, y: 50.5, half: HALF }, 'up', 24, REACH, 1);
+  const none = new Cut(() => [], { x: 100, y: 50.5, half: HALF }, 'up', 24, REACH, 1);
   expect([49, 50, 51].map(row => none.pastWay(110, row))).toEqual([Infinity, -Infinity, -Infinity]);
 });
 

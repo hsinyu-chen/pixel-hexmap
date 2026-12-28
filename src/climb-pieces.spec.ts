@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ClimbPaint, PIECES_REACH, PIECES_ROOM, type WayPiece } from './climb-paint.js';
+import { rockOf, type ClimbPiece } from './climb-canvas.js';
+import { ClimbPieces, PIECES_REACH, PIECES_ROOM } from './climb-pieces.js';
 import { COVERED, stripOf } from './climb-strip.js';
-import { cellIn, colIn, rowIn } from './hex-layout.js';
-import { UNSEEN, type HexMap } from './hex-map.js';
+import { cellIn, centerIn, colIn, rowIn } from './hex-layout.js';
 import { scenesOf, type HexScene } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
 import { letterMap } from './testing/letter-map.js';
-import { MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains } from './testing/mountain-ways.js';
+import { MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains, wildWays } from './testing/mountain-ways.js';
 import { pixelWords, wholePicture } from './testing/picture-compare.js';
 import { boxOfCells, widened } from './tile-box.js';
 import { Land } from './tile-land.js';
@@ -23,38 +23,26 @@ const LETTERS = Object.keys(MOUNTAIN_LOOKS);
 const sceneOf = (rows: readonly string[], side = 24): HexScene => scenesOf(letterMap(rows, MOUNTAIN_LOOKS))(side);
 const paintOf = (scene: HexScene) => {
   const { cells, ways, mountains } = climbsOf(scene);
-  return { paint: new ClimbPaint(cells.risen, ways), ways, mountains };
+  return { paint: new ClimbPieces(cells.risen, ways), ways, mountains };
 };
 const cellsOf = (scene: HexScene) => Array.from(scene.terrain, (_, cell) => cell);
-const pictureOf = ({ pixels: { width, height, data }, left, top, order }: WayPiece) => ({ width, height, left, top, order, words: [...pixelWords({ data })] });
+const pictureOf = ({ pixels: { width, height, data }, left, top, order }: ClimbPiece) => ({ width, height, left, top, order, words: [...pixelWords({ data })] });
 /** The pixels of the map that a piece has something at, as their column and row. */
-const pixelsOf = ({ pixels: { width, data }, left, top }: WayPiece) => Array.from({ length: data.length / 4 }, (_, at) => at).filter(at => data[at * 4 + 3] > 0).map(at => [left + at % width, top + Math.floor(at / width)] as const);
+const pixelsOf = ({ pixels: { width, data }, left, top }: ClimbPiece) => Array.from({ length: data.length / 4 }, (_, at) => at).filter(at => data[at * 4 + 3] > 0).map(at => [left + at % width, top + Math.floor(at / width)] as const);
 
 /** The colour of each of those, by its column, its row and its place in the order. */
-const colorsOf = (piece: WayPiece) => {
+const colorsOf = (piece: ClimbPiece) => {
   const words = pixelWords(piece.pixels);
   return pixelsOf(piece).map(([x, y]) => [`${x} ${y} ${piece.order}`, words[(y - piece.top) * piece.pixels.width + x - piece.left]] as const);
 };
-/** How far the pictures of the ways in a cell go at most, in cells. */
+/** How far the pictures of what climbs in a cell go at most, in cells. */
 const reachOf = (scene: HexScene, cell: number) => {
   const [col, row] = [colIn(scene, cell), rowIn(scene, cell)];
   return widened(boxOfCells({ west: col, north: row, east: col, south: row }), PIECES_REACH);
 };
 
-/** Mountains with ways and rivers through them, but nothing else that stands up, and nothing in the dark. */
-function wildWays(seed: number, color: string, cols = 34, rows = 28): HexMap {
-  const map = wildMountains(seed, cols, rows);
-  const way: TerrainLook = { ground: { base: color, layers: [] }, height: 3, liquid: false, strip: { width: 4 }, climb: 'natural', props: [] };
-  const [road, river, mountain] = ['r', 'w', 'm'].map(letter => LETTERS.indexOf(letter));
-  const others = ['s', 't', 'l', 'n', 'x', 'G'].map(letter => LETTERS.indexOf(letter));
-  return { ...map, looks: map.looks.map((look, i) => (i === road ? way : look)), cells: Array.from(map.cells, (look, cell) => {
-    if (Math.floor(cell / map.cols) % 7 === 3) return road;
-    return cell % map.cols % 8 === 4 ? river : look === UNSEEN || others.includes(look) ? mountain : look;
-  }) };
-}
-
-describe('the pictures of ways that climb', () => {
-  it('are nowhere hidden by a mountain where ways meet, where one ends and on a bridge', () => {
+describe('the pictures of what climbs', () => {
+  it('are nowhere hidden by a mountain where they are ways that meet, where one ends and on a bridge', () => {
     const hidden: string[] = [];
     let [seen, bridges] = [0, 0];
     for (const [seed, side] of [[41, 24], [42, 12]]) {
@@ -155,15 +143,38 @@ describe('the pictures of ways that climb', () => {
     expect(some).toBeGreaterThan(300);
   });
 
+  it('are of one water from cell to cell, without rock where another cell or a way over it goes on with it', () => {
+    const scene = sceneOf(['mmmmmwmmmm', 'mmmmmwmmmm', 'wwwwwwwwww', 'mmmmwmmmmm', 'rrrrrrrrrr', 'mmmmwmmmmm', 'mmmmwmmmmm']);
+    const { paint, ways } = paintOf(scene);
+    const isWet = ({ of }: { readonly of: number }) => scene.looks[of].liquid;
+    const wet = new Set(cellsOf(scene).flatMap(cell => ways.linesIn(cell)).filter(isWet).flatMap(line => {
+      const { box, mask } = stripOf(line, null, 24);
+      return Array.from(mask, (noted, at) => (noted & COVERED ? `${box.left + at % (box.right - box.left)} ${box.top + Math.floor(at / (box.right - box.left))}` : '')).filter(at => at);
+    }));
+    const rock = rockOf(scene.looks[0]);
+    const words = [rock.line, rock.dim].map(color => pixelWords({ data: Uint8ClampedArray.of(...color, 255) })[0]);
+    let around = 0;
+    for (const cell of cellsOf(scene).filter(at => ways.linesIn(at).some(isWet))) {
+      const [water] = paint.piecesIn(cell, ANYWHERE);
+      expect(water.order).toBe(centerIn(scene, cell).y - 0.5);
+      for (const [key, word] of colorsOf(water)) {
+        if (!words.includes(word)) continue;
+        expect(wet.has(key.split(' ').slice(0, 2).join(' ')), key).toBe(false);
+        around++;
+      }
+    }
+    expect(around).toBeGreaterThan(400);
+  });
+
   it('are drawn with what each line covers found but once, for all the cells around it too', () => {
-    const scene = sceneOf(['mmmmmmmmmmmm', 'mmmmrmmmmmmm', 'mmmmrmmmmmmm', 'rrrrrrrrrrrr', 'mmmmmmrmmmmm', 'mmmmmrmmmmmm', 'mmmmmrmmmmmm']);
+    const scene = sceneOf(['mmmmmmmmmmmm', 'mmmmrmmmmmmm', 'mmmmrmmmmmmm', 'rrrrrrrrrrrr', 'mmmmmmrmmmmm', 'mmmmmrmmmmmm', 'mmmmmrmmmmmm', 'mmmmmmmmmmmm', 'wwwwwwwwwwww', 'mmmmmwmmmmmm']);
     const { paint, ways } = paintOf(scene);
     const lines = cellsOf(scene).flatMap(cell => ways.linesIn(cell));
     // One that goes on from mountain to mountain in its cell is drawn in parts, and counts as a whole for the others.
     const parts = lines.map(({ stops }) => new Set(stops.map(({ order }) => order)).size).map(count => (count > 1 ? count + 1 : 1));
     for (const cell of cellsOf(scene)) paint.piecesIn(cell, ANYWHERE);
     for (const cell of cellsOf(scene)) paint.piecesIn(cell, ANYWHERE);
-    expect(lines.length).toBeGreaterThan(15);
+    expect(lines.length).toBeGreaterThan(28);
     expect(vi.mocked(stripOf)).toHaveBeenCalledTimes(parts.reduce((sum, count) => sum + count));
   });
 

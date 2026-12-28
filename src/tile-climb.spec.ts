@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { centerIn } from './hex-layout.js';
 import { scenesOf, wholeBox } from './hex-scene.js';
 import { letterMap } from './testing/letter-map.js';
-import { MOUNTAIN_LOOKS, climbsOf, wildMountains } from './testing/mountain-ways.js';
+import { MOUNTAIN_LOOKS, climbsOf, plainHostsOf, wildMountains } from './testing/mountain-ways.js';
 import { Bands } from './tile-bands.js';
 import { Climbs } from './tile-climb.js';
 import { hash } from './tile-noise.js';
@@ -32,7 +32,7 @@ describe('Climbs', () => {
       const { cells, ways, mountains } = climbsOf(scene);
       scene.terrain.forEach((_, cell) => {
         expect(climbs.climbs(cell)).toBe(cells.climbs(cell));
-        expect(climbs.hostsOf(cell)).toEqual(mountains.hostsOf(cell));
+        expect(plainHostsOf(climbs, cell)).toEqual(plainHostsOf(mountains, cell));
       });
       for (let i = 0; i < 1500; i++) {
         const [at, half, most] = [{ x: hash(i, 1, seed) * 44 - 1.5, y: hash(i, 2, seed) * 37 - 1.5 }, 0.3 + hash(i, 3, seed), 10 + 90 * hash(i, 4, seed)];
@@ -54,10 +54,10 @@ describe('Climbs', () => {
     expect(climbs.isWayAt(centerIn(scene, 2 * 7 + 3))).toBe(false);
   });
 
-  it('has pictures of the ways that climb in a cell, and none of a water or of a flat way', () => {
+  it('has pictures of the ways and waters that climb in a cell, and none of a flat way', () => {
     const scene = sceneOf(['mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'wwwwwww', 'mmmmmmm', 'sssssss', 'mmmmmmm']);
     const climbs = Climbs.of(scene, Bands.of(scene))!;
-    expect([1, 3, 5, 2].map(row => climbs.piecesIn(row * 7 + 3, wholeBox(scene)).length > 0)).toEqual([true, false, false, false]);
+    expect([1, 3, 5, 2].map(row => climbs.piecesIn(row * 7 + 3, wholeBox(scene)).length > 0)).toEqual([true, true, false, false]);
   });
 
   it('tells apart cells that a way runs through otherwise', () => {
@@ -67,5 +67,12 @@ describe('Climbs', () => {
     expect(keysOf(fork)).not.toEqual(keysOf(road));
     expect(road.keyOf(7)).not.toBe(road.keyOf(8));
     expect(road.keyOf(1)).toBe('');
+  });
+
+  it('tells apart cells that a water runs through otherwise, as where the mountains two cells away are gone', () => {
+    const [river, fork, wider] = [['mmmmmm', 'mmmmmm'], ['mmwmmm', 'mmmmmm'], ['mmmmmm', 'gggggg']].map(rows => climbsIn(['mmmmmm', 'mmmmmm', 'wwwwww', ...rows])!);
+    const keysOf = (climbs: Climbs) => Array.from({ length: 6 }, (_, col) => climbs.keyOf(2 * 6 + col));
+    expect(river.keyOf(13)).not.toBe(river.keyOf(14));
+    for (const other of [fork, wider]) expect(keysOf(other)).not.toEqual(keysOf(river));
   });
 });

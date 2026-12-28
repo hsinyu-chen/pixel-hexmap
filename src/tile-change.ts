@@ -1,5 +1,5 @@
 import { CLIMB_ROOM } from './climb-cells.js';
-import { PIECES_REACH } from './climb-paint.js';
+import { PIECES_REACH } from './climb-pieces.js';
 import { cellsIn, colIn, extentOf, inside, numberIn, rowIn, share, type CellRect, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { insideOf, joinedBox, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';

@@ -37,7 +37,7 @@ const NO_EDGE: Edge = { half: 0, inside: 0, south: 0 };
 export interface Strip {
   readonly box: Box;
   readonly mask: Uint8Array;
-  /** In pixels, above 0 on the side that its mountain rises to and below 0 on the other; infinite too far off. */
+  /** In pixels, above 0 on the side that its mountain rises to and below 0 on the other; infinite too far off, and all along a water, of which nobody asks it. */
   readonly off: Float32Array;
   /** Which of the `edges` is the nearest. */
   readonly nearest: Uint8Array;
@@ -73,6 +73,10 @@ export function stripOf({ stops, box: covered }: Pick<Line, 'stops' | 'box'>, ri
   const width = box.right - box.left;
   const count = width * (box.bottom - box.top);
   const mask = new Uint8Array(count);
+  /** By pixel: how much further off the middle than it is one counts. */
+  const wander = isWater ? Float64Array.from({ length: count }, (_, at) => (
+    (noise((box.left + at % width) / unit / RAGGED.wave, (box.top + Math.floor(at / width)) / unit / RAGGED.wave, RAGGED.salt) - 0.5) * RAGGED.by * unit
+  )) : null;
   const spots = stops.map(({ x, y, half }, k): Spot => {
     const [last, next] = [stops[Math.max(0, k - 1)], stops[Math.min(stops.length - 1, k + 1)]];
     const way = next.x < last.x ? -1 : 1;
@@ -93,17 +97,19 @@ export function stripOf({ stops, box: covered }: Pick<Line, 'stops' | 'box'>, ri
       const dy = j + 0.5 - y;
       for (let i = left, at = (j - box.top) * width + left - box.left; i < right; i++, at++) {
         const dx = i + 0.5 - x;
-        const past = Math.sqrt(dx * dx + dy * dy) - half + (isWater ? (noise(i / unit / RAGGED.wave, j / unit / RAGGED.wave, RAGGED.salt) - 0.5) * RAGGED.by * unit : 0);
+        const past = Math.sqrt(dx * dx + dy * dy) - half + (wander ? wander[at] : 0);
         if (past <= 0) mask[at] = noted;
         else if (isOpen && past <= FLAT.beside && mask[at] === 0) mask[at] = OPEN;
       }
     }
   });
+  if (isWater) return { box, mask, off: new Float32Array(count).fill(Infinity), nearest: new Uint8Array(count), edges: [] };
   const { squares: off, nearest } = nearestOf(spots, step, box);
   for (let at = 0; at < count; at++) {
     if (off[at] === Infinity) continue;
     const { x, y, alongX, alongY } = spots[nearest[at]];
-    const [dx, dy] = [box.left + at % width + 0.5 - x, box.top + Math.floor(at / width) + 0.5 - y];
+    const dx = box.left + at % width + 0.5 - x;
+    const dy = box.top + Math.floor(at / width) + 0.5 - y;
     off[at] = Math.sqrt(off[at]) * (dx * upX + dy * upY > 0 ? 1 : -1);
     nearest[at] = 2 * nearest[at] + (dy * alongX - dx * alongY > 0 ? 1 : 0);
   }
@@ -131,13 +137,16 @@ function nearestOf(spots: readonly Spot[], step: number, box: Box): { readonly s
   const [squares, nearest] = [new Float32Array(count).fill(Infinity), new Uint8Array(count)];
   for (let k = 0; k < spots.length; k += step) {
     const { x, y, within } = spots[k];
-    const others = [k - step, k + step].filter(at => at >= 0 && at < spots.length).map(at => spots[at]);
     for (let j = within.top; j < within.bottom; j++) {
-      let [from, to] = [within.left, within.right];
-      for (const other of others) {
+      let from = within.left;
+      let to = within.right;
+      for (let near = k - step; near <= k + step; near += 2 * step) {
+        if (near < 0 || near >= spots.length) continue;
+        const other = spots[near];
         if (j < other.within.top || j >= other.within.bottom) continue;
         // Past where both are as far off the other one is nearer: a hair further on, as the squares are rounded.
-        const [toX, toY] = [other.x - x, other.y - y];
+        const toX = other.x - x;
+        const toY = other.y - y;
         const past = CLEARLY - (j + 0.5 - (y + other.y) / 2) * toY;
         const at = (x + other.x) / 2 + past / toX - 0.5;
         if (toX > 0 && other.within.right >= to) to = Math.min(to, Math.max(Math.floor(at) + 1, other.within.left));
