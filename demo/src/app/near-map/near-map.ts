@@ -197,7 +197,7 @@ export class NearMap {
     return () => this.listeners.delete(listener);
   }
 
-  /** Whether something of what is in the window is still to be made. A signal has it change as that is. */
+  /** Whether something of what is in the window is still to be made. A signal has it change as that is. Known limit: over a part that failed in a worker which goes on, it stays true from farther away, where the land stays rough. */
   lacks({ west, north, east, south, pixels }: Sight): boolean {
     this.made();
     const found = LEVELS.findIndex(({ across }) => pixels * across >= LEAST_PIXELS * 0.999);
