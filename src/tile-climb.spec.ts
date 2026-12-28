@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { centerIn } from './hex-layout.js';
-import { scenesOf } from './hex-scene.js';
+import { scenesOf, wholeBox } from './hex-scene.js';
 import { letterMap } from './testing/letter-map.js';
 import { MOUNTAIN_LOOKS, climbsOf, wildMountains } from './testing/mountain-ways.js';
 import { Bands } from './tile-bands.js';
@@ -52,6 +52,12 @@ describe('Climbs', () => {
     const middleOf = (row: number) => ways.linesIn(row * 7 + 3)[0].stops[12];
     expect([1, 4].map(row => climbs.isWayAt(middleOf(row)))).toEqual([true, false]);
     expect(climbs.isWayAt(centerIn(scene, 2 * 7 + 3))).toBe(false);
+  });
+
+  it('has pictures of the ways that climb in a cell, and none of a water or of a flat way', () => {
+    const scene = sceneOf(['mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'wwwwwww', 'mmmmmmm', 'sssssss', 'mmmmmmm']);
+    const climbs = Climbs.of(scene, Bands.of(scene))!;
+    expect([1, 3, 5, 2].map(row => climbs.piecesIn(row * 7 + 3, wholeBox(scene)).length > 0)).toEqual([true, false, false, false]);
   });
 
   it('tells apart cells that a way runs through otherwise', () => {

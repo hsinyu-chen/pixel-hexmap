@@ -150,6 +150,8 @@ export interface GrowingProp {
   readonly gap: number;
   /** What it is drawn of, one over the other. */
   readonly parts: readonly GrowingPart[];
+  /** The colour of the first of its shapes that rises; that of the ground without one. */
+  readonly color: Rgb;
   /** Whether it is a mountain and not a hill. */
   readonly isPeak: boolean;
   /** Whether any of that shines. */
@@ -382,7 +384,8 @@ function foamOver(base: Rgb, layers: TileRecipe['ground']['layers'], ink: Ink): 
 /** `props` on ground of the colour `ground`, on a map of `side` pixels a cell, `scale` times as large and `crowding` times as many. */
 function growingProps(props: readonly TileProp[], ground: Rgb, ink: Ink, side: number, scale: number, crowding: number): GrowingProp[] {
   return shared(props, props.map(({ amount }) => PER_CELL[amount - 1])).map(({ width, height, amount, shapes, upTo }) => {
-    const rule = RISES[shapes.find(isRise)?.kind ?? 'peak'];
+    const rising = shapes.find(isRise);
+    const rule = RISES[rising?.kind ?? 'peak'];
     return {
       upTo,
       width,
@@ -391,6 +394,7 @@ function growingProps(props: readonly TileProp[], ground: Rgb, ink: Ink, side: n
       rule,
       gap: 2 ** ((EVEN_AMOUNT - amount) / STEPS_TO_DOUBLE) / Math.sqrt(crowding),
       parts: partsOf(shapes, { width, height }, ground, ink, side),
+      color: rising ? ink(rising.color) : ground,
       isPeak: shapes.some(({ kind }) => kind === 'peak'),
       shines: shapes.some(shape => 'shines' in shape && shape.shines !== undefined),
     };

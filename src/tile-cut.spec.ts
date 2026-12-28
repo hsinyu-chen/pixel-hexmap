@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Cut, type Rise, type WaySpot } from './tile-cut.js';
+import { Cut, beforeWay, cutInTwo, type Rise, type WaySpot } from './tile-cut.js';
 import type { Rgb } from './tile-pixels.js';
+import type { Pen, Summit } from './tile-summits.js';
 
 const HALF = 4;
 const REACH = 40;
@@ -73,4 +74,52 @@ it('runs out up the slope past the lower end of a way with its mountain to one s
     const { pastAt } = cutAlong(rise, { length: 12 });
     expect([-35, 35].map(on => pastAt(on, 0))).toEqual([Infinity, -Infinity]);
   }
+});
+
+describe('a summit that a way is cut into', () => {
+  const summit: Summit = { x: 0, foot: 0, width: 60, height: 50, blunt: 0, leaning: false, seed: 1 };
+  const { cut } = cutAlong('up');
+  const [below, past] = cutInTwo(summit, cut, 1);
+  /** What a part shows of the pixels of a column, by how far those are up the mountain from the way, with the share it hides. */
+  const shownIn = ({ keptTo }: typeof below, column: number) => {
+    const shown = new Map<number, number>();
+    const pen: Pen = { west: -REACH, east: REACH, low: 0, high: 90, put: (_i, up, _color, share) => shown.set(up, share) };
+    // The foot of it is 20 pixels below the middle of the way.
+    const corner = { left: MIDDLE.x - REACH, top: MIDDLE.y + 20 - pen.high };
+    const kept = keptTo(pen, corner);
+    for (let up = 1; up <= 60; up++) kept.put(column, up, ROCK, 0.5);
+    return { shown, kept };
+  };
+
+  it('is drawn below the way where it is, and past it further back and narrower', () => {
+    expect(below.summit).toBe(summit);
+    expect([past.summit.x, past.summit.foot]).toEqual([cut.shift.x, cut.shift.y]);
+    expect(past.summit.width).toBeLessThan(summit.width);
+  });
+
+  it('has each pixel of the way and below it in the one part, which goes on a little behind the foot of the other, and those past it in that, which hides all behind it right by the way', () => {
+    const [low, high] = [below, past].map(part => shownIn(part, 3).shown);
+    for (let up = 1; up <= 60; up++) expect(high.has(up)).toBe(up > 20 + HALF);
+    for (let up = 1; up <= 60; up++) expect(low.has(up)).toBe(up <= 20 + HALF || up < summit.height / 4 - cut.shift.y);
+    expect([high.get(28), high.get(40), low.get(18)]).toEqual([1, 0.5, 0.5]);
+  });
+
+  it('has no snow down to the way, and none right over it', () => {
+    const { kept } = shownIn(past, 3);
+    expect([10, 20, 26, 45].map(up => kept.isBare!(3, up))).toEqual([true, true, true, false]);
+  });
+});
+
+it('leaves no pixel out of both parts of a summit where there is no way, also right between two', () => {
+  const none = new Cut([], { x: 100, y: 50.5, half: HALF }, 'up', 24, REACH, 1);
+  expect([49, 50, 51].map(row => none.pastWay(110, row))).toEqual([Infinity, -Infinity, -Infinity]);
+});
+
+it('has a mountain that a way comes out from behind of hide more of that, down to a rough foot', () => {
+  const shown: number[][] = [];
+  const pen: Pen = { west: 0, east: 59, low: 0, high: 20, put: (_i, up, _color, share) => (shown[up] ??= []).push(share) };
+  const own = beforeWay(pen, 3, 1);
+  for (let up = 1; up <= 12; up++) for (let i = 0; i < 60; i++) own.put(i, up, ROCK, up / 10);
+  expect(shown.slice(6)).toEqual([6, 7, 8, 9, 10, 11, 12].map(up => Array(60).fill(Math.min(1, up / 10 * 1.4))));
+  expect([shown[2].length > 5, shown[2].length < shown[4].length, shown[4].length < 60]).toEqual([true, true, true]);
 });

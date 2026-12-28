@@ -1,6 +1,6 @@
 import { isMountain, tallestIn, type ClimbCells } from './climb-cells.js';
-import { ACROSS, BELOW, DOWN, WAYS_ROOM, WAY_ORDER, runsAcross, turnAt, turnFrom, turnsIn, wideOf, type Along, type ClimbWays, type Line, type Stop, type Turn } from './climb-ways.js';
-import { cellIn, cellsIn, centerIn, type MapPoint } from './hex-layout.js';
+import { ACROSS, BELOW, DOWN, WAYS_ROOM, WAY_ORDER, riseBetween, runsAcross, turnAt, turnFrom, turnsIn, wideOf, type Along, type ClimbWays, type Line, type Stop, type Turn } from './climb-ways.js';
+import { cellIn, centerIn, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import type { Reach } from './tile-box.js';
@@ -106,7 +106,7 @@ export class ClimbMountains {
       const behind = (foot - y) * CELL_SIDE;
       return behind > -2 && behind < height && Math.abs(atX - x) * CELL_SIDE < steep * (height - behind) * 0.95;
     };
-    return this.ways.covers(point) || cellsIn(this.scene, { west: x - 2.6, north: y - 1, east: x + 1.6, south: y + 2.6 }).some(cell => this.hostsOf(cell).some(isOnHost));
+    return this.ways.covers(point) || this.cells.near({ west: x - 2.6, north: y - 1, east: x + 1.6, south: y + 2.6 }, this.hostsOf).some(isOnHost);
   }
 
   /** At a turn of a way across the map in a cell with its middle at `middle`: the mountain that the way goes round, or one before it. */
@@ -154,12 +154,9 @@ export class ClimbMountains {
   private ribsOf({ of, stops }: Line, middle: MapPoint): readonly Wanted[] {
     return turnsIn(RIBS, middle.y).flatMap(({ at, k }) => {
       const stop = nearest(stops, 'y', at);
-      const next = turnFrom(DOWN, stop.y);
-      const last = turnAt(DOWN, next.k - 1);
-      if (stop.y - last.at < 0.5) return [];
+      if (stop.y - turnAt(DOWN, turnFrom(DOWN, stop.y).k - 1).at < 0.5) return [];
       const [aside, down, size] = [0, 1, 2].map(i => hash(k, Math.round(middle.x) * 3 + i, SALT.rib));
-      const low = this.ways.stopNear(of, { x: stop.x, y: next.at });
-      const rise = riseBetween(low, this.ways.stopNear(of, { x: low?.x ?? stop.x, y: last.at }), Math.sign(next.value));
+      const rise = this.ways.riseAt(of, stop);
       return [{
         ...this.carrying(stop, stop.y + 0.5 + 0.25 * down, rise, k, size),
         x: stop.x + (rise === 'up' ? (aside - 0.5) * 0.4 : -rise * (0.2 + 0.4 * aside)),
@@ -206,12 +203,18 @@ export class ClimbMountains {
     const wide = most * half / CELL_SIDE + 1;
     let room = most;
     for (const line of this.ways.linesNear({ west: x - wide - 1.5, north: y - most / CELL_SIDE - 1.5, east: x + wide, south: y + 0.5 })) {
+      const { box, stops } = line;
       const bare = bareOf(line);
-      line.stops.forEach((stop, i) => {
-        if (i % 2 === 1 || y <= stop.y || !counts(stop, line)) return;
+      const off = Math.max(0, box.left - x, x - box.right);
+      // Most are too far down or aside to leave less room than there is.
+      if (y <= box.top || (y - box.bottom - Math.max(0, bare - off) + off / half) * CELL_SIDE >= room) continue;
+      for (let i = 0; i < stops.length; i += 2) {
+        const stop = stops[i];
+        if (y <= stop.y) continue;
         const aside = Math.max(0, Math.abs(x - stop.x) - stop.half);
-        room = Math.min(room, (y - stop.y - Math.max(0, bare - aside) - stop.half + aside / half) * CELL_SIDE);
-      });
+        const under = (y - stop.y - Math.max(0, bare - aside) - stop.half + aside / half) * CELL_SIDE;
+        if (under < room && counts(stop, line)) room = under;
+      }
     }
     return room;
   }
@@ -269,11 +272,4 @@ function overOf(size: number): number {
 /** The first of the `stops` that is nearest to `at` along an axis. */
 function nearest(stops: readonly Stop[], axis: 'x' | 'y', at: number): Stop {
   return stops.reduce((best, stop) => (Math.abs(stop[axis] - at) < Math.abs(best[axis] - at) ? stop : best));
-}
-
-/** To which side the mountain rises that a way goes up from `low` to `high`, with its lower turn `by` to one side: up the map where it goes aside about as far as up. */
-function riseBetween(low: Stop | null, high: Stop | null, by: number): Rise {
-  const [aside, up] = low && high ? [high.x - low.x, low.y - high.y] : [0, 0];
-  if (Math.abs(aside) > 0.6 * up) return 'up';
-  return (aside || -by) > 0 ? 1 : -1;
 }

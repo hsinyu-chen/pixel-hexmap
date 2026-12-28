@@ -1,16 +1,18 @@
-import { besideIn } from './hex-layout.js';
+import { besideIn, placeOf, type CellRect, type GridSize, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import { runsOf, type Bands } from './tile-bands.js';
 import { Depth } from './tile-depth.js';
-import type { TileLook } from './tile-look.js';
-import { clamp, remembered } from './tile-values.js';
+import type { GrowingProp, TileLook } from './tile-look.js';
+import { clamp, decided, remembered, shared } from './tile-values.js';
 
 /** How many cells around another whether that one climbs goes by at most. */
 export const CLIMB_ROOM = 9;
 
 /** From how far off all that is no mountain a cell counts as inside the mountains, and from how far on as deep in them, in cells. */
 const INSIDE = { from: 0.35, to: 1.75 } as const;
+/** The most that {@link ClimbCells.apart} counts, in cells. */
+const FAR_OFF = 255;
 
 /** The cells of the ways and waters of a scene that climb, as those with mountains around them do: the waters by themselves, then the ways by what they go over. Each is looked at once it is asked for. */
 export class ClimbCells {
@@ -20,17 +22,42 @@ export class ClimbCells {
   }
 
   private overMountains: HexScene | null = null;
+  private distances: Uint8Array | null = null;
+  private climbing: readonly number[] | null = null;
   private depth: Depth | null = null;
+  private readonly part: MapPart;
 
-  private constructor(private readonly scene: HexScene, private readonly bands: Bands | null) {}
+  private constructor(private readonly scene: HexScene, private readonly bands: Bands | null) {
+    this.part = placeOf(scene);
+  }
 
   /** The scene with the mountains beside it in each cell that climbs; the scene itself where none does. */
   get risen(): HexScene {
     return this.overMountains ??= this.newRisen();
   }
 
+  /** By cell: how many columns or rows off the nearest one is that climbs, at most {@link FAR_OFF}. */
+  get apart(): Uint8Array {
+    return this.distances ??= apartFrom(this.part, this.allThatClimb);
+  }
+
+  /** What `of` has for each of the cells that climb in `rect`, row by row. */
+  near<T>({ west, north, east, south }: CellRect, of: (cell: number) => readonly T[]): readonly T[] {
+    const { apart, part, part: { cols, rows } } = this;
+    const [firstCol, lastCol] = [Math.max(0, Math.floor(west) - part.west), Math.min(cols - 1, Math.floor(east) - part.west)];
+    const lastRow = Math.min(rows - 1, Math.floor(south) - part.north);
+    const all: T[] = [];
+    for (let row = Math.max(0, Math.floor(north) - part.north); row <= lastRow; row++) {
+      // None of the cells climbs that are nearer than the nearest that does.
+      for (let col = firstCol; col <= lastCol; col += Math.max(1, apart[row * cols + col])) {
+        if (apart[row * cols + col] === 0) for (const one of of(row * cols + col)) all.push(one);
+      }
+    }
+    return all;
+  }
+
   /** Whether a cell climbs. A water that goes under something flat lies flat on both sides of it, or it would end there twice. */
-  readonly climbs = remembered((cell: number): boolean => this.goesUp(cell) && !(this.isWater(cell) && this.beside(cell).some(at => this.isFlatBridge(at))));
+  readonly climbs = decided((cell: number): boolean => this.goesUp(cell) && !(this.isWater(cell) && this.beside(cell).some(at => this.isFlatBridge(at))));
 
   /** How far inside the mountains a cell of {@link risen} is, from 0 at their edge to 1 deep in them. */
   insideOf(cell: number): number {
@@ -43,10 +70,16 @@ export class ClimbCells {
     return this.lookOf(cell)?.liquid === true;
   }
 
-  private newRisen(): HexScene {
-    const { scene, scene: { looks } } = this;
+  private get allThatClimb(): readonly number[] {
+    if (this.climbing) return this.climbing;
+    const { terrain, looks } = this.scene;
     const cells: number[] = [];
-    scene.terrain.forEach((of, cell) => { if (of !== UNSEEN && looks[of].climbs && this.climbs(cell)) cells.push(cell); });
+    terrain.forEach((of, cell) => { if (of !== UNSEEN && looks[of].climbs && this.climbs(cell)) cells.push(cell); });
+    return this.climbing = cells;
+  }
+
+  private newRisen(): HexScene {
+    const { scene, allThatClimb: cells } = this;
     if (cells.length === 0) return scene;
     const [terrain, land, ground] = [scene.terrain, scene.land, scene.ground].map(list => list.slice());
     const under = scene.under === scene.ground ? ground : scene.under.slice();
@@ -67,7 +100,7 @@ export class ClimbCells {
   }
 
   /** Whether a cell goes up by the mountains around it, or fills a gap between others of the same way that do. */
-  private readonly goesUp = remembered((cell: number): boolean => this.goesUpByItself(cell) || (this.isFree(cell) && this.climbingAlong(cell).length > 1));
+  private readonly goesUp = decided((cell: number): boolean => this.goesUpByItself(cell) || (this.isFree(cell) && this.climbingAlong(cell).length > 1));
 
   /** The cells of the same way or water beside a cell that go up without it. */
   private climbingAlong(cell: number): number[] {
@@ -76,10 +109,10 @@ export class ClimbCells {
   }
 
   /** A single cell between mountains stays flat; a water beside nothing but ways is one. */
-  private readonly goesUpByItself = remembered((cell: number): boolean => this.fits(cell) && this.beside(cell).some(at => (this.isWater(at) || !this.isWater(cell)) && this.fits(at)));
+  private readonly goesUpByItself = decided((cell: number): boolean => this.fits(cell) && this.beside(cell).some(at => (this.isWater(at) || !this.isWater(cell)) && this.fits(at)));
 
   /** Whether at least two cells beside a free one, and more than half of the land there, are mountains. */
-  private readonly fits = remembered((cell: number): boolean => {
+  private readonly fits = decided((cell: number): boolean => {
     if (!this.isFree(cell)) return false;
     const land = this.beside(cell).filter(at => this.isLand(at));
     const mountains = land.filter(at => this.isMountainous(at));
@@ -87,7 +120,7 @@ export class ClimbCells {
   });
 
   /** Whether a cell is of what climbs and nothing keeps it flat: not being water wider than a cell, no wall that it goes through, and no water that it goes over that does not go up itself. */
-  private readonly isFree = remembered((cell: number): boolean => {
+  private readonly isFree = decided((cell: number): boolean => {
     const look = this.lookOf(cell);
     if (!look?.climbs) return false;
     if (look.liquid) return !this.isWide(cell);
@@ -96,14 +129,14 @@ export class ClimbCells {
   });
 
   /** Whether a water, with the ways that run along in it, is wider than a cell at one, or has a corner of such a part there. */
-  private readonly isWide = remembered((cell: number): boolean => {
+  private readonly isWide = decided((cell: number): boolean => {
     const most = this.wetInRow(cell);
     return most > 2 || (most > 1 && this.beside(cell).some(at => this.isWet(at) && this.wetInRow(at) > 2));
   });
 
   /** How many cells beside each other around one are wet. */
   private wetInRow(cell: number): number {
-    return Math.max(0, ...runsOf(this.pastSides(cell).flatMap((at, side) => (at >= 0 && this.isWet(at) ? [side] : []))).map(run => run.length));
+    return Math.max(0, ...runsOf(besideIn(this.scene, cell).flatMap((at, side) => (at >= 0 && this.isWet(at) ? [side] : []))).map(run => run.length));
   }
 
   private isWet(cell: number): boolean {
@@ -119,11 +152,7 @@ export class ClimbCells {
     return this.bands?.isOverWater(cell) === true;
   }
 
-  private beside(cell: number): number[] {
-    return this.pastSides(cell).filter(at => at >= 0);
-  }
-
-  private readonly pastSides = remembered((cell: number): readonly number[] => besideIn(this.scene, cell));
+  private readonly beside = remembered((cell: number): readonly number[] => besideIn(this.scene, cell).filter(at => at >= 0));
 
   private isWay(cell: number): boolean {
     return this.bands?.isWay(this.scene.terrain[cell]) === true;
@@ -156,7 +185,31 @@ export function isMountain({ growing }: TileLook): boolean {
   return growing.some(({ isPeak }) => isPeak);
 }
 
-/** How high the tallest that grows on a terrain is. */
+/** The mountains among what grows on a terrain, which hills can stand between, each with its share of them alone. */
+export function mountainsOf({ growing }: TileLook): readonly GrowingProp[] {
+  const shares = growing.map(({ upTo }, i) => upTo - (growing[i - 1]?.upTo ?? 0));
+  return shared(growing.filter(({ isPeak }) => isPeak), shares.filter((_, i) => growing[i].isPeak));
+}
+
+/** How high the tallest mountain on a terrain is. */
 export function tallestIn({ growing }: TileLook): number {
-  return growing.reduce((most, { tallest }) => Math.max(most, tallest), 0);
+  return growing.reduce((most, { isPeak, tallest }) => (isPeak ? Math.max(most, tallest) : most), 0);
+}
+
+/** By cell of a grid: how many columns or rows off the nearest of `cells` is, at most {@link FAR_OFF}. */
+function apartFrom({ cols, rows }: GridSize, cells: readonly number[]): Uint8Array {
+  // With one more all around, so that none here has to look whether there is another beside it.
+  const wide = cols + 2;
+  const apart = new Uint8Array(wide * (rows + 2)).fill(FAR_OFF);
+  for (const cell of cells) apart[(Math.floor(cell / cols) + 1) * wide + cell % cols + 1] = 0;
+  /** Goes by those beside a place that come before it on the way down the map, or up it with `way` -1. */
+  const settle = (at: number, way: 1 | -1) => {
+    const before = at - way * wide;
+    apart[at] = Math.min(apart[at], 1 + Math.min(apart[at - way], apart[before - 1], apart[before], apart[before + 1]));
+  };
+  for (let row = 1; row <= rows; row++) for (let col = 1; col <= cols; col++) settle(row * wide + col, 1);
+  for (let row = rows; row > 0; row--) for (let col = cols; col > 0; col--) settle(row * wide + col, -1);
+  const found = new Uint8Array(cols * rows);
+  for (let row = 0; row < rows; row++) found.set(apart.subarray((row + 1) * wide + 1, (row + 1) * wide + 1 + cols), row * cols);
+  return found;
 }

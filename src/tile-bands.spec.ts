@@ -557,6 +557,7 @@ describe('the ways through a cell', () => {
     ['goes on into the dark', ['ggggg', 'g.rrr', 'ggggg'], 2, ['r 0,3']],
     ['goes over the edge of the map', ['ggggg', 'rrrrr', 'ggggg'], 0, ['r 0,3']],
     ['parts', ['ggggg', 'rrrrr', 'ggrgg'], 2, ['r 0,2,3']],
+    ['parts to the east and up from there', ['gggrg', 'rrrrg', 'ggggg'], 2, ['r 3,5,0']],
     ['goes over water', ['ggwgg', 'rrrrr', 'gggwg'], 2, ['r 0,3 bridge']],
     ['has another one end', ['ggggg', 'rrrrr', 'ggtgg', 'ggtgg'], 1, ['t 1', 'r 0,3']],
     ['comes to a gate', ['ggxgg', 'rrGrr', 'gggxg'], 1, ['r 0,3']],

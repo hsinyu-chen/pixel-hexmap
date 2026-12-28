@@ -3,7 +3,9 @@ import { UNSEEN } from './hex-map.js';
 import { CLOSE } from './far-view.js';
 import { litScene, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { areLitBy, shownFilters, type MapFilter } from './map-filter.js';
+import { PIECES_REACH } from './climb-paint.js';
 import { cellsReaching, farthest, meet, type Box } from './tile-box.js';
+import { beforeWay, cutInTwo } from './tile-cut.js';
 import { applyFilters, faded, regionPainter, waverAt, type FilterGuides } from './tile-filter.js';
 import { CORNER_SHARE, Land, type Standing } from './tile-land.js';
 import { glowAt, hideLight } from './tile-lights.js';
@@ -357,20 +359,21 @@ class Painter {
   /** Draws what stands on the ground and floats over it, from north to south; what has its foot south of `feet`, in pixels, counts for {@link front}. */
   private props(feet = Infinity): void {
     const { scene, scene: { side, terrain, land: lands }, box, land } = this;
-    const { relief, city, sky, propReach: { drawn } } = land;
+    const { relief, city, sky, climbs, propReach: { drawn } } = land;
     const part = partOf(box, side);
     const standing: { readonly order: number; readonly draw: () => void }[] = [];
     const stand = <T extends { readonly foot: number }>(things: readonly T[], draw: (thing: T) => void) => {
       for (const thing of things) standing.push({ order: thing.foot, draw: () => draw(thing) });
     };
-    for (const cell of cellsReaching(scene, part, farthest([drawn, ...[relief, city, sky].flatMap(of => (of ? [of.reach] : []))]))) {
+    for (const cell of cellsReaching(scene, part, farthest([drawn, ...[relief, city, sky].flatMap(of => (of ? [of.reach] : [])), ...(climbs ? [PIECES_REACH] : [])]))) {
       stand(city?.housesOf(cell).filter(house => meet(city.boxOf(house), part)) ?? [], house => {
         const piece = city!.pieceOf(house);
         this.stamp(piece, piece, house.of);
       });
       if (terrain[cell] === UNSEEN) continue;
       stand(land.propsOf(cell), prop => this.prop(prop, lands[cell]));
-      for (const grown of relief?.standingOn(cell) ?? []) standing.push({ order: grown.order, draw: () => this.grown(grown, lands[cell]) });
+      for (const grown of relief?.reachingInto(cell, part) ?? []) standing.push({ order: grown.order, draw: () => this.grown(grown, lands[cell]) });
+      for (const piece of climbs?.piecesIn(cell, box) ?? []) standing.push({ order: piece.order, draw: () => this.stamp(piece, piece, NOBODY) });
       stand(land.wallsOf(cell), piece => this.stamp(piece, piece, WALL));
       stand(land.towersOf(cell), tower => this.prop(tower, WALL));
       for (const floating of sky?.over(cell) ?? []) standing.push({ order: floating.foot + (floating.isBehind ? -OFF_GROUND : OFF_GROUND), draw: () => this.prop(floating, NOBODY, floating.share) });
@@ -389,7 +392,7 @@ class Painter {
 
   /** Draws a grown prop of the land `of` part by part at its own size. */
   private grown(grown: Grown, of: number): void {
-    const { prop, x, foot, height, form } = grown;
+    const { prop, x, foot, height, form, order, cut } = grown;
     const { side } = this.scene;
     if (!meet(drawnBoxOf(grown, side), partOf(this.box, side))) return;
     const scale = height / prop.height;
@@ -401,7 +404,11 @@ class Painter {
         continue;
       }
       const { keepsToLand } = RISES[part.shape.kind];
-      for (const summit of summitsOf(part.shape, prop, scale, form)) part.draw(summit, 1 / this.scale, this.penFor(summit, grown, of, keepsToLand));
+      const penFor = (summit: Summit) => this.penFor(summit, grown, of, keepsToLand);
+      for (const summit of summitsOf(part.shape, prop, scale, form)) {
+        if (cut) for (const { summit: some, keptTo } of cutInTwo(summit, cut, this.scale)) part.draw(some, 1 / this.scale, keptTo(penFor(some), this.box));
+        else part.draw(summit, 1 / this.scale, order === foot ? penFor(summit) : beforeWay(penFor(summit), form.seed, this.scale));
+      }
     }
   }
 

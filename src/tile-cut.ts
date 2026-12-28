@@ -1,7 +1,7 @@
 import { hash, noise } from './tile-noise.js';
 import { mixed, type Rgb } from './tile-pixels.js';
 import { CELL_SIDE } from './tile-recipe.js';
-import { SHADE } from './tile-summits.js';
+import { SHADE, type Pen, type Summit } from './tile-summits.js';
 
 /** To which side of a way its mountain rises: up the map, or to the west (-1) or the east (1) of it. */
 export type Rise = 'up' | -1 | 1;
@@ -13,8 +13,14 @@ const NOTCH = 1.5;
 const FACE = 2.2;
 const SNOWLESS = 6;
 const SHADY = 7;
+/** How far past the way the mountain hides all that is behind it, in the same pixels. */
+const SOLID = 10;
+/** How high the rough foot is at most that a mountain is seen down to before a way that comes out from behind it, in the same pixels, and how much more than others such a one hides. */
+const BEFORE = { foot: 6, more: 1.4 } as const;
+/** How much of its height a summit goes on over the foot of its part past the way. */
+const UNDER = 0.25;
 
-const SALT = { face: 161, snow: 162, side: 163 } as const;
+const SALT = { foot: 9, face: 161, snow: 162, side: 163 } as const;
 
 /** A point along the middle of a way and half its width there, in pixels of the picture. */
 export interface WaySpot {
@@ -86,13 +92,26 @@ export class Cut {
     return [rise, from, x, y, ...middles, ...halves];
   }
 
+  /** The rows of pixels from `top`, in which some of the columns `from` to `to` are on the way or below it, to `bottom`, in which some are past it: all where the mountain is to a side. */
+  rowsIn(from: number, to: number): { readonly top: number; readonly bottom: number } {
+    let [top, bottom] = [Infinity, -Infinity];
+    if (this.rise !== 'up') return { top: bottom, bottom: top };
+    const last = this.middles.length - 1;
+    for (let i = Math.min(last, Math.max(0, from - this.from)); i <= Math.min(last, Math.max(0, to - this.from)); i++) {
+      top = Math.min(top, this.middles[i] - this.halves[i]);
+      bottom = Math.max(bottom, this.middles[i]);
+    }
+    return { top: Math.floor(top) - 1, bottom: Math.ceil(bottom) };
+  }
+
   /** How far past the way a pixel is, up the mountain, or below 0 down it; 0 on the way. */
   pastWay(px: number, py: number): number {
     const isUp = this.rise === 'up';
     const i = Math.max(0, Math.min(this.middles.length - 1, (isUp ? px : py) - this.from));
     const off = isUp ? this.middles[i] - py - 0.5 : (px + 0.5 - this.middles[i]) * (this.rise as number);
     // Nothing is cut or in the shade where there is no way.
-    return this.halves[i] === 0 ? Math.sign(off) * Infinity : Math.sign(off) * Math.max(0, Math.abs(off) - this.halves[i]);
+    if (this.halves[i] === 0) return off > 0 ? Infinity : -Infinity;
+    return Math.sign(off) * Math.max(0, Math.abs(off) - this.halves[i]);
   }
 
   /** Whether no snow lies on a pixel `past` the way: none down to it nor right below. */
@@ -111,4 +130,51 @@ export class Cut {
     const far = (past - face) / (SHADY * this.unit);
     return far < 1 ? mixed(color, SHADE, 0.3 * (1 - far)) : color;
   }
+}
+
+/** One of the two parts that a summit with a way cut into it is drawn in. */
+export interface CutPart {
+  readonly summit: Summit;
+  /** The `pen` for all of that, on a part of the picture with its upper left pixel at `left`, `top`, kept to the part. */
+  readonly keptTo: (pen: Pen, corner: { readonly left: number; readonly top: number }) => Pen;
+}
+
+/** The parts of a summit that `cut` is in, on a picture of which a pixel is `scale` at {@link CELL_SIDE} a cell: what is below the way, then what is past it, which stands back and is a little narrower. */
+export function cutInTwo(summit: Summit, cut: Cut, scale: number): readonly CutPart[] {
+  const { shift: { x, y }, notch } = cut;
+  // The foot of the part past the way stands higher, with the slope of the other below it.
+  const under = summit.height / scale * UNDER - y;
+  const narrower = 1 - Math.min(0.3, 2 * notch * scale / summit.width);
+  const partOf = (part: Summit, isPast: boolean, colorAt: typeof cut.shaded, isShown: (past: number, up: number) => boolean, isSolid: (past: number) => boolean): CutPart => ({
+    summit: part,
+    keptTo: (pen, corner) => {
+      const [left, bottom] = [corner.left - pen.west, corner.top + pen.high];
+      const rows = cut.rowsIn(left + pen.west, left + pen.east);
+      const pastAt = (i: number, up: number) => cut.pastWay(left + i, bottom - up);
+      return {
+        ...pen,
+        // No row is drawn in vain that is all of the other part.
+        ...(isPast ? { low: Math.max(pen.low, bottom - rows.bottom) } : { high: Math.min(pen.high, Math.max(under, bottom - rows.top)) }),
+        isBare: (i, up) => cut.isBare(left + i, bottom - up, pastAt(i, up)),
+        put: (i, up, color, share) => {
+          const past = pastAt(i, up);
+          if (isShown(past, up)) pen.put(i, up, colorAt(color, left + i, bottom - up, past), isSolid(past) ? 1 : share);
+        },
+      };
+    },
+  });
+  return [
+    partOf(summit, false, color => color, (past, up) => past <= 0 || up < under, () => false),
+    partOf({ ...summit, x: summit.x + x * scale, foot: summit.foot + y * scale, width: summit.width * narrower }, true, (...at) => cut.shaded(...at), past => past > 0, past => past < SOLID / scale),
+  ];
+}
+
+/** `pen` for a mountain of its `seed` that a way comes out from behind of, which hides that nearly down to its foot; a pixel is `scale` at {@link CELL_SIDE} a cell. */
+export function beforeWay(pen: Pen, seed: number, scale: number): Pen {
+  return {
+    ...pen,
+    put: (i, up, color, share) => {
+      if (up * scale > BEFORE.foot * hash(i >> 1, seed, SALT.foot)) pen.put(i, up, color, Math.min(1, share * BEFORE.more));
+    },
+  };
 }

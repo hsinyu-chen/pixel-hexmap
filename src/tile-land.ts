@@ -1,4 +1,5 @@
 import { mayClimb } from './climb-cells.js';
+import { PIECES_REACH, PIECES_ROOM } from './climb-paint.js';
 import { WAYS_ROOM } from './climb-ways.js';
 import { SIDES, besideIn, cellIn, cellsIn, centerAt, centerIn, colIn, hexDistance, numberIn, pastSide, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
@@ -295,8 +296,8 @@ export class Land {
   /** How many cells around a part of the map its picture goes by at most. */
   get room(): number {
     const { propReach: { changed }, relief, city, sky } = this;
-    const lines = mayClimb(this.scene) ? WAYS_ROOM : 0;
-    return Math.ceil(Math.max(farthestAlong(changed) + Math.max(BAND_REACH, lines) + GROUND_ROOM, relief?.room ?? 0, city ? city.room + lines : 0, sky?.room ?? 0));
+    const [lines, climbing] = mayClimb(this.scene) ? [WAYS_ROOM, farthestAlong(PIECES_REACH) + PIECES_ROOM] : [0, 0];
+    return Math.ceil(Math.max(farthestAlong(changed) + Math.max(BAND_REACH, lines) + GROUND_ROOM, climbing, relief?.room ?? 0, city ? city.room + lines : 0, sky?.room ?? 0));
   }
 
   /** The row-major index of the cell whose centre is nearest to a pixel, or -1 off the map. */

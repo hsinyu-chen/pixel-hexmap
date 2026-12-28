@@ -1,0 +1,193 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ClimbPaint, PIECES_REACH, PIECES_ROOM, type WayPiece } from './climb-paint.js';
+import { COVERED, stripOf } from './climb-strip.js';
+import { cellIn, colIn, rowIn } from './hex-layout.js';
+import { UNSEEN, type HexMap } from './hex-map.js';
+import { scenesOf, type HexScene } from './hex-scene.js';
+import type { TerrainLook } from './looks.js';
+import { letterMap } from './testing/letter-map.js';
+import { MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains } from './testing/mountain-ways.js';
+import { pixelWords, wholePicture } from './testing/picture-compare.js';
+import { boxOfCells, widened } from './tile-box.js';
+import { Land } from './tile-land.js';
+import { hash } from './tile-noise.js';
+
+vi.mock('./climb-strip.js', async original => {
+  const all = await original<typeof import('./climb-strip.js')>();
+  return { ...all, stripOf: vi.fn(all.stripOf) };
+});
+afterEach(() => { vi.clearAllMocks(); });
+
+const ANYWHERE = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+const LETTERS = Object.keys(MOUNTAIN_LOOKS);
+const sceneOf = (rows: readonly string[], side = 24): HexScene => scenesOf(letterMap(rows, MOUNTAIN_LOOKS))(side);
+const paintOf = (scene: HexScene) => {
+  const { cells, ways, mountains } = climbsOf(scene);
+  return { paint: new ClimbPaint(cells.risen, ways), ways, mountains };
+};
+const cellsOf = (scene: HexScene) => Array.from(scene.terrain, (_, cell) => cell);
+const pictureOf = ({ pixels: { width, height, data }, left, top, order }: WayPiece) => ({ width, height, left, top, order, words: [...pixelWords({ data })] });
+/** The pixels of the map that a piece has something at, as their column and row. */
+const pixelsOf = ({ pixels: { width, data }, left, top }: WayPiece) => Array.from({ length: data.length / 4 }, (_, at) => at).filter(at => data[at * 4 + 3] > 0).map(at => [left + at % width, top + Math.floor(at / width)] as const);
+
+/** The colour of each of those, by its column, its row and its place in the order. */
+const colorsOf = (piece: WayPiece) => {
+  const words = pixelWords(piece.pixels);
+  return pixelsOf(piece).map(([x, y]) => [`${x} ${y} ${piece.order}`, words[(y - piece.top) * piece.pixels.width + x - piece.left]] as const);
+};
+/** How far the pictures of the ways in a cell go at most, in cells. */
+const reachOf = (scene: HexScene, cell: number) => {
+  const [col, row] = [colIn(scene, cell), rowIn(scene, cell)];
+  return widened(boxOfCells({ west: col, north: row, east: col, south: row }), PIECES_REACH);
+};
+
+/** Mountains with ways and rivers through them, but nothing else that stands up, and nothing in the dark. */
+function wildWays(seed: number, color: string, cols = 34, rows = 28): HexMap {
+  const map = wildMountains(seed, cols, rows);
+  const way: TerrainLook = { ground: { base: color, layers: [] }, height: 3, liquid: false, strip: { width: 4 }, climb: 'natural', props: [] };
+  const [road, river, mountain] = ['r', 'w', 'm'].map(letter => LETTERS.indexOf(letter));
+  const others = ['s', 't', 'l', 'n', 'x', 'G'].map(letter => LETTERS.indexOf(letter));
+  return { ...map, looks: map.looks.map((look, i) => (i === road ? way : look)), cells: Array.from(map.cells, (look, cell) => {
+    if (Math.floor(cell / map.cols) % 7 === 3) return road;
+    return cell % map.cols % 8 === 4 ? river : look === UNSEEN || others.includes(look) ? mountain : look;
+  }) };
+}
+
+describe('the pictures of ways that climb', () => {
+  it('are nowhere hidden by a mountain where ways meet, where one ends and on a bridge', () => {
+    const hidden: string[] = [];
+    let [seen, bridges] = [0, 0];
+    for (const [seed, side] of [[41, 24], [42, 12]]) {
+      const [red, green] = ['#d02020', '#20d020'].map(color => new Land(scenesOf(wildWays(seed, color))(side)));
+      const [some, others] = [red, green].map(wholePicture);
+      const [a, b] = [some, others].map(pixelWords);
+      const { ways } = climbsOf(red.scene);
+      for (const { of, isKept, isBridge, stops } of cellsOf(red.scene).flatMap(cell => ways.linesIn(cell))) {
+        if (!isKept || red.scene.looks[of].liquid) continue;
+        for (const { x, y } of stops) {
+          if (cellIn(red.scene, { x, y }) < 0) continue;
+          // A stone of the slope can lie on a single pixel.
+          const at = (aside: number) => Math.floor(y * side) * some.width + Math.floor(x * side) + aside;
+          if ([-1, 0, 1].every(aside => a[at(aside)] === b[at(aside)])) hidden.push(`${x},${y} of ${seed}`);
+          seen++;
+        }
+        if (isBridge) bridges++;
+      }
+    }
+    expect(hidden).toEqual([]);
+    expect([seen > 1000, bridges > 5]).toEqual([true, true]);
+  });
+
+  it('come after the mountain that carries the way and before those that stand in front of it, with the rock that it lies in before both', () => {
+    const scene = sceneOf(Array.from({ length: 7 }, (_, row) => (row === 3 ? 'r' : 'm').repeat(24)));
+    const { paint, mountains } = paintOf(scene);
+    let [carriers, spurs] = [0, 0];
+    for (let cell = 3 * 24 + 2; cell < 4 * 24 - 2; cell++) {
+      const [bed, way, ...more] = paint.piecesIn(cell, ANYWHERE).map(({ order }) => order);
+      expect(more).toEqual([]);
+      for (const { cut, order } of mountains.hostsOf(cell)) {
+        expect(cut ? bed < order && order < way : way < order).toBe(true);
+        if (cut) carriers++;
+        else spurs++;
+      }
+    }
+    expect(Math.min(carriers, spurs)).toBeGreaterThan(4);
+  });
+
+  it('have a face of rock over the upper edge and earth over the lower one, but on a bridge nothing past its edges', () => {
+    /** How far above and below a way what is drawn with it goes. */
+    const pastWay = (rows: readonly string[], cell: number) => {
+      const scene = sceneOf(rows);
+      const { paint, ways } = paintOf(scene);
+      const line = ways.linesIn(cell).at(-1)!;
+      const { box, mask } = stripOf(line, 'up', 24);
+      const covered = pixelsOf({ pixels: { width: box.right - box.left, height: box.bottom - box.top, data: Uint8ClampedArray.from({ length: mask.length * 4 }, (_, i) => mask[i >> 2] & COVERED) }, left: box.left, top: box.top, order: 0 });
+      return pixelsOf(paint.piecesIn(cell, ANYWHERE).at(-1)!).reduce(({ above, below }, [x, y]) => {
+        const rowsThere = covered.filter(([column]) => column === x).map(([, row]) => row);
+        return rowsThere.length === 0 ? { above, below } : { above: Math.max(above, Math.min(...rowsThere) - y), below: Math.max(below, y - Math.max(...rowsThere)) };
+      }, { above: 0, below: 0 });
+    };
+    const { above, below } = pastWay(['mmmmmmmm', 'mmmmmmmm', 'rrrrrrrr', 'mmmmmmmm', 'mmmmmmmm'], 2 * 8 + 4);
+    expect([above > 5, above < 18, below > 0, below < 5]).toEqual([true, true, true, true]);
+    const crossed = ['mmwmm', 'mmwmm', 'rrrrr', 'mmwmm', 'mmwmm'];
+    expect(paintOf(sceneOf(crossed)).ways.linesIn(12).at(-1)!.isBridge).toBe(true);
+    expect(pastWay(crossed, 12)).toEqual({ above: 0, below: 0 });
+  });
+
+  it('go no further past the cell that has them than all else counts with', () => {
+    let some = 0;
+    for (const seed of [45, 46, 47, 48]) {
+      const scene = scenesOf(wildMountains(seed, 34, 28))(seed % 2 ? 24 : 12);
+      const { paint } = paintOf(scene);
+      for (const cell of cellsOf(scene)) {
+        const { left, top, right, bottom } = reachOf(scene, cell);
+        for (const piece of paint.piecesIn(cell, ANYWHERE)) {
+          const [x, y] = [piece.left / scene.side, piece.top / scene.side];
+          expect([x >= left, y >= top, x + piece.pixels.width / scene.side <= right, y + piece.pixels.height / scene.side <= bottom]).toEqual([true, true, true, true]);
+          some++;
+        }
+      }
+    }
+    expect(some).toBeGreaterThan(300);
+  });
+
+  it('differ no further past the cells that something else runs through than all else counts with, the widest too', () => {
+    const wide: TerrainLook = { ground: { base: '#806040', layers: [] }, height: 3, liquid: false, strip: { width: 9 }, climb: 'natural', props: [] };
+    const [road, mountain] = ['r', 'm'].map(letter => LETTERS.indexOf(letter));
+    let some = 0;
+    for (let seed = 71; seed < 79; seed++) {
+      const map = wildWays(seed, '#806040', 18, 16);
+      const looks = map.looks.map((look, i) => (i === road ? wide : look));
+      const changed = 6 * 18 + 5 + seed % 7;
+      const [before, after] = [map.cells, Array.from(map.cells, (of, cell) => (cell !== changed ? of : of === road ? mountain : road))].map(cells => paintOf(scenesOf({ ...map, looks, cells })(seed % 2 ? 24 : 12)));
+      const scene = scenesOf(map)(seed % 2 ? 24 : 12);
+      const reached = cellsOf(scene).filter(cell => before.paint.keyOf(cell) !== after.paint.keyOf(cell)).map(cell => reachOf(scene, cell));
+      for (const cell of cellsOf(scene)) {
+        const [a, b] = [before, after].map(({ paint }) => new Map(paint.piecesIn(cell, ANYWHERE).flatMap(colorsOf)));
+        for (const key of new Set([...a.keys(), ...b.keys()])) {
+          if (a.get(key) === b.get(key)) continue;
+          const [x, y] = key.split(' ').map(part => (Number(part) + 0.5) / scene.side);
+          expect(reached.some(({ left, top, right, bottom }) => x > left && x < right && y > top && y < bottom), `${key} of ${seed}`).toBe(true);
+          some++;
+        }
+      }
+    }
+    expect(some).toBeGreaterThan(300);
+  });
+
+  it('are drawn with what each line covers found but once, for all the cells around it too', () => {
+    const scene = sceneOf(['mmmmmmmmmmmm', 'mmmmrmmmmmmm', 'mmmmrmmmmmmm', 'rrrrrrrrrrrr', 'mmmmmmrmmmmm', 'mmmmmrmmmmmm', 'mmmmmrmmmmmm']);
+    const { paint, ways } = paintOf(scene);
+    const lines = cellsOf(scene).flatMap(cell => ways.linesIn(cell));
+    // One that goes on from mountain to mountain in its cell is drawn in parts, and counts as a whole for the others.
+    const parts = lines.map(({ stops }) => new Set(stops.map(({ order }) => order)).size).map(count => (count > 1 ? count + 1 : 1));
+    for (const cell of cellsOf(scene)) paint.piecesIn(cell, ANYWHERE);
+    for (const cell of cellsOf(scene)) paint.piecesIn(cell, ANYWHERE);
+    expect(lines.length).toBeGreaterThan(15);
+    expect(vi.mocked(stripOf)).toHaveBeenCalledTimes(parts.reduce((sum, count) => sum + count));
+  });
+
+  it('are drawn only where they can show', () => {
+    const scene = sceneOf(['mmmmmmmm', 'mmmmmmmm', 'rrrrrrrr', 'mmmmmmmm']);
+    const { paint } = paintOf(scene);
+    const box = { left: 0, top: 0, right: 48, bottom: 96 };
+    const shown = cellsOf(scene).filter(cell => paint.piecesIn(cell, box).length > 0).map(cell => cell % 8);
+    expect([Math.min(...shown), Math.max(...shown) < 5]).toEqual([0, true]);
+    // What the last of them covers is found with that of the two cells past it.
+    expect(vi.mocked(stripOf).mock.calls.length).toBeLessThan(8);
+  });
+
+  it('are the same on a part of a map as on all of it, with as many cells around as they go by', () => {
+    let some = 0;
+    for (const seed of [51, 52, 53]) {
+      const whole = scenesOf(wildMountains(seed, 52, 50))(seed % 2 ? 24 : 12);
+      const { paint } = paintOf(whole);
+      for (const cell of cellsOf(whole).filter(at => hash(at, 6, seed) < 0.2 && paint.piecesIn(at, ANYWHERE).length > 0)) {
+        const [part, here] = partAround(whole, cell, PIECES_ROOM);
+        expect(paintOf(part).paint.piecesIn(here, ANYWHERE).map(pictureOf), `${cell} of ${seed}`).toEqual(paint.piecesIn(cell, ANYWHERE).map(pictureOf));
+        some++;
+      }
+    }
+    expect(some).toBeGreaterThan(40);
+  });
+});

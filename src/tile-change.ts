@@ -1,4 +1,5 @@
 import { CLIMB_ROOM } from './climb-cells.js';
+import { PIECES_REACH } from './climb-paint.js';
 import { cellsIn, colIn, extentOf, inside, numberIn, rowIn, share, type CellRect, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { insideOf, joinedBox, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
@@ -106,7 +107,7 @@ function* changedGround(before: Land, next: Land, places: readonly CellRect[]): 
     const moved = changedRisen(before, next, place);
     const banded = before.bands || next.bands ? changedBands(before, next, moved) : moved;
     const climbed = changedClimbs(before, next, moved);
-    const ground = around([groundOf(moved), ...(banded === moved ? [] : [boxOfCells(banded)]), ...(climbed ? [groundOf(climbed)] : [])]);
+    const ground = around([groundOf(moved), ...(banded === moved ? [] : [boxOfCells(banded)]), ...(climbed ? [climbsOf(climbed)] : [])]);
     found.push({ moved, banded: climbed ? joined(banded, climbed) : banded, ground, box: around([before, next].map(({ propReach }) => widened(ground, propReach.changed))) });
     yield;
   }
@@ -129,7 +130,12 @@ function* changedThings(before: Land, next: Land, places: readonly ChangedPlace[
   return found;
 }
 
-/** What the ground can differ in where the cells of `rect` do, or a way or a water that climbs in them: that bends out of its cell. */
+/** What the pictures of ways can differ in where those do that climb in the cells of `rect`. */
+function climbsOf(rect: CellRect): Box {
+  return widened(boxOfCells(rect), PIECES_REACH);
+}
+
+/** What the ground can differ in where the cells of `rect` do. */
 function groundOf({ west, north, east, south }: CellRect): Box {
   return { left: west - GROUND_REACH.before, top: north - GROUND_REACH.before, right: east + GROUND_REACH.after, bottom: south + GROUND_REACH.after };
 }
@@ -280,7 +286,7 @@ function differencesIn(cell: number, before: Land, next: Land): Box[] {
   const [col, row] = [colIn(scene, cell), rowIn(scene, cell)];
   const parts = unlike([before, next].map(({ relief }) => relief?.standingOn(cell)), keyOfGrown).map(grown => drawnBoxOf(grown, side));
   if ((before.relief?.depthOf(cell) ?? 0) !== (next.relief?.depthOf(cell) ?? 0)) parts.push({ left: col - 1, top: row - 1, right: col + 2.5, bottom: row + 2.5 });
-  if (isOtherClimb(before, next, cell)) parts.push(groundOf({ west: col, north: row, east: col, south: row }));
+  if (isOtherClimb(before, next, cell)) parts.push(climbsOf({ west: col, north: row, east: col, south: row }));
   return parts;
 }
 

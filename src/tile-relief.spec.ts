@@ -3,6 +3,7 @@ import { cellAt, centerAt, hexDistance } from './hex-layout.js';
 import { CELL_SIDE, readTileRecipe } from './tile-recipe.js';
 import { Relief, boxOf, type Grown } from './tile-relief.js';
 import { hexScene, scenesOf } from './hex-scene.js';
+import type { TerrainLook } from './looks.js';
 import { summitsOf } from './tile-summits.js';
 import { Bands } from './tile-bands.js';
 import { Climbs } from './tile-climb.js';
@@ -209,6 +210,22 @@ describe('the mountains by ways and waters that climb', () => {
       });
     }
     expect([byThem > 200, others > 1000, cut > 20]).toEqual([true, true, true]);
+  });
+
+  it('are peaks, and as high as those get, where hills grow among them', () => {
+    const shape = (kind: 'peak' | 'mound', w: number, h: number) => ({ name: kind, amount: 5, width: w, height: h, grows: true, shapes: [{ kind, x: 0, y: 0, w, h, color: '#808080' }] });
+    const mixed: TerrainLook = { ground: { base: '#777777', layers: [] }, height: 6, liquid: false, props: [shape('mound', 12, 24), shape('peak', 24, 8), shape('mound', 20, 20), shape('peak', 24, 10)] };
+    const scene = scenesOf(letterMap(Array.from({ length: 7 }, (_, row) => (row === 3 ? 'r' : 'z').repeat(24)), { ...MOUNTAIN_LOOKS, z: mixed }))(24);
+    const climbs = Climbs.of(scene, Bands.of(scene))!;
+    const relief = Relief.of(climbs.risen, climbs)!;
+    const hosts = Array.from({ length: 24 }, (_, col) => relief.standingOn(3 * 24 + col).slice(0, climbs.hostsOf(3 * 24 + col).length)).flat();
+    expect(hosts.length).toBeGreaterThan(10);
+    expect(hosts.filter(({ prop, height }) => !prop.isPeak || height > prop.tallest)).toEqual([]);
+    // As often the one as the other, though the hills are listed before each.
+    const low = hosts.filter(({ prop }) => prop.height === 8).length / hosts.length;
+    expect(Math.abs(low - 0.5)).toBeLessThan(0.25);
+    const all = Array.from(scene.terrain, (_, cell) => relief.standingOn(cell)).flat();
+    expect(all.some(({ prop }) => !prop.isPeak)).toBe(true);
   });
 
   it('are drawn no further off the cell that has them than it says', () => {

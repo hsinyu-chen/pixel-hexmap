@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLIMB_ROOM, ClimbCells } from './climb-cells.js';
+import { cellsIn } from './hex-layout.js';
 import { UNSEEN, type HexMap } from './hex-map.js';
 import { scenesOf, type HexScene } from './hex-scene.js';
 import { letterMap, seenAs } from './testing/letter-map.js';
@@ -201,5 +202,24 @@ describe('a cell that climbs', () => {
       climbed += before.length;
     }
     expect(climbed).toBeGreaterThan(150);
+  });
+
+  it('are found in a rectangle, also one past the map, as if each cell in it was looked at', () => {
+    let some = 0;
+    for (const [seed, room] of [[61, 0], [62, 4], [63, 9]]) {
+      const map = wildMountains(seed, 60, 44);
+      // Nothing climbs in the west of it.
+      const whole = sceneOf({ ...map, cells: Array.from(map.cells, (of, cell) => (cell % 60 < 30 ? 0 : of)) });
+      const [scene] = partAround(whole, 22 * 60 + 30, 30 - room);
+      const cells = cellsOf(scene);
+      for (let i = 0; i < 200; i++) {
+        const [west, north] = [hash(i, 1, seed) * 66 - 4, hash(i, 2, seed) * 50 - 4];
+        const rect = { west, north, east: west + 9 * hash(i, 3, seed), south: north + 7 * hash(i, 4, seed) };
+        const found = cells.near(rect, cell => [cell]);
+        expect(found).toEqual(cellsIn(scene, rect).filter(cell => cells.climbs(cell)));
+        some += found.length;
+      }
+    }
+    expect(some).toBeGreaterThan(500);
   });
 });

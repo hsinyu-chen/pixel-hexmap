@@ -1,7 +1,9 @@
 import { CLIMB_ROOM, type ClimbCells } from './climb-cells.js';
-import { SIDES, besideIn, cellsIn, centerIn, type CellRect, type MapPoint } from './hex-layout.js';
+import { SIDES, besideIn, centerIn, type CellRect, type MapPoint } from './hex-layout.js';
 import type { HexScene } from './hex-scene.js';
 import type { Bands } from './tile-bands.js';
+import type { Box } from './tile-box.js';
+import type { Rise } from './tile-cut.js';
 import { hash } from './tile-noise.js';
 import { CELL_SIDE } from './tile-recipe.js';
 import { remembered } from './tile-values.js';
@@ -28,8 +30,12 @@ const WEST = 3;
 /** A point along the middle of a way or a water: where it is on the map, and half its width there, in cells. */
 export interface Stop extends MapPoint {
   readonly half: number;
+  /** How much it climbs there: from 0 where it goes over into what lies flat to 1. */
+  readonly weight: number;
   /** Where in the order from north to south it comes, in cells: right after the mountain that it runs on. */
   readonly order: number;
+  /** It is on the side of that mountain that lies in the shade. */
+  readonly isShaded: boolean;
 }
 
 /** What runs through a cell, from side to side or from the middle to a side. */
@@ -37,6 +43,8 @@ export interface Line {
   /** The index of the terrain whose ground it is of. */
   readonly of: number;
   readonly stops: readonly Stop[];
+  /** What all it covers lies in, in cells. */
+  readonly box: Box;
   readonly isBridge: boolean;
   /** All of a way is to be seen, as where some meet or one ends, and on a bridge. */
   readonly isKept: boolean;
@@ -66,15 +74,24 @@ export class ClimbWays {
 
   /** The lines through the cells of `rect`. */
   linesNear(rect: CellRect): readonly Line[] {
-    const lines: Line[] = [];
-    for (const cell of cellsIn(this.scene, rect)) for (const line of this.linesIn(cell)) lines.push(line);
-    return lines;
+    return this.cells.near(rect, this.linesIn);
   }
 
   /** Where the way of the terrain `of` nearest to `x` is at `y`; null where none comes by there. */
   stopNear(of: number, { x, y }: MapPoint): Stop | null {
-    const near = this.linesNear({ west: x - 3, north: y - 1.6, east: x + 2, south: y + 0.4 }).flatMap(line => (line.of === of ? line.stops : []));
-    return near.reduce<Stop | null>((best, stop) => (Math.abs(stop.y - y) < 0.1 && Math.abs(stop.x - x) < (best ? Math.abs(best.x - x) : 1.7) ? stop : best), null);
+    let [best, off]: [Stop | null, number] = [null, 1.7];
+    for (const line of this.linesNear({ west: x - 3, north: y - 1.6, east: x + 2, south: y + 0.4 })) {
+      if (line.of !== of) continue;
+      for (const stop of line.stops) if (Math.abs(stop.y - y) < 0.1 && Math.abs(stop.x - x) < off) [best, off] = [stop, Math.abs(stop.x - x)];
+    }
+    return best;
+  }
+
+  /** To which side its mountain rises of the way of the terrain `of` that comes by a point on its way down the map. */
+  riseAt(of: number, { x, y }: MapPoint): Rise {
+    const next = turnFrom(DOWN, y);
+    const low = this.stopNear(of, { x, y: next.at });
+    return riseBetween(low, this.stopNear(of, { x: low?.x ?? x, y: turnAt(DOWN, next.k - 1).at }), Math.sign(next.value));
   }
 
   /** Whether a way, not a water, runs over a point. */
@@ -85,8 +102,9 @@ export class ClimbWays {
   /** Whether the foot of something at a point would show on what climbs, or in the rock right below a way. */
   covers(point: MapPoint): boolean {
     const { x, y } = point;
-    return this.linesAt(point).some(({ of, stops }) => {
+    return this.linesAt(point).some(({ of, stops, box }) => {
       const below = this.scene.looks[of].liquid ? 0.04 : 0.36;
+      if (x < box.left - 0.1 || x > box.right + 0.1 || y < box.top - 0.02 || y > box.bottom + below) return false;
       return stops.some((stop, i) => i % 3 === 0 && Math.abs(stop.x - x) < stop.half + 0.1 && y - stop.y > -stop.half - 0.02 && y - stop.y < stop.half + below);
     });
   }
@@ -109,9 +127,14 @@ export class ClimbWays {
         this.isFlat(beside[side]) ? { at: { x, y }, weight: 0, half: look.half } : { at: { x, y }, weight: 1, half: wide }
       ));
       const isKept = isBridge || out.length !== 2;
-      const isLevel = isKept || runsAcross(out[0].at, out[1].at);
-      const orderAt = isLevel ? () => middle.y + WAY_ORDER : ({ y }: MapPoint) => turnFrom(DOWN, y).at + BELOW + 0.01;
-      return linesOf({ at: middle, weight: 1, half: wide }, out, orderAt).map(stops => ({ of: terrain, stops, isBridge, isKept, isLevel }));
+      const isAcross = out.length === 2 && runsAcross(out[0].at, out[1].at);
+      const isLevel = isKept || isAcross;
+      const onMountainAt = ({ x, y }: MapPoint): OnMountain => ({
+        order: isLevel ? middle.y + WAY_ORDER : turnFrom(DOWN, y).at + BELOW + 0.01,
+        // Across the map it is east of the mountain that it goes round there.
+        isShaded: isAcross ? turnFrom(ACROSS, x).value < 0 : waveAt(DOWN, y) > 0.1,
+      });
+      return linesOf({ at: middle, weight: 1, half: wide }, out, onMountainAt).map(stops => ({ of: terrain, stops, box: boxAlong(stops), isBridge, isKept, isLevel }));
     });
   }
 
@@ -132,8 +155,8 @@ export class ClimbWays {
       const [far, [dx, dy]] = [isFlat ? INTO_FLAT : 0.5, SIDES[side]];
       return { at: { x: middle.x + dx * far, y: middle.y + dy * far }, weight: isFlat ? 0 : 1, half: isFlat ? WATER.flat : half };
     });
-    return linesOf({ at: middle, weight: 1, half: sides.length === 1 ? half * WATER.begins : half }, out, () => middle.y - 0.5)
-      .map(stops => ({ of, stops, isBridge: false, isKept: false, isLevel: true }));
+    return linesOf({ at: middle, weight: 1, half: sides.length === 1 ? half * WATER.begins : half }, out, () => ({ order: middle.y - 0.5, isShaded: false }))
+      .map(stops => ({ of, stops, box: boxAlong(stops), isBridge: false, isKept: false, isLevel: true }));
   }
 
   /** Whether a water goes on under the way in a cell: of two beside each other between the same waters it does so under the western one alone. */
@@ -153,13 +176,27 @@ export class ClimbWays {
   }
 }
 
+/** What a line along `stops` covers lies in, in cells. */
+export function boxAlong(stops: readonly Stop[]): Box {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { x, y, half } of stops) {
+    left = Math.min(left, x - half);
+    top = Math.min(top, y - half);
+    right = Math.max(right, x + half);
+    bottom = Math.max(bottom, y + half);
+  }
+  return { left, top, right, bottom };
+}
+
+type OnMountain = Pick<Stop, 'order' | 'isShaded'>;
+
 /** The stops along what leaves a cell by `out`: from one side to the other where that is two, else from the middle to each. */
-function linesOf(middle: Spot, out: readonly Spot[], orderAt: (at: MapPoint) => number): readonly (readonly Stop[])[] {
+function linesOf(middle: Spot, out: readonly Spot[], onMountainAt: (at: MapPoint) => OnMountain): readonly (readonly Stop[])[] {
   const ways = out.length === 2 ? [[out[0], out[1]]] : (out.length > 0 ? out : [middle]).map(end => [middle, end]);
   return ways.map(([from, to]) => Array.from({ length: STEPS + 1 }, (_, i): Stop => {
     const { at: { x, y }, weight, half } = between(from, middle, to, i / STEPS);
     // By where on the map it is, so that all that runs there bends alike.
-    return { x: x + waveAt(DOWN, y) * BENDS.x * weight, y: y + waveAt(ACROSS, x) * BENDS.y * weight, half, order: orderAt({ x, y }) };
+    return { x: x + waveAt(DOWN, y) * BENDS.x * weight, y: y + waveAt(ACROSS, x) * BENDS.y * weight, half, weight, ...onMountainAt({ x, y }) };
   }));
 }
 
@@ -177,6 +214,13 @@ export function wideOf({ half }: { readonly half: number }, side: number): numbe
 /** Whether what goes from `a` to `b` runs rather across the map than down it. */
 export function runsAcross(a: MapPoint, b: MapPoint): boolean {
   return Math.abs(b.y - a.y) < 0.6 * Math.abs(b.x - a.x);
+}
+
+/** To which side the mountain rises that a way goes up from `low` to `high`, with its lower turn `by` to one side: up the map where it goes aside about as far as up. */
+export function riseBetween(low: Stop | null, high: Stop | null, by: number): Rise {
+  const [aside, up] = low && high ? [high.x - low.x, low.y - high.y] : [0, 0];
+  if (Math.abs(aside) > 0.6 * up) return 'up';
+  return (aside || -by) > 0 ? 1 : -1;
 }
 
 /** Whether the way out by `side` is the third between three cells that all touch each other, past two of `sides`, of which two are enough: the one down to the west, and the same one from the cell there. */

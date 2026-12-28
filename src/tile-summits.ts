@@ -40,6 +40,8 @@ export interface Pen {
   readonly high: number;
   /** Paints the pixel `i` east of the middle and `up` above the ground, hiding `share` of what is behind it. */
   readonly put: (i: number, up: number, color: Rgb, share: number) => void;
+  /** Whether such a pixel shows the rock where a summit has a coloured top; without it none does. */
+  readonly isBare?: (i: number, up: number) => boolean;
 }
 
 /** How a shape that rises is drawn, and how the props of it stand over their land; heights are shares of the tallest. */

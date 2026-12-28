@@ -539,7 +539,7 @@ export class Bands {
   /** Where the strip of `terrain` leaves a cell. */
   private endsOf(at: At, terrain: number, look: BandLook): Passage['ends'] {
     const stretch = this.stretchOf(at, terrain, look);
-    if (!stretch) return this.sidesWithDark(at, terrain).map(side => ({ side, at: this.crossingAt(at, side, terrain) }));
+    if (!stretch) return runsOf(this.sidesWithDark(at, terrain)).flat().map(side => ({ side, at: this.crossingAt(at, side, terrain) }));
     const { from, to, end, isWhole } = stretch;
     const leaving = (side: number) => ({ side, at: this.bend(at, side, stretch, terrain, look).slice(-1)[0] });
     if (end === undefined) return [leaving(from), leaving(to)];
