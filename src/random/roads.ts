@@ -16,8 +16,8 @@ export interface RoadLand {
   readonly roughOf: (cell: number) => number;
 }
 
-/** The cheapest roads that join all of `towns` that land joins, each from one town to another, both in it. They are looked for from every town at once. */
-export function roadsOf(grid: Grid, towns: readonly number[], { isOpen, isRiver, isShore, heightOf, roughOf }: RoadLand): number[][] {
+/** The cheapest roads that join all of `towns` that land joins, each from one town to another, both in it. They are looked for from every town at once. Those of `towns` that are in one of the roads `before` are joined already. */
+export function roadsOf(grid: Grid, towns: readonly number[], { isOpen, isRiver, isShore, heightOf, roughOf }: RoadLand, before: readonly (readonly number[])[] = []): number[][] {
   const costOf = (cell: number) => {
     const steep = heightOf(cell) * heightOf(cell);
     return 1 + COST.rough * roughOf(cell) + COST.climb * steep * steep + (isShore(cell) ? COST.shore : 0);
@@ -33,10 +33,19 @@ export function roadsOf(grid: Grid, towns: readonly number[], { isOpen, isRiver,
 
   const roads: number[][] = [];
   const groups = new Map(towns.map(town => [town, town]));
-  for (const { one, other } of links) {
-    const [group, joined] = [groups.get(townOf[one])!, groups.get(townOf[other])!];
-    if (group === joined) continue;
+  /** Whether two towns were not joined yet. */
+  const join = (one: number, other: number): boolean => {
+    const [group, joined] = [groups.get(one)!, groups.get(other)!];
+    if (group === joined) return false;
     for (const [town, of] of groups) if (of === joined) groups.set(town, group);
+    return true;
+  };
+  for (const road of before) {
+    const on = road.filter(cell => groups.has(cell));
+    for (const cell of on.slice(1)) join(on[0], cell);
+  }
+  for (const { one, other } of links) {
+    if (!join(townOf[one], townOf[other])) continue;
     roads.push([...wayBack(net, one).reverse(), ...wayBack(net, other)]);
   }
   return roads;

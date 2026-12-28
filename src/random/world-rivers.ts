@@ -7,6 +7,8 @@ import { NEAR, type Around } from './world-land.js';
 import type { MapProblem } from './world-problem.js';
 import type { WorldLake, WorldRiver } from './world.js';
 
+type OfCell = (cell: number) => boolean;
+
 /** What a step into a cell costs a river: over plain land from 1 to 5 where it bends, up to the highest mountains `climb` more. */
 const COST = { climb: 10, bend: 1.5 } as const;
 /** How far from the first of its points a river rises, as parts of the shorter side of the map. */
@@ -14,8 +16,17 @@ const SPRING = { least: 1 / 9, most: 1 / 5 } as const;
 /** How high the bed of a river of the world is at its spring: under all land without one. */
 const BED = -1;
 
-/** The lakes and the rivers of a world, first those with a name in their order, and at most `streams` more. All in cells. */
-export function worldWaters(grid: Grid, isLand: Uint8Array, height: Float64Array, rough: Float64Array, lakes: readonly WorldLake[], rivers: readonly WorldRiver[], streams: number, around: Around, chance: Chance, report: (problem: MapProblem) => void): Waters {
+/** What the water of a world goes by: values by cell, and the cells of the lakes that the world names. */
+export interface Lie {
+  readonly isLand: Uint8Array;
+  readonly height: Float64Array;
+  readonly rough: Float64Array;
+  /** What rivers bend around. */
+  readonly bends: Float64Array;
+  readonly isLake: ReadonlySet<number>;
+}
+
+export function lieOf(grid: Grid, isLand: Uint8Array, height: Float64Array, rough: Float64Array, lakes: readonly WorldLake[], around: Around, chance: Chance, report: (problem: MapProblem) => void): Lie {
   const isLake = new Set(lakes.flatMap(({ name, at, radius }) => {
     const holds = around(at, Math.max(1, radius), 0.8);
     const cells = cellsWhere(grid, cell => isLand[cell] === 1 && holds(cell) > 0.42);
@@ -25,30 +36,45 @@ export function worldWaters(grid: Grid, isLand: Uint8Array, height: Float64Array
     report({ code: isOff(grid, at) ? 'off-map' : 'under-sea', of: 'lake', name });
     return [];
   }));
-  const bends = chance.field(grid, grid.span / 12, 0.6);
-  const isDry = (cell: number) => isLand[cell] === 1 && !isLake.has(cell);
+  return { isLand, height, rough, bends: chance.field(grid, grid.span / 12, 0.6), isLake };
+}
+
+/** The lakes and the rivers of a world, first those with a name in their order, and at most `streams` more. All in cells. */
+export function worldWaters(grid: Grid, lie: Lie, rivers: readonly WorldRiver[], streams: number, report: (problem: MapProblem) => void): Waters {
   const isRiver = new Set<number>();
+  const land = riverLandOf(grid, lie, isRiver);
   const courses = rivers.map(river => {
-    const course = courseOf(grid, river, {
-      isLand: cell => isLand[cell] === 1,
-      isLake: cell => isLake.has(cell),
-      isMouth: cell => !isDry(cell) || isRiver.has(cell) || offEdge(grid, cell) === 0,
-      springFor: stop => springOf(grid, stop, cell => isDry(cell) && !isRiver.has(cell), height),
-      costOf: cell => 1 + (bends[cell] + rough[cell] + 2) * COST.bend + height[cell] * height[cell] * height[cell] * COST.climb,
-    }, report);
+    const course = courseOf(grid, river, land, report);
     for (const cell of course) isRiver.add(cell);
     return course;
   });
+  return withStreams(grid, lie, courses, streams);
+}
+
+/** The lakes and the rivers `courses`, and at most `streams` more. */
+export function withStreams(grid: Grid, { isLand, height, rough, isLake }: Lie, courses: Waters['rivers'], streams: number, isShut?: (cell: number) => boolean): Waters {
   const fromSea = reach(grid, cellsWhere(grid, cell => !isLand[cell]), far => far + 1).far;
   const falls = height.map((high, cell) => high * 0.7 + 0.3 * Math.min(1, fromSea[cell] / (grid.span / 5)) + rough[cell] * 0.03);
   // The beds are the lowest land and fall to the mouth, so that all other water runs into them.
   for (const course of courses) course.forEach((cell, i) => {
     falls[cell] = BED - i / course.length;
   });
-  return watersOf(grid, isLand, [...isLake], flowOf(grid, isLand, falls), courses, streams);
+  return watersOf(grid, isLand, [...isLake], flowOf(grid, isLand, falls), courses, streams, isShut);
 }
 
-interface RiverLand {
+/** What a river goes over, where `isRiver` has the cells of others; what is added to that later counts too. */
+export function riverLandOf(grid: Grid, { isLand, height, rough, bends, isLake }: Lie, isRiver: ReadonlySet<number>): RiverLand {
+  const isDry = (cell: number) => isLand[cell] === 1 && !isLake.has(cell);
+  return {
+    isLand: cell => isLand[cell] === 1,
+    isLake: cell => isLake.has(cell),
+    isMouth: cell => !isDry(cell) || isRiver.has(cell) || offEdge(grid, cell) === 0,
+    springFor: stop => springOf(grid, stop, cell => isDry(cell) && !isRiver.has(cell), height),
+    costOf: cell => 1 + (bends[cell] + rough[cell] + 2) * COST.bend + height[cell] * height[cell] * height[cell] * COST.climb,
+  };
+}
+
+export interface RiverLand {
   readonly isLand: (cell: number) => boolean;
   readonly isLake: (cell: number) => boolean;
   /** Whether a river can end in a cell. */
@@ -59,27 +85,38 @@ interface RiverLand {
 }
 
 /** The course of a river from its spring by its points to its mouth, both in it. It goes through lakes on its way. */
-function courseOf(grid: Grid, { name, through, into }: WorldRiver, { isLand, isLake, isMouth, springFor, costOf }: RiverLand, report: (problem: MapProblem) => void): number[] {
-  const stops = through.map(at => nearestTo(grid, at, isLand));
-  const course = [springFor(stops[0])];
-  /** The lake it rises in. */
-  const source = new Set(isLake(course[0]) ? reach(grid, course, (far, next) => (isLake(next) ? far + 1 : Infinity)).order : []);
-  const isOtherWater = (cell: number) => isMouth(cell) && !source.has(cell);
-  const goOn = (isThere: (cell: number) => boolean): boolean => {
-    const gone = new Set(course);
-    const net = reach(grid, course.slice(-1), (far, next) => (gone.has(next) || (isMouth(next) && !isThere(next) && !isLake(next)) ? Infinity : far + costOf(next)));
-    const there = net.order.find(cell => !gone.has(cell) && isThere(cell));
-    if (there === undefined) return false;
-    course.push(...wayBack(net, there).reverse().slice(1));
-    return true;
-  };
+export function courseOf(grid: Grid, river: WorldRiver, land: RiverLand, report: (problem: MapProblem) => void): number[] {
+  const { name, through } = river;
+  const stops = through.map(at => nearestTo(grid, at, land.isLand));
+  const course = [land.springFor(stops[0])];
   const isNear = (at: MapPoint, i: number) => farFrom(grid.centres[stops[i]], at) <= NEAR;
-  if (!stops.every(stop => course.includes(stop) || goOn(cell => cell === stop)) || !through.every(isNear)) report({ code: through.some(at => isOff(grid, at)) ? 'off-map' : 'off-course', of: 'river', name });
-  const isEnd = into === 'sea' ? (cell: number) => !isLand(cell) : into === 'edge' ? (cell: number) => isLand(cell) && offEdge(grid, cell) === 0 : isOtherWater;
-  if (isEnd(course[course.length - 1]) || goOn(isEnd)) return course;
-  report({ code: 'no-mouth', of: 'river', name, ...(into && { into }) });
-  goOn(isOtherWater);
+  if (!stops.every(stop => course.includes(stop) || goOn(grid, land, course, cell => cell === stop)) || !through.every(isNear)) report({ code: through.some(at => isOff(grid, at)) ? 'off-map' : 'off-course', of: 'river', name });
+  toMouth(grid, river, land, course, report);
   return course;
+}
+
+/** Takes `course` on to the mouth of the river where it is not there yet, through no cell that `isShut` where there is a way without one. */
+export function toMouth(grid: Grid, { name, into }: WorldRiver, land: RiverLand, course: number[], report: (problem: MapProblem) => void, isShut?: OfCell): void {
+  const { isLand, isLake, isMouth } = land;
+  /** The lake it rises in. */
+  const source = new Set(isLake(course[0]) ? reach(grid, course.slice(0, 1), (far, next) => (isLake(next) ? far + 1 : Infinity)).order : []);
+  const isOtherWater = (cell: number) => isMouth(cell) && !source.has(cell);
+  const isEnd = into === 'sea' ? (cell: number) => !isLand(cell) : into === 'edge' ? (cell: number) => isLand(cell) && offEdge(grid, cell) === 0 : isOtherWater;
+  if (isEnd(course[course.length - 1]) || goOn(grid, land, course, isEnd, isShut)) return;
+  report({ code: 'no-mouth', of: 'river', name, ...(into && { into }) });
+  goOn(grid, land, course, isOtherWater, isShut);
+}
+
+/** Takes `course` on to the nearest cell that `isThere`, through no other water but lakes, and through no cell that `isShut` where there is a way without one. False where there is no way at all. */
+export function goOn(grid: Grid, land: RiverLand, course: number[], isThere: OfCell, isShut?: OfCell): boolean {
+  const { isLake, isMouth, costOf } = land;
+  const gone = new Set(course);
+  const isClosed = (cell: number) => gone.has(cell) || (!isThere(cell) && ((isMouth(cell) && !isLake(cell)) || isShut?.(cell) === true));
+  const net = reach(grid, course.slice(-1), (far, next) => (isClosed(next) ? Infinity : far + costOf(next)));
+  const there = net.order.find(cell => !gone.has(cell) && isThere(cell));
+  if (there === undefined) return isShut !== undefined && goOn(grid, land, course, isThere);
+  course.push(...wayBack(net, there).reverse().slice(1));
+  return true;
 }
 
 /** The highest cell not far from `from` that a river can rise in. */

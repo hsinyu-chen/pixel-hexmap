@@ -5,14 +5,16 @@ import { assertWhole } from '../tile-values.js';
 import { CLIMATES, DEFAULT_BIOMES, type Biome } from './biomes.js';
 import { Chance } from './chance.js';
 import { countrysideOf } from './countryside.js';
-import { cellsWhere, farFrom, gridOf, isOff, nearestTo, offEdge, stepsFrom, type Grid } from './grid.js';
-import { roadsOf, type RoadLand } from './roads.js';
+import { cellsWhere, farFrom, isOff, nearestTo, offEdge, stepsFrom, type Grid } from './grid.js';
+import { grownWaters } from './grown-rivers.js';
 import { LAID, LAID_KINDS, levelled, nearIn } from './laid.js';
 import { assertBiomes, assertSeed } from './settings.js';
+import { frameIn, framesIn, sizesOf, stagesOf, type Stage } from './stages.js';
 import { townsOf } from './towns.js';
 import { NEAR, aroundIn, dryLand, frameOf, naturesOf, type Around } from './world-land.js';
 import type { MapProblem } from './world-problem.js';
-import { worldWaters } from './world-rivers.js';
+import { lieOf, worldWaters } from './world-rivers.js';
+import { worldRoads } from './world-roads.js';
 import { assertWorld, type World, type WorldFrame, type WorldGround, type WorldPlace, type WorldPlaceKind } from './world.js';
 
 export interface WorldMapSettings {
@@ -24,8 +26,10 @@ export interface WorldMapSettings {
   /**
    * That of an earlier map, for one of the same world with something changed: what is left to chance mostly stays the same but near the change. The `width` and the
    * `height` of the world do not count then, and what is outside of it is in the `problems`: without it the map is as large as the world needs, and another.
+   * For a map that grows it is all the frames that it had, the first one before all and the one that it is to have last, which `frameFor` tells: what was on it stays
+   * where it is, but for what is beside something new. With another `cellSize` there is nothing to keep, and the frames begin anew.
    */
-  readonly frame?: WorldFrame;
+  readonly frame?: WorldFrame | readonly WorldFrame[];
   /** As for a random map. */
   readonly biomes?: readonly Biome[];
   /** The most villages there are besides those of the world. More on a larger map without it, and none where the world has something else than farmland between its places. */
@@ -53,7 +57,7 @@ export interface WorldMap {
   readonly villages: readonly number[];
   /** Each from its spring to its mouth: those of the world in their order, then the others. */
   readonly rivers: readonly (readonly number[])[];
-  /** Each from one place or village to another, both in it; in halls also to the cell of a ground, as in `grounds`. Places with the sea or a lake all across between them have none. */
+  /** Each from one place or village to another, both in it; in halls also to the cell of a ground, as in `grounds`. On a map that grew one can go from a cell of another road. Places with the sea or a lake all across between them have none. */
   readonly roads: readonly (readonly number[])[];
   /** What is not as the world has it. */
   readonly problems: readonly MapProblem[];
@@ -82,17 +86,19 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   if (!(cellSize > 0 && cellSize < Infinity)) throw new Error(`\`cellSize\` is ${String(cellSize)}; it takes a number over 0.`);
   assertWhole({ ...(mostVillages !== undefined && { villages: mostVillages }), ...(streams !== undefined && { streams }) }, 0);
   if (!Object.hasOwn(SCALES, scale)) throw new Error(`\`scale\` is ${JSON.stringify(scale)}; it takes one of ${Object.keys(SCALES).join(', ')}.`);
-  if (frame && !(frame.right - frame.left > 0 && frame.right - frame.left < Infinity && frame.bottom - frame.top > 0 && frame.bottom - frame.top < Infinity)) throw new Error(`\`frame\` is ${JSON.stringify(frame)}; it takes that of a map, with \`right\` past \`left\` and \`bottom\` past \`top\`.`);
-  const box = frame ?? frameOf(world, cellSize);
-  const [cols, rows] = [Math.ceil((box.right - box.left) / cellSize), Math.ceil((box.bottom - box.top) / cellSize)];
+  const frames = frame ? framesIn(frame) : [frameOf(world, cellSize)];
+  const sizes = sizesOf(frames, cellSize);
+  const { cols, rows } = sizes[sizes.length - 1];
   if (cols * rows > MOST_CELLS) throw new Error(`The world is ${cols} × ${rows} cells of \`cellSize\` ${cellSize}; a map has at most ${MOST_CELLS}. Take a larger one.`);
 
-  const grid = gridOf({ cols, rows });
+  const stages = stagesOf(sizes);
+  const { grid } = stages[stages.length - 1];
+  const box = frameIn(frames[0], sizes, cellSize);
   const chance = new Chance(seed);
   const around = aroundIn(grid, chance);
   const problems: MapProblem[] = [];
   const report = (problem: MapProblem) => problems.push(problem);
-  const scaled = inCells(world, box, cellSize);
+  const scaled = inCells(world, frames[0], cellSize);
   const { places, grounds = [], lakes = [], rivers: named = [], ways = 'tracks', between = 'farmland', climate = CLIMATES.temperate } = scaled;
 
   const isLand = dryLand(grid, scaled, around, chance);
@@ -101,7 +107,11 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const { height } = natures;
   const laid = LAID[between];
   const land = laid && levelled(grid, scaled, natures, around);
-  const waters = worldWaters(grid, isLand, height, rough, lakes, named, streams ?? (laid ? 0 : Math.round(grid.span / CELLS_PER.stream)), around, chance, report);
+  /** How many of something there are at most in a stage where nobody says it: `first` in the first. */
+  const mostIn = (first: number) => (stage: Stage) => Math.round(first * stage.grid.count / stages[0].grid.count);
+  const streamsIn = streams !== undefined ? () => streams : mostIn(laid ? 0 : Math.round(grid.span / CELLS_PER.stream));
+  const lie = lieOf(grid, isLand, height, rough, lakes, around, chance, report);
+  const waters = stages.length > 1 ? grownWaters(stages, lie, named, streamsIn, report) : worldWaters(grid, lie, named, streamsIn(stages[0]), report);
   const extra = laid ? LAID_KINDS.filter(kind => !BUILT.some(built => built === kind) && !biomes.some(({ look }) => look === kind)) : [];
   const { groundOf, isShore, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, [...BUILT, ...extra]);
 
@@ -111,11 +121,19 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
     if (bySea && ![...stepsFrom(grid, sites[i], BY_SEA).keys()].some(isShore)) report({ code: 'not-by-sea', of: 'place', name });
   });
   const isAway = (cell: number) => sites.every(site => farFrom(grid.centres[cell], grid.centres[site]) > Math.max(OUTSKIRTS, grid.span / CELLS_PER.stream));
-  const villageSites = cellsWhere(grid, cell => !isWater(cell) && height[cell] < 0.7 && offEdge(grid, cell) > 1 && isAway(cell));
-  const villages = townsOf(grid, villageSites, groundOf, isWater, mostVillages ?? (between !== 'farmland' ? 0 : Math.round(grid.span / CELLS_PER.village)), chance);
+  const villageSites = cellsWhere(grid, cell => !isWater(cell) && height[cell] < 0.7 && isAway(cell));
+  const villagesIn = mostVillages !== undefined ? () => mostVillages : mostIn(between !== 'farmland' ? 0 : Math.round(grid.span / CELLS_PER.village));
+  const roll = chance.rolls();
+  const villages: number[] = [];
+  const isInside = ({ grid: part, down, has }: Stage, cell: number) => has(cell) && offEdge(part, down(cell)) > 1;
+  stages.forEach((stage, i) => {
+    const open = villageSites.filter(cell => isInside(stage, cell) && !(i > 0 && isInside(stages[i - 1], cell)) && villages.every(other => farFrom(grid.centres[cell], grid.centres[other]) > OUTSKIRTS));
+    villages.push(...townsOf(grid, open, groundOf, isWater, Math.max(0, villagesIn(stage) - villages.length), roll));
+  });
   const spots = new Set(sitesFor('spot'));
   const labels = grounds.map(({ at }) => nearestTo(grid, at, cell => !isWater(cell)));
-  const roads = laid?.joinsAll ? joined(grid, [...new Set([...sites, ...labels])], [], [], roadLand) : ways === 'none' ? [] : joined(grid, sites.filter(site => !spots.has(site)), villages, sitesFor('pass'), { ...roadLand, isOpen: cell => roadLand.isOpen(cell) && !spots.has(cell) });
+  const roads = laid?.joinsAll ? worldRoads(stages, [...new Set([...sites, ...labels])], [], [], roadLand)
+    : ways === 'none' ? [] : worldRoads(stages, sites.filter(site => !spots.has(site)), villages, sitesFor('pass'), { ...roadLand, isOpen: cell => roadLand.isOpen(cell) && !spots.has(cell) });
 
   const isRoad = new Set(roads.flat().filter(cell => !waters.isLake[cell]));
   const isPaved = new Set(ways === 'paved' ? isRoad : ways === 'paved_near_cities' ? sitesFor('city').flatMap(site => [...stepsFrom(grid, site, PAVED).keys()]) : []);
@@ -185,23 +203,6 @@ function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: numb
     else if (off > NEAR) report({ code: 'moved', of: 'place', name, units: off * cellSize });
     return site;
   });
-}
-
-/** The roads between all of `sites` and `villages`. One that comes to a pass goes on over it. */
-function joined(grid: Grid, sites: readonly number[], villages: readonly number[], passes: readonly number[], land: RoadLand): number[][] {
-  const { centres } = grid;
-  const ends = [...sites, ...villages];
-  const roads = roadsOf(grid, ends, land);
-  for (const pass of passes) {
-    const [road, ...more] = roads.filter(way => way[0] === pass || way[way.length - 1] === pass);
-    if (!road || more.length > 0) continue;
-    const from = centres[pass];
-    const came = centres[(road[0] === pass ? road : [...road].reverse())[Math.min(4, road.length - 1)]];
-    const beyond = ends.filter(end => (centres[end].x - from.x) * (came.x - from.x) + (centres[end].y - from.y) * (came.y - from.y) < 0);
-    if (beyond.length === 0) continue;
-    roads.push(...roadsOf(grid, [pass, beyond.reduce((best, end) => (farFrom(centres[end], from) < farFrom(centres[best], from) ? end : best))], land));
-  }
-  return roads;
 }
 
 /** What stands in the middle of a place, and how far its houses go around that; those of a walled city are within its wall. */

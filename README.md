@@ -347,7 +347,7 @@ After a change, only what belongs to it is to move. The third argument has the p
 - Give the old points of all that is to stay too, as they are and not rounded, or it may come to lie elsewhere.
 - All is counted from the first place, or from what that is placed by in the end, such as a land in the middle. To move it alone, give the points of all the others.
 - Where `scope.sea` is `null` and the `sea` of the first world has sides, set it to these, or the sea may change sides. Leave it `null` where that is empty: `[]` is for no sea at all, and no islands.
-- Give `worldMap` the [`frame`](#a-world-that-is-known-already) of the first map.
+- Give `worldMap` the [`frame`](#a-world-that-is-known-already) of the first map, or all that it had once it grew.
 - Where a place, a land and a lake have the same name, the point is that of the first of these. Give things names of their own to hold each.
 
 `guess` still tells of the setting alone, and a point that does not fit what that says is told as `not-as-said`. After a change that can be an island or a harbour on it too, as they were brought together when they were placed.
@@ -495,7 +495,30 @@ What comes back is a map and where things are on it: `places` has the cell of ea
 - With `streets`, `yards` or `halls` a ground with nothing but a `height` is built over like all around it, up to about 0.7, where hills begin. Give `worldMap` the `scale` that you draw the map in, `worldMap({ world, cellSize: 10, scale: 'village' })`: there `streets` are blocks of single houses, and yards and halls have a floor of `square`; without it `streets` are parts of a city, and the floor is `road`. No wall goes around a `walled` place in them.
 - A `pass` stays where it is said to be and gets mountains around it, but not with those three. Nothing tells whether a road goes over it, or whether there are other mountains there.
 
-When something in the world changes, a town that the player moves for example, give the `frame` of the first map again, `worldMap({ world, cellSize, frame: realm.frame })`: the land, the woods and the hills away from the change stay as they were for the most part. The first sea or island of a world changes more, about a fifth of what is far from it. Without it a town at the edge that moves makes another map of all. It takes the same `cellSize` and `seed` too. What lies outside of a given frame is told as `off-map`, but for `grounds`, which have no names; for a map with room for it leave `frame` out, which makes all of it another. A larger `width` and `height` of the world leave that room in the first map already. `frame` also has where a cell is in the world: `x` is `frame.left + centerOf(map, cell).x * cellSize`, and `y` is `frame.top + centerOf(map, cell).y * cellSize`.
+When something in the world changes, a town that the player moves for example, give the `frame` of the first map again, `worldMap({ world, cellSize, frame: realm.frame })`: the land, the woods and the hills away from the change stay as they were for the most part. The first sea or island of a world changes more, about a fifth of what is far from it. Without it a town at the edge that moves makes another map of all. It takes the same `cellSize` and `seed` too. What lies outside of a given frame is told as `off-map`, but for `grounds`, which have no names; [a map can grow](#a-map-that-grows) to have it too. `frame` also has where a cell is in the world: `x` is `frame.left + centerOf(map, cell).x * cellSize`, and `y` is `frame.top + centerOf(map, cell).y * cellSize`.
+
+### A map that grows
+
+To add something past the edge, a town in the north for example, let `frameFor` tell the frame that has it too, and give `worldMap` all the frames that the map had, the first one first. The coasts, woods, rivers and roads that were there stay in their cells.
+
+<!-- examples/random.ts#grow -->
+```ts
+import { frameFor } from 'pixel-hexmap/random';
+
+const wider: World = { ...world, places: [...world.places, { name: 'Northgate', at: { x: 20, y: -160 }, kind: 'town' }] };
+const frames = [realm.frame, frameFor(wider, 5, realm.frame)];
+const grown = worldMap({ world: wider, cellSize: 5, frame: frames });
+frames[1] = grown.frame;   // the list to keep with the map
+```
+
+The next time `frameFor(next, 5, grown.frame)` goes at the end of that list. `frameFor` gives back the same frame where nothing is missing, and it need not be added again.
+
+- On maps like the one above 1 or 2 in 100 of the old cells change on average, most of them for a road to a new place, or a river that goes another way to a new point. A new island or strait changes more, about 8 in 100.
+- It takes the same `cellSize` and `seed`. With another `cellSize` the map is another, and the list begins anew with its `frame`.
+- `villages` and `streams` are still the most on all of the map. Without them there are more as it grows.
+- The side that the sea is on goes by the first frame: a town added in the sea there has only a little land around it. One `bySea` on a side without a sea makes more than half of the map another.
+- To the west or the north a single tree, a house or the edge of a coast can be drawn another way, though each cell has what it had. To the east and the south the picture stays.
+- Each frame in the list takes about as long as a map of its size, so leave out one that added nothing.
 
 ### The land from close up
 

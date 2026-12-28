@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { centerOf, neighborsOf } from '../hex-layout.js';
 import { kindsAt } from '../styles.js';
 import { hash } from '../tile-noise.js';
-import { DEFAULT_BIOMES, sentenceOf, worldMap, type World, type WorldMap, type WorldMapSettings } from './index.js';
+import { DEFAULT_BIOMES, frameFor, sentenceOf, worldMap, type World, type WorldFrame, type WorldMap, type WorldMapSettings } from './index.js';
 
 const SEEDS = Array.from({ length: 6 }, (_, seed) => seed);
 const at = (x: number, y: number) => ({ x, y });
@@ -367,6 +367,109 @@ describe('worldMap', () => {
 
     it('throws for one that is none', () => {
       for (const more of [{ right: first.frame.left }, { top: Infinity }, { bottom: NaN }]) expect(() => of(COUNTRY, { cellSize: 5, frame: { ...first.frame, ...more } })).toThrow('`frame` is ');
+    });
+  });
+
+  describe('with all the frames that a map had', () => {
+    const cellSize = 5;
+    const made = SEEDS.slice(0, 3).map(seed => of(COUNTRY, { cellSize, seed }));
+    const beyond = (x: number, y: number, more: World = COUNTRY): World => ({ ...more, places: [...more.places, { name: `At ${x}, ${y}`, at: at(x, y), kind: 'town' }] });
+    /** The map of `world` that has all of it, after one with `frames`. */
+    const grown = (world: World, seed: number, frames: readonly WorldFrame[], more: Partial<WorldMapSettings> = {}) => {
+      const all = [...frames, frameFor(world, cellSize, frames[frames.length - 1])];
+      return { all, map: of(world, { cellSize, seed, frame: all, ...more }) };
+    };
+    /** The part of the cells of `before` that are another in `after`, but for those within ten cells of one of `points`. */
+    const changed = (before: WorldMap, after: WorldMap, points: readonly { readonly x: number; readonly y: number }[]) => {
+      const [left, top] = [(before.frame.left - after.frame.left) / cellSize, (before.frame.top - after.frame.top) / cellSize].map(Math.round);
+      const far = before.map.cells.flatMap((_, cell) => {
+        const { x, y } = centerOf(before.map, cell);
+        const point = at(before.frame.left + x * cellSize, before.frame.top + y * cellSize);
+        return points.every(one => apart(one, point) > 10 * cellSize) ? [lookAt(before, cell) === lookAt(after, (Math.floor(cell / before.map.cols) + top) * after.map.cols + cell % before.map.cols + left)] : [];
+      });
+      return far.filter(isSame => !isSame).length / far.length;
+    };
+
+    it('is the same map with one of them, or with some that have nothing more', () => {
+      const { frame } = made[1];
+      const less = { ...frame, left: frame.left + 20, bottom: frame.bottom - 20 };
+      for (const frames of [[frame], [frame, frame], [frame, less]]) expect(of(COUNTRY, { cellSize, seed: 1, frame: frames })).toEqual(made[1]);
+    });
+
+    it('keeps the land as the map grows to every side, one time after another', () => {
+      made.forEach((first, seed) => {
+        let [before, frames, world] = [first, [first.frame] as readonly WorldFrame[], COUNTRY];
+        for (const [x, y] of [[-260, 30], [40, -270], [-60, 260]]) {
+          world = beyond(x, y, world);
+          const { all, map } = grown(world, seed, frames);
+          expect(map.map.cells.length).toBeGreaterThan(before.map.cells.length);
+          expect(map.problems.filter(({ code }) => code === 'off-map')).toEqual([]);
+          expect(changed(before, map, [at(x, y)])).toBeLessThan(0.02);
+          [before, frames] = [map, all];
+        }
+      });
+    });
+
+    it('goes on with a river that gets a point past the edge, in the bed that it had', () => {
+      made.forEach((first, seed) => {
+        const [harrow, mill] = COUNTRY.rivers!;
+        const world: World = { ...COUNTRY, rivers: [harrow, { ...mill, through: [at(-260, 90), ...mill.through] }] };
+        const { map } = grown(world, seed, [first.frame]);
+        const cellOf = (cell: number) => { const { x, y } = centerOf(map.map, cell); return at(map.frame.left + x * cellSize, map.frame.top + y * cellSize); };
+        expect(map.problems.filter(({ name }) => name === 'Mill')).toEqual([]);
+        for (const stop of world.rivers![1].through) expect(Math.min(...map.rivers[1].map(cell => apart(cellOf(cell), stop)))).toBeLessThan(cellSize * 5);
+        expect(changed(first, map, [at(-260, 90), ...mill.through])).toBeLessThan(0.02);
+      });
+    });
+
+    it('leaves no river without a mouth, also where two go on beside each other or one goes into another', () => {
+      const flat = { places: [{ name: 'A', at: at(0, 0), kind: 'city' }, { name: 'B', at: at(100, 60), kind: 'town' }, { name: 'C', at: at(-60, -60), kind: 'town' }] } satisfies World;
+      const beside: World = { ...flat, rivers: [{ name: 'North', through: [at(-40, -15), at(100, -15)], into: 'edge' }, { name: 'South', through: [at(-40, 15), at(100, 15)], into: 'edge' }] };
+      const trunk = { name: 'Trunk', through: [at(-60, 0), at(-20, 5)], into: 'sea' } as const;
+      const joining: World = { ...flat, sea: ['east'], rivers: [trunk, { name: 'Branch', through: [at(20, 70), at(30, 30)] }] };
+      const longer: World = { ...joining, rivers: [{ ...trunk, through: [at(-190, 0), ...trunk.through] }, joining.rivers![1]] };
+      for (const [world, next] of [[beside, beyond(220, 0, beside)], [joining, longer]]) for (const seed of SEEDS) {
+        const { map } = grown(next, seed, [of(world, { cellSize, seed }).frame]);
+        const { cols, rows } = map.map;
+        const isMouth = (cell: number) => neighborsOf(map.map, cell).length < 6 || [cell, ...neighborsOf(map.map, cell)].some(one => ['sea', 'lake'].includes(lookAt(map, one)));
+        const flowsOut = (river: readonly number[], through: readonly (readonly number[])[] = []): boolean => {
+          const mouth = river[river.length - 1];
+          return isMouth(mouth) || map.rivers.some(other => other !== river && !through.includes(other) && other.includes(mouth) && flowsOut(other, [...through, river]));
+        };
+        expect(map.rivers.filter(river => !flowsOut(river)), `${cols} × ${rows}, seed ${seed}`).toEqual([]);
+        expect(map.problems.filter(({ code }) => code === 'no-mouth')).toEqual([]);
+      }
+    });
+
+    it('keeps the sea around an island where land comes to lie around both', () => {
+      const world: World = { places: [{ name: 'A', at: at(0, 0), kind: 'city' }, { name: 'B', at: at(60, 40), kind: 'town' }], grounds: [{ at: at(-90, 0), radius: 25, island: true }] };
+      const first = of(world, { cellSize });
+      const { map } = grown(beyond(-150, 130, beyond(-150, -130, beyond(-200, 0, world))), 0, [first.frame]);
+      expect(changed(first, map, [at(-200, 0), at(-150, -130), at(-150, 130)])).toBeLessThan(0.1);
+    });
+
+    it('has as many villages and streams as the settings say, on all of it', () => {
+      const [first, world] = [of(COUNTRY, { cellSize, villages: 3, streams: 2 }), beyond(-300, 200)];
+      const { map } = grown(world, 0, [first.frame], { villages: 3, streams: 2 });
+      expect([map.villages.length, map.rivers.length - COUNTRY.rivers!.length]).toEqual([3, 2]);
+      expect(grown(world, 0, [made[0].frame]).map.villages.length).toBeGreaterThan(made[0].villages.length);
+    });
+
+    it('tells a frame that has all of the first in whole cells, and two rows at a time to the north', () => {
+      const [{ frame }] = made;
+      expect(frameFor(COUNTRY, cellSize, frame)).toBe(frame);
+      const { all, map } = grown(beyond(-301, -302), 0, [frame]);
+      const [west, north] = [(frame.left - all[1].left) / cellSize, (frame.top - all[1].top) / cellSize];
+      expect(west).toBeGreaterThan(0);
+      expect(west % 1).toBeCloseTo(0);
+      expect(north / 2 % 1).toBeCloseTo(0);
+      expect(Object.values(map.frame)).toEqual(Object.values(all[1]).map(edge => expect.closeTo(edge)));
+      expect(frameFor({ ...COUNTRY, width: 900 }, cellSize, frame).left).toBeLessThan(frame.left);
+    });
+
+    it('throws for a list without any, and for one that is none in it', () => {
+      const [{ frame }] = made;
+      for (const frames of [[], [frame, { ...frame, right: NaN }], [{ ...frame, top: frame.bottom }, frame]]) expect(() => of(COUNTRY, { cellSize, frame: frames })).toThrow('`frame` is ');
     });
   });
 

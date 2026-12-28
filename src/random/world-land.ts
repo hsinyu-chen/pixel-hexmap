@@ -1,9 +1,9 @@
-import type { MapPoint } from '../hex-layout.js';
+import type { GridSize, MapPoint } from '../hex-layout.js';
 import { clamp } from '../tile-values.js';
 import type { Climate } from './biomes.js';
 import { sharesOf, type Chance } from './chance.js';
 import type { Natures } from './countryside.js';
-import { cellsWhere, farFrom, offEdge, type Grid } from './grid.js';
+import { cellsWhere, farFrom, isAtOpen, type First, type Grid } from './grid.js';
 import { heightsOf, placeOf, warmthOf, wetnessOf } from './land.js';
 import { DIRECTIONS, type World, type WorldFrame, type WorldGround } from './world.js';
 
@@ -102,7 +102,7 @@ export function dryLand(grid: Grid, { sea = [], places, grounds = [], lakes = []
     return 0.55 - 1.5 * Math.max(shore(cell), smooth(straits), bay) + 1.1 * Math.max(island, most(wide, cell) * (1 - bay), most(firm, cell)) > 0;
   };
   // A bay that land lies across is none.
-  const open = cellsWhere(grid, cell => !isDry(cell) && offEdge(grid, cell) === 0);
+  const open = cellsWhere(grid, cell => !isDry(cell) && isAtOpen(grid, cell));
   const isLand = new Uint8Array(grid.count).fill(1);
   for (const cell of open) isLand[cell] = 0;
   for (const cell of open) {
@@ -133,11 +133,13 @@ function nearerTo({ centres, span }: Grid, islands: readonly Round[], others: re
 }
 
 /** A bay from beside `from` to the nearest of the sides the sea is on, wider toward it. */
-function bayOf({ cols, rows }: Grid, from: MapPoint, sides: readonly Way[]): Round[] {
-  const farTo = ([x, y]: Way) => Math.min(x === 0 ? Infinity : x > 0 ? cols - from.x : from.x, y === 0 ? Infinity : y > 0 ? rows - from.y : from.y);
+function bayOf({ cols, rows, first }: Grid, from: MapPoint, sides: readonly Way[]): Round[] {
+  const farIn = (size: GridSize, before: Pick<First, 'left' | 'top'>, [x, y]: Way) => Math.min(x === 0 ? Infinity : x > 0 ? size.cols - before.left - from.x : before.left + from.x, y === 0 ? Infinity : y > 0 ? size.rows - before.top - from.y : before.top + from.y);
+  const farTo = (side: Way) => farIn(first, { left: 0, top: 0 }, side);
   const [toX, toY] = sides.reduce((best, side) => (farTo(side) < farTo(best) ? side : best));
+  const most = farIn({ cols, rows }, first, [toX, toY]);
   const bay: Round[] = [];
-  for (let far = 4, radius = 2; far < farTo([toX, toY]) + radius; far += radius, radius *= 1.35) bay.push({ at: { x: from.x + toX * far, y: from.y + toY * far }, radius });
+  for (let far = 4, radius = 2; far < most + radius; far += radius, radius *= 1.35) bay.push({ at: { x: from.x + toX * far, y: from.y + toY * far }, radius });
   return bay;
 }
 

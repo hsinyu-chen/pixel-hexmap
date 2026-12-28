@@ -1,7 +1,7 @@
 import type { MapScale, TerrainKind } from '../styles.js';
 import type { Chance } from './chance.js';
 import type { Natures } from './countryside.js';
-import { cellsWhere, farFrom, stepsFrom, type Grid } from './grid.js';
+import { cellsWhere, farFrom, lastingNumber, numberIn, stepsFrom, type Grid } from './grid.js';
 import type { Around } from './world-land.js';
 import type { Between, World, WorldGround, WorldPlaceKind } from './world.js';
 
@@ -56,10 +56,10 @@ export const LAID: Readonly<Partial<Record<Between, LaidGround>>> = {
   },
   yards: {
     base: { region: 'grass', village: 'grass' },
-    lay({ scale, chance, ways, paved, built, near, isOpen, put }) {
+    lay({ grid, scale, chance, ways, paved, built, near, isOpen, put }) {
       const roll = chance.rolls();
       put(FLOOR[scale], built);
-      if (scale === 'village') put('garden', near(3, true).filter(cell => isOpen(cell) && roll(cell) < GARDENS));
+      if (scale === 'village') put('garden', near(3, true).filter(cell => isOpen(cell) && roll(lastingNumber(grid, cell)) < GARDENS));
       put(FLOOR[scale], near(1, true));
       put('track', ways);
       put('road', paved);
@@ -115,14 +115,14 @@ export function nearIn(grid: Grid, sites: readonly number[], places: World['plac
 /** Lanes one cell wide around blocks of houses, no two of which are the same. */
 function lanesOf(grid: Grid, chance: Chance): number[] {
   // Each square of the size of a block has one middle in it, so that the nearest is at most two squares away.
-  const across = Math.ceil(grid.cols / BLOCK) + 5;
+  const [across, down] = [grid.first.cols, grid.first.rows].map(cells => Math.ceil(cells / BLOCK) + 5);
   const [rollX, rollY] = [chance.rolls(), chance.rolls()];
   const blockOf = grid.centres.map(centre => {
     const [col, row] = [Math.floor(centre.x / BLOCK), Math.floor(centre.y / BLOCK)];
     let [best, least] = [0, Infinity];
-    for (let down = row; down < row + 5; down++) for (let right = col; right < col + 5; right++) {
-      const block = down * across + right;
-      const far = farFrom({ x: (right - 2 + rollX(block)) * BLOCK, y: (down - 2 + rollY(block)) * BLOCK }, centre);
+    for (let south = row; south < row + 5; south++) for (let east = col; east < col + 5; east++) {
+      const block = numberIn(across, down, east, south);
+      const far = farFrom({ x: (east - 2 + rollX(block)) * BLOCK, y: (south - 2 + rollY(block)) * BLOCK }, centre);
       if (far < least) [best, least] = [block, far];
     }
     return best;
