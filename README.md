@@ -354,6 +354,8 @@ After a change, only what belongs to it is to move. The third argument has the p
 
 The more places there are, the longer the second answer: give the request a `max_tokens` with room for it.
 
+What is inside of a town is a question of its own, one for each. `townPrompt('Harrowgate')` asks for its quarters, its buildings and spots, the land right around it and its bridges, with the same setting as the user message, and `townFromAnswer(answer, 'Harrowgate')` reads the answer. `townPrompt` takes the names in the `inside` of the place as a second argument. Everything has the `side` of the town that it is on and how far `out`, null where the setting does not say, the water it is `by`, or `none`, and `near`: the ways to it from other things, each with its `direction` and its `metres`, and `minutes` where the setting has it so. A building or a spot has the quarter it is `in` too. `words` has the words of the setting that the model copied for it, none where it made the value up, and is as private as the setting. `townFromAnswer` gives null where the answer cannot be read, and what the model can choose from is in `QUARTER_LOOKS`, `OUTS`, `TOWN_COVERS` and `GROUND_SIZES`. No point is in it: work out the `at` of each for the `towns` of [`closerWorld`](#the-land-from-close-up).
+
 ## A style of your own
 
 A style is a recipe for each kind of terrain. A kind you leave out is drawn as in `medieval`.

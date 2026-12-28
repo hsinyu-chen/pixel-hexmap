@@ -18,7 +18,7 @@ const only = allowed => ({
 /** The files that `src/random` is made on. What they and it reckon is the same in every browser, and none of them loads the built-in looks. */
 const RANDOM_BASE = ['hex-layout', 'hex-map', 'tile-noise', 'tile-values'];
 /** What else is behind `src/prompt.ts` for a map: it loads neither the ready-made pictures nor what draws. */
-const MAP_FILES = ['answer-schema', 'map-answer', 'map-prompts', 'map-steps', 'world-answer', 'world-prompts', 'world-said', 'world-where'];
+const MAP_FILES = ['answer-schema', 'answer-values', 'map-answer', 'map-prompts', 'map-steps', 'town-answer', 'town-prompts', 'world-answer', 'world-prompts', 'world-said', 'world-where'];
 /** The functions of `Math` whose last digit is not the same in every browser, and the one that is never the same. */
 const VARYING_MATH = [
   'acos', 'acosh', 'asin', 'asinh', 'atan', 'atan2', 'atanh', 'cbrt', 'cos', 'cosh', 'exp', 'expm1', 'hypot', 'log', 'log10', 'log1p', 'log2', 'pow', 'random', 'sin', 'sinh', 'tan', 'tanh',

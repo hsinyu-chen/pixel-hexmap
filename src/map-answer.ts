@@ -1,3 +1,4 @@
+import { isKeyOf, textOf } from './answer-values.js';
 import type { GridSize, MapPoint } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { KIND_SUBJECTS, MOST_THINGS, SHAPE_RULES, STYLE_SUBJECTS, kindNamed, type MapKind } from './map-prompts.js';
@@ -67,10 +68,6 @@ function outwards({ centres }: Grid, cells: readonly number[]): number[] {
   return [...cells].sort((a, b) => off(a) - off(b) || a - b);
 }
 
-function textOf(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
 /** What `thing` puts on the map; nothing without a terrain, a shape and a point that can be read. */
 function stepOf(thing: unknown, size: GridSize): NamedStep[] {
   if (!isRecord(thing)) return [];
@@ -84,8 +81,4 @@ function pointOf(point: unknown, { cols, rows }: GridSize): MapPoint[] {
   const { x, y } = point;
   if (typeof x !== 'number' || typeof y !== 'number' || Number.isNaN(x + y)) return [];
   return [{ x: clamp(Math.round(x), 0, cols - 1), y: clamp(Math.round(y), 0, rows - 1) }];
-}
-
-function isKeyOf<K extends string>(words: Readonly<Record<K, string>>, value: unknown): value is K {
-  return typeof value === 'string' && Object.hasOwn(words, value);
 }
