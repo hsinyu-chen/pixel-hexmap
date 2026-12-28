@@ -32,7 +32,7 @@ export const ZH_TW: Words = {
   cell: (col, row, what) => `第 ${col} 欄第 ${row} 列：${what}`,
   unseen: '還沒看過',
   mapMoves: '方向鍵移動地圖。',
-  toLookAt: '這張地圖是用來看的：拖曳移動，放大就看得到城裡。',
+  toLookAt: '這張地圖是用來看的：按住滑鼠右鍵拖曳，放大就看得到城裡。',
   onlyFromFar: '這個瀏覽器做不出近看的地圖，只能從遠處看。',
   gettingBetter: '正在補上細節…',
   notPainted: '這個瀏覽器畫不出地圖。',

@@ -918,6 +918,17 @@ describe('App', () => {
       expect(crew.started.every(({ isEnded }) => isEnded)).toBe(true);
     });
 
+    it.each([['left', 0, 1, []], ['middle', 1, 4, [[30, 20]]], ['right', 2, 2, [[30, 20]]]])('with the %s button held moves as every other map does', async (_name, button, buttons, moves) => {
+      await openIt();
+      const moved = vi.spyOn(scroll(), 'scrollBy').mockReturnValue();
+      firePointer(surface(), 'pointerdown', { x: 100, y: 100, type: 'mouse', button, buttons });
+      await fixture.whenStable();
+      expect(surface().classList.contains('held')).toBe(moves.length > 0);
+      firePointer(surface(), 'pointermove', { x: 70, y: 80, type: 'mouse', button: -1, buttons });
+      firePointer(surface(), 'pointerup', { x: 70, y: 80, type: 'mouse', button, buttons: 0 });
+      expect(moved.mock.calls).toEqual(moves);
+    });
+
     it('moves by the arrow keys', async () => {
       await openIt();
       vi.spyOn(scroll(), 'clientWidth', 'get').mockReturnValue(800);

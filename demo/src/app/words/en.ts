@@ -45,7 +45,7 @@ export const EN = {
   cell: (col: number, row: number, what: string) => `Column ${col}, row ${row}: ${what}`,
   unseen: 'not seen yet',
   mapMoves: 'The arrow keys move the map.',
-  toLookAt: 'This map is to look at: drag it, and zoom in to see its towns from close up.',
+  toLookAt: 'This map is to look at: the right mouse button drags it, and zooming in shows its towns from close up.',
   onlyFromFar: 'This browser cannot make the land from close up, so here is the country from far away.',
   gettingBetter: 'Adding detail…',
   notPainted: 'This browser could not paint the map.',

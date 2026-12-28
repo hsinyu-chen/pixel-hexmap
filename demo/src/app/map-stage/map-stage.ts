@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { cellAt, centerOf, halfHeightAt, mapSpan, type HexMap } from 'pixel-hexmap';
 import { MapGestures, type ScreenPoint } from 'pixel-hexmap/gestures';
 import { Hdr } from '../hdr';
@@ -51,7 +51,6 @@ export class MapStage {
   protected readonly words = this.language.words;
   private readonly document = inject(DOCUMENT);
   private readonly destroyed = inject(DestroyRef);
-  private readonly injector = inject(Injector);
   private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   protected readonly hdr = inject(Hdr);
@@ -235,8 +234,8 @@ export class MapStage {
         this.stroke = null;
       },
     });
-    // With nothing to paint on, the mouse moves the map.
-    effect(() => { gestures.press = this.state.near() ? 'drag' : 'stroke'; }, { injector: this.injector });
+    // Also on a map that is only to look at, so that the same button moves every map.
+    gestures.press = 'stroke';
     this.gestures = gestures;
     this.destroyed.onDestroy(() => {
       gestures.dispose();
@@ -245,6 +244,7 @@ export class MapStage {
   }
 
   private draw(points: readonly ScreenPoint[]): void {
+    if (this.state.near()) return;
     const isFirst = this.stroke === null;
     this.stroke ??= { hasPainted: false };
     // Whoever explores goes where they press, and no farther.
@@ -254,7 +254,7 @@ export class MapStage {
   }
 
   protected press({ pointerType, button }: PointerEvent): void {
-    this.isHeld.set(pointerType === 'mouse' && (button !== 0 || this.state.near() !== null));
+    this.isHeld.set(pointerType === 'mouse' && button !== 0);
   }
 
   protected move(event: PointerEvent): void {

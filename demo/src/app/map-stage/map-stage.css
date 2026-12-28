@@ -30,7 +30,7 @@
 }
 
 .surface.moving {
-  cursor: grab;
+  cursor: default;
 }
 
 .surface.held {
