@@ -5,6 +5,7 @@ import { ChunkSheet, type ShownChunk } from './chunk-sheet.js';
 import type { HexMap } from './hex-map.js';
 import { FILTERS, type MapFilter, type PartFilter } from './map-filter.js';
 import type { Errand } from './paint-shop.js';
+import { LATE_MS } from './parted-map.js';
 import { OwnClock } from './testing/own-clock.js';
 import { ToldSource } from './testing/told-source.js';
 import { ViewBench } from './testing/view-bench.js';
@@ -25,11 +26,15 @@ interface Goal {
 }
 
 const LEVELS = ViewLevels.ofSources([LANDS[0]]);
+const isBright = ({ land, over, laid }: Goal) => land === 1 && !laid.some(fog => over[fog]);
 
 /** What is painted, by the picture of it: whether that is of the bright land, or of a filter that lies there. */
 const painted = new WeakMap<ChunkPart, boolean>();
 /** What the sheets on the page show: of a chunk whether the land there is the bright one, and which of its filters lie over it. */
 const shown = new Map<ChunkSheet, { laid: number; readonly chunks: Map<string, readonly boolean[]> }>();
+
+/** When a worker was told to paint something, and of which level. */
+const errands: { readonly at: number; readonly level: number }[] = [];
 
 /** Paints in no time what it says it does, some ms after it is asked and in that order. */
 class QuickWorker {
@@ -42,6 +47,7 @@ class QuickWorker {
   postMessage(errand: Errand): void {
     if (errand.kind === 'sources') this.version = errand.version;
     if (errand.kind !== 'room' && errand.kind !== 'paint') return;
+    if (errand.kind === 'paint') errands.push({ at: performance.now(), level: errand.spot.level });
     this.readyAt = Math.max(this.readyAt, performance.now() + this.delay());
     setTimeout(() => this.onmessage?.({ data: errand.kind === 'room' ? { kind: 'room', version: this.version, level: errand.level, room: 2 } : this.chunkOf(errand) }), this.readyAt - performance.now());
   }
@@ -96,6 +102,7 @@ describe('HexView with fogs over a map of levels, whatever comes when', () => {
   afterEach(() => {
     bench.dispose();
     shown.clear();
+    errands.length = 0;
   });
 
   /** What somebody sees every quarter of a chunk along what is in sight: whether the land there is the bright one, and which of the filters lie over it; null where nothing shows. */
@@ -113,7 +120,10 @@ describe('HexView with fogs over a map of levels, whatever comes when', () => {
     });
   };
 
-  /** One view that somebody has show other things at times that `seed` tells: what of these was wrong in the end. */
+  /**
+   * One view that somebody has show other things at times that `seed` tells: what showed too bright after one change of a map at rest, what in the end was wrong, and how often something could have been too bright.
+   * While several changes overlap, and of what is scrolled back into sight, land can show for a moment as it was under a fog that is gone.
+   */
   const tried = async (seed: number) => {
     let count = 0;
     const random = () => hash(++count, seed, 1);
@@ -133,7 +143,7 @@ describe('HexView with fogs over a map of levels, whatever comes when', () => {
     let isNight = false;
     const lay = () => bench.view.setFilters([isNight ? FILTERS.night : null, ...goal.laid.map(fog => fogs[fog])]);
     const places = [0, 20 * ACROSS, 23 * ACROSS];
-    const change = async () => {
+    const change = async (look: () => void) => {
       const kind = oneOf('fogs', 'fogs', 'renewed', 'renewed', 'shown', 'both', 'both', 'night', 'scrolled', 'zoomed');
       const land = oneOf(0, 1);
       const over = goal.over.map(is => (random() < 0.6 ? !is : is));
@@ -152,7 +162,7 @@ describe('HexView with fogs over a map of levels, whatever comes when', () => {
       if (kind === 'scrolled') bench.page.scrollTo(oneOf(...places), 0);
       if (kind === 'zoomed') {
         bench.page.zoom(LANDS[0], SIDE / 2);
-        await clock.go(oneOf(20, 100));
+        await clock.go(oneOf(20, 100), look);
         bench.page.zoom(LANDS[0], SIDE);
       }
       return kind;
@@ -163,27 +173,66 @@ describe('HexView with fogs over a map of levels, whatever comes when', () => {
     lay();
     show();
     await clock.go(3000);
-    const wrong: string[] = [];
+    const [bright, wrong] = [[] as string[], [] as string[]];
+    let chances = 0;
     for (let turn = 0; turn < 4; turn++) {
+      const before = goal;
       const done: string[] = [];
+      const start = performance.now();
+      let isTooBright = false;
+      const look = () => {
+        // What is late is shown with what there is.
+        if (performance.now() - start < LATE_MS && seen().some(one => one?.[0] && !one.includes(true, 1))) isTooBright = true;
+      };
       const changes = oneOf(1, 1, 2, 3, 5);
       for (let i = 0; i < changes; i++) {
-        done.push(await change());
-        await clock.go(oneOf(0, 10, 50, 120));
+        done.push(await change(look));
+        look();
+        await clock.go(oneOf(0, 10, 50, 120), look);
       }
-      await clock.go(4000);
+      await clock.go(4000, look);
+      const name = `${seed}.${turn}: ${done.join()}`;
+      if (changes === 1 && done[0] !== 'scrolled' && done[0] !== 'zoomed' && !isBright(before) && !isBright(goal) && (before.land === 1 || goal.land === 1)) {
+        chances++;
+        if (isTooBright) bright.push(name);
+      }
       const right = JSON.stringify([goal.land === 1, ...goal.laid.map(fog => goal.over[fog])]);
-      if (seen().some(one => JSON.stringify(one) !== right)) wrong.push(`${seed}.${turn}: ${done.join()}`);
+      if (seen().some(one => JSON.stringify(one) !== right)) wrong.push(name);
     }
-    return wrong;
+    return { bright, wrong, chances };
   };
 
-  it('shows in the end what it was told last', async () => {
-    const wrong: string[] = [];
+  it('shows no land brighter than it was and will be, and in the end what it was told last', async () => {
+    const all = { bright: [] as string[], wrong: [] as string[], chances: 0 };
     for (let seed = 0; seed < 200; seed++) {
-      wrong.push(...await tried(seed));
+      const { bright, wrong, chances } = await tried(seed);
+      all.bright.push(...bright);
+      all.wrong.push(...wrong);
+      all.chances += chances;
       bench.view.dispose();
     }
-    expect(wrong).toEqual([]);
+    expect(all.chances).toBeGreaterThan(50);
+    expect([all.bright, all.wrong]).toEqual([[], []]);
+  });
+
+  it.each([
+    ['a map without fogs, also while it is asked for again', false, true, 0],
+    ['a map at rest under fogs', true, false, 0],
+    ['a map under fogs that is asked for again, for a second', true, true, LATE_MS],
+  ])('waits for what can be another by now as long as it has to: %s', async (_case, hasFog, isRenewed, ms) => {
+    bench.setWindow(700, 160);
+    bench.open({ createWorker: () => new QuickWorker(() => 0) as unknown as Worker }, SIDE, LANDS[0]);
+    const source = new ToldSource(LANDS[1]);
+    bench.view.setFilters(hasFog ? [{ ...FILTERS.remembered, cells: ({ cols, rows }) => new Uint8Array(cols * rows).fill(1) }] : []);
+    void bench.view.show({ scale: 'village', levels: [source] });
+    await clock.go(3000);
+    source.answer = () => new Promise(() => undefined);
+    if (isRenewed) bench.view.renew({ west: 0, north: 0, cols: COLS, rows: ROWS });
+    const [start, count] = [performance.now(), errands.length];
+    bench.page.zoom(LANDS[0], SIDE / 2);
+    await clock.go(4000);
+    const { at, level } = errands[count];
+    expect(errands.slice(0, count).every(errand => errand.level !== level)).toBe(true);
+    expect(at - start).toBe(ms);
   });
 });

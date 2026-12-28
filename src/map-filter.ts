@@ -18,7 +18,7 @@ export interface PartFilter extends Omit<MapFilter, 'cells'> {
   /**
    * For each cell of `part`, `row * cols + col` from its own corner, 1 where the filter lies over it, else 0; `level` is the place of those cells among the `levels`. It is asked once for each part, and again where the map
    * is renewed or that was not needed for long. Keep the function to have the filter painted only once, and make a new one to change it: where that has no answer yet the one before stays. Land that comes, or becomes
-   * another, waits for its filter a second at most, and is then shown with the one before or without any.
+   * another, and the filters over it wait for each other a second at most; it is then shown with the one before or without any.
    */
   readonly cells: (part: MapPart, level: number) => ArrayLike<number> | Promise<ArrayLike<number>>;
 }

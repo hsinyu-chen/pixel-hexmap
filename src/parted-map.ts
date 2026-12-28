@@ -1,6 +1,6 @@
 import type { CellSource, MapOfLevels } from './cell-source.js';
 import type { ChunkOrder } from './chunk-crew.js';
-import { drawnText, isMap, type PackedSource } from './chunk-painter.js';
+import { drawnText, type PackedSource } from './chunk-painter.js';
 import { RIM } from './farther-source.js';
 import { HeldParts, type PartReader } from './held-parts.js';
 import type { CellRect, MapPart } from './hex-layout.js';
@@ -137,10 +137,10 @@ export class PartedMap {
     // Those of what is painted were let go of so that there is room for others.
     cells.ask(source, rect, { isUrgent, isNeeded: parts.length > 0 });
     for (const name of this.wanted) this.coverOf(name)!.ask(source, rect, { isUrgent, isNeeded: parts.includes(name) });
+    if (parts.length === 0 && !this.isAwaited(spot, parts)) this.painted(spot);
     const known = parts.filter(name => this.coverOf(name)?.hasAll(source, rect) ?? true);
     if (known.length === 0 || this.hasFailed(spot) || !cells.hasAll(source, rect)) return null;
-    // Without all that lies over it as it is now nobody is to see it at once: what is hidden by one filter could show before the next one is there.
-    if (known.some(isMap) && this.isHeldBack(spot, parts)) return null;
+    if (this.isHeldBack(spot, parts)) return null;
     const under = () => new Map(known.flatMap(name => {
       const covered = this.coverOf(name)?.cellsIn(source, rect);
       return covered ? [[name, covered.cells]] : [];
@@ -148,10 +148,9 @@ export class PartedMap {
     return { spot, parts: known, block: levels.blockOf(spot), landOf: () => ({ version: view.version(), ...cells.cellsIn(source, rect)!, under: under() }) };
   }
 
-  /** Whether a chunk whose cells are there still waits for the regions of it, where `parts` are to be painted: for a second at most since they are, whatever comes of either meanwhile. */
+  /** Whether a chunk whose cells are there, where `parts` are to be painted, still waits for what can be another by now of these or of the regions over them, as one of them without the others could show what is hidden before and after: for a second at most, whatever comes of either meanwhile. */
   private isHeldBack(spot: ChunkSpot, parts: readonly string[]): boolean {
-    const [source, rect] = [this.sourceOf(spot), this.levels.cellsOfBlock(spot, this.roomAt(spot.level)!)];
-    if (!this.wanted.some(name => this.coverOf(name)!.isAwaited(source, rect, parts.includes(name)))) return false;
+    if (this.covers.size === 0 || !this.isAwaited(spot, parts)) return false;
     const now = performance.now();
     const since = this.heldSince.get(keyOf(spot)) ?? now;
     this.heldSince.set(keyOf(spot), since);
@@ -168,7 +167,13 @@ export class PartedMap {
     return true;
   }
 
-  /** Has been told that a chunk is painted: what comes next can wait for its regions again. */
+  /** Whether an answer is on its way that can make a chunk another, or that `parts` of it need. */
+  private isAwaited(spot: ChunkSpot, parts: readonly string[]): boolean {
+    const [source, rect] = [this.sourceOf(spot), this.levels.cellsOfBlock(spot, this.roomAt(spot.level)!)];
+    return this.cells.isAwaited(source, rect, false) || this.wanted.some(name => this.coverOf(name)!.isAwaited(source, rect, parts.includes(name)));
+  }
+
+  /** Has been told that a chunk is painted, or as it is to be: what comes next can wait for its regions again. */
   painted(spot: ChunkSpot): void {
     this.heldSince.delete(keyOf(spot));
   }
