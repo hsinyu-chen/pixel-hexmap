@@ -5,9 +5,9 @@ import { farFrom } from './random/grid.js';
 import { DIRECTIONS, WAYS, type Direction, type World, type WorldRiver } from './random/world.js';
 import type { MapProblem } from './random/world-problem.js';
 import { clamp, isRecord } from './tile-values.js';
-import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, WATERS, type ScopedPlace, type WorldScope } from './world-prompts.js';
+import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
 import { distanceSaid, isDistance } from './world-said.js';
-import { FARTHEST, apart, guessesOf, harboured, isSamePoint, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
+import { FARTHEST, USUAL_OFF, apart, guessesOf, harboured, isSamePoint, isWordless, offLand, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
 
 const DIRECTION_NAMES = Object.keys(DIRECTIONS) as readonly Direction[];
 /** With more than `far` times as far as the map goes the unit was not meant, where the number alone is at least `near` of that. */
@@ -54,7 +54,9 @@ export interface ToldPlace extends ToldThing {
 export interface ToldLake extends ToldThing {
   readonly radius: number;
 }
-export interface ToldLand extends ToldLake {
+export interface ToldLand extends ToldThing {
+  /** How far it goes from its middle: a number, or how large it is on this map, which `landRadius` makes a number of. */
+  readonly radius: number | keyof typeof SIZES;
   readonly height: keyof typeof HEIGHTS;
   readonly cover: keyof typeof COVERS;
   readonly island: boolean;
@@ -91,7 +93,7 @@ export interface PlannedWorld {
   readonly lakes: readonly Located[];
   /** What lies around the map, and which way one leaves for it. */
   readonly outside: readonly { readonly name: string; readonly direction: Direction }[];
-  /** What was said of where things are that cannot be so. What concerns a thing that is not in the scope is left out. */
+  /** What was said of where things are that cannot be so, and the lands with a size that is none or a cover that is not for such a map. What concerns a thing that is not in the scope is left out. */
   readonly problems: readonly MapProblem[];
 }
 
@@ -129,7 +131,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
     sea: sides.length > 0 ? sides : null,
     climate: isOneOf(Object.keys(CLIMATES) as readonly ClimateName[])(climate) ? climate : 'temperate',
     ways: isOneOf(WAYS)(ways) ? ways : 'tracks',
-    wild: isKeyOf(BETWEEN, between) && BETWEEN[between].wild,
+    between: isKeyOf(BETWEEN, between) ? between : 'farmland',
     age: textOf(age),
     lands,
     places,
@@ -185,7 +187,34 @@ export function toldFromAnswer(answer: unknown, scope: WorldScope): ToldWorld | 
     return name ? [{ name, through, into: textOf(river['into']) }] : [];
   });
   const outside = listOf(answer['outside'], MOST.outside).flatMap(({ name, direction }) => (textOf(name) && isOneOf(DIRECTION_NAMES)(direction) ? [{ name: textOf(name), direction }] : []));
-  return { places, lands, lakes, rivers, outside, problems };
+  const others = [...places.map(place => ({ ...place, radius: 0 })), ...lakes, ...lands];
+  const whereOf = (thing: ToldThing) => thing.where.filter(relation => !isSaidBack(relation, thing, places[0], others)).map(relation => withDistance(relation, thing, others, lands, scope));
+  const placedAnew = <T extends ToldThing>(things: readonly T[]) => things.map((thing): T => ({ ...thing, where: whereOf(thing) }));
+  return { places: placedAnew(places), lands: placedAnew(lands), lakes: placedAnew(lakes), rivers, outside, problems };
+}
+
+/**
+ * `relation`, where some models write 0 for the distance and the setting has a direction alone: as far from a place as is usual, on the shore of a lake, or for a
+ * land at the edge of another. What is no land and is on a side of a land is in that, and what else is said of a thing tells better how far it is.
+ */
+function withDistance(relation: Relation, thing: ToldThing, others: readonly (ToldThing & Pick<ToldLand, 'radius'>)[], lands: readonly ToldThing[], { across }: WorldScope): Relation {
+  if (relation.direction === 'here' || relation.distance > 0) return relation;
+  const other = others.find(({ name, where }) => name === relation.from && where !== thing.where);
+  const isLand = (one?: ToldThing) => lands.some(({ where }) => where === one?.where);
+  if (!other || thing.where.length > 1 || (isLand(other) && !isLand(thing))) return { ...relation, direction: 'here' };
+  return { ...relation, distance: landRadius(other.radius, across) || across * USUAL_OFF, words: { ...relation.words, distance: '' } };
+}
+
+/**
+ * Whether some model has a thing `here` without a word at one that has words for where it is from it. Between the first place, which all is counted from, and what
+ * that is placed by, the words alone count. Any other thing keeps what it is said to be at, or nothing would tell where it is.
+ */
+function isSaidBack(relation: Relation, thing: ToldThing, first: ToldThing, others: readonly ToldThing[]): boolean {
+  const isEmpty = (one: Relation) => one.direction === 'here' && isWordless(one);
+  const isBySaid = (one: ToldThing, other: ToldThing) => one.where.some(({ from, direction, words }) => from === other.name && direction !== 'here' && Boolean(words?.direction));
+  if (!isEmpty(relation)) return false;
+  if (thing.where === first.where) return others.some(other => other.name === relation.from && isBySaid(other, first));
+  return thing.where.every(one => isEmpty(one) && one.from === first.name) && first.where[0]?.from === thing.name && isBySaid(first, thing);
 }
 
 /**
@@ -206,8 +235,12 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
   const problems: MapProblem[] = [];
   const report = reportOf(scope, problems);
   const asked = [...scope.places.map(({ name }) => ({ of: 'place' as const, name })), ...scope.lands.map(name => ({ of: 'land' as const, name })), ...scope.lakes.map(name => ({ of: 'lake' as const, name }))];
+  for (const { name, radius } of told.lands) if (typeof radius !== 'number' && !isKeyOf(SIZES, radius)) report({ code: 'unknown-size', of: 'land', name, taken: OTHER_SIZE });
+  const covers: readonly string[] = coversOf(scope.between);
+  const fits = (cover: string) => covers.includes(cover);
+  for (const { name, cover } of told.lands) if (!fits(cover)) report({ code: 'unfit-cover', of: 'land', name, taken: OTHER_COVER });
   const saidGrounds = told.lands.map(({ name, where, radius, height, cover, island }) => ({
-    thing: { name, of: 'land' as const, where, radius: radiusOf(radius, scope) }, island: island && scope.sea?.length !== 0, nature: { height: HEIGHTS[height], ...COVERS[cover] },
+    thing: { name, of: 'land' as const, where, radius: radiusOf(landRadius(radius, scope.across), scope) }, island: island && scope.sea?.length !== 0, nature: { height: HEIGHTS[height], ...COVERS[fits(cover) ? cover : OTHER_COVER] },
   }));
   const places = told.places.map(({ name, where, kind: site, by, about }) => {
     const { kind, walled } = SITES[site];
@@ -217,18 +250,22 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
   const saidLakes = told.lakes.map(({ name, where, radius }): Placed => ({ name, of: 'lake', where, radius: radiusOf(radius, scope) }));
 
   // Places first: the most important of them is where the others are counted from.
-  const all: readonly Placed[] = [...places, ...saidGrounds.map(({ thing }) => thing), ...saidLakes];
+  const { things: all, off } = offLand([...places, ...saidGrounds.map(({ thing }) => thing), ...saidLakes], saidGrounds.flatMap(({ island }, i) => (island ? [places.length + i] : [])), scope.across);
   const named = new Set(all.map(({ name }) => name));
   for (const { of, name } of asked) {
     if (!named.has(name)) report({ code: 'unplaced', of, name });
     named.add(name);
   }
-  const world = { all, places, across: scope.across, islands: saidGrounds.flatMap(({ island, thing: { radius } }, i) => (island ? [{ index: places.length + i, radius }] : [])) };
+  const world = { all, places, across: scope.across, islands: saidGrounds.flatMap(({ island }, i) => (island ? [{ index: places.length + i, radius: all[places.length + i].radius }] : [])) };
   // Of a place, a land and a lake of one name it is the point of the first, as a river has it.
   const held = new Map([...known].map(([name, at]) => [all.findIndex(thing => thing.name === name), at] as const).filter(([i]) => i >= 0));
   const usual = laidOut(world, held.size > 0 ? () => undefined : report);
   const { spots, isOn, islands, settled } = held.size > 0 ? laidOut(world, report, held, usual) : usual;
-  const grounds = saidGrounds.map(({ thing, ...ground }, i) => ({ ...ground, index: places.length + i, radius: ground.island ? thing.radius : reachOf(places.length + i, all, spots, scope.across) })).filter(({ index }) => isOn[index]);
+  const grounds = saidGrounds.map((ground, i) => ({ ...ground, index: places.length + i, radius: ground.island ? all[places.length + i].radius : reachOf(places.length + i, all, spots, scope.across) })).filter(({ index }) => isOn[index]);
+  for (const [island, lands] of off) {
+    const land = lands.find(i => isOn[i] && isOn[island] && farFrom(settled[island], settled[i]) < reachOf(i, all, spots, scope.across) + all[island].radius);
+    if (land !== undefined) report({ code: 'no-strait', of: 'land', name: all[island].name, from: all[land].name });
+  }
   const lakes = saidLakes.filter((_, i) => isOn[places.length + saidGrounds.length + i]);
   const beyond = all.flatMap(({ name }, i) => (isOn[i] ? [] : [{ name, direction: sideOf(spots[i].at, originOf(spots)) }]));
   const [things, points] = [all.filter((_, i) => isOn[i]), settled.filter((_, i) => isOn[i])];
@@ -257,7 +294,7 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
       ...(high > wide ? { width: shorter, height: longer } : { width: longer, height: shorter }),
       sea,
       ways: scope.ways,
-      wild: scope.wild,
+      between: scope.between,
       climate: CLIMATES[scope.climate],
       places: places.map(({ name, kind, walled, bySea }, i) => ({ name, at: points[i], kind, ...(walled && { walled }), ...(bySea && { bySea }) })),
       grounds: grounds.map(({ radius, nature, index }, i) => {
@@ -310,6 +347,16 @@ function reportOf(scope: WorldScope, problems: MapProblem[]): (problem: MapProbl
     const { name, from = name, other = name }: { name: string; from?: string; other?: string } = problem;
     if ([name, from, other].every(one => listed.has(one))) problems.push(problem);
   };
+}
+
+/** What a size is taken for that is none of `SIZES`, as in a table that was stored or written by hand. */
+const OTHER_SIZE = 'medium';
+/** What a cover is taken for that the map cannot have, as in a table whose `between` was changed. */
+const OTHER_COVER = 'grass';
+
+/** The `radius` of a land in a `ToldWorld` as a number, in the unit of `across`, which is how far the map goes from one side to the other. `worldFromTold` starts from the same; there a land can end earlier, before a place that is not in it, and an island before the next one or the land that it is off. */
+export function landRadius(radius: ToldLand['radius'], across: number): number {
+  return typeof radius === 'number' ? radius : SIZES[isKeyOf(SIZES, radius) ? radius : OTHER_SIZE] * across;
 }
 
 const radiusOf = (radius: number, { across }: WorldScope) => clamp(radius, across / 200, across / 2);
@@ -366,6 +413,7 @@ function relationOf(thing: Pick<Placed, 'of' | 'name'>, { from, heading, directi
   const isMisread = far > across * MISREAD.far && distance <= across && distance >= across * MISREAD.near;
   if (isMisread) report({ code: 'misread', ...thing, from: textOf(from), distance, unit: known, taken: own });
   // What the setting has at a distance is not right there: some models write `here` where it has no direction.
-  const isHere = distance === 0 || (direction === 'here' && !textOf(said));
+  const isAside = isOneOf(DIRECTION_NAMES)(direction) && headingOf(heading) !== '' && !textOf(said);
+  const isHere = (distance === 0 && !isAside) || (direction === 'here' && !textOf(said));
   return [{ from: textOf(from), direction: isHere ? 'here' : isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far, words: { ...(heading !== undefined && { direction: headingOf(heading) }), ...(said !== undefined && { distance: textOf(said) }) } }];
 }

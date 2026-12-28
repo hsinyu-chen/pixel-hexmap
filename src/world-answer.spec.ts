@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { neighborsOf } from './hex-layout.js';
 import { Chance } from './random/chance.js';
 import { farFrom } from './random/grid.js';
-import { sentenceOf, worldMap } from './random/index.js';
-import { scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type PlannedScope, type ToldWorld } from './world-answer.js';
-import { scopePrompt, worldPrompt } from './world-prompts.js';
+import { sentenceOf, worldMap, type World } from './random/index.js';
+import { landRadius, scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type PlannedScope, type ToldLand, type ToldWorld } from './world-answer.js';
+import { BETWEEN, coversOf, scopePrompt, worldPrompt } from './world-prompts.js';
 
 const SCOPE = { map_of: 'The Marches', extent: 'land', in_it: ['The Downs', 'Harrowgate'], plan: 'x', unit: 'km', across: 300, climate: 'temperate', age: 'Horses and carts.', ways: 'tracks', between: 'farmland', outside: ['The Empire', 'Nowhere'], lands: ['The Downs', 'The Teeth'], places: [{ name: 'Harrowgate', inside: ['The Old School', 'The Docks'] }, { name: 'Saltmouth', inside: [] }, { name: 'High Pass', inside: [] }], lakes: ['Mirror'], rivers: ['Harrow', 'Beck'], sea: ['west'], contradictions: ['The keep is both old and new.'] };
 const scope = scopeFromAnswer(SCOPE)!;
@@ -42,9 +43,39 @@ describe('the prompts for a world', () => {
   });
 });
 
+describe('coversOf', () => {
+  it('has lands that are built over only where people made all of the land, and the second prompt offers no more', () => {
+    for (const between of Object.keys(BETWEEN) as (keyof typeof BETWEEN)[]) {
+      const isMade = ['streets', 'yards', 'halls'].includes(between);
+      expect(coversOf(between).includes('built'), between).toBe(isMade);
+      expect(JSON.stringify(worldPrompt({ ...scope, between })).includes('built'), between).toBe(isMade);
+    }
+  });
+
+  it('makes a land that is built over the same as all around it', () => {
+    const built = worldFromAnswer({ ...ANSWER, lands: [{ name: 'The Downs', height: 'flat', cover: 'built', where: [{ from: 'Harrowgate', direction: 'south', distance: 100 }] }] }, { ...scope, between: 'streets' })!.world as World & { readonly grounds: readonly object[] };
+    expect(built.between).toBe('streets');
+    expect(Object.keys(built.grounds[0]).sort()).toEqual(['at', 'height', 'radius']);
+  });
+});
+
+describe('worldFromTold', () => {
+  it('takes a cover for grass that is not for such a map, or is none, and tells of it', () => {
+    const table = toldFromAnswer(ANSWER, scope)!;
+    const landsOf = (cover: string, between: PlannedScope['between']) => {
+      const { world, problems } = worldFromTold({ ...table, lands: table.lands.map(land => ({ ...land, ...(land.name === 'The Downs' && { cover: cover as ToldLand['cover'] }) })) }, { ...scope, between });
+      return { grounds: world.grounds, covers: problems.filter(({ code }) => code === 'unfit-cover') };
+    };
+    const told = [{ code: 'unfit-cover', of: 'land', name: 'The Downs', taken: 'grass' }];
+    for (const between of ['farmland', 'wilderness'] as const) expect(landsOf('built', between)).toEqual({ ...landsOf('grass', between), covers: told });
+    expect(landsOf('lava', 'yards')).toEqual({ ...landsOf('grass', 'yards'), covers: told });
+    expect([landsOf('built', 'yards').covers, landsOf('forest', 'farmland').covers]).toEqual([[], []]);
+  });
+});
+
 describe('scopeFromAnswer', () => {
   it('reads what the map shows', () => {
-    expect(scope).toEqual({ mapOf: 'The Marches', across: 300, unit: 'km', sea: ['west'], climate: 'temperate', ways: 'tracks', wild: false, age: 'Horses and carts.', lands: SCOPE.lands, places: SCOPE.places, lakes: SCOPE.lakes, rivers: SCOPE.rivers, outside: SCOPE.outside, contradictions: ['The keep is both old and new.'] } satisfies PlannedScope);
+    expect(scope).toEqual({ mapOf: 'The Marches', across: 300, unit: 'km', sea: ['west'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: 'Horses and carts.', lands: SCOPE.lands, places: SCOPE.places, lakes: SCOPE.lakes, rivers: SCOPE.rivers, outside: SCOPE.outside, contradictions: ['The keep is both old and new.'] } satisfies PlannedScope);
   });
 
   const sizeOf = (extent: string, across: number, unit: string, between = 'farmland') => {
@@ -54,16 +85,16 @@ describe('scopeFromAnswer', () => {
 
   it('takes the usual size where what the map is of cannot be as large, or as small, as it was said to be', () => {
     expect([sizeOf('land', 300, 'km'), sizeOf('land', 15001, 'km'), sizeOf('land', 3, 'km'), sizeOf('town', 3, 'km'), sizeOf('site', 800, 'm')]).toEqual(['300 km', '15001 km', '3 km', '3 km', '800 m']);
-    expect([sizeOf('land', 900, 'm'), sizeOf('land', 200240000, 'km'), sizeOf('town', 100, 'km', 'grounds'), sizeOf('site', 5, 'm', 'grounds')]).toEqual(['200 km', '200 km', '4000 m', '600 m']);
+    expect([sizeOf('land', 900, 'm'), sizeOf('land', 200240000, 'km'), sizeOf('town', 100, 'km', 'streets'), sizeOf('site', 5, 'm', 'yards')]).toEqual(['200 km', '200 km', '4000 m', '600 m']);
     expect(sizeOf('town', 100, 'km', 'rails')).toBe('4000 m');
   });
 
   it('takes the size for right, and not what the map was said to be of, where what is between its places goes with the size', () => {
-    expect([sizeOf('town', 500, 'km'), sizeOf('site', 500, 'km', 'wilderness'), sizeOf('land', 900, 'm', 'grounds')]).toEqual(['500 km', '500 km', '900 m']);
+    expect([sizeOf('town', 500, 'km'), sizeOf('site', 500, 'km', 'wilderness'), sizeOf('land', 900, 'm', 'yards')]).toEqual(['500 km', '500 km', '900 m']);
   });
 
   it('takes what is usual for what it cannot read, and is null without a name, a size or a place', () => {
-    expect(scopeFromAnswer({ map_of: 'A', across: 9, unit: 'leagues', extent: 'moon', sea: ['up', 'east', 'east', 3], ways: 'rails', between: 'rails', climate: 'wet', places: [{ name: 'B' }, { name: 'B', inside: ['C'] }, 'D', { name: ' ' }] })).toEqual({ mapOf: 'A', across: 9, unit: 'km', sea: ['east'], climate: 'temperate', ways: 'tracks', wild: false, age: '', lands: [], places: [{ name: 'B', inside: [] }], lakes: [], rivers: [], outside: [], contradictions: [] });
+    expect(scopeFromAnswer({ map_of: 'A', across: 9, unit: 'leagues', extent: 'moon', sea: ['up', 'east', 'east', 3], ways: 'rails', between: 'rails', climate: 'wet', places: [{ name: 'B' }, { name: 'B', inside: ['C'] }, 'D', { name: ' ' }] })).toEqual({ mapOf: 'A', across: 9, unit: 'km', sea: ['east'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: '', lands: [], places: [{ name: 'B', inside: [] }], lakes: [], rivers: [], outside: [], contradictions: [] });
     expect(scopeFromAnswer({ ...SCOPE, sea: [] })).toHaveProperty('sea', null);
     const places = [{ name: 'B' }];
     for (const bad of [null, 'x', [], {}, { map_of: ' ', across: 5, places }, { map_of: 'A', across: 0, places }, { map_of: 'A', across: '5', places }, { map_of: 'A', across: 5 }]) expect(scopeFromAnswer(bad)).toBeNull();
@@ -110,7 +141,7 @@ describe('the names in a scope', () => {
   });
 
   it('say whether anybody lives between the places', () => {
-    expect(['farmland', 'wilderness', 'grounds'].map(between => read({ between }).wild)).toEqual([false, true, true]);
+    expect(['farmland', 'halls', 'grounds'].map(between => read({ between }).between)).toEqual(['farmland', 'halls', 'farmland']);
   });
 });
 
@@ -277,6 +308,56 @@ describe('worldFromAnswer', () => {
     });
   });
 
+  describe('where a model leaves out how far a thing is', () => {
+    const by = (from: string, heading: string, direction: string, distance = 0, said = '') => ({ from, heading, direction, said, unit: 'km', distance });
+    const land = (name: string, radius: number, ...where: readonly object[]) => ({ name, where, radius, height: 'flat', cover: 'grass' });
+    const tableOf = (places: Readonly<Record<string, readonly object[]>>, ...lands: readonly object[]) => toldFromAnswer({ places: Object.entries(places).map(([name, where]) => ({ name, kind: 'town', where })), lands }, scope)!;
+    const relationsOf = (table: ToldWorld, name: string) => [...table.places, ...table.lands].find(thing => thing.name === name)!.where.map(({ from, direction, distance }) => [from, direction, distance]);
+    const placedOf = (table: ToldWorld) => {
+      const { world, places, lands, problems } = worldFromTold(table, { ...scope, places: table.places.map(({ name }) => ({ name, inside: [] })), lands: table.lands.map(({ name }) => name), lakes: [], rivers: [] });
+      return { at: Object.fromEntries(places.map(({ name }, i) => [name, world.places[i].at])), radii: world.grounds!.map(({ radius }) => radius), guesses: Object.fromEntries([...places, ...lands].map(({ name, guesses }) => [name, guesses])), problems };
+    };
+    const downs = land('The Downs', 30, by('Harrowgate', 'to the south', 'south', 80, '80 km'));
+
+    it('has it on the side that the setting names: as far from a place as is usual, or at the edge of a land that another begins at', () => {
+      const table = tableOf({ Harrowgate: [], Saltmouth: [by('Harrowgate', 'to the east', 'east')] }, downs, land('The Fens', 20, by('The Downs', 'west of the Downs', 'west')));
+      expect([relationsOf(table, 'Saltmouth'), relationsOf(table, 'The Fens')]).toEqual([[['Harrowgate', 'east', 75]], [['The Downs', 'west', 30]]]);
+      expect(placedOf(table)).toMatchObject({ guesses: { Saltmouth: ['distance'], 'The Fens': ['distance'] }, problems: [] });
+      const unasked = { from: 'Harrowgate', heading: 'to the east', direction: 'east', unit: 'km', distance: 0 };
+      expect(placedOf(tableOf({ Harrowgate: [], Saltmouth: [unasked] })).guesses['Saltmouth']).toEqual(['distance']);
+    });
+
+    it('has a place that is on a side of a land in that, and the land goes no less far for it', () => {
+      const { at, radii, problems } = placedOf(tableOf({ Harrowgate: [], Mill: [by('The Downs', 'on its western rim', 'west')] }, downs));
+      expect([at['Mill'], radii, problems]).toEqual([{ x: 0, y: 80 }, [30], []]);
+    });
+
+    it('has it by the other of two that it is said to be from', () => {
+      const around = land('The Downs', 60, by('Harrowgate', 'around it', 'here'));
+      const north = [by('Harrowgate', 'to the north', 'north', 20, '20 km'), by('The Downs', 'in the north of the Downs', 'north')];
+      const { at, radii, problems } = placedOf(tableOf({ Harrowgate: [], Mill: north }, around, land('The Wood', 15, ...north)));
+      expect([at['Mill'], radii, problems]).toEqual([{ x: 0, y: -20 }, [60, 15], []]);
+    });
+
+    it('has it right there where the setting names no side, or says that it is', () => {
+      const table = tableOf({ Harrowgate: [], Saltmouth: [by('Harrowgate', '', 'east')], Mill: [by('Harrowgate', 'at its gates', 'here')], Inn: [by('Harrowgate', 'to the east', 'east', 0, 'at its gates')] });
+      for (const name of ['Saltmouth', 'Mill', 'Inn']) expect(relationsOf(table, name)).toEqual([['Harrowgate', 'here', 0]]);
+    });
+
+    it('does not have the first place at one that has words for where it is from it, or at what it has words for itself', () => {
+      const first = tableOf({ Harrowgate: [by('Saltmouth', '', 'here')], Saltmouth: [by('Harrowgate', 'to the east', 'east', 40)] });
+      expect([relationsOf(first, 'Harrowgate'), placedOf(first).at]).toEqual([[], { Harrowgate: { x: 0, y: 0 }, Saltmouth: { x: 40, y: 0 } }]);
+      const volcano = tableOf({ Harrowgate: [by('The Downs', 'to the north', 'north', 10)], Mill: [by('The Downs', 'to the south', 'south', 10)] }, land('The Downs', 5, by('Harrowgate', '', 'unsaid')));
+      expect([relationsOf(volcano, 'The Downs'), placedOf(volcano).at]).toEqual([[], { Harrowgate: { x: 0, y: -10 }, Mill: { x: 0, y: 10 } }]);
+    });
+
+    it('has it there all the same where nothing else would tell where it is, or the other says no more, or it has words for that', () => {
+      const others = { Harrowgate: [], Mill: [by('Harrowgate', 'to the east', 'east', 40), by('Saltmouth', 'to the north', 'north', 10)], Saltmouth: [by('Mill', '', 'here')] };
+      expect(relationsOf(tableOf(others), 'Saltmouth')).toEqual([['Mill', 'here', 0]]);
+      for (const [heading, back] of [['', ''], ['beside it', 'to the east']]) expect(relationsOf(tableOf({ Harrowgate: [by('Saltmouth', heading, 'here')], Saltmouth: [by('Harrowgate', back, 'east', 40)] }), 'Harrowgate')).toHaveLength(1);
+    });
+  });
+
   describe('has a land go', () => {
     const harrowgate = { name: 'Harrowgate', kind: 'town', where: where('Harrowgate', 'here', 0) };
     const radiusOf = (radius: number, places: object[], island = false) => worldFromAnswer({ places: [harrowgate, ...places], lands: [{ name: 'The Downs', where: where('Harrowgate', 'south', 100), radius, height: 'flat', cover: 'grass', island }] }, scope)!.world.grounds![0].radius;
@@ -295,6 +376,24 @@ describe('worldFromAnswer', () => {
       const atPlace = { name: 'The Downs', where: where('High Pass', 'here', 0), radius: 120, height: 'flat', cover: 'grass' };
       const places = [harrowgate, place('High Pass', 'Harrowgate', 'south', 100), place('Saltmouth', 'High Pass', 'here', 0)];
       expect(worldFromAnswer({ places, lands: [atPlace] }, scope)!.world.grounds![0].radius).toBe(80);
+    });
+
+    it('as far as its size is on this map, where the table has that for a number', () => {
+      const landsOf = (radius: unknown, across: number, island: boolean) => {
+        const told = toldFromAnswer({ places: [harrowgate, place('Saltmouth', 'The Downs', 'east', 25)], lands: [{ name: 'The Downs', where: where('Harrowgate', 'south', 100), height: 'flat', cover: 'grass', island }] }, scope)!;
+        const { world: { grounds }, problems } = worldFromTold({ ...told, lands: [{ ...told.lands[0], radius: radius as ToldLand['radius'] }] }, { ...scope, across });
+        return { grounds, sizes: problems.filter(({ code }) => code === 'unknown-size') };
+      };
+      const radii = (['small', 'medium', 'large'] as const).map(size => [300, 400].map(across => landRadius(size, across)));
+      expect(radii).toEqual([[15, 20], [36, 48], [60, 80]]);
+      for (const [i, size] of ['small', 'medium', 'large'].entries()) for (const [j, across] of [300, 400].entries()) for (const island of [false, true]) expect(landsOf(size, across, island)).toEqual(landsOf(radii[i][j], across, island));
+      expect(landsOf('large', 300, true).grounds![0].radius).toBe(60);
+      expect(landsOf('large', 300, false).grounds![0].radius).toBe(20);
+      expect(landRadius(7, 300)).toBe(7);
+      for (const wrong of ['huge', 'toString', null, undefined]) {
+        expect(landRadius(wrong as unknown as ToldLand['radius'], 300)).toBe(36);
+        expect(landsOf(wrong, 300, true)).toEqual({ ...landsOf('medium', 300, true), sizes: [{ code: 'unknown-size', of: 'land', name: 'The Downs', taken: 'medium' }] });
+      }
     });
 
     it('as far as it was said to where it is an island', () => {
@@ -440,6 +539,82 @@ describe('worldFromAnswer', () => {
     };
     expect(read(where('The Plain', 'east', 90), land('The Moor', 'The Moor'), land('The Plain', 'The Plain'))).toEqual([{ x: 90, y: 0 }, false, ['unconnected The Moor']]);
     expect(read(where('The Plain', 'here', 0), land('The Plain', 'Tower'), land('The Moor', 'The Moor'))).toEqual([{ x: 0, y: 0 }, false, ['unconnected The Moor']]);
+  });
+
+  describe('has water between an island and land that is as large', () => {
+    const land = (name: string, relation: object[], radius: number, more = {}) => ({ name, where: relation, radius, height: 'flat', cover: 'grass', ...more });
+    const guessed = { heading: '', said: '' };
+    const by = (from: string, direction: string, distance: number, more: object = guessed) => [{ ...where(from, direction, distance)[0], ...more }];
+    const asked = { ...scope, lands: ['The Downs', 'The Bar'], places: ['Harrowgate', 'Salthouse', 'Mill'].map(name => ({ name, inside: [] })), rivers: [], lakes: [] };
+    const tableOf = (bar: object, downs = 60) => toldFromAnswer({
+      places: [{ name: 'Harrowgate', kind: 'town' }, { name: 'Salthouse', kind: 'landmark', where: by('The Bar', 'here', 0) }, { name: 'Mill', kind: 'village', where: by('Harrowgate', 'north', 60, {}) }],
+      lands: [land('The Downs', by('Harrowgate', 'here', 0), downs), bar],
+    }, asked)!;
+    const read = (table: ToldWorld, known?: Parameters<typeof worldFromTold>[2]) => {
+      const told = worldFromTold(table, asked, known);
+      return { told, bar: told.world.grounds![1], downs: told.world.grounds![0], codes: told.problems.map(({ code }) => code) };
+    };
+
+    it('which makes it smaller, where it has room for that', () => {
+      const { bar, codes } = read(tableOf(land('The Bar', by('The Downs', 'south', 90), 100, { island: true }), 100));
+      expect([bar.at, bar.radius, codes]).toEqual([{ x: 0, y: 90 }, 21, []]);
+    });
+
+    it('and farther out with all that is on it, where its distance is a guess', () => {
+      const table = tableOf(land('The Bar', by('The Downs', 'southwest', 30, { heading: 'outside the harbour', said: '' }), 45, { island: true }));
+      const { told, bar, downs, codes } = read(table);
+      expect(codes).toEqual([]);
+      expect(Math.round(bar.radius / 5) * 5).toBe(15);
+      expect(farFrom(bar.at, downs.at)).toBeGreaterThanOrEqual(downs.radius + 2 * bar.radius);
+      expect(bar.at.x).toBeCloseTo(-bar.at.y);
+      expect(told.world.places[1].at).toEqual(bar.at);
+      const known = new Map([['Harrowgate', told.world.places[0].at], ['Salthouse', told.world.places[1].at], ['Mill', told.world.places[2].at], ['The Downs', downs.at], ['The Bar', bar.at]]);
+      expect(read(table, known).told).toEqual(told);
+      for (const name of known.keys()) expect(read(table, new Map([...known].filter(([other]) => other !== name))).told, `all but ${name}`).toEqual(told);
+      const inn = { name: 'Inn', kind: 'village' as const, by: 'none' as const, about: '', where: [{ from: 'Harrowgate', direction: 'east' as const, distance: 20 }] };
+      expect(read({ ...table, places: [...table.places, inn] }, known).bar).toMatchObject({ at: bar.at, radius: 15 });
+      for (let seed = 0; seed < 4; seed++) {
+        const { map, grounds } = worldMap({ world: told.world, cellSize: 5, seed });
+        const reached = new Set([grounds[1]]);
+        for (const cell of reached) for (const next of neighborsOf(map, cell)) if (map.looks[map.cells[next]] !== 'sea') reached.add(next);
+        expect(reached.has(grounds[0]), `seed ${seed}`).toBe(false);
+      }
+    });
+
+    it('or tells of it, where the setting says how far it is or a player has put it there', () => {
+      const table = tableOf(land('The Bar', by('The Downs', 'southwest', 30, { heading: 'southwest', said: '30 km' }), 45, { island: true }));
+      const { told, bar } = read(table);
+      expect(farFrom(bar.at, { x: 0, y: 0 })).toBeCloseTo(30);
+      expect(told.problems).toEqual([{ code: 'no-strait', of: 'land', name: 'The Bar', from: 'The Downs' }]);
+      const guess = tableOf(land('The Bar', by('The Downs', 'southwest', 30), 45, { island: true }));
+      expect(read(guess, new Map([['The Bar', { x: -20, y: 20 }]])).codes).toEqual(['no-strait']);
+    });
+
+    it('and between it and other land on its way out', () => {
+      const moor = toldFromAnswer({ places: [{ name: 'Harrowgate', kind: 'town' }], lands: [land('The Moor', by('Harrowgate', 'southwest', 85, { heading: 'southwest', said: '85 km' }), 30)] }, asked)!.lands[0];
+      const table = tableOf(land('The Bar', by('The Downs', 'southwest', 30), 45, { island: true }));
+      const { told, bar, codes } = read({ ...table, lands: [...table.lands, moor] });
+      const other = told.world.grounds![2];
+      expect(codes).toEqual([]);
+      expect(farFrom(bar.at, other.at)).toBeGreaterThan(bar.radius + other.radius);
+    });
+
+    it('also where it is on a side of a place in that land', () => {
+      const table = tableOf(land('The Bar', by('Harrowgate', 'southwest', 30), 45, { island: true }));
+      expect(farFrom(read(table).bar.at, { x: 0, y: 0 })).toBeGreaterThan(60);
+    });
+
+    it('but not where the land may be a part of it: smaller, as large where it is not off that itself, placed by it, or what it is in', () => {
+      for (const table of [
+        tableOf(land('The Bar', by('The Downs', 'southwest', 30), 90, { island: true })),
+        tableOf(land('The Bar', by('Harrowgate', 'north', 20), 60, { island: true })),
+        tableOf(land('The Bar', by('The Downs', 'here', 0), 45, { island: true })),
+        { ...tableOf(land('The Bar', by('Harrowgate', 'southwest', 30), 45, { island: true })), lands: toldFromAnswer({ places: [{ name: 'Harrowgate', kind: 'town' }], lands: [land('The Downs', by('The Bar', 'north', 30), 60), land('The Bar', by('Harrowgate', 'southwest', 30), 45, { island: true })] }, asked)!.lands },
+      ]) {
+        const { bar, codes } = read(table);
+        expect([bar.radius, codes]).toEqual([table.lands[1].radius, []]);
+      }
+    });
   });
 
   it('has the sea between islands, unless there is to be none', () => {

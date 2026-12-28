@@ -1,18 +1,19 @@
 import type { HexMap } from '../hex-map.js';
 import type { MapPoint } from '../hex-layout.js';
-import type { TerrainKind } from '../styles.js';
+import type { MapScale, TerrainKind } from '../styles.js';
 import { assertWhole } from '../tile-values.js';
 import { CLIMATES, DEFAULT_BIOMES, type Biome } from './biomes.js';
 import { Chance } from './chance.js';
 import { countrysideOf } from './countryside.js';
 import { cellsWhere, farFrom, gridOf, isOff, nearestTo, offEdge, stepsFrom, type Grid } from './grid.js';
 import { roadsOf, type RoadLand } from './roads.js';
+import { LAID, LAID_KINDS, levelled, nearIn } from './laid.js';
 import { assertBiomes, assertSeed } from './settings.js';
 import { townsOf } from './towns.js';
-import { NEAR, aroundIn, dryLand, frameOf, naturesOf } from './world-land.js';
+import { NEAR, aroundIn, dryLand, frameOf, naturesOf, type Around } from './world-land.js';
 import type { MapProblem } from './world-problem.js';
 import { worldWaters } from './world-rivers.js';
-import { assertWorld, type World, type WorldFrame, type WorldPlace, type WorldPlaceKind } from './world.js';
+import { assertWorld, type World, type WorldFrame, type WorldGround, type WorldPlace, type WorldPlaceKind } from './world.js';
 
 export interface WorldMapSettings {
   readonly world: World;
@@ -27,10 +28,12 @@ export interface WorldMapSettings {
   readonly frame?: WorldFrame;
   /** As for a random map. */
   readonly biomes?: readonly Biome[];
-  /** The most villages there are besides those of the world. More on a larger map without it, and none where the world is `wild`. */
+  /** The most villages there are besides those of the world. More on a larger map without it, and none where the world has something else than farmland between its places. */
   readonly villages?: number;
-  /** The most rivers there are besides those of the world; more on a larger map without it. */
+  /** The most rivers there are besides those of the world; more on a larger map without it, and none where people made all of the land. */
   readonly streams?: number;
+  /** The `scale` that the map is to be drawn in, `region` without it: where people made all of the land, that is other things for each. */
+  readonly scale?: MapScale;
 }
 
 /** The map of a world, and where things are on it by the numbers of their cells. */
@@ -39,7 +42,7 @@ export interface WorldMap {
   readonly frame: WorldFrame;
   /**
    * The first of its `looks` are the biomes in their order: a cell with a number below how many there are is that biome. After them come
-   * `sea`, `lake`, `river`, `road`, `track`, `town`, `city`, `structure`, `wall`, `gate` and `farmland`.
+   * `sea`, `lake`, `river`, `road`, `track`, `town`, `city`, `structure`, `wall`, `gate` and `farmland`, and where people made all of the land what else they made.
    */
   readonly map: HexMap & { readonly cells: readonly number[] };
   /** The cell of each place of the world, in their order. */
@@ -50,7 +53,7 @@ export interface WorldMap {
   readonly villages: readonly number[];
   /** Each from its spring to its mouth: those of the world in their order, then the others. */
   readonly rivers: readonly (readonly number[])[];
-  /** Each from one place or village to another, both in it. Places with the sea or a lake all across between them have none. */
+  /** Each from one place or village to another, both in it; in halls also to the cell of a ground, as in `grounds`. Places with the sea or a lake all across between them have none. */
   readonly roads: readonly (readonly number[])[];
   /** What is not as the world has it. */
   readonly problems: readonly MapProblem[];
@@ -69,13 +72,16 @@ const PAVED = 5;
 /** The shorter side of a map is this many cells for each village and for each stream it has besides those of the world. */
 const CELLS_PER = { village: 9, stream: 12 } as const;
 
+const SCALES = { region: true, village: true } as const satisfies Readonly<Record<MapScale, true>>;
+
 /** Makes the map of a `world`. Throws where the settings make no sense; what does not fit on the map is in its `problems`. */
-export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, villages: mostVillages, streams, frame }: WorldMapSettings): WorldMap {
+export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, villages: mostVillages, streams, scale = 'region', frame }: WorldMapSettings): WorldMap {
   assertWorld(world);
   assertBiomes(biomes);
   assertSeed(seed);
   if (!(cellSize > 0 && cellSize < Infinity)) throw new Error(`\`cellSize\` is ${String(cellSize)}; it takes a number over 0.`);
   assertWhole({ ...(mostVillages !== undefined && { villages: mostVillages }), ...(streams !== undefined && { streams }) }, 0);
+  if (!Object.hasOwn(SCALES, scale)) throw new Error(`\`scale\` is ${JSON.stringify(scale)}; it takes one of ${Object.keys(SCALES).join(', ')}.`);
   if (frame && !(frame.right - frame.left > 0 && frame.right - frame.left < Infinity && frame.bottom - frame.top > 0 && frame.bottom - frame.top < Infinity)) throw new Error(`\`frame\` is ${JSON.stringify(frame)}; it takes that of a map, with \`right\` past \`left\` and \`bottom\` past \`top\`.`);
   const box = frame ?? frameOf(world, cellSize);
   const [cols, rows] = [Math.ceil((box.right - box.left) / cellSize), Math.ceil((box.bottom - box.top) / cellSize)];
@@ -87,14 +93,17 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const problems: MapProblem[] = [];
   const report = (problem: MapProblem) => problems.push(problem);
   const scaled = inCells(world, box, cellSize);
-  const { places, grounds = [], lakes = [], rivers: named = [], ways = 'tracks', wild = false, climate = CLIMATES.temperate } = scaled;
+  const { places, grounds = [], lakes = [], rivers: named = [], ways = 'tracks', between = 'farmland', climate = CLIMATES.temperate } = scaled;
 
   const isLand = dryLand(grid, scaled, around, chance);
   const rough = chance.field(grid, 4, 0.5);
   const natures = naturesOf(grid, isLand, rough, grounds, climate, around, chance);
   const { height } = natures;
-  const waters = worldWaters(grid, isLand, height, rough, lakes, named, streams ?? Math.round(grid.span / CELLS_PER.stream), around, chance, report);
-  const { groundOf, isShore, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, BUILT);
+  const laid = LAID[between];
+  const land = laid && levelled(grid, scaled, natures, around);
+  const waters = worldWaters(grid, isLand, height, rough, lakes, named, streams ?? (laid ? 0 : Math.round(grid.span / CELLS_PER.stream)), around, chance, report);
+  const extra = laid ? LAID_KINDS.filter(kind => !BUILT.some(built => built === kind) && !biomes.some(({ look }) => look === kind)) : [];
+  const { groundOf, isShore, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, [...BUILT, ...extra]);
 
   const sites = sitesOf(grid, places, isWater, cellSize, report);
   const sitesFor = (...kinds: readonly WorldPlaceKind[]) => sites.filter((_, i) => kinds.includes(places[i].kind));
@@ -103,20 +112,36 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   });
   const isAway = (cell: number) => sites.every(site => farFrom(grid.centres[cell], grid.centres[site]) > Math.max(OUTSKIRTS, grid.span / CELLS_PER.stream));
   const villageSites = cellsWhere(grid, cell => !isWater(cell) && height[cell] < 0.7 && offEdge(grid, cell) > 1 && isAway(cell));
-  const villages = townsOf(grid, villageSites, groundOf, isWater, mostVillages ?? (wild ? 0 : Math.round(grid.span / CELLS_PER.village)), chance);
+  const villages = townsOf(grid, villageSites, groundOf, isWater, mostVillages ?? (between !== 'farmland' ? 0 : Math.round(grid.span / CELLS_PER.village)), chance);
   const spots = new Set(sitesFor('spot'));
-  const roads = ways === 'none' ? [] : joined(grid, sites.filter(site => !spots.has(site)), villages, sitesFor('pass'), { ...roadLand, isOpen: cell => roadLand.isOpen(cell) && !spots.has(cell) });
+  const labels = grounds.map(({ at }) => nearestTo(grid, at, cell => !isWater(cell)));
+  const roads = laid?.joinsAll ? joined(grid, [...new Set([...sites, ...labels])], [], [], roadLand) : ways === 'none' ? [] : joined(grid, sites.filter(site => !spots.has(site)), villages, sitesFor('pass'), { ...roadLand, isOpen: cell => roadLand.isOpen(cell) && !spots.has(cell) });
 
+  const isRoad = new Set(roads.flat().filter(cell => !waters.isLake[cell]));
+  const isPaved = new Set(ways === 'paved' ? isRoad : ways === 'paved_near_cities' ? sitesFor('city').flatMap(site => [...stepsFrom(grid, site, PAVED).keys()]) : []);
   const patches = chance.field(grid, grid.span / 14, 0.5);
   const isGood = (cell: number) => isWild(cell) && height[cell] < 0.85 && !isShore(cell);
-  const tilled = grounds.flatMap(({ at, radius, fields = 0 }) => (fields > 0 ? [{ holds: around(at, radius, 0.45), fields }] : []));
-  put('farmland', cellsWhere(grid, cell => isGood(cell) && tilled.some(({ holds, fields }) => holds(cell) * fields + patches[cell] * 0.35 > 0.42)));
+  const tilled = tilledIn(grid, grounds, around, patches).filter(isGood);
+
+  if (laid && land) {
+    const isBase = new Set(cellsWhere(grid, cell => isWild(cell) && land.isBase(cell)));
+    const lay = (kind: TerrainKind, where: Iterable<number>) => {
+      const look = map.looks.indexOf(kind);
+      for (const cell of where) map.cells[cell] = look;
+    };
+    lay(laid.base[scale], isBase);
+    put('farmland', tilled.filter(cell => !isBase.has(cell)));
+    laid.lay({
+      grid, scale, chance, ways: isRoad, paved: [...isRoad].filter(cell => isPaved.has(cell)),
+      built: land.built.filter(cell => isBase.has(cell)), near: nearIn(grid, sites, places, isWater), isOpen: cell => isBase.has(cell), put: lay,
+    });
+    return { frame: box, map, places: sites, grounds: labels, villages, rivers: waters.rivers, roads, problems };
+  }
+  put('farmland', tilled);
   put('farmland', [...villages, ...sitesFor('village')].flatMap(site => grid.neighbours[site]).filter(cell => isGood(cell) && patches[cell] > -0.2));
   const mountain = biomes.findIndex(({ look }) => look === 'mountain');
   if (mountain >= 0) for (const site of sitesFor('pass')) for (const cell of stepsFrom(grid, site, 2).keys()) if (isWild(cell)) map.cells[cell] = mountain;
 
-  const isRoad = new Set(roads.flat().filter(cell => !waters.isLake[cell]));
-  const isPaved = new Set(ways === 'paved' ? isRoad : ways === 'paved_near_cities' ? sitesFor('city').flatMap(site => [...stepsFrom(grid, site, PAVED).keys()]) : []);
   put('track', isRoad);
   put('road', [...isRoad].filter(cell => isPaved.has(cell)));
   const isTaken = new Set(sites);
@@ -127,7 +152,13 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
     if (middle) put(middle, [sites[i]]);
   });
   put('town', villages);
-  return { frame: box, map, places: sites, grounds: grounds.map(({ at }) => nearestTo(grid, at, cell => !isWater(cell))), villages, rivers: waters.rivers, roads, problems };
+  return { frame: box, map, places: sites, grounds: labels, villages, rivers: waters.rivers, roads, problems };
+}
+
+/** The cells that are farmland by what `grounds` say, `patches` being how uneven that is. */
+function tilledIn(grid: Grid, grounds: readonly WorldGround[], around: Around, patches: Float64Array): number[] {
+  const tilled = grounds.flatMap(({ at, radius, fields = 0 }) => (fields > 0 ? [{ holds: around(at, radius, 0.45), fields }] : []));
+  return cellsWhere(grid, cell => tilled.some(({ holds, fields }) => holds(cell) * fields + patches[cell] * 0.35 > 0.42));
 }
 
 /** `world` with its points and lengths in cells, from the corner of the frame on. */

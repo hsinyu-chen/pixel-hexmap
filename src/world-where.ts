@@ -1,5 +1,6 @@
 import type { MapPoint } from './hex-layout.js';
 import { farFrom } from './random/grid.js';
+import { clamp } from './tile-values.js';
 import { DIRECTIONS, type Direction, type WorldPlace } from './random/world.js';
 import type { MapProblem, ThingKind } from './random/world-problem.js';
 
@@ -40,8 +41,8 @@ export interface Spot {
 
 /** How far a thing can be off what is said of it, as a part of the distance, and the cosine of how far off the direction. */
 const SLACK = { distance: 0.2, direction: 0.92 } as const;
-/** How far from the first a thing is that nobody says a distance of, by how far it is across the map. */
-const USUAL_OFF = 0.25;
+/** How far from another a thing is that nobody says a distance of, by how far it is across the map. */
+export const USUAL_OFF = 0.25;
 /** What is farther from the first than so many times across the map is not on it. */
 export const FARTHEST = 3;
 /** How far a land goes past the places in it, how far of the way to the nearest place that is not in it, and how far of the way across the map at least where it goes less far for that. */
@@ -241,7 +242,7 @@ export const isSamePoint = (one: MapPoint, other: MapPoint, across: number) => f
 const saidWay = ({ direction, words }: Relation) => (direction !== 'here' && words?.direction === '' ? null : direction);
 
 /** Whether the setting was asked for its words, and has none. */
-const isWordless = ({ words }: Relation) => words?.direction === '' && words.distance === '';
+export const isWordless = ({ words }: Relation) => words?.direction === '' && words.distance === '';
 
 /** What the setting does not say of where the thing at `spot` is. To be in a land or at a lake says both; `here` from a place is what some models write where they know neither. */
 export function guessesOf({ by }: Spot, things: readonly Placed[]): WhereField[] {
@@ -265,6 +266,48 @@ export function reachOf(land: number, things: readonly Placed[], spots: readonly
   });
   const farOff = (isWithin: boolean) => things.flatMap(({ of }, i) => (of === 'place' && within.has(i) === isWithin ? [farFrom(spots[i].at, spots[land].at)] : []));
   return Math.min(things[land].radius, Math.max(across * ROOM.least, ...farOff(true).map(far => far * ROOM.within), Math.min(...farOff(false)) * ROOM.toOthers));
+}
+
+/** How much water there is at least between an island and the land that it is off, by how far the island goes. */
+const STRAIT = 1;
+/** By how much an island is at least farther out for another try, as a part of the way across the map, and how many tries there are. */
+const OUTWARD = { by: 0.005, tries: 50 } as const;
+
+/**
+ * `things`, in which each of the `islands` that would cover the middle of the land it is off is smaller, down to a small one, as all land goes less far for what
+ * is not in it. Where that is not enough and its distance is a guess it is farther out too. `off` has the numbers of such islands, each with those
+ * of all land that is not placed by it, that one first.
+ * An island is off a land that it is said to be on a side of, or on a side of a place in that, unless the land may be a part of the island: smaller, or placed by it.
+ */
+export function offLand(things: readonly Placed[], islands: readonly number[], across: number): { readonly things: readonly Placed[]; readonly off: ReadonlyMap<number, readonly number[]> } {
+  const spotsOf = (all: readonly Placed[]) => placed(all, across, () => undefined);
+  const [spots, off] = [spotsOf(things), new Map<number, readonly number[]>()];
+  let all = things;
+  for (const island of islands) {
+    const { radius } = things[island];
+    const [relation, second] = spots[island].by ?? [];
+    if (!relation || second || relation.direction === 'here') continue;
+    const isIn = (inner: number, outer: number) => Boolean(spots[inner].by?.some(({ other, direction }) => other === outer && direction === 'here'));
+    const land = things.findIndex(({ of, radius: far }, i) => of === 'land' && !islands.includes(i) && farFrom(spots[i].at, spots[island].at) <= radius
+      && (i === relation.other ? far >= radius : far > radius && (isIn(relation.other, i) || isIn(i, relation.other))));
+    if (land < 0) continue;
+    const lands = [land, ...things.flatMap(({ of }, i) => (of === 'land' && i !== land && !islands.includes(i) && !spots[i].by?.some(({ other }) => other === island) ? [i] : []))];
+    off.set(island, lands);
+    const least = Math.min(radius, across * ROOM.least);
+    const roomIn = (tried: readonly Placed[]) => {
+      const at = spotsOf(tried);
+      return Math.min(...lands.map(i => farFrom(at[i].at, at[island].at) - reachOf(i, tried, at, across))) / (1 + STRAIT);
+    };
+    const put = (far: number, distance: number) => all.map((thing, i) => (i === island ? { ...thing, radius: far, where: thing.where.map(one => (one.from === relation.from ? { ...one, distance } : one)) } : thing));
+    let { distance } = relation;
+    let room = roomIn(put(least, distance));
+    for (let i = 0; i < OUTWARD.tries && room < least && relation.words?.distance === ''; i++) {
+      distance += Math.max((least - room) * (1 + STRAIT), across * OUTWARD.by);
+      room = roomIn(put(least, distance));
+    }
+    all = put(clamp(room, least, radius), room < least ? relation.distance : distance);
+  }
+  return { things: all, off };
 }
 
 /** An island among the things of a world. */
