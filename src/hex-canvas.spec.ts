@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HexCanvas, WATER_CANVASES } from './hex-canvas.js';
+import { centerIn } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import type { MapSnapshot } from './map-canvases.js';
 import { FILTERS } from './map-filter.js';
@@ -12,8 +13,8 @@ import { firstDifference, joinedPicture } from './testing/picture-compare.js';
 import type { LookKind } from './looks.js';
 import { movingBox } from './tile-change.js';
 import { Land } from './tile-land.js';
-import { paintMap, waterPainter } from './tile-paint.js';
-import type { Pixels } from './tile-pixels.js';
+import { frontPainter, paintMap, waterPainter } from './tile-paint.js';
+import { emptyPixels, type Pixels } from './tile-pixels.js';
 import { hexScene, pictureSize, type PixelBox } from './hex-scene.js';
 
 const SIZE = 20;
@@ -498,6 +499,29 @@ describe('HexCanvas', () => {
       expect(frontOf(box, 0)!.data).toEqual(before);
       hex.dispose();
       expect(frontOf(box, 0)).toBeNull();
+    });
+
+    it('goes by the way up a mountain that they are on, with their feet under the middle of the box', async () => {
+      const map = letterMap(['mmmmmmmm', 'mmmmmmmm', 'mmmmmmmm', 'mmrrrrmm', 'mmmmmmmm', 'mmmmmmmm'], { m: 'mountain', r: { kind: 'road', climb: 'natural' } });
+      await show(map);
+      const land = new Land(hexScene(map));
+      const boxAt = (middle: number, feet: number) => ({ left: middle - 8, top: feet - 24, right: middle + 8, bottom: feet });
+      const alphasOf = ({ data }: { data: Uint8ClampedArray }) => data.filter((_, at) => at % 4 === 3);
+      const hiddenOn = (box: PixelBox, feet: number, onWay: number | null) => alphasOf(frontPainter(land)(box, feet, onWay) ?? emptyPixels(box.right - box.left, box.bottom - box.top));
+      const { x: west, y } = centerIn(land.scene, 3 * 8 + 2);
+      const feet = Math.round(y * 24);
+      // In the first cell of the way and in its last one, each with one side of the box past it.
+      for (const middle of [Math.round(west * 24) - 6, Math.round((west + 3) * 24) + 6]) {
+        const box = boxAt(middle, feet);
+        expect(alphasOf(frontOf(box, feet) ?? emptyPixels(16, 24))).toEqual(hiddenOn(box, feet, y + 1));
+        expect(hiddenOn(box, feet, y + 1)).not.toEqual(hiddenOn(box, feet, null));
+        // A picture can have room under the feet.
+        const lower = { ...box, bottom: feet + 30 };
+        expect(alphasOf(frontOf(lower, feet)!)).toEqual(hiddenOn(lower, feet, y + 1));
+        expect(hiddenOn(lower, feet, y + 1)).not.toEqual(hiddenOn(lower, feet, null));
+        const north = boxAt(middle, feet - 36);
+        expect(alphasOf(frontOf(north, feet - 36)!)).toEqual(hiddenOn(north, feet - 36, null));
+      }
     });
 
     it('is empty where the map is not painted yet', async () => {

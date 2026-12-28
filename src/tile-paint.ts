@@ -103,10 +103,11 @@ export function waterPainter(land: Land): (box: PixelBox) => readonly Pixels[] |
 
 /**
  * Paints how much of each pixel of a part of the picture of `land` is hidden by what stands there with its foot south of `feet`, in pixels of the picture, or floats above it: as the
- * alpha of black pixels; null where nothing is. Any two parts agree where they meet.
+ * alpha of black pixels; null where nothing is. Somebody on a way that climbs has their place where that comes in the order from north to south, `onWay`, in cells: what carries it comes before it, and
+ * its foot may be further south than theirs. No way that climbs and no such water hides anybody. Any two parts agree where they meet.
  */
-export function frontPainter(land: Land): (box: PixelBox, feet: number) => Pixels | null {
-  return (box, feet) => new Painter(land, box, false).front(feet);
+export function frontPainter(land: Land): (box: PixelBox, feet: number, onWay?: number | null) => Pixels | null {
+  return (box, feet, onWay = null) => new Painter(land, box, false).front(feet, onWay);
 }
 
 /** The side of the uniform land a sample is cut from, in cells, and of a sample with props that grow, which only show together. */
@@ -219,8 +220,9 @@ class Painter {
   private lights: Pixels | null = null;
   private shining: Pixels | null = null;
   private unseen: Pixels | null = null;
-  /** What {@link front} gives, null until something is drawn that counts for it. */
+  /** What {@link front} gives, null until something is drawn that counts for it, and whether what is drawn does. */
   private hidden: Pixels | null = null;
+  private isInFront = false;
 
   constructor(private readonly land: Land, private readonly box: PixelBox, private readonly isGuided: boolean) {
     const scene = land.risen;
@@ -241,8 +243,8 @@ class Painter {
     return { picture, lights, shining, unseen };
   }
 
-  front(feet: number): Pixels | null {
-    this.props(feet);
+  front(feet: number, onWay: number | null): Pixels | null {
+    this.props(order => (onWay === null ? Math.round(order * this.scene.side) > feet : order > onWay));
     return this.hidden?.data.some(part => part > 0) ? this.hidden : null;
   }
 
@@ -309,7 +311,7 @@ class Painter {
     if (this.lights) hideLight(this.lights, at, share);
     if (this.shining) hideLight(this.shining, at, share);
     if (this.unseen) hideLight(this.unseen, at, share);
-    if (this.hidden) layOver(this.hidden, at, BLACK, share);
+    if (this.isInFront) layOver(this.hidden ??= emptyPixels(this.width, this.height), at, BLACK, share);
   }
 
   /** Draws what lies over the ground. */
@@ -362,12 +364,12 @@ class Painter {
     return inside < RIM ? look.rim : color;
   }
 
-  /** Draws what stands on the ground and floats over it, from north to south; what has its foot south of `feet`, in pixels, counts for {@link front}. */
-  private props(feet = Infinity): void {
+  /** Draws what stands on the ground and floats over it, from north to south; what `isInFront` by its place in that order, in cells, counts for {@link front}. */
+  private props(isInFront: (order: number) => boolean = () => false): void {
     const { scene, scene: { side, terrain, land: lands }, box, land } = this;
     const { relief, city, sky, climbs, propReach: { drawn } } = land;
     const part = partOf(box, side);
-    const standing: { readonly order: number; readonly draw: () => void }[] = [];
+    const standing: { readonly order: number; readonly isFlat?: true; readonly draw: () => void }[] = [];
     const stand = <T extends { readonly foot: number }>(things: readonly T[], draw: (thing: T) => void) => {
       for (const thing of things) standing.push({ order: thing.foot, draw: () => draw(thing) });
     };
@@ -379,14 +381,14 @@ class Painter {
       if (terrain[cell] === UNSEEN) continue;
       stand(land.propsOf(cell), prop => this.prop(prop, lands[cell]));
       for (const grown of relief?.reachingInto(cell, part) ?? []) standing.push({ order: grown.order, draw: () => this.grown(grown, lands[cell]) });
-      for (const piece of climbs?.piecesIn(cell, box) ?? []) standing.push({ order: piece.order, draw: () => this.stamp(piece, piece, NOBODY) });
+      for (const piece of climbs?.piecesIn(cell, box) ?? []) standing.push({ order: piece.order, isFlat: true, draw: () => this.stamp(piece, piece, NOBODY) });
       stand(land.wallsOf(cell), piece => this.stamp(piece, piece, WALL));
       stand(land.towersOf(cell), tower => this.prop(tower, WALL));
       for (const floating of sky?.over(cell) ?? []) standing.push({ order: floating.foot + (floating.isBehind ? -OFF_GROUND : OFF_GROUND), draw: () => this.prop(floating, NOBODY, floating.share) });
     }
     this.standers.fill(NOBODY);
-    for (const { order, draw } of standing.sort((a, b) => a.order - b.order)) {
-      if (Math.round(order * side) > feet) this.hidden ??= emptyPixels(this.width, this.height);
+    for (const { order, isFlat, draw } of standing.sort((a, b) => a.order - b.order)) {
+      this.isInFront = !isFlat && isInFront(order);
       draw();
     }
   }

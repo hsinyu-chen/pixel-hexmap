@@ -73,6 +73,11 @@ export class Climbs {
     return this.isNear(point, AT_POINT) && this.ways.isWayAt(point);
   }
 
+  /** {@link ClimbWays.orderAt}. */
+  orderAt(point: MapPoint): number | null {
+    return this.isNear(point, AT_POINT) ? this.ways.orderAt(point) : null;
+  }
+
   /** {@link ClimbPieces.keyOf}; empty where none climbs. */
   keyOf(cell: number): string {
     return this.apart[cell] === 0 ? this.pieces.keyOf(cell) : '';

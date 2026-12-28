@@ -163,3 +163,35 @@ describe('a part of a map', () => {
     expect(some).toBeGreaterThan(80);
   });
 });
+
+describe('the way that somebody is on', () => {
+  const scene = sceneOf(['mmmmmmmmmm', 'mmmmrmmmmm', 'mmmmrmmmmm', 'rrrrrrrrrr', 'mmmmmmmmmm', 'mmmmmmmmmm', 'wwwwwwwwww', 'mmmmmmmmmm']);
+  const { ways } = climbsOf(scene);
+
+  it('is the nearest one, by the mountain that it runs on there', () => {
+    const orders = new Set<number>();
+    for (const { of, stops } of [...linesOf(scene).values()].flat()) {
+      if (scene.looks[of].liquid) continue;
+      for (const stop of stops) {
+        const order = ways.orderAt(stop)!;
+        // Where two meet either is under the feet.
+        const under = ways.linesNear({ west: stop.x - 2, north: stop.y - 2, east: stop.x + 2, south: stop.y + 2 }).flatMap(line => line.stops).filter(other => farFrom(other, stop) < 1e-9).map(other => other.order);
+        expect(under).toContain(order);
+        orders.add(order);
+      }
+    }
+    expect(orders.size).toBeGreaterThan(2);
+  });
+
+  it('is the one through the cell for somebody anywhere else in that', () => {
+    const middle = centerIn(scene, 3 * 10 + 7);
+    const aside = [0.4, -0.4].map(y => ({ x: middle.x, y: middle.y + y }));
+    expect(aside.map(point => ways.isWayAt(point))).toEqual([false, false]);
+    expect(aside.map(point => ways.orderAt(point))).toEqual([middle.y + 1, middle.y + 1]);
+  });
+
+  it('is none in a cell without a way that nothing bends into, on a water and off the map', () => {
+    const points = [centerIn(scene, 4 * 10 + 7), centerIn(scene, 6 * 10 + 5), { x: -3, y: 3 }];
+    expect(points.map(point => ways.orderAt(point))).toEqual([null, null, null]);
+  });
+});

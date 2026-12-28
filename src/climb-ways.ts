@@ -1,5 +1,5 @@
 import { CLIMB_ROOM, type ClimbCells } from './climb-cells.js';
-import { SIDES, besideIn, centerIn, type CellRect, type MapPoint } from './hex-layout.js';
+import { SIDES, besideIn, cellIn, centerIn, type CellRect, type MapPoint } from './hex-layout.js';
 import type { HexScene } from './hex-scene.js';
 import type { Bands } from './tile-bands.js';
 import type { Box } from './tile-box.js';
@@ -96,7 +96,22 @@ export class ClimbWays {
 
   /** Whether a way, not a water, runs over a point. */
   isWayAt(point: MapPoint): boolean {
-    return this.linesAt(point).some(({ of, stops }) => !this.scene.looks[of].liquid && stops.some(({ x, y, half }) => Math.hypot(x - point.x, y - point.y) < half));
+    return this.linesAt(point).some(line => this.isWay(line) && line.stops.some(stop => isOver(stop, point)));
+  }
+
+  /** Where in the order from north to south the way comes that somebody at a point is on: the nearest of what runs over that or through the cell it is in; null for none. */
+  orderAt(point: MapPoint): number | null {
+    const cell = cellIn(this.scene, point);
+    const inCell = cell < 0 ? [] : this.linesIn(cell);
+    let [order, least]: [number | null, number] = [null, Infinity];
+    for (const line of [...inCell, ...this.linesAt(point)]) {
+      if (!this.isWay(line)) continue;
+      for (const stop of line.stops) {
+        const off = farOff(stop, point);
+        if (off < least && (inCell.includes(line) || isOver(stop, point))) [order, least] = [stop.order, off];
+      }
+    }
+    return order;
   }
 
   /** Whether the foot of something at a point would show on what climbs, or in the rock right below a way. */
@@ -107,6 +122,10 @@ export class ClimbWays {
       if (x < box.left - 0.1 || x > box.right + 0.1 || y < box.top - 0.02 || y > box.bottom + below) return false;
       return stops.some((stop, i) => i % 3 === 0 && Math.abs(stop.x - x) < stop.half + 0.1 && y - stop.y > -stop.half - 0.02 && y - stop.y < stop.half + below);
     });
+  }
+
+  private isWay({ of }: Line): boolean {
+    return !this.scene.looks[of].liquid;
   }
 
   /** The lines that can be at a point. */
@@ -174,6 +193,15 @@ export class ClimbWays {
   private isFlat(cell: number): boolean {
     return cell >= 0 && !this.cells.climbs(cell);
   }
+}
+
+function farOff({ x, y }: MapPoint, point: MapPoint): number {
+  return Math.hypot(x - point.x, y - point.y);
+}
+
+/** Whether a line covers a point at one of its stops. */
+function isOver(stop: Stop, point: MapPoint): boolean {
+  return farOff(stop, point) < stop.half;
 }
 
 /** What a line along `stops` covers lies in, in cells. */
