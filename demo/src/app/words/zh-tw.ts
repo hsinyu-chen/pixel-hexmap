@@ -3,11 +3,13 @@ import type { Words } from './en';
 /** All that the page says in the Chinese of Taiwan. */
 export const ZH_TW: Words = {
   title: 'pixel-hexmap：LLM 優先的像素風六角格地圖產生器',
-  intro: '像素風的六角格地圖，給一份資料就畫得出來。這一張可以直接畫。',
+  intro: '像素風的六角格地圖，給一份資料就畫得出來。',
+  introPaint: '這一張可以直接畫。',
   savePicture: '存成圖片',
   copyLink: '複製連結',
 
   map: '地圖',
+  mapOf: name => `${name}的地圖`,
   view: '顯示',
   fog: '戰爭迷霧',
   timeOfDay: '時刻',
@@ -28,6 +30,10 @@ export const ZH_TW: Words = {
   paintWith: block => `在那一格畫上「${block}」`,
   cell: (col, row, what) => `第 ${col} 欄第 ${row} 列：${what}`,
   unseen: '還沒看過',
+  mapMoves: '方向鍵移動地圖。',
+  toLookAt: '這張地圖是用來看的：拖曳移動，放大就看得到城裡。',
+  onlyFromFar: '這個瀏覽器做不出近看的地圖，只能從遠處看。',
+  gettingBetter: '正在補上細節…',
   notPainted: '這個瀏覽器畫不出地圖。',
 
   sidebar: '圖塊、地圖與風格',
@@ -183,11 +189,12 @@ export const ZH_TW: Words = {
   codeNotCopied: '這個瀏覽器沒有複製成功，請自己選取再複製。',
 
   readyMade: '現成地圖',
-  readyHelp: '打開之後一樣可以畫，複製連結會連你畫的一起帶走。',
+  readyHelp: '除了王國，打開之後一樣可以畫，複製連結會連你畫的一起帶走。',
   opening: '正在打開地圖…',
   openMap: map => `打開「${map}」`,
   readyMaps: {
     taiwan: { name: '台灣', about: '用公開圖資轉成的真實地形，571 × 775 格，一格 500 公尺。山脈、河川、城鎮和主要道路都在實際的位置。' },
+    kingdom: { name: '王國', about: '故事裡的一個國家，寬 800 公里。放大就看得到城裡的街道、城區和建築，一格 150 公尺。' },
     island: { name: '島', about: '一座小島，有圍著城牆的城、港邊的城區和雪山。' },
     village: { name: '村莊', about: '拉近看的村莊，看得到一棟棟房子、菜園和廣場。' },
   },

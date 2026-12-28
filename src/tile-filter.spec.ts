@@ -43,6 +43,21 @@ describe('paintMap with filters', () => {
     for (const none of [[], [null], [{ ...remembered, cells: [] }]]) expect(firstDifference(paintMap(scene, none), paintMap(scene))).toBeNull();
   });
 
+  it('paints of a box what the whole picture has there', () => {
+    const land = letterMap(['ggtgg', 'gmmwg', 'gftwg', 'ggrrr', 'ggggg'], { g: 'grass', t: 'town', m: 'mountain', w: 'lake', f: 'forest', r: 'road' });
+    const box = { left: 31, top: 17, right: 83, bottom: 61 };
+    for (const filters of [[], [night, { ...remembered, cells: [7, 8, 12] }]]) {
+      const [whole, part] = [paintMap(hexScene(land), filters), paintMap(hexScene(land), filters, box)];
+      expect([part.width, part.height]).toEqual([52, 44]);
+      const rows = Array.from({ length: 44 }, (_, y) => [...whole.data.subarray(((17 + y) * whole.width + 31) * 4, ((17 + y) * whole.width + 83) * 4)]);
+      expect([...part.data]).toEqual(rows.flat());
+    }
+  });
+
+  it.each([{ left: -1, top: 0, right: 9, bottom: 9 }, { left: 0, top: 0, right: 9, bottom: 9999 }, { left: 0.5, top: 0, right: 9, bottom: 9 }, { left: 9, top: 0, right: 9, bottom: 9 }])('throws for a box that is not in the picture: %o', box => {
+    expect(() => paintMap(scene, [], box)).toThrow('not one of whole pixels in the picture');
+  });
+
   it('lays each filter over those before it', () => {
     const [red, blue]: MapFilter[] = [{ color: '#ff0000', opacity: 0.5 }, { color: '#0000ff', opacity: 0.25 }];
     const [first, second] = [[red, blue], [blue, red]].map(filters => colorAt(paintMap(scene, filters), 60, 60));

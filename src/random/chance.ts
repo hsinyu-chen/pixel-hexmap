@@ -65,10 +65,13 @@ export class Chance {
 /** Smooth hills and hollows from -1 to 1, about one to a step of 1, that show nothing of a grid: the simplex noise of Ken Perlin. */
 function rolling(x: number, y: number, salt: number): number {
   const skew = (x + y) * SKEW;
-  const [i, j] = [Math.floor(x + skew), Math.floor(y + skew)];
+  const i = Math.floor(x + skew);
+  const j = Math.floor(y + skew);
   const back = (i + j) * UNSKEW;
-  const [dx, dy] = [x - i + back, y - j + back];
-  const [stepI, stepJ] = dx > dy ? [1, 0] : [0, 1];
+  const dx = x - i + back;
+  const dy = y - j + back;
+  const stepI = dx > dy ? 1 : 0;
+  const stepJ = 1 - stepI;
   return 70 * (
     slope(dx, dy, i, j, salt)
     + slope(dx - stepI + UNSKEW, dy - stepJ + UNSKEW, i + stepI, j + stepJ, salt)
@@ -80,8 +83,8 @@ function rolling(x: number, y: number, salt: number): number {
 function slope(dx: number, dy: number, i: number, j: number, salt: number): number {
   const near = 0.5 - dx * dx - dy * dy;
   if (near <= 0) return 0;
-  const [x, y] = SLOPES[Math.floor(hash(i, j, salt) * SLOPES.length)];
-  return near * near * near * near * (x * dx + y * dy);
+  const way = SLOPES[Math.floor(hash(i, j, salt) * SLOPES.length)];
+  return near * near * near * near * (way[0] * dx + way[1] * dy);
 }
 
 /**

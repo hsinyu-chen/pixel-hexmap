@@ -73,6 +73,8 @@ export class HexView {
   private hasFailed = false;
   private showing: { readonly resolve: (isShown: boolean) => void; readonly reject: (error: unknown) => void } | null = null;
 
+  private onRough: (() => void) | null = null;
+
   private filters: readonly (MapFilter | PartFilter)[] = [];
   /** What shows, and what does once all of that in sight is painted. */
   private look: Look = { isLit: false, regions: [] };
@@ -117,13 +119,18 @@ export class HexView {
    *
    * A map of `levels` is asked for its cells as they are needed, 256 × 256 at a time and four of these at once at most from each level, and shows what the next level has where they are not there yet. Where some
    * cannot be had, or not be painted, it stays like that: the rest goes on, and they are asked for again once somebody sees them anew. The first time this rejects, also where it is the cells of a filter. The box is as large as its first level is.
+   *
+   * `onRough` is called once, before this resolves, as soon as something shows everywhere in sight, be it from one of the farther levels or the picture of a map as large before this one; not once another map comes. Where this rejects for a
+   * part of a map of `levels`, it can still be called after that.
    */
-  async show(map: HexMap | MapOfLevels): Promise<boolean> {
+  async show(map: HexMap | MapOfLevels, { onRough = null }: { readonly onRough?: (() => void) | null } = {}): Promise<boolean> {
     if (this.isDisposed) return false;
     const take = 'levels' in map ? this.partedTaker(map) : this.wholeTaker(map);
     this.showing?.resolve(false);
     return new Promise((resolve, reject) => {
       this.showing = { resolve, reject };
+      // One of its own for each map: the same function can be given again.
+      this.onRough = onRough && (() => onRough());
       take();
     });
   }
@@ -184,7 +191,7 @@ export class HexView {
     this.stage.dispose();
     this.frame.remove();
     this.parted?.end();
-    this.levels = this.asked = null;
+    this.levels = this.asked = this.onRough = null;
     this.finish(false);
   }
 
@@ -371,7 +378,7 @@ export class HexView {
     this.isComparing = false;
     if (this.showing && !this.asked) {
       this.showing.reject(error);
-      this.showing = null;
+      this.showing = this.onRough = null;
     } else if (!this.showing) reportError(error);
     this.takeMap();
   }
@@ -445,6 +452,12 @@ export class HexView {
     return this.seen.every(spot => this.partsIn(spot) ?? this.parted?.isGivenUp(spot));
   }
 
+  /** Whether something shows everywhere in sight, of whatever level. */
+  private get isRough(): boolean {
+    const spots = [...this.seen, ...this.under];
+    return spots.length === 0 || spots.some(({ level }) => spots.every(spot => spot.level !== level || this.partsIn(spot)));
+  }
+
   /** Whether the next look is there for all in sight, and for what shows right around that, which can be scrolled into sight at once, or is late. */
   private get isReady(): boolean {
     const { store, parted, nextLook } = this;
@@ -466,10 +479,22 @@ export class HexView {
     for (this.takeFilters(); this.nextLook !== this.look && this.isReady; this.takeFilters()) this.turn();
     if (this.isWhole) this.stage.settle();
     else if (this.leveled?.isLate && this.seen.some(spot => this.partsIn(spot))) this.stage.reveal();
+    this.tellRough();
     if (this.hasFailed) return;
     this.ask();
     this.tell();
     if (!this.asked && !this.isComparing && this.nextLook === this.look && this.seen.every(spot => this.isDone(spot))) this.finish(true);
+  }
+
+  /** Has whoever showed the map know that there is something to see; not before the page goes on, as they can do anything then, and be wrong. */
+  private tellRough(): void {
+    const { onRough } = this;
+    if (!onRough || this.asked || !this.isRough) return;
+    queueMicrotask(() => {
+      if (this.onRough !== onRough) return;
+      this.onRough = null;
+      onRough();
+    });
   }
 
   /** Shows the next look. */

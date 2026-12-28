@@ -14,6 +14,7 @@ import { MapShelf } from './map-shelf/map-shelf';
 import { MapStage } from './map-stage/map-stage';
 import { MapState, asItComes, type Tool } from './map-state';
 import { MAP_DATA, isReadyMapId, whenReady, type ReadyMapId } from './ready-maps';
+import { NearMaps } from './near-map/near-maps';
 import { RecipeEditor } from './recipe-editor/recipe-editor';
 import { packed, unpacked } from './share';
 import { StylePicker } from './style-picker/style-picker';
@@ -37,6 +38,7 @@ export class App {
   protected readonly state = inject(MapState);
   protected readonly day = inject(Day);
   protected readonly hdr = inject(Hdr);
+  protected readonly nearMaps = inject(NearMaps);
   protected readonly language = inject(Language);
   protected readonly words = this.language.words;
   private readonly makings = [inject(BlockMaking), inject(MapMaking)];
@@ -50,7 +52,7 @@ export class App {
   /** Who has a right to the data of the map there is, which has to show with it. */
   protected readonly dataOf = computed(() => {
     const ready = this.state.ready();
-    return ready && MAP_DATA[ready]?.map(({ owner }) => owner).join(' · ');
+    return ready && MAP_DATA[ready.id]?.map(({ owner }) => owner).join(' · ');
   });
   protected readonly otherLanguages = computed(() => (Object.keys(LANGUAGES) as LanguageId[]).filter(id => id !== this.language.id()).map(id => ({ id, name: LANGUAGES[id].name })));
   protected readonly tabs = TABS;
@@ -115,8 +117,7 @@ export class App {
 
   protected async share(): Promise<void> {
     const ready = this.state.ready();
-    const isAsItCame = ready !== null && this.state.isAs(asItComes(await whenReady(ready)));
-    const map = isAsItCame ? ready : await packed(this.state.shared()).then(text => text && LINK_KEY + text);
+    const map = ready && this.state.isAs(asItComes(ready)) ? ready.id : await packed(this.state.shared()).then(text => text && LINK_KEY + text);
     if (map === null) return this.tell(this.words().linkTooLong);
     const link = `${this.document.location.href.split('#')[0]}#${map}`;
     try {

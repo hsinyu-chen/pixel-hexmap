@@ -1,3 +1,4 @@
+import { eachOnce, headingOf, isKeyOf, isOneOf, listOf, namesOf, textOf } from './answer-values.js';
 import type { MapPoint } from './hex-layout.js';
 import { CLIMATES, type ClimateName } from './random/biomes.js';
 import { farFrom } from './random/grid.js';
@@ -5,14 +6,12 @@ import { DIRECTIONS, WAYS, type Direction, type World, type WorldRiver } from '.
 import type { MapProblem } from './random/world-problem.js';
 import { clamp, isRecord } from './tile-values.js';
 import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
-import { numberIn } from './world-said.js';
+import { distanceSaid, isDistance } from './world-said.js';
 import { FARTHEST, USUAL_OFF, apart, guessesOf, harboured, isSamePoint, isWordless, offLand, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
 
 const DIRECTION_NAMES = Object.keys(DIRECTIONS) as readonly Direction[];
 /** With more than `far` times as far as the map goes the unit was not meant, where the number alone is at least `near` of that. */
 const MISREAD = { far: 1.5, near: 0.1 } as const;
-/** How far off a length that is worked out can be, as a part of it: nobody says how fast one travels. With 0.25 the 60 minutes of an hour, or the 30 days of a month, would be one. */
-const WORKED_OUT = { length: 0.05, travel: 0.24 } as const;
 /** How far the other way a map goes at least, against its longer side. */
 const NARROW = 0.6;
 
@@ -418,24 +417,3 @@ function relationOf(thing: Pick<Placed, 'of' | 'name'>, { from, heading, directi
   const isHere = (distance === 0 && !isAside) || (direction === 'here' && !textOf(said));
   return [{ from: textOf(from), direction: isHere ? 'here' : isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far, words: { ...(heading !== undefined && { direction: headingOf(heading) }), ...(said !== undefined && { distance: textOf(said) }) } }];
 }
-
-/** `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with `unit` left as it was. */
-function distanceSaid(distance: number, unit: keyof typeof LENGTHS, said: string): number {
-  const number = numberIn(said);
-  const slack = /_(on|by)_/.test(unit) ? WORKED_OUT.travel : WORKED_OUT.length;
-  const isWorkedOut = (far: number) => Math.abs(distance - far) < far * slack;
-  return number !== null && number !== distance && [1, 1000].some(per => isWorkedOut(number * LENGTHS[unit] * per)) ? number : distance;
-}
-
-const isDistance = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value < Infinity;
-/** The words of a setting for a direction. Some models write a word of the question there instead, where the setting has none. */
-const headingOf = (value: unknown) => (/^(here|none|unsaid)$/i.test(textOf(value)) ? '' : textOf(value));
-const textOf = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-const isOneOf = <T extends string>(words: readonly T[]) => (value: unknown): value is T => (words as readonly unknown[]).includes(value);
-const isKeyOf = <K extends string>(words: Readonly<Record<K, unknown>>, value: unknown): value is K => typeof value === 'string' && Object.hasOwn(words, value);
-/** The first `most` names of a list, each once. */
-const namesOf = (value: unknown, most: number): string[] => [...new Set((Array.isArray(value) ? value : []).slice(0, most).map(textOf).filter(Boolean))];
-/** The first `most` of a list of things with a name, one for each name. */
-const eachOnce = (value: unknown, most: number) => listOf(value, most).filter(({ name }, i, all) => all.findIndex(other => textOf(other['name']) === textOf(name)) === i);
-/** The first `most` of a list, each as a record. */
-const listOf = (value: unknown, most: number): Record<string, unknown>[] => (Array.isArray(value) ? value : []).slice(0, most).filter(isRecord);

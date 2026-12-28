@@ -168,7 +168,7 @@ describe('any map with hills, mountains, markers, water and cells never seen', (
       const [before, next] = [map, changedMap(map, seed)].map(some => new Land(hexScene(some)));
       return { before, next, old: wholePicture(before), now: wholePicture(next) };
     });
-  }, 60_000);
+  });
 
   it('is repainted wherever a changed cell changes it', () => {
     const missed = drawn.flatMap(({ before, next, old, now }, seed) => {

@@ -8,6 +8,7 @@ import { MOST_ADDED } from '../blocks';
 import { BuiltIn, type Availability } from '../models/built-in';
 import { BUILT_IN, SavedModels } from '../models/saved-models';
 import { packed } from '../share';
+import { eventually } from '../testing/eventually';
 import { BlockMaking } from './block-making';
 
 const GLASS = {
@@ -120,7 +121,7 @@ describe('BlockMaker', () => {
     await draw();
     await openTab(2);
     page.asked[0].answer({ text: JSON.stringify(GLASS) });
-    await vi.waitFor(() => expect(page.state.isAdded()).toBe(true));
+    await eventually(() => expect(page.state.isAdded()).toBe(true));
     await openTab(0);
     expect(told()).toContain('“Glass” is added');
     expect(maker().querySelector<HTMLInputElement>('input[name=sentence]')!.value).toBe('Glass');
@@ -131,7 +132,7 @@ describe('BlockMaker', () => {
     await type('Glass');
     await draw();
     location.hash = `map=${await packed({ ...page.state.shared(), style: 'oasis' })}`;
-    await vi.waitFor(() => expect(page.state.styleId()).toBe('oasis'));
+    await eventually(() => expect(page.state.styleId()).toBe('oasis'));
     await page.fixture.whenStable();
     expect(button('Stop')).toBeUndefined();
     expect(told()).toContain('You opened another map');
@@ -163,14 +164,14 @@ describe('BlockMaker', () => {
     await type('Glass');
     const reading = vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new Error('no'); });
     await visit(available);
-    await vi.waitFor(() => expect(told()).toBe('Your saved models cannot be read right now.'));
+    await eventually(() => expect(told()).toBe('Your saved models cannot be read right now.'));
     expect(await violations()).toEqual([]);
     await press('Try again');
     expect(told()).toBe('Your saved models cannot be read right now.');
     reading.mockRestore();
     button('Try again')!.focus();
     await press('Try again');
-    await vi.waitFor(() => expect(maker().querySelector('select')?.value).toBe('Mine'));
+    await eventually(() => expect(maker().querySelector('select')?.value).toBe('Mine'));
     await page.fixture.whenStable();
     expect([button('Try again'), told(), button('Draw it')!.disabled]).toEqual([undefined, '', false]);
     expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
@@ -335,11 +336,11 @@ describe('BlockMaker', () => {
     await type('Glass');
     expect(await violations()).toEqual([]);
     maker().querySelector<HTMLButtonElement>('.main')!.click();
-    await vi.waitFor(() => expect(page.asked.length).toBe(1));
+    await eventually(() => expect(page.asked.length).toBe(1));
     await page.fixture.whenStable();
     expect(await violations()).toEqual([]);
     page.asked[0].answer(new TypeError('Failed to fetch'));
-    await vi.waitFor(() => expect(maker().querySelector('.failed')).not.toBeNull());
+    await eventually(() => expect(maker().querySelector('.failed')).not.toBeNull());
     expect(await violations()).toEqual([]);
   });
 
@@ -362,9 +363,9 @@ describe('BlockMaker', () => {
       expect([...maker().querySelectorAll('.notes li')].map(({ textContent }) => textContent).join()).toContain('needs no key and costs nothing');
       await type('Glass');
       await press('Draw it');
-      await vi.waitFor(() => expect(browser.asked).toEqual(['Terrain: Glass']));
+      await eventually(() => expect(browser.asked).toEqual(['Terrain: Glass']));
       browser.answer(JSON.stringify(GLASS));
-      await vi.waitFor(() => expect(page.state.block().name).toBe('Glass'));
+      await eventually(() => expect(page.state.block().name).toBe('Glass'));
       expect(page.asked).toEqual([]);
     });
 
@@ -376,7 +377,7 @@ describe('BlockMaker', () => {
       expect(parts()).toBeNull();
       await type('Glass');
       await press('Draw it');
-      await vi.waitFor(() => expect(browser.asked.length).toBe(1));
+      await eventually(() => expect(browser.asked.length).toBe(1));
       expect(browser.systems.at(-1)).toBe(LOOK_PROMPTS.parts.system);
       await press('Stop');
       await choose('Mine');
@@ -389,10 +390,10 @@ describe('BlockMaker', () => {
       await saved('Paid');
       expect(select().value).toBe(BUILT_IN);
       const browser = await visit('available');
-      await vi.waitFor(() => expect(select().value).toBe(BUILT_IN));
+      await eventually(() => expect(select().value).toBe(BUILT_IN));
       await type('Glass');
       await press('Draw it');
-      await vi.waitFor(() => expect(browser.asked).toEqual(['Terrain: Glass']));
+      await eventually(() => expect(browser.asked).toEqual(['Terrain: Glass']));
       expect(page.asked).toEqual([]);
     });
 
@@ -423,7 +424,7 @@ describe('BlockMaker', () => {
       await openTab(0);
       expect(maker().querySelector('.clock')!.textContent).toBe('Getting it ready…');
       browser.arrive();
-      await vi.waitFor(() => expect(button('Draw it')!.disabled).toBe(false));
+      await eventually(() => expect(button('Draw it')!.disabled).toBe(false));
       expect(told()).toBe('The model is there now.');
     });
 
@@ -431,7 +432,7 @@ describe('BlockMaker', () => {
       const browser = await visit('downloading');
       expect(browser.createdFrom).toEqual([]);
       await press('Use the one built in');
-      await vi.waitFor(() => expect(maker().querySelector('progress')).not.toBeNull());
+      await eventually(() => expect(maker().querySelector('progress')).not.toBeNull());
       expect([button('Download it'), browser.createdFrom]).toEqual([undefined, ['downloading']]);
       browser.progress(0.5);
       await page.fixture.whenStable();
@@ -443,7 +444,7 @@ describe('BlockMaker', () => {
       await press('Use the one built in');
       await press('Download it');
       browser.fail(new DOMException('no network', 'NetworkError'));
-      await vi.waitFor(() => expect(told()).toContain('Check your internet connection'));
+      await eventually(() => expect(told()).toContain('Check your internet connection'));
       expect(maker().querySelector('.told.failed')).not.toBeNull();
       await press('Download it');
       expect(told()).toContain('is downloading the model');
@@ -457,7 +458,7 @@ describe('BlockMaker', () => {
         return browser;
       };
       const isOffered = async (browser: Awaited<ReturnType<typeof visit>>) => {
-        await vi.waitFor(() => expect(button('Download it')).toBeDefined());
+        await eventually(() => expect(button('Download it')).toBeDefined());
         await new Promise(resolve => setTimeout(resolve));
         expect(browser.createdFrom).toEqual([]);
       };
@@ -488,7 +489,7 @@ describe('BlockMaker', () => {
         browser.available = 'downloadable';
         await type('Glass');
         await press('Draw it');
-        await vi.waitFor(() => expect(told()).toContain('has removed its model'));
+        await eventually(() => expect(told()).toContain('has removed its model'));
         await isOffered(browser);
       });
     });
@@ -499,7 +500,7 @@ describe('BlockMaker', () => {
       browser.available = 'downloadable';
       await type('Glass');
       await press('Draw it');
-      await vi.waitFor(() => expect(told()).toContain('has removed its model'));
+      await eventually(() => expect(told()).toContain('has removed its model'));
       await page.fixture.whenStable();
       await press('Download it');
       expect(told()).toContain('is downloading the model');
@@ -508,14 +509,14 @@ describe('BlockMaker', () => {
       await answer();
       expect(told()).toContain('“Glass” is added');
       browser.arrive();
-      await vi.waitFor(() => expect(TestBed.inject(BuiltIn).isReady()).toBe(true));
+      await eventually(() => expect(TestBed.inject(BuiltIn).isReady()).toBe(true));
       await page.fixture.whenStable();
       expect(told()).toContain('“Glass” is added');
       await choose(BUILT_IN);
       expect([...maker().querySelectorAll('.told')].map(({ textContent }) => textContent)).toEqual(['The model is there now.', expect.stringContaining('“Glass” is added')]);
       expect(maker().querySelector('.told.failed')).toBeNull();
       await press('Draw it');
-      await vi.waitFor(() => expect(browser.asked.length).toBe(1));
+      await eventually(() => expect(browser.asked.length).toBe(1));
       await press('Stop');
       expect(told()).toMatch(/^“Glass” is added/);
     });
@@ -539,7 +540,7 @@ describe('BlockMaker', () => {
         'during a download': async browser => {
           browser.available = 'downloadable';
           await press('Draw it');
-          await vi.waitFor(() => expect(button('Download it')).toBeDefined());
+          await eventually(() => expect(button('Download it')).toBeDefined());
           await press('Download it');
           browser.available = 'unavailable';
           browser.fail(new DOMException('', 'NetworkError'));
@@ -553,7 +554,7 @@ describe('BlockMaker', () => {
         await (others.length > 0 ? choose(BUILT_IN) : press('Use the one built in'));
         await type('Glass');
         await finds[when](browser);
-        await vi.waitFor(() => expect(GONE.some(text => told().includes(text))).toBe(true));
+        await eventually(() => expect(GONE.some(text => told().includes(text))).toBe(true));
         await page.fixture.whenStable();
         expect(await violations()).toEqual([]);
         expect([page.asked, browser.asked, TestBed.inject(BlockMaking).sentence()]).toEqual([[], [], 'Glass']);
@@ -596,7 +597,7 @@ describe('BlockMaker', () => {
       browser.available = 'unavailable';
       button('Download it')!.focus();
       await press('Download it');
-      await vi.waitFor(() => expect(told()).toBe('The model you had chosen can no longer be used.'));
+      await eventually(() => expect(told()).toBe('The model you had chosen can no longer be used.'));
       await page.fixture.whenStable();
       expect([button('Use the one built in'), maker().querySelector('form'), browser.createdFrom]).toEqual([undefined, null, []]);
       expect(document.activeElement).toBe(button('Connect a model'));
@@ -609,7 +610,7 @@ describe('BlockMaker', () => {
       browser.available = 'unavailable';
       browser.fail(new DOMException('', 'QuotaExceededError'));
       for (let time = 0; time < 2; time++) {
-        await vi.waitFor(() => expect(told()).toContain('not enough free space'));
+        await eventually(() => expect(told()).toContain('not enough free space'));
         await page.fixture.whenStable();
         await press('Download it');
       }
@@ -629,11 +630,11 @@ describe('BlockMaker', () => {
 
   describe('with the settings open', () => {
     const dialog = () => maker().querySelector('dialog')!;
-    const shown = <T extends HTMLElement>(selector: string) => vi.waitFor(() => {
+    const shown = <T extends HTMLElement>(selector: string) => eventually(() => {
       const found = dialog().querySelector<T>(selector);
       expect(found).not.toBeNull();
       return found!;
-    }, { timeout: 5000 });
+    });
 
     it('says first what becomes of a key, and leads to the screen of the library in the language of the page', async () => {
       [...page.host.querySelectorAll<HTMLButtonElement>('nav button')].at(-1)!.click();
@@ -704,7 +705,7 @@ describe('BlockMaker', () => {
       await press('Model settings');
       await storage.save({ id: 'Another', name: 'Another', provider: 'openai', settings: {} });
       dialog().close();
-      await vi.waitFor(() => expect(maker().querySelectorAll('option').length).toBe(3));
+      await eventually(() => expect(maker().querySelectorAll('option').length).toBe(3));
       expect(maker().querySelector('select')!.value).toBe('Mine');
     });
 
@@ -715,10 +716,10 @@ describe('BlockMaker', () => {
       (await shown<HTMLButtonElement>('.final-actions .primary-btn')).click();
       await shown('.config-card');
       dialog().close();
-      await vi.waitFor(() => expect(maker().querySelector('select')?.textContent.trim()).toBe('New Profile'));
+      await eventually(() => expect(maker().querySelector('select')?.textContent.trim()).toBe('New Profile'));
       await page.fixture.whenStable();
       expect(document.activeElement).toBe(maker().querySelector('input[name=sentence]'));
-      await vi.waitFor(() => expect(dialog().querySelector('hcs-llm-settings')).toBeNull());
+      await eventually(() => expect(dialog().querySelector('hcs-llm-settings')).toBeNull());
       await press('Model settings');
       await shown('.config-card');
     });

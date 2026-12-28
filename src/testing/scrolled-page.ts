@@ -11,7 +11,7 @@ export class ScrolledPage {
   private readonly scrolled = { left: 0, top: 0 };
 
   /** `puts` are those of `mockCanvases`. */
-  constructor(private readonly puts: readonly CanvasPut[], private readonly view = { width: 200, height: 160 }) {
+  constructor(private readonly puts: CanvasPut[], private readonly view = { width: 200, height: 160 }) {
     this.scroller.style.overflow = 'auto';
     this.scroller.append(this.box);
     document.body.replaceChildren(this.scroller);
@@ -58,7 +58,8 @@ export class ScrolledPage {
     [copy.width, copy.height] = [right - left, bottom - top];
     // Nothing is laid out in whole pixels; the shift of the sheets is far less than one.
     copy.getContext('2d')!.drawImage(canvas, left - Math.floor(x), top - Math.floor(y), copy.width, copy.height, 0, 0, copy.width, copy.height);
-    return this.puts[this.puts.length - 1];
+    // It is none of what the view paints.
+    return this.puts.pop()!;
   }
 }
 

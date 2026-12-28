@@ -9,24 +9,29 @@ import { App } from './app';
 import { MOST_ADDED } from './blocks';
 import { Day } from './day';
 import { MapState } from './map-state';
+import { crewHere, SMALL_COUNTRY } from './near-map/near-page';
+import { NEAR_CREW } from './near-map/near-maps';
 import { FRESH_SEED } from './random-map';
 import { READY_MAPS } from './ready-maps';
 import { packed, unpacked } from './share';
+import { eventually } from './testing/eventually';
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
   let host: HTMLElement;
   let state: MapState;
+  let crew: ReturnType<typeof crewHere>;
 
   beforeEach(async () => {
     mockCanvases();
+    crew = crewHere();
     await visit();
   });
 
   /** Opens the page as somebody does who comes to it. */
   async function visit(): Promise<void> {
     let drawn = 0;
-    TestBed.configureTestingModule({ providers: [{ provide: FRESH_SEED, useValue: () => `seed${++drawn}` }] });
+    TestBed.configureTestingModule({ providers: [{ provide: FRESH_SEED, useValue: () => `seed${++drawn}` }, { provide: NEAR_CREW, useValue: crew }] });
     fixture = TestBed.createComponent(App);
     host = fixture.nativeElement as HTMLElement;
     document.body.append(host);
@@ -51,6 +56,7 @@ describe('App', () => {
     fixture.destroy();
     location.hash = '';
     localStorage.clear();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -66,7 +72,7 @@ describe('App', () => {
   async function open(name: string): Promise<void> {
     await click('[role=tab]', 'Gallery');
     await click('article button', `Open “${name}”`);
-    await vi.waitFor(() => expect(state.isMaking()).toBe(false));
+    await eventually(() => expect(state.isMaking()).toBe(false));
     await fixture.whenStable();
   }
   const status = () => host.querySelector('[role=status]')!.textContent;
@@ -168,7 +174,7 @@ describe('App', () => {
     expect(state.filters()).toContain(FILTERS.night);
     state.another();
     await fixture.whenStable();
-    expect(shown).toHaveBeenLastCalledWith(state.map());
+    expect(shown).toHaveBeenLastCalledWith(state.map(), expect.anything());
   });
 
   describe('with a mouse and fingers', () => {
@@ -284,18 +290,24 @@ describe('App', () => {
 
     it('glides to another size with what is under the cursor staying there, and goes on from there with the next turn of the wheel', async () => {
       hasLessMotion(false);
+      // On a busy computer a whole glide can go by between two frames.
+      vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
       const at = centerOn(12, 7);
       const seen = [width() / span().width];
       const turn = () => fireWheel(surface(), { clientX: at.x, clientY: at.y, deltaY: 100 });
-      turn();
-      await frame();
-      turn();
-      while (seen[seen.length - 1] !== 12) {
-        await new Promise(resolve => setTimeout(resolve, 20));
+      const pass = async () => {
+        vi.advanceTimersByTime(20);
         await fixture.whenStable();
+      };
+      turn();
+      await pass();
+      turn();
+      for (let i = 0; i < 50 && seen[seen.length - 1] !== 12; i++) {
+        await pass();
         seen.push(width() / span().width);
         expect(centerOn(12, 7).x).toBeCloseTo(at.x);
       }
+      expect(seen[seen.length - 1]).toBe(12);
       expect(seen).toEqual([...seen].sort((a, b) => b - a));
       expect(seen.some(side => side < 48 && side > 12)).toBe(true);
     });
@@ -367,7 +379,7 @@ describe('App', () => {
     state.paint([0, 1, 2], true);
     const shared = state.shared();
     await visitLink((await packed(shared))!);
-    await vi.waitFor(() => expect(state.shared()).toEqual(shared));
+    await eventually(() => expect(state.shared()).toEqual(shared));
     await fixture.whenStable();
     expect([selected(), state.canUndo()]).toEqual(['Paint', false]);
     await click('[role=tab]', 'Map');
@@ -376,7 +388,7 @@ describe('App', () => {
 
   it('opens on Map where the link cannot be read, and says so', async () => {
     await visitLink('xyz');
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       await fixture.whenStable();
       expect(status()).toContain('could not be read');
     });
@@ -633,7 +645,7 @@ describe('App', () => {
       history.replaceState(null, '', `/some/index.html?a=1${hash}`);
       const address = location.href;
       await click('.top .main');
-      await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+      await eventually(() => expect(write).toHaveBeenCalledOnce());
       const [, page, map] = LINK.exec(write.mock.calls[0][0])!;
       expect(page).toBe(address.split('#')[0]);
       expect(await unpacked(map)).toEqual(state.shared());
@@ -644,12 +656,12 @@ describe('App', () => {
       await open('Island');
       const opened = await packed(state.shared());
       await visitLink(opened!);
-      await vi.waitFor(() => expect(state.isRandom()).toBe(false));
+      await eventually(() => expect(state.isRandom()).toBe(false));
       state.take(placeOf('void'));
       state.paint([0, 1, 2], true);
       const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
       await click('.top .main');
-      await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+      await eventually(() => expect(write).toHaveBeenCalledOnce());
       expect((await unpacked(LINK.exec(write.mock.calls[0][0])![2]))!.cells).toEqual(state.cells());
       expect(location.hash).toBe(`#map=${opened}`);
     });
@@ -659,7 +671,7 @@ describe('App', () => {
       const address = location.href;
       await click('.top .main');
       const box = host.querySelector<HTMLDialogElement>('dialog[aria-labelledby=link-title]')!;
-      await vi.waitFor(() => expect(box.open).toBe(true));
+      await eventually(() => expect(box.open).toBe(true));
       const field = box.querySelector('input')!;
       expect(await unpacked(LINK.exec(field.value)![2])).toEqual(state.shared());
       expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
@@ -675,7 +687,7 @@ describe('App', () => {
       const cells = state.cells();
       await click('.top .main');
       const box = host.querySelector<HTMLDialogElement>('dialog[aria-labelledby=link-title]')!;
-      await vi.waitFor(() => expect(box.open).toBe(true));
+      await eventually(() => expect(box.open).toBe(true));
       const undo = () => box.querySelector('button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
       undo();
       expect(state.cells()).toBe(cells);
@@ -722,7 +734,7 @@ describe('App', () => {
       const copied = async () => {
         write.mockClear();
         await click('.top .main');
-        await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+        await eventually(() => expect(write).toHaveBeenCalledOnce());
         return write.mock.calls[0][0].split('#')[1];
       };
       await open('Taiwan');
@@ -737,7 +749,7 @@ describe('App', () => {
       state.gridLines.set(true);
       state.set('density', 'dense');
       location.hash = 'taiwan';
-      await vi.waitFor(() => expect(state.ready()).toBe('taiwan'));
+      await eventually(() => expect(state.ready()?.id).toBe('taiwan'));
       expect([state.fog(), state.gridLines(), state.blocks()[placeOf('forest')].look]).toEqual([false, false, { kind: 'forest' }]);
     });
 
@@ -747,27 +759,136 @@ describe('App', () => {
       state.paint([0, 1], true);
       const cells = state.cells();
       await open('Taiwan');
-      await vi.waitFor(() => expect(status()).toContain('could not be loaded'));
+      await eventually(() => expect(status()).toContain('could not be loaded'));
       expect([state.cells(), state.ready(), state.canUndo()]).toEqual([cells, null, true]);
     });
 
     it('opens at the link of its name, among the ready-made maps and with nothing to undo', async () => {
       await visitAt('taiwan');
-      await vi.waitFor(() => expect(state.ready()).toBe('taiwan'));
+      await eventually(() => expect(state.ready()?.id).toBe('taiwan'));
       await fixture.whenStable();
       expect([selected(), state.canUndo()]).toEqual(['Gallery', false]);
+    });
+  });
+
+  describe('with the kingdom', () => {
+    beforeEach(() => {
+      vi.spyOn(READY_MAPS, 'kingdom').mockResolvedValue(SMALL_COUNTRY);
+      // Without a layout nothing of a map is in sight.
+      vi.spyOn(HexView.prototype, 'show').mockImplementation((_, { onRough } = {}) => {
+        onRough?.();
+        return Promise.resolve(true);
+      });
+    });
+
+    const labels = () => all('.surface .name').map(({ textContent }) => textContent);
+    const scroll = () => host.querySelector<HTMLElement>('.scroll')!;
+    const isThere = () => eventually(async () => {
+      await fixture.whenStable();
+      expect([state.near() !== null, scroll().inert]).toEqual([true, false]);
+    });
+    const openIt = async () => {
+      await open('Kingdom');
+      await isThere();
+    };
+    const zoom = async (way: 'in' | 'out', times: number) => {
+      for (let i = 0; i < times; i++) await click(`.bar button[aria-label="Zoom ${way}"]`);
+    };
+    const isWhole = () => eventually(async () => {
+      await fixture.whenStable();
+      expect(host.querySelector('.better')).toBeNull();
+      expect(crew.started.every(({ isEnded }) => isEnded)).toBe(true);
+    });
+
+    it('names its places from far away, and what is in them once the streets show', async () => {
+      await openIt();
+      await isWhole();
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+      await zoom('out', 20);
+      expect(labels()).toEqual(['Town', 'Wood']);
+      await zoom('in', 20);
+      expect(labels()).toEqual(['Town', 'Wood', 'Old quarter', 'Tower']);
+      await click('nav button', '中文');
+      expect(labels()).toEqual(['城', '林', '舊區', '塔']);
+    });
+
+    it('says that it is to look at, with nothing to paint, no fog and no grid lines, until another map comes', async () => {
+      const [intro, said] = [() => host.querySelector('.top p')!.textContent, () => all('main .data', 'This map is to look at')];
+      expect([intro(), said()]).toEqual([expect.stringContaining('Paint on this one'), []]);
+      await openIt();
+      expect([intro(), said().length]).toEqual([expect.not.stringContaining('Paint'), 1]);
+      const cells = state.cells();
+      firePointer(surface(), 'pointerdown', { x: 0, y: 0, type: 'mouse' });
+      firePointer(surface(), 'pointerup', { x: 0, y: 0, type: 'mouse' });
+      surface().click();
+      expect(state.cells()).toBe(cells);
+      const boxes = () => ['Fog', 'Grid lines'].map(label => all<HTMLLabelElement>('.toggle', label)[0].querySelector('input')!.disabled);
+      expect(boxes()).toEqual([true, true]);
+      const { violations } = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
+      expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0].html}`)).toEqual([]);
+      await click('.bar button', 'Random map');
+      expect([boxes(), labels(), said()]).toEqual([[false, false], [], []]);
+      expect(crew.started.every(({ isEnded }) => isEnded)).toBe(true);
+    });
+
+    it('moves by the arrow keys', async () => {
+      await openIt();
+      vi.spyOn(scroll(), 'clientWidth', 'get').mockReturnValue(800);
+      vi.spyOn(scroll(), 'clientHeight', 'get').mockReturnValue(400);
+      const moved = vi.spyOn(scroll(), 'scrollBy').mockReturnValue();
+      for (const key of ['ArrowRight', 'ArrowUp', 'Enter']) surface().dispatchEvent(new KeyboardEvent('keydown', { key }));
+      expect(moved.mock.calls).toEqual([[{ left: 200, top: 0 }], [{ left: 0, top: -100 }]]);
+    });
+
+    it('is a link of its name, whatever was open before it and after it, and the page stays where it is', async () => {
+      const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      const copied = async () => {
+        write.mockClear();
+        const address = location.href;
+        await click('.top .main');
+        await eventually(() => expect(write).toHaveBeenCalledOnce());
+        expect(location.href).toBe(address);
+        return write.mock.calls[0][0].split('#')[1];
+      };
+      await open('Island');
+      await openIt();
+      expect(await copied()).toBe('kingdom');
+      await visitAt('kingdom');
+      await isThere();
+      expect([selected(), state.canUndo(), await copied()]).toEqual(['Gallery', false, 'kingdom']);
+      await visitAt('taiwan');
+      await eventually(() => expect(state.ready()?.id).toBe('taiwan'));
+      await openIt();
+      expect(await copied()).toBe('kingdom');
+      await open('Village');
+      expect(await copied()).toBe('village');
+      await click('.bar button', 'Undo');
+      await isThere();
+      expect(await copied()).toBe('kingdom');
+    });
+
+    it('shows from far away alone where no worker can make it, and says so', async () => {
+      vi.spyOn(console, 'error').mockReturnValue();
+      const { startMaker } = crew;
+      crew = Object.assign(crewHere(), { startMaker: () => Object.assign(startMaker(), { fateOf: () => 'loss' }) });
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      await visit();
+      await open('Kingdom');
+      await isThere();
+      expect([all('main .data', 'This browser cannot').length, labels()]).toEqual([1, []]);
     });
   });
 
   it('opens the map of a link that is pasted later, on Paint, and stays where it is when it cannot', async () => {
     expect(selected()).toBe('Map');
     location.hash = `map=${await packed({ ...state.shared(), style: 'oasis' })}`;
-    await vi.waitFor(() => expect(state.styleId()).toBe('oasis'));
+    await eventually(() => expect(state.styleId()).toBe('oasis'));
     await fixture.whenStable();
     expect(selected()).toBe('Paint');
     await click('[role=tab]', 'Style');
     location.hash = 'map=xyz';
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       await fixture.whenStable();
       expect(status()).toContain('could not be read');
     });

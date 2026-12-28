@@ -21,7 +21,7 @@
           },
           "configurations": {
             "production": {
-              "budgets": [{ "type": "initial", "maximumWarning": "770kB", "maximumError": "800kB" }],
+              "budgets": [{ "type": "initial", "maximumWarning": "820kB", "maximumError": "850kB" }],
               "optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": false } },
               "outputHashing": "all"
             },
@@ -40,7 +40,7 @@
         },
         "test": {
           "builder": "@angular/build:unit-test",
-          "options": { "tsConfig": "tsconfig.spec.json", "buildTarget": "demo:build:development" }
+          "options": { "tsConfig": "tsconfig.spec.json", "buildTarget": "demo:build:development", "runnerConfig": "vitest.config.js" }
         }
       }
     }

@@ -4,6 +4,7 @@ import { HexCanvas, hexScene, paintMap } from 'pixel-hexmap/draw';
 import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeptPictures } from '../kept-pictures';
+import { eventually } from '../testing/eventually';
 import { HexMapView } from './hex-map-view';
 
 const MAP: HexMap = { cols: 5, rows: 4, cells: Array.from({ length: 20 }, (_, cell) => cell % 3), looks: ['grass', 'forest', 'sea'] };
@@ -27,7 +28,7 @@ describe('HexMapView', () => {
     view.componentRef.setInput('map', map);
     await view.whenStable();
     const expected = paintMap(hexScene(map));
-    await vi.waitFor(() => expect(firstDifference(joinedPicture(canvasOf(view), putsOn(view)), expected)).toBeNull(), { timeout: 5000 });
+    await eventually(() => expect(firstDifference(joinedPicture(canvasOf(view), putsOn(view)), expected)).toBeNull());
     // The last piece shows a turn of the page before the painting ends.
     await new Promise(resolve => setTimeout(resolve, 20));
     return view;

@@ -1,5 +1,4 @@
-import { isFreeFor, TAKEN, type Laid } from './closer-cells.js';
-import type { Spot } from './closer-drawn.js';
+import { isFreeFor, rowsOf, TAKEN, type Laid } from './closer-cells.js';
 import type { Water } from './closer-towns.js';
 import { farFrom, piecesOf, stepsFrom } from './grid.js';
 
@@ -77,14 +76,7 @@ export class Stands {
   }
 
   rowsOf(cells: readonly number[]): Rows {
-    const rows: [number, number, number][] = [];
-    for (const cell of [...cells].sort((a, b) => a - b)) {
-      const [col, row]: Spot = this.laid.spotAt(cell);
-      const last = rows.at(-1);
-      if (last?.[0] === row && last[2] === col - 1) last[2] = col;
-      else rows.push([row, col, col]);
-    }
-    return rows;
+    return rowsOf(this.laid, cells);
   }
 
   isHouse(cell: number): boolean {

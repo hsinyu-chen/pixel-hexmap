@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Language } from '../language';
+import { eventually } from '../testing/eventually';
 import { MODEL_STORAGE } from './connections';
 import { ModelSettings } from './model-settings';
 
@@ -54,7 +55,7 @@ describe('ModelSettings', () => {
     expect([field('openaiKey').value, field('openaiUrl').value]).toEqual([KEY, 'https://api.example.com/v1']);
     await take('gemini');
     await press('.final-actions .primary-btn');
-    await vi.waitFor(async () => expect(await MODEL_STORAGE.getAll()).toHaveLength(1));
+    await eventually(async () => expect(await MODEL_STORAGE.getAll()).toHaveLength(1));
     const [saved] = await MODEL_STORAGE.getAll();
     expect(saved.provider).toBe('gemini');
     expect(JSON.stringify(saved)).not.toMatch(/test-only|example\.com/);
@@ -73,7 +74,7 @@ describe('ModelSettings', () => {
   it('stays open and says why where a model cannot be saved', async () => {
     vi.spyOn(MODEL_STORAGE, 'save').mockRejectedValue(new Error('The disk is full.'));
     await press('.final-actions .primary-btn');
-    await vi.waitFor(() => expect(host().querySelector('[role=alert]')!.textContent).toBe('The disk is full.'));
+    await eventually(() => expect(host().querySelector('[role=alert]')!.textContent).toBe('The disk is full.'));
     expect(field('openaiKey')).not.toBeNull();
   });
 });

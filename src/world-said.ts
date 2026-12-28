@@ -1,3 +1,7 @@
+import { LENGTHS } from './world-prompts.js';
+
+/** How far off a length that is worked out can be, as a part of it: nobody says how fast one travels. With 0.25 the 60 minutes of an hour, or the 30 days of a month, would be one. */
+const WORKED_OUT = { length: 0.05, travel: 0.24 } as const;
 const POWERS: Readonly<Record<string, number>> = { 十: 10, 百: 100, 千: 1000, 萬: 10000 };
 const BELOW_MYRIAD = '(D?千)?(〇?D?百)?(〇?D?十)?(〇?D)?';
 const NUMERAL = new RegExp(`^(${BELOW_MYRIAD}萬)?${BELOW_MYRIAD}$`.replaceAll('D', '[一二三四五六七八九]'));
@@ -27,4 +31,14 @@ export function numberIn(words: string): number | null {
   const runs = plain.match(/\d(?:[\d.,]*\d)?|[〇一二三四五六七八九十百千萬半]+/g) ?? [];
   const number = runs.length === 1 && !VAGUE.test(plain) ? numberOf(runs[0]) : NaN;
   return Number.isNaN(number) ? null : number;
+}
+
+export const isDistance = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value < Infinity;
+
+/** `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with `unit` left as it was. */
+export function distanceSaid(distance: number, unit: keyof typeof LENGTHS, said: string): number {
+  const number = numberIn(said);
+  const slack = /_(on|by)_/.test(unit) ? WORKED_OUT.travel : WORKED_OUT.length;
+  const isWorkedOut = (far: number) => Math.abs(distance - far) < far * slack;
+  return number !== null && number !== distance && [1, 1000].some(per => isWorkedOut(number * LENGTHS[unit] * per)) ? number : distance;
 }

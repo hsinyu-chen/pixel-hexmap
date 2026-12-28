@@ -44,7 +44,22 @@ interface Goal {
   readonly filtered: Pixels;
 }
 
-export const eventually = (check: () => void) => vi.waitFor(check, { timeout: 40_000, interval: 20 });
+/** Less than a test may take, so that it tells what is wrong and not only that it took too long. */
+const LONGEST_MS = 200_000;
+const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
+
+/** Resolves once `check` throws no more. It leaves the page most of the time, which paints where the check runs: what shows only for a moment it can miss. */
+export async function eventually(check: () => void): Promise<void> {
+  for (const begun = performance.now(); ;) {
+    const start = performance.now();
+    try {
+      return check();
+    } catch (error) {
+      if (start - begun > LONGEST_MS) throw error;
+    }
+    await wait(Math.max(20, 4 * (performance.now() - start)));
+  }
+}
 
 /** A page with a {@link HexView}, and what it is to show. */
 export class ViewBench {
@@ -106,11 +121,11 @@ export class ViewBench {
     expect(apart.reduce((most, by) => Math.max(most, by))).toBeLessThan(3);
   }
 
-  /** Waits until nothing more was painted for a while. */
+  /** Waits until nothing more was painted for many turns of the page, however long those take. */
   async untilStill(): Promise<void> {
-    for (let before = -1; before < this.puts.length;) {
-      before = this.puts.length;
-      await new Promise(resolve => setTimeout(resolve, 600));
+    for (let turns = 0, before = -1; turns < 100; turns++) {
+      if (before !== this.puts.length) [turns, before] = [0, this.puts.length];
+      await wait(6);
     }
   }
 

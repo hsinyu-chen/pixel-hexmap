@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_BLOCKS, MOST_ADDED, MOST_BLOCKS, type Block } from './blocks';
 import { MapState, asItComes } from './map-state';
 import { FIRST_RANDOM, FRESH_SEED } from './random-map';
-import { readShared } from './share';
+import { packed, readShared, unpacked } from './share';
 import { READY_MAPS, whenReady } from './ready-maps';
 
 const WHITE = '{"ground": {"base": "#ffffff"}}';
@@ -36,7 +36,7 @@ describe('MapState', () => {
       const one = state();
       const before = one.shared();
       one.show(await whenReady('taiwan'));
-      expect([one.ready(), one.styleId(), one.opened().isFar]).toEqual(['taiwan', 'modern', true]);
+      expect([one.ready(), one.styleId(), one.opened().isFar]).toEqual([expect.objectContaining({ id: 'taiwan' }), 'modern', true]);
       one.undo();
       expect(one.shared()).toEqual(before);
       expect([one.ready(), one.opened().isFar]).toEqual([null, false]);
@@ -57,6 +57,39 @@ describe('MapState', () => {
       }
       one.fog.set(true);
       expect(isAsItCame()).toBe(false);
+    });
+
+    it('comes without the blocks of another one, but for those that somebody changed', async () => {
+      const one = state();
+      const [taiwan, kingdom] = [await whenReady('taiwan'), await whenReady('kingdom')];
+      const painted = (await unpacked((await packed(asItComes(taiwan)))!))!;
+      for (const begin of [() => one.show(taiwan), () => one.open(asItComes(taiwan)), () => one.open(painted)]) {
+        begin();
+        expect(added(one).length).toBeGreaterThan(1);
+        one.show(kingdom);
+        expect(one.isAs(asItComes(kingdom))).toBe(true);
+      }
+      one.show(taiwan);
+      one.take(VINEYARD + 1);
+      one.rename('Mine');
+      one.show(kingdom);
+      expect(added(one)).toEqual(['vineyard 1', 'Mine']);
+    });
+
+    it('has no fog and no grid lines on one that is to be looked at alone, and what there was after Undo', async () => {
+      const one = state();
+      one.fog.set(true);
+      one.gridLines.set(true);
+      one.show(await whenReady('kingdom'));
+      expect([one.near() !== null, one.fog(), one.gridLines()]).toEqual([true, false, false]);
+      one.undo();
+      expect([one.near(), one.fog(), one.gridLines()]).toEqual([null, true, true]);
+      one.show(await whenReady('kingdom'));
+      one.another();
+      one.fog.set(true);
+      one.gridLines.set(true);
+      one.undo();
+      expect([one.near() !== null, one.fog(), one.gridLines()]).toEqual([true, false, false]);
     });
   });
 

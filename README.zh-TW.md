@@ -71,7 +71,7 @@ await new HexCanvas(canvas).show(hexScene({
 
 ## 在 Node 畫一張地圖
 
-`paintMap` 回傳 RGBA 像素,交給任何能寫圖檔的函式庫都行;這裡用 [pngjs](https://www.npmjs.com/package/pngjs)。
+`paintMap` 回傳 RGBA 像素,交給任何能寫圖檔的函式庫都行;這裡用 [pngjs](https://www.npmjs.com/package/pngjs)。只要一個地點的小圖,用 `paintMap(scene, [], { left, top, right, bottom })` 只畫那一塊,比較快。框以整數像素計,超出圖就會丟錯。第二個參數是[濾鏡](#日夜與迷霧)。
 
 <!-- examples/node.ts#map -->
 ```ts
@@ -354,6 +354,8 @@ if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.
 
 地點越多,第二次的回答越長,`max_tokens` 要留夠。
 
+城鎮裡面有什麼要另外問,一座問一次。`townPrompt('Harrowgate')` 問它的城區、建築和有名字的地方、緊鄰的土地,還有幾座橋,使用者訊息一樣是整份設定;`townFromAnswer(answer, 'Harrowgate')` 讀回答。`townPrompt` 的第二個參數可以給這個地點的 `inside`,也就是已經知道裡面有的名字。每樣東西都有在城的哪一邊(`side`)和多外面(`out`),設定沒寫是 null;靠哪種水(`by`),沒有是 `none`;從別的東西怎麼過來(`near`),有方位(`direction`)和幾公尺(`metres`),設定寫幾分鐘的另外有 `minutes`。建築和有名字的地方還有在哪一區(`in`)。`words` 是模型抄下來的設定原文,值是模型自己補的就沒有,設定不能外流時這一欄也不能。回答讀不懂時 `townFromAnswer` 給 null;模型能選的值列在 `QUARTER_LOOKS`、`OUTS`、`TOWN_COVERS`、`GROUND_SIZES`。這裡面沒有座標:[`closerWorld`](#從近處看) 的 `towns` 要的 `at` 由你自己算。
+
 ## 自己的風格
 
 一套風格就是每種地形各一份配方。沒寫到的地形照 `medieval` 畫。
@@ -539,7 +541,7 @@ const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where
 - **東西站得住腳**:城區、建築、`spots` 會落在水裡的,移到最近的陸地;城裡(離中心 1.3 以內)的建築和 `spots` 都在房子旁邊。城區、建築、`spots` 可以寫 `by: 'sea'`、`'lake'` 或 `'river'`,就放到離 `at` 最近的岸邊。
 - **靠水的城鎮**:原本的地圖上離海或湖三格以內,或緊鄰河的城鎮,在細圖上會到岸邊;同時靠河和靠海的,往河口靠。它連同周圍的土地一起移過去,`closer` 和 `farther` 都照移過的位置換算。河從中間穿過的城鎮不動,被旁邊的城鎮擋住、沒有空間移的也不動。
 - **橋**:河穿過城鎮時,每兩塊有房子的岸之間最多三座橋,兩頭有街接過去。`bridges` 指定這座城鎮總共幾座,放不下就少幾座;寫 0 就只有渡船,原本地圖上的路也停在岸邊。只有 `city` 會跨過河:兩岸都是 `town` 的,算兩座城鎮。
-- **單獨一座城鎮**:`closerTown(townJob(place))`,`place` 是它在 `towns` 裡的第幾個,從 0 算起。它給 `middle`、`gates` 在細圖上的點,還有每一個 `quarters`、`grounds`、`spots`、`buildings`,不在圖上或放不下的是 null:`at` 是實際的位置,`on` 是它站在哪種地形上(查 `looks`),`moved`、`houses`、`water` 是離原本說的位置、最近的房子、最近的水各幾公尺。讓模型排位置時,可以用這些告訴它哪裡要重排。`at(point)` 是那個位置在 `towns` 裡該怎麼寫。`walk(from, to)` 是走路的路線,過牆走城門,過河走橋。
+- **單獨一座城鎮**:`closerTown(townJob(place))`,`place` 是它在 `towns` 裡的第幾個,從 0 算起。它給 `middle`、`gates` 在細圖上的點,`inside` 是它佔的格子,連街道、城牆和牆裡的一切,寫成一列列 `[row, west, east]`,還有每一個 `quarters`、`grounds`、`spots`、`buildings`,不在圖上或放不下的是 null:`at` 是實際的位置,`on` 是它站在哪種地形上(查 `looks`),`moved`、`houses`、`water` 是離原本說的位置、最近的房子、最近的水各幾公尺。讓模型排位置時,可以用這些告訴它哪裡要重排。`at(point)` 是那個位置在 `towns` 裡該怎麼寫。`walk(from, to)` 是走路的路線,過牆走城門,過河走橋。
 
 整個國家的 `closerWorld` 和一座城鎮的第一個 job 都要零點幾秒,放在 worker 裡做比較好。畫面要馬上用的 `closer`、`farther`,由 `closerBend` 從 `bend` 做出同樣的兩個;`bend` 是幾 KB 的純資料,做起來幾乎不花時間。
 
@@ -1232,7 +1234,7 @@ await view.show({ levels, style: map.style, scale: map.scale });
 view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, rows: 1 });
 ```
 
-- 從近處開始用第一個來源的圖,一格 24 到 2 像素,再遠就輪到後面的來源。一塊還沒到時,先顯示下一個來源的樣子,比較模糊,所以遠的來源要能很快回答。換到另一級超過一秒還沒到齊,就先顯示已經有的。
+- 從近處開始用第一個來源的圖,一格 24 到 2 像素,再遠就輪到後面的來源。一塊還沒到時,先顯示下一個來源的樣子,比較模糊,所以遠的來源要能很快回答。換到另一級超過一秒還沒到齊,就先顯示已經有的。要在看得到東西時就拿掉「載入中」,用 `show(map, { onRough: () => … })`:看得到的地方都有東西了,哪怕還很粗略,就會呼叫一次。
 - 做起來久的,放在 [worker](#從近處看) 裡做,而且最好存進資料庫,用鍵去找,就像 `keeping` 留在記憶體裡那樣:每個來源被要的是從左上角算起、256 × 256 格的塊,同時最多四塊;很久沒看到的塊,之後會再要一次。
 - `renew(part)` 是說第一個來源的這一塊變了。它的格子會重新要,更遠的來源裡用到它的也會。原本的圖會留到新的畫好,而且只重畫不同的地方。要呼叫幾次都可以,先給粗略的答案、之後再換成比較好的也行。
 - 來源失敗、或給的不是地圖的一塊時,那裡留著更遠的樣子,其他的照常。`show` 會以第一個錯誤 reject;那一塊再次被看到、或 `renew` 時會再要一次。
@@ -1244,6 +1246,7 @@ view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, r
 - 外面來的配方與名稱先用 `readTileRecipe` 或 `readLook` 讀過。地圖本身有問題時 `hexScene` 會丟出錯誤,但它不檢查配方。
 - 一份配方只準備一次。要改自己的配方,就做一個新的物件。
 - `paintWater` 要剛好 `WATER_CANVASES` 張 canvas。
+- 地圖一格很大(例如 24 公里)、角落又有一座大城時,那座城的 `closerTown` 要好幾秒,記憶體用到將近 1 GB。
 - `hexScene` 回傳的東西只給其他函式用,裡面的欄位可能會變。
 - 格式和函式只在主版本更新時改變。次版本更新可能會改變畫出來的樣子,[更新紀錄](CHANGELOG.md)會寫明。
 

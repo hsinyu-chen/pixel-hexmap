@@ -71,7 +71,7 @@ await new HexCanvas(canvas).show(hexScene({
 
 ## A map in Node
 
-`paintMap` gives the pixels as RGBA, for any library that writes images; here [pngjs](https://www.npmjs.com/package/pngjs).
+`paintMap` gives the pixels as RGBA, for any library that writes images; here [pngjs](https://www.npmjs.com/package/pngjs). For a small picture of one place, `paintMap(scene, [], { left, top, right, bottom })` paints that part alone, in less time: a box of whole pixels inside the picture, or it throws. The second argument is for [filters](#day-night-and-fog).
 
 <!-- examples/node.ts#map -->
 ```ts
@@ -354,6 +354,8 @@ After a change, only what belongs to it is to move. The third argument has the p
 
 The more places there are, the longer the second answer: give the request a `max_tokens` with room for it.
 
+What is inside of a town is a question of its own, one for each. `townPrompt('Harrowgate')` asks for its quarters, its buildings and spots, the land right around it and its bridges, with the same setting as the user message, and `townFromAnswer(answer, 'Harrowgate')` reads the answer. `townPrompt` takes the names in the `inside` of the place as a second argument. Everything has the `side` of the town that it is on and how far `out`, null where the setting does not say, the water it is `by`, or `none`, and `near`: the ways to it from other things, each with its `direction` and its `metres`, and `minutes` where the setting has it so. A building or a spot has the quarter it is `in` too. `words` has the words of the setting that the model copied for it, none where it made the value up, and is as private as the setting. `townFromAnswer` gives null where the answer cannot be read, and what the model can choose from is in `QUARTER_LOOKS`, `OUTS`, `TOWN_COVERS` and `GROUND_SIZES`. No point is in it: work out the `at` of each for the `towns` of [`closerWorld`](#the-land-from-close-up).
+
 ## A style of your own
 
 A style is a recipe for each kind of terrain. A kind you leave out is drawn as in `medieval`.
@@ -539,7 +541,7 @@ const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where
 - **Nothing stands where it cannot**: a quarter, a building or a spot that would be in water is on the nearest land instead, and buildings and spots in a town, up to 1.3 from its middle, are beside houses. With `by: 'sea'`, `'lake'` or `'river'` a quarter, a building or a spot is at the shore, as near to `at` as there is one.
 - **Towns by the water**: one with the sea or a lake at most three cells away on the first map, or a river beside it, reaches the shore, near the mouth of the river if it has both. It is moved there with the land around it, which `closer` and `farther` go by. One that a river goes through stays where it is, and one that has no room to move because of another.
 - **Bridges**: a river through a town has up to three for each two banks with houses, and streets to them. `bridges` of a town says how many it has in all, as far as there is room; with 0 there are only ferries, and the roads of the map end at the water too. Only a `city` goes on across a river: a `town` on both sides is two towns.
-- **A town by itself**: `closerTown(townJob(place))`, for one of the `towns` by its place among them, has the points of its `middle` and `gates`, and all of its `quarters`, `grounds`, `spots` and `buildings`, null for what is off the map or has no room: `at` is where it is, `on` the place in `looks` of what it stands on, and `moved`, `houses` and `water` are how many metres it is from where it was to be, from the nearest house and from the nearest water. A model that places things can be told by these what to place anew. `at(point)` is what a place there is written as in `towns`. `walk(from, to)` is the way on foot, through walls by the gates and over rivers by the bridges.
+- **A town by itself**: `closerTown(townJob(place))`, for one of the `towns` by its place among them, has the points of its `middle` and `gates`, the cells that it takes up as rows of `[row, west, east]` in `inside`, with its streets, its walls and all between them, and all of its `quarters`, `grounds`, `spots` and `buildings`, null for what is off the map or has no room: `at` is where it is, `on` the place in `looks` of what it stands on, and `moved`, `houses` and `water` are how many metres it is from where it was to be, from the nearest house and from the nearest water. A model that places things can be told by these what to place anew. `at(point)` is what a place there is written as in `towns`. `walk(from, to)` is the way on foot, through walls by the gates and over rivers by the bridges.
 
 The world of a whole country and the first job of a town take some tenths of a second, so both are better made in a worker. `closer` and `farther` a page needs at once: `closerBend` makes the same two from the world's `bend`, a few kilobytes of plain data, in next to no time.
 
@@ -1232,7 +1234,7 @@ await view.show({ levels, style: map.style, scale: map.scale });
 view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, rows: 1 });
 ```
 
-- From close up it goes through the pictures of the first source, 24 to 2 pixels a cell, and then through those of the others. Until a part is there the next source shows in its place, less sharp, so make sure that the farther ones answer soon. After a second another level shows with what it has.
+- From close up it goes through the pictures of the first source, 24 to 2 pixels a cell, and then through those of the others. Until a part is there the next source shows in its place, less sharp, so make sure that the farther ones answer soon. After a second another level shows with what it has. `show(map, { onRough: () => … })` calls once something shows everywhere in sight, however rough: the moment to take away a sign that the map is loading.
 - What takes long to make belongs in [a worker](#the-land-from-close-up), and is best kept in a database under a key, as `keeping` keeps it in memory: each source is asked for parts of 256 × 256 cells counted from the corner, four at once at most, and for one again that was not in sight for long.
 - `renew(part)` tells that a part of the first source is another now. Its cells are asked for again, and those of the farther sources that go by them. What is there stays until something else is painted, and only what differs is painted anew. Call it as often as you like, also when a rough answer has become a better one.
 - Where a source fails, or gives something that is no part of the map, what is farther away stays in sight and the rest goes on. `show` rejects with the first error, and the part is asked for again when it comes into sight anew or is renewed.
@@ -1244,6 +1246,7 @@ view.renew({ west: Math.round(middle.x), north: Math.round(middle.y), cols: 1, r
 - Pass recipes and names from elsewhere through `readTileRecipe` or `readLook` first. `hexScene` throws for a map that does not hold together, but does not check recipes.
 - A recipe is made ready once. To change one of your own, make a new object of it.
 - `paintWater` takes exactly `WATER_CANVASES` canvases.
+- `closerTown` takes some seconds and up to a gigabyte for a large town in the corner of a map with very large cells, of 24 kilometres for example.
 - What `hexScene` returns is only for the other functions; its fields may change.
 - The format and the functions change only with a new major version. How something is drawn can change with a minor one; the [changelog](CHANGELOG.md) says so.
 

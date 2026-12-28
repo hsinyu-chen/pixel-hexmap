@@ -17,7 +17,8 @@ export default defineConfig({
   },
   test: {
     include: ['{src,test}/**/*.spec.ts'],
-    // Some specs paint dozens of maps, which takes a slow machine many seconds.
-    testTimeout: 60_000,
+    // Some specs paint dozens of maps, which takes minutes on a computer that is busy with something else: this is only for what never ends.
+    testTimeout: 300_000,
+    hookTimeout: 300_000,
   },
 });

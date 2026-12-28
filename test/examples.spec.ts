@@ -16,7 +16,7 @@ import { CASTLE_ANSWER } from '../src/testing/map-answers.ts';
 import { DUCHY_ANSWER, DUCHY_SCOPE } from '../src/testing/world-answers.ts';
 
 /** Painting the island takes a slow machine many seconds. */
-const PATIENCE = { timeout: 50_000 };
+const PATIENCE = { timeout: 250_000 };
 
 describe('the examples', () => {
   let puts: CanvasPut[];

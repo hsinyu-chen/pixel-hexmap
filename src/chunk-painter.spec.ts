@@ -116,7 +116,7 @@ describe('ChunkPainter', () => {
         expect(differences(chunkOf(painter, spot, [map, 'veil', ...(isWet ? [waterOf(map)] : [])]), goal)).toEqual([]);
       }
       expect(count).toBeGreaterThan(2 * spots.length);
-    }, 60_000);
+    });
   });
 
   describe('keeps', () => {

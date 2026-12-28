@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { LLMStreamChunk } from '@hcs/llm-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eventually } from '../testing/eventually';
 import { Asking, CONNECT, type Connection, type Question } from './asking';
 import { SavedModels } from './saved-models';
 
@@ -83,7 +84,7 @@ describe('Asking', () => {
       yield { text: '' };
     };
     void ask();
-    await vi.waitFor(() => expect(signal).toBeDefined());
+    await eventually(() => expect(signal).toBeDefined());
     asking.stop();
     expect([asking.isRunning(), signal?.aborted]).toEqual([false, true]);
     answers({ text: '{"said": "again"}' });
@@ -98,7 +99,7 @@ describe('Asking', () => {
     };
     for (const fails of [false, true]) {
       const first = ask();
-      await vi.waitFor(() => expect(asking.isRunning()).toBe(true));
+      await eventually(() => expect(asking.isRunning()).toBe(true));
       await Promise.resolve();
       await new Promise(resolve => setTimeout(resolve));
       asking.stop();

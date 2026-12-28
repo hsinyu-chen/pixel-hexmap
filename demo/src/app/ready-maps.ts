@@ -1,17 +1,25 @@
 import { centerOf } from 'pixel-hexmap';
+import type { CloserWorldSettings } from 'pixel-hexmap/random';
 import { vineyard } from '../../../examples/looks';
 import { ISLAND, VILLAGE } from '../../../examples/maps';
+import type { LanguageId } from './language';
+import { read } from './map-file';
 import type { NewMap } from './map-state';
 
-/** A map in a file of its own: its cells one row after the other, each run of the same look as the letter of that look, from `a` on, and how many there are where that is more than one. */
-interface MapFile extends Pick<NewMap, 'cols' | 'rows'> {
-  readonly looks: readonly unknown[];
-  readonly runs: string;
+export type NameIn = Readonly<Record<LanguageId, string>>;
+
+/** What a map is made from that shows its land from close up as somebody zooms in, and what has a name on it. */
+export interface NearPlan {
+  readonly settings: CloserWorldSettings;
+  /** Each with its number among the `towns` of the settings where it is one of those, in whose order its parts are. */
+  readonly places: readonly ({ readonly cell: number; readonly name: NameIn; readonly town?: number } & Readonly<Partial<Record<'quarters' | 'grounds' | 'buildings', readonly { readonly name?: NameIn }[]>>>)[];
 }
 
-function read({ cols, rows, looks, runs }: MapFile): NewMap {
-  const cells = [...runs.matchAll(/([a-z])(\d*)/g)].flatMap(([, letter, many]) => Array<number>(Number(many || 1)).fill(letter.charCodeAt(0) - 97));
-  return { cols, rows, looks: looks as NewMap['looks'], cells };
+/** A map that is there already, as its `id` in a link has it. */
+export interface ReadyMap extends NewMap {
+  readonly id: ReadyMapId;
+  /** For one that is to be looked at alone. */
+  readonly near?: NearPlan;
 }
 
 /** `map` with a vineyard in place of the fields around `at`, so that a look written with the package shows from the start. */
@@ -32,6 +40,7 @@ function numbers(cols: number, ...at: readonly (readonly [col: number, row: numb
 /** What gives each of the ready-made maps. A link has no more than the id of one, or for a large one what was painted over it too, so one with other cells needs another id. */
 export const READY_MAPS = {
   taiwan: async (): Promise<NewMap> => ({ ...read((await import('../maps/taiwan.json')).default), style: 'modern' }),
+  kingdom: async () => (await import('./kingdom')).kingdom(),
   island: (): NewMap => ({ ...withVineyard(ISLAND, [24, 15]), walked: numbers(ISLAND.cols, [27, 6], [26, 4], [17, 18], [17, 16], [18, 14], [21, 14], [22, 12], [21, 10], [16, 10], [13, 11]) }),
   village: (): NewMap => ({ ...withVineyard(VILLAGE, [4, 11]), scale: 'village', walked: numbers(VILLAGE.cols, [14, 1], [13, 4], [13, 6], [10, 6], [7, 7]) }),
 } as const;
@@ -81,6 +90,6 @@ export const MAP_DATA: Readonly<Partial<Record<ReadyMapId, readonly MapData[]>>>
 };
 
 /** Fetches the ready-made map `id`. */
-export async function whenReady(id: ReadyMapId): Promise<NewMap> {
-  return { ...await READY_MAPS[id](), ready: id };
+export async function whenReady(id: ReadyMapId): Promise<ReadyMap> {
+  return { ...await READY_MAPS[id](), id };
 }
