@@ -130,6 +130,15 @@ export class MapStage {
 
   constructor() {
     afterNextRender({ write: () => this.listen() });
+    // Before the map is rendered: at another size first, that would be painted for nothing.
+    effect(() => {
+      const { isFar } = this.state.opened();
+      this.near.map();
+      untracked(() => {
+        this.endGliding();
+        this.stand(isFar);
+      });
+    });
     // Comes before the effect that sets the place, so that it runs again once the map has its new size.
     afterRenderEffect({
       read: () => {
@@ -146,13 +155,6 @@ export class MapStage {
         this.span();
         untracked(() => this.endGliding());
         this.place.set({ spot: { x: 0.5, y: 0.5 } });
-      },
-    });
-    afterRenderEffect({
-      read: () => {
-        const { isFar } = this.state.opened();
-        this.near.map();
-        untracked(() => this.stand(isFar));
       },
     });
     afterRenderEffect({

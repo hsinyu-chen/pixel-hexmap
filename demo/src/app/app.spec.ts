@@ -39,6 +39,12 @@ describe('App', () => {
     await fixture.whenStable();
   }
 
+  /** Has every map show at once: without a layout nothing of one is in sight. */
+  const showAtOnce = () => vi.spyOn(HexView.prototype, 'show').mockImplementation((_, { onFirst } = {}) => {
+    onFirst?.();
+    return Promise.resolve(true);
+  });
+
   /** Closes the page and opens it at the link that ends with `map`. */
   const visitLink = (map: string) => visitAt(`map=${map}`);
 
@@ -154,6 +160,9 @@ describe('App', () => {
   });
 
   it('covers the map while a very large one is being made, and leaves it alone until then', async () => {
+    showAtOnce();
+    state.another();
+    await fixture.whenStable();
     vi.stubGlobal('Worker', class {
       postMessage() { /* It is still at it. */ }
       terminate() { /* Nobody waits for it. */ }
@@ -709,27 +718,55 @@ describe('App', () => {
   describe('with Taiwan', () => {
     const STILL_PAINTING = new Promise<boolean>(() => { /* Never. */ });
 
+    /** How many pixels a cell is wide. */
+    const side = () => parseFloat(surface().style.width) / mapSpan(state.size()).width;
+
     it('opens it from far away, and is as near as before with the next map', async () => {
-      const width = () => parseFloat(surface().style.width) / mapSpan(state.size()).width;
-      const before = width();
+      const before = side();
       await open('Taiwan');
-      expect([state.size(), state.styleId(), width()]).toEqual([{ cols: 571, rows: 775 }, 'modern', 2]);
+      expect([state.size(), state.styleId(), side()]).toEqual([{ cols: 571, rows: 775 }, 'modern', 2]);
       await click('.bar button', 'Random map');
-      expect(width()).toBe(before);
+      expect(side()).toBe(before);
       state.undo();
       await fixture.whenStable();
-      expect(width()).toBe(2);
+      expect(side()).toBe(2);
       state.undo();
       await fixture.whenStable();
-      expect(width()).toBe(before);
+      expect(side()).toBe(before);
     });
 
-    it('says that it opens until something of it shows, and nothing once somebody paints on it', async () => {
+    it('opens it as far away while the map glides, and the next one where that was going', async () => {
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+      vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+      await click('.bar button[aria-label="Zoom out"]');
+      vi.advanceTimersByTime(20);
+      await fixture.whenStable();
+      expect(side()).toBeLessThan(48);
+      expect(side()).toBeGreaterThan(24);
+      await open('Taiwan');
+      vi.advanceTimersByTime(1000);
+      await fixture.whenStable();
+      expect(side()).toBe(2);
+      await click('.bar button', 'Random map');
+      expect(side()).toBe(24);
+    });
+
+    it('has it painted in no other size than the one it opens in', async () => {
+      const widths: number[] = [];
+      vi.spyOn(HexView.prototype, 'show').mockImplementation(() => {
+        widths.push(parseFloat(surface().style.width));
+        return STILL_PAINTING;
+      });
+      await open('Taiwan');
+      expect(widths).toEqual([mapSpan(state.size()).width * 2]);
+    });
+
+    it('says that it opens until the first piece of it shows, and nothing once somebody paints on it', async () => {
       const making = () => host.querySelector('.making')?.textContent;
       const show = vi.spyOn(HexView.prototype, 'show').mockReturnValue(STILL_PAINTING);
       await open('Taiwan');
       expect([state.isMaking(), making()]).toEqual([false, expect.stringContaining('Opening the map')]);
-      show.mock.lastCall![1]!.onRough!();
+      show.mock.lastCall![1]!.onFirst!();
       await fixture.whenStable();
       expect(making()).toBeUndefined();
       state.take(placeOf('void'));
@@ -741,9 +778,9 @@ describe('App', () => {
     it('goes on saying so where the map before that shows late', async () => {
       const show = vi.spyOn(HexView.prototype, 'show').mockReturnValue(STILL_PAINTING);
       await open('Island');
-      const { onRough } = show.mock.lastCall![1]!;
+      const { onFirst } = show.mock.lastCall![1]!;
       await open('Taiwan');
-      onRough!();
+      onFirst!();
       await fixture.whenStable();
       expect(host.querySelector('.making')?.textContent).toContain('Opening the map');
     });
@@ -828,11 +865,7 @@ describe('App', () => {
   describe('with the kingdom', () => {
     beforeEach(() => {
       vi.spyOn(READY_MAPS, 'kingdom').mockResolvedValue(SMALL_COUNTRY);
-      // Without a layout nothing of a map is in sight.
-      vi.spyOn(HexView.prototype, 'show').mockImplementation((_, { onRough } = {}) => {
-        onRough?.();
-        return Promise.resolve(true);
-      });
+      showAtOnce();
     });
 
     const labels = () => all('.surface .name').map(({ textContent }) => textContent);
