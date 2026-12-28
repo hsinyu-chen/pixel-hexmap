@@ -97,7 +97,7 @@ export interface PlannedWorld {
   readonly problems: readonly MapProblem[];
 }
 
-/** What `answer`, the parsed answer of a model asked with `scopePrompt`, says. What cannot be read is as usual; null without a name and a size for the map and a place on it. */
+/** What `answer`, the parsed answer of a model asked with `scopePrompt`, says. What cannot be read is as usual; a map without a name has that of its first place. Null without a size for the map and a place on it. */
 export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   if (!isRecord(answer)) return null;
   const { map_of, extent, in_it, across, unit, sea, climate, ways, between, age, contradictions } = answer;
@@ -106,7 +106,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   const isOther = (name: string) => name !== '' && name !== mapOf;
   const outside = namesOf(answer['outside'], MOST.outside).filter(isOther);
   const isOnMap = (name: string) => isOther(name) && !outside.includes(name);
-  const listed = eachOnce(answer['places'], MOST.places).map(({ name, inside }): ScopedPlace => ({ name: textOf(name), inside: namesOf(inside, MOST.inside) }));
+  const listed = eachOnce(answer['places'], MOST.places).map(({ name, inside }): ScopedPlace => ({ name: textOf(name), inside: namesOf(inside, MOST.inside) })).filter(({ name }) => name !== '');
   // Where the one that the map is of is listed too, what is inside it is on the map, and the others are beside it unless they were said to be in it.
   // Nothing is in itself: where that was said, it was of something larger.
   const within = (listed.find(({ name }) => name === mapOf)?.inside ?? []).filter(isOther);
@@ -124,9 +124,9 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   // Some models name a map after the place in its middle: that has no other place inside it then, and other things around it.
   const isNamedAfterPlace = (within.length === 0 || inLand.length === 0) && inLand.length + lands.length + lakes.length + rivers.length > 0;
   const places = isNamedAfterPlace ? [...listed.filter(({ name }) => name === mapOf).map(({ name }): ScopedPlace => ({ name, inside: [] })), ...inLand] : inLand;
-  if (!mapOf || !(typeof across === 'number' && across > 0) || places.length === 0) return null;
+  if (!(typeof across === 'number' && across > 0) || places.length === 0) return null;
   return {
-    mapOf,
+    mapOf: mapOf || places[0].name,
     ...sizeOf(across, unit === 'm' ? 'm' : 'km', isKeyOf(EXTENTS, extent) ? extent : 'land', isKeyOf(BETWEEN, between) ? between : null, hasBeside),
     sea: sides.length > 0 ? sides : null,
     climate: isOneOf(Object.keys(CLIMATES) as readonly ClimateName[])(climate) ? climate : 'temperate',
@@ -199,23 +199,26 @@ interface Neighbour extends ToldThing {
 }
 
 /**
- * `relation`, where some models write 0 for the distance and the setting has a direction alone: as far from a place as is usual, on the shore of a lake, or for a
- * land at the edge of another. What is no land and is on a side of a land is in that, and what else is said of a thing tells better how far it is.
+ * `relation`, where some models write 0 for the distance and the setting has a direction alone, or nothing: as far from a place as is usual, on the shore of a
+ * lake, or for a land at the edge of another. What is no land and is on a side of a land is in that. Where no side is told either, a land is the one that the
+ * other is in, and what is told of a lake is at it. What else is said of a thing tells better how far it is.
  */
 function withDistance(relation: Relation, thing: ToldThing, others: readonly Neighbour[], lands: readonly ToldThing[]): Relation {
   if (relation.direction === 'here' || relation.distance > 0) return relation;
   const other = others.find(({ name, where }) => name === relation.from && where !== thing.where);
   const isLand = (one?: ToldThing) => lands.some(({ where }) => where === one?.where);
-  if (!other || thing.where.length > 1 || (isLand(other) && !isLand(thing))) return { ...relation, direction: 'here' };
+  const isIn = isLand(other) !== isLand(thing) && (isLand(other) || relation.direction === null);
+  const isAtLake = other?.usual === 0 && relation.direction === null;
+  if (!other || thing.where.length > 1 || isIn || isAtLake) return { ...relation, direction: 'here' };
   return { ...relation, distance: other.usual, words: { ...relation.words, distance: '' } };
 }
 
 /**
- * Whether some model has a thing `here` without a word at one that has words for where it is from it. Between the first place, which all is counted from, and what
+ * Whether some model has a thing `here`, or nowhere, without a word at one that has words for where it is from it. Between the first place, which all is counted from, and what
  * that is placed by, the words alone count. Any other thing keeps what it is said to be at, or nothing would tell where it is.
  */
 function isSaidBack(relation: Relation, thing: ToldThing, first: ToldThing, others: readonly ToldThing[]): boolean {
-  const isEmpty = (one: Relation) => one.direction === 'here' && isWordless(one);
+  const isEmpty = (one: Relation) => (one.direction === 'here' || (one.direction === null && one.distance === 0)) && isWordless(one);
   const isBySaid = (one: ToldThing, other: ToldThing) => one.where.some(({ from, direction, words }) => from === other.name && direction !== 'here' && Boolean(words?.direction));
   if (!isEmpty(relation)) return false;
   if (thing.where === first.where) return others.some(other => other.name === relation.from && isBySaid(other, first));
@@ -419,6 +422,8 @@ function relationOf(thing: Pick<Placed, 'of' | 'name'>, { from, heading, directi
   if (isMisread) report({ code: 'misread', ...thing, from: textOf(from), distance, unit: known, taken: own });
   // What the setting has at a distance is not right there: some models write `here` where it has no direction.
   const isAside = isOneOf(DIRECTION_NAMES)(direction) && headingOf(heading) !== '' && !textOf(said);
-  const isHere = (distance === 0 && !isAside) || (direction === 'here' && !textOf(said));
+  // "In the middle of it" is no direction either, and is there all the same: only without a word is 0 what a model writes where it knows nothing.
+  const isUntold = direction === 'unsaid' && /^(none|unsaid)?$/i.test(textOf(heading)) && !textOf(said);
+  const isHere = (distance === 0 && !isAside && !isUntold) || (direction === 'here' && !textOf(said));
   return [{ from: textOf(from), direction: isHere ? 'here' : isOneOf(DIRECTION_NAMES)(direction) ? direction : null, distance: isMisread ? distance : far, words: { ...(heading !== undefined && { direction: headingOf(heading) }), ...(said !== undefined && { distance: textOf(said) }) } }];
 }

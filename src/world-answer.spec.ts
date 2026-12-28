@@ -93,11 +93,21 @@ describe('scopeFromAnswer', () => {
     expect([sizeOf('town', 500, 'km'), sizeOf('site', 500, 'km', 'wilderness'), sizeOf('land', 900, 'm', 'yards')]).toEqual(['500 km', '500 km', '900 m']);
   });
 
-  it('takes what is usual for what it cannot read, and is null without a name, a size or a place', () => {
+  it('takes what is usual for what it cannot read, and is null without a size or a place', () => {
     expect(scopeFromAnswer({ map_of: 'A', across: 9, unit: 'leagues', extent: 'moon', sea: ['up', 'east', 'east', 3], ways: 'rails', between: 'rails', climate: 'wet', places: [{ name: 'B' }, { name: 'B', inside: ['C'] }, 'D', { name: ' ' }] })).toEqual({ mapOf: 'A', across: 9, unit: 'km', sea: ['east'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: '', lands: [], places: [{ name: 'B', inside: [] }], lakes: [], rivers: [], outside: [], contradictions: [] });
     expect(scopeFromAnswer({ ...SCOPE, sea: [] })).toHaveProperty('sea', null);
     const places = [{ name: 'B' }];
-    for (const bad of [null, 'x', [], {}, { map_of: ' ', across: 5, places }, { map_of: 'A', across: 0, places }, { map_of: 'A', across: '5', places }, { map_of: 'A', across: 5 }]) expect(scopeFromAnswer(bad)).toBeNull();
+    for (const bad of [null, 'x', [], {}, { map_of: 'A', across: 0, places }, { map_of: 'A', across: '5', places }, { map_of: 'A', across: 5 }]) expect(scopeFromAnswer(bad)).toBeNull();
+  });
+
+  it('has the name of the first place where the map has none, and all that is on it', () => {
+    const unnamed = { map_of: '', extent: 'land', in_it: ['Harrowgate', 'Saltmouth', 'The Old Mast'], unit: 'km', across: 30, climate: 'cold', age: '', ways: 'tracks', between: 'wilderness', outside: [], lands: [], places: [{ name: 'Harrowgate', inside: [] }, { name: 'Saltmouth', inside: ['The Docks'] }, { name: 'The Old Mast', inside: [] }], lakes: [], rivers: [], sea: [], contradictions: [] };
+    const read = scopeFromAnswer(unnamed)!;
+    expect(read).toMatchObject({ mapOf: 'Harrowgate', across: 30, unit: 'km', places: unnamed.places });
+    expect(worldPrompt(read).system).toContain('a map of Harrowgate');
+    expect(scopeFromAnswer({ ...unnamed, map_of: ' ' })).toEqual(read);
+    expect(scopeFromAnswer({ ...unnamed, places: [{ name: ' ', inside: ['The Docks'] }, ...unnamed.places] })).toEqual(read);
+    for (const places of [[], [{ name: '' }]]) expect(scopeFromAnswer({ ...unnamed, lands: ['The Downs'], places })).toBeNull();
   });
 });
 
@@ -354,6 +364,34 @@ describe('worldFromAnswer', () => {
     it('has it right there where the setting names no side, or says that it is', () => {
       const table = tableOf({ Harrowgate: [], Saltmouth: [by('Harrowgate', '', 'east')], Mill: [by('Harrowgate', 'at its gates', 'here')], Inn: [by('Harrowgate', 'to the east', 'east', 0, 'at its gates')] });
       for (const name of ['Saltmouth', 'Mill', 'Inn']) expect(relationsOf(table, name)).toEqual([['Harrowgate', 'here', 0]]);
+    });
+
+    it('has a place somewhere around another, as a guess, where the answer has neither a side nor a word', () => {
+      const answers = [by('Harrowgate', '', 'unsaid'), by('Harrowgate', 'unsaid', 'unsaid'), { from: 'Harrowgate', direction: 'unsaid', unit: 'km', distance: 0 }];
+      for (const untold of answers) {
+        const table = tableOf({ Harrowgate: [by('Harrowgate', '', 'here')], Saltmouth: [untold], Mill: [untold] });
+        expect(relationsOf(table, 'Saltmouth')).toEqual([['Harrowgate', null, 75]]);
+        const { at, guesses, problems } = placedOf(table);
+        for (const [one, other] of [['Harrowgate', 'Saltmouth'], ['Harrowgate', 'Mill']]) expect(farFrom(at[one], at[other])).toBeCloseTo(75);
+        expect(farFrom(at['Saltmouth'], at['Mill'])).toBeGreaterThan(75);
+        expect([guesses['Saltmouth'], guesses['Mill'], problems]).toEqual([['direction', 'distance'], ['direction', 'distance'], []]);
+      }
+    });
+
+    it('has it right there where that is said without a side', () => {
+      const table = tableOf({ Harrowgate: [], Saltmouth: [by('Harrowgate', '', 'here')], Mill: [by('Harrowgate', 'here', 'unsaid')], Inn: [by('Harrowgate', 'in the middle of it', 'unsaid')], Hut: [by('Harrowgate', '', 'unsaid', 0, 'at its gates')] });
+      for (const name of ['Saltmouth', 'Mill', 'Inn', 'Hut']) expect(relationsOf(table, name)).toEqual([['Harrowgate', 'here', 0]]);
+    });
+
+    it('has a land around the place that it is told of without a side, and a place in such a land', () => {
+      const table = tableOf({ Harrowgate: [], Mill: [by('The Downs', '', 'unsaid')] }, land('The Downs', 30, by('Harrowgate', '', 'unsaid')), land('The Fens', 20, by('The Downs', '', 'unsaid')));
+      expect(['The Downs', 'Mill', 'The Fens'].map(name => relationsOf(table, name))).toEqual([[['Harrowgate', 'here', 0]], [['The Downs', 'here', 0]], [['The Downs', null, 30]]]);
+    });
+
+    it('has a place at the lake that it is told of without a side, and a lake that is told of so somewhere around the place', () => {
+      const answer = { places: [{ name: 'Harrowgate', kind: 'town' }, { name: 'Tower', kind: 'landmark', where: [by('Mirror', '', 'unsaid')] }], lakes: [{ name: 'Mirror', where: [by('Harrowgate', '', 'unsaid')], radius: 15 }] };
+      const { places, lakes } = toldFromAnswer(answer, scope)!;
+      expect([places[1], lakes[0]].map(({ where: [{ direction, distance }] }) => [direction, distance])).toEqual([['here', 0], [null, 75]]);
     });
 
     it('does not have the first place at one that has words for where it is from it, or at what it has words for itself', () => {
