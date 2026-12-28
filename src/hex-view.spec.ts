@@ -4,11 +4,15 @@ import type { HexMap } from './hex-map.js';
 import { scenesOf, wholeBox } from './hex-scene.js';
 import { HexView } from './hex-view.js';
 import { FILTERS } from './map-filter.js';
+import type { Errand } from './paint-shop.js';
+import { LATE_MS } from './parted-map.js';
 import { firstDifference } from './testing/picture-compare.js';
 import { WorkerHere } from './testing/scrolled-page.js';
 import { BROKEN, MAP, SMALL, ViewBench, cellAt, changedAt, eventually, mapOf, seenAt } from './testing/view-bench.js';
 import { Land } from './tile-land.js';
 import { landPainter } from './tile-paint.js';
+
+const aTurn = () => new Promise(resolve => { setTimeout(resolve); });
 
 describe('HexView', () => {
   let bench: ViewBench;
@@ -80,6 +84,117 @@ describe('HexView', () => {
       bench.expectShown(MAP);
       expect(bench.page.canvases).toHaveLength(4);
     });
+  });
+
+  describe('while its pieces take long', () => {
+    /** Paints only what `go` lets it. */
+    class SlowWorker extends WorkerHere {
+      readonly held: Extract<Errand, { readonly kind: 'paint' }>[] = [];
+      private isHeld = true;
+
+      override postMessage(message: Errand): void {
+        if (message.kind === 'paint' && this.isHeld) this.held.push(message);
+        else super.postMessage(message);
+      }
+
+      go(count = Infinity): void {
+        this.isHeld = false;
+        for (const message of this.held.splice(0, count)) this.postMessage(message);
+        this.isHeld = count < Infinity;
+      }
+    }
+
+    const wait = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms); });
+    const top = () => bench.page.box.firstElementChild!.lastElementChild as HTMLElement;
+    let worker: SlowWorker;
+    const open = (side: number) => {
+      worker = new SlowWorker();
+      bench.setWindow(700, 460);
+      bench.open({ workers: 1, createWorker: () => worker as unknown as Worker }, side);
+    };
+
+    /** Lets a second go by for whoever waits that long. */
+    const holdSeconds = () => {
+      const [set, waiting] = [setTimeout, [] as (() => void)[]];
+      vi.stubGlobal('setTimeout', (then: () => void, ms?: number) => (ms === LATE_MS ? waiting.push(then) && undefined : set(then, ms)));
+      return () => { for (const then of waiting.splice(0)) then(); };
+    };
+    /** Has the first piece of the closest level painted. */
+    const paintOne = async () => {
+      const next = async () => {
+        await eventually(() => expect(worker.held.length).toBeGreaterThan(0));
+        return worker.held[0].spot.level;
+      };
+      // A worker that has something of the size before paints that first.
+      while (await next() !== 0) worker.go(1);
+      const count = bench.puts.length;
+      worker.go(1);
+      await eventually(() => expect(bench.puts.length).toBeGreaterThan(count));
+    };
+
+    it.each(['at once', 'while it is out of sight'])('shows a map that comes first piece by piece after a second, also where its size changes before anything of it is there: %s', async when => {
+      open(12);
+      const passSecond = holdSeconds();
+      const [onFirst, onRough] = [vi.fn(), vi.fn()];
+      const showing = bench.view.show(MAP, { onFirst, onRough });
+      if (when !== 'at once') {
+        bench.page.scrollTo(5000, 5000);
+        await wait(100);
+        bench.page.scrollTo(0, 0);
+      }
+      bench.page.zoom(MAP, 24);
+      await paintOne();
+      expect([top().style.opacity, onFirst.mock.calls.length]).toEqual(['0', 0]);
+      passSecond();
+      await wait(0);
+      expect([top().style.opacity, onFirst.mock.calls.length]).toEqual(['', 1]);
+      // Of what is out of sight nothing is missing.
+      expect(onRough).toHaveBeenCalledTimes(when === 'at once' ? 0 : 1);
+      worker.go();
+      await showing;
+      await eventually(() => bench.expectShown(MAP));
+      expect([onFirst.mock.calls.length, onRough.mock.calls.length]).toEqual([1, 1]);
+    });
+
+    it('tells of the first piece only once there is one, for a box that has no size yet', async () => {
+      open(0);
+      const onFirst = vi.fn();
+      await bench.view.show(MAP, { onFirst });
+      await wait(50);
+      expect(onFirst).not.toHaveBeenCalled();
+      bench.page.zoom(MAP, 24);
+      await wait(50);
+      expect(onFirst).not.toHaveBeenCalled();
+      worker.go();
+      await eventually(() => expect(onFirst).toHaveBeenCalledOnce());
+    });
+
+    it('keeps a whole picture without gaps until all of the next level is there', async () => {
+      open(12);
+      worker.go();
+      await bench.view.show(MAP);
+      await bench.untilStill();
+      worker.go(0);
+      bench.page.zoom(MAP, 24);
+      await eventually(() => expect(worker.held.length).toBeGreaterThan(0));
+      worker.go(1);
+      await wait(LATE_MS + 300);
+      expect(top().style.opacity).toBe('0');
+      worker.go();
+      await eventually(() => bench.expectShown(MAP));
+    });
+  });
+
+  it('tells at once that the first piece shows where a map as large was there before, and of nothing where another map comes', async () => {
+    bench.open();
+    const [gone, first] = [vi.fn(), vi.fn()];
+    void bench.view.show(SMALL, { onFirst: gone });
+    await bench.view.show(MAP);
+    const showing = bench.view.show(changedAt(MAP, 3), { onFirst: first });
+    await aTurn();
+    expect([gone.mock.calls.length, first.mock.calls.length]).toEqual([0, 1]);
+    await showing;
+    expect(first).toHaveBeenCalledOnce();
   });
 
   it('has another level fade in over those before once all of it in sight is there, and takes them away at the end', async () => {

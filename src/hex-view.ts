@@ -74,6 +74,8 @@ export class HexView {
   private hasFailed = false;
   private showing: { readonly resolve: (isShown: boolean) => void; readonly reject: (error: unknown) => void } | null = null;
 
+  /** Tell whoever showed the map that something of it shows, and that something does everywhere in sight; null once they did. */
+  private onFirst: (() => void) | null = null;
   private onRough: (() => void) | null = null;
 
   private filters: readonly (MapFilter | PartFilter)[] = [];
@@ -93,7 +95,7 @@ export class HexView {
   private seen: readonly ChunkSpot[] = [];
   /** The chunks in sight of the levels that lie under others, where the map comes a part at a time. */
   private under: readonly ChunkSpot[] = [];
-  /** The level looked at of a map that comes a part at a time, and whether it waited long enough for all in sight. */
+  /** The level looked at, and whether it waited long enough for all in sight. */
   private leveled: { readonly level: number; isLate: boolean } | null = null;
   private revealing: ReturnType<typeof setTimeout> | undefined;
   private wanted: readonly Wanted[] = [];
@@ -123,16 +125,18 @@ export class HexView {
    * A map of `levels` is asked for its cells as they are needed, 256 × 256 at a time and four of these at once at most from each level, and shows what the next level has where they are not there yet. Where some
    * cannot be had, or not be painted, it stays like that: the rest goes on, and they are asked for again once somebody sees them anew. The first time this rejects, also where it is the cells of a filter. The box is as large as its first level is.
    *
-   * `onRough` is called once, before this resolves, as soon as something shows everywhere in sight, be it from one of the farther levels or the picture of a map as large before this one; not once another map comes. Where this rejects for a
-   * part of a map of `levels`, it can still be called after that.
+   * What is there of a map shows piece by piece as long as nothing of it was whole before; where the box gets another size while it is painted, from a second after that on. `onFirst` is called once, as soon as the first piece shows, be it
+   * of one of the farther levels or of the map as large before this one: for a map that is out of sight or in a box without a size only once that is no more so, after this resolves. `onRough` is called once, before this resolves, as soon
+   * as something shows everywhere in sight. Neither is once another map comes. Where this rejects for a part of a map of `levels`, they can still be called after that.
    */
-  async show(map: HexMap | MapOfLevels, { onRough = null }: { readonly onRough?: (() => void) | null } = {}): Promise<boolean> {
+  async show(map: HexMap | MapOfLevels, { onFirst = null, onRough = null }: { readonly onFirst?: (() => void) | null; readonly onRough?: (() => void) | null } = {}): Promise<boolean> {
     if (this.isDisposed) return false;
     const take = 'levels' in map ? this.partedTaker(map) : this.wholeTaker(map);
     this.showing?.resolve(false);
     return new Promise((resolve, reject) => {
       this.showing = { resolve, reject };
       // One of its own for each map: the same function can be given again.
+      this.onFirst = onFirst && (() => onFirst());
       this.onRough = onRough && (() => onRough());
       take();
     });
@@ -197,7 +201,7 @@ export class HexView {
     this.stage.dispose();
     this.frame.remove();
     this.parted?.end();
-    this.levels = this.asked = this.onRough = null;
+    this.levels = this.asked = this.onFirst = this.onRough = null;
     this.finish(false);
   }
 
@@ -405,7 +409,7 @@ export class HexView {
     this.isComparing = false;
     if (this.showing && !this.asked) {
       this.showing.reject(error);
-      this.showing = this.onRough = null;
+      this.showing = this.onFirst = this.onRough = null;
     } else if (!this.showing) reportError(error);
     this.takeMap();
   }
@@ -434,7 +438,7 @@ export class HexView {
       this.seen = chunksIn(boxAround(part, level, levels, 0), level);
       this.wanted = chunksWanted(this.course, level, levels, this.flows);
       this.under = this.parted ? levels.under(level).flatMap(lower => chunksIn(boxAround(part, lower, levels, 0), lower)) : [];
-      if (this.parted) this.see(this.parted, level, before);
+      this.see(level, before);
     } else {
       this.course = null;
       this.stage.rest();
@@ -447,9 +451,9 @@ export class HexView {
   }
 
   /** Has what comes into sight, which was not `before`, tried again where that failed, with another level all of it, and that level shown after a while even if not all of it is there. */
-  private see(parted: PartedMap, level: number, before: ReadonlySet<string>): void {
+  private see(level: number, before: ReadonlySet<string>): void {
     const isOther = level !== this.leveled?.level;
-    for (const spot of [...this.seen, ...this.under]) if (isOther || !before.has(keyOf(spot))) parted.retry(spot);
+    for (const spot of [...this.seen, ...this.under]) if (isOther || !before.has(keyOf(spot))) this.parted?.retry(spot);
     if (!isOther) return;
     const leveled = { level, isLate: false };
     this.leveled = leveled;
@@ -480,6 +484,17 @@ export class HexView {
     return this.seen.every(spot => this.partsIn(spot) ?? this.parted?.isGivenUp(spot));
   }
 
+  /** Whether something is there of the level looked at. */
+  private get hasFirst(): boolean {
+    return this.seen.some(spot => this.partsIn(spot));
+  }
+
+  /** Whether something shows in sight, of whatever level. */
+  private get showsFirst(): boolean {
+    const { hasWhole, isWaiting } = this.stage;
+    return this.seen.length > 0 && (hasWhole || (this.hasFirst && !isWaiting) || this.under.some(spot => this.partsIn(spot)));
+  }
+
   /** Whether something shows everywhere in sight, of whatever level. */
   private get isRough(): boolean {
     const spots = [...this.seen, ...this.under];
@@ -505,24 +520,35 @@ export class HexView {
   /** Shows what is there now, and has the next chunks painted. */
   private goOn(): void {
     for (this.takeFilters(); this.nextLook !== this.look && this.isReady; this.takeFilters()) this.turn();
-    if (this.isWhole) this.stage.settle();
-    else if (this.leveled?.isLate && this.seen.some(spot => this.partsIn(spot))) this.stage.reveal();
-    this.tellRough();
+    // Out of sight nothing says whether anything is there.
+    if (this.seen.length > 0 && this.isWhole) this.stage.settle();
+    // All of a map that is there as a whole comes, and a picture without gaps is worth the wait.
+    else if (this.leveled?.isLate && (this.parted || !this.stage.hasWhole) && this.hasFirst) this.stage.reveal();
+    this.tellSeen();
     if (this.hasFailed) return;
     this.ask();
     this.tell();
     if (!this.asked && !this.isComparing && this.nextLook === this.look && this.seen.every(spot => this.isDone(spot))) this.finish(true);
   }
 
-  /** Has whoever showed the map know that there is something to see; not before the page goes on, as they can do anything then, and be wrong. */
-  private tellRough(): void {
-    const { onRough } = this;
-    if (!onRough || this.asked || !this.isRough) return;
-    queueMicrotask(() => {
-      if (this.onRough !== onRough) return;
-      this.onRough = null;
-      onRough();
-    });
+  /** Has whoever showed the map know what there is to see; not before the page goes on, as they can do anything then, and be wrong. */
+  private tellSeen(): void {
+    if (this.asked) return;
+    const { isRough, onFirst, onRough } = this;
+    if (onFirst && this.showsFirst) {
+      queueMicrotask(() => {
+        if (this.onFirst !== onFirst) return;
+        this.onFirst = null;
+        onFirst();
+      });
+    }
+    if (onRough && isRough) {
+      queueMicrotask(() => {
+        if (this.onRough !== onRough) return;
+        this.onRough = null;
+        onRough();
+      });
+    }
   }
 
   /** Shows the next look. */

@@ -27,7 +27,7 @@ interface Looked {
 
 /**
  * The pictures of a map on the page, each with its water and the filters over it: those of the levels that lie under all others, over them that of the level which is looked at. When that is another one, the one before
- * stays until all in sight is there, and the new one then fades in over it. Over all of them lie the HDR lights of the one that shows most of what is in sight.
+ * stays until all in sight is there, or until {@link ViewStage.reveal}, and the new one then fades in over it. Over all of them lie the HDR lights of the one that shows most of what is in sight.
  */
 export class ViewStage {
   /** From the lowest up. */
@@ -118,6 +118,11 @@ export class ViewStage {
   /** The level which is looked at does not show yet. */
   get isWaiting(): boolean {
     return this.fine !== null && !this.fine.isShown;
+  }
+
+  /** All in sight was there of a level that the one looked at comes in place of. */
+  get hasWhole(): boolean {
+    return this.older.some(({ isWhole }) => isWhole);
   }
 
   /** Has the level which is looked at fade in with what there is of it, those before staying where it has nothing. */
