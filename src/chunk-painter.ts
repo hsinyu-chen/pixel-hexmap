@@ -16,6 +16,8 @@ import { ViewLevels, type ChunkSpot } from './view-levels.js';
 /** The parts of a chunk that show the map, with its patterns in their usual and in their `lit` colours, and those with how its water then moves. Any other part is that of a {@link Region}, by its name. */
 export const DAY = 'day';
 export const LIT = 'lit';
+/** Whether a part of a chunk is the map itself. */
+export const isMap = (name: string) => name === DAY || name === LIT;
 export const waterOf = (map: typeof DAY | typeof LIT) => `${map} water` as const;
 
 /** A filter over some cells; those of a map in parts come with what a chunk is painted from. */
@@ -262,7 +264,7 @@ export class ChunkPainter {
 
   /** What paints a part of a chunk; null for that of a region that is there no more. */
   private painterOf(name: string, scenes: MapScenes | SourceScenes, spot: ChunkSpot, from: PartCells | null): ((box: PixelBox) => ChunkPart) | null {
-    if (name === DAY || name === LIT) {
+    if (isMap(name)) {
       const paint = mapPainter(this.landOf(spot, scenes, from, name === LIT));
       return box => ({ ...NOTHING, ...paint(box) });
     }

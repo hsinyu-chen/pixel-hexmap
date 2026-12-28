@@ -17,9 +17,6 @@ export interface PartReader<T extends CellList> {
   readonly read: (cells: ArrayLike<number>, part: MapPart, source: number) => T;
 }
 
-/** For how long something waits for a part, in ms, until it goes on without it. */
-export const LATE_MS = 1000;
-
 /** What a {@link HeldParts} has around it. */
 export interface PartKeeping<T extends CellList> {
   readonly empty: (count: number) => T;
@@ -45,8 +42,6 @@ interface Held<T extends CellList> {
   /** The answer that is on its way may be stale. */
   isAgain: boolean;
   failure: { readonly error: unknown } | null;
-  /** Since when somebody lacks it; null while nobody does. */
-  lackedSince: number | null;
   /** Where it became another with which version. */
   changes: readonly { readonly where: CellRect; readonly version: number }[];
   usedAt: number;
@@ -92,10 +87,10 @@ export class HeldParts<T extends CellList> {
     return this.on(source, rect).some(held => isLacking(held, false));
   }
 
-  /** How many ms are left until something that `rect` lacks is late: 0 or less once it is. */
-  patienceIn(source: number, rect: CellRect): number {
-    const since = this.on(source, rect).map(({ cells, lackedSince }) => (cells ? null : lackedSince)).filter(at => at !== null);
-    return Math.min(...since) + LATE_MS - performance.now();
+  /** Whether an answer is on its way, or yet to be asked for, for something that can turn out to be another in `rect`, and where its numbers are needed for what is not there. */
+  isAwaited(source: number, rect: CellRect, isNeeded: boolean): boolean {
+    const all = this.on(source, rect);
+    return all.some(held => isLacking(held, isNeeded)) && !all.some(({ failure }) => failure);
   }
 
   /** What went wrong in `rect`, if anything did and nothing came since. */
@@ -114,20 +109,19 @@ export class HeldParts<T extends CellList> {
   ask(source: number, rect: CellRect, { isUrgent, isNeeded }: { readonly isUrgent: boolean; readonly isNeeded: boolean }): void {
     for (const held of this.on(source, rect)) {
       if (!isLacking(held, isNeeded)) continue;
-      held.lackedSince ??= performance.now();
       if (held.asked || this.open[source] >= (isUrgent ? AT_ONCE : AT_ONCE_AHEAD)) continue;
       void this.fetch(held, source);
     }
   }
 
-  /** Has what failed in `rect` asked for again, and waits for what it lacks from the beginning. */
+  /** Has what failed in `rect` asked for again. */
   retry(source: number, rect: CellRect): void {
-    for (const held of this.on(source, rect)) held.failure = held.lackedSince = null;
+    for (const held of this.on(source, rect)) held.failure = null;
   }
 
   /** The same for all there is. */
   retryAll(): void {
-    for (const held of this.held.values()) held.failure = held.lackedSince = null;
+    for (const held of this.held.values()) held.failure = null;
   }
 
   /** Has all in `rect` asked for again once it is needed. What there is stays until then. */
@@ -181,7 +175,6 @@ export class HeldParts<T extends CellList> {
     held.failure = held.isAgain ? null : failure;
     held.isStale = held.isAgain || (held.isStale && failure !== null);
     held.isAgain = false;
-    held.lackedSince = null;
     this.keeping.onAnswer();
   }
 
@@ -216,7 +209,7 @@ export class HeldParts<T extends CellList> {
         let held = this.held.get(key);
         if (!held) {
           const part = { west: left, north: top, cols: Math.min(ASKED, cols - left), rows: Math.min(ASKED, rows - top) };
-          this.held.set(key, held = { part, cells: null, wasThere: false, isStale: false, asked: null, isAgain: false, failure: null, lackedSince: null, changes: [], usedAt: 0 });
+          this.held.set(key, held = { part, cells: null, wasThere: false, isStale: false, asked: null, isAgain: false, failure: null, changes: [], usedAt: 0 });
         }
         found.push(held);
       }
