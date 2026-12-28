@@ -20,6 +20,7 @@ export const EN = {
   introPaint: 'Paint on this one.',
   savePicture: 'Save picture',
   copyLink: 'Copy link',
+  sourceCode: 'Source code on GitHub',
 
   map: 'Map',
   mapOf: (name: string) => `Map of ${name}`,
