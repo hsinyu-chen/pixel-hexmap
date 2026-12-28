@@ -36,7 +36,7 @@ describe('Climbs', () => {
       });
       for (let i = 0; i < 1500; i++) {
         const [at, half, most] = [{ x: hash(i, 1, seed) * 44 - 1.5, y: hash(i, 2, seed) * 37 - 1.5 }, 0.3 + hash(i, 3, seed), 10 + 90 * hash(i, 4, seed)];
-        expect([climbs.isTaken(at), climbs.covers(at), climbs.isWayAt(at), climbs.highestAt(at, half, most)]).toEqual([mountains.isTaken(at), ways.covers(at), ways.isWayAt(at), mountains.highestAt(at, half, most)]);
+        expect([climbs.isTaken(at), climbs.covers(at), climbs.isWayAt(at), climbs.orderAt(at), climbs.highestAt(at, half, most)]).toEqual([mountains.isTaken(at), ways.covers(at), ways.isWayAt(at), ways.orderAt(at), mountains.highestAt(at, half, most)]);
         if (climbs.isTaken(at)) taken++;
         else if (climbs.highestAt(at, half, most) < most) lower++;
         else free++;
