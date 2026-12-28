@@ -187,22 +187,27 @@ export function toldFromAnswer(answer: unknown, scope: WorldScope): ToldWorld | 
     return name ? [{ name, through, into: textOf(river['into']) }] : [];
   });
   const outside = listOf(answer['outside'], MOST.outside).flatMap(({ name, direction }) => (textOf(name) && isOneOf(DIRECTION_NAMES)(direction) ? [{ name: textOf(name), direction }] : []));
-  const others = [...places.map(place => ({ ...place, radius: 0 })), ...lakes, ...lands];
-  const whereOf = (thing: ToldThing) => thing.where.filter(relation => !isSaidBack(relation, thing, places[0], others)).map(relation => withDistance(relation, thing, others, lands, scope));
+  const others: Neighbour[] = [...places.map(place => ({ ...place, usual: scope.across * USUAL_OFF })), ...lands.map(land => ({ ...land, usual: landRadius(land.radius, scope.across) })), ...lakes.map(lake => ({ ...lake, usual: 0 }))];
+  const whereOf = (thing: ToldThing) => thing.where.filter(relation => !isSaidBack(relation, thing, places[0], others)).map(relation => withDistance(relation, thing, others, lands));
   const placedAnew = <T extends ToldThing>(things: readonly T[]) => things.map((thing): T => ({ ...thing, where: whereOf(thing) }));
   return { places: placedAnew(places), lands: placedAnew(lands), lakes: placedAnew(lakes), rivers, outside, problems };
+}
+
+/** One that others are placed by, and how far from it a thing on a side of it is where nobody says that: from a lake it is counted from the shore. */
+interface Neighbour extends ToldThing {
+  readonly usual: number;
 }
 
 /**
  * `relation`, where some models write 0 for the distance and the setting has a direction alone: as far from a place as is usual, on the shore of a lake, or for a
  * land at the edge of another. What is no land and is on a side of a land is in that, and what else is said of a thing tells better how far it is.
  */
-function withDistance(relation: Relation, thing: ToldThing, others: readonly (ToldThing & Pick<ToldLand, 'radius'>)[], lands: readonly ToldThing[], { across }: WorldScope): Relation {
+function withDistance(relation: Relation, thing: ToldThing, others: readonly Neighbour[], lands: readonly ToldThing[]): Relation {
   if (relation.direction === 'here' || relation.distance > 0) return relation;
   const other = others.find(({ name, where }) => name === relation.from && where !== thing.where);
   const isLand = (one?: ToldThing) => lands.some(({ where }) => where === one?.where);
   if (!other || thing.where.length > 1 || (isLand(other) && !isLand(thing))) return { ...relation, direction: 'here' };
-  return { ...relation, distance: landRadius(other.radius, across) || across * USUAL_OFF, words: { ...relation.words, distance: '' } };
+  return { ...relation, distance: other.usual, words: { ...relation.words, distance: '' } };
 }
 
 /**

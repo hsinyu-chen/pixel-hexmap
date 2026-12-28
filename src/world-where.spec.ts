@@ -80,6 +80,41 @@ describe('placed', () => {
     expect(far(points[2], points[3])).toBeGreaterThan(25);
   });
 
+  it('counts how far a lake is, and what is off it, to the shore', () => {
+    const lake = (name: string, radius: number, ...where: Relation[]) => ({ ...land(name, radius, ...where), of: 'lake' as const });
+    const { at, problems } = put(thing('A'), lake('Mere', 25, by('A', 'east', 2)), thing('Tower', by('Mere', 'north', 1)), thing('Pier', by('Mere', 'south', 0)), lake('Tarn', 10, by('Mere', 'east', 5)), land('Downs', 40, by('Mere', 'south', 60)));
+    expect(at).toEqual({ A: [0, 0], Mere: [27, 0], Tower: [27, -26], Pier: [27, 25], Tarn: [67, 0], Downs: [27, 85] });
+    expect(problems).toEqual([]);
+    const { points } = put(thing('A'), lake('Mere', 25, by('A', null, 2)));
+    expect(far(points[0], points[1])).toBeCloseTo(27);
+  });
+
+  it('has nothing that is off a lake stand in it, also where that is placed by another too', () => {
+    for (const distance of [1, 5, 12]) for (const from of [40, 60, 80]) {
+      const { points, problems } = put(thing('A'), { ...land('Mere', 25, by('A', 'south', 40)), of: 'lake' as const }, thing('B', by('Mere', 'north', distance), by('A', null, from)));
+      expect(far(points[2], points[1])).toBeGreaterThan(24.999);
+      expect(problems.length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('goes by what is said of the lake where the other of two that cannot both hold has it in there', () => {
+    const mere = { ...land('Mere', 25, by('A', 'south', 40)), of: 'lake' as const };
+    const { at, problems } = put(thing('A'), mere, thing('B', by('A', 'south', 60), by('Mere', 'north', 5)), thing('C', by('A', 'west', 60), by('Mere', 'north', 5)));
+    expect(at).toEqual({ A: [0, 0], Mere: [0, 65], B: [0, 35], C: [-60, 0] });
+    expect(problems).toEqual(['B cannot be both where it is said to be from Mere and from A; it is placed by Mere.', 'C cannot be both where it is said to be from A and from Mere; it is placed by A.']);
+  });
+
+  it('has nothing in a lake that nobody says a place of', () => {
+    const { points } = put(thing('A'), { ...land('Mere', 80), of: 'lake' as const });
+    expect(far(points[0], points[1])).toBeCloseTo(140);
+  });
+
+  it('tells of one that is known to be in the lake that it is said to be off', () => {
+    const told = (y: number) => putWith({ B: [0, y] }, thing('A'), { ...land('Mere', 25, by('A', 'south', 40)), of: 'lake' as const }, thing('B', by('Mere', 'north', 5))).problems;
+    expect(told(35)).toEqual([]);
+    expect(told(45)).toEqual(['B is not where it is said to be from Mere.']);
+  });
+
   it('has a place and the lake that it is at beside each other where one of them is placed by a third too', () => {
     const lake = { ...land('Mere', 25, by('B', 'here'), by('A', 'south', 120)), of: 'lake' as const };
     const [boathouse, inn] = [thing('B', by('A', 'south', 120)), thing('C', by('Mere', 'here'), by('A', null, 120))];
@@ -116,7 +151,7 @@ describe('placed', () => {
 
   it('leaves a land and a lake as far off as they are said to be', () => {
     const { at, problems } = put(thing('A'), land('Moor', 30, by('A', 'east', 2000)), { ...land('Mere', 25, by('Moor', 'east', 100)), of: 'lake' as const });
-    expect([at, problems]).toEqual([{ A: [0, 0], Moor: [2000, 0], Mere: [2100, 0] }, []]);
+    expect([at, problems]).toEqual([{ A: [0, 0], Moor: [2000, 0], Mere: [2125, 0] }, []]);
   });
 
   it('puts what hangs together with nothing, or in a circle, near the others, and says so', () => {

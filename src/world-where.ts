@@ -13,6 +13,7 @@ export interface Relation {
   readonly from: string;
   /** Null where nobody says. One that the setting has no words for is a guess, and the thing is only rather on that side. */
   readonly direction: Direction | 'here' | null;
+  /** Where one of the two is a lake it is to the shore of that, as somebody there would say it, and to the middle of all else. */
   readonly distance: number;
   /** What the setting says of the two, in its own words: empty where it says nothing, and left out where nobody asked for them. */
   readonly words?: Readonly<Partial<Record<WhereField, string>>>;
@@ -69,13 +70,15 @@ const isToward = (from: MapPoint, { x, y }: MapPoint, side: Direction) => {
 };
 const moved = (from: MapPoint, way: MapPoint, far: number): MapPoint => ({ x: from.x + way.x * far, y: from.y + way.y * far });
 
-/** How far apart two things are that are at each other: a point is on the shore of a lake. 0 for all others. */
-const shoreOf = (one: Placed, other: Placed) => (one.of === 'lake' && other.radius === 0 ? one.radius : other.of === 'lake' && one.radius === 0 ? other.radius : 0);
+/** How far it is from the middles of those of two things that are lakes to their shores, where what is said to be off them is counted from. All other land is counted from its middle. */
+const shoresOf = (...things: readonly Placed[]) => things.reduce((sum, { of, radius }) => (of === 'lake' ? sum + radius : sum), 0);
+/** How far apart the middles of two things are that are at each other: a point is on the shore of a lake. 0 for all others. */
+const shoreOf = (one: Placed, other: Placed) => (one.radius === 0 || other.radius === 0 ? shoresOf(one, other) : 0);
 
 /**
  * Where each of `things` is, in their order, by what is said of where they are from each other: what the first of them is placed by in the end, or
  * else the first place that is by nothing, is at 0, 0.
- * What cannot be true of one is told to `report`, and it is put where the first that is said of it has it. The map is about `across` from side to side:
+ * What cannot be true of one is told to `report`, and it is put where the first that is said of it has it, or the second where that would have it in the lake that it is off. The map is about `across` from side to side:
  * a point that is said to be farther off than {@link FARTHEST} has it is told too, and is no farther, while a land or a lake is as far as it is said to be.
  * What `known` has the number of is at its point there, whatever is said of it, and the first is placed as the others are where all that it is said to be from
  * is known. `usual` has where all of them are without that: what is still there, with all that it is said to be from, is as it always was.
@@ -93,16 +96,19 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     return other < 0 ? [] : [{ ...relation, other }];
   });
   type Said = ReturnType<typeof saidOf>[number];
+  /** How far from the middle of the other the middle of `thing` is said to be. */
+  const farOf = ({ other, direction, distance }: Said, thing: Placed) => (direction === 'here' ? shoreOf(thing, things[other]) : distance + shoresOf(thing, things[other]));
 
   /** How far a point is off the distance, and off the direction, that is said of `thing`: up to 1 within the slack. */
   const missesOf = (point: MapPoint, said: Said, thing: Placed) => {
     const { other, distance } = said;
     const direction = saidWay(said);
     const from = points[other]!;
-    const far = farFrom(from, point);
-    const shore = shoreOf(thing, things[other]);
-    if (direction === 'here') return { distance: shore > 0 ? Math.abs(far - shore) / (shore * SLACK.distance) : far / Math.max(things[other].radius, 1e-9), direction: 0 };
-    const off = Math.abs(far - distance) / Math.max(distance * SLACK.distance, things[other].radius * SLACK.distance, 1e-9);
+    const [far, wantedFar] = [farFrom(from, point), farOf(said, thing)];
+    if (direction === 'here') return { distance: wantedFar > 0 ? Math.abs(far - wantedFar) / (wantedFar * SLACK.distance) : far / Math.max(things[other].radius, 1e-9), direction: 0 };
+    const slack = Math.max(wantedFar, things[other].radius) * SLACK.distance;
+    // What is off a lake is not in it.
+    const off = Math.abs(far - wantedFar) / Math.max(far < wantedFar && shoresOf(thing, things[other]) > 0 ? Math.min(slack, distance) : slack, wantedFar * 1e-9, 1e-9);
     if (direction === null || far === 0) return { distance: off, direction: 0 };
     const [way, wanted] = [along([point.x - from.x, point.y - from.y]), along(DIRECTIONS[direction])];
     return { distance: off, direction: (1 - way.x * wanted.x - way.y * wanted.y) / (1 - SLACK.direction) };
@@ -119,7 +125,7 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     return direction > 1 || (distance > 1 && (said.direction === 'here' || said.words?.distance !== ''));
   };
   /** Whether a thing is farther from the one that it is said to be in or at than that goes. */
-  const isOut = (said: Said, i: number) => (said.direction === 'here' ? missesOf(points[i]!, said, things[i]).distance > 1 : farFrom(points[said.other]!, points[i]!) > Math.max(things[said.other].radius, said.distance * (1 + SLACK.distance)));
+  const isOut = (said: Said, i: number) => (said.direction === 'here' ? missesOf(points[i]!, said, things[i]).distance > 1 : farFrom(points[said.other]!, points[i]!) > Math.max(things[said.other].radius, farOf(said, things[i]) * (1 + SLACK.distance)));
   /** How far a point is from each of the other places. */
   const offPlaces = (point: MapPoint) => points.flatMap((other, i) => (other && things[i].radius === 0 ? [farFrom(other, point)] : []));
   const crowdAt = (point: MapPoint) => offPlaces(point).reduce((sum, far) => sum + 1 / Math.max(far * far, 1e-9), 0);
@@ -135,15 +141,14 @@ export function placed(things: readonly Placed[], across: number, report: (probl
 
   /** Where the one thing that is said of it has a thing. */
   const byOne = (said: Said, thing: Placed): MapPoint => {
-    const { other, direction, distance } = said;
-    const [from, { radius, toward }] = [points[other]!, thing];
-    if (direction === null || (toward?.length && saidWay(said) === null)) return somewhere(from, distance, thing);
+    const { other, direction } = said;
+    const [from, far, { radius, toward }] = [points[other]!, farOf(said, thing), thing];
+    if (direction === null || (toward?.length && saidWay(said) === null)) return somewhere(from, far, thing);
     if (direction !== 'here') {
-      const there = moved(from, along(DIRECTIONS[direction]), distance);
-      return saidWay(said) || Math.min(...offPlaces(there)) > distance * ROOMY ? there : somewhere(from, distance, { toward: [direction] });
+      const there = moved(from, along(DIRECTIONS[direction]), far);
+      return saidWay(said) || Math.min(...offPlaces(there)) > far * ROOMY ? there : somewhere(from, far, { toward: [direction] });
     }
-    const shore = shoreOf(thing, things[other]);
-    if (shore > 0) return somewhere(from, shore, thing);
+    if (far > 0) return somewhere(from, far, thing);
     // Several places in one land do not all stand in its middle.
     const within = things[other].radius / 2;
     return radius > 0 || within === 0 || Math.min(...offPlaces(from)) > within / 2 ? from : somewhere(from, within, thing);
@@ -152,9 +157,9 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     const [first, second] = said;
     if (!second) return { at: byOne(first, things[i]), by: [first] };
     const by = [first, second];
-    const candidates = said.flatMap(({ other, direction, distance }) => {
-      const far = direction === 'here' ? shoreOf(things[i], things[other]) : distance;
-      return far === 0 ? [points[other]!] : [0.85, 1, 1.15].flatMap(share => AROUND.map(way => moved(points[other]!, way, far * share)));
+    const candidates = said.flatMap(one => {
+      const [from, far] = [points[one.other]!, farOf(one, things[i])];
+      return far === 0 ? [from] : [0.85, 1, 1.15].flatMap(share => AROUND.map(way => moved(from, way, far * share)));
     });
     const missOf = (point: MapPoint) => Math.max(missBy(point, first, things[i]), missBy(point, second, things[i]));
     const leaning = by.filter(one => one.direction !== null && saidWay(one) === null);
@@ -172,8 +177,11 @@ export function placed(things: readonly Placed[], across: number, report: (probl
       const far = farFrom(from, point);
       if (shore > 0 && far <= shore * (1 + SLACK.distance)) return { at: far > 0 ? moved(from, along([point.x - from.x, point.y - from.y]), shore) : somewhere(from, shore, things[i]), by };
     }
-    report({ code: 'contradiction', of: things[i].of, name: things[i].name, from: first.from, other: second.from });
-    return { at: byOne(first, things[i]), by: [first] };
+    const isIn = (point: MapPoint, { other, direction }: Said) => direction !== 'here' && farFrom(points[other]!, point) < shoresOf(things[i], things[other]);
+    const [asFirst, asSecond] = [byOne(first, things[i]), byOne(second, things[i])];
+    const [kept, left, at] = isIn(asFirst, second) && !isIn(asSecond, first) ? [second, first, asSecond] : [first, second, asFirst];
+    report({ code: 'contradiction', of: things[i].of, name: things[i].name, from: kept.from, other: left.from });
+    return { at, by: [kept] };
   };
 
   /** What all is counted from: the point of the first. */
@@ -221,7 +229,7 @@ export function placed(things: readonly Placed[], across: number, report: (probl
       const { i } = waiting.find(one => isFree(one.i)) ?? waiting[0];
       put(i, [], () => {
         report({ code: 'unconnected', of: things[i].of, name: things[i].name });
-        return { at: somewhere(origin, across * USUAL_OFF, things[i]), by: [] };
+        return { at: somewhere(origin, across * USUAL_OFF + shoresOf(things[i]), things[i]), by: [] };
       });
     }
   }

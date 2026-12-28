@@ -234,13 +234,13 @@ describe('worldFromAnswer', () => {
       { at: { x: 0, y: 80 }, radius: 50, height: 0.5, moisture: 0.45, temperature: 0.5, fields: 0.95 },
       { at: { x: 100, y: 0 }, radius: 40, height: 0.95, moisture: 0.06, temperature: 0.42 },
     ]);
-    expect(planned.world).toMatchObject({ sea: ['west'], ways: 'tracks', lakes: [{ name: 'Mirror', at: { x: 0, y: -60 }, radius: 12 }] });
+    expect(planned.world).toMatchObject({ sea: ['west'], ways: 'tracks', lakes: [{ name: 'Mirror', at: { x: 0, y: -72 }, radius: 12 }] });
   });
 
   it('leads the rivers by what is on the map, into the lake or the sea', () => {
     expect(planned.world.rivers).toEqual([
       { name: 'Harrow', through: [{ x: 100, y: 0 }, { x: 0, y: 0 }], into: 'sea' },
-      { name: 'Beck', through: [{ x: 0, y: 80 }, { x: 0, y: -60 }] },
+      { name: 'Beck', through: [{ x: 0, y: 80 }, { x: 0, y: -72 }] },
     ]);
     expect(planned.problems).toEqual([{ code: 'unknown-stop', of: 'river', name: 'Harrow' }]);
     expect(worldFromAnswer(ANSWER, { ...scope, outside: ['Oldtown'] })!.problems.map(sentenceOf)).toEqual(['Harrow goes by Oldtown, which is not on the map.']);
@@ -325,6 +325,18 @@ describe('worldFromAnswer', () => {
       expect(placedOf(table)).toMatchObject({ guesses: { Saltmouth: ['distance'], 'The Fens': ['distance'] }, problems: [] });
       const unasked = { from: 'Harrowgate', heading: 'to the east', direction: 'east', unit: 'km', distance: 0 };
       expect(placedOf(tableOf({ Harrowgate: [], Saltmouth: [unasked] })).guesses['Saltmouth']).toEqual(['distance']);
+    });
+
+    it('has it on the shore of a lake, on the side that the setting names', () => {
+      const answer = { places: [{ name: 'Harrowgate', kind: 'town' }, { name: 'Tower', kind: 'landmark', where: [by('Mirror', 'on the north shore', 'north')] }], lakes: [{ name: 'Mirror', where: [by('Harrowgate', 'to the east', 'east', 2, '2 km')], radius: 15 }] };
+      expect(toldFromAnswer(answer, scope)!.places[1].where).toEqual([{ from: 'Mirror', direction: 'north', distance: 0, words: { direction: 'on the north shore', distance: '' } }]);
+      const { world, places } = worldFromAnswer(answer, scope)!;
+      expect([world.places[1].at, places[1].guesses]).toEqual([{ x: 17, y: -15 }, ['distance']]);
+    });
+
+    it('takes a land and a lake of one name for the land, as they are placed', () => {
+      const answer = { places: [{ name: 'Harrowgate', kind: 'town' }, { name: 'Mill', kind: 'village', where: [by('Mirror', 'in the north of it', 'north')] }], lands: [land('Mirror', 30, by('Harrowgate', 'to the south', 'south', 80, '80 km'))], lakes: [{ name: 'Mirror', where: [by('Harrowgate', 'to the east', 'east', 2, '2 km')], radius: 15 }] };
+      expect(toldFromAnswer(answer, scope)!.places[1].where).toMatchObject([{ from: 'Mirror', direction: 'here', distance: 0 }]);
     });
 
     it('has a place that is on a side of a land in that, and the land goes no less far for it', () => {
@@ -454,7 +466,7 @@ describe('worldFromAnswer', () => {
 
     it('has all go along with the first place but what has a point', () => {
       const { at } = read({ Harrowgate: { x: 20, y: 0 }, Mirror: first.at['Mirror'] });
-      expect([at['Saltmouth'], at['The Downs'], at['Mirror']]).toEqual([{ x: -80, y: 0 }, { x: 20, y: 80 }, { x: 0, y: -60 }]);
+      expect([at['Saltmouth'], at['The Downs'], at['Mirror']]).toEqual([{ x: -80, y: 0 }, { x: 20, y: 80 }, { x: 0, y: -72 }]);
     });
 
     it('tells of a land or a lake too, and only of what the setting has words for', () => {
@@ -506,7 +518,7 @@ describe('worldFromAnswer', () => {
       const table = toldFromAnswer({ places: [place('Harrowgate'), place('Inn')], lakes: [{ name: 'Mirror', where: [by('Harrowgate', 'west', 850)], radius: 12 }] }, asked)!;
       const { at } = read({}, table);
       const { told, at: along } = read({ Harrowgate: { x: -100, y: 0 } }, table);
-      expect(along).toEqual({ Harrowgate: { x: -100, y: 0 }, Inn: { x: at['Inn'].x - 100, y: at['Inn'].y }, Mirror: { x: -950, y: 0 } });
+      expect(along).toEqual({ Harrowgate: { x: -100, y: 0 }, Inn: { x: at['Inn'].x - 100, y: at['Inn'].y }, Mirror: { x: -962, y: 0 } });
       expect(told.outside).toEqual([]);
     });
 
@@ -707,7 +719,7 @@ describe('worldFromAnswer', () => {
     };
     const { world, lands, outside, problems } = worldFromAnswer(answer, { ...scope, across: 4, sea: [], places: [scope.places[0]], lakes: ['Mirror', 'Tarn'], rivers: ['Harrow'] })!;
     expect([lands.map(({ name }) => name), world.grounds!.map(({ at }) => at)]).toEqual([['The Teeth'], [{ x: -1, y: 0 }]]);
-    expect(world.lakes).toEqual([{ name: 'Tarn', at: { x: 0, y: -2 }, radius: 1 }]);
+    expect(world.lakes).toEqual([{ name: 'Tarn', at: { x: 0, y: -3 }, radius: 1 }]);
     expect(world.rivers).toEqual([{ name: 'Harrow', through: [{ x: 0, y: 0 }], into: 'edge' }]);
     expect(outside).toEqual([{ name: 'The Empire', direction: 'east' }, { name: 'The Downs', direction: 'south' }, { name: 'Mirror', direction: 'southeast' }]);
     expect(problems).toEqual([]);
