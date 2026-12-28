@@ -35,7 +35,10 @@ const OUTLINE: readonly MapPoint[] = [[0, -0.75], [0.3, -0.55], [0.55, -0.37], [
 /** Where something is in a town. */
 export interface TownPlace {
   readonly at: MapPoint;
-  /** Puts it at the shore of the sea or a lake, or at a river, as near to `at` as there is one. */
+  /**
+   * Puts it at the shore of the sea or a lake, or at a river, as near to `at` as there is one: for what is in a town, one that is at most 1.5 from the middle, and without one it is where it would be without this.
+   * Buildings and spots in a town go along with the quarter that is nearest to them when that is in the town too and goes to a shore, but for those that find a shore by a `by` of their own.
+   */
   readonly by?: Water;
 }
 
@@ -213,17 +216,17 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
   /** What each settlement has for what the settings say. */
   const workOf = remembered((town: number): Work => {
     const own = plansOf(town);
-    const { cells, houses } = settlements.all[town];
+    const { cells, houses, middle } = settlements.all[town];
     const isByWater = atWater.includes(town);
     // No river goes through the middle of a single cell of houses.
     const canHaveRiver = cells.length > 1 || own.some(({ bridges }) => bridges !== undefined);
     const { job, numberOf } = jobOf(areaAround(town), true);
     if (!isByWater && !own.some(hasPlaces) && !(canHaveRiver && job.rivers.length > 0)) return NO_WORK;
-    return workOn({ plans: own, isByWater, radius: houses * bend.scale * by, layOut: homes => ({ laid: laidOut({ ...job, homes: homes.length > 0 ? [homesOf(town, numberOf(town), homes)] : [] }), town: numberOf(town) }) });
+    return workOn({ plans: own, isByWater, middle: bend.closer(middle), radius: houses * bend.scale * by, layOut: homes => ({ laid: laidOut({ ...job, homes: homes.length > 0 ? [homesOf(town, numberOf(town), homes)] : [] }), town: numberOf(town) }) });
   });
   /** The same for one of the `towns` where no settlement is. */
   const workAt = remembered((place: number): Work => (hasPlaces(plans[place])
-    ? workOn({ plans: [plans[place]], isByWater: false, radius: 0, layOut: () => ({ laid: laidOut(jobOf(areaOf(-1, [plans[place]]), true).job), town: -1 }) }) : NO_WORK));
+    ? workOn({ plans: [plans[place]], isByWater: false, middle: bend.closer(first.centres[plans[place].cell]), radius: 0, layOut: () => ({ laid: laidOut(jobOf(areaOf(-1, [plans[place]]), true).job), town: -1 }) }) : NO_WORK));
 
   function homesOf(town: number, number: number, rows: Rows): CloserJob['homes'][number] {
     const { cells } = settlements.all[town];
@@ -288,9 +291,9 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
       const { town, middle, unit } = plan;
       const { found } = town < 0 ? workAt(place) : workOf(town);
       const { job, numberOf } = jobOf(town < 0 ? areaOf(town, [plan]) : areaOfAll(town));
-      const placesOf = (list: readonly Place[]) => list.map(({ spot }, i) => {
+      const placesOf = (list: readonly Place[]) => list.map(({ spot, by: water }, i) => {
         const at = found.get(list[i]);
-        return at === null || !isOnMap(spot) ? null : { asked: spot, at: at ?? spot };
+        return at === null || !isOnMap(spot) ? null : { asked: spot, at: at ?? spot, ...(water && { by: water }) };
       });
       return { land: job, map: size, town: numberOf(town), middle, unit, quarters: placesOf(plan.quarters), grounds: placesOf(plan.grounds), spots: placesOf(plan.spots), buildings: placesOf(plan.buildings) };
     },

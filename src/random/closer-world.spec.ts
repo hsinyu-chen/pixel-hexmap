@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellAt, centerOf, type MapPart } from '../hex-layout.js';
+import { cellAt, centerOf, type MapPart, type MapPoint } from '../hex-layout.js';
 import { UNSEEN, type HexMap } from '../hex-map.js';
 import { readLook, type TerrainLook } from '../looks.js';
 import { STYLE_IDS } from '../styles.js';
@@ -53,6 +53,11 @@ describe('closerWorld', () => {
     // A town that is moved to the shore, with houses, streets and buildings where the first map has none.
     const { world: coast } = byTheSea(3);
     expectSame(coast, partAt(coast, coast.towns[0].middle, 120, 100), 40);
+    // One whose quarters go to a river, with what is beside them.
+    const [one, cell] = COASTS.mouth;
+    const river = { by: 'river', look: 'city' } as const;
+    const ports = closerWorld({ map: one, cellSize: 5, seed: 3, towns: [{ cell, quarters: [{ at: { x: -0.5, y: 0 }, ...river }, { at: { x: 0.4, y: 0 }, ...river }, { at: { x: 0, y: -0.7 }, look: 'town' }], buildings: rowOf(12) }] });
+    expectSame(ports, partAt(ports, ports.towns[0].middle, 120, 100), 30);
   });
 
   it('has the same land where a map was before it grew, with all of its frames', () => {
@@ -88,13 +93,24 @@ describe('closerWorld', () => {
     });
   });
 
-  it('makes the same cells as before, unless `VERSION` goes up', () => {
-    const world = closerWorld({ map, cellSize: 5, seed: 'fixed', towns: [{ cell: SECOND, quarters: [{ at: { x: 0, y: 0 }, look: 'city' }], buildings: rowOf(3) }] });
-    const { world: coast } = byTheSea(1);
-    const parts = [...[CAPITAL, SECOND, CASTLE].map(cell => cellsIn(world, partAt(world, world.closer(centerOf(map, cell)), 80, 60))), cellsIn(coast, partAt(coast, coast.towns[0].middle, 80, 60))];
-    const numbers = parts.flatMap(({ cells, within, quarters }) => [...cells, ...within, ...quarters]);
-    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('8778b569');
-    expect(world.job(partAt(world, world.closer(centerOf(map, SECOND)), 80, 60)).bridges.length).toBeGreaterThan(5);
+  describe('makes the same cells as before, unless `VERSION` goes up,', () => {
+    const numberOf = (world: CloserWorld, middles: readonly MapPoint[]) => middles.map(middle => cellsIn(world, partAt(world, middle, 80, 60))).flatMap(({ cells, within, quarters }) => [...cells, ...within, ...quarters])
+      .reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16);
+
+    it('of towns that nothing is said to be at a water in, also with things in the water and on each other', () => {
+      const world = closerWorld({ map, cellSize: 5, seed: 'fixed', towns: [{ cell: SECOND, quarters: [{ at: { x: 0, y: 0 }, look: 'city' }], buildings: rowOf(3) }] });
+      expect(numberOf(world, [CAPITAL, SECOND, CASTLE].map(cell => world.closer(centerOf(map, cell))))).toBe('7bc1648d');
+      expect(world.job(partAt(world, world.closer(centerOf(map, SECOND)), 80, 60)).bridges.length).toBeGreaterThan(5);
+      const [one, cell] = COASTS.beach;
+      const inWater = { x: 1.25, y: 0 };
+      const odd = closerWorld({ map: one, cellSize: 5, seed: 1, towns: [{ cell, quarters: [{ at: inWater, look: 'city' }, { at: { x: -0.4, y: 0 }, look: 'town' }, { at: { x: -0.4, y: 0 }, look: 'industry' }], buildings: [{ at: inWater }, { at: { x: 1.1, y: 0.2 } }] }] });
+      expect(numberOf(odd, [odd.towns[0].middle])).toBe('ae2eea00');
+    });
+
+    it('of a town by the sea', () => {
+      const { world } = byTheSea(1);
+      expect(numberOf(world, [world.towns[0].middle])).toBe('33b2de0d');
+    });
   });
 
   it('has nothing in a job of what is far away', () => {

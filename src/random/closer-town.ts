@@ -3,6 +3,7 @@ import { bendOf } from './closer-bend.js';
 import { laidOut, rowsOf, TAKEN } from './closer-cells.js';
 import { spotOf, type Spot } from './closer-drawn.js';
 import type { CloserJob } from './closer-job.js';
+import type { Water } from './closer-towns.js';
 import { enclosed } from './enclosed.js';
 import { cellsWhere, farFrom, stepsFrom } from './grid.js';
 import { reach, wayBack, type Reach } from './reach.js';
@@ -35,6 +36,7 @@ export interface CloserTownJob {
 interface Settled {
   readonly asked: Spot;
   readonly at: Spot;
+  readonly by?: Water;
 }
 
 /** Where something is in a town or near it, to compare with what was meant: with the houses and the water in sight. */
@@ -45,7 +47,7 @@ export interface TownThing {
   readonly on: number | null;
   /** How many metres it is from where it was said to be. */
   readonly moved: number;
-  /** How many metres it is to the nearest house of the town, and to the sea, a lake or a river; null where there is none around. */
+  /** How many metres it is to the nearest house of the town, and to the sea, a lake or a river, only the one it is to be at where `by` has one; null where there is none around. */
   readonly houses: number | null;
   readonly water: number | null;
 }
@@ -63,7 +65,7 @@ export interface TownPlan {
    * river is mostly in another one. In rows from the north, and in these from the west; empty where it has no quarter on the map.
    */
   readonly insideByQuarter: readonly (readonly [row: number, west: number, east: number, quarter: number])[];
-  /** The middle of each of its `quarters`, `grounds` and `spots`; null for one that is off the map, and for one with nothing but water and small islands around. */
+  /** The middle of each of its `quarters`, `grounds` and `spots`; null for one that is off the map, for one with nothing but water and small islands around, and for a spot also where each cell that it could be in has one already. */
   readonly quarters: readonly (TownThing | null)[];
   readonly grounds: readonly (TownThing | null)[];
   readonly spots: readonly (TownThing | null)[];
@@ -92,7 +94,7 @@ export function closerTown({ land, map, town, middle, unit, ...things }: CloserT
     if (!one) return null;
     const [at, cell] = [centerAt(...one.at), cellAt(one.at)];
     const moved = metersOf(farFrom(at, centerAt(...one.asked)));
-    return cell === null ? { at, on: null, moved, houses: null, water: null } : { at, on: stood.get(cell) ?? looks[cell], moved, houses: farTo(at, homes), water: farTo(at, waters) };
+    return cell === null ? { at, on: null, moved, houses: null, water: null } : { at, on: stood.get(cell) ?? looks[cell], moved, houses: farTo(at, homes), water: farTo(at, one.by ? waters.filter(water => waterAt(water) === one.by) : waters) };
   });
   const isOnMap = (cell: number) => {
     const [col, row] = spotAt(cell);
