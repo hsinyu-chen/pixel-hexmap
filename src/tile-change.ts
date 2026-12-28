@@ -1,3 +1,5 @@
+import { CLIMB_ROOM } from './climb-cells.js';
+import { PIECES_REACH } from './climb-pieces.js';
 import { cellsIn, colIn, extentOf, inside, numberIn, rowIn, share, type CellRect, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { insideOf, joinedBox, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
@@ -71,6 +73,10 @@ function joined(a: CellRect, b: CellRect): CellRect {
   return { west: Math.min(a.west, b.west), north: Math.min(a.north, b.north), east: Math.max(a.east, b.east), south: Math.max(a.south, b.south) };
 }
 
+function isIn({ west, north, east, south }: CellRect, col: number, row: number): boolean {
+  return col >= west && col <= east && row >= north && row <= south;
+}
+
 /** Whether two scenes have the same cells of a map and the same lines and are seen from as far away, so that parts of their pictures can be the same. */
 function isAsLarge(was: HexScene, now: HexScene): boolean {
   return was.cols === now.cols && was.rows === now.rows && was.west === now.west && was.north === now.north && was.side === now.side && was.gridLines === now.gridLines && JSON.stringify(was.view) === JSON.stringify(now.view);
@@ -86,7 +92,7 @@ function isOther(was: HexScene, now: HexScene): (at: number) => boolean {
 
 /** A place where cells changed. */
 interface ChangedPlace {
-  /** What holds every cell there that is another, and those in which a band runs another way too. */
+  /** What holds every cell there that is another, on the map or as the mountains have it, and those too in which a band or what climbs runs another way. */
   readonly moved: CellRect;
   readonly banded: CellRect;
   /** What the ground differs in, and that with the evenly spread props that go by it. */
@@ -97,11 +103,12 @@ interface ChangedPlace {
 /** Where the ground differs between the pictures of `before` and `next` around each of `places`, which hold every cell that is another. */
 function* changedGround(before: Land, next: Land, places: readonly CellRect[]): Generator<void, readonly ChangedPlace[]> {
   const found: ChangedPlace[] = [];
-  for (const moved of places) {
-    let ground: Box = { left: moved.west - GROUND_REACH.before, top: moved.north - GROUND_REACH.before, right: moved.east + GROUND_REACH.after, bottom: moved.south + GROUND_REACH.after };
+  for (const place of places) {
+    const moved = changedRisen(before, next, place);
     const banded = before.bands || next.bands ? changedBands(before, next, moved) : moved;
-    if (banded !== moved) ground = around([ground, boxOfCells(banded)]);
-    found.push({ moved, banded, ground, box: around([before, next].map(({ propReach }) => widened(ground, propReach.changed))) });
+    const climbed = changedClimbs(before, next, moved);
+    const ground = around([groundOf(moved), ...(banded === moved ? [] : [boxOfCells(banded)]), ...(climbed ? [climbsOf(climbed)] : [])]);
+    found.push({ moved, banded: climbed ? joined(banded, climbed) : banded, ground, box: around([before, next].map(({ propReach }) => widened(ground, propReach.changed))) });
     yield;
   }
   return found;
@@ -123,13 +130,41 @@ function* changedThings(before: Land, next: Land, places: readonly ChangedPlace[
   return found;
 }
 
+/** What the pictures of ways can differ in where those do that climb in the cells of `rect`. */
+function climbsOf(rect: CellRect): Box {
+  return widened(boxOfCells(rect), PIECES_REACH);
+}
+
+/** What the ground can differ in where the cells of `rect` do. */
+function groundOf({ west, north, east, south }: CellRect): Box {
+  return { left: west - GROUND_REACH.before, top: north - GROUND_REACH.before, right: east + GROUND_REACH.after, bottom: south + GROUND_REACH.after };
+}
+
+/** The rectangle around the cells of `place` and those near it that climb now and did not, or did before, or along other mountains. */
+function changedRisen(before: Land, next: Land, place: CellRect): CellRect {
+  if (!before.climbs && !next.climbs) return place;
+  const { scene } = next;
+  const isChanged = isOther(before.risen, next.risen);
+  return rectOf(scene, beyond(place, CLIMB_ROOM + 1), at => isIn(place, colIn(scene, at), rowIn(scene, at)) || isChanged(at)) ?? place;
+}
+
+/** The rectangle around the cells near `moved` that a way or a water climbs through otherwise than before; null for none. */
+function changedClimbs(before: Land, next: Land, moved: CellRect): CellRect | null {
+  if (!before.climbs && !next.climbs) return null;
+  // Its line goes by how the bands run, and by how far inside the mountains it is, which is not as far.
+  return rectOf(next.scene, beyond(moved, BAND_REACH), at => isOtherClimb(before, next, at));
+}
+
+function isOtherClimb(before: Land, next: Land, cell: number): boolean {
+  return (before.climbs?.keyOf(cell) ?? '') !== (next.climbs?.keyOf(cell) ?? '');
+}
+
 /** The rectangle around the cells of `moved` and those near it in which a band runs, or a gate stands, another way. */
 function changedBands(before: Land, next: Land, moved: CellRect): CellRect {
   const { scene } = next;
-  const isIn = (col: number, row: number) => col >= moved.west && col <= moved.east && row >= moved.north && row <= moved.south;
   // A cell seen in only one of the two is in a place of its own.
   const isSeen = (at: number) => [before, next].every(land => land.scene.terrain[at] !== UNSEEN);
-  return rectOf(scene, beyond(moved, BAND_REACH), at => isIn(colIn(scene, at), rowIn(scene, at)) || (isSeen(at) && keyOfBands(before, at) !== keyOfBands(next, at))) ?? moved;
+  return rectOf(scene, beyond(moved, BAND_REACH), at => isIn(moved, colIn(scene, at), rowIn(scene, at)) || (isSeen(at) && keyOfBands(before, at) !== keyOfBands(next, at))) ?? moved;
 }
 
 /** Tells apart how the bands run through a cell, and how a gate stands there. */
@@ -251,6 +286,7 @@ function differencesIn(cell: number, before: Land, next: Land): Box[] {
   const [col, row] = [colIn(scene, cell), rowIn(scene, cell)];
   const parts = unlike([before, next].map(({ relief }) => relief?.standingOn(cell)), keyOfGrown).map(grown => drawnBoxOf(grown, side));
   if ((before.relief?.depthOf(cell) ?? 0) !== (next.relief?.depthOf(cell) ?? 0)) parts.push({ left: col - 1, top: row - 1, right: col + 2.5, bottom: row + 2.5 });
+  if (isOtherClimb(before, next, cell)) parts.push(climbsOf({ west: col, north: row, east: col, south: row }));
   return parts;
 }
 
@@ -260,8 +296,8 @@ function unlike<T>(things: readonly (readonly T[] | undefined)[], keyOf: (thing:
   return [[old, now], [now, old]].flatMap(([some, others]) => [...some].flatMap(([key, thing]) => (others.has(key) ? [] : [thing])));
 }
 
-function keyOfGrown({ x, foot, height, form: { kind, blunt, seed } }: Grown): readonly unknown[] {
-  return [x, foot, height, kind, blunt, seed];
+function keyOfGrown({ prop: { width }, x, foot, height, form: { kind, blunt, seed }, order, cut }: Grown): readonly unknown[] {
+  return [width, x, foot, height, kind, blunt, seed, order, cut?.key];
 }
 
 function keyOfHouse({ house: { of, plot, prop }, scene: { groundKeys } }: { readonly house: House; readonly scene: HexScene }): readonly unknown[] {

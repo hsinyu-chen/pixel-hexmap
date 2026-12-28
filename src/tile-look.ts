@@ -2,7 +2,7 @@ import { aboveLook, type AboveLook } from './tile-above.js';
 import { BUILDING_RULES } from './building-forms.js';
 import { CLOSE, type FarView } from './far-view.js';
 import { planOf, type LanePlan, type LaneRule } from './tile-lanes.js';
-import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, paramsOf, spillOf, stripOf } from './tile-params.js';
+import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, isClimbing, paramsOf, spillOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
 import { MAX_LEVEL, CELL_SIDE, type BoxShape, type RiseShape, type TileBuildings, type TileFence, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
@@ -48,6 +48,8 @@ export interface TileLook {
   readonly growing: readonly GrowingProp[];
   /** What the ground of a terrain with {@link growing} props darkens to deep inside. */
   readonly deep: Rgb;
+  /** It goes up where it runs between mountains. */
+  readonly climbs: boolean;
   /** What floats over it; null for nothing. */
   readonly above: AboveLook | null;
   /** The same terrain with its patterns in their `lit` colours; null where none has one. */
@@ -148,14 +150,18 @@ export interface GrowingProp {
   readonly gap: number;
   /** What it is drawn of, one over the other. */
   readonly parts: readonly GrowingPart[];
+  /** The colour of the first of its shapes that rises; that of the ground without one. */
+  readonly color: Rgb;
+  /** Whether it is a mountain and not a hill. */
+  readonly isPeak: boolean;
   /** Whether any of that shines. */
   readonly shines: boolean;
 }
 
 export type GrowingPart =
   | { readonly shape: RiseShape; readonly draw: ReturnType<RiseRule['drawer']> }
-  /** The shapes between two that rise, `scale` times as large as in the recipe. */
-  | { readonly drawnAt: (scale: number) => Sprite };
+  /** The shapes between two that rise, `scale` times as large as in the recipe, where their canvas is `width` wide. */
+  | { readonly drawnAt: (scale: number) => Sprite; readonly width: number };
 
 /** The amount at which growing props stand 1 {@link GrowingProp.gap} apart, and how many steps of it double or halve that. */
 const EVEN_AMOUNT = 6;
@@ -181,6 +187,8 @@ const LINE: Rgb = [28, 20, 28];
 const FULL_WIDTH = 8.4;
 /** The least width of a straight strip with four lanes, in tenths of a cell, how far off its middle the lines beside that are, in cells, and the fewest pixels a cell has for them to be told apart. */
 const LANES = { width: 7, off: 4.5 / CELL_SIDE, side: CELL_SIDE / 2 } as const;
+/** The fewest pixels a cell has for the bends of what climbs to be told from its edges. */
+const CLIMB_SIDE = CELL_SIDE / 2;
 /** The fewest pixels a battlement and the gap after it take on a wall seen from far away: finer ones would be dark spots on it. */
 const TOOTH = 3;
 /** The ground under a gate, which it hides. */
@@ -257,6 +265,7 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
     city,
     growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size] * rises, crowding),
     deep: mixed(base, DEEP, 0.4),
+    climbs: isClimbing(recipe) && side >= CLIMB_SIDE,
     above: above && view.floats ? aboveLook(above, ink, side) : null,
     // Made only once somebody has it get dark. V8 looks every field of an object with a getter up by its name, and the looks are read for each pixel.
     lit: () => lit ??= ground.layers.some(layer => layer.lit !== undefined) ? lookOf(litRecipe(recipe), side, view) : null,
@@ -375,7 +384,8 @@ function foamOver(base: Rgb, layers: TileRecipe['ground']['layers'], ink: Ink): 
 /** `props` on ground of the colour `ground`, on a map of `side` pixels a cell, `scale` times as large and `crowding` times as many. */
 function growingProps(props: readonly TileProp[], ground: Rgb, ink: Ink, side: number, scale: number, crowding: number): GrowingProp[] {
   return shared(props, props.map(({ amount }) => PER_CELL[amount - 1])).map(({ width, height, amount, shapes, upTo }) => {
-    const rule = RISES[shapes.find(isRise)?.kind ?? 'peak'];
+    const rising = shapes.find(isRise);
+    const rule = RISES[rising?.kind ?? 'peak'];
     return {
       upTo,
       width,
@@ -384,6 +394,8 @@ function growingProps(props: readonly TileProp[], ground: Rgb, ink: Ink, side: n
       rule,
       gap: 2 ** ((EVEN_AMOUNT - amount) / STEPS_TO_DOUBLE) / Math.sqrt(crowding),
       parts: partsOf(shapes, { width, height }, ground, ink, side),
+      color: rising ? ink(rising.color) : ground,
+      isPeak: shapes.some(({ kind }) => kind === 'peak'),
       shines: shapes.some(shape => 'shines' in shape && shape.shines !== undefined),
     };
   });
@@ -394,7 +406,7 @@ function partsOf(shapes: TileProp['shapes'], canvas: { readonly width: number; r
   const parts: GrowingPart[] = [];
   let boxes: BoxShape[] = [];
   const close = () => {
-    if (boxes.length > 0) parts.push({ drawnAt: drawnOnce(boxes, canvas, ground, ink, side) });
+    if (boxes.length > 0) parts.push({ drawnAt: drawnOnce(boxes, canvas, ground, ink, side), width: canvas.width });
     boxes = [];
   };
   for (const shape of shapes) {

@@ -55,8 +55,9 @@ export const PEAK: RiseRule = {
       const topAt = (i: number, row: number, isLit: boolean) => {
         if (topRow === 0) return null;
         const end = topRow + (noise((i + 40) / 2.4 + seed, 3, SALT.topEdge) - 0.5) * height * 0.3;
+        if (row >= end + 1.5 || pen.isBare?.(i, height - row)) return null;
         if (row < end) return isLit ? topLit : topShaded;
-        return isLit && row < end + 1.5 ? topThin : null;
+        return isLit ? topThin : null;
       };
       let ridge = 0;
       drawRows(height, pen, row => {

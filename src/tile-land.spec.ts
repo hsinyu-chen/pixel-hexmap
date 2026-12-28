@@ -3,12 +3,15 @@ import { centerAt } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { Look, TerrainLook } from './looks.js';
 import { Land } from './tile-land.js';
-import { TILE_PARAMS, readTileRecipe, type TileParamValues } from './tile-recipe.js';
-import { TERRAIN_PALETTE, hexScene, recipeOf } from './hex-scene.js';
+import { landPainter, piecesOf } from './tile-paint.js';
+import { CELL_SIDE, TILE_PARAMS, readTileRecipe, type TileParamValues } from './tile-recipe.js';
+import { TERRAIN_PALETTE, hexScene, recipeOf, scenesOf, wholeBox } from './hex-scene.js';
 import { TERRAIN_KINDS } from './styles.js';
+import { hash } from './tile-noise.js';
 import { isRecord } from './tile-values.js';
 import { letterMap, numberOf, seenAs, type At, type Seen } from './testing/letter-map.js';
-import { changedBetween, differencesOutside, firstDifference, wholePicture } from './testing/picture-compare.js';
+import { MOUNTAIN_LOOKS, wildMountains } from './testing/mountain-ways.js';
+import { changedBetween, differencesOutside, differingPieces, firstDifference, wholePicture } from './testing/picture-compare.js';
 
 /** A palace as wide as a cell, so few of them that most cells have none by their even spread. */
 const PALACE = readTileRecipe({ ground: { base: '#806040' }, land: 'around', props: [{ amount: 1, shapes: [{ kind: 'rect', w: 24, h: 22, color: '#c04040' }] }] }).recipe!;
@@ -168,5 +171,65 @@ describe('cellsOf', () => {
     const each = Array.from({ length: (right - left) * (bottom - top) }, (_, at) => land.cellAt(left + at % (right - left), top + Math.floor(at / (right - left))));
     expect(each).toContain(-1);
     expect([...land.cellsOf({ left, top, right, bottom })]).toEqual(each);
+  });
+});
+
+describe('land with ways and waters that climb', () => {
+  /** Every seventh pixel of the picture. */
+  const pixelsOf = ({ picture: { right, bottom } }: Land) => Array.from({ length: Math.floor(right * bottom / 7) }, (_, i) => [i * 7 % right, Math.floor(i * 7 / right)] as const);
+
+  it('has the ground of the mountains there, and keeps the map as it is', () => {
+    const map = letterMap(['mmmmmmm', 'mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'mmmmmmm'], MOUNTAIN_LOOKS);
+    const land = new Land(scenesOf(map)(24));
+    const middle = numberOf(7, [3, 2]);
+    expect([land.scene.terrain[middle], land.risen.terrain[middle]]).toEqual([map.cells[middle], 0]);
+    const shown = new Set(pixelsOf(land).map(([x, y]) => land.terrainAt(x, y)));
+    expect([...shown].filter(terrain => terrain !== UNSEEN)).toEqual([0]);
+    const onIt = pixelsOf(land).filter(([x, y]) => land.isOnClimb(x, y));
+    expect(onIt.length).toBeGreaterThan(50);
+    expect(onIt.every(([, y]) => y > 24 && y < 4 * 24)).toBe(true);
+  });
+
+  it('has none of what is spread evenly standing on them', () => {
+    let some = 0;
+    for (const seed of [41, 42]) {
+      const map = wildMountains(seed, 30, 26);
+      const cells = Array.from(map.cells, (of, cell) => (of < 2 && hash(cell, 6, seed) < 0.35 ? map.looks.length : of));
+      const land = new Land(scenesOf({ ...map, looks: [...map.looks, 'forest'], cells })(24));
+      const trees = cells.flatMap((of, cell) => (of === map.looks.length ? land.propsOf(cell) : []));
+      expect(trees.filter(({ x, foot }) => land.climbs!.covers({ x, y: foot }))).toEqual([]);
+      some += trees.length;
+    }
+    expect(some).toBeGreaterThan(500);
+  });
+
+  it('is painted the same in pieces as at once, also with mountains of a recipe that have more on them than what rises', () => {
+    const marks = [{ kind: 'rect', x: 0, y: 8, w: 3, h: 8, color: '#ff0000' }, { kind: 'rect', x: 37, y: 8, w: 3, h: 8, color: '#00ff00' }];
+    const { recipe } = readTileRecipe({ height: 6, ground: { base: '#777777' }, props: [{ width: 40, height: 16, grows: true, amount: 4, shapes: [{ kind: 'peak', x: 0, y: 0, w: 40, h: 16, color: '#888888' }, ...marks] }] });
+    const land = new Land(scenesOf(letterMap(['mmmmmmmmmmmm', 'mmmmmmmmmmmm', 'mmmmmwmmmmmm', 'rrrrrrrrrrrr', 'mmmmmwmmmmmm', 'mmmmmmwmmmmm', 'mmmmmmwmmmmm', 'mmmmmmmmmmmm'], { ...MOUNTAIN_LOOKS, m: recipe! }))(CELL_SIDE));
+    expect(land.climbs).not.toBeNull();
+    expect(differingPieces(landPainter(land), piecesOf(wholeBox(land.scene), () => 16 * 16), wholePicture(land))).toEqual([]);
+  });
+
+  it('has no house over a way north of it', () => {
+    const rows = ['m'.repeat(17), 'm'.repeat(17), 'r'.repeat(17), 'mcmcmcmmcmcmcmmcm', 'c'.repeat(17), 'c'.repeat(17), 'g'.repeat(17)];
+    const land = new Land(scenesOf({ ...letterMap(rows, { ...MOUNTAIN_LOOKS, c: 'city' }), style: 'cyberpunk' })(CELL_SIDE));
+    const houses = Array.from(land.scene.terrain, (_, cell) => land.city!.housesOf(cell)).flat().map(house => land.city!.pieceOf(house));
+    const over = houses.flatMap(({ pixels: { data, width, height }, left, top, foot }) => Array.from({ length: width * height }, (_, i) => [left + i % width, top + Math.floor(i / width), data[i * 4 + 3]])
+      // A shadow is no part of it.
+      .filter(([x, y, alpha]) => alpha >= 200 && y < foot * CELL_SIDE && land.isOnClimb(x, y)));
+    expect([houses.length > 100, over]).toEqual([true, []]);
+  });
+
+  it('lays planks where a flat way goes over a river as if none of that climbed', () => {
+    const rows = ['mmmwmmm', 'mmmwmmm', 'mmmwmmm', 'sssssss', 'mmmwmmm', 'mmmwmmm', 'mmmwmmm'];
+    const [some, none] = [MOUNTAIN_LOOKS, { ...MOUNTAIN_LOOKS, w: { kind: 'river', climb: 'level' } as const }].map(looks => new Land(scenesOf(letterMap(rows, looks))(24)));
+    expect([some.climbs === null, none.climbs === null]).toEqual([false, true]);
+    const decksOf = (land: Land) => Array.from({ length: 7 }, (_, col) => land.around(3 * 7 + col).solid.map(({ courses }) => courses));
+    expect(decksOf(some)).toEqual(decksOf(none));
+    const pictures = [some, none].map(wholePicture);
+    const box = { left: 3 * 24, right: 4 * 24, top: 78, bottom: 86 };
+    const cut = pictures.map(({ data, width }) => Array.from({ length: box.bottom - box.top }, (_, y) => [...data.slice(((box.top + y) * width + box.left) * 4, ((box.top + y) * width + box.right) * 4)]));
+    expect(cut[0]).toEqual(cut[1]);
   });
 });

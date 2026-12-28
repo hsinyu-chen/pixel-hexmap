@@ -15,12 +15,30 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** How many keys next to each other {@link remembered} keeps in one list, as a power of 2: a list with wide gaps is kept as a table, which takes several times as long to look up. */
+const PAGE_BITS = 10;
+const PAGE = 1 << PAGE_BITS;
+
 /** `of` for the whole numbers from 0, asked once for each: what it gave is given again. It never gives undefined. */
 export function remembered<T>(of: (key: number) => T): (key: number) => T {
-  const known: T[] = [];
+  const pages: (T | undefined)[][] = [];
   return key => {
-    const found = known[key];
-    return found === undefined ? known[key] = of(key) : found;
+    const page = pages[key >> PAGE_BITS] ??= Array<T | undefined>(PAGE).fill(undefined);
+    const at = key & (PAGE - 1);
+    const found = page[at];
+    return found === undefined ? page[at] = of(key) : found;
+  };
+}
+
+/** {@link remembered} for what is or is not, in far less memory. */
+export function decided(of: (key: number) => boolean): (key: number) => boolean {
+  const pages: Uint8Array[] = [];
+  return key => {
+    const page = pages[key >> PAGE_BITS] ??= new Uint8Array(PAGE);
+    const at = key & (PAGE - 1);
+    // 0 is not known yet, 1 is not, 2 is.
+    if (page[at] === 0) page[at] = of(key) ? 2 : 1;
+    return page[at] === 2;
   };
 }
 

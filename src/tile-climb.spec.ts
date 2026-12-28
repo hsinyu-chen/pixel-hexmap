@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { centerIn } from './hex-layout.js';
+import { scenesOf, wholeBox } from './hex-scene.js';
+import { letterMap } from './testing/letter-map.js';
+import { MOUNTAIN_LOOKS, climbsOf, plainHostsOf, wildMountains } from './testing/mountain-ways.js';
+import { Bands } from './tile-bands.js';
+import { Climbs } from './tile-climb.js';
+import { hash } from './tile-noise.js';
+
+const sceneOf = (rows: readonly string[], side = 24) => scenesOf(letterMap(rows, MOUNTAIN_LOOKS))(side);
+const climbsIn = (rows: readonly string[], side?: number) => {
+  const scene = sceneOf(rows, side);
+  return Climbs.of(scene, Bands.of(scene));
+};
+
+describe('Climbs', () => {
+  it('is none where no cell climbs, whatever the looks of the map could do', () => {
+    expect(climbsIn(['mmmmm', 'rrrrr', 'mmmmm'])).not.toBeNull();
+    expect(climbsIn(['mmmmm', 'wwwww', 'mmmmm'])).not.toBeNull();
+    expect(climbsIn(['mmmmm', 'ggggg', 'rrrrr', 'ggggg'])).toBeNull();
+    expect(climbsIn(['mmmmm', 'sssss', 'mmmmm'])).toBeNull();
+    expect(climbsIn(['mmmmm', 'rrrrr', 'mmmmm'], 6)).toBeNull();
+  });
+
+  it('tells what climbs from what does not at once, and the same of all places as when each is looked at', () => {
+    let [taken, lower, free] = [0, 0, 0];
+    for (let seed = 200; seed < 206; seed++) {
+      const map = wildMountains(seed, 40, 34);
+      // Nothing climbs in the west of it.
+      const scene = scenesOf({ ...map, cells: Array.from(map.cells, (of, cell) => (cell % 40 < 16 ? 0 : of)) })(seed % 2 ? 24 : 12);
+      const climbs = Climbs.of(scene, Bands.of(scene))!;
+      const { cells, ways, mountains } = climbsOf(scene);
+      scene.terrain.forEach((_, cell) => {
+        expect(climbs.climbs(cell)).toBe(cells.climbs(cell));
+        expect(plainHostsOf(climbs, cell)).toEqual(plainHostsOf(mountains, cell));
+      });
+      for (let i = 0; i < 1500; i++) {
+        const [at, half, most] = [{ x: hash(i, 1, seed) * 44 - 1.5, y: hash(i, 2, seed) * 37 - 1.5 }, 0.3 + hash(i, 3, seed), 10 + 90 * hash(i, 4, seed)];
+        expect([climbs.isTaken(at), climbs.covers(at), climbs.isWayAt(at), climbs.highestAt(at, half, most)]).toEqual([mountains.isTaken(at), ways.covers(at), ways.isWayAt(at), mountains.highestAt(at, half, most)]);
+        if (climbs.isTaken(at)) taken++;
+        else if (climbs.highestAt(at, half, most) < most) lower++;
+        else free++;
+      }
+    }
+    expect(Math.min(taken, lower, free)).toBeGreaterThan(300);
+  });
+
+  it('has a way, but not a water, where one runs', () => {
+    const rows = ['mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'mmmmmmm', 'wwwwwww', 'mmmmmmm'];
+    const scene = sceneOf(rows);
+    const [climbs, { ways }] = [Climbs.of(scene, Bands.of(scene))!, climbsOf(scene)];
+    const middleOf = (row: number) => ways.linesIn(row * 7 + 3)[0].stops[12];
+    expect([1, 4].map(row => climbs.isWayAt(middleOf(row)))).toEqual([true, false]);
+    expect(climbs.isWayAt(centerIn(scene, 2 * 7 + 3))).toBe(false);
+  });
+
+  it('has pictures of the ways and waters that climb in a cell, and none of a flat way', () => {
+    const scene = sceneOf(['mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'wwwwwww', 'mmmmmmm', 'sssssss', 'mmmmmmm']);
+    const climbs = Climbs.of(scene, Bands.of(scene))!;
+    expect([1, 3, 5, 2].map(row => climbs.piecesIn(row * 7 + 3, wholeBox(scene)).length > 0)).toEqual([true, true, false, false]);
+  });
+
+  it('tells apart cells that a way runs through otherwise', () => {
+    const [road, again, fork] = ['mmmmmm', 'mmmmmm', 'mmrmmm'].map(row => climbsIn(['mmmmmm', 'rrrrrr', row, row])!);
+    const keysOf = (climbs: Climbs) => Array.from({ length: 6 }, (_, col) => climbs.keyOf(6 + col));
+    expect(keysOf(road)).toEqual(keysOf(again));
+    expect(keysOf(fork)).not.toEqual(keysOf(road));
+    expect(road.keyOf(7)).not.toBe(road.keyOf(8));
+    expect(road.keyOf(1)).toBe('');
+  });
+
+  it('tells apart cells that a water runs through otherwise, as where the mountains two cells away are gone', () => {
+    const [river, fork, wider] = [['mmmmmm', 'mmmmmm'], ['mmwmmm', 'mmmmmm'], ['mmmmmm', 'gggggg']].map(rows => climbsIn(['mmmmmm', 'mmmmmm', 'wwwwww', ...rows])!);
+    const keysOf = (climbs: Climbs) => Array.from({ length: 6 }, (_, col) => climbs.keyOf(2 * 6 + col));
+    expect(river.keyOf(13)).not.toBe(river.keyOf(14));
+    for (const other of [fork, wider]) expect(keysOf(other)).not.toEqual(keysOf(river));
+  });
+});

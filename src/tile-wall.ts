@@ -278,7 +278,7 @@ export class Mason {
 
   private isWayAt(x: number, y: number): boolean {
     const terrain = this.land.terrainAt(x, y);
-    return terrain !== UNSEEN && this.land.bands?.isWay(terrain) === true;
+    return (terrain !== UNSEEN && this.land.bands?.isWay(terrain) === true) || this.land.isOnClimb(x, y);
   }
 
   /** Whether a way goes through the wall in a cell or in one beside it: at a gate without a building, or under a narrow one. */

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FILTERS, type MapFilter } from './map-filter.js';
-import type { Look, TerrainLook } from './looks.js';
+import { readLook, type Look, type TerrainLook } from './looks.js';
 import { Land } from './tile-land.js';
 import { recipeIn } from './tile-library.js';
 import { lookOf } from './tile-look.js';
@@ -272,7 +272,7 @@ describe('the markings of a road', () => {
   });
 
   it('are of no use to one without a colour for them, nor to a wall, whose line stays', () => {
-    expect(usefulParams(asphalt)).toEqual(['tone', 'edge', 'width', 'markings', 'above']);
+    expect(usefulParams(asphalt)).toEqual(['tone', 'edge', 'width', 'markings', 'climb', 'above']);
     expect(usefulParams(recipeIn({}, 'road'))).not.toContain('markings');
     expect(lineOf({ markings: 'drawn' }, CELL_SIDE, recipeIn({}, 'road')).line).toBeNull();
     expect(lineOf({ markings: 'none' }, CELL_SIDE, recipeIn({ style: 'colony' }, 'wall')).wall!.line).not.toBeNull();
@@ -283,6 +283,25 @@ describe('the markings of a road', () => {
     expect(TILE_PARAMS.width.map(width => hasLanes({ edge: 'straight', width }))).toEqual([false, false, false, true]);
     expect(hasLanes({ markings: 'drawn', width: 'highway' })).toBe(false);
     expect([12, 10].map(side => hasLanes({ edge: 'straight', width: 'highway' }, side))).toEqual([true, false]);
+  });
+});
+
+describe('how a way or a water runs between mountains', () => {
+  const [road, lake] = [recipeIn({}, 'road'), recipeIn({}, 'lake')];
+  const climbs = (recipe: TileRecipe, side = CELL_SIDE) => lookOf({ ...recipe, climb: 'natural' }, side).climbs;
+
+  it('is flat for all that does not name it', () => {
+    expect(BUILT_IN_LOOKS.filter(([, recipe]) => lookOf(recipe, CELL_SIDE).climbs)).toEqual([]);
+  });
+
+  it('is up for a way and a water that name it, where a cell has the pixels for that, and for nothing else', () => {
+    expect([climbs(road), climbs(lake), climbs(recipeIn({}, 'wall')), climbs(recipeIn({}, 'gate')), climbs(recipeIn({}, 'mountain'))]).toEqual([true, true, false, false, false]);
+    expect([12, 6].map(side => climbs(road, side))).toEqual([true, false]);
+  });
+
+  it('is offered for every way, and for a water that names it alone, which nobody is told is wrong', () => {
+    expect([road, lake, { ...lake, climb: 'natural' }, { ...lake, climb: 'level' }, recipeIn({}, 'wall'), { ...recipeIn({}, 'grass'), climb: 'natural' }].map(recipe => usefulParams(recipe as TileRecipe).includes('climb'))).toEqual([true, false, true, true, false, false]);
+    expect(readLook({ kind: 'lake', climb: 'natural' })).toEqual({ look: { kind: 'lake', climb: 'natural' }, problems: [] });
   });
 });
 
@@ -375,8 +394,8 @@ describe('usefulParams', () => {
     expect(usefulParams(recipeIn({}, 'sea'))).toEqual(['tone', 'edge', 'above']);
     expect(usefulParams(recipeIn({}, 'mountain'))).toEqual(['density', 'size', 'tone', 'edge', 'spill', 'above']);
     expect(usefulParams({ ...recipeIn({}, 'ruins'), liquid: true })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'above']);
-    expect(usefulParams({ ...recipeIn({}, 'ruins'), strip: { width: 5 } })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'width', 'above']);
-    expect(usefulParams(recipeIn({}, 'road'))).toEqual(['tone', 'edge', 'width', 'above']);
+    expect(usefulParams({ ...recipeIn({}, 'ruins'), strip: { width: 5 } })).toEqual(['density', 'size', 'layout', 'tone', 'edge', 'width', 'climb', 'above']);
+    expect(usefulParams(recipeIn({}, 'road'))).toEqual(['tone', 'edge', 'width', 'climb', 'above']);
   });
 
   it('leaves out how densely things stand of which each cell has one', () => {

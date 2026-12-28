@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FAR_VIEWS } from './far-view.js';
-import { extentOf, numberIn, type CellRect } from './hex-layout.js';
+import { cellsIn, extentOf, numberIn, type CellRect } from './hex-layout.js';
 import { UNSEEN, type HexMap } from './hex-map.js';
 import { insideOf, pictureKey, scenesOf, wholeBox, type PixelBox } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
 import { FILTERS } from './map-filter.js';
 import { changedBetween, firstDifference } from './testing/picture-compare.js';
+import { MOUNTAIN_LOOKS, wildMountains } from './testing/mountain-ways.js';
 import { partOf, roomOf } from './scene-part.js';
 import { around } from './tile-box.js';
 import { changedBoxes, movingBox } from './tile-change.js';
@@ -160,5 +161,66 @@ describe('a part of a map', () => {
     const box = movingBox(new Land(whole));
     expect(box).not.toBeNull();
     expect(movingBox(new Land(partOf(whole, { west: 71, north: 63, east: 90, south: 78 })))).toEqual(box);
+  });
+});
+
+describe('a part of a map with ways and waters that climb', () => {
+  const LETTERS = Object.keys(MOUNTAIN_LOOKS);
+  const [cols, rows] = [170, 160];
+  const spot: CellRect = { west: 78, north: 73, east: 88, south: 82 };
+  /** Mountains with ways and waters, of which a road and a river go through the spot, a city in the south-east of that, trees in the south-west, and markers. */
+  const maps = [7, 8].map((seed): HexMap => {
+    const { looks, cells } = wildMountains(seed, cols, rows);
+    const landAt = (cell: number) => {
+      const [col, row] = [cell % cols, Math.floor(cell / cols)];
+      if (row === 76) return LETTERS.indexOf('r');
+      if (col === 81) return LETTERS.indexOf('w');
+      if (Math.hypot(col - 88, row - 82) < 4) return looks.length;
+      return Math.hypot(col - 77, row - 82) < 3 ? looks.length + 1 : null;
+    };
+    return { cols, rows, looks: [...looks, 'city', { kind: 'forest', layout: 'each' }], cells: Array.from(cells, (of, cell) => (hash(cell, 8, seed) < 0.9 ? landAt(cell) : null) ?? of), keepClear: Array.from({ length: 200 }, (_, i) => Math.floor(hash(i, 9, seed) * cols * rows)) };
+  });
+
+  it.each([[24, 0], [12, 0], [24, 1], [12, 1]])('is painted as on the whole map at %i pixels a cell, and the same each time: %i', (side, i) => {
+    const { view } = FAR_VIEWS.find(far => far.side === side)!;
+    const whole = scenesOf(maps[i])(side, view);
+    const room = roomOf(whole);
+    const part = partOf(whole, { west: spot.west - room, north: spot.north - room, east: spot.east + room, south: spot.south + room });
+    expect(part.cols).toBeLessThan(cols);
+    const box = { left: spot.west * side, top: spot.north * side, right: (spot.east + 1) * side, bottom: (spot.south + 1) * side };
+    const [own, all, again] = [part, whole, whole].map(scene => new Land(scene));
+    expect(cellsIn(whole, spot).filter(cell => all.climbs?.climbs(cell)).length).toBeGreaterThan(5);
+    const isIn = (col: number, row: number) => (col + row) % 3 === 0;
+    const pictures = picturesOf(all, box, isIn);
+    expect(differences(picturesOf(own, box, isIn), pictures)).toEqual([]);
+    expect(differences(picturesOf(again, box, isIn), pictures)).toEqual([]);
+  });
+
+  it('has them where they are however wide the map is', () => {
+    const [narrow, wide] = [0, 1].map(more => {
+      const map = wildMountains(9, cols, 60);
+      const cells = Array.from({ length: (cols + more) * 60 }, (_, cell) => {
+        const [col, row] = [cell % (cols + more), Math.floor(cell / (cols + more))];
+        return col < cols ? map.cells[row * cols + col] : 0;
+      });
+      return new Land(scenesOf({ ...map, cols: cols + more, cells })(12));
+    });
+    const standing = [narrow, wide].map(({ scene, relief }) => cellsIn(scene, { west: 0, north: 0, east: 90, south: 59 }).flatMap(cell => relief!.standingOn(cell)));
+    expect(standing[0].filter(({ cut }) => cut).length).toBeGreaterThan(20);
+    expect(standing[1].map(({ x, foot, height, order, form }) => [x, foot, height, order, form])).toEqual(standing[0].map(({ x, foot, height, order, form }) => [x, foot, height, order, form]));
+  });
+
+  it('takes more cells around it only where the looks of the map have both mountains and something that climbs, whether any of it does or not', () => {
+    const roomWith = (letters: string, side: number) => {
+      const { view } = FAR_VIEWS.find(far => far.side === side)!;
+      return roomOf(scenesOf({ cols: 3, rows: 1, cells: [0, 0, 0], looks: [...letters].map(letter => MOUNTAIN_LOOKS[letter]) })(side, view));
+    };
+    for (const side of [24, 12]) {
+      expect(roomWith('gmr', side)).toBeGreaterThan(roomWith('gms', side));
+      expect(roomWith('gmw', side)).toBeGreaterThan(roomWith('gml', side));
+      expect(roomWith('gms', side)).toBe(roomWith('gm', side));
+      expect(roomWith('ghr', side)).toBe(roomWith('ghs', side));
+    }
+    expect(roomWith('gmr', 6)).toBe(roomWith('gms', 6));
   });
 });

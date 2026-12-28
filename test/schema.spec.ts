@@ -28,7 +28,7 @@ const RECIPES: readonly Fields[] = [
     props: [{ name: 'rock', part: 'rock', color: COLOR, amount: 4 }, { name: 'peak', amount: 4, width: 24, height: 20, grows: true, shapes: shapes.slice(0, 4) }, { shapes }],
     density: 'dense', size: 'large', layout: 'rows', land: 'around', tone: 'warm', edge: 'straight',
   },
-  { ground: { base: COLOR }, strip: { width: 4, line: COLOR, planks: COLOR }, width: 'wide', markings: 'drawn' },
+  { ground: { base: COLOR }, strip: { width: 4, line: COLOR, planks: COLOR }, width: 'wide', markings: 'drawn', climb: 'natural' },
   { ground: { base: COLOR }, strip: { width: 2, line: COLOR, wall: { rises: 8, face: COLOR, edge: COLOR, teeth: 3, tower: picture } } },
   { ground: { base: COLOR }, strip: { width: 2, wall: { rises: 8, fence: { posts: 6, rails: 2 } } }, material: 'hedge' },
   { ground: { base: COLOR }, gate: { across: { ...picture, width: 32 }, down: picture, slanted: picture } },

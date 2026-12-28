@@ -1,3 +1,4 @@
+import { isAbsent } from './tile-fields.js';
 import { colorOf, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
 import { ABOVE_WORDS, MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, namedParams, type TileParam, type TileParamValues, type TileRecipe, type TileStrip, type WrittenRecipe } from './tile-recipe.js';
 import type { SpillLook } from './tile-spill.js';
@@ -8,7 +9,7 @@ import { materialOf } from './wall-materials.js';
 type Params = Pick<WrittenRecipe, TileParam>;
 
 /** The parameters of a recipe that names none, but for its markings, which follow its edges, and the material of its wall. */
-const TILE_DEFAULTS: Omit<TileParamValues, 'markings' | 'material'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal', spill: 'none', splash: 'none', fringe: 'natural', above: 'none' };
+const TILE_DEFAULTS: Omit<TileParamValues, 'markings' | 'material'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal', climb: 'level', spill: 'none', splash: 'none', fringe: 'natural', above: 'none' };
 
 /** What `recipe` is drawn with, each parameter it leaves out as well. */
 export function paramsOf({ above = TILE_DEFAULTS.above, strip, gate, ...params }: Params & Pick<WrittenRecipe, 'strip' | 'gate'>): TileParamValues {
@@ -69,6 +70,16 @@ function canSpill(recipe: TileRecipe): boolean {
   return !recipe.liquid && !recipe.strip && !recipe.gate && !hasStraightEdges(recipe) && !standsAround(recipe);
 }
 
+/** Whether `recipe` is a strip that lies flat, for people to go along. */
+function isWay({ strip }: TileRecipe): boolean {
+  return strip !== undefined && !strip.wall;
+}
+
+/** Whether `recipe` goes up where it runs between mountains. */
+export function isClimbing(recipe: TileRecipe): boolean {
+  return paramsOf(recipe).climb === 'natural' && (recipe.liquid || isWay(recipe));
+}
+
 /** How `recipe` spills over the land beside it; null for one that does not. */
 export function spillOf(recipe: TileRecipe): SpillLook | null {
   const { spill, splash, fringe } = paramsOf(recipe);
@@ -79,7 +90,6 @@ export function spillOf(recipe: TileRecipe): SpillLook | null {
 export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
   const grows = recipe.props.some(prop => prop.grows);
   const isCity = recipe.buildings !== undefined;
-  const isWay = recipe.strip !== undefined && !recipe.strip.wall;
   const matters: Readonly<Record<TileParam, boolean>> = {
     density: grows || ((isCity || recipe.props.length > 0) && paramsOf(recipe).layout !== 'each'),
     size: isCity || recipe.props.length > 0 || recipe.gate !== undefined,
@@ -87,9 +97,11 @@ export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
     land: canStandAround(recipe),
     tone: true,
     edge: !standsAround(recipe) && !recipe.strip?.wall && !recipe.gate,
-    width: isWay,
+    width: isWay(recipe),
     material: recipe.strip?.wall !== undefined || recipe.gate !== undefined,
-    markings: isWay && recipe.strip.line !== undefined,
+    markings: isWay(recipe) && recipe.strip?.line !== undefined,
+    // A recipe does not tell a river from a lake but by naming it.
+    climb: isWay(recipe) || (recipe.liquid && !isAbsent(recipe.climb)),
     spill: canSpill(recipe),
     splash: spillOf(recipe) !== null,
     fringe: spillOf(recipe) !== null,
