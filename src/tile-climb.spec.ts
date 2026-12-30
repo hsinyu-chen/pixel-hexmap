@@ -10,7 +10,7 @@ import { hash } from './tile-noise.js';
 const sceneOf = (rows: readonly string[], side = 24) => scenesOf(letterMap(rows, MOUNTAIN_LOOKS))(side);
 const climbsIn = (rows: readonly string[], side?: number) => {
   const scene = sceneOf(rows, side);
-  return Climbs.of(scene, Bands.of(scene));
+  return Climbs.of(scene, Bands.of(scene), () => false);
 };
 
 describe('Climbs', () => {
@@ -28,7 +28,7 @@ describe('Climbs', () => {
       const map = wildMountains(seed, 40, 34);
       // Nothing climbs in the west of it.
       const scene = scenesOf({ ...map, cells: Array.from(map.cells, (of, cell) => (cell % 40 < 16 ? 0 : of)) })(seed % 2 ? 24 : 12);
-      const climbs = Climbs.of(scene, Bands.of(scene))!;
+      const climbs = Climbs.of(scene, Bands.of(scene), () => false)!;
       const { cells, ways, mountains } = climbsOf(scene);
       scene.terrain.forEach((_, cell) => {
         expect(climbs.climbs(cell)).toBe(cells.climbs(cell));
@@ -48,15 +48,27 @@ describe('Climbs', () => {
   it('has a way, but not a water, where one runs', () => {
     const rows = ['mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'mmmmmmm', 'wwwwwww', 'mmmmmmm'];
     const scene = sceneOf(rows);
-    const [climbs, { ways }] = [Climbs.of(scene, Bands.of(scene))!, climbsOf(scene)];
+    const [climbs, { ways }] = [Climbs.of(scene, Bands.of(scene), () => false)!, climbsOf(scene)];
     const middleOf = (row: number) => ways.linesIn(row * 7 + 3)[0].stops[12];
     expect([1, 4].map(row => climbs.isWayAt(middleOf(row)))).toEqual([true, false]);
     expect(climbs.isWayAt(centerIn(scene, 2 * 7 + 3))).toBe(false);
   });
 
+  it('takes the rock over a way and the earth below it for that too, but on a bridge neither', () => {
+    const cols = 7;
+    const [plain, crossed] = [['mmmmmmm', 'mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'mmmmmmm'], ['mmmwmmm', 'mmmwmmm', 'rrrrrrr', 'mmmwmmm', 'mmmwmmm']].map(rows => {
+      const scene = sceneOf(rows);
+      const [climbs, line] = [Climbs.of(scene, Bands.of(scene), () => false)!, climbsOf(scene).ways.linesIn(2 * cols + 3).at(-1)!];
+      const { x, y, half } = line.stops[12];
+      return [-half - 0.6, -half - 0.1, 0, half + 0.08, half + 0.2].map(off => climbs.isByWay({ x, y: y + off }));
+    });
+    expect(plain).toEqual([true, true, true, true, false]);
+    expect(crossed).toEqual([false, false, true, false, false]);
+  });
+
   it('has pictures of the ways and waters that climb in a cell, and none of a flat way', () => {
     const scene = sceneOf(['mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'wwwwwww', 'mmmmmmm', 'sssssss', 'mmmmmmm']);
-    const climbs = Climbs.of(scene, Bands.of(scene))!;
+    const climbs = Climbs.of(scene, Bands.of(scene), () => false)!;
     expect([1, 3, 5, 2].map(row => climbs.piecesIn(row * 7 + 3, wholeBox(scene)).length > 0)).toEqual([true, true, false, false]);
   });
 

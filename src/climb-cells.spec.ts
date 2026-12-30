@@ -27,6 +27,7 @@ describe('a cell of a way or a water', () => {
     ['a river beside it does not count', ['mgmgmg', 'rrrrrr', 'mwmwmw'], ['mgmgmg', '^^^^^r', 'mwmwmw']],
     ['a lake says that it does', ['mmmmmm', 'nnnnnn', 'mmmmmm'], ['mmmmmm', '^^^^^^', 'mmmmmm']],
     ['its water parts into three cells that all touch', ['mmmmmm', 'mmwwmm', 'mmmwmm', 'mmmmmm'], ['mmmmmm', 'mm^^mm', 'mmm^mm', 'mmmmmm']],
+    ['three waters meet in four cells side by side', ['mmmmmmm', 'mmmwmmm', 'mmmwmmm', 'mmmwwmm', 'mmwwwmm', 'mmwmwmm', 'mmwmwmm', 'mmmmmmm'], ['mmmmmmm', 'mmm^mmm', 'mmm^mmm', 'mmm^^mm', 'mm^^^mm', 'mm^m^mm', 'mm^m^mm', 'mmmmmmm']],
     ['one more is as good', ['mmmmm', 'ggrrg', 'mmmmm'], ['mmmmm', 'gg^^g', 'mmmmm']],
   ])('climbs where %s', (_where, rows, climbed) => {
     expect(climbing(rows)).toEqual(climbed);
@@ -40,9 +41,15 @@ describe('a cell of a way or a water', () => {
     ['it is a pass of one cell', ['mmmmm', 'ggrgg', 'mmmmm']],
     ['its look is to stay level', ['mmmmmm', 'ssssss', 'mmmmmm']],
     ['it is a lake', ['mmmmmm', 'llllll', 'mmmmmm']],
+    ['four cells of water lie side by side', ['mmmmmm', 'mmmmmm', 'mmwwmm', 'mmwwmm', 'mmmmmm', 'mmmmmm']],
     ['the water is two cells wide', ['mmmmm', 'wwwww', 'wwwww', 'mmmmm']],
   ])('is flat where %s', (_where, rows) => {
     expect(climbing(rows)).toEqual(rows);
+  });
+
+  it('is flat where a river is a pond of four cells on its way, and climbs before and after that', () => {
+    const rows = ['mmmmmmm', 'mmwmmmm', 'mmwmmmm', 'mmmwwmm', 'mmmwwmm', 'mmmmwmm', 'mmmmwmm', 'mmmmmmm'];
+    expect(climbing(rows)).toEqual(['mmmmmmm', 'mm^mmmm', 'mm^mmmm', 'mmmwwmm', 'mmmwwmm', 'mmmm^mm', 'mmmm^mm', 'mmmmmmm']);
   });
 
   it('goes by its own look, also beside another of the same ground', () => {
@@ -90,9 +97,9 @@ describe('a river that a way goes over', () => {
     expect(climbing(['mmmmmm', 'wwwwww', 'ssssss', 'mmmmmm'])).toEqual(['mmmmmm', '^^^^^w', 'ssssss', 'mmmmmm']);
   });
 
-  it('is flat where it goes around the end of one, as wide as both are', () => {
+  it('climbs where it goes around the end of one', () => {
     expect(climbing(['mmmmmw', 'mmmmwm', 'mmmwmm', 'mwwmmm', 'mwmmmm'])).toEqual(['mmmmm^', 'mmmm^m', 'mmm^mm', 'm^^mmm', 'm^mmmm']);
-    expect(climbing(['mmmmmw', 'mmmmwm', 'rrrwmm', 'mwwmmm', 'mwmmmm'])).toEqual(['mmmmm^', 'mmmm^m', '^^^wmm', 'mwwmmm', 'mwmmmm']);
+    expect(climbing(['mmmmmw', 'mmmmwm', 'rrrwmm', 'mwwmmm', 'mwmmmm'])).toEqual(['mmmmm^', 'mmmm^m', '^^^^mm', 'm^^mmm', 'm^mmmm']);
   });
 
   it('has the way flat where its look is to stay level, whichever way it runs', () => {
@@ -163,13 +170,13 @@ describe('a part of a map', () => {
   });
 
   it('needs all of those cells where bridges and gaps follow each other', () => {
-    const rows = ['mmmmmmmmmmmm', 'mmmmmwmmmmmm', 'mmmmmmwrmmmm', 'mmmmmgrmmmmm', 'mmmmmwwrmmmm', 'mmmmmwmrwwmm', 'mmmmmmwwgmmm', 'mmmmmm.wmmmm', 'mmmmmmmmwmmm', 'mmmmmmmwwmmm', 'mmmmmmmmrmmm', 'mmmmmmmmwmmm', 'mmmmmmmmmmmm'];
+    const rows = ['mmmmmmmmmmmm', 'mmmmmwmmmmmm', 'mmmmmmwrmmmm', 'mmmmmgrmmmmm', 'mmmmmwwrmmmm', 'mmmmmwmrwwmm', 'mmmmmmwwrmmm', 'mmmmmmgwmmmm', 'mmmmmmmmwmmm', 'mmmmmmmwwwmm', 'mmmmmmmmwmmm', 'mmmmmmmmwmmm', 'mmmmmmmmmmmm'];
     const whole = sceneOf(letterMap(rows, LOOKS));
     const climbsWith = (room: number) => {
       const [part, cell] = partAround(whole, 2 * 12 + 6, room);
       return cellsOf(part).climbs(cell);
     };
-    expect([cellsOf(whole).climbs(2 * 12 + 6), climbsWith(CLIMB_ROOM), climbsWith(CLIMB_ROOM - 1)]).toEqual([false, false, true]);
+    expect([cellsOf(whole).climbs(2 * 12 + 6), climbsWith(CLIMB_ROOM), climbsWith(CLIMB_ROOM - 1)]).toEqual([true, true, false]);
   });
 });
 

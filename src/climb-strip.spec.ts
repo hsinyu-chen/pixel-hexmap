@@ -10,7 +10,7 @@ const LENGTH = 24;
 
 /** A line of a cell's length that begins at a point, in cells, and goes to the east, or down the map. */
 function lineFrom(x: number, y: number, { down = false, half = HALF, weightAt = () => 1, isShaded = false }: { down?: boolean; half?: number; weightAt?: (k: number) => number; isShaded?: boolean } = {}): readonly Stop[] {
-  return Array.from({ length: LENGTH + 1 }, (_, k): Stop => ({ x: x + (down ? 0 : k / LENGTH), y: y + (down ? k / LENGTH : 0), half, weight: weightAt(k), order: 0, isShaded }));
+  return Array.from({ length: LENGTH + 1 }, (_, k): Stop => ({ x: x + (down ? 0 : k / LENGTH), y: y + (down ? k / LENGTH : 0), half, weight: weightAt(k), order: 0, turn: 0, isShaded, buried: 0 }));
 }
 
 const stripOf = (stops: readonly Stop[], rise: Rise | null, side: number) => stripOn({ stops, box: boxAlong(stops) }, rise, side);

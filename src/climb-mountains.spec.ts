@@ -49,14 +49,14 @@ describe('the mountains by what climbs', () => {
     expect([hosts.filter(host => host.x < x).length > 8, hosts.filter(host => host.x > x).length > 8, hosts.some(({ cut }) => cut)]).toEqual([true, true, false]);
   });
 
-  it('are none where ways meet or go over a water, and leave all of those, of bridges and of where one ends to be seen', () => {
+  it('are none where a way goes over a water or waters meet, and leave all of those, of bridges and of where one ends to be seen', () => {
     let [kept, hosts] = [0, 0];
     for (let seed = 80; seed < 88; seed++) {
       const scene = wildScene(seed);
       const { ways, mountains } = climbsOf(scene);
       for (const cell of cellsIn(scene)) {
         const lines = ways.linesIn(cell);
-        if (lines.length > 1 || lines.some(({ isBridge }) => isBridge)) expect(mountains.hostsOf(cell)).toEqual([]);
+        if (lines.some(({ isBridge }) => isBridge) || (lines.length > 1 && lines.some(({ of }) => scene.looks[of].liquid))) expect(mountains.hostsOf(cell)).toEqual([]);
         for (const { x, foot, height, steep, order, cut } of mountains.hostsOf(cell)) {
           hosts++;
           const [aside, back] = cut ? [cut.shift.x / scene.side, cut.shift.y / scene.side] : [0, 0];
@@ -72,6 +72,27 @@ describe('the mountains by what climbs', () => {
       }
     }
     expect([hosts > 500, kept > 1000]).toEqual([true, true]);
+  });
+
+  it('carry the ways that meet in a cell: one is cut where they do, and more along those that run across the map', () => {
+    const rows = ['mmmmmmmmm', 'mmmmmmmmm', 'mmmmmmmmm', 'rrrrrrrrr', 'mmmmrmmmm', 'mmmrmmmmm', 'mmmrmmmmm', 'mmmrmmmmm'];
+    const scene = sceneOf(rows);
+    const { ways, mountains } = climbsOf(scene);
+    const fork = cellsIn(scene).find(cell => ways.linesIn(cell).length === 3)!;
+    const hosts = mountains.hostsOf(fork);
+    expect([hosts.length > 1, hosts.every(({ cut, isSpur }) => cut !== null && !isSpur)]).toEqual([true, true]);
+    const [{ x }] = ways.linesIn(fork)[0].stops;
+    expect(Math.min(...hosts.map(host => Math.abs(host.x - x)))).toBeLessThan(0.05);
+  });
+
+  it('have one that a water comes out from under, right behind where it does, or before it where it goes off up the map', () => {
+    const springs = [['mmmmm', 'mmmmm', 'mmwmm', 'mmwmm', 'mmwmm', 'mmwmm', 'mmwmm'], ['mmwmm', 'mmwmm', 'mmwmm', 'mmwmm', 'mmmmm', 'mmmmm', 'mmmmm']].map((rows, i) => {
+      const { ways, mountains } = climbsOf(sceneOf(rows));
+      const cell = (i === 0 ? 2 : 3) * 5 + 2;
+      const [{ stops: [stop] }] = ways.linesIn(cell);
+      return mountains.hostsOf(cell).filter(({ x, foot }) => Math.abs(x - stop.x) < 0.01 && Math.abs(foot - stop.y) < 0.5).map(({ foot, isSpur, height }) => [foot - stop.y > 0.1, isSpur, height > 0]);
+    });
+    expect(springs).toEqual([[[false, false, true]], [[true, true, true]]]);
   });
 
   it('have their foot on mountains, and those of ways nothing over other land', () => {

@@ -3,12 +3,14 @@ import { rockOf, type ClimbPiece } from './climb-canvas.js';
 import { ClimbPieces, PIECES_REACH, PIECES_ROOM } from './climb-pieces.js';
 import { COVERED, stripOf } from './climb-strip.js';
 import { cellIn, centerIn, colIn, rowIn } from './hex-layout.js';
+import type { Line } from './climb-ways.js';
 import { scenesOf, type HexScene } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
 import { letterMap } from './testing/letter-map.js';
 import { MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains, wildWays } from './testing/mountain-ways.js';
 import { pixelWords, wholePicture } from './testing/picture-compare.js';
 import { boxOfCells, widened } from './tile-box.js';
+import type { Rise } from './tile-cut.js';
 import { Land } from './tile-land.js';
 import { hash } from './tile-noise.js';
 
@@ -23,7 +25,7 @@ const LETTERS = Object.keys(MOUNTAIN_LOOKS);
 const sceneOf = (rows: readonly string[], side = 24): HexScene => scenesOf(letterMap(rows, MOUNTAIN_LOOKS))(side);
 const paintOf = (scene: HexScene) => {
   const { cells, ways, mountains } = climbsOf(scene);
-  return { paint: new ClimbPieces(cells.risen, ways), ways, mountains };
+  return { paint: new ClimbPieces(cells.risen, ways, () => false), ways, mountains };
 };
 const cellsOf = (scene: HexScene) => Array.from(scene.terrain, (_, cell) => cell);
 const pictureOf = ({ pixels: { width, height, data }, left, top, order }: ClimbPiece) => ({ width, height, left, top, order, words: [...pixelWords({ data })] });
@@ -52,8 +54,8 @@ describe('the pictures of what climbs', () => {
       const { ways } = climbsOf(red.scene);
       for (const { of, isKept, isBridge, stops } of cellsOf(red.scene).flatMap(cell => ways.linesIn(cell))) {
         if (!isKept || red.scene.looks[of].liquid) continue;
-        for (const { x, y } of stops) {
-          if (cellIn(red.scene, { x, y }) < 0) continue;
+        for (const { x, y, buried } of stops) {
+          if (cellIn(red.scene, { x, y }) < 0 || buried > 0) continue;
           // A stone of the slope can lie on a single pixel.
           const at = (aside: number) => Math.floor(y * side) * some.width + Math.floor(x * side) + aside;
           if ([-1, 0, 1].every(aside => a[at(aside)] === b[at(aside)])) hidden.push(`${x},${y} of ${seed}`);
@@ -100,6 +102,50 @@ describe('the pictures of what climbs', () => {
     const crossed = ['mmwmm', 'mmwmm', 'rrrrr', 'mmwmm', 'mmwmm'];
     expect(paintOf(sceneOf(crossed)).ways.linesIn(12).at(-1)!.isBridge).toBe(true);
     expect(pastWay(crossed, 12)).toEqual({ above: 0, below: 0 });
+  });
+
+  it('have none of the rock and the earth along a way on a water beside it, one that climbs or one that lies flat', () => {
+    const cols = 9;
+    /** How many pixels of what is drawn with the ways of the third row are past them, and on what `isWet` says is a water. */
+    const pastWays = (rows: readonly string[], isFlatWater: (px: number, py: number) => boolean) => {
+      const scene = sceneOf(rows);
+      const { cells, ways } = climbsOf(scene);
+      const paint = new ClimbPieces(cells.risen, ways, isFlatWater);
+      const coveredBy = (row: number) => new Set(Array.from({ length: cols }, (_, col) => ways.linesIn(row * cols + col)).flat().flatMap(line => {
+        const { box, mask } = stripOf(line, scene.looks[line.of].liquid ? null : 'up', 24);
+        return [...mask].flatMap((noted, at) => (noted & COVERED ? [`${box.left + at % (box.right - box.left)} ${box.top + Math.floor(at / (box.right - box.left))}`] : []));
+      }));
+      const [way, water] = [coveredBy(2), coveredBy(1)];
+      const past = Array.from({ length: cols }, (_, col) => paint.piecesIn(2 * cols + col, ANYWHERE)).flat().flatMap(pixelsOf).filter(([x, y]) => !way.has(`${x} ${y}`));
+      return [past.length, past.filter(([x, y]) => isFlatWater(x, y) || water.has(`${x} ${y}`)).length];
+    };
+    const [river, lake] = [['mmmmmmmmm', 'wwwwwwwww', 'rrrrrrrrr', 'mmmmmmmmm', 'mmmmmmmmm'], ['mmmmmmmmm', 'mmmllmmmm', 'rrrrrrrrr', 'mmmmmmmmm', 'mmmmmmmmm']];
+    expect(pastWays(river, () => false)).toEqual([expect.any(Number), 0]);
+    const isIn = (px: number, py: number) => px > 3 * 24 && px < 6 * 24 && py < 2.3 * 24;
+    expect(pastWays(lake, isIn)).toEqual([expect.any(Number), 0]);
+    expect(pastWays(lake, isIn)[0]).toBeGreaterThan(500);
+  });
+
+  it('lie in rock that rises to the side that the mountain that carries a way down the map is cut on', () => {
+    let [same, all] = [0, 0];
+    for (let seed = 31; seed < 37; seed++) {
+      const rows = Array.from({ length: 40 }, (_, row) => Array.from({ length: 36 }, (_, col) => (col % 9 === 4 + (hash(Math.floor(row / 3), Math.floor(col / 9), seed) < 0.5 ? 1 : 0) ? 'r' : 'm')).join(''));
+      const scene = sceneOf(rows);
+      const { paint, ways, mountains } = paintOf(scene);
+      const carriers = cellsOf(scene).filter(cell => ways.linesIn(cell).every(({ isLevel }) => !isLevel)).flatMap(cell => mountains.hostsOf(cell)).flatMap(({ cut, order, x }) => (cut ? [{ cut, order, x }] : []));
+      for (const cell of cellsOf(scene)) {
+        const [line, another] = ways.linesIn(cell);
+        if (!line || another || line.isLevel) continue;
+        for (const [run, rise] of JSON.parse(paint.keyOf(cell)) as [Line & { order: number }, Rise][]) {
+          const own = carriers.filter(({ x, order }) => Math.abs(order + 0.01 - run.order) < 1e-6 && Math.abs(x - run.stops[0].x) < 2.5);
+          if (own.length !== 1) continue;
+          all++;
+          if (own[0].cut.key[0] === rise) same++;
+        }
+      }
+    }
+    // Where one lies almost level at its turn the mountain and the way can be told by two of its stops there, a little apart.
+    expect([all > 500, same / all > 0.99]).toEqual([true, true]);
   });
 
   it('go no further past the cell that has them than all else counts with', () => {

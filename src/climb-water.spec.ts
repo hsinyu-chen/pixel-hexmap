@@ -14,7 +14,7 @@ const rock = Object.fromEntries(Object.entries(colors).map(([name, color]) => [n
 
 /** A water a cell long that begins at a point, in cells, and goes to the east; over into flat land with `weight` 0. */
 const strip = (x: number, side: number, weight = 1) => {
-  const stops = Array.from({ length: 25 }, (_, k): Stop => ({ x: x + k / 24, y: 3, half: 0.22, weight, order: 0, isShaded: false }));
+  const stops = Array.from({ length: 25 }, (_, k): Stop => ({ x: x + k / 24, y: 3, half: 0.22, weight, order: 0, turn: 0, isShaded: false, buried: 0 }));
   return stripOf({ stops, box: boxAlong(stops) }, null, side);
 };
 

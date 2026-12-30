@@ -1,4 +1,4 @@
-import { besideIn, placeOf, type CellRect, type GridSize, type MapPart } from './hex-layout.js';
+import { SIDES, besideIn, placeOf, type CellRect, type GridSize, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import { runsOf, type Bands } from './tile-bands.js';
@@ -11,6 +11,10 @@ export const CLIMB_ROOM = 9;
 
 /** From how far off all that is no mountain a cell counts as inside the mountains, and from how far on as deep in them, in cells. */
 const INSIDE = { from: 0.35, to: 1.75 } as const;
+/** How many cells beside each other around one of a water are wet at most where its arms meet: along one two cells wide there are more. */
+const MOST_IN_ARMS = 3;
+/** How many waters run off at least from four cells side by side that are where those meet, not a pond. */
+const LEAST_ARMS = 3;
 /** The most that {@link ClimbCells.apart} counts, in cells. */
 const FAR_OFF = 255;
 
@@ -128,11 +132,31 @@ export class ClimbCells {
     return !this.isOverWater(cell) || this.beside(cell).every(at => !this.isWater(at) || this.goesUp(at));
   });
 
-  /** Whether a water, with the ways that run along in it, is wider than a cell at one, or has a corner of such a part there. */
+  /** Whether a water, with the ways that run along in it, is wider than a cell at one, or has a corner of such a part there. Arms of it that touch where they meet are not. */
   private readonly isWide = decided((cell: number): boolean => {
     const most = this.wetInRow(cell);
-    return most > 2 || (most > 1 && this.beside(cell).some(at => this.isWet(at) && this.wetInRow(at) > 2));
+    return most > MOST_IN_ARMS || (most > 1 && (this.beside(cell).some(at => this.isWet(at) && this.wetInRow(at) > MOST_IN_ARMS) || this.isInPond(cell)));
   });
+
+  /** Whether a cell is one of four of water as close to each other as they can lie, with too few arms to be where waters meet. */
+  private isInPond(cell: number): boolean {
+    const pondsFrom = (end: number) => SIDES.map((_, side) => {
+      const next = (side + 1) % SIDES.length;
+      const [one, other] = [side, next].map(by => this.besideBy(end, by));
+      return [end, one, other, this.besideBy(one, next)];
+    });
+    return [cell, ...this.beside(cell)].flatMap(pondsFrom).some(pond => pond.includes(cell) && pond.every(at => this.isWater(at)) && this.armsOf(pond) < LEAST_ARMS);
+  }
+
+  private besideBy(cell: number, side: number): number {
+    return cell < 0 ? cell : besideIn(this.scene, cell)[side];
+  }
+
+  /** How many waters run off from `cells`, those that touch each other there counted as one. */
+  private armsOf(cells: readonly number[]): number {
+    const around = [...new Set(cells.flatMap(at => this.beside(at)))].filter(at => !cells.includes(at) && this.isWater(at));
+    return around.length - around.flatMap(at => this.beside(at)).filter(at => around.includes(at)).length / 2;
+  }
 
   /** How many cells beside each other around one are wet. */
   private wetInRow(cell: number): number {

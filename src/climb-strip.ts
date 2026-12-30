@@ -1,4 +1,4 @@
-import type { Line } from './climb-ways.js';
+import type { Line, Stop } from './climb-ways.js';
 import type { Box } from './tile-box.js';
 import type { Rise } from './tile-cut.js';
 import { noise } from './tile-noise.js';
@@ -28,10 +28,12 @@ interface Edge {
   readonly inside: number;
   /** How far down the map it looks: 1 straight down, below 0 up the map. */
   readonly south: number;
+  /** {@link Stop.buried} there. */
+  readonly buried: number;
 }
 
 /** That of a pixel that is near none. */
-const NO_EDGE: Edge = { half: 0, inside: 0, south: 0 };
+const NO_EDGE: Edge = { half: 0, inside: 0, south: 0, buried: 0 };
 
 /** What a line covers of the picture, and how far off its middle the pixels are, row by row of `box`. */
 export interface Strip {
@@ -113,7 +115,7 @@ export function stripOf({ stops, box: covered }: Pick<Line, 'stops' | 'box'>, ri
     off[at] = Math.sqrt(off[at]) * (dx * upX + dy * upY > 0 ? 1 : -1);
     nearest[at] = 2 * nearest[at] + (dy * alongX - dx * alongY > 0 ? 1 : 0);
   }
-  return { box, mask, off, nearest, edges: stops.flatMap(({ weight }, k) => edgesAt(spots[k], weight)) };
+  return { box, mask, off, nearest, edges: stops.flatMap((stop, k) => edgesAt(spots[k], stop)) };
 }
 
 function boxAround({ x, y }: Pick<Spot, 'x' | 'y'>, reach: number, { left, top, right, bottom }: Box): Box {
@@ -123,11 +125,16 @@ function boxAround({ x, y }: Pick<Spot, 'x' | 'y'>, reach: number, { left, top, 
   };
 }
 
-/** The edge that looks up the map of a line that climbs with `weight` at a spot, and the one that looks down it. */
-function edgesAt({ half, alongX, alongY }: Spot, weight: number): readonly Edge[] {
+/** How far among the mountains a stop with a `weight` is: {@link Edge.inside}. */
+export function insideOf(weight: number): number {
+  return clamp((weight - FLAT.most) / (1 - FLAT.most), 0, 1);
+}
+
+/** The edge that looks up the map of a line at one of its stops, and the one that looks down it. */
+function edgesAt({ half, alongX, alongY }: Spot, { weight, buried }: Stop): readonly Edge[] {
   const south = alongX / (Math.hypot(alongX, alongY) || 1);
-  const inside = clamp((weight - FLAT.most) / (1 - FLAT.most), 0, 1);
-  return [{ half, inside, south: -south }, { half, inside, south }];
+  const inside = insideOf(weight);
+  return [{ half, inside, south: -south, buried }, { half, inside, south, buried }];
 }
 
 /** For each pixel of `box` which of every `step`th of the `spots` is the nearest of those looked for there, the first of two as near, and the square of how far off it is; infinite where none is. */

@@ -280,7 +280,7 @@ export class Land {
     this.part = placeOf(scene);
     this.picture = wholeBox(scene);
     this.bands = Bands.of(scene);
-    this.climbs = Climbs.of(scene, this.bands);
+    this.climbs = Climbs.of(scene, this.bands, (px, py) => this.isFlatWaterAt(px, py));
     this.risen = this.climbs?.risen ?? scene;
     this.aroundOnMap = this.climbs ? remembered(cell => this.surroundingsOf(cell, scene, [])) : cell => this.around(cell);
     this.relief = Relief.of(this.risen, this.climbs);
@@ -692,6 +692,18 @@ export class Land {
     return climbs !== null && climbs.isWayAt({ x: (px + 0.5) / side, y: (py + 0.5) / side });
   }
 
+  /** Whether a way that climbs, or what is drawn along it, takes a pixel. */
+  isByClimb(px: number, py: number): boolean {
+    const { climbs, scene: { side } } = this;
+    return climbs !== null && climbs.isByWay({ x: (px + 0.5) / side, y: (py + 0.5) / side });
+  }
+
+  /** Whether a pixel shows a water that does not climb. */
+  private isFlatWaterAt(px: number, py: number): boolean {
+    const of = this.terrainAt(px, py);
+    return of !== UNSEEN && this.scene.looks[of].liquid;
+  }
+
   /** Whether a fence runs over a pixel or right beside it. */
   isByFence(px: number, py: number): boolean {
     if (!this.hasFence) return false;
@@ -726,7 +738,11 @@ export class Land {
     const { gate } = looks[terrain[cell]];
     if (gate && bands) return [this.gateIn(cell, gate, bands)];
     const standing = this.standingByGround(cell);
-    return climbs ? standing.filter(({ x, foot }) => !climbs.covers({ x, y: foot })) : standing;
+    if (!climbs) return standing;
+    const isFree = ({ x, foot: y }: Standing) => !climbs.covers({ x, y }) && !climbs.isByWay({ x, y });
+    const free = standing.filter(isFree);
+    // A cell that would lose all that stands there has one further up, if that has room: a town or a forest is still to be told.
+    return free.length > 0 || standing.length === 0 ? free : [this.putAbove(cell)].filter(prop => isFree(prop) && this.fits(prop, cell));
   }
 
   /** The props of a cell by the ground there alone. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centerAt } from './hex-layout.js';
+import { centerAt, centerIn } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { Look, TerrainLook } from './looks.js';
 import { Land } from './tile-land.js';
@@ -197,10 +197,39 @@ describe('land with ways and waters that climb', () => {
       const cells = Array.from(map.cells, (of, cell) => (of < 2 && hash(cell, 6, seed) < 0.35 ? map.looks.length : of));
       const land = new Land(scenesOf({ ...map, looks: [...map.looks, 'forest'], cells })(24));
       const trees = cells.flatMap((of, cell) => (of === map.looks.length ? land.propsOf(cell) : []));
-      expect(trees.filter(({ x, foot }) => land.climbs!.covers({ x, y: foot }))).toEqual([]);
+      expect(trees.filter(({ x, foot }) => land.climbs!.covers({ x, y: foot }) || land.climbs!.isByWay({ x, y: foot }))).toEqual([]);
       some += trees.length;
     }
     expect(some).toBeGreaterThan(500);
+  });
+
+  it('has a single tree in a forest beside a way that takes the room of all others, in the middle of its cell', () => {
+    const [cols, rows] = [30, 26];
+    const alone: number[] = [];
+    for (const seed of [1, 2, 3]) {
+      const cells = Array.from({ length: cols * rows }, (_, cell) => (Math.floor(cell / cols) % 5 === 3 ? 1 : hash(cell, 7, seed) < 0.4 ? 2 : 0));
+      const [climbing, level] = (['natural', 'level'] as const).map(climb => new Land(scenesOf({ cols, rows, cells, looks: ['mountain', { kind: 'road', climb }, { kind: 'forest', density: 'sparse' }] })(24)));
+      cells.forEach((of, cell) => {
+        const trees = of === 2 ? climbing.propsOf(cell) : [];
+        const before = level.propsOf(cell);
+        if (trees.some(({ x, foot }) => !before.some(other => other.x === x && other.foot === foot))) alone.push(trees.length, trees[0].x - centerIn(climbing.scene, cell).x);
+      });
+    }
+    expect([alone.length > 20, new Set(alone)]).toEqual([true, new Set([1, 0])]);
+  });
+
+  it('has the houses beside a way clear of the rock over it, and leaves no town without one for that', () => {
+    const houses: number[] = [];
+    for (const seed of [2, 4, 6]) {
+      const cells = Array.from({ length: 30 * 26 }, (_, cell) => (Math.floor(cell / 30) % 6 === 3 ? 1 : hash(cell % 30, Math.floor(cell / 30), seed) < 0.2 ? 2 : 0));
+      const land = new Land(scenesOf({ cols: 30, rows: 26, cells, looks: ['mountain', { kind: 'road', climb: 'natural' }, 'town'] })(24));
+      const inTowns = cells.flatMap((of, cell) => (of === 2 ? [land.propsOf(cell)] : []));
+      expect(inTowns.flat().filter(({ x, foot }) => land.climbs!.isByWay({ x, y: foot }))).toEqual([]);
+      cells.forEach((of, cell) => {
+        if (of === 2 && land.around(cell).beside.every(at => cells[at] !== 2)) houses.push(land.propsOf(cell).length);
+      });
+    }
+    expect([houses.length > 40, Math.min(...houses)]).toEqual([true, 1]);
   });
 
   it('is painted the same in pieces as at once, also with mountains of a recipe that have more on them than what rises', () => {
@@ -211,13 +240,13 @@ describe('land with ways and waters that climb', () => {
     expect(differingPieces(landPainter(land), piecesOf(wholeBox(land.scene), () => 16 * 16), wholePicture(land))).toEqual([]);
   });
 
-  it('has no house over a way north of it', () => {
+  it('has no house over a way north of it, on the earth along that, or hidden by the rock over one south of it', () => {
     const rows = ['m'.repeat(17), 'm'.repeat(17), 'r'.repeat(17), 'mcmcmcmmcmcmcmmcm', 'c'.repeat(17), 'c'.repeat(17), 'g'.repeat(17)];
     const land = new Land(scenesOf({ ...letterMap(rows, { ...MOUNTAIN_LOOKS, c: 'city' }), style: 'cyberpunk' })(CELL_SIDE));
     const houses = Array.from(land.scene.terrain, (_, cell) => land.city!.housesOf(cell)).flat().map(house => land.city!.pieceOf(house));
     const over = houses.flatMap(({ pixels: { data, width, height }, left, top, foot }) => Array.from({ length: width * height }, (_, i) => [left + i % width, top + Math.floor(i / width), data[i * 4 + 3]])
       // A shadow is no part of it.
-      .filter(([x, y, alpha]) => alpha >= 200 && y < foot * CELL_SIDE && land.isOnClimb(x, y)));
+      .filter(([x, y, alpha]) => alpha >= 200 && y < foot * CELL_SIDE && land.isByClimb(x, y)));
     expect([houses.length > 100, over]).toEqual([true, []]);
   });
 

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ACROSS, DOWN, WAYS_ROOM, turnAt, turnFrom, turnsIn, waveAt, type Line, type Stop } from './climb-ways.js';
 import { SIDES, besideIn, centerIn, type MapPoint } from './hex-layout.js';
+import { UNSEEN } from './hex-map.js';
 import { scenesOf, type HexScene } from './hex-scene.js';
 import { farFrom } from './random/grid.js';
+import type { TerrainLook } from './looks.js';
 import { letterMap } from './testing/letter-map.js';
 import { MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains } from './testing/mountain-ways.js';
 
@@ -57,10 +59,12 @@ function linesOf(scene: HexScene): ReadonlyMap<number, readonly Line[]> {
 const endsOf = ({ stops }: Line) => [stops[0], stops[stops.length - 1]];
 /** Where what climbs goes by a point of its line. */
 const bentFrom = ({ x, y }: MapPoint): MapPoint => ({ x: x + waveAt(DOWN, y) * 0.3, y: y + waveAt(ACROSS, x) * 0.22 });
+/** How far off the middle of its cell a line begins at most that does not come in from a side of that, in cells. */
+const IN_CELL = 0.4;
 const isAt = (at: number) => (stop: Stop) => Math.abs(stop.x - at) < 0.1;
 
 describe('what runs through the cells that climb', () => {
-  it('goes on from the same point in the next one, a way as wide there, or as it lies on flat land into that', () => {
+  it('goes on from the same point in the next one, as wide there, or a way as it lies on flat land into that', () => {
     const met = { ways: 0, waters: 0, flat: 0 };
     for (const seed of [40, 41, 42, 43, 44, 45, 46, 47, 58, 71, 76]) {
       const scene = scenesOf(wildMountains(seed, 40, 34))(seed % 2 === 0 ? 24 : 12);
@@ -70,7 +74,7 @@ describe('what runs through the cells that climb', () => {
         const beside = besideIn(scene, cell);
         const middle = centerIn(scene, cell);
         for (const line of own) {
-          for (const end of endsOf(line).filter(stop => farFrom(stop, bentFrom(middle)) > 0.01)) {
+          for (const end of endsOf(line).filter(stop => farFrom(stop, bentFrom(middle)) > IN_CELL)) {
             const offs = SIDES.map(([dx, dy]) => {
               const past = { x: middle.x + dx / 2, y: middle.y + dy / 2 };
               return Math.min(farFrom(end, past), farFrom(end, bentFrom(past)));
@@ -81,9 +85,9 @@ describe('what runs through the cells that climb', () => {
               const there = next.flatMap(other => endsOf(other).map(stop => ({ ...stop, of: other.of }))).filter(stop => farFrom(stop, end) < 1e-9);
               expect(there.length, name).toBeGreaterThan(0);
               const same = there.filter(({ of }) => of === line.of);
-              if (!isLiquid(line)) expect(same.map(({ half }) => half), name).toEqual(same.map(() => end.half));
+              expect(same.map(({ half }) => half), name).toEqual(same.map(() => end.half));
               met[isLiquid(line) ? 'waters' : 'ways']++;
-            } else if (!next && !isLiquid(line) && beside.every(at => at >= 0)) {
+            } else if (!next && !isLiquid(line) && beside.every(at => at >= 0 && scene.terrain[at] !== UNSEEN)) {
               expect(end.half, name).toBe(scene.looks[line.of].band?.half);
               met.flat++;
             }
@@ -108,7 +112,48 @@ describe('what runs through the cells that climb', () => {
   it('goes over the edge of the map as wide as it is, a water too', () => {
     const halves = (letter: string) => [...linesOf(sceneOf(Array.from({ length: 7 }, (_, row) => (row === 3 ? letter : 'm').repeat(12)))).values()].flat().map(line => endsOf(line).map(({ half }) => half));
     expect(halves('r')).toEqual(Array(12).fill([0.15 * 1.05, 0.15 * 1.05]));
-    expect(halves('w').slice(0, 1)).toEqual([[0.38 + (0.22 - 0.38) * (0.5 - 0.35) / 1.4, 0.38 + (0.22 - 0.38) * (0.5 - 0.35) / 1.4].map(half => expect.closeTo(half, 9))]);
+    expect(halves('w')[0][1]).toBeCloseTo(0.38 + (0.22 - 0.38) * (0.5 - 0.35) / 1.4, 9);
+  });
+
+  it('is buried where it ends among mountains, but neither beside other land nor where it joins another way', () => {
+    const buriedIn = (rows: readonly string[], cell: number) => linesOf(sceneOf(rows)).get(cell)?.map(line => endsOf(line).map(({ buried }) => buried));
+    expect(buriedIn(['mmmmmm', 'mmmmmm', 'mmrrrr', 'mmmmmm', 'mmmmmm'], 14)).toEqual([[1, 0]]);
+    expect(buriedIn(['mmmmmm', 'mmmmmm', 'mgrrrr', 'mmmmmm', 'mmmmmm'], 14)).toEqual([[0, 0]]);
+    expect(buriedIn(['mmmmmm', 'mmmmmm', 'rrrrrr', 'mmtmmm', 'mmtmmm'], 14)?.flat()).not.toContain(1);
+  });
+
+  it('ends short of the middle of a narrower way that it joins, so that none of it is seen past that', () => {
+    const wide: TerrainLook = { ground: { base: '#806040', layers: [] }, height: 3, liquid: false, strip: { width: 9 }, climb: 'natural', props: [] };
+    const scene = sceneOf(['mmmmmm', 'mmmmmm', 'rrrrrr', 'mmpmmm', 'mmpmmm'], { ...MOUNTAIN_LOOKS, p: wide });
+    const [[joining, narrow]] = [...linesOf(scene).values()].filter(lines => lines.length > 1);
+    const nearest = Math.min(...narrow.stops.map(stop => farFrom(stop, joining.stops[0])));
+    expect([scene.looks[joining.of].base, nearest > 0.1, nearest < 0.35]).toEqual([[128, 96, 64], true, true]);
+  });
+
+  it('is not buried where it ends at a river between the mountains, by what is not seen or at the edge of the map', () => {
+    const buriedIn = (rows: readonly string[], cell: number) => linesOf(sceneOf(rows)).get(cell)?.map(line => endsOf(line).map(({ buried }) => buried));
+    expect(buriedIn(['mmmmmm', 'mmmmmm', 'mmrrrr', 'mwmmmm', 'wwmmmm'], 14)).toEqual([[0, 0]]);
+    expect(buriedIn(['mmmmmm', 'm.mmmm', 'mmrrrr', 'mmmmmm', 'mmmmmm'], 14)).toEqual([[0, 0]]);
+    expect(buriedIn(['mmmmmm', 'mmmmmm', 'rrrmmm', 'mmmmmm', 'mmmmmm'], 12)?.flat()).not.toContain(1);
+  });
+
+  it('runs on one mountain in a cell where a way of another kind joins it, also on its way down the map', () => {
+    const rows = ['mmmmmmm', 'mmmrmmm', 'mmmrmmm', 'mmmrttm', 'mmmrmmm', 'mmmrmmm', 'mmmmmmm'];
+    const lines = linesOf(sceneOf(rows)).get(3 * 7 + 3)!;
+    expect(lines.map(({ of, isLevel }) => [of, isLevel])).toEqual([[6, true], [4, true]]);
+    expect(new Set(lines.flatMap(({ stops }) => stops.map(({ order }) => order))).size).toBe(1);
+  });
+
+  it('is narrow where a water comes out between the rocks', () => {
+    const [[spring]] = [linesOf(sceneOf(['mmmmmm', 'mmmmmm', 'mmwwww', 'mmmmmm', 'mmmmmm'])).get(14)!];
+    expect(spring.stops[0].half).toBeLessThan(0.05);
+    expect(spring.stops.every(({ half }, i) => i === 0 || half > spring.stops[i - 1].half)).toBe(true);
+  });
+
+  it('goes on as a water into what is not seen, as over the edge of the map', () => {
+    const [[water]] = [linesOf(sceneOf(['mmmmmm', 'mmmmmm', '..wwww', 'mmmmmm', 'mmmmmm'])).get(14)!];
+    expect([water.stops[0].half > 0.2, water.stops.some(({ buried }) => buried > 0)]).toEqual([true, false]);
+    expect(Math.abs(endsOf(water)[1].x - endsOf(water)[0].x)).toBeCloseTo(1, 9);
   });
 
   it('is kept in sight where ways meet, where one ends and on a bridge', () => {

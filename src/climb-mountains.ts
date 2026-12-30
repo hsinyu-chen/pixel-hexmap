@@ -30,6 +30,8 @@ const SPURS = 0.95;
 const CARRIER = 0.62;
 /** Where the lesser mountains are that a way up the map is cut into on its way: closer to each other than its turns. */
 const RIBS: Along = { every: 0.7, salt: SALT.rib };
+/** Which stop on its way out of the cell an arm of a fork has a mountain at. */
+const ON_ARM = 17;
 /** How much of the rock below a way nothing stands before, in cells. */
 const BARE = 0.65;
 /** How far to either side of its turn the step of a way in a mountain is known, in cells. */
@@ -77,21 +79,12 @@ interface Bend extends Turn {
 export class ClimbMountains {
   constructor(private readonly scene: HexScene, private readonly cells: ClimbCells, private readonly ways: ClimbWays) {}
 
-  /** The mountains at the turns of what runs through a cell; none where ways meet or cross a water. */
+  /** The mountains at the turns of what runs through a cell, or the one that carries the ways that meet there; none where they cross a water, or where waters meet. */
   readonly hostsOf = remembered((cell: number): readonly Host[] => {
-    const [line, another] = this.ways.linesIn(cell);
-    if (!line || another || line.isBridge) return [];
-    const { stops } = line;
-    const isWater = this.isWater(line);
-    const isAcross = line.isKept || isWater ? runsAcross(stops[0], stops[stops.length - 1]) : line.isLevel;
-    const middle = centerIn(this.scene, cell);
-    const bends = turnsIn(isAcross ? ACROSS : DOWN, isAcross ? middle.x : middle.y).map((turn): Bend => (
-      { ...turn, stop: nearest(stops, isAcross ? 'x' : 'y', turn.at), size: hash(turn.k, Math.round(isAcross ? middle.y : middle.x), SALT.size) }
-    ));
-    const wanted = isWater ? bends.flatMap(bend => besideWater(bend, isAcross))
-      : isAcross ? bends.flatMap(bend => this.alongAcross(bend, middle.y))
-        : [...bends.flatMap(bend => this.alongDown(bend, line)), ...this.ribsOf(line, middle)];
-    return wanted.flatMap(host => this.fitted(host, cell, isWater) ?? []);
+    const lines = this.ways.linesIn(cell);
+    if (lines.length === 0 || lines.some(({ isBridge }) => isBridge)) return [];
+    if (lines.length === 1) return this.alongLine(lines[0], cell).flatMap(host => this.fitted(host, cell, this.isWater(lines[0])) ?? []);
+    return lines.some(line => this.isWater(line)) ? [] : this.underFork(lines, cell).flatMap(host => this.fitted(host, cell, false) ?? []);
   });
 
   /** How high something with its foot at `foot`, `half` as wide to either side as it is high, can be before what climbs, in pixels at {@link CELL_SIDE} a cell and at most `most`: it hides neither that nor much of the rock right below a way. */
@@ -107,6 +100,38 @@ export class ClimbMountains {
       return behind > -2 && behind < height && Math.abs(atX - x) * CELL_SIDE < steep * (height - behind) * 0.95;
     };
     return this.ways.covers(point) || this.cells.near({ west: x - 2.6, north: y - 1, east: x + 1.6, south: y + 2.6 }, this.hostsOf).some(isOnHost);
+  }
+
+  /** The mountains at the turns of the only line through a cell. */
+  private alongLine(line: Line, cell: number): readonly Wanted[] {
+    const { stops } = line;
+    const isWater = this.isWater(line);
+    const isAcross = line.isKept || isWater ? runsAcross(stops[0], stops[stops.length - 1]) : line.isLevel;
+    const middle = centerIn(this.scene, cell);
+    const bends = turnsIn(isAcross ? ACROSS : DOWN, isAcross ? middle.x : middle.y).map((turn): Bend => (
+      { ...turn, stop: nearest(stops, isAcross ? 'x' : 'y', turn.at), size: hash(turn.k, Math.round(isAcross ? middle.y : middle.x), SALT.size) }
+    ));
+    if (isWater) {
+      const by = bends.flatMap(bend => besideWater(bend, isAcross));
+      return stops[0].buried === 1 ? [overSpring(stops, hash(Math.round(middle.x), Math.round(middle.y), SALT.size)), ...by] : by;
+    }
+    if (isAcross) return bends.flatMap(bend => this.alongAcross(bend, middle.y));
+    return [...bends.flatMap(bend => this.alongDown(bend, line)), ...this.ribsOf(line, middle)];
+  }
+
+  /** The mountains that carry the ways that meet in a cell: one right under where they do, and one under each arm that runs across the map. */
+  private underFork(lines: readonly Line[], cell: number): readonly Wanted[] {
+    const middle = centerIn(this.scene, cell);
+    // The last is of the cell's own way: it goes right through, or from the middle to one side.
+    const { isKept, stops } = lines[lines.length - 1];
+    const fork = stops[isKept ? 0 : stops.length >> 1];
+    const arms = lines.flatMap(line => line.stops.filter((_, i) => i === ON_ARM || (i === line.stops.length - 1 - ON_ARM && !line.isKept)));
+    const under = (stop: Stop) => {
+      const { k } = turnFrom(ACROSS, stop.x);
+      return this.carrying(stop, Math.min(middle.y + WAY_ORDER - 0.01, stop.y + BELOW), 'up', k, hash(k, Math.round(middle.y), SALT.size));
+    };
+    // Those of the arms are not seen over the way, where they would stand close behind each other.
+    return [under(fork), ...arms.filter(stop => Math.abs(stop.y - fork.y) < 0.2).map(stop => ({ ...under(stop), high: BELOW + 0.4 }))];
   }
 
   /** At a turn of a way across the map in a cell with its middle at `middle`: the mountain that the way goes round, or one before it. */
@@ -259,6 +284,14 @@ function besideWater({ value, stop, size }: Bend, isAcross: boolean): readonly W
   }
   if (by < 0) return [spur({ x: stop.x, foot: stop.y + stop.half + 0.5, high: 0.5 + stop.half * (0.7 + 0.6 * size), steep: 0.7, covers: stop })];
   return [{ ...spur({ x: stop.x, foot: stop.y - stop.half - 0.03, high: high * 1.15, steep: 0.7 }), isSpur: false }];
+}
+
+/** The mountain that a water along `stops` comes out from under: before its first stop where it goes off up the map, else behind that. */
+function overSpring(stops: readonly Stop[], size: number): Wanted {
+  const [stop, end] = [stops[0], stops[stops.length - 1]];
+  const high = BY_WATER.least + (BY_WATER.most - BY_WATER.least) * size;
+  const isBefore = end.y < stop.y - 0.25;
+  return { ...spur({ x: stop.x, foot: stop.y + (isBefore ? 0.35 : 0.06), high, steep: 0.62, covers: stop }), isSpur: isBefore };
 }
 
 function spur({ covers = null, ...at }: Pick<Wanted, 'x' | 'foot' | 'high' | 'steep'> & Partial<Pick<Wanted, 'covers'>>): Wanted {

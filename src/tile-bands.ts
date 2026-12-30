@@ -600,7 +600,7 @@ export class Bands {
     const [x, y] = through ? this.middleIn(at, own, through, over) : centerOf(at);
     const [sideX, sideY] = sideOf(at, stretch.from);
     // Short of the far side by more than two strips fill between them, so that none of it shows there.
-    const short = clamp(look.half - over.half + MIDDLE_ROOM + ROOM.strips, 0, MOST_SHORT) / Math.hypot(sideX - x, sideY - y);
+    const short = shortOf(look.half, over.half, ROOM.strips) / Math.hypot(sideX - x, sideY - y);
     return [x + (sideX - x) * short, y + (sideY - y) * short];
   }
 
@@ -851,6 +851,11 @@ function straightest(from: number, sides: readonly number[]): number {
 function alongness(sides: readonly number[]): number {
   const single = sides.filter(side => !sides.includes(turned(side, 1)) && !sides.includes(turned(side, 5)));
   return single.length === sides.length ? 0 : single.length > 0 ? 1 : 2;
+}
+
+/** How far short of the middle of another strip one stops that ends at that, in cells, from half the widths of it and of the other: so far that it does not show past the far side, with `room` to spare. */
+export function shortOf(half: number, over: number, room: number): number {
+  return clamp(half - over + MIDDLE_ROOM + room, 0, MOST_SHORT);
 }
 
 /** The runs of sides beside each other that `sides` lie in around a cell, each clockwise. */

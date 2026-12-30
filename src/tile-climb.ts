@@ -15,10 +15,10 @@ const AT_POINT = 3;
 
 /** The ways and waters of a scene that climb, with the mountains that they run along: what the land and all that stands on it have to know of them. */
 export class Climbs {
-  /** Those of `scene`, which run as `bands` has them; null where none climbs. */
-  static of(scene: HexScene, bands: Bands | null): Climbs | null {
+  /** Those of `scene`, which run as `bands` has them, among waters that lie flat where `isFlatWater` says so of a pixel; null where none climbs. */
+  static of(scene: HexScene, bands: Bands | null, isFlatWater: (px: number, py: number) => boolean): Climbs | null {
     const cells = ClimbCells.of(scene, bands);
-    return cells && cells.risen !== scene ? new Climbs(scene, cells, bands) : null;
+    return cells && cells.risen !== scene ? new Climbs(scene, cells, bands, isFlatWater) : null;
   }
 
   /** The scene with the mountains beside it in each cell that climbs, which it is a piece of the land of. */
@@ -30,12 +30,12 @@ export class Climbs {
   /** {@link ClimbCells.apart}: nearly all of a map is far from any, and this tells it at once. */
   private readonly apart: Uint8Array;
 
-  private constructor(scene: HexScene, private readonly cells: ClimbCells, bands: Bands | null) {
+  private constructor(scene: HexScene, private readonly cells: ClimbCells, bands: Bands | null, isFlatWater: (px: number, py: number) => boolean) {
     this.part = placeOf(scene);
     this.risen = cells.risen;
     this.ways = new ClimbWays(scene, cells, bands);
     this.mountains = new ClimbMountains(scene, cells, this.ways);
-    this.pieces = new ClimbPieces(this.risen, this.ways);
+    this.pieces = new ClimbPieces(this.risen, this.ways, isFlatWater);
     this.apart = cells.apart;
   }
 
@@ -71,6 +71,11 @@ export class Climbs {
   /** {@link ClimbWays.isWayAt}. */
   isWayAt(point: MapPoint): boolean {
     return this.isNear(point, AT_POINT) && this.ways.isWayAt(point);
+  }
+
+  /** {@link ClimbPieces.isByWay}. */
+  isByWay(point: MapPoint): boolean {
+    return this.isNear(point, AT_POINT) && this.pieces.isByWay(point);
   }
 
   /** {@link ClimbWays.orderAt}. */

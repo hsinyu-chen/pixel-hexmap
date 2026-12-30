@@ -1,9 +1,10 @@
 import { canvasOn, cropped, rockOf, type ClimbPiece } from './climb-canvas.js';
-import { CLIFF_TOP, drawBed, drawWay } from './climb-paint.js';
-import { Cover, stripBox, stripOf } from './climb-strip.js';
+import { CLIFF_TOP, VERGE_REACH, drawBed, drawWay } from './climb-paint.js';
+import { Cover, insideOf, stripBox, stripOf } from './climb-strip.js';
 import { drawWater } from './climb-water.js';
 import { WAYS_ROOM, boxAlong, type ClimbWays, type Line } from './climb-ways.js';
-import { besideIn, centerIn } from './hex-layout.js';
+import { besideIn, centerIn, type MapPoint } from './hex-layout.js';
+import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import { around, meet, type Box, type Reach } from './tile-box.js';
 import type { Rise } from './tile-cut.js';
@@ -38,12 +39,26 @@ interface Part {
 
 /** Draws the ways and waters of a scene in the cells that climb. Each is drawn once, when it is asked for, and what a line covers is found once for all the cells around. */
 export class ClimbPieces {
-  /** `risen` is the scene with the mountains in those cells. */
-  constructor(private readonly risen: HexScene, private readonly ways: ClimbWays) {}
+  /** `risen` is the scene with the mountains in those cells, and `isFlatWater` tells whether a pixel of the map shows a water that does not climb. */
+  constructor(private readonly risen: HexScene, private readonly ways: ClimbWays, private readonly isFlatWater: (px: number, py: number) => boolean) {}
 
   /** The pictures of what climbs in a cell that can show in `box`, in pixels, each part of a way right after the mountain that it runs on. */
   piecesIn(cell: number, box: Box): readonly ClimbPiece[] {
     return this.partsIn(cell).flatMap(part => (meet(part.box, box) ? part.pieces ??= this.drawn(cell, part) : []));
+  }
+
+  /** Whether a point is on a way, in the earth along that, or in the rock that stands over it: what is drawn there hides a house, or would be hidden by one. */
+  isByWay({ x, y }: MapPoint): boolean {
+    const [over, along] = [CLIFF_TOP / CELL_SIDE, VERGE_REACH / CELL_SIDE];
+    return this.ways.linesInto({ left: x, top: y, right: x, bottom: y + over }).some(({ of, stops, box, isBridge }) => {
+      if (this.risen.looks[of].liquid || x < box.left - along || x > box.right + along || y < box.top - over || y > box.bottom + along) return false;
+      return stops.some(stop => {
+        const [aside, up] = [x - stop.x, stop.y - y];
+        const edge = stop.half ** 2 - aside ** 2;
+        if (edge > 0 && up > 0) return up < Math.sqrt(edge) + (isBridge ? 0 : over * insideOf(stop.weight));
+        return aside ** 2 + up ** 2 < (stop.half + (up < 0 && !isBridge ? along : 0)) ** 2;
+      });
+    });
   }
 
   private readonly partsIn = remembered((cell: number): readonly Part[] => {
@@ -68,20 +83,33 @@ export class ClimbPieces {
 
   private drawnWay(cell: number, { runs, box }: Part, near: readonly Run[]): readonly ClimbPiece[] {
     const { side, looks, terrain } = this.risen;
-    const waters = near.filter(isWater);
-    const others = this.coverOf(near.filter(run => !isWater(run)), box);
-    const wet = waters.length > 0 ? this.coverOf(waters, box) : null;
+    const isWet = this.wetIn(cell, near.filter(isWater), box);
     const rock = rockOf(looks[terrain[cell]]);
     const [bed, way] = [canvasOn(box, side), canvasOn(box, side)];
-    for (const terrain of new Set(runs.map(({ of }) => of))) {
-      const some = runs.filter(({ of }) => of === terrain);
-      const cover = this.coverOf(some, box);
+    const others = [...near.filter(run => !isWater(run)), ...runs];
+    const kinds = [...new Set(runs.map(({ of }) => of))].map(of => ({ of, own: runs.filter(run => run.of === of) }));
+    const last = kinds[kinds.length - 1];
+    const joined = kinds.length > 1 ? { cover: this.coverOf(last.own, box), look: looks[last.of] } : null;
+    for (const kind of kinds) {
+      const { of, own } = kind;
+      const cover = this.coverOf(own, box);
+      const [alike, unlike] = [true, false].map(isAlike => others.filter(run => !own.includes(run) && (run.of === of) === isAlike));
+      const around = { others: this.coverOf([...alike, ...unlike], box), alike: this.coverOf(alike, box), unlike: unlike.length > 0 ? this.coverOf(unlike, box) : null, isWet };
       // Only one that goes through its cell alone has its mountain to a side.
-      drawBed(bed, cover, others, wet, this.riseOf(some[0]), rock);
-      drawWay(way, cover, others, looks[terrain], rock, some.some(({ isBridge }) => isBridge));
+      drawBed(bed, cover, around, this.riseOf(own[0]), rock);
+      drawWay(way, cover, around, kind === last ? null : joined, looks[of], rock, own.some(({ isBridge }) => isBridge));
     }
     const { order, isLevel } = runs[0];
     return [...cropped(bed, order - (isLevel ? BED_BEFORE.across : BED_BEFORE.down)), ...cropped(way, order)];
+  }
+
+  /** Whether a pixel of `box`, by its index there, is one of the `waters` or of one that lies flat near a cell. */
+  private wetIn(cell: number, waters: readonly Run[], box: Box): (at: number) => boolean {
+    const { looks, ground } = this.risen;
+    const cover = waters.length > 0 ? this.coverOf(waters, box) : null;
+    const isByFlat = this.cellsNear(cell).some(at => ground[at] !== UNSEEN && looks[ground[at]].liquid);
+    const width = box.right - box.left;
+    return at => cover?.isCovered(at) === true || (isByFlat && this.isFlatWater(box.left + at % width, box.top + Math.floor(at / width)));
   }
 
   /** What tells apart how ways and waters run through a cell. */

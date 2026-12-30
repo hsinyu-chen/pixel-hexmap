@@ -429,7 +429,7 @@ export class City {
       const [x, y] = [col * CELL_SIDE + i % CELL_SIDE, row * CELL_SIDE + Math.floor(i / CELL_SIDE)];
       const [px, py] = [Math.floor((x + 0.5) * scale), Math.floor((y + 0.5) * scale)];
       const of = x < right && y < bottom ? land.terrainAt(px, py) : UNSEEN;
-      return of === UNSEEN || looks[of].band?.isStrip || land.isOnClimb(px, py) || land.isByFence(px, py) ? KEPT : looks[of].city ? of : OTHER;
+      return of === UNSEEN || looks[of].band?.isStrip || land.isByClimb(px, py) || land.isByFence(px, py) ? KEPT : looks[of].city ? of : OTHER;
     });
   }
 
