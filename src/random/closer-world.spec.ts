@@ -403,6 +403,58 @@ describe('closerWorld', () => {
     expect(part.cells.map(cell => cell !== UNSEEN)).toEqual(within.map(cell => one.cells[cell] !== UNSEEN));
   });
 
+  describe('has a bridge over the river alone, and all else as with the road that goes to it,', () => {
+    const large: TerrainLook = { kind: 'bridge', size: 'large' };
+    const other: TerrainLook = { kind: 'bridge', style: 'cyberpunk' };
+    const narrow: TerrainLook = { kind: 'road', width: 'narrow' };
+    const LOOKS = { g: 'grass', r: 'river', c: 'city', t: 'track', n: narrow, '=': 'road', '#': 'wall', G: 'gate' } as const;
+    const lookIn = ({ map }: Part, cell: number) => JSON.stringify(readLook(map.looks[map.cells[cell]]).look);
+
+    it.each<[string, string, TerrainLook, readonly TerrainLook[]]>([
+      ['as large as it is there and in its style, beside a city and in it', `
+        g g g r g g g g g
+        = = = B = = = g g
+        g g g r g g = g g
+        g c c r c c = g g
+        g c c B c c = g g
+        g c c r c c = g g
+        = = = L = = = g g
+        g g g r g g g g g`, 'road', [large, other]],
+      ['between two cells of a bridge', `
+        g g g g r g g g
+        g g g g r g g g
+        t t t B B t t t
+        g g g r g g g g
+        g g g r g g g g`, 'track', [large]],
+      ['with a road of a width of its own', `
+        g g g g r g g g
+        g g g g r g g g
+        n n n B B n n n
+        g g g r g g g g
+        g g g r g g g g`, narrow, [large]],
+      ['between a bridge and a gate', `
+        g # # r g g g
+        # c # r g g g
+        # c G B G t t
+        # c # r g g g
+        g # # r g g g`, 'track', [large]],
+    ])('%s', (_, rows, way, looks) => {
+      const [bridges, ways] = [[large, other], [way, way]].map(([B, L]) => {
+        const one = drawn(rows, { ...LOOKS, B, L });
+        return { one, part: partOf({ map: one, cellSize: 5, at: centerOf(one, Math.floor(one.cells.length / 2)), cols: one.cols * 33, rows: 230, seed: 1 }) };
+      });
+      const cells = [...bridges.part.map.cells.keys()];
+      const over = cells.filter(cell => kindIn(bridges.part.map, cell) === 'bridge');
+      expect(new Set(over.map(cell => lookIn(bridges.part, cell)))).toEqual(new Set(looks.map(look => JSON.stringify(look))));
+      expect(over.filter(cell => !['road', 'track'].includes(kindIn(ways.part.map, cell) ?? ''))).toEqual([]);
+      expect(cells.filter(cell => kindIn(bridges.part.map, cell) !== 'bridge' && lookIn(bridges.part, cell) !== lookIn(ways.part, cell))).toEqual([]);
+      const all = ['road', 'track', 'bridge', 'gate'];
+      expect(apart(bridges.one, bridges.part, all, all).broken).toEqual([]);
+      const { world } = bridges.part;
+      expectSame(world, partAt(world, world.closer(centerOf(bridges.one, Array.from(bridges.one.cells).indexOf(Object.keys(LOOKS).length))), 60, 50), 30);
+    });
+  });
+
   it('takes a map of any style, a river below a bridge, and one that runs along a wall', () => {
     const one = drawn(`
       g g g r g g g

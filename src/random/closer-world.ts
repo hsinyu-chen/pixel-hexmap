@@ -167,7 +167,11 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
   function placedOf(list: readonly Curve[]): readonly PlacedCurve[] {
     const gathered = list.map(({ from, over, to }) => [from, over, to].map(point => bend.gathered(point)));
     const extentAt = remembered((curve: number) => around(gathered[curve].map(point => bend.crooked(point))));
-    return list.map(({ from, over, to, source, more }, i) => ({ drawn: [from.x, from.y, over.x, over.y, to.x, to.y, source === null ? -1 : lookOf(source), more], flat: around(gathered[i]), extent: () => extentAt(i) }));
+    const drawnOf = ({ from, over, to, source, more, bridge }: Curve): DrawnCurve => {
+      const drawn = [from.x, from.y, over.x, over.y, to.x, to.y, source === null ? -1 : lookOf(source), more] as const;
+      return bridge === undefined ? drawn : [...drawn, lookOf(bridge)];
+    };
+    return list.map((curve, i) => ({ drawn: drawnOf(curve), flat: around(gathered[i]), extent: () => extentAt(i) }));
   }
 
   /** Where a cell of the first map is with settlements in their real size, if nothing else were bent, in cells of that. */

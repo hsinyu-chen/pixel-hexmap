@@ -42,7 +42,7 @@ export const RING: Kinds = ['wall', 'gate', 'fence'];
 const BUILT: Kinds = ['town', 'city', 'square', 'industry', 'ruins', 'graveyard', ...ALONE];
 /** Those that are one settlement across a street or a river. */
 const DENSE: Kinds = ['city', 'structure'];
-const BETWEEN: Kinds = ['road', 'river'];
+const BETWEEN: Kinds = ['road', 'bridge', 'river'];
 const NOT_OPEN: Kinds = [...BUILT, ...RING, ...BETWEEN, 'track'];
 /** How far what is close around a settlement goes at most, how far on the land takes to be as the map has it, and how much room two have between them at least, in cells. */
 const [CLOSE, ON, APART] = [1.5, 0.5, 1];
