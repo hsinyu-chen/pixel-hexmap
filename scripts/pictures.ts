@@ -173,9 +173,12 @@ function settings(): void {
     density: { kind: 'forest' }, size: { kind: 'town' }, layout: { kind: 'town' }, land: { kind: 'town' }, tone: { kind: 'forest' }, edge: { kind: 'sea' }, width: { kind: 'road' }, material: { kind: 'wall' },
     markings: { kind: 'road', style: 'modern' }, climb: { kind: 'road' }, spill: { kind: 'snow' }, splash: { kind: 'snow' }, fringe: { kind: 'snow' }, above: { kind: 'mountain' },
   };
+  /** What is around it where grass would show nothing of the setting. */
+  const lands: Partial<Record<string, TerrainKind>> = { climb: 'mountain' };
   const items = Object.entries(shown).flatMap(([param, look]) => TILE_PARAMS[param as keyof typeof TILE_PARAMS].map(value => ({ param, look, value })));
   gallery('docs/settings.png', items, 6, PATCH_SIZE, ({ param, value }) => [param, value], (sheet, { param, look: { kind, ...look }, value }, left, top) => {
-    sheet.lay(picture(patch(kind, { ...look, [param]: value })), left, top);
+    const map = patch(kind, { ...look, [param]: value });
+    sheet.lay(picture({ ...map, looks: [lands[param] ?? 'grass', ...map.looks.slice(1)] }), left, top);
   });
 }
 

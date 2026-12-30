@@ -190,6 +190,7 @@ const scene = hexScene({
 | `width` | `narrow` `normal` `wide` `highway` | how wide a road or a track is |
 | `material` | `normal` `wood` `hedge` `iron` `wire` | what a wall is made of, or the gate in one: as the style builds it, a wooden fence, a hedge, iron railings or barbed wire. The land goes on under a fence, railings and wire. A wall and its gate are set each on its own, and walls of two materials do not join |
 | `markings` | `none` `drawn` | whether the lines along a road show; if you leave it out they do where its edges are straight |
+| `climb` | `natural` `level` | how a road, a track or a river runs between mountains: [along them](#roads-and-rivers-between-mountains), as it does if you leave it out, or flat as anywhere else |
 | `spill` | `none` `slight` `wide` `far` | how far it spills over the land beside it: along a straight border it covers about a sixth, three tenths or two fifths of each cell there |
 | `splash` | `none` `some` `much` | how much of what it spills breaks off, so that it covers less |
 | `fringe` | `natural` `round` `angular` | whether the edge of what it spills is as it comes, or made of round pieces or of angular ones |
@@ -202,6 +203,17 @@ What a look spills lies over whatever land is there, also over a forest or a mou
 What floats over a look goes a little past it, over whatever is beside it, and stays clear of the cells in `keepClear`. A few looks have something from the start, such as the mountains of xianxia with their clouds; `above: 'none'` takes it away.
 
 Looks whose ground is the same are one piece of land where they touch, without a border between them: a sparse forest goes on into a dense one, and mountains of two looks rise as one range. Two cities are one only where their houses are the same too.
+
+### Roads and rivers between mountains
+
+Between mountains a road and a track run halfway up, cut into the rock, and a river runs down between the slopes. Peaks in front hide a little of them here and there. You write them as anywhere else: a cell of `road` among cells of `mountain` is a mountain road.
+
+- A cell is drawn so where two or more of the cells beside it are mountains, and these are more than half of the land there; roads, and rivers that are not `level`, do not count. One cell between two such ones is drawn so too, whatever is beside it. A cell all by itself stays flat, and so does a road where it goes through a wall, and a river wider than a cell.
+- Hills change nothing, however large, nor does a `mountain` that is rocks without a peak, as that of `western` is, and that of `medieval` on a map of a village.
+- With fewer than 12 pixels a cell all of them are flat.
+- `climb: 'level'` keeps one flat: the road goes straight over the mountains, and the river is drawn as a lake is, and counts as land beside a road as one does. A map can have both; where one of them crosses the other, the bridge and the river on both sides of it are flat.
+- Seas, lakes and liquids of your own lie flat, also the `river` of a style of your own; `climb: 'natural'` in the look or the recipe has them run as a river does.
+- Where fog lifts and only more mountains come into sight, a road or a river that goes along them goes on to, and a flat one can begin to. Other land beside it can make it flat again.
 
 ## A look of your own
 
@@ -1169,6 +1181,7 @@ function walker(name: string, body: HTMLCanvasElement): (x: number, y: number) =
 - With more than one character the order is: the one furthest north, what is in front of them, the next one, what is in front of that one, and so on. The examples do so.
 - It says whether there is anything in front at all, not whether the character is hidden.
 - Among mountains, high houses and castles nobody may be left to see. Draw an outline of the character above the filters then, or a marker.
+- Somebody on [a road up a mountain](#roads-and-rivers-between-mountains) is not hidden by the mountain that carries it, only by those in front. Which road that is goes by the point at `feet` in the middle of `box`, so have the feet of the character there.
 - Some clouds lie behind the trees and mountains of the map, and those lie behind every character too.
 - At night the light of a window also falls on a character in front of it, because the filters lie over both.
 - Right in front of a slanted wall, up to 3 pixels from it, a character can count as behind it.

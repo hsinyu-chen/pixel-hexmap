@@ -58,7 +58,7 @@ export const TILE_PARAMS = {
   material: ['normal', 'wood', 'hedge', 'iron', 'wire'],
   /** Whether the lines along a road show; without it they do where its edges are straight. */
   markings: ['none', 'drawn'],
-  /** How a road, a track or a river runs between mountains: up along their sides, or flat as anywhere else. */
+  /** How a road, a track or a river runs between mountains: up along their sides, or flat as anywhere else. Without it a road and a track go up, and a liquid lies flat, but for the river that each style has. */
   climb: ['natural', 'level'],
   /** How far it spills over the land beside it: along a straight border it covers about a sixth, three tenths or two fifths of each cell there, and less where it splashes. */
   spill: ['none', 'slight', 'wide', 'far'],

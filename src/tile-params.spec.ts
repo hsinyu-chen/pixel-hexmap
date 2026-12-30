@@ -59,7 +59,7 @@ function meanColor({ data }: Pixels): number[] {
 
 it('takes a parameter that is undefined as one that is left out', () => {
   const recipe = recipeIn({ style: 'medieval' }, 'road');
-  expect(paramsOf({ ...recipe, ...Object.fromEntries(Object.keys(TILE_PARAMS).map(key => [key, undefined])) })).toEqual(paramsOf({}));
+  expect(paramsOf({ ...recipe, ...Object.fromEntries(Object.keys(TILE_PARAMS).map(key => [key, undefined])) })).toEqual(paramsOf({ strip: recipe.strip }));
 });
 
 describe('a setting that a look names', () => {
@@ -324,8 +324,24 @@ describe('how a way or a water runs between mountains', () => {
   const [road, lake] = [recipeIn({}, 'road'), recipeIn({}, 'lake')];
   const climbs = (recipe: TileRecipe, side = CELL_SIDE) => lookOf({ ...recipe, climb: 'natural' }, side).climbs;
 
-  it('is flat for all that does not name it', () => {
-    expect(BUILT_IN_LOOKS.filter(([, recipe]) => lookOf(recipe, CELL_SIDE).climbs)).toEqual([]);
+  it('is up for the road, the track and the river of every style without a word, and flat for every other kind', () => {
+    const goesUp = (name: string) => ['road', 'track', 'river'].includes(name.split(' ').at(-1)!);
+    expect(BUILT_IN_LOOKS.filter(([name, recipe]) => lookOf(recipe, CELL_SIDE).climbs !== goesUp(name)).map(([name]) => name)).toEqual([]);
+  });
+
+  it('is up for a way of one\'s own without a word, and flat for a water, which could as well be a lake', () => {
+    const own = [{ strip: { width: 4 } }, { liquid: true }, { strip: { width: 4, wall: { rises: 6 } } }].map(written => readable({ ground: { base: '#806040' }, ...written }));
+    expect(own.map(recipe => paramsOf(recipe).climb)).toEqual(['natural', 'level', 'level']);
+    expect(own.map(recipe => lookOf(recipe, CELL_SIDE).climbs)).toEqual([true, false, false]);
+  });
+
+  it('is flat for the river of a style of one\'s own, which is a water like any other', () => {
+    const style = { river: readTileRecipe({ ground: { base: '#5a8fb0' }, liquid: true }).recipe! };
+    expect(lookOf(recipeOf('river', { style }), CELL_SIDE).climbs).toBe(false);
+  });
+
+  it('is flat for a way and a river that are to be level', () => {
+    expect((['road', 'track', 'river'] as const).map(kind => lookOf(recipeOf({ kind, climb: 'level' }), CELL_SIDE).climbs)).toEqual([false, false, false]);
   });
 
   it('is up for a way and a water that name it, where a cell has the pixels for that, and for nothing else', () => {
@@ -333,8 +349,8 @@ describe('how a way or a water runs between mountains', () => {
     expect([12, 6].map(side => climbs(road, side))).toEqual([true, false]);
   });
 
-  it('is offered for every way, and for a water that names it alone, which nobody is told is wrong', () => {
-    expect([road, lake, { ...lake, climb: 'natural' }, { ...lake, climb: 'level' }, recipeIn({}, 'wall'), { ...recipeIn({}, 'grass'), climb: 'natural' }].map(recipe => usefulParams(recipe as TileRecipe).includes('climb'))).toEqual([true, false, true, true, false, false]);
+  it('is offered for every way, and for a water that names it alone, as the river does, which nobody is told is wrong', () => {
+    expect([road, recipeIn({}, 'river'), lake, { ...lake, climb: 'natural' }, { ...lake, climb: 'level' }, recipeIn({}, 'wall'), { ...recipeIn({}, 'grass'), climb: 'natural' }].map(recipe => usefulParams(recipe as TileRecipe).includes('climb'))).toEqual([true, true, false, true, true, false, false]);
     expect(readLook({ kind: 'lake', climb: 'natural' })).toEqual({ look: { kind: 'lake', climb: 'natural' }, problems: [] });
   });
 });

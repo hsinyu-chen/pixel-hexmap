@@ -33,13 +33,14 @@ import { isBuiltinLook, type BuiltinLook, type TerrainLook } from './looks.js';
 import type { TileParams, TileRecipe } from './tile-recipe.js';
 import { DEFAULT_STYLE, REGION_STAND_INS, STYLE_IDS, VILLAGE_STAND_INS, isVillageKind, type MapScale, type Style, type StyleAndScale, type StyleId, type TerrainKind } from './styles.js';
 
-/** How what lies loose or runs out spills over the land beside it, in every style that does not say otherwise. */
-const SPILLS: Readonly<Partial<Record<TerrainKind, TileParams>>> = {
+/** What the recipes of a kind have in every style that does not say otherwise: how what lies loose or runs out spills over the land beside it, and that a river runs up between mountains, where other waters lie flat. */
+const KIND_PARAMS: Readonly<Partial<Record<TerrainKind, TileParams>>> = {
   snow: { spill: 'far', splash: 'much' },
   beach: { spill: 'wide', splash: 'some' },
   desert: { spill: 'wide', splash: 'some' },
   barren: { spill: 'wide', splash: 'some' },
   swamp: { spill: 'wide', splash: 'some', fringe: 'round' },
+  river: { climb: 'natural' },
 };
 
 /** What each style draws the kinds of terrain with. */
@@ -58,10 +59,10 @@ const STYLES = Object.fromEntries(Object.entries({
   gothic: GOTHIC_TILES,
   infernal: INFERNAL_TILES,
   ironfaith: IRONFAITH_TILES,
-} satisfies Record<StyleId, Style & { readonly road: TileRecipe }>).map(([id, style]): [string, Style] => [id, { ...withSpills(style), bridge: bridgeOf(id as StyleId, style.road) }])) as Readonly<Record<StyleId, Style>>;
+} satisfies Record<StyleId, Style & { readonly road: TileRecipe }>).map(([id, style]): [string, Style] => [id, { ...withKindParams(style), bridge: bridgeOf(id as StyleId, style.road) }])) as Readonly<Record<StyleId, Style>>;
 
-function withSpills<S extends Style | Village>(style: S): S {
-  return Object.fromEntries(Object.entries(style).map(([kind, recipe]) => [kind, kind in SPILLS ? { ...SPILLS[kind as TerrainKind], ...recipe } : recipe])) as S;
+function withKindParams<S extends Style | Village>(style: S): S {
+  return Object.fromEntries(Object.entries(style).map(([kind, recipe]) => [kind, kind in KIND_PARAMS ? { ...KIND_PARAMS[kind as TerrainKind], ...recipe } : recipe])) as S;
 }
 
 /** What each style draws a kind of terrain with where a map shows single houses; one it leaves out is drawn as on any other map. */
@@ -80,7 +81,7 @@ const VILLAGES = Object.fromEntries(Object.entries({
   gothic: GOTHIC_VILLAGE,
   infernal: INFERNAL_VILLAGE,
   ironfaith: IRONFAITH_VILLAGE,
-} satisfies Record<StyleId, Village>).map(([id, village]): [string, Village] => [id, withSpills(village)])) as Readonly<Record<StyleId, Village>>;
+} satisfies Record<StyleId, Village>).map(([id, village]): [string, Village] => [id, withKindParams(village)])) as Readonly<Record<StyleId, Village>>;
 
 /** What a map in a style draws a terrain of `kind` with. */
 export function recipeIn({ style = DEFAULT_STYLE, scale = 'region' }: StyleAndScale, kind: TerrainKind): TileRecipe {

@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { STYLE_IDS, TERRAIN_KINDS } from 'pixel-hexmap';
-import { recipeOf } from 'pixel-hexmap/draw';
+import { paramsOf, recipeOf } from 'pixel-hexmap/draw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUILTIN_BLOCKS, MOST_ADDED, MOST_BLOCKS, readBlockLook } from './blocks';
+import { BUILTIN_BLOCKS, MOST_ADDED, MOST_BLOCKS, readBlockLook, type BlockLook } from './blocks';
 import { MapState } from './map-state';
 import { FRESH_SEED, madeOf } from './random-map';
 import { packed, readShared, unpacked, type SharedMap } from './share';
@@ -159,11 +159,12 @@ describe('a link', () => {
 
     it.each([[RANDOM, 500], [READY_MADE, 200_000]])('has what was painted over another map, and that map around it', async (link, at) => {
       const back = (await unpacked(link))!;
-      const looks = looksOf(back);
-      expect(looks.slice(at, at + KINDS.length)).toEqual(painted);
+      expect(looksOf(back).slice(at, at + KINDS.length)).toEqual(painted);
       const under = back.ready ?? madeOf(back.random!);
-      const plain = under.looks.map(look => JSON.stringify(readBlockLook(look)));
-      const changed = looks.flatMap((look, cell) => (JSON.stringify(look) === plain[under.cells[cell]] ? [] : [cell]));
+      // A setting can be what a kind has without it by now.
+      const drawnAs = (look: BlockLook) => JSON.stringify(['kind' in look ? look.kind : look, paramsOf(recipeOf(look))]);
+      const [were, are] = [under.looks.map(look => drawnAs(readBlockLook(look)!)), back.blocks.map(({ look }) => drawnAs(look))];
+      const changed = back.cells.flatMap((place, cell) => (are[place] === were[under.cells[cell]] ? [] : [cell]));
       expect(changed.filter(cell => cell < at || cell >= at + back.blocks.length)).toEqual([]);
       expect(back.cells.length).toBeGreaterThan(at + back.blocks.length);
     });

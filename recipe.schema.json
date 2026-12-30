@@ -581,7 +581,7 @@
         "natural",
         "level"
       ],
-      "description": "How a road, a track or a river runs between mountains: up along their sides, or flat as anywhere else."
+      "description": "How a road, a track or a river runs between mountains: up along their sides, or flat as anywhere else. Without it a road and a track go up, and a liquid lies flat, but for the river that each style has."
     },
     "spill": {
       "enum": [

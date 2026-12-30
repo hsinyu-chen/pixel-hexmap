@@ -8,12 +8,12 @@ import { materialOf } from './wall-materials.js';
 /** The parameters of a recipe or of a look that is changed. */
 type Params = Pick<WrittenRecipe, TileParam>;
 
-/** The parameters of a recipe that names none, but for its markings, which follow its edges, and the material of its wall. */
-const TILE_DEFAULTS: Omit<TileParamValues, 'markings' | 'material'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal', climb: 'level', spill: 'none', splash: 'none', fringe: 'natural', above: 'none' };
+/** The parameters of a recipe that names none, but for its markings, which follow its edges, the material of its wall, and how it climbs. */
+const TILE_DEFAULTS: Omit<TileParamValues, 'markings' | 'material' | 'climb'> = { density: 'normal', size: 'normal', layout: 'scattered', land: 'own', tone: 'normal', edge: 'normal', width: 'normal', spill: 'none', splash: 'none', fringe: 'natural', above: 'none' };
 
 /** What `recipe` is drawn with, each parameter it leaves out as well. */
 export function paramsOf({ above = TILE_DEFAULTS.above, strip, gate, ...params }: Params & Pick<WrittenRecipe, 'strip' | 'gate'>): TileParamValues {
-  return { ...TILE_DEFAULTS, material: materialOf(strip, gate), markings: params.edge === 'straight' ? 'drawn' : 'none', ...namedParams(params), above: typeof above === 'string' ? above : ABOVE_WORDS[above.kind] };
+  return { ...TILE_DEFAULTS, material: materialOf(strip, gate), markings: params.edge === 'straight' ? 'drawn' : 'none', climb: isWay({ strip }) ? 'natural' : 'level', ...namedParams(params), above: typeof above === 'string' ? above : ABOVE_WORDS[above.kind] };
 }
 
 /** How many times as many props stand on the terrain. */
@@ -73,7 +73,7 @@ function canSpill(recipe: TileRecipe): boolean {
 }
 
 /** Whether `recipe` is a strip that lies flat, for people to go along. */
-export function isWay({ strip }: TileRecipe): boolean {
+export function isWay({ strip }: Pick<WrittenRecipe, 'strip'>): boolean {
   return strip !== undefined && !strip.wall;
 }
 
@@ -109,7 +109,7 @@ export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
     width: isWay(recipe),
     material: recipe.strip?.wall !== undefined || recipe.gate !== undefined,
     markings: isWay(recipe) && recipe.strip?.line !== undefined,
-    // A recipe does not tell a river from a lake but by naming it.
+    // Of two waters only this tells a river from a lake.
     climb: isWay(recipe) || (recipe.liquid && !isAbsent(recipe.climb)),
     spill: canSpill(recipe),
     splash: spillOf(recipe) !== null,
