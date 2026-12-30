@@ -119,6 +119,20 @@ export const SIDES = [[1, 0], [0.5, 1], [-0.5, 1], [-1, 0], [-0.5, -1], [0.5, -1
 /** The numbers of them. */
 export const ALL_SIDES: readonly number[] = SIDES.map((_, side) => side);
 
+/** The side `by` further round, clockwise. */
+export function turned(side: number, by: number): number {
+  return (side + by) % SIDES.length;
+}
+
+/** The runs of sides beside each other that `sides` lie in around a cell, each clockwise. */
+export function runsOf(sides: readonly number[]): number[][] {
+  if (sides.length === SIDES.length) return [[...sides]];
+  return sides.filter(side => !sides.includes(turned(side, 5))).map(first => {
+    const end = ALL_SIDES.find(by => !sides.includes(turned(first, by))) ?? 0;
+    return ALL_SIDES.slice(0, end).map(by => turned(first, by));
+  });
+}
+
 /** The column and the row, counted from 0, of the cell past a side of another, on the grid or off it. */
 export function pastSide(col: number, row: number, side: number): readonly [col: number, row: number] {
   const [dx, dy] = SIDES[side];

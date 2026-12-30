@@ -1,7 +1,6 @@
 import type { Beside } from './bridge-cells.js';
-import { ALL_SIDES, SIDES, besideIn, type MapPart } from './hex-layout.js';
+import { ALL_SIDES, SIDES, besideIn, runsOf, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
-import { runsOf } from './tile-bands.js';
 import { shownGround, type FootedTerrain } from './tile-ground.js';
 import { remembered } from './tile-values.js';
 

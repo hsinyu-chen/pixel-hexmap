@@ -1,7 +1,7 @@
-import { SIDES, besideIn, placeOf, type CellRect, type GridSize, type MapPart } from './hex-layout.js';
+import { SIDES, besideIn, placeOf, runsOf, type CellRect, type GridSize, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
-import { runsOf, type Bands } from './tile-bands.js';
+import type { Bands } from './tile-bands.js';
 import { Depth } from './tile-depth.js';
 import type { GrowingProp, TileLook } from './tile-look.js';
 import { clamp, decided, remembered, shared } from './tile-values.js';

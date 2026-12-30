@@ -1,5 +1,5 @@
 import { shoresOf } from './bridge-cells.js';
-import { ALL_SIDES, HALF_HEIGHT, SIDES, centerAt, colIn, numberIn, pastSide, placeOf, rowIn, type MapPart } from './hex-layout.js';
+import { ALL_SIDES, HALF_HEIGHT, SIDES, centerAt, colIn, numberIn, pastSide, placeOf, rowIn, runsOf, turned, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import type { BandLook, GateLie } from './tile-look.js';
@@ -852,11 +852,6 @@ function uprightsOf(sides: readonly number[]): readonly number[] {
 
 const WEST = 3;
 
-/** The side `by` further round, clockwise. */
-function turned(side: number, by: number): number {
-  return (side + by) % SIDES.length;
-}
-
 /** How far the way into a cell by `from`, which can lie between two sides, bends to leave by `side`: 0 for straight on, 3 for back. */
 function bendTo(from: number, side: number): number {
   return Math.abs((side - from + 2 * SIDES.length) % SIDES.length - SIDES.length / 2);
@@ -876,15 +871,6 @@ function alongness(sides: readonly number[]): number {
 /** How far short of the middle of another strip one stops that ends at that, in cells, from half the widths of it and of the other: so far that it does not show past the far side, with `room` to spare. */
 export function shortOf(half: number, over: number, room: number): number {
   return clamp(half - over + MIDDLE_ROOM + room, 0, MOST_SHORT);
-}
-
-/** The runs of sides beside each other that `sides` lie in around a cell, each clockwise. */
-export function runsOf(sides: readonly number[]): number[][] {
-  if (sides.length === SIDES.length) return [[...sides]];
-  return sides.filter(side => !sides.includes(turned(side, 5))).map(first => {
-    const end = ALL_SIDES.find(by => !sides.includes(turned(first, by))) ?? 0;
-    return ALL_SIDES.slice(0, end).map(by => turned(first, by));
-  });
 }
 
 /** Whether `sides` lie in more than one run around a cell. */
