@@ -103,6 +103,8 @@ export class City {
   /** The quarters built on, and by a cell the houses with their foot in the square of its column and row. */
   private readonly built = new Map<string, Quarter>();
   private readonly spread: (House[] | undefined)[] = [];
+  /** By square: 1 where all the quarters are built on. */
+  private readonly looked: Uint8Array;
   private readonly standing: (readonly House[])[] = [];
 
   /** The one for the cities of `land`; null without any. */
@@ -120,6 +122,7 @@ export class City {
     this.plan = { left, top, right, bottom };
     const [west, north] = [left, top].map(at => Math.floor(at / CELL_SIDE));
     this.squares = { cols: Math.ceil(right / CELL_SIDE) - west, rows: Math.ceil(bottom / CELL_SIDE) - north, west, north };
+    this.looked = new Uint8Array(this.squares.cols * this.squares.rows);
     // A city goes on in the dark, off the map and past a strip.
     this.depth = new Depth(land.part, scene.ground, at => at === undefined || at === UNSEEN || scene.looks[at].band?.isStrip === true);
     const props = looks.flatMap(city => city.props);
@@ -214,6 +217,8 @@ export class City {
     // The picture is half a cell wider and higher than its columns and rows. A square that only begins where the cell ends has none of its pixels.
     const [east, south] = [col === last.east ? col + 1.5 : col + 1, row === last.south ? row + 1.5 : row + 1].map(end => end - 0.5 / this.unit);
     for (const at of this.squaresIn({ west: col, north: row, east, south })) {
+      if (this.looked[at] === 1) continue;
+      this.looked[at] = 1;
       const [along, down] = [colIn(squares, at), rowIn(squares, at)];
       if (!this.isNearCity(along, down)) continue;
       for (const of of new Set(this.groundIn(along, down))) {
