@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { BridgeCell, BridgeWay } from './bridge-cells.js';
 import { FAR_VIEWS } from './far-view.js';
-import { besideIn, cellsIn, numberIn, pastSide } from './hex-layout.js';
+import { besideIn, cellsIn, numberIn, pastSide, wholeOf } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { scenesOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import type { TerrainLook } from './looks.js';
 import { BRIDGE_LOOKS, bridgeAlong, inMountains, mapWithBridges, straightDown, straightOn, turning } from './testing/bridge-maps.js';
 import { letterMap, seenAs } from './testing/letter-map.js';
 import { MOUNTAIN_LOOKS, wildMountains } from './testing/mountain-ways.js';
@@ -13,6 +14,7 @@ import { STYLE_IDS } from './styles.js';
 import { changedBoxes, isSamePart } from './tile-change.js';
 import { hash } from './tile-noise.js';
 import { BRIDGE_ROOM, Land } from './tile-land.js';
+import { readTileRecipe } from './tile-recipe.js';
 import { waterPainter } from './tile-paint.js';
 
 const LOOKS = { g: 'grass', m: 'mountain', c: 'city', r: 'river', w: 'wall', f: { kind: 'forest', above: 'clouds' }, s: { kind: 'snow', spill: 'far' }, l: 'lake' } as const;
@@ -186,6 +188,46 @@ describe('changedBoxes on a map with bridges', () => {
       const { count, outside } = differing(...([map, { ...map, cells: Array.from(map.cells, (look, cell) => (cell === other ? 1 : look)) }].map(each => scenesOf(each)(i % 4 ? 24 : 12)) as [HexScene, HexScene]));
       expect([count > 100, outside], `${i}`).toEqual([true, []]);
     }
+  }, 60_000);
+
+  it.each([24, 12, 6])('has every pixel that differs of a forest of a few cells beside a bridge once one more cell is or is not of it, with cells %i pixels wide', side => {
+    let others = 0;
+    for (const [i, way] of [straightOn(4, 0), straightOn(4, 1), straightDown(4)].entries()) {
+      const map = bridgeAlong(way, { kind: 'bridge', size: 'large' }, { style: 'eastern' });
+      const all = { ...map, looks: [...map.looks, { kind: 'forest', density: 'sparse', size: 'large' } as const] };
+      const land = wholeOf(map);
+      const end = Array.from(map.cells).lastIndexOf(3);
+      const near = besideIn(land, end).flatMap(cell => [cell, ...besideIn(land, cell)]).filter((cell, at, cells) => map.cells[cell] === 0 && cells.indexOf(cell) === at);
+      for (const first of near) for (const second of besideIn(land, first).filter(cell => map.cells[cell] === 0)) for (const third of besideIn(land, second).filter(cell => map.cells[cell] === 0 && cell !== first && (cell + i) % 3 === 0)) {
+        const withForest = (...forest: readonly number[]) => scenesOf({ ...all, cells: Array.from(map.cells, (look, cell) => (forest.includes(cell) ? 4 : look)) })(side);
+        const [before, next] = [withForest(first, second), withForest(first, second, third)];
+        const [was, now] = [before, next].map(scene => [first, second].map(cell => new Land(scene).propsOf(cell).length).join());
+        if (was !== now) others++;
+        expect(differing(before, next).outside, `${i}: ${first}, ${second}, ${third}`).toEqual([]);
+      }
+    }
+    expect(others).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('has every pixel that differs of a strip of towers beside a bridge once it is a cell longer, and the first of them goes for that', () => {
+    const towers: TerrainLook = readTileRecipe({ ground: { base: '#806040' }, props: [{ amount: 8, shapes: [{ kind: 'rect', w: 6, h: 24, color: '#c04040' }] }] }).recipe!;
+    let gone = 0;
+    for (const size of ['small', 'normal', 'large'] as const) for (const way of [straightOn(4, 0), straightOn(4, 1), straightDown(4)]) for (let side = 0; side < 6; side++) {
+      const map = bridgeAlong(way, { kind: 'bridge', size });
+      const land = wholeOf(map);
+      const beside = new Set(Array.from(map.cells).flatMap((look, cell) => (look === 3 ? besideIn(land, cell) : [])));
+      for (const first of [...beside].filter(cell => map.cells[cell] < 2)) {
+        const strip = [first];
+        while (strip.length < 5) strip.push(besideIn(land, strip[strip.length - 1])[side]);
+        if (strip.some(cell => cell < 0 || map.cells[cell] > 1)) continue;
+        const [before, next] = [4, 5].map(count => scenesOf({ ...map, looks: [...map.looks, towers], cells: Array.from(map.cells, (look, cell) => (strip.slice(0, count).includes(cell) ? 4 : look)) })(12, FAR_VIEWS[1].view));
+        const [was, now] = [before, next].map(scene => new Land(scene).propsOf(first).length);
+        if (was === now) continue;
+        gone++;
+        expect(differing(before, next).outside, `${size} ${side} ${strip.join()}`).toEqual([]);
+      }
+    }
+    expect(gone).toBeGreaterThan(5);
   }, 60_000);
 
   it('has every pixel that differs of mountains that make room for a bridge, and of what climbs to it', () => {

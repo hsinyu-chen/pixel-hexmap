@@ -193,6 +193,9 @@ const GATE_LIFT = 0.3;
 /** How far north of a cell's centre a prop put above the marker there has its foot, in cells. */
 const OVER_MARKER = MARKER_ROOM + 1 / CELL_SIDE;
 
+/** How many steps around a cell all has to be bare by a bridge for it to keep something there: a wide land with few trees is not bare for want of one in a cell. */
+const BARE_REACH = 3;
+
 /** How many times as large what a cell has to itself has to be before not every cell has it. */
 const LEAST_APART = 2;
 
@@ -205,6 +208,16 @@ function propAt(props: readonly LookProp[], i: number, j: number): LookProp {
 /** Where `prop` has its foot when its middle is at `y`, or a little north of it for a high one. */
 function middleFoot(prop: PropSprite, y: number): number {
   return y + Math.min(LOWEST_FOOT, prop.height / 2);
+}
+
+function boxOfStanding({ prop: { width, height }, x, foot }: Standing): Box {
+  return { left: x - width / 2, top: foot - height, right: x + width / 2, bottom: foot };
+}
+
+/** What still stands in a cell beside the ways that climb and the bridges, and where that is nothing, what can stay in the way of a bridge; null for nothing. */
+interface Left {
+  readonly standing: readonly Standing[];
+  readonly last: Standing | null;
 }
 
 /** A tower of the wall that is the terrain `wall`. */
@@ -223,8 +236,8 @@ function propReaches({ looks, side, view, marked }: HexScene): { readonly drawn:
   /** From the centre of a cell up to the top of a prop put there, above the marker where there may be one or room is left for it. */
   const top = height + (marked.size > 0 || looks.some(({ layout, gate }) => layout === 'each' || gate) ? OVER_MARKER : -Math.min(LOWEST_FOOT, height / 2));
   const walls = wallReach(looks);
-  /** How far off a cell can be that has what another would have to itself: see {@link Land.hasOwn}. */
-  const apart = view.grows < LEAST_APART ? 0 : view.grows;
+  /** How far off a cell can be that has what another would have to itself, see {@link Land.hasOwn}, and past that one that keeps something by a bridge where another is bare. */
+  const apart = (view.grows < LEAST_APART ? 0 : view.grows) + (props.length > 0 && looks.some(({ bridge }) => bridge) ? BARE_REACH : 0);
   const withWalls = (reach: Reach): Reach => {
     const { side, up, down } = farthest([reach, walls]);
     return { side: side + room, up: up + room, down: down + room };
@@ -269,6 +282,7 @@ export class Land {
   /** The {@link around} of a cell as it is on the map. */
   private readonly aroundOnMap: (cell: number) => Surroundings;
   private readonly props: (readonly Standing[])[] = [];
+  private readonly left: Left[] = [];
   private readonly towers: (readonly Tower[])[] = [];
   private readonly walls: (readonly WallPiece[])[] = [];
   /** By terrain, null for one that is no wall. */
@@ -648,7 +662,8 @@ export class Land {
   /**
    * The evenly spread props whose middle is in `cell`. A terrain's props are spread evenly over the whole picture, across the borders of
    * its cells, and only those that fit on it stand; a cell where none of its props fits has one in the middle. One to a cell each stands above the middle. Of the
-   * cells of one look that touch, the first has one even without a point of the spread in it, or with a marker in the way, so that they are not all bare.
+   * cells of one look that touch, the first has one even without a point of the spread in it, or with a marker in the way, so that they are not all bare;
+   * by a bridge the first that can keep one does where all of them would be.
    */
   propsOf(cell: number): readonly Standing[] {
     return this.props[cell] ??= this.standingOn(cell);
@@ -765,19 +780,51 @@ export class Land {
 
   private standingOn(cell: number): readonly Standing[] {
     const { climbs, bands, bridges, risen: { looks, terrain } } = this;
-    const { gate } = looks[terrain[cell]];
+    const { gate, band } = looks[terrain[cell]];
     if (gate && bands) return [this.gateIn(cell, gate, bands)];
-    const standing = this.standingByGround(cell);
-    if (!climbs && !bridges) return standing;
+    if (!climbs && !bridges) return this.standingByGround(cell);
+    const { standing, last } = this.leftOf(cell);
+    // A road is told by its strip, whatever lies on it.
+    return last && !band?.isStrip && this.keepsLast(cell) ? [last] : standing;
+  }
+
+  /** Whether a cell with a {@link Left.last} keeps it, so that a town or a forest is still to be told: all cells {@link alikeNear} are bare too, and none of them before it can keep one. */
+  private keepsLast(cell: number): boolean {
+    for (const at of this.alikeNear(cell)) {
+      const { standing, last } = this.leftOf(at);
+      if (standing.length > 0 || (last && at < cell)) return false;
+    }
+    return true;
+  }
+
+  /** The cells of one look with `cell` up to {@link BARE_REACH} steps from it over such cells, the nearest first. */
+  private *alikeNear(cell: number): Generator<number, void> {
+    const { terrain } = this.risen;
+    const found = new Set([cell]);
+    let ring: readonly number[] = [cell];
+    for (let step = 0; step < BARE_REACH; step++) {
+      ring = ring.flatMap(from => this.around(from).beside).filter(at => at >= 0 && terrain[at] === terrain[cell] && !found.has(at) && found.add(at));
+      yield* ring;
+    }
+  }
+
+  private leftOf(cell: number): Left {
+    return this.left[cell] ??= this.leftBesideWays(cell);
+  }
+
+  /** The {@link Left} of a cell. One that would lose all that stands there has one further up, if that has room. */
+  private leftBesideWays(cell: number): Left {
+    const { climbs, bridges } = this;
     const isOffWays = ({ x, foot: y }: Standing) => !climbs?.covers({ x, y }) && !climbs?.isByWay({ x, y });
-    const isOffBridges = ({ prop: { width, height }, x, foot }: Standing) => !bridges?.isIn({ left: x - width / 2, top: foot - height, right: x + width / 2, bottom: foot });
-    const isFree = (one: Standing) => isOffWays(one) && isOffBridges(one);
-    const free = standing.filter(isFree);
-    if (free.length > 0 || standing.length === 0) return free;
-    // A cell that would lose all that stands there has one further up, if that has room, and one alone by a bridge keeps one: a town or a forest is still to be told.
-    const above = [this.putAbove(cell)].filter(one => isOffWays(one) && this.fits(one, cell));
-    const isAlone = this.around(cell).beside.every(at => at < 0 || terrain[at] !== terrain[cell]);
-    return isAlone ? [...above.filter(isOffBridges), ...standing.filter(isOffWays), ...above].slice(0, 1) : above.filter(isOffBridges);
+    const isOffBridges = (one: Standing) => !bridges?.isIn(boxOfStanding(one));
+    const byGround = this.standingByGround(cell);
+    const offWays = byGround.filter(isOffWays);
+    const free = offWays.filter(isOffBridges);
+    if (free.length > 0 || byGround.length === 0) return { standing: free, last: null };
+    const above = this.putAbove(cell);
+    if (!isOffWays(above)) return { standing: [], last: offWays[0] ?? null };
+    if (this.fits(above, cell) && isOffBridges(above)) return { standing: [above], last: null };
+    return { standing: [], last: offWays[0] ?? (bridges?.mayBeIn(boxOfStanding(above)) && !this.coversMarker(above, cell) ? above : null) };
   }
 
   /** The props of a cell by the ground there alone. */

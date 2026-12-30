@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { BridgePiece } from './bridge-paint.js';
 import { FAR_VIEWS } from './far-view.js';
-import { besideIn, cellsIn, centerIn, colIn, extentOf, numberIn, pastSide, rowIn, type CellRect, type MapPart } from './hex-layout.js';
+import { besideIn, centerIn, colIn, extentOf, numberIn, pastSide, rowIn, wholeOf, type CellRect, type MapPart } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { GROUND_ROOM, insideOf, scenesOf, scenesOfPart, terrainsOf, wholeBox, type HexScene } from './hex-scene.js';
 import { FILTERS } from './map-filter.js';
+import type { TerrainLook } from './looks.js';
 import { partOf, roomOf } from './scene-part.js';
 import { STYLE_IDS, type StyleId } from './styles.js';
 import { BRIDGE_LOOKS, bridgeAlong, bridgeInMountains, inMountains, mapWithBridges, straightDown, straightOn, turning } from './testing/bridge-maps.js';
 import { letterMap } from './testing/letter-map.js';
-import { firstDifference, pixelWords, wholePicture } from './testing/picture-compare.js';
-import { Land } from './tile-land.js';
-import { landPainter, mapPainter, paintMap, waterPainter } from './tile-paint.js';
+import { MOUNTAIN_LOOKS } from './testing/mountain-ways.js';
+import { differingPieces, firstDifference, pixelWords, wholePicture } from './testing/picture-compare.js';
+import { Land, type Standing } from './tile-land.js';
+import { landPainter, mapPainter, paintMap, piecesOf, waterPainter } from './tile-paint.js';
+import { readTileRecipe } from './tile-recipe.js';
 
 const SIZES = ['small', 'normal', 'large'] as const;
 const bridgeOf = (size: (typeof SIZES)[number]) => ({ kind: 'bridge', size }) as const;
@@ -323,28 +326,118 @@ describe('a bridge', () => {
     }, 60_000);
   });
 
-  it.each(['town', 'forest'] as const)('leaves something of a single cell of a %s near it', shore => {
-    for (const [i, style] of STYLE_IDS.entries()) for (const way of [straightOn(4, 0), straightDown(4)]) {
-      const map = bridgeAlong(way, bridgeOf('large'), { style });
-      const { side, view } = LEVELS[i % 2];
-      const whole = scenesOf(map)(side, view);
-      const [col, row] = [colIn(whole, whole.bridges[0].cell), rowIn(whole, whole.bridges[0].cell)];
-      for (const at of cellsIn(whole, { west: col - 2, north: row - 2, east: col + 2, south: row + 2 }).filter(one => map.cells[one] === 0)) {
-        const land = new Land(scenesOf({ ...map, looks: [...map.looks, shore], cells: Array.from(map.cells, (look, one) => (one === at ? 4 : look)) })(side, view));
-        expect(land.propsOf(at).length, `${style} ${at}`).toBeGreaterThan(0);
+  describe('beside a town or a forest of a few cells', () => {
+    const EACH_WAY = { 'across the map': (count: number) => straightOn(count, 0), 'down to the east': (count: number) => straightOn(count, 1), 'straight down': straightDown };
+    const SHORES: Readonly<Record<string, TerrainLook>> = { town: 'town', 'a town of few houses': { kind: 'town', density: 'sparse' }, forest: 'forest', 'a forest of few large trees': { kind: 'forest', density: 'sparse', size: 'large' }, 'a forest with straight edges': { kind: 'forest', density: 'sparse', size: 'large', edge: 'straight' } };
+    const withLook = (map: HexMap, look: TerrainLook, piece: readonly number[]): HexMap => ({ ...map, looks: [...map.looks, look], cells: Array.from(map.cells, (own, cell) => (piece.includes(cell) ? 4 : own)) });
+    const alikeBeside = (map: HexMap, cell: number) => besideIn(wholeOf(map), cell).filter(at => map.cells[at] === map.cells[cell]);
+    /** Every piece of up to `most` cells of the land of `map` that has one within two steps of an end of the bridge. */
+    const piecesNear = (map: HexMap, most: number): readonly (readonly number[])[] => {
+      const around = (cell: number) => besideIn(wholeOf(map), cell);
+      const ends = [...Array.from(map.cells).keys()].filter(cell => map.cells[cell] === 3 && around(cell).some(at => map.cells[at] === 2));
+      const near = ends.flatMap(around).flatMap(cell => [cell, ...around(cell)]).filter(cell => map.cells[cell] === 0);
+      const found: (readonly number[])[] = [...new Set(near)].map(cell => [cell]);
+      const known = new Set(found.map(String));
+      for (const piece of found) for (const cell of piece.length < most ? piece.flatMap(one => alikeBeside(map, one)) : []) {
+        const larger = [...new Set([...piece, cell])].sort((a, b) => a - b);
+        if (larger.length === piece.length || known.has(String(larger))) continue;
+        known.add(String(larger));
+        found.push(larger);
       }
-    }
-  });
+      return found;
+    };
+    const standingIn = (land: Land, piece: readonly number[]) => piece.map(cell => land.propsOf(cell).length);
+    const isInTheWay = (land: Land, { prop: { width, height }, x, foot }: Standing) => land.bridges!.isIn({ left: x - width / 2, top: foot - height, right: x + width / 2, bottom: foot });
 
-  it('leaves something of a town in a single cell between it and a river in the mountains', () => {
-    const [cols, middle] = [11, 5];
-    const looks = { M: { kind: 'mountain', size: 'large' }, r: { kind: 'road', climb: 'natural' }, w: { kind: 'river', climb: 'natural' }, b: bridgeOf('large'), t: 'town' } as const;
-    for (const style of STYLE_IDS) for (const { side, view } of LEVELS.slice(0, 2)) for (const [col, row] of [[4, 5], [4, 7], [6, 5], [6, 7]]) {
-      const rows = Array.from({ length: 13 }, (_, y) => Array.from({ length: cols }, (_, x) => (x === col && y === row ? 't' : y === 6 ? (x === middle ? 'b' : 'r') : x === middle ? 'w' : 'M')).join(''));
-      const land = new Land(scenesOf({ ...letterMap(rows, looks), style })(side, view));
-      expect(land.propsOf(row * cols + col).length, `${style} ${side} ${col},${row}`).toBeGreaterThan(0);
-    }
-  }, 60_000);
+    it.each(Object.entries(SHORES))('leaves something of it, however its cells lie: %s', (_, look) => {
+      Object.values(EACH_WAY).forEach((way, first) => {
+        const maps = SIZES.map(size => bridgeAlong(way(4), bridgeOf(size)));
+        for (const [i, piece] of piecesNear(maps[0], 3).entries()) for (const { side, view } of LEVELS.slice(0, 2)) {
+          const map = { ...withLook(maps[(i + first) % 3], look, piece), style: STYLE_IDS[i % STYLE_IDS.length] };
+          expect(Math.max(...standingIn(new Land(scenesOf(map)(side, view)), piece)), `${first} ${side} ${map.style} ${piece.join()}`).toBeGreaterThan(0);
+        }
+      });
+    }, 60_000);
+
+    it('leaves something of it between a river and a road in the mountains', () => {
+      const cases = [[1, 'small', 1], [1, 'large', 0], [1, 'large', 1], [2, 'normal', 1], [3, 'large', 1]] as const;
+      for (const [wide, size, level] of cases) for (const isAcross of [true, false]) for (const off of [-3, -1, 0, 1]) {
+        const { side, view } = LEVELS[level];
+        const map = bridgeInMountains('r', wide, isAcross, bridgeOf(size), { off });
+        const letterAt = (cell: number) => Object.keys(MOUNTAIN_LOOKS)[map.cells[cell]];
+        const bridge = Array.from(map.cells).flatMap((look, cell) => (look === map.looks.length - 1 ? [cell] : []));
+        const near = [...new Set(bridge.flatMap(cell => besideIn(wholeOf(map), cell)))].filter(cell => letterAt(cell) === 'M');
+        expect(near.length).toBeGreaterThan(1);
+        const pairs = near.map(cell => [cell, besideIn(wholeOf(map), cell).find(at => letterAt(at) === 'M')!]);
+        for (const piece of [...near.map(cell => [cell]), ...pairs]) for (const [i, style] of STYLE_IDS.entries()) {
+          if (piece.length > 1 && i % 3 > 0) continue;
+          const land = new Land(scenesOf({ ...map, style, looks: [...map.looks, 'town'], cells: Array.from(map.cells, (own, at) => (piece.includes(at) ? map.looks.length : own)) })(side, view));
+          expect(Math.max(...standingIn(land, piece)), `${wide} ${size} ${side} ${isAcross} ${off} ${style} ${piece.join()}`).toBeGreaterThan(0);
+        }
+      }
+    }, 60_000);
+
+    it('puts nothing over a cell beside it that is to be kept clear, only to leave something', () => {
+      const map = bridgeInMountains('r', 1, true, bridgeOf('large'), { style: 'modern' });
+      const cell = 11 * map.cols + 8;
+      const leftWith = (keepClear: readonly number[]) => {
+        const land = new Land(scenesOf({ ...map, keepClear, looks: [...map.looks, 'town'], cells: Array.from(map.cells, (own, at) => (at === cell ? map.looks.length : own)) })(12, LEVELS[1].view));
+        return land.propsOf(cell).length;
+      };
+      expect([leftWith([]), leftWith([besideIn(wholeOf(map), cell)[4]])]).toEqual([1, 0]);
+    });
+
+    /** One hall to a cell, so large that beside a bridge there is room for none. */
+    const HALLS: TerrainLook = { ...readTileRecipe({ ground: { base: '#806040' }, props: [{ amount: 1, shapes: [{ kind: 'rect', w: 24, h: 24, color: '#c04040' }] }] }).recipe!, size: 'large', layout: 'each' };
+    const withHalls = (map: HexMap, piece: readonly number[]) => new Land(scenesOf(withLook(map, HALLS, piece))(12, LEVELS[1].view));
+
+    it('leaves one thing where there is room for none, in the first of up to three cells', () => {
+      let inTheWay = 0;
+      for (const way of Object.values(EACH_WAY)) for (const [map, piece] of [bridgeAlong(way(4), bridgeOf('large'))].flatMap(of => piecesNear(of, 3).map(some => [of, some] as const))) {
+        const land = withHalls(map, piece);
+        const standing = piece.map(cell => land.propsOf(cell));
+        expect(standing.flat().length, piece.join()).toBeGreaterThan(0);
+        if (!standing.flat().some(one => isInTheWay(land, one))) continue;
+        inTheWay++;
+        expect(standing.map(({ length }) => length), piece.join()).toEqual(piece.map((_, i) => (i === 0 ? 1 : 0)));
+      }
+      expect(inTheWay).toBeGreaterThan(20);
+    });
+
+    it('leaves something of a strip of it of any length along the bridge, where there is room for none', () => {
+      const map = bridgeAlong(straightOn(12, 0), bridgeOf('large'));
+      const bridge = Array.from(map.cells).flatMap((look, cell) => (look === 3 ? [cell] : []));
+      for (let count = 4; count <= bridge.length; count++) {
+        const strip = bridge.slice(0, count).map(cell => cell + map.cols);
+        const land = withHalls(map, strip);
+        const standing = strip.flatMap(cell => land.propsOf(cell));
+        expect([standing.length > 0, standing.every(one => isInTheWay(land, one))], `${count}`).toEqual([true, true]);
+      }
+    });
+
+    it('puts nothing in its way where the land goes on with enough on it', () => {
+      const looks: readonly TerrainLook[] = ['grass', 'desert', SHORES['a town of few houses'], SHORES['a forest of few large trees']];
+      for (const look of looks) for (const [i, style] of STYLE_IDS.entries()) for (const way of Object.values(EACH_WAY)) {
+        const land = new Land(scenesOf(bridgeAlong(way(4), bridgeOf(SIZES[i % 3]), { style, shore: look }))(12, LEVELS[1].view));
+        const standing = [...land.scene.terrain.keys()].flatMap(cell => land.propsOf(cell));
+        expect(standing.length).toBeGreaterThan(5);
+        expect(standing.filter(one => isInTheWay(land, one)), style).toEqual([]);
+      }
+    }, 60_000);
+
+    it.each(LEVELS)('is the same in pieces and from parts of it at $side pixels a cell', at => {
+      Object.values(EACH_WAY).forEach((way, i) => {
+        const map = bridgeAlong(way(5), bridgeOf(SIZES[2 - i]), { style: 'eastern' });
+        const pieces = piecesNear(map, 2).filter(piece => piece.length === 2);
+        for (const shift of [0, 5, 11]) {
+          const own = withLook(map, SHORES['a forest of few large trees'], pieces[(i * 3 + shift) % pieces.length]);
+          expect(otherBlocks(own, at), `${i} ${shift}`).toEqual([]);
+          const land = new Land(scenesOf(own)(at.side, at.view));
+          expect(differingPieces(landPainter(land), piecesOf(wholeBox(land.scene), () => 16 * 16), wholePicture(land)), `${i} ${shift}`).toEqual([]);
+        }
+      });
+    }, 60_000);
+  });
 
   it('is not looked at where nothing of it can show', () => {
     const land = landOf(bridgeAlong(straightOn(8, 0), 'bridge'));

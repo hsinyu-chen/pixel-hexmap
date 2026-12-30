@@ -63,7 +63,7 @@ export class Bridges {
   }
 
   /** Whether a bridge can be drawn in `box`, in cells: most of a map is far from any, and this tells it at once. */
-  private mayBeIn({ left, top, right, bottom }: Box): boolean {
+  mayBeIn({ left, top, right, bottom }: Box): boolean {
     const { land: { part, scene: { bridges } } } = this;
     if (!this.squares) {
       this.squares = new Uint8Array(part.cols * part.rows);
