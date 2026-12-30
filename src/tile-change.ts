@@ -7,7 +7,7 @@ import { partOf, roomOf } from './scene-part.js';
 import { around, boxOfCells, widened, type Box } from './tile-box.js';
 import { BAND_REACH } from './tile-bands.js';
 import type { House } from './tile-city.js';
-import { Land } from './tile-land.js';
+import { BRIDGE_ROOM, Land } from './tile-land.js';
 import { drawnBoxOf, type Grown, type Relief } from './tile-relief.js';
 import { boxOfFloating, type Floating } from './tile-sky.js';
 
@@ -119,7 +119,7 @@ function* changedGround(before: Land, next: Land, places: readonly CellRect[]): 
 function* changedThings(before: Land, next: Land, places: readonly ChangedPlace[]): Generator<void, PixelBox[]> {
   const found: PixelBox[] = [];
   for (const { moved, banded, box } of places) {
-    let all = box;
+    let all = around([box, ...changedBridges(before, next, moved)]);
     for (const changes of [changedRelief(before, next, moved), changedCity(before, next, banded), changedSky(before, next, moved)]) {
       for (const boxes of changes) {
         all = around([all, ...boxes]);
@@ -243,6 +243,11 @@ function* changedCity(before: Land, next: Land, within: CellRect): Generator<rea
   if (cities.length === 0) return;
   yield cities.map(city => widened(boxOfCells(within), city.reach));
   yield* ringsAround(within, next.scene, Math.max(...cities.map(city => city.influence)), cell => unlike([before, next].map(({ city, scene }) => city?.housesOf(cell).map(house => ({ house, scene }))), keyOfHouse).map(({ house }) => cities[0].boxOf(house)));
+}
+
+/** Where the bridges around `moved` differ: all of a stretch, whose arches and towers can all come to stand elsewhere. */
+function changedBridges(before: Land, next: Land, moved: CellRect): readonly Box[] {
+  return unlike([before, next].map(({ bridges }) => bridges?.stretchesIn(beyond(moved, BRIDGE_ROOM))), ({ key }) => [key]).map(({ box }) => box);
 }
 
 /** Where what floats over the cells around `moved` differs, a cell at a time. */

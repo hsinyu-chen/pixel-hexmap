@@ -1,3 +1,4 @@
+import { SIDES, centerAt, pastSide, type MapPoint } from '../hex-layout.js';
 import type { HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
 import { hash } from '../tile-noise.js';
@@ -16,4 +17,33 @@ export function mapWithBridges(seed: number, cols: number, rows: number): HexMap
     return row % 23 === 12 ? 'h' : 'gsgftg'[Math.floor(patch(5, 3) * 6)];
   };
   return { cols, rows, looks: Object.values(BRIDGE_LOOKS), cells: Array.from({ length: cols * rows }, (_, cell) => LETTERS.indexOf(letterAt(cell % cols, Math.floor(cell / cols)))) };
+}
+
+/** By which side a way that begins with `first` leaves each of `count` cells: straight on; or straight down the map, by turns to the east and to the west. */
+export const straightOn = (count: number, first: number): readonly number[] => Array<number>(count).fill(first);
+export const straightDown = (count: number): readonly number[] => Array.from({ length: count }, (_, i) => 1 + i % 2);
+/** One that turns at random, but never back. */
+export function turning(count: number, first: number, seed: number): readonly number[] {
+  let off = 0;
+  return Array.from({ length: count }, (_, i) => {
+    if (hash(i, seed, 1) < 0.35) off += off > 0 ? -1 : off < 0 ? 1 : hash(i, seed, 2) < 0.5 ? 1 : -1;
+    return (first + off + SIDES.length) % SIDES.length;
+  });
+}
+
+/** Roads of two cells on two shores, and a `bridge` over the sea between them, on a way that leaves its cells by `sides`; `shift` cells further east on the map. */
+export function bridgeAlong(sides: readonly number[], bridge: TerrainLook, { style, shift = 0 }: Pick<HexMap, 'style'> & { readonly shift?: number } = {}): HexMap {
+  const [land, sea, road, over] = [0, 1, 2, 3];
+  const way: (readonly [col: number, row: number])[] = [[0, 0]];
+  for (const side of sides) way.push(pastSide(...way[way.length - 1], side));
+  const [west, north, east, south] = [Math.min(...way.map(([col]) => col)) - 4 - shift, 2 * Math.floor(Math.min(...way.map(([, row]) => row)) / 2) - 4, Math.max(...way.map(([col]) => col)) + 4, Math.max(...way.map(([, row]) => row)) + 4];
+  const places = way.map(([col, row]) => centerAt(col - west, row - north));
+  const [cols, rows] = [east - west + 1, south - north + 1];
+  const isLand = ({ x, y }: MapPoint) => [[1, 2], [way.length - 2, way.length - 3]].some(([from, to]) => {
+    const [ax, ay] = [places[to].x - places[from].x, places[to].y - places[from].y];
+    return (x - places[from].x) * ax + (y - places[from].y) * ay < 0.25;
+  });
+  const cells = Array.from({ length: cols * rows }, (_, cell) => (isLand(centerAt(cell % cols, Math.floor(cell / cols))) ? land : sea));
+  way.forEach(([col, row], i) => { cells[(row - north) * cols + col - west] = i < 2 || i >= way.length - 2 ? road : over; });
+  return { cols, rows, cells, looks: ['grass', 'sea', 'road', bridge], ...(style && { style }) };
 }

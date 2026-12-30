@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_ROOM, type BridgeCell, type BridgeWay } from './bridge-cells.js';
+import type { BridgeCell, BridgeWay } from './bridge-cells.js';
 import { FAR_VIEWS } from './far-view.js';
 import { besideIn, cellsIn, numberIn, pastSide } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { scenesOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
-import { BRIDGE_LOOKS, mapWithBridges } from './testing/bridge-maps.js';
+import { BRIDGE_LOOKS, bridgeAlong, mapWithBridges, straightDown, straightOn, turning } from './testing/bridge-maps.js';
 import { letterMap, seenAs } from './testing/letter-map.js';
 import { MOUNTAIN_LOOKS, wildMountains } from './testing/mountain-ways.js';
 import { pixelWords, wholePicture } from './testing/picture-compare.js';
 import { partOf, roomOf } from './scene-part.js';
+import { STYLE_IDS } from './styles.js';
 import { changedBoxes, isSamePart } from './tile-change.js';
 import { hash } from './tile-noise.js';
-import { Land } from './tile-land.js';
+import { BRIDGE_ROOM, Land } from './tile-land.js';
 import { waterPainter } from './tile-paint.js';
 
 const LOOKS = { g: 'grass', m: 'mountain', c: 'city', r: 'river', w: 'wall', f: { kind: 'forest', above: 'clouds' }, s: { kind: 'snow', spill: 'far' }, l: 'lake' } as const;
@@ -160,6 +161,39 @@ describe('isSamePart', () => {
     expect(isSamePart(partOf(short, middle), partOf(long, middle))).toBe(false);
     expect(isSamePart(partOf(short, start), partOf(long, start))).toBe(true);
   });
+});
+
+describe('changedBoxes on a map with bridges', () => {
+  it.each(FAR_VIEWS.map(({ side }) => side))('has every pixel that differs once a cell on a bridge or near it does, with cells %i pixels wide', side => {
+    let differ = 0;
+    for (let i = 0; i < 12; i++) {
+      const map = bridgeAlong([straightOn(9 + i, 0), straightDown(9 + i), turning(16 + i, i % 3, i)][i % 3], { kind: 'bridge', size: i % 2 ? 'large' : 'normal' }, { style: STYLE_IDS[i], shift: i % 7 });
+      const bridge = Array.from(map.cells).flatMap((look, cell) => (look === 3 ? [cell] : []));
+      const changed = bridge[Math.floor(hash(i, side, 31) * bridge.length)] + map.cols * Math.floor(hash(i, side, 32) * 5 - 2);
+      const [before, next] = [map, { ...map, cells: Array.from(map.cells, (look, cell) => (cell === changed ? (look + 1 + i % 3) % 4 : look)) }].map(each => scenesOf(each)(side));
+      const { count, outside } = differing(before, next);
+      if (count > 0) differ++;
+      expect(outside, `${i}`).toEqual([]);
+    }
+    expect(differ).toBeGreaterThan(6);
+  }, 60_000);
+
+  it('has every pixel that differs where a bridge comes to turn past the hold at the end of a stretch', () => {
+    for (let turn = 14; turn < 24; turn++) {
+      const cells = (side: number) => {
+        const all = Array<number>(60 * 30).fill(0);
+        let [col, row] = [4, 4];
+        for (let i = 0; i < 40; i++) {
+          all[row * 60 + col] = 1;
+          [col, row] = pastSide(col, row, i < turn ? 0 : side);
+        }
+        return all;
+      };
+      const [before, next] = [0, 1].map(side => scenesOf({ cols: 60, rows: 30, looks: ['sea', { kind: 'bridge', size: 'large' }], cells: cells(side) })(12));
+      const { count, outside } = differing(before, next);
+      expect([count > 0, outside.length]).toEqual([true, 0]);
+    }
+  }, 60_000);
 });
 
 describe('isSamePart on a map with bridges', () => {

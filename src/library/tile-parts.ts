@@ -57,6 +57,11 @@ export function standingWall(
   };
 }
 
+/** What runs down the map with the same picture at both its ends, seen from the side: `end`, over that what is `between` the two, and in front of all the other end, `apart` pixels further south. */
+export function fromEndToEnd<T extends Pick<PixelShape, 'x' | 'y'>, U>(end: T, apart: number, between: U): readonly [T, U, T] {
+  return [end, between, { ...end, y: end.y + apart }];
+}
+
 /** How far apart the two towers of a gate stand, in pixels, where the wall slants: as steep as the way from a cell to the next. */
 const APART = { across: 8, down: 16 } as const;
 /** The top of the wall between two towers, one straight behind the other and aslant, there with its front and the door in that: `e` its edges, `t` its top. */
@@ -114,7 +119,7 @@ export function gatehouse(
     props: [],
     gate: {
       across: picture(rows[0].length, rows.length, [{ x: 0, y: 0, rows, ...lit }]),
-      down: picture(14, high, [towerAt((14 - wide) / 2, 0), { x: 1, y: 7, rows: GATE_TOP, palette: { o, e, t } }, towerAt((14 - wide) / 2, APART.down)]),
+      down: picture(14, high, fromEndToEnd(towerAt((14 - wide) / 2, 0), APART.down, { x: 1, y: 7, rows: GATE_TOP, palette: { o, e, t } })),
       slanted: picture(SLANTED_GATE[0].length, high, [towerAt(APART.across, 0), { x: 0, y: 8, rows: SLANTED_GATE, palette: { o, e, t, f, s, x }, ...(way && { shines: { x: way } }) }, towerAt(0, APART.down)]),
     },
   };

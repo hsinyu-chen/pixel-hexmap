@@ -38,14 +38,14 @@ const SAME_BANK = 3;
 /** The holds of a bridge: how many cells they are off its ends at least, how many cells on either side of one come after it, every how many cells of a straight way in any direction one comes first, and how often more are picked among the cells no nearer than that to one. */
 const HOLDS = { clear: 6, beside: 5, every: 7, rounds: 3 } as const;
 const SALT = 173;
+/** How many cells past a hold the way the bridge goes on there counts for the stretch that ends at it. */
+export const HOLD_ROOM = HOLDS.beside;
 
-/** The most cells from one hold to the next, or to an end, that thousands of bridges turning at random had, and how many cells off itself a bridge is drawn. */
-const LONGEST = 17;
-const DRAWN = 2;
-/** How many cells around a part of the map the picture of a bridge goes by: all of a stretch that is drawn there, and which way the bridge goes on past its holds. */
-export const BRIDGE_ROOM = LONGEST + HOLDS.beside + DRAWN;
+/** The most cells from one hold to the next, or to an end, that thousands of bridges turning at random had. */
+export const LONGEST_STRETCH = 17;
 
-const opposite = (side: number) => (side + SIDES.length / 2) % SIDES.length;
+/** The side of a cell across from another, and of the cell past it the same one. */
+export const oppositeOf = (side: number): number => (side + SIDES.length / 2) % SIDES.length;
 /** How many sixths of a turn it takes to come in by one side and leave by the other: 0 straight on, 3 back. */
 const turnBetween = (a: number, b: number) => 3 - Math.min((a - b + SIDES.length) % SIDES.length, (b - a + SIDES.length) % SIDES.length);
 
@@ -77,7 +77,7 @@ export function bridgeCellsOf(part: MapPart, terrain: Int16Array, lands: readonl
   /** The sides past which there is more of the bridge of a cell. */
   const ownSides = remembered((cell): readonly number[] => ALL_SIDES.filter(side => isBridge(beside(cell)[side]) && lands[terrain[beside(cell)[side]]] === lands[terrain[cell]]));
   /** How far a way that leaves a cell by `side` has to turn at least in the next one to go on. */
-  const turnPast = (cell: number, side: number) => Math.min(...ownSides(beside(cell)[side]).filter(on => on !== opposite(side)).map(on => turnBetween(opposite(side), on)));
+  const turnPast = (cell: number, side: number) => Math.min(...ownSides(beside(cell)[side]).filter(on => on !== oppositeOf(side)).map(on => turnBetween(oppositeOf(side), on)));
   /** The sides by which the bridge of a cell would go on: two that lie about across from each other, or the one from where it goes on the straightest, which is not over to another bridge beside it. */
   const wished = remembered((cell): readonly number[] => {
     const own = ownSides(cell);
@@ -87,7 +87,7 @@ export function bridgeCellsOf(part: MapPart, terrain: Int16Array, lands: readonl
     return own.length > 0 ? least(own.map(side => [side]), ([side]) => turnPast(cell, side)) : own;
   });
   /** Whether it does go on by a side: where the cell there would as well. */
-  const goesOn = (cell: number, side: number) => wished(cell).includes(side) && wished(beside(cell)[side]).includes(opposite(side));
+  const goesOn = (cell: number, side: number) => wished(cell).includes(side) && wished(beside(cell)[side]).includes(oppositeOf(side));
   /** The side by which a bridge that comes in by `from` ends. */
   const endFrom = (cell: number, from: number) => ALL_SIDES.filter(side => side !== from)
     .map(side => ({ side, worth: WANTED[beyond(cell, side)] - TURNING * turnBetween(from, side) }))
@@ -104,7 +104,7 @@ export function bridgeCellsOf(part: MapPart, terrain: Int16Array, lands: readonl
     for (let [at, by] = [cell, side]; cells.length < most && goesOn(at, by);) {
       const next = beside(at)[by];
       cells.push(next);
-      [at, by] = [next, otherSide(next, opposite(by))];
+      [at, by] = [next, otherSide(next, oppositeOf(by))];
     }
     return cells;
   };
@@ -126,7 +126,7 @@ export function bridgeCellsOf(part: MapPart, terrain: Int16Array, lands: readonl
     for (; goesOn(at, by); cells++) {
       if (cells > 0 && isHold(at)) return { side, cells, to: 'hold' };
       const next = beside(at)[by];
-      [at, by] = [next, otherSide(next, opposite(by))];
+      [at, by] = [next, otherSide(next, oppositeOf(by))];
     }
     const past = beyond(at, by);
     return { side, cells, to: past === 'open' ? past : past === 'water' || past === 'bridge' ? 'water' : 'shore' };
@@ -148,4 +148,9 @@ function sidesAlone(what: readonly Beyond[]): readonly number[] {
     sides: [a, b], worth: WANTED[what[a]] + WANTED[what[b]] - TURNING * turnBetween(a, b) - (isOneBank(a, b) ? SAME_BANK : 0),
   })));
   return pairs.reduce((best, pair) => (pair.worth > best.worth ? pair : best)).sides;
+}
+
+/** Where the bridges of a part of a map come to the shore: the cell there that is not theirs any more, and the side by which they come to it. */
+export function shoresOf(part: MapPart, bridges: readonly BridgeCell[]): readonly { readonly cell: number; readonly side: number }[] {
+  return bridges.flatMap(({ cell, ways }) => ways.filter(({ cells, to }) => cells === 0 && to === 'shore').map(({ side }) => ({ cell: besideIn(part, cell)[side], side: oppositeOf(side) }))).filter(({ cell }) => cell >= 0);
 }

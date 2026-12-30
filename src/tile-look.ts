@@ -42,8 +42,8 @@ export interface TileLook {
   readonly layout: TileParamValues['layout'];
   /** What stands in the middle of each of its cells, where the strips beside it all go on to; null for a terrain that is no gate. */
   readonly gate: GateLook | null;
-  /** How the bridge that it is, is built in its size; null for a terrain that is none. */
-  readonly bridge: LargeBridgeBuild | null;
+  /** The bridge that it is; null for a terrain that is none. */
+  readonly bridge: BridgeLook | null;
   /** The buildings that cover it, which its props stand among; null for a terrain that is no city. */
   readonly city: CityLook | null;
   /** The props that stand thicker and larger the further inside the terrain. */
@@ -89,6 +89,20 @@ export interface CityLook {
   /** What stands in place of a building, and how often. */
   readonly props: readonly LookProp[];
   readonly propShare: number;
+}
+
+/** How a bridge is built in its size, its colours in ink; null for one that it does not have. */
+export interface BridgeLook extends Pick<LargeBridgeBuild, 'form' | 'ends' | 'middle' | 'piers'> {
+  readonly size: TileParamValues['size'];
+  /** It is a large one with enough pixels a cell for all that such a one has on it to be told apart; else it has nothing at its ends, in its middle and on its piers. */
+  readonly isGrand: boolean;
+  readonly body: Rgb;
+  readonly trim: Rgb;
+  readonly roof: Rgb;
+  readonly planks: Rgb | null;
+  readonly lamp: Rgb | null;
+  readonly inlay: Rgb | null;
+  readonly shines: Rgb | null;
 }
 
 /** How a terrain that lies in a band runs through its cells. */
@@ -191,11 +205,13 @@ const FULL_WIDTH = 8.4;
 const LANES = { width: 7, off: 4.5 / CELL_SIDE, side: CELL_SIDE / 2 } as const;
 /** The fewest pixels a cell has for the bends of what climbs to be told from its edges. */
 const CLIMB_SIDE = CELL_SIDE / 2;
+/** The fewest pixels a cell has for all that a large bridge has on it. */
+const GRAND_SIDE = CELL_SIDE / 2;
 /** The fewest pixels a battlement and the gap after it take on a wall seen from far away: finer ones would be dark spots on it. */
 const TOOTH = 3;
 /** The ground under a gate, which it hides. */
 const GATE_BAND: BandLook = { half: 0.2, isStrip: true, covers: true, wanders: false, line: null, lanes: null, planks: null, wall: null };
-const LIT: Rgb = [255, 255, 240];
+export const LIT: Rgb = [255, 255, 240];
 const FROTH: Rgb = [240, 250, 250];
 /** How much lighter than its liquid foam must be to show on it. */
 const FOAM_CONTRAST = 35;
@@ -264,7 +280,7 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
     spacing: grows / Math.sqrt(total * Math.min(1, MOST_COVERED * grows * grows / covered) * crowding),
     layout,
     gate: gate ? gateOf(gate, drawn => picture(drawn, SIZE_SCALES[size] * widens)) : null,
-    bridge: bridgeBuildOf(recipe),
+    bridge: bridgeOf(recipe, ink, side),
     city,
     growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size] * rises, crowding),
     deep: mixed(base, DEEP, 0.4),
@@ -273,6 +289,17 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
     // Made only once somebody has it get dark. V8 looks every field of an object with a getter up by its name, and the looks are read for each pixel.
     lit: () => lit ??= ground.layers.some(layer => layer.lit !== undefined) ? lookOf(litRecipe(recipe), side, view) : null,
   };
+}
+
+function bridgeOf(recipe: TileRecipe, ink: Ink, side: number): BridgeLook | null {
+  const build = bridgeBuildOf(recipe);
+  if (!build) return null;
+  const { size } = paramsOf(recipe);
+  const isGrand = size === 'large' && side >= GRAND_SIDE;
+  const { form, color, ends, middle, piers } = build;
+  const inked = (part: 'trim' | 'planks' | 'roof' | 'lamp' | 'inlay' | 'shines') => (build[part] === undefined ? null : ink(build[part]));
+  const trim = inked('trim') ?? mixed(ink(color), LIT, 0.4);
+  return { form, size, isGrand, body: ink(color), trim, roof: inked('roof') ?? trim, planks: inked('planks'), lamp: inked('lamp'), inlay: inked('inlay'), shines: inked('shines'), ...(isGrand && { ends, middle, piers }) };
 }
 
 /** `recipe` with the `lit` colours of its patterns for their colours. */

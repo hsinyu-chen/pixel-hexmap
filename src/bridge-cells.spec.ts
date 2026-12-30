@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_ROOM, bridgeCellsOf, type Beside, type BridgeCell } from './bridge-cells.js';
+import { bridgeCellsOf, type Beside, type BridgeCell } from './bridge-cells.js';
 import { colIn, numberIn, pastSide, rowIn, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { GROUND_ROOM } from './hex-scene.js';
 import type { At } from './testing/letter-map.js';
+import { BRIDGE_ROOM } from './tile-land.js';
 import { hash } from './tile-noise.js';
 
 const BESIDES: readonly Beside[] = ['water', 'bridge', 'land', 'way', 'wall', 'bridge'];

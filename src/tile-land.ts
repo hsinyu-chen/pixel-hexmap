@@ -1,4 +1,4 @@
-import { BRIDGE_ROOM } from './bridge-cells.js';
+import { HOLD_ROOM, LONGEST_STRETCH } from './bridge-cells.js';
 import { mayClimb } from './climb-cells.js';
 import { PIECES_REACH, PIECES_ROOM } from './climb-pieces.js';
 import { WAYS_ROOM } from './climb-ways.js';
@@ -7,6 +7,7 @@ import { UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
 import { farthest, farthestAlong, type Box, type Reach } from './tile-box.js';
 import { BAND_REACH, Bands, RUNS_OUT, outsideOf, spotAmong, type Band, type Course } from './tile-bands.js';
+import { BRIDGE_REACH, Bridges } from './tile-bridge.js';
 import { City } from './tile-city.js';
 import { Climbs } from './tile-climb.js';
 import type { GateLook, LookProp } from './tile-look.js';
@@ -29,11 +30,15 @@ const WARP = 0.26;
 const WARP_FREQUENCY = 2.3;
 /** How far around a point the ground there goes by the cells, past how the bands run in them. */
 const GROUND_ROOM = 3;
+/** How many cells around a part of the map the picture of a bridge goes by: all of a stretch that is drawn there, and past that which way the bridge goes on from a hold, or where the shore runs. */
+export const BRIDGE_ROOM = Math.ceil(farthestAlong(BRIDGE_REACH)) + 1 + LONGEST_STRETCH + Math.max(HOLD_ROOM, 1 + BAND_REACH + GROUND_ROOM);
 const NO_WARP: MapPoint = { x: 0, y: 0 };
 /** Within how far off the middle of a cell the bands that wander do so less, in cells: the middle itself stays on them. */
 const STEADY = 0.35;
 /** How far past the planks of a strip its edges wander as much as ever again, in cells: along them they are even. */
 const EVENED = 0.3;
+/** From how far off where a bridge comes to a way the edges of that wander, and how much further off as much as ever, in cells. */
+const AT_BRIDGE = { even: 0.3, evened: 0.5 } as const;
 /** How far off the ways through a cell the planks fill what is between them where those part, in cells. */
 const PLANK_FILL = 0.25;
 /** Below this many pixels a cell the lines between the cells would cover the ground, so none are drawn. */
@@ -250,6 +255,8 @@ export class Land {
   readonly sky: Sky | null;
   /** The houses of the cities; null without any. */
   readonly city: City | null;
+  /** The bridges; null without any. */
+  readonly bridges: Bridges | null;
   private readonly table: HexTable;
   private readonly hasFence: boolean;
   /** Which part of the map it is of. */
@@ -292,6 +299,7 @@ export class Land {
     this.table = hexTable(scene.side);
     this.hasFence = scene.looks.some(({ band }) => band?.wall?.fence);
     this.city = City.of(this);
+    this.bridges = Bridges.of(this);
   }
 
   /** How many cells around a part of the map its picture goes by at most. */
@@ -336,7 +344,7 @@ export class Land {
     const near = this.around(cell);
     const { solid, wanders, filling } = near;
     const { x: warpX, y: warpY } = wanders || filling.length > 1 ? this.warpAt(px, py) : NO_WARP;
-    if (solid.length > 0) this.meetBands(near, px, py, warpX, warpY);
+    if (solid.length > 0) this.meetBands(cell, near, px, py, warpX, warpY);
     else if (this.landAt(near, px, py, warpX, warpY) === 0) this.findOnly(this.risen.under[cell]);
     return this.found;
   }
@@ -350,13 +358,13 @@ export class Land {
     return this.warp;
   }
 
-  /** Finds the border at a pixel, `warpX` and `warpY` cells of which it wanders off, with a terrain that lies in a band near. */
-  private meetBands(near: Surroundings, px: number, py: number, warpX: number, warpY: number): void {
+  /** Finds the border at a pixel of `cell`, `warpX` and `warpY` cells of which it wanders off, with a terrain that lies in a band near. */
+  private meetBands(cell: number, near: Surroundings, px: number, py: number, warpX: number, warpY: number): void {
     const { scene: { side, looks }, found } = this;
     const { solid: bands, wanders } = near;
     const x = (px + 0.5) / side;
     const y = (py + 0.5) / side;
-    const sway = wanders ? Math.min(1, lengthOf(this.offsetOf(near, px, py)) / STEADY) : 0;
+    const sway = wanders ? Math.min(1, lengthOf(this.offsetOf(near, px, py)) / STEADY) * this.evenedAt(cell, x, y) : 0;
     // Before all that goes into `found`: looking for water to lay them over does too.
     let decks = this.decksNear.get(near);
     if (!decks) this.decksNear.set(near, decks = bands.flatMap(band => (band.look.planks ? this.decksOf(band) : [])));
@@ -377,6 +385,14 @@ export class Land {
       if (land > 0) this.meet(beside, inside);
     } else if (on >= 0) this.meet(bands[on].terrain, -inside);
     for (let i = 0; i < bands.length; i++) this.meet(bands[i].terrain, isShown ? far[i] : -shownIn(bands[i], -far[i]), isBridge[i]);
+  }
+
+  /** How much of their wandering the edges of the bands have at a point of `cell`, in cells: none where a bridge comes to them, whose own are even. */
+  private evenedAt(cell: number, x: number, y: number): number {
+    const landings = this.bands!.landingsNear(cell);
+    if (landings.length === 0) return 1;
+    const far = landings.reduce((least, [atX, atY]) => Math.min(least, lengthOf({ x: x - atX, y: y - atY })), Infinity);
+    return clamp((far - AT_BRIDGE.even) / AT_BRIDGE.evened, 0, 1);
   }
 
   /** The planks of a band wherever it goes over water. */
@@ -685,6 +701,12 @@ export class Land {
   terrainAt(px: number, py: number): number {
     const cell = this.cellAt(px, py);
     return cell < 0 || this.scene.terrain[cell] === UNSEEN ? UNSEEN : this.shownIn(cell, px, py);
+  }
+
+  /** Whether a pixel shows water; none in the dark and off the grid. */
+  showsWater(px: number, py: number): boolean {
+    const terrain = this.terrainAt(px, py);
+    return terrain !== UNSEEN && this.scene.looks[terrain].liquid;
   }
 
   /** Whether a pixel of a cell ever seen is one of those along the middle of a way that its markings are on. */

@@ -1,9 +1,10 @@
+import { shoresOf } from './bridge-cells.js';
 import { ALL_SIDES, HALF_HEIGHT, SIDES, centerAt, colIn, numberIn, pastSide, placeOf, rowIn, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import type { BandLook, GateLie } from './tile-look.js';
 import { MIN_STRIP, CELL_SIDE } from './tile-recipe.js';
-import { clamp } from './tile-values.js';
+import { clamp, remembered } from './tile-values.js';
 
 export type Point = readonly [x: number, y: number];
 
@@ -133,10 +134,19 @@ export class Bands {
   }
 
   private readonly part: MapPart;
+  /** By cell: the sides by which bridges come to it. */
+  private readonly landings = new Map<number, readonly number[]>();
 
   private constructor(private readonly scene: HexScene) {
     this.part = placeOf(scene);
+    for (const { cell, side } of shoresOf(this.part, scene.bridges)) this.landings.set(cell, [...this.landings.get(cell) ?? [], side]);
   }
+
+  /** Where bridges come to a cell and to those around it. */
+  readonly landingsNear = remembered((cell): readonly Point[] => {
+    const at = this.atOf(cell);
+    return this.landings.size === 0 ? [] : [at, ...ALL_SIDES.map(side => beside(at, side))].flatMap(near => this.landingsIn(near).map(side => sideOf(near, side)));
+  });
 
   /** The bands of those of `terrains` that lie in one around the cell with this row-major index, in the same order. */
   near(cell: number, terrains: readonly number[]): readonly Band[] {
@@ -444,9 +454,14 @@ export class Bands {
     return ALL_SIDES.filter(side => this.liesPast(at, side, terrain));
   }
 
-  /** The sides past which the band of `terrain` goes on in cells of its own, under another, or to the middle of a gate. */
+  /** The sides past which the band of `terrain` goes on in cells of its own, under another, to the middle of a gate, or as a way on a bridge. */
   private ownSides(at: At, terrain: number): number[] {
-    return ALL_SIDES.filter(side => this.liesPast(at, side, terrain) || (this.isStrip(terrain) && this.isGatehouse(beside(at, side))) || this.sidesUnder(beside(at, side), terrain).includes(turned(side, 3)));
+    const landings = this.isWay(terrain) && this.terrainAt(at) === terrain ? this.landingsIn(at) : [];
+    return ALL_SIDES.filter(side => landings.includes(side) || this.liesPast(at, side, terrain) || (this.isStrip(terrain) && this.isGatehouse(beside(at, side))) || this.sidesUnder(beside(at, side), terrain).includes(turned(side, 3)));
+  }
+
+  private landingsIn(at: At): readonly number[] {
+    return this.landings.size > 0 && this.isOnGrid(at) ? this.landings.get(this.cellOf(at)) ?? [] : [];
   }
 
   /** The sides by which the band of `terrain` leaves a cell of another one that it goes under; a wall the two that lie straightest across from each other, so that each cell of a way through it has a gate. */

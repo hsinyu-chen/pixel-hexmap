@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_ROOM } from './bridge-cells.js';
 import { FAR_VIEWS } from './far-view.js';
 import { cellsIn, colIn, numberIn, rowIn, type MapPart } from './hex-layout.js';
 import { GROUND_ROOM, scenesOf, scenesOfPart, terrainsOf, wholeBox, type HexScene } from './hex-scene.js';
@@ -7,7 +6,7 @@ import { BRIDGE_LOOKS, mapWithBridges } from './testing/bridge-maps.js';
 import { letterMap } from './testing/letter-map.js';
 import { differingPieces, wholePicture } from './testing/picture-compare.js';
 import { partOf } from './scene-part.js';
-import { Land } from './tile-land.js';
+import { BRIDGE_ROOM, Land } from './tile-land.js';
 import { landPainter, piecesOf } from './tile-paint.js';
 
 const LETTERS = Object.keys(BRIDGE_LOOKS);

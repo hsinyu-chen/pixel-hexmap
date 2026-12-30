@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_ROOM } from './bridge-cells.js';
 import { FAR_VIEWS } from './far-view.js';
 import { cellsIn, colIn, extentOf, numberIn, rowIn, type CellRect } from './hex-layout.js';
 import { UNSEEN, type HexMap } from './hex-map.js';
@@ -13,7 +12,7 @@ import { partOf, roomOf } from './scene-part.js';
 import { around } from './tile-box.js';
 import { changedBoxes, movingBox } from './tile-change.js';
 import { regionPainter } from './tile-filter.js';
-import { Land } from './tile-land.js';
+import { BRIDGE_ROOM, Land } from './tile-land.js';
 import { hash, noise } from './tile-noise.js';
 import { frontPainter, mapPainter, waterPainter } from './tile-paint.js';
 import type { Pixels } from './tile-pixels.js';

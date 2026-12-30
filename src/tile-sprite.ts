@@ -76,11 +76,16 @@ export function drawSized(prop: TilePicture, ground: Rgb, side: number, ink: Ink
 }
 
 /** What was drawn at {@link CELL_SIDE} pixels a cell, at `side` of them. */
-export function atSide({ pixels, rim, lit }: Drawn, side: number): PropSprite {
+export function atSide(drawn: Drawn, side: number): PropSprite {
+  const { pixels, rim } = drawn;
+  return { sprite: withGlow(fittedTo(drawn, side), side), width: (pixels.width - 2 * rim) / CELL_SIDE, height: (pixels.height - 2 * rim) / CELL_SIDE };
+}
+
+/** `drawn` as it is with `side` pixels a cell, still without its glow. */
+export function fittedTo({ pixels, rim, lit }: Drawn, side: number): Drawn {
   const fit = side / CELL_SIDE;
   const fitted = (picture: Pixels) => (fit === 1 ? picture : shrunk(picture, fit));
-  const sprite = withGlow({ pixels: fitted(pixels), rim: rim * fit, lit: lit && fitted(lit) }, side);
-  return { sprite, width: (pixels.width - 2 * rim) / CELL_SIDE, height: (pixels.height - 2 * rim) / CELL_SIDE };
+  return { pixels: fitted(pixels), rim: rim * fit, lit: lit && fitted(lit) };
 }
 
 /** `drawn`, which has its size, with the glow of its light where a cell has `side` pixels. */

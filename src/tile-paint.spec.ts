@@ -676,8 +676,12 @@ describe('paintSample', () => {
       expect([width, height]).toEqual([CELL_SIDE, CELL_SIDE]);
       expect(data.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
     }
-    // A bridge shows as nothing but its ground, which is that of a road.
-    const others = samples.filter((_, i) => kinds[i] !== 'bridge');
-    expect(new Set(others.map(({ data }) => data.join())).size).toBe(others.length);
+    expect(new Set(samples.map(({ data }) => data.join())).size).toBe(samples.length);
+  });
+
+  it.each(STYLE_IDS)('has a bridge of the %s style with the water behind it', style => {
+    const { data } = paintSample(recipeIn({ style }, 'bridge'));
+    const [red, , blue] = data;
+    expect(blue - red).toBeGreaterThan(80);
   });
 });

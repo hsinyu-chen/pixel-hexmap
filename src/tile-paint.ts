@@ -1,3 +1,4 @@
+import { besideOf, bridgeCellsOf } from './bridge-cells.js';
 import { centerIn, wholeOf, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { CLOSE } from './far-view.js';
@@ -117,12 +118,15 @@ const MOST_OF_HOUSE = 0.6;
 
 /** What a sample of a wall stands on. */
 const UNDER_WALL: TileRecipe = { height: 0, liquid: false, ground: { base: '#8d9a78', layers: [] }, props: [] };
+/** What a sample of a bridge goes over. */
+const UNDER_BRIDGE: TileRecipe = { height: 0, liquid: true, ground: { base: '#4a94c0', layers: [] }, props: [] };
 
-/** A square piece, {@link CELL_SIDE} pixels a side, of land that looks like `recipe`: where the props and buildings that show whole cover the most, or around the largest of those that grow; of a wall, its end. What floats over it is left out, which would blur the rest at this size. */
+/** A square piece, {@link CELL_SIDE} pixels a side, of land that looks like `recipe`: where the props and buildings that show whole cover the most, or around the largest of those that grow; of a wall, its end; of a bridge, its middle. What floats over it is left out, which would blur the rest at this size. */
 export function paintSample(look: TileRecipe): Pixels {
   // Of a city the houses are to be seen, not a tree among them.
   const recipe = look.buildings ? { ...look, props: [] } : look;
   if (recipe.strip?.wall) return paintWallEnd(recipe);
+  if (recipe.bridge) return paintBridgeMiddle(recipe);
   const wide = recipe.props.some(({ grows }) => grows);
   const across = wide ? WIDE_SAMPLE_CELLS : 1;
   const side = CELL_SIDE / across;
@@ -158,10 +162,12 @@ export function paintSample(look: TileRecipe): Pixels {
   return landPainter(land)({ left, top, right: left + CELL_SIDE, bottom: top + CELL_SIDE });
 }
 
-/** A map seen all over of the terrains that look like `recipes`, by their indexes in the cells of `terrain`, row by row. */
-function sampleLand(recipes: readonly TileRecipe[], side: number, { cols, terrain }: { readonly cols: number; readonly terrain: Int16Array }): Land {
+/** A map seen all over of the terrains that look like `recipes`, by their indexes in the cells of `terrain`, row by row, with `ground` under its bridges. */
+function sampleLand(recipes: readonly TileRecipe[], side: number, { cols, terrain, ground = terrain }: { readonly cols: number; readonly terrain: Int16Array; readonly ground?: Int16Array }): Land {
   const looks = recipes.map(recipe => lookOf({ ...recipe, above: undefined }, side));
-  return new Land({ ...wholeOf({ cols, rows: terrain.length / cols }), side, view: CLOSE, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), towns: looks.map(() => null), terrain, land: terrain, ground: terrain, under: terrain, marked: new Set(), marks: [], bridges: [], gridLines: false });
+  const part = wholeOf({ cols, rows: terrain.length / cols });
+  const bridges = bridgeCellsOf(part, terrain, [...recipes.keys()], recipes.map(besideOf));
+  return new Land({ ...part, side, view: CLOSE, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), towns: looks.map(() => null), terrain, land: ground, ground, under: ground, marked: new Set(), marks: [], bridges, gridLines: false });
 }
 
 /** The end of a wall that looks like `recipe` and comes from the west, with its tower. */
@@ -174,6 +180,17 @@ function paintWallEnd(recipe: TileRecipe): Pixels {
   const right = Math.round((tower ? tower.x + tower.prop.width / 2 : x + 0.5) * CELL_SIDE) + 2;
   const bottom = Math.round((tower ? tower.foot : y + 0.3) * CELL_SIDE) + 2;
   return landPainter(land)({ left: right - CELL_SIDE, top: bottom - CELL_SIDE, right, bottom });
+}
+
+/** The middle of a bridge that looks like `recipe` over a river a cell wide, in the tone of it. */
+function paintBridgeMiddle(recipe: TileRecipe): Pixels {
+  const [water, bank] = [UNDER_BRIDGE, UNDER_WALL].map(under => ({ ...under, tone: recipe.tone }));
+  const cols = 3;
+  const middle = cols + 1;
+  const land = sampleLand([water, bank, recipe], CELL_SIDE, { cols, terrain: Int16Array.of(0, 0, 0, 1, 2, 1, 0, 0, 0), ground: Int16Array.of(0, 0, 0, 1, 0, 1, 0, 0, 0) });
+  const { x, y } = centerIn(land.scene, middle);
+  const [left, top] = [x - 0.5, y - 0.7].map(at => Math.round(at * CELL_SIDE));
+  return landPainter(land)({ left, top, right: left + CELL_SIDE, bottom: top + CELL_SIDE });
 }
 
 /** The rows of pixels of a piece: the props standing around a piece are drawn for it too, so a flat one costs far more. */
@@ -389,6 +406,7 @@ class Painter {
       stand(land.towersOf(cell), tower => this.prop(tower, WALL));
       for (const floating of sky?.over(cell) ?? []) standing.push({ order: floating.foot + (floating.isBehind ? -OFF_GROUND : OFF_GROUND), draw: () => this.prop(floating, NOBODY, floating.share) });
     }
+    for (const piece of land.bridges?.piecesIn(box) ?? []) standing.push({ order: piece.order, isFlat: true, draw: () => this.stamp(piece, piece, NOBODY) });
     this.standers.fill(NOBODY);
     for (const { order, isFlat, draw } of standing.sort((a, b) => a.order - b.order)) {
       this.isInFront = !isFlat && isInFront(order);
