@@ -24,7 +24,7 @@ function putUp(style: 'modern' | 'cyberpunk', sides: readonly number[], ends?: r
   const stretch = new Stretch(line, cells, reachOf(line, cells.ends, 'large', at => at > 20 && at < line.length - 20), rule.shape, { ...COLORS, shines }, 1);
   const [solids, lines]: [Solid[], (readonly [Spot, Spot])[]] = [[], []];
   const site: Site = {
-    stretch, look, parts: partsOf(look, CELL_SIDE, 1), half: HALF.large, facingAt: at => line.facingAt(at), isStraightAt: () => true,
+    stretch, look, parts: partsOf(look, CELL_SIDE, 1), half: HALF.large, facingAt: at => line.facingAt(at), isStraightAt: () => true, isKeptClear: () => false,
     put: () => undefined, build: solid => solids.push(solid), line: (from, to) => lines.push([from, to]),
   };
   const built = rule.build(stretch);

@@ -256,3 +256,36 @@ describe('the way that somebody is on', () => {
     expect(points.map(point => ways.orderAt(point))).toEqual([null, null, null]);
   });
 });
+
+describe('a way that comes to a bridge', () => {
+  const looks = { ...MOUNTAIN_LOOKS, b: 'bridge' as const };
+  const cases = [
+    ['across the map', ['mmmwmmm', 'mmmwmmm', 'rrrbrrr', 'mmmwmmm', 'mmmwmmm']],
+    ['down the map', ['mmmrmmm', 'mmmrmmm', 'mmmrmmm', 'mmmrmmm', 'wwwbwww', 'mmmrmmm', 'mmmrmmm', 'mmmrmmm']],
+  ] as const;
+
+  it.each(cases)('goes over into it straight and as wide as on flat land: %s', (_, rows) => {
+    const scene = sceneOf(rows, looks);
+    const [{ cell }] = scene.bridges;
+    const [bridge, lines] = [centerIn(scene, cell), linesOf(scene)];
+    const ends = besideIn(scene, cell).flatMap(at => (lines.get(at) ?? []).filter(({ of }) => !scene.looks[of].liquid).map(line => ({ at, line })));
+    expect(ends.length).toBe(2);
+    for (const { at, line } of ends) {
+      const { x, y } = centerIn(scene, at);
+      const end = endsOf(line).find(({ weight }) => weight === 0)!;
+      expect(farFrom(end, { x: (x + bridge.x) / 2, y: (y + bridge.y) / 2 })).toBeLessThan(1e-9);
+      expect(end.half).toBe(scene.looks[line.of].band!.half);
+    }
+  });
+
+  it.each(cases)('comes before that in the order from north to south, and so does all of it behind the towers: %s', (_, rows) => {
+    const scene = sceneOf(rows, looks);
+    const [{ cell }] = scene.bridges;
+    const { x, y } = centerIn(scene, cell);
+    for (const [at, lines] of linesOf(scene)) {
+      const middle = centerIn(scene, at);
+      const isNear = Math.abs(middle.x - x) <= 1 && middle.y > y - 3.5 && middle.y < y + 1.5;
+      if (isNear) for (const { stops } of lines) expect(Math.max(...stops.map(({ order }) => order))).toBeLessThan(y - 0.5);
+    }
+  });
+});

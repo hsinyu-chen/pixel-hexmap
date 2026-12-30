@@ -1,9 +1,11 @@
+import { BridgeCanvas, type Stands } from './bridge-canvas.js';
 import type { BuiltForm, FormRule } from './bridge-forms.js';
 import type { Footprint, StretchCells } from './bridge-line.js';
 import { footprintOf } from './bridge-line.js';
 import { partsOf } from './bridge-parts.js';
 import type { Site, Solid, Spot } from './bridge-site.js';
 import { HALF, JOINED, smooth, type Stretch } from './bridge-stretch.js';
+import { cellIn } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { Point } from './tile-bands.js';
 import type { Land } from './tile-land.js';
@@ -13,10 +15,9 @@ import { hash } from './tile-noise.js';
 import { BLACK, mixed, type Rgb } from './tile-pixels.js';
 import { CELL_SIDE } from './tile-terms.js';
 import { withGlow, type Drawn, type Picture } from './tile-sprite.js';
-import { PieceCanvas } from './tile-wall.js';
 
 /** A picture of a part of a bridge, with its upper left pixel at `left`, `top`. */
-export interface BridgePiece extends Picture {
+export interface BridgePiece extends Picture, Stands {
   readonly left: number;
   readonly top: number;
   /** Where in the order from north to south it comes, in cells. */
@@ -45,17 +46,13 @@ const SALT = 171;
 /** What stands on a bridge or beside it: what is built over its ground, and what is drawn once all north of its foot is, by that row. */
 interface Standing {
   readonly solids: Solid[];
-  readonly drawn: Map<number, ((canvas: PieceCanvas) => void)[]>;
+  readonly drawn: Map<number, ((canvas: BridgeCanvas) => void)[]>;
 }
 
 const nothing = (): Standing => ({ solids: [], drawn: new Map() });
 
-/** Draws a stretch of a bridge that looks like `tile` and is made by `rule`, in pieces from north to south. */
-export function drawStretch(land: Land, tile: TileLook, rule: FormRule, stretch: Stretch, hasHold: StretchCells['hasHold']): readonly BridgePiece[] {
-  return new BridgePainter(land, tile, rule, stretch, hasHold).pieces();
-}
-
-class BridgePainter {
+/** Draws a stretch of a bridge that looks like `tile` and is made by `rule`. */
+export class BridgePainter {
   private readonly look: BridgeLook;
   private readonly built: BuiltForm;
   private readonly side: number;
@@ -75,6 +72,7 @@ class BridgePainter {
     this.print = footprintOf(stretch.line, stretch.ends, side, widens, (HALF[this.look.size] + ROOM.side) * this.unit + 2);
   }
 
+  /** Its pictures from north to south. */
   pieces(): readonly BridgePiece[] {
     const { built, stretch: { from, to, ends }, hasHold } = this;
     const [own, atHolds] = [nothing(), nothing()];
@@ -91,20 +89,23 @@ class BridgePainter {
     const { print: { west, north, width, height }, unit, side, stretch: { steepest }, rule: { shape: { sinks = 0 } } } = this;
     if (!hasDeck && solids.length === 0 && drawn.size === 0) return [];
     const [up, down] = [Math.ceil(ROOM.up * unit) + 4, Math.ceil((ROOM.down + sinks * steepest) * unit) + 4];
-    const canvas = new PieceCanvas(west - 2, width + 4, up + PIECE_ROWS + down);
+    const canvas = new BridgeCanvas(west - 2, width + 4, up + PIECE_ROWS + down);
     const spots = solids.map(solid => ({ solid, box: this.boxOf(solid) }));
     const pieces: BridgePiece[] = [];
     for (let top = Math.floor(north / PIECE_ROWS) * PIECE_ROWS; top < north + height; top += PIECE_ROWS) {
       canvas.start(top - up);
       for (let y = top; y < top + PIECE_ROWS; y++) {
+        canvas.on(y, true);
         if (hasDeck) for (let x = west; x < west + width; x++) this.ground(canvas, x, y);
+        canvas.on(y, false);
         for (const { solid, box } of spots) if (y >= box.top && y < box.bottom) for (let x = box.left; x < box.right; x++) this.solid(canvas, solid, x, y);
         for (const draw of drawn.get(y) ?? []) draw(canvas);
       }
-      const cut = canvas.cut();
+      const cut = canvas.cutStanding();
       if (!cut) continue;
-      const { light } = withGlow({ pixels: cut.pixels, rim: 0, lit: cut.lit }, side);
-      pieces.push({ pixels: cut.pixels, light, left: cut.left, top: cut.top, order: (top + PIECE_ROWS) / side + (hasDeck ? 0 : LATER) });
+      const { lit, ...shown } = cut;
+      const { light } = withGlow({ pixels: shown.pixels, rim: 0, lit }, side);
+      pieces.push({ ...shown, light, order: (top + PIECE_ROWS) / side + (hasDeck ? 0 : LATER) });
     }
     return pieces;
   }
@@ -129,6 +130,12 @@ class BridgePainter {
     return at >= (hasHold[0] ? from : from + HAIR) && at <= (hasHold[1] ? to : to - HAIR);
   }
 
+  /** Whether somebody whose feet are on a pixel of the ground is on the bridge there, or on the way right before it. */
+  carries(x: number, y: number): boolean {
+    const i = this.indexAt(x, y);
+    return this.isDeck(x, y) || (i >= 0 && !this.isOver(this.print.ats[i]) && this.isBefore(this.print.ats[i], this.print.offs[i]));
+  }
+
   private isDeck(x: number, y: number): boolean {
     const i = this.indexAt(x, y);
     return i >= 0 && this.isOver(this.print.ats[i]) && Math.abs(this.print.offs[i]) <= this.halfAt(this.print.ats[i]);
@@ -151,7 +158,7 @@ class BridgePainter {
   }
 
   /** What there is of the bridge itself on a pixel of the ground. */
-  private ground(canvas: PieceCanvas, x: number, y: number): void {
+  private ground(canvas: BridgeCanvas, x: number, y: number): void {
     const { built, rule, stretch, print, unit } = this;
     const i = this.indexAt(x, y);
     if (i < 0) return;
@@ -178,14 +185,16 @@ class BridgePainter {
     if (!isFront) canvas.put(x, y - up + 1, top, 1, light);
     if (!isEdge || deck < 1) return;
     if (rule.isPlanked && unit >= 1) canvas.put(x, y - up, stretch.colors.dark);
+    canvas.on(y, false);
     for (let z = 1; z <= Math.round(rule.railRises * unit); z++) {
       const color = built.rail?.(at, (z - 0.5) / unit, off > 0);
       if (color) canvas.put(x, y - up - z, color, 1, this.shineOf(color));
     }
+    canvas.on(y, true);
   }
 
   /** A pixel of one of the boats that carry the bridge, with its hull below where it ends to the south. */
-  private boat(canvas: PieceCanvas, x: number, y: number): void {
+  private boat(canvas: BridgeCanvas, x: number, y: number): void {
     const { print, built, stretch: { colors: { trim, trimDark } } } = this;
     const isBoat = (aside: number, down: number) => {
       const i = this.indexAt(x + aside, y + down);
@@ -197,7 +206,7 @@ class BridgePainter {
   }
 
   /** The side of the bridge under a pixel that its deck ends at to the south, down to the water, and what it casts on that. */
-  private front(canvas: PieceCanvas, x: number, y: number, at: number, deck: number): void {
+  private front(canvas: BridgeCanvas, x: number, y: number, at: number, deck: number): void {
     const { built, unit, look: { isGrand }, stretch: { colors, isLeaning } } = this;
     const sunk = this.overLand(at, 0);
     const [water, high] = [y - sunk, this.overLand(at, deck) - sunk];
@@ -229,7 +238,7 @@ class BridgePainter {
   }
 
   /** What stands out into the water on either side of the bridge; what is behind that it hides itself. */
-  private foot(canvas: PieceCanvas, x: number, y: number, at: number, off: number): void {
+  private foot(canvas: BridgeCanvas, x: number, y: number, at: number, off: number): void {
     const { built, unit, stretch } = this;
     if (!built.foot) return;
     const deck = stretch.deckAt(at);
@@ -242,13 +251,19 @@ class BridgePainter {
   }
 
   /** The way that comes up to the bridge past its end, over the edges that the water beside it gives that; its markings go on up to the bridge. */
-  private approach(canvas: PieceCanvas, x: number, y: number, at: number, off: number): void {
-    const { land, stretch: { middle, ends } } = this;
-    if (Math.abs(off) > JOINED - 1 || ends[at < middle ? 0 : 1] !== 'shore') return;
+  private approach(canvas: BridgeCanvas, x: number, y: number, at: number, off: number): void {
+    const { land } = this;
+    if (!this.isBefore(at, off)) return;
     const terrain = land.terrainAt(x, y);
     if (terrain === UNSEEN || !land.bands?.isWay(terrain)) return;
     const look = land.scene.looks[terrain];
     if (!look.band?.line || !land.isMarked(x, y)) canvas.put(x, y, this.groundOf(look, x, y));
+  }
+
+  /** Whether a place past the end of the bridge is on the way that comes up to that. */
+  private isBefore(at: number, off: number): boolean {
+    const { middle, ends } = this.stretch;
+    return Math.abs(off) <= JOINED - 1 && ends[at < middle ? 0 : 1] === 'shore';
   }
 
   private isWater(x: number, y: number): boolean {
@@ -299,13 +314,14 @@ class BridgePainter {
 
   /** What the bridge is furnished with goes into `standing`. */
   private siteOn({ solids, drawn }: Standing): Site {
-    const { look, stretch, stretch: { line, deckAt }, side, widens } = this;
+    const { look, stretch, stretch: { line, deckAt }, side, widens, land: { part, scene: { marked } } } = this;
     const parts = partsOf(look, side, widens);
-    const stand = (foot: number, draw: (canvas: PieceCanvas) => void) => drawn.set(foot, [...drawn.get(foot) ?? [], draw]);
+    const stand = (foot: number, draw: (canvas: BridgeCanvas) => void) => drawn.set(foot, [...drawn.get(foot) ?? [], draw]);
     return {
       stretch, look, parts, half: HALF[look.size],
       facingAt: at => line.facingAt(at),
       isStraightAt: at => line.isStraight(at, HOUSE_HALF),
+      isKeptClear: at => marked.has(cellIn(part, line.at(at))),
       put: (picture, at, off, up = deckAt(at)) => {
         if (picture === parts.lamp) this.lamps.push(at);
         const [x, y] = this.pixelOf(at, off);
@@ -343,7 +359,7 @@ class BridgePainter {
   }
 
   /** What stands on a pixel of the ground under something that is built: its top, and its side as far as that shows over what is south of it. */
-  private solid(canvas: PieceCanvas, solid: Solid, x: number, y: number): void {
+  private solid(canvas: BridgeCanvas, solid: Solid, x: number, y: number): void {
     const { print: { ats, offs } } = this;
     const { from: start, to: end, half, middle = 0, low, high, top, face } = solid;
     const under = (row: number) => {
@@ -364,7 +380,7 @@ class BridgePainter {
 }
 
 /** Puts a picture with the middle of its foot at a pixel. */
-function stamp(canvas: PieceCanvas, { pixels: { width, height, data }, rim, lit }: Drawn, x: number, y: number): void {
+function stamp(canvas: BridgeCanvas, { pixels: { width, height, data }, rim, lit }: Drawn, x: number, y: number): void {
   const [left, top] = [x - Math.floor(width / 2), y - height + 1 + Math.round(rim)];
   const colorAt = (from: Uint8ClampedArray, i: number): Rgb => [from[i * 4], from[i * 4 + 1], from[i * 4 + 2]];
   for (let i = 0; i < width * height; i++) {

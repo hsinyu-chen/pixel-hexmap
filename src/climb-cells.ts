@@ -167,9 +167,10 @@ export class ClimbCells {
     return this.isWater(cell) || (this.isWay(cell) && this.beside(cell).filter(at => this.isWater(at)).length > 2);
   }
 
-  /** Whether a cell is one of a way, a wall or a gate that water goes under and that does not go up. */
+  /** Whether a cell is one of a bridge, or of a way, a wall or a gate that water goes under and that does not go up. */
   private isFlatBridge(cell: number): boolean {
-    return this.lookOf(cell)?.band?.isStrip === true && this.isOverWater(cell) && !this.goesUp(cell);
+    const look = this.lookOf(cell);
+    return !!look?.bridge || (look?.band?.isStrip === true && this.isOverWater(cell) && !this.goesUp(cell));
   }
 
   private isOverWater(cell: number): boolean {
@@ -182,10 +183,10 @@ export class ClimbCells {
     return this.bands?.isWay(this.scene.terrain[cell]) === true;
   }
 
-  /** Whether a cell is seen and nothing runs through it: neither a way nor a water that climbs. */
+  /** Whether a cell is seen and nothing runs through it: neither a way nor a water that climbs, nor a bridge. */
   private isLand(cell: number): boolean {
     const look = this.lookOf(cell);
-    return look !== null && !look.climbs && !this.isWay(cell);
+    return look !== null && !look.climbs && !look.bridge && !this.isWay(cell);
   }
 
   /** Whether a cell is of mountains, not one of what climbs among them. */

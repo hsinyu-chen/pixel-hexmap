@@ -96,7 +96,7 @@ interface ChangedPlace {
   /** What holds every cell there that is another, on the map or as the mountains have it, and those too in which a band or what climbs runs another way. */
   readonly moved: CellRect;
   readonly banded: CellRect;
-  /** What the ground differs in, and that with the evenly spread props that go by it. */
+  /** What the ground differs in, and that with the bridges and with the evenly spread props that go by both. */
   readonly ground: Box;
   readonly box: Box;
 }
@@ -109,7 +109,8 @@ function* changedGround(before: Land, next: Land, places: readonly CellRect[]): 
     const banded = before.bands || next.bands ? changedBands(before, next, moved) : moved;
     const climbed = changedClimbs(before, next, moved);
     const ground = around([groundOf(moved), ...(banded === moved ? [] : [boxOfCells(banded)]), ...(climbed ? [climbsOf(climbed)] : [])]);
-    found.push({ moved, banded: climbed ? joined(banded, climbed) : banded, ground, box: around([before, next].map(({ propReach }) => widened(ground, propReach.changed))) });
+    const stands = around([ground, ...changedBridges(before, next, moved)]);
+    found.push({ moved, banded: climbed ? joined(banded, climbed) : banded, ground, box: around([before, next].map(({ propReach }) => widened(stands, propReach.changed))) });
     yield;
   }
   return found;
@@ -119,7 +120,7 @@ function* changedGround(before: Land, next: Land, places: readonly CellRect[]): 
 function* changedThings(before: Land, next: Land, places: readonly ChangedPlace[]): Generator<void, PixelBox[]> {
   const found: PixelBox[] = [];
   for (const { moved, banded, box } of places) {
-    let all = around([box, ...changedBridges(before, next, moved)]);
+    let all = box;
     for (const changes of [changedRelief(before, next, moved), changedCity(before, next, banded), changedSky(before, next, moved)]) {
       for (const boxes of changes) {
         all = around([all, ...boxes]);

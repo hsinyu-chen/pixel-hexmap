@@ -1098,6 +1098,7 @@ function walker(name: string, body: HTMLCanvasElement): (x: number, y: number) =
 - Some clouds lie behind the trees and mountains of the map, and those lie behind every character too.
 - At night the light of a window also falls on a character in front of it, because the filters lie over both.
 - Right in front of a slanted wall, up to 3 pixels from it, a character can count as behind it.
+- A bridge hides whoever is north of it, and its railings and towers whoever is on it. Its deck is drawn higher than the water it goes over: draw a character on it higher too, but give the `feet` they would have without the bridge.
 
 ### Textures kept for later
 

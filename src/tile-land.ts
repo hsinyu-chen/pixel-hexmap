@@ -305,8 +305,10 @@ export class Land {
   /** How many cells around a part of the map its picture goes by at most. */
   get room(): number {
     const { propReach: { changed }, relief, city, sky, scene: { looks } } = this;
+    // What stands beside a bridge goes by all that goes by.
+    const bridges = looks.some(({ bridge }) => bridge) ? BRIDGE_ROOM : 0;
     const [lines, climbing] = mayClimb(this.scene) ? [WAYS_ROOM, farthestAlong(PIECES_REACH) + PIECES_ROOM] : [0, 0];
-    return Math.ceil(Math.max(farthestAlong(changed) + Math.max(BAND_REACH, lines) + GROUND_ROOM, climbing, relief?.room ?? 0, city ? city.room + lines : 0, sky?.room ?? 0, looks.some(({ bridge }) => bridge) ? BRIDGE_ROOM : 0));
+    return Math.ceil(Math.max(farthestAlong(changed) + Math.max(Math.max(BAND_REACH, lines) + GROUND_ROOM, bridges), climbing, relief?.room ?? 0, city ? city.room + Math.max(lines, bridges) : 0, sky?.room ?? 0));
   }
 
   /** The row-major index of the cell whose centre is nearest to a pixel, or -1 off the map. */
@@ -727,6 +729,11 @@ export class Land {
     return climbs !== null && climbs.isByWay({ x: (px + 0.5) / side, y: (py + 0.5) / side });
   }
 
+  /** What somebody with their feet at a point of the ground, in cells, is on that is over that: a bridge, or a way that climbs by where in the order from north to south it comes; null for neither. */
+  wayAt(point: MapPoint): number | 'bridge' | null {
+    return this.bridges?.carries(point) ? 'bridge' : this.climbs?.orderAt(point) ?? null;
+  }
+
   /** Whether a fence runs over a pixel or right beside it. */
   isByFence(px: number, py: number): boolean {
     if (!this.hasFence) return false;
@@ -757,15 +764,20 @@ export class Land {
   }
 
   private standingOn(cell: number): readonly Standing[] {
-    const { climbs, bands, risen: { looks, terrain } } = this;
+    const { climbs, bands, bridges, risen: { looks, terrain } } = this;
     const { gate } = looks[terrain[cell]];
     if (gate && bands) return [this.gateIn(cell, gate, bands)];
     const standing = this.standingByGround(cell);
-    if (!climbs) return standing;
-    const isFree = ({ x, foot: y }: Standing) => !climbs.covers({ x, y }) && !climbs.isByWay({ x, y });
+    if (!climbs && !bridges) return standing;
+    const isOffWays = ({ x, foot: y }: Standing) => !climbs?.covers({ x, y }) && !climbs?.isByWay({ x, y });
+    const isOffBridges = ({ prop: { width, height }, x, foot }: Standing) => !bridges?.isIn({ left: x - width / 2, top: foot - height, right: x + width / 2, bottom: foot });
+    const isFree = (one: Standing) => isOffWays(one) && isOffBridges(one);
     const free = standing.filter(isFree);
-    // A cell that would lose all that stands there has one further up, if that has room: a town or a forest is still to be told.
-    return free.length > 0 || standing.length === 0 ? free : [this.putAbove(cell)].filter(prop => isFree(prop) && this.fits(prop, cell));
+    if (free.length > 0 || standing.length === 0) return free;
+    // A cell that would lose all that stands there has one further up, if that has room, and one alone by a bridge keeps one: a town or a forest is still to be told.
+    const above = [this.putAbove(cell)].filter(one => isOffWays(one) && this.fits(one, cell));
+    const isAlone = this.around(cell).beside.every(at => at < 0 || terrain[at] !== terrain[cell]);
+    return isAlone ? [...above.filter(isOffBridges), ...standing.filter(isOffWays), ...above].slice(0, 1) : above.filter(isOffBridges);
   }
 
   /** The props of a cell by the ground there alone. */

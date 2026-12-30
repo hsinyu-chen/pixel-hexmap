@@ -1,13 +1,14 @@
 import { BridgeWalk, StretchLine, type StretchCells } from './bridge-line.js';
-import { drawStretch, type BridgePiece } from './bridge-paint.js';
+import { BridgePainter, type BridgePiece } from './bridge-paint.js';
 import { RULES } from './bridge-rules.js';
 import { Stretch, reachOf, type BridgeColors } from './bridge-stretch.js';
-import { SIDES, cellsIn, colIn, rowIn, type CellRect } from './hex-layout.js';
+import { SIDES, cellsIn, colIn, rowIn, type CellRect, type MapPart, type MapPoint } from './hex-layout.js';
 import { around, boxOfCells, cellsReaching, meet, widened, type Box, type Reach } from './tile-box.js';
 import type { Land } from './tile-land.js';
 import { LIT, type BridgeLook } from './tile-look.js';
 import { BLACK, mixed, type Rgb } from './tile-pixels.js';
 import { CELL_SIDE } from './tile-terms.js';
+import { clamp } from './tile-values.js';
 
 /** How far past the cells it is in a bridge is drawn, in cells. */
 export const BRIDGE_REACH: Reach = { side: 1.5, up: 4.5, down: 2 };
@@ -20,6 +21,8 @@ export interface DrawnStretch {
   readonly box: Box;
   /** Its pictures, drawn when they are first asked for. */
   readonly pieces: () => readonly BridgePiece[];
+  /** {@link BridgePainter.carries}. */
+  readonly carries: (px: number, py: number) => boolean;
 }
 
 /** The bridges of a map, a stretch at a time: each goes by the cells that it is in and those right around them, never by all of the bridge, so that a part of a map has the same as all of it. */
@@ -27,6 +30,8 @@ export class Bridges {
   private readonly walk: BridgeWalk;
   /** By the first cell of a stretch and the side it goes on from there by. */
   private readonly known = new Map<number, DrawnStretch>();
+  /** By column and row: 1 where a bridge can be drawn in that square of the map, once it is asked for. */
+  private squares: Uint8Array | null = null;
 
   /** Those of `land`; null without any. */
   static of(land: Land): Bridges | null {
@@ -44,9 +49,39 @@ export class Bridges {
     return this.stretchesOf(cellsReaching(part, box, BRIDGE_REACH)).filter(stretch => meet(stretch.box, box)).flatMap(stretch => stretch.pieces());
   }
 
+  /** Whether anything of a bridge is drawn in `box`, in cells. */
+  isIn(box: Box): boolean {
+    if (!this.mayBeIn(box)) return false;
+    const { side } = this.land.scene;
+    const [west, north, east, south] = [box.left, box.top, box.right, box.bottom].map(at => Math.round(at * side));
+    return this.piecesIn({ left: west, top: north, right: east, bottom: south }).some(({ left, top, pixels: { width, height, data } }) => {
+      for (let y = Math.max(0, north - top); y < Math.min(height, south - top); y++) {
+        for (let x = Math.max(0, west - left); x < Math.min(width, east - left); x++) if (data[(y * width + x) * 4 + 3] > 0) return true;
+      }
+      return false;
+    });
+  }
+
+  /** Whether a bridge can be drawn in `box`, in cells: most of a map is far from any, and this tells it at once. */
+  private mayBeIn({ left, top, right, bottom }: Box): boolean {
+    const { land: { part, scene: { bridges } } } = this;
+    if (!this.squares) {
+      this.squares = new Uint8Array(part.cols * part.rows);
+      for (const { cell } of bridges) for (const at of squaresIn(part, widened(boxOfCell(part, cell), BRIDGE_REACH))) this.squares[at] = 1;
+    }
+    return squaresIn(part, { left, top, right, bottom }).some(at => this.squares![at] === 1);
+  }
+
   /** The stretches that have a cell in `rect`. */
   stretchesIn(rect: CellRect): readonly DrawnStretch[] {
     return this.stretchesOf(cellsIn(this.land.part, rect));
+  }
+
+  /** Whether somebody with their feet at a point of the ground, in cells, is on a bridge. */
+  carries({ x, y }: MapPoint): boolean {
+    const { land: { part, scene: { side } } } = this;
+    // The way right before a bridge is in the cell past its last one.
+    return this.stretchesOf(cellsIn(part, { west: x - 2, north: y - 2, east: x + 1, south: y + 1 })).some(stretch => stretch.carries(Math.floor(x * side), Math.floor(y * side)));
   }
 
   private stretchesOf(cells: readonly number[]): readonly DrawnStretch[] {
@@ -61,7 +96,7 @@ export class Bridges {
 
   private stretchOf(cells: StretchCells): DrawnStretch {
     const { land, land: { part, scene } } = this;
-    const { side, view: { widens }, looks, terrain, ground, keys } = scene;
+    const { side, view: { widens }, looks, terrain, ground, keys, marked } = scene;
     const { steps, ends, hasHold, before, after } = cells;
     const of = terrain[steps[0].cell];
     const look = looks[of].bridge!;
@@ -73,16 +108,29 @@ export class Bridges {
     });
     const water = looks[ground[steps[steps.length >> 1].cell]].base;
     const stretch = new Stretch(line, cells, reach, rule.shape, colorsOf(look, water), CELL_SIDE / side / widens);
+    const painter = () => new BridgePainter(land, looks[of], rule, stretch, hasHold);
     let pieces: readonly BridgePiece[] | null = null;
+    // What it knows of each pixel around the stretch is only kept where somebody walks.
+    let walked: BridgePainter | null = null;
     return {
-      key: JSON.stringify([keys[of], steps, before, after, ends, hasHold, reach, water]),
-      box: widened(around(steps.map(({ cell }) => {
-        const [col, row] = [colIn(part, cell), rowIn(part, cell)];
-        return boxOfCells({ west: col, north: row, east: col, south: row });
-      })), BRIDGE_REACH),
-      pieces: () => pieces ??= drawStretch(land, looks[of], rule, stretch, hasHold),
+      key: JSON.stringify([keys[of], steps, before, after, ends, hasHold, reach, water, steps.map(({ cell }) => marked.has(cell))]),
+      box: widened(around(steps.map(({ cell }) => boxOfCell(part, cell))), BRIDGE_REACH),
+      pieces: () => pieces ??= painter().pieces(),
+      carries: (px, py) => (walked ??= painter()).carries(px, py),
     };
   }
+}
+
+function boxOfCell(part: MapPart, cell: number): Box {
+  const [col, row] = [colIn(part, cell), rowIn(part, cell)];
+  return boxOfCells({ west: col, north: row, east: col, south: row });
+}
+
+/** The places of the squares, one to a column and a row of `part`, that `box` has something of; what is past the edge counts to those along that. */
+function squaresIn(part: MapPart, { left, top, right, bottom }: Box): readonly number[] {
+  const { west, north, cols, rows } = part;
+  const [colOf, rowOf] = [(x: number) => clamp(Math.floor(x), west, west + cols - 1), (y: number) => clamp(Math.floor(y), north, north + rows - 1)];
+  return cellsIn(part, { west: colOf(left), north: rowOf(top), east: colOf(right), south: rowOf(bottom) });
 }
 
 function colorsOf({ body, trim, roof, shines, lamp, inlay }: BridgeLook, water: Rgb): BridgeColors {

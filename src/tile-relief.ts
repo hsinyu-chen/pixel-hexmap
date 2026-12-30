@@ -1,3 +1,4 @@
+import { BridgeRoom } from './bridge-room.js';
 import { CLIMB_ROOM, mayClimb, mountainsOf, tallestIn } from './climb-cells.js';
 import { MOUNTAINS_ROOM, OTHERS_ROOM, PAST_WAYS, hostReach, type Host } from './climb-mountains.js';
 import { besideIn, cellIn, cellsIn, centerAt, centerIn, colIn, halfHeightAt, hexDistance, numberIn, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
@@ -34,6 +35,9 @@ const SLOPE = 0.45;
 export const MARKER_ROOM = 0.12;
 /** Where the two smallest stand in a cell of its own that a marker leaves none in, off its centre: south of the marker, one to either side, their tips up to its edge. */
 const UNDER_MARKER = [{ x: -0.2, y: 0.46 }, { x: 0.2, y: 0.5 }] as const;
+
+/** How many cells further off than what it hides reaches a bridge is at most that a mountain goes by. */
+const BRIDGE_CELLS = 2;
 
 /** The outlines of the mountains along what climbs, but for the slender ones before it, and how blunt those are. */
 const HOST_KINDS = ['horn', 'left shoulder', 'right shoulder'] as const;
@@ -108,6 +112,7 @@ export class Relief {
   private readonly marks: readonly MapPoint[];
   private readonly part: MapPart;
   private readonly depth: Depth;
+  private readonly bridges: BridgeRoom | null;
   private readonly high: Scatter;
   private readonly low: Scatter;
   /** By cell: its large props, and all of its props, once they are asked for. */
@@ -127,6 +132,7 @@ export class Relief {
     this.strewnReach = strewn;
     this.reach = climbs && hosts ? farthest([strewn, hosts]) : strewn;
     this.depth = new Depth(this.part, scene.land);
+    this.bridges = BridgeRoom.of(scene);
     this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / CELL_SIDE + 0.1;
     this.marks = [...scene.marked].map(cell => centerIn(this.part, cell));
     const picture = boxOfPart(this.part);
@@ -135,8 +141,10 @@ export class Relief {
     this.low = new Scatter({ step: 6 * rises, salts: SALT.low, room: { x: 0.525, y: 0.54 }, highest: ({ low }) => low.least + LOW_HEIGHT.chance + LOW_HEIGHT.inside }, picture, props, spot => this.lowAt(spot));
     // Two feet are up to a cell and a half further apart than the columns of their cells are, and a cell and a third than the rows.
     const influence = Math.floor(Math.max(strewn.side + 1.5, this.high.reach.x + 1.5, strewn.up + 1.34, this.high.reach.y + 1.34));
-    this.influence = climbs ? Math.max(influence, PAST_WAYS) : influence;
-    const spotRoom = Math.max(strewn.up + 1, hosts ? Math.max(DEPTH_ROOM + CLIMB_ROOM, OTHERS_ROOM) : DEPTH_ROOM);
+    // From the middle of a cell the room of a bridge there goes on to that of the next, and the foot of a mountain is no further off the middle of its own.
+    const byBridges = scene.looks.some(({ bridge }) => bridge) ? Math.ceil(Math.max(strewn.side, strewn.up)) + BRIDGE_CELLS : 0;
+    this.influence = Math.max(influence, climbs ? PAST_WAYS : 0, byBridges);
+    const spotRoom = Math.max(strewn.up + 1, byBridges, hosts ? Math.max(DEPTH_ROOM + CLIMB_ROOM, OTHERS_ROOM) : DEPTH_ROOM);
     this.room = Math.max(farthestAlong(strewn) + CHAIN * Math.max(this.high.reach.x, this.high.reach.y) + spotRoom, hosts ? farthestAlong(hosts) + MOUNTAINS_ROOM : 0);
   }
 
@@ -167,7 +175,7 @@ export class Relief {
     return strewn.length === 0 && this.isAlone(cell) ? this.underMarkerOf(cell) : strewn;
   }
 
-  /** A mountain of {@link hostsOn}; null where it would be too low or reach over a marker. */
+  /** A mountain of {@link hostsOn}; null where it would be too low, stand on a bridge or reach over a marker. */
   private hostOn(cell: number, { x, foot, height, steep, isSpur, order, cut }: Host): Grown | null {
     const { part, scene: { terrain, looks } } = this;
     const [col, row] = [colIn(part, cell), rowIn(part, cell)];
@@ -175,7 +183,8 @@ export class Relief {
     const kind = isSpur ? 'horn' : HOST_KINDS[Math.floor(hash(col, row, SALT.high.kind) * HOST_KINDS.length)];
     const blunt = isSpur ? 0.05 : HOST_BLUNT.least + HOST_BLUNT.chance * hash(col, row, SALT.low.blunt);
     const grown: Grown = { prop, x, foot, order, cut, height: Math.max(prop.tallest * SMALLEST, height), form: { kind, seed: seedOf(col, row, SALT.high.seed), blunt } };
-    return this.asHighAs(this.inSight(grown), grown);
+    const seen = this.inSight(grown);
+    return this.asHighAs(this.bridges?.highestAt({ x, y: foot }, halfOf(grown), seen) ?? seen, grown);
   }
 
   private underMarkerOf(cell: number): readonly Grown[] {
@@ -243,11 +252,15 @@ export class Relief {
     return inside > 0 ? { terrain: terrain[cell], inside, most } : null;
   }
 
-  /** One of the strewn props, as high as {@link inSight} allows and as hides nothing that climbs; null as {@link asHighAs} has it. */
+  /** One of the strewn props, as high as {@link inSight} allows and as hides nothing that climbs and no bridge; null as {@link asHighAs} has it. */
   private fitted(grown: Grown): Grown | null {
-    const { prop, x, foot, form } = grown;
-    const height = this.inSight(grown);
-    return this.asHighAs(this.climbs?.highestAt({ x, y: foot }, prop.width / prop.height * halfOf(form), height) ?? height, grown);
+    return this.asHighAs(this.highestAt({ x: grown.x, y: grown.foot }, halfOf(grown), this.inSight(grown)), grown);
+  }
+
+  /** How high something with its foot at a point, `half` as wide to either side as it is high, can be without hiding what climbs or a bridge, in pixels at {@link CELL_SIDE} a cell and at most `most`. */
+  private highestAt(foot: MapPoint, half: number, most: number): number {
+    const height = this.climbs?.highestAt(foot, half, most) ?? most;
+    return this.bridges?.highestAt(foot, half, height) ?? height;
   }
 
   /** As high as the land seen north of each main summit of `grown` allows it to be. */
@@ -262,14 +275,13 @@ export class Relief {
     return height;
   }
 
-  /** `grown` with this `height`, a lesser summit that is too high for the land seen north of it or for what climbs left out; null where that is too low, or where it reaches over a marker. */
+  /** `grown` with this `height`, a lesser summit that is too high for the land seen north of it, for what climbs or for a bridge left out; null where that is too low, or where it reaches over a marker. */
   private asHighAs(height: number, grown: Grown): Grown | null {
-    const { climbs } = this;
     const { prop, x, foot, form } = grown;
     if (height < prop.tallest * SMALLEST) return null;
     const isLeftOut = prop.parts.flatMap(part => ('shape' in part ? summitsOf(part.shape, prop, height / prop.height, form).slice(0, -1) : [])).some(lesser => {
       const [top, at] = [lesser.height - lesser.foot, x + lesser.x / CELL_SIDE];
-      return this.clearNorthOf(at, at, foot, top) < top || (climbs !== null && climbs.highestAt({ x: at, y: foot }, lesser.width / lesser.height * LESSER_HALF, top) < top);
+      return this.clearNorthOf(at, at, foot, top) < top || this.highestAt({ x: at, y: foot }, lesser.width / lesser.height * LESSER_HALF, top) < top;
     });
     const fitting: Grown = { ...grown, height, form: isLeftOut ? { ...form, kind: 'horn' } : form };
     if (this.marks.length === 0) return fitting;
@@ -331,9 +343,9 @@ function steepened(prop: GrowingProp, steep: number): GrowingProp {
   return { ...prop, width, parts: prop.parts.map(part => ('shape' in part ? { ...part, shape: { ...part.shape, x: part.shape.x * by, w: part.shape.w * by } } : part)) };
 }
 
-/** How far a prop reaches to either side, as a share of its width: with its lesser summit, and where it leans or bulges. */
-function halfOf({ kind, blunt }: Form): number {
-  return 0.5 * (1 + blunt) * (kind === 'horn' ? 1.06 : kind === 'leaning' ? 1.35 : 1.25);
+/** How far a prop reaches to either side, as a share of its height: with its lesser summit, and where it leans or bulges. */
+function halfOf({ prop: { width, height }, form: { kind, blunt } }: Grown): number {
+  return width / height * 0.5 * (1 + blunt) * (kind === 'horn' ? 1.06 : kind === 'leaning' ? 1.35 : 1.25);
 }
 
 /** How blunt a prop of `size` is: the smaller for its place, the blunter. */

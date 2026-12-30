@@ -2,6 +2,8 @@ import { SIDES, centerAt, pastSide, type MapPoint } from '../hex-layout.js';
 import type { HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
 import { hash } from '../tile-noise.js';
+import { letterMap } from './letter-map.js';
+import { MOUNTAIN_LOOKS } from './mountain-ways.js';
 
 /** What there is on a {@link mapWithBridges}, each by the letter for it. */
 export const BRIDGE_LOOKS: Readonly<Record<string, TerrainLook>> = { g: 'grass', w: 'river', s: 'sea', r: 'road', b: 'bridge', B: { kind: 'bridge', size: 'large' }, f: 'forest', t: 'town', h: 'fence' };
@@ -31,8 +33,11 @@ export function turning(count: number, first: number, seed: number): readonly nu
   });
 }
 
-/** Roads of two cells on two shores, and a `bridge` over the sea between them, on a way that leaves its cells by `sides`; `shift` cells further east on the map. */
-export function bridgeAlong(sides: readonly number[], bridge: TerrainLook, { style, shift = 0 }: Pick<HexMap, 'style'> & { readonly shift?: number } = {}): HexMap {
+/** What makes what {@link bridgeAlong} has a bridge in the mountains, whose ways and rivers climb. */
+export const inMountains = (map: HexMap): HexMap => ({ ...map, looks: ['mountain', { kind: 'river', climb: 'natural' }, { kind: 'road', climb: 'natural' }, map.looks[3]] });
+
+/** Roads of two cells on two `shore`s, and a `bridge` over the sea between them, on a way that leaves its cells by `sides`; `shift` cells further east on the map. */
+export function bridgeAlong(sides: readonly number[], bridge: TerrainLook, { style, shift = 0, shore = 'grass' }: Pick<HexMap, 'style'> & { readonly shift?: number; readonly shore?: TerrainLook } = {}): HexMap {
   const [land, sea, road, over] = [0, 1, 2, 3];
   const way: (readonly [col: number, row: number])[] = [[0, 0]];
   for (const side of sides) way.push(pastSide(...way[way.length - 1], side));
@@ -45,5 +50,19 @@ export function bridgeAlong(sides: readonly number[], bridge: TerrainLook, { sty
   });
   const cells = Array.from({ length: cols * rows }, (_, cell) => (isLand(centerAt(cell % cols, Math.floor(cell / cols))) ? land : sea));
   way.forEach(([col, row], i) => { cells[(row - north) * cols + col - west] = i < 2 || i >= way.length - 2 ? road : over; });
-  return { cols, rows, cells, looks: ['grass', 'sea', 'road', bridge], ...(style && { style }) };
+  return { cols, rows, cells, looks: [shore, 'sea', 'road', bridge], ...(style && { style }) };
+}
+
+/** High mountains with a river of `wide` cells through their middle, and a `bridge` over that from ways of the letter `way` in {@link MOUNTAIN_LOOKS}: across the map or down it, `off` cells further east. */
+export function bridgeInMountains(way: 'r' | 's' | 'm', wide: number, isAcross: boolean, bridge: TerrainLook, { off = 0, style }: Pick<HexMap, 'style'> & { readonly off?: number } = {}): HexMap {
+  const [cols, rows] = [19, 20];
+  const [middle, first] = isAcross ? [rows >> 1, (cols >> 1) + off] : [(cols >> 1) + off, rows >> 1];
+  const letterAt = (col: number, row: number) => {
+    const [along, aside] = isAcross ? [col, row] : [row, col];
+    const isWet = along >= first && along < first + wide;
+    if (aside === middle) return isWet ? 'b' : way;
+    return isWet ? 'w' : 'M';
+  };
+  const letters = Array.from({ length: rows }, (_, row) => Array.from({ length: cols }, (_, col) => letterAt(col, row)).join(''));
+  return { ...letterMap(letters, { ...MOUNTAIN_LOOKS, b: bridge }), ...(style && { style }) };
 }

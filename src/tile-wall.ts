@@ -311,7 +311,7 @@ export class PieceCanvas {
   /** What shines, as large; null until something does. */
   private lit: Pixels | null = null;
   private isLit = false;
-  private top = 0;
+  protected top = 0;
   private holes: readonly ((x: number, y: number) => boolean)[] = [];
   private west = Infinity;
   private east = -Infinity;
@@ -337,7 +337,7 @@ export class PieceCanvas {
     for (const covers of this.holes) {
       if (covers(x, y)) return;
     }
-    const at = (y - this.top) * this.width + x - this.left;
+    const at = this.indexOf(x, y);
     layOver(this.drawn, at, color, share);
     if (this.lit && this.isLit) hideLight(this.lit, at, share);
     if (light) {
@@ -350,6 +350,15 @@ export class PieceCanvas {
     if (y > this.south) this.south = y;
   }
 
+  /** Whether anything was put at a pixel. */
+  protected has(x: number, y: number): boolean {
+    return this.drawn.data[this.indexOf(x, y) * 4 + 3] > 0;
+  }
+
+  protected indexOf(x: number, y: number): number {
+    return (y - this.top) * this.width + x - this.left;
+  }
+
   /** The smallest picture with all that was put, and what of it shines; null for nothing. */
   cut(): { readonly pixels: Pixels; readonly lit: Pixels | null; readonly left: number; readonly top: number } | null {
     const { west, east, north, south } = this;
@@ -357,7 +366,7 @@ export class PieceCanvas {
     const cut = ({ data }: Pixels) => {
       const pixels = emptyPixels(east - west + 1, south - north + 1);
       for (let y = north; y <= south; y++) {
-        const from = ((y - this.top) * this.width + west - this.left) * 4;
+        const from = this.indexOf(west, y) * 4;
         pixels.data.set(data.subarray(from, from + pixels.width * 4), (y - north) * pixels.width * 4);
       }
       return pixels;

@@ -1,4 +1,5 @@
 import { besideOf, bridgeCellsOf } from './bridge-cells.js';
+import type { BridgePiece } from './bridge-paint.js';
 import { centerIn, wholeOf, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { CLOSE } from './far-view.js';
@@ -103,9 +104,9 @@ export function waterPainter(land: Land): (box: PixelBox) => readonly Pixels[] |
 /**
  * Paints how much of each pixel of a part of the picture of `land` is hidden by what stands there with its foot south of `feet`, in pixels of the picture, or floats above it: as the
  * alpha of black pixels; null where nothing is. Somebody on a way that climbs has their place where that comes in the order from north to south, `onWay`, in cells: what carries it comes before it, and
- * its foot may be further south than theirs. No way that climbs and no such water hides anybody. Any two parts agree where they meet.
+ * its foot may be further south than theirs. No way that climbs and no such water hides anybody, and no bridge itself somebody on one. Any two parts agree where they meet.
  */
-export function frontPainter(land: Land): (box: PixelBox, feet: number, onWay?: number | null) => Pixels | null {
+export function frontPainter(land: Land): (box: PixelBox, feet: number, onWay?: ReturnType<Land['wayAt']>) => Pixels | null {
   return (box, feet, onWay = null) => new Painter(land, box, false).front(feet, onWay);
 }
 
@@ -213,6 +214,8 @@ function partOf({ left, top, right, bottom }: PixelBox, side: number): Box {
   return { left: left / side, top: top / side, right: right / side, bottom: bottom / side };
 }
 
+type IsInFront = (order: number, isDeck: boolean) => boolean;
+
 /** Where on the map a picture has its upper left pixel. */
 interface Corner {
   readonly left: number;
@@ -258,8 +261,8 @@ class Painter {
     return { picture, lights, shining, unseen };
   }
 
-  front(feet: number, onWay: number | null): Pixels | null {
-    this.props(0, order => (onWay === null ? Math.round(order * this.scene.side) > feet : order > onWay));
+  front(feet: number, onWay: ReturnType<Land['wayAt']>): Pixels | null {
+    this.props(0, (order, isDeck) => Math.round(order * this.scene.side) > feet && !(isDeck && onWay === 'bridge') && !(typeof onWay === 'number' && order <= onWay));
     return this.hidden?.data.some(part => part > 0) ? this.hidden : null;
   }
 
@@ -331,7 +334,12 @@ class Painter {
     if (this.lights) hideLight(this.lights, at, share);
     if (this.shining) hideLight(this.shining, at, share);
     if (this.unseen) hideLight(this.unseen, at, share);
-    if (this.isInFront) layOver(this.hidden ??= emptyPixels(this.width, this.height), at, BLACK, share);
+    if (this.isInFront) this.hide(at, share);
+  }
+
+  /** Notes `share` of a pixel as hidden for {@link front}. */
+  private hide(at: number, share: number): void {
+    layOver(this.hidden ??= emptyPixels(this.width, this.height), at, BLACK, share);
   }
 
   /** Draws what lies over the ground, in a frame of moving water. */
@@ -384,8 +392,8 @@ class Painter {
     return inside < RIM ? look.rim : color;
   }
 
-  /** Draws what stands on the ground and floats over it, from north to south, in a frame of moving water; what `isInFront` by its place in that order, in cells, counts for {@link front}. */
-  private props(frame: number, isInFront: (order: number) => boolean = () => false): void {
+  /** Draws what stands on the ground and floats over it, from north to south, in a frame of moving water; what `isInFront` by its place in that order, in cells, and by whether it is a bridge itself, counts for {@link front}. */
+  private props(frame: number, isInFront: IsInFront | null = null): void {
     const { scene, scene: { side, terrain, land: lands }, box, land } = this;
     const { relief, city, sky, climbs, propReach: { drawn } } = land;
     const part = partOf(box, side);
@@ -406,10 +414,10 @@ class Painter {
       stand(land.towersOf(cell), tower => this.prop(tower, WALL));
       for (const floating of sky?.over(cell) ?? []) standing.push({ order: floating.foot + (floating.isBehind ? -OFF_GROUND : OFF_GROUND), draw: () => this.prop(floating, NOBODY, floating.share) });
     }
-    for (const piece of land.bridges?.piecesIn(box) ?? []) standing.push({ order: piece.order, isFlat: true, draw: () => this.stamp(piece, piece, NOBODY) });
+    for (const piece of land.bridges?.piecesIn(box) ?? []) standing.push({ order: piece.order, isFlat: true, draw: () => this.bridge(piece, isInFront) });
     this.standers.fill(NOBODY);
     for (const { order, isFlat, draw } of standing.sort((a, b) => a.order - b.order)) {
-      this.isInFront = !isFlat && isInFront(order);
+      this.isInFront = !isFlat && isInFront?.(order, false) === true;
       draw();
     }
   }
@@ -426,6 +434,16 @@ class Painter {
     if (!shining) return;
     this.eachOf(shining.pixels, shining, undefined, false, (at, from, alpha) => {
       layUpTo(this.shining ??= emptyPixels(this.width, this.height), at, shining.pixels.data, alpha, from);
+    });
+  }
+
+  /** Draws a picture of a bridge, whose pixels each count for {@link front} by where that is which they show. */
+  private bridge(piece: BridgePiece, isInFront: IsInFront | null): void {
+    this.stamp(piece, piece, NOBODY);
+    if (!isInFront) return;
+    const { pixels, top, rows, decks } = piece;
+    this.eachOf(pixels, piece, undefined, false, (at, from, alpha) => {
+      if (isInFront((top + rows[from >> 2] + 1) / this.scene.side, decks[from >> 2] === 1)) this.hide(at, alpha);
     });
   }
 

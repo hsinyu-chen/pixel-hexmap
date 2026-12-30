@@ -524,6 +524,19 @@ describe('HexCanvas', () => {
       }
     });
 
+    it('goes by the bridge that they are on, with their feet under the middle of the box', async () => {
+      const map = letterMap(['ggwwwwgg', 'ggwwwwgg', 'rrbbbbrr', 'ggwwwwgg', 'ggwwwwgg'], { g: 'grass', w: 'river', r: 'road', b: 'bridge' });
+      await show(map);
+      const land = new Land(hexScene(map));
+      const { x, y } = centerIn(land.scene, 2 * 8 + 3);
+      const [middle, feet] = [x, y].map(at => Math.round(at * 24));
+      const box = { left: middle - 8, top: feet - 24, right: middle + 8, bottom: feet };
+      const alphasOf = ({ data }: { data: Uint8ClampedArray }) => data.filter((_, at) => at % 4 === 3);
+      const [on, off] = (['bridge', null] as const).map(onWay => alphasOf(frontPainter(land)(box, feet, onWay)!));
+      expect(alphasOf(frontOf(box, feet)!)).toEqual(on);
+      expect(on).not.toEqual(off);
+    });
+
     it('is empty where the map is not painted yet', async () => {
       tickingClock(200);
       const painting = hex.show(hexScene(mountains()));

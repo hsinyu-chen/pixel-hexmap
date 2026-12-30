@@ -4,7 +4,7 @@ import { FAR_VIEWS } from './far-view.js';
 import { besideIn, cellsIn, numberIn, pastSide } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { scenesOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
-import { BRIDGE_LOOKS, bridgeAlong, mapWithBridges, straightDown, straightOn, turning } from './testing/bridge-maps.js';
+import { BRIDGE_LOOKS, bridgeAlong, inMountains, mapWithBridges, straightDown, straightOn, turning } from './testing/bridge-maps.js';
 import { letterMap, seenAs } from './testing/letter-map.js';
 import { MOUNTAIN_LOOKS, wildMountains } from './testing/mountain-ways.js';
 import { pixelWords, wholePicture } from './testing/picture-compare.js';
@@ -178,7 +178,26 @@ describe('changedBoxes on a map with bridges', () => {
     expect(differ).toBeGreaterThan(6);
   }, 60_000);
 
-  it('has every pixel that differs where a bridge comes to turn past the hold at the end of a stretch', () => {
+  it.each(['city', 'forest'] as const)('has every pixel that differs of a %s that makes room for a bridge', shore => {
+    for (let i = 0; i < 12; i++) {
+      const map = bridgeAlong([straightOn(6, 0), straightOn(6, 1), straightDown(6)][i % 3], { kind: 'bridge', size: 'large' }, { style: STYLE_IDS[i], shore });
+      const bridge = Array.from(map.cells).flatMap((look, cell) => (look === 3 ? [cell] : []));
+      const other = bridge[i % 2 ? 0 : bridge.length - 1];
+      const { count, outside } = differing(...([map, { ...map, cells: Array.from(map.cells, (look, cell) => (cell === other ? 1 : look)) }].map(each => scenesOf(each)(i % 4 ? 24 : 12)) as [HexScene, HexScene]));
+      expect([count > 100, outside], `${i}`).toEqual([true, []]);
+    }
+  }, 60_000);
+
+  it('has every pixel that differs of mountains that make room for a bridge, and of what climbs to it', () => {
+    for (let i = 0; i < 12; i++) {
+      const map = inMountains(bridgeAlong([straightOn(4 + i % 4, 0), straightOn(4 + i % 4, 1), straightDown(4 + i % 4)][i % 3], { kind: 'bridge', size: i % 2 ? 'large' : 'normal' }, { style: STYLE_IDS[i] }));
+      const [other] = Array.from(map.cells).flatMap((look, cell) => (look === 3 ? [cell] : []));
+      const { count, outside } = differing(...([map, { ...map, cells: Array.from(map.cells, (look, cell) => (cell === other ? 1 + i % 2 : look)) }].map(each => scenesOf(each)([24, 12, 6][i % 3])) as [HexScene, HexScene]));
+      expect([count > 20, outside], `${i}`).toEqual([true, []]);
+    }
+  }, 60_000);
+
+  it.each(['sea', 'city', 'forest'] as const)('has every pixel that differs where a bridge over a %s comes to turn past the hold at the end of a stretch', over => {
     for (let turn = 14; turn < 24; turn++) {
       const cells = (side: number) => {
         const all = Array<number>(60 * 30).fill(0);
@@ -189,7 +208,7 @@ describe('changedBoxes on a map with bridges', () => {
         }
         return all;
       };
-      const [before, next] = [0, 1].map(side => scenesOf({ cols: 60, rows: 30, looks: ['sea', { kind: 'bridge', size: 'large' }], cells: cells(side) })(12));
+      const [before, next] = [0, 1].map(side => scenesOf({ cols: 60, rows: 30, looks: [over, { kind: 'bridge', size: 'large' }], cells: cells(side) })(12));
       const { count, outside } = differing(before, next);
       expect([count > 0, outside.length]).toEqual([true, 0]);
     }

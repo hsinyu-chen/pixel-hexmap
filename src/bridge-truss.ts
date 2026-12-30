@@ -32,11 +32,16 @@ export function trussRule({ isGrand, ends }: BridgeLook): FormRule {
         ...(isGrand && {
           deck: paved(stretch),
           furnish: site => furnish(site, chordAt, putOn),
-          hold: (site, at) => putOn(site, site.parts.piers ?? site.parts.lamp, at),
+          hold: (site, at) => putOn(site, pierOrLamp(site, at), at),
         }),
       };
     },
   };
+}
+
+/** What stands on both trusses in the middle of a stretch and at a hold: a lamp where the bridge has nothing else for that, and nothing else in a cell to keep clear. */
+function pierOrLamp({ parts, isKeptClear }: Site, at: number): Drawn | null {
+  return parts.piers ? (isKeptClear(at) ? null : parts.piers) : parts.lamp;
 }
 
 function trussOf(stretch: Stretch, chordAt: (at: number, most: number) => number, isPatched: boolean): BuiltForm['rail'] {
@@ -110,7 +115,7 @@ function furnish(site: Site, chordAt: (at: number) => number, putOn: (site: Site
     const isIn = (at: number) => at - from >= (ends[0] === 'hold' ? clear : CLEAR) && to - at >= (ends[1] === 'hold' ? clear : CLEAR);
     for (const at of [...new Set([middle - n * panel, middle + n * panel])].filter(isIn)) {
       if (isLamp) {
-        putOn(site, n === 0 && parts.piers ? parts.piers : parts.lamp, at);
+        putOn(site, n === 0 ? pierOrLamp(site, at) : parts.lamp, at);
         continue;
       }
       const top = deckAt(at) + chordAt(at);

@@ -403,7 +403,7 @@ export class City {
     return { of, plot: { ...spot, room, inside }, prop, foot: row };
   }
 
-  /** How many rows there are from a foot up to what is not to be hidden: the edge of the map, the dark, a strip, what stands on the city, and `lanes`. */
+  /** How many rows there are from a foot up to what is not to be hidden: the edge of the map, the dark, a strip, what stands on the city, a bridge, and `lanes`. */
   private roomOver({ x, foot, width }: Spot, lanes: LanePlan | null): number {
     let room = TALLEST_BUILDING;
     for (let i = x; i < x + width; i++) {
@@ -452,6 +452,15 @@ export class City {
         }
       }
     };
+    const keepPicture = ({ width, height, data }: Pixels, corner: { readonly left: number; readonly top: number }) => {
+      const at = (i: number, most: number) => Math.min(most - 1, Math.floor((i + 0.5) * scale));
+      keep(
+        { x: Math.round(corner.left / scale), y: Math.round(corner.top / scale) },
+        Math.round(width / scale),
+        Math.round(height / scale),
+        (i, j) => data[(at(j, height) * width + at(i, width)) * 4 + 3] > 0,
+      );
+    };
     // Close by, up to three cells high and as wide, and from the square of its row to the one after next.
     for (const cell of cellsIn(land.part, { west: (col - 1.5) * span - 1.5, north: (row - 1.5) * span - 0.5, east: (col + 2.5) * span, south: (row + 3.5) * span })) {
       if (terrain[cell] === UNSEEN) continue;
@@ -459,18 +468,10 @@ export class City {
         const { x, y } = centerIn(land.part, cell);
         keep({ x: Math.round(x * unit) - MARKER, y: Math.round(y * unit) - MARKER }, 2 * MARKER, 2 * MARKER, () => true);
       }
-      for (const standing of [...land.propsOf(cell), ...land.towersOf(cell)]) {
-        const { pixels } = standing.prop.sprite;
-        const corner = cornerOf(standing, side);
-        const at = (i: number, most: number) => Math.min(most - 1, Math.floor((i + 0.5) * scale));
-        keep(
-          { x: Math.round(corner.left / scale), y: Math.round(corner.top / scale) },
-          Math.round(pixels.width / scale),
-          Math.round(pixels.height / scale),
-          (i, j) => pixels.data[(at(j, pixels.height) * pixels.width + at(i, pixels.width)) * 4 + 3] > 0,
-        );
-      }
+      for (const standing of [...land.propsOf(cell), ...land.towersOf(cell)]) keepPicture(standing.prop.sprite.pixels, cornerOf(standing, side));
     }
+    const square = { left: left * scale, top: top * scale, right: (left + CELL_SIDE) * scale, bottom: (top + CELL_SIDE) * scale };
+    for (const piece of land.bridges?.piecesIn(square) ?? []) keepPicture(piece.pixels, piece);
     return found;
   }
 

@@ -195,7 +195,8 @@ export class HexCanvas {
    * trees, mountains, houses and walls with their foot further south, with their shadows, and what floats above all of these. The rest is empty. Both are in pixels of the picture, `box` in whole ones; `canvas`
    * gets the size of `box`. Returns whether there is anything, which need not hide them.
    *
-   * Somebody with their feet under the middle of `box` who is on a way up a mountain is not hidden by what carries that: only by what hides the way there too.
+   * Somebody with their feet under the middle of `box` who is on a way up a mountain is not hidden by what carries that: only by what hides the way there too. On a bridge
+   * they are hidden by what stands on it further south, a railing or a tower, not by the bridge itself. That is drawn higher than the ground it goes over: `feet` are where they would be on that.
    *
    * It is of the map that is there now: call it again once they moved, and once {@link show} or {@link restore} resolves. While a map is painted it is wrong where that is not there yet. Before the first map and after {@link dispose} there is nothing.
    * Throws where `box` has no whole pixels, or `feet` is no number.
@@ -208,8 +209,8 @@ export class HexCanvas {
     [canvas.width, canvas.height] = [right - left, bottom - top];
     const { shown } = this;
     if (!shown) return false;
-    const { climbs, scene: { side } } = shown;
-    const hidden = frontPainter(shown)(box, feet, climbs?.orderAt({ x: (left + right) / 2 / side, y: feet / side }));
+    const { side } = shown.scene;
+    const hidden = frontPainter(shown)(box, feet, shown.wayAt({ x: (left + right) / 2 / side, y: feet / side }));
     if (!hidden) return false;
     putPixels(canvas, hidden, 0, 0);
     const context = canvas.getContext('2d');

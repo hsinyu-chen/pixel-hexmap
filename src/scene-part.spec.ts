@@ -143,9 +143,26 @@ describe('a part of a map', () => {
 
   it('takes more cells around it only where the looks of the map have a bridge', () => {
     const roomWith = (...looks: readonly TerrainLook[]) => roomOf(scenesOf({ cols: 3, rows: 1, cells: [0, 0, 0], looks })(24));
-    expect(roomWith('grass', 'bridge')).toBe(BRIDGE_ROOM);
-    expect(roomWith('grass', 'river')).toBeLessThan(BRIDGE_ROOM);
-    expect(roomWith('mountain', 'river', 'bridge')).toBe(roomWith('mountain', 'river'));
+    expect(roomWith('sea', 'bridge')).toBeGreaterThanOrEqual(BRIDGE_ROOM);
+    expect(roomWith('sea', 'river')).toBeLessThan(BRIDGE_ROOM);
+    expect(roomWith('hills', 'bridge')).toBe(roomWith('hills'));
+  });
+
+  it('takes those around a bridge that trees and houses make room for, past the ones around these', () => {
+    const roomWith = (...looks: readonly TerrainLook[]) => roomOf(scenesOf({ cols: 3, rows: 1, cells: [0, 0, 0], looks })(24));
+    for (const kind of ['forest', 'city'] as const) {
+      const land = new Land(scenesOf({ cols: 1, rows: 1, cells: [0], looks: [kind] })(24));
+      const reach = kind === 'city' ? land.city!.room : land.propReach.changed.up;
+      expect(roomWith(kind, 'bridge'), kind).toBeGreaterThanOrEqual(reach + BRIDGE_ROOM);
+    }
+  });
+
+  it('takes more where high mountains can hide a bridge, which a change of one can reach as far around', () => {
+    const of = (...looks: readonly TerrainLook[]) => scenesOf({ cols: 3, rows: 1, cells: [0, 0, 0], looks })(24);
+    const [bare, bridged] = [of({ kind: 'mountain', size: 'large' }), of({ kind: 'mountain', size: 'large' }, 'bridge')];
+    expect(roomOf(bridged)).toBeGreaterThan(roomOf(bare));
+    const { influence, reach: { side, up } } = new Land(bridged).relief!;
+    expect(influence).toBeGreaterThanOrEqual(Math.max(side, up) + 2);
   });
 
   it('is another than one as large somewhere else', () => {

@@ -1,5 +1,5 @@
 import { CLIMB_ROOM, type ClimbCells } from './climb-cells.js';
-import { SIDES, besideIn, cellIn, centerIn, farFrom, type CellRect, type MapPoint } from './hex-layout.js';
+import { SIDES, besideIn, cellIn, cellsIn, centerIn, colIn, farFrom, rowIn, type CellRect, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import { shortOf, type Bands } from './tile-bands.js';
@@ -27,6 +27,8 @@ export const WAY_ORDER = 1;
 /** How far below a way the mountain that carries it has its foot, in cells. */
 export const BELOW = 0.8;
 const WEST = 3;
+/** How many columns to either side and rows north and south of a way a bridge is at most that it comes before in the order, and how far north of the middle of a cell of that it does, in cells. */
+const UNDER_BRIDGE = { cols: 1, up: 2, down: 3, before: 1 } as const;
 
 /** A point along the middle of a way or a water: where it is on the map, and half its width there, in cells. */
 export interface Stop extends MapPoint {
@@ -74,7 +76,11 @@ const ONWARD = [3, 2, 4, 1, 5] as const;
 
 /** The middles of the ways and waters of a scene in the cells that climb. Those through a cell are found once, when they are asked for. */
 export class ClimbWays {
-  constructor(private readonly scene: HexScene, private readonly cells: ClimbCells, private readonly bands: Bands | null) {}
+  private readonly bridges: ReadonlySet<number>;
+
+  constructor(private readonly scene: HexScene, private readonly cells: ClimbCells, private readonly bands: Bands | null) {
+    this.bridges = new Set(scene.bridges.map(({ cell }) => cell));
+  }
 
   /** What runs through a cell, the last on top; nothing where none climbs. */
   readonly linesIn = remembered((cell: number): readonly Line[] => {
@@ -157,6 +163,7 @@ export class ClimbWays {
     const middle = centerIn(scene, cell);
     const beside = besideIn(scene, cell);
     const passages = this.bands?.waysIn(cell) ?? [];
+    const latest = this.beforeBridges(cell);
     return passages.flatMap(({ terrain, look, isBridge, isLine, ends }) => {
       const wide = wideOf(look, scene.side);
       const isOwn = ground[cell] === terrain;
@@ -174,13 +181,23 @@ export class ClimbWays {
       // Where ways of two kinds meet both run on the one mountain that carries that.
       const isLevel = isKept || isAcross || passages.length > 1;
       const onMountainAt = ({ x, y }: MapPoint, turn: Turn): OnMountain => ({
-        order: isLevel ? middle.y + WAY_ORDER : turn.at + BELOW + 0.01,
+        order: Math.min(latest, isLevel ? middle.y + WAY_ORDER : turn.at + BELOW + 0.01),
         // Across the map it is east of the mountain that it goes round there.
         isShaded: isAcross ? turnFrom(ACROSS, x).value < 0 : waveAt(DOWN, y) > 0.1,
       });
       const buried = isOwn && leaving.length === 1 && beside.every((at, side) => side === leaving[0].side || (this.isSeen(at) && this.cells.isMountainous(at))) ? 1 : 0;
       return linesOf({ at: start, weight: 1, half: wide, buried }, out, onMountainAt).map(stops => ({ of: terrain, stops, box: boxAlong(stops), isBridge, isMarked: isLine && look.line !== null && !(isBridge && look.planks !== null), isKept, isLevel }));
     });
+  }
+
+  /** Where in the order from north to south the ways through a cell come at the latest: before the bridge that they come to, which lies on their end, and before one right south of them, whose towers and gates rise over them. */
+  private beforeBridges(cell: number): number {
+    const { scene, bridges } = this;
+    if (bridges.size === 0) return Infinity;
+    const [col, row] = [colIn(scene, cell), rowIn(scene, cell)];
+    const { cols, up, down, before } = UNDER_BRIDGE;
+    const near = cellsIn(scene, { west: col - cols, north: row - up, east: col + cols, south: row + down }).filter(at => bridges.has(at));
+    return Math.min(...near.map(at => centerIn(scene, at).y - before));
   }
 
   /** The water of the terrain `of` through a cell that climbs. */

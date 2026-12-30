@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { BridgePiece } from './bridge-paint.js';
 import { FAR_VIEWS } from './far-view.js';
-import { colIn, extentOf, numberIn, pastSide, rowIn, type CellRect, type MapPart } from './hex-layout.js';
+import { besideIn, cellsIn, centerIn, colIn, extentOf, numberIn, pastSide, rowIn, type CellRect, type MapPart } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { GROUND_ROOM, insideOf, scenesOf, scenesOfPart, terrainsOf, wholeBox, type HexScene } from './hex-scene.js';
 import { FILTERS } from './map-filter.js';
 import { partOf, roomOf } from './scene-part.js';
 import { STYLE_IDS, type StyleId } from './styles.js';
-import { BRIDGE_LOOKS, bridgeAlong, mapWithBridges, straightDown, straightOn, turning } from './testing/bridge-maps.js';
+import { BRIDGE_LOOKS, bridgeAlong, bridgeInMountains, inMountains, mapWithBridges, straightDown, straightOn, turning } from './testing/bridge-maps.js';
 import { letterMap } from './testing/letter-map.js';
 import { firstDifference, pixelWords, wholePicture } from './testing/picture-compare.js';
 import { Land } from './tile-land.js';
@@ -196,6 +196,155 @@ describe('a bridge', () => {
     landPainter(other)(half);
     expect(firstDifference(wholePicture(one), wholePicture(other))).toBeNull();
   });
+
+  describe('with a cell to keep clear', () => {
+    /** The pictures of a large bridge across the map, one over the other in a picture of the map, with some of its cells kept clear. */
+    const drawnOf = (style: StyleId, cells: number, clear: (bridge: readonly number[]) => readonly number[]) => {
+      const map = bridgeAlong(straightOn(cells, 0), bridgeOf('large'), { style });
+      const bridge = Array.from(map.cells).flatMap((look, cell) => (look === 3 ? [cell] : []));
+      const land = landOf({ ...map, keepClear: clear(bridge) });
+      const { right, bottom } = wholeBox(land.scene);
+      const words = new Map<number, string>();
+      for (const { left, top, pixels: { width, data } } of stretchesOf(land).flatMap(stretch => stretch.pieces())) {
+        for (let at = 0; at < data.length; at += 4) if (data[at + 3] > 0) words.set((top + Math.floor(at / 4 / width)) * right + left + at / 4 % width, data.slice(at, at + 4).join());
+      }
+      const middles = bridge.map(cell => centerIn(land.scene, cell).x * 24);
+      return { words, right, bottom, middles };
+    };
+    /** How far from the middle of a cell of the bridge the pixels are in columns that another picture has otherwise. */
+    const differingFrom = (middle: number, a: ReturnType<typeof drawnOf>, b: ReturnType<typeof drawnOf>) => (
+      [...new Set([...a.words.keys(), ...b.words.keys()])].filter(at => a.words.get(at) !== b.words.get(at)).map(at => Math.abs(at % a.right - middle))
+    );
+
+    it.each([['a gate house', 'eastern', 6], ['a dome', 'oasis', 6], ['towers on the piers', 'medieval', 6], ['statues on the piers', 'gothic', 6], ['flags on a truss', 'ironfaith', 6], ['a gate house at a hold', 'eastern', 17]] as const)('leaves out %s there, and nothing further off', (_, style, count) => {
+      const plain = drawnOf(style, count, () => []);
+      const differing = plain.middles.flatMap((middle, i) => [differingFrom(middle, plain, drawnOf(style, count, bridge => [bridge[i]]))]);
+      expect(differing.filter(some => some.length > 60).length).toBeGreaterThan(0);
+      expect(Math.max(...differing.flat())).toBeLessThan(24);
+    });
+
+    it.each(STYLE_IDS)('keeps what stands at its ends, and all that holds it: %s', style => {
+      const [plain, clear] = [drawnOf(style, 6, () => []), drawnOf(style, 6, bridge => [bridge[0], bridge[bridge.length - 1]])];
+      expect(differingFrom(0, plain, clear)).toEqual([]);
+    });
+
+    it('stands as before in the next cells, and tells that it has changed', () => {
+      const map = bridgeAlong(straightOn(6, 0), bridgeOf('large'));
+      const { cell } = landOf(map).scene.bridges[2];
+      const keys = [map, { ...map, keepClear: [cell] }, { ...map, keepClear: [0] }].map(each => stretchesOf(landOf(each))[0].key);
+      expect([keys[1] === keys[0], keys[2] === keys[0]]).toEqual([false, true]);
+    });
+  });
+
+  /** Every pixel of the bridge that nothing shows through, by where it is on the map, `width` pixels wide. */
+  const pixelsOf = (land: Land, width: number) => {
+    const words = new Map<number, string>();
+    for (const piece of stretchesOf(land).flatMap(stretch => stretch.pieces()).sort((a, b) => a.order - b.order)) {
+      const { left, top, pixels } = piece;
+      for (let at = 0; at < pixels.data.length; at += 4) {
+        const place = (top + Math.floor(at / 4 / pixels.width)) * width + left + at / 4 % pixels.width;
+        if (pixels.data[at + 3] === 255) words.set(place, pixels.data.slice(at, at + 3).join());
+        else if (pixels.data[at + 3] > 0) words.delete(place);
+      }
+    }
+    return words;
+  };
+  /** Which of those show something else in the picture of the map. */
+  const hiddenOf = (land: Land) => {
+    const { width, data } = wholePicture(land);
+    const words = pixelsOf(land, width);
+    expect(words.size).toBeGreaterThan(50);
+    return [...words].filter(([at, word]) => data.slice(at * 4, at * 4 + 3).join() !== word).map(([at]) => `${at % width},${Math.floor(at / width)}`);
+  };
+
+  describe('in the mountains', () => {
+    const onlyMountains = (map: HexMap): HexMap => ({ ...map, looks: ['mountain', ...map.looks.slice(1)] });
+    const cases = Object.entries({ 'across the map': straightOn, 'down to the east': straightOn, 'straight down': straightDown }).flatMap(([name, way], first) => [4, 7].map(count => ({ name, count, way: way(count, first) })));
+
+    it.each(cases)('is hidden by no mountain and by none of the ways that climb to it: $name, $count', ({ way }) => {
+      for (const [i, style] of STYLE_IDS.entries()) for (const climb of [inMountains, onlyMountains]) {
+        const { side, view } = LEVELS[i % 2];
+        const land = new Land(scenesOf(climb(bridgeAlong(way, bridgeOf(SIZES[i % 3]), { style })))(side, view));
+        // Clouds lie over all that there is.
+        if (!land.sky) expect(hiddenOf(land), style).toEqual([]);
+      }
+    });
+
+    it.each(STYLE_IDS)('is hidden by none of the mountains that the ways to it run along either: %s', style => {
+      for (const { side, view } of LEVELS.slice(0, 2)) for (const wide of [1, 3]) for (const isAcross of [true, false]) for (const off of [-1, 0, 1]) {
+        const land = new Land(scenesOf(bridgeInMountains('r', wide, isAcross, bridgeOf('large'), { off, style }))(side, view));
+        if (!land.sky) expect(hiddenOf(land), `${side} ${wide} ${isAcross} ${off}`).toEqual([]);
+      }
+    });
+
+    it('has the way that climbs to it in full sight at its foot', () => {
+      for (const { way } of cases) {
+        const { relief, scene, climbs } = landOf(inMountains(bridgeAlong(way, 'bridge')));
+        const grown = [...scene.terrain.keys()].flatMap(cell => relief!.standingOn(cell));
+        const shores = scene.bridges.flatMap(({ cell, ways }) => ways.filter(({ cells, to }) => cells === 0 && to === 'shore').map(({ side }) => ({ from: centerIn(scene, cell), to: centerIn(scene, besideIn(scene, cell)[side]) })));
+        expect([shores.length, grown.length > 50]).toEqual([2, true]);
+        for (const { from, to } of shores) for (const share of [0.55, 0.65, 0.75]) {
+          const [x, y] = [from.x + (to.x - from.x) * share, from.y + (to.y - from.y) * share];
+          expect(climbs!.isWayAt({ x, y })).toBe(true);
+          const before = grown.filter(({ x: atX, foot, height, prop }) => foot > y && height > (foot - y) * 24 && Math.abs(atX - x) * 24 < (height - (foot - y) * 24) * prop.width / prop.height / 2);
+          expect(before).toEqual([]);
+        }
+      }
+    });
+
+    it.each(LEVELS)('is the same from parts of it at $side pixels a cell', at => {
+      const { way } = cases[at.level];
+      expect(otherBlocks(inMountains(bridgeAlong(way, bridgeOf('large'), { style: STYLE_IDS[at.level] })), at)).toEqual([]);
+    }, 60_000);
+  });
+
+  describe.each(['city', 'forest'] as const)('with its ends in a %s', shore => {
+    const shoresOf = (style: StyleId) => [straightOn(5, 0), straightOn(5, 1), straightDown(5)].map(way => landOf(bridgeAlong(way, bridgeOf('large'), { style, shore })));
+
+    it.each(STYLE_IDS)('is hidden by nothing there: %s', style => {
+      for (const land of shoresOf(style)) expect(hiddenOf(land)).toEqual([]);
+    });
+
+    it.runIf(shore === 'city').each(STYLE_IDS)('stands on no house and before none: %s', style => {
+      for (const land of shoresOf(style)) {
+        const { width } = wholePicture(land);
+        const words = pixelsOf(land, width);
+        const houses = [...land.scene.terrain.keys()].flatMap(cell => land.city!.housesOf(cell)).map(house => land.city!.pieceOf(house));
+        const under = houses.filter(({ left, top, pixels }) => pixels.data.some((alpha, at) => at % 4 === 3 && alpha === 255 && words.has((top + Math.floor(at / 4 / pixels.width)) * width + left + (at >> 2) % pixels.width)));
+        expect(houses.length).toBeGreaterThan(20);
+        expect(under.map(({ left, top }) => `${left},${top}`)).toEqual([]);
+      }
+    });
+
+    it('is the same from parts of it', () => {
+      for (const [i, way] of [straightOn(6, 0), straightOn(6, 1), straightDown(6)].entries()) {
+        expect(otherBlocks(bridgeAlong(way, bridgeOf('large'), { shore, style: STYLE_IDS[i * 4] }), LEVELS[i % 2]), `way ${i}`).toEqual([]);
+      }
+    }, 60_000);
+  });
+
+  it.each(['town', 'forest'] as const)('leaves something of a single cell of a %s near it', shore => {
+    for (const [i, style] of STYLE_IDS.entries()) for (const way of [straightOn(4, 0), straightDown(4)]) {
+      const map = bridgeAlong(way, bridgeOf('large'), { style });
+      const { side, view } = LEVELS[i % 2];
+      const whole = scenesOf(map)(side, view);
+      const [col, row] = [colIn(whole, whole.bridges[0].cell), rowIn(whole, whole.bridges[0].cell)];
+      for (const at of cellsIn(whole, { west: col - 2, north: row - 2, east: col + 2, south: row + 2 }).filter(one => map.cells[one] === 0)) {
+        const land = new Land(scenesOf({ ...map, looks: [...map.looks, shore], cells: Array.from(map.cells, (look, one) => (one === at ? 4 : look)) })(side, view));
+        expect(land.propsOf(at).length, `${style} ${at}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('leaves something of a town in a single cell between it and a river in the mountains', () => {
+    const [cols, middle] = [11, 5];
+    const looks = { M: { kind: 'mountain', size: 'large' }, r: { kind: 'road', climb: 'natural' }, w: { kind: 'river', climb: 'natural' }, b: bridgeOf('large'), t: 'town' } as const;
+    for (const style of STYLE_IDS) for (const { side, view } of LEVELS.slice(0, 2)) for (const [col, row] of [[4, 5], [4, 7], [6, 5], [6, 7]]) {
+      const rows = Array.from({ length: 13 }, (_, y) => Array.from({ length: cols }, (_, x) => (x === col && y === row ? 't' : y === 6 ? (x === middle ? 'b' : 'r') : x === middle ? 'w' : 'M')).join(''));
+      const land = new Land(scenesOf({ ...letterMap(rows, looks), style })(side, view));
+      expect(land.propsOf(row * cols + col).length, `${style} ${side} ${col},${row}`).toBeGreaterThan(0);
+    }
+  }, 60_000);
 
   it('is not looked at where nothing of it can show', () => {
     const land = landOf(bridgeAlong(straightOn(8, 0), 'bridge'));

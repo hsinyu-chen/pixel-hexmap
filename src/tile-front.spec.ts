@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { BridgeCanvas } from './bridge-canvas.js';
+import { centerIn } from './hex-layout.js';
 import { hexScene, scenesOf, wholeBox } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
+import { bridgeAlong, bridgeInMountains, straightDown, straightOn } from './testing/bridge-maps.js';
 import { letterMap, seenAs, seenBut, type Seen } from './testing/letter-map.js';
 import { climbsOf, wildWays } from './testing/mountain-ways.js';
 import { differingPieces, pixelWords, wholePicture } from './testing/picture-compare.js';
@@ -8,7 +11,7 @@ import type { Box } from './tile-box.js';
 import { Land } from './tile-land.js';
 import { hash } from './tile-noise.js';
 import { frontPainter, piecesOf } from './tile-paint.js';
-import { emptyPixels } from './tile-pixels.js';
+import { emptyPixels, type Pixels } from './tile-pixels.js';
 import { CELL_SIDE, readTileRecipe, type WrittenRecipe } from './tile-recipe.js';
 import { boxOf } from './tile-relief.js';
 
@@ -150,6 +153,103 @@ describe('what is in front', () => {
       }
       expect(shares.length).toBeGreaterThan(200);
       expect(new Set(shares)).toEqual(new Set([0]));
+    });
+  });
+
+  describe('on a bridge and beside it', () => {
+    /** One whose deck is green, whose railings are red and whose sides are blue. */
+    const PAINTED = recipe({ bridge: { normal: { form: 'beams', color: '#0000ff', trim: '#ff0000', planks: '#00ff00' } } });
+    const WAYS = { 'across the map': straightOn(8, 0), 'down to the east': straightOn(8, 1), 'straight down': straightDown(8) };
+    /** What there is of the bridge in the box around somebody at a point, by its colour and by whether it hides them. */
+    const seenAt = (land: Land, picture: Pixels, x: number, y: number) => {
+      const [px, py] = [Math.floor(x * CELL_SIDE), Math.floor(y * CELL_SIDE)];
+      const box = { left: px - 5, top: py - 24, right: px + 5, bottom: py };
+      const front = frontPainter(land)(box, y * CELL_SIDE, land.wayAt({ x, y }));
+      const found = { deck: 0, rail: 0, side: 0, hiddenDeck: 0, hiddenRail: 0, hiddenSide: 0 };
+      for (let j = box.top; j < box.bottom; j++) for (let i = box.left; i < box.right; i++) {
+        const [r, g, b] = picture.data.subarray((j * picture.width + i) * 4);
+        const of = g > 2 * Math.max(r, b) ? 'deck' : r > 2 * Math.max(g, b) ? 'rail' : b > 2 * Math.max(r, g) ? 'side' : null;
+        if (!of) continue;
+        found[of]++;
+        if (front?.data[((j - box.top) * front.width + i - box.left) * 4 + 3] === 255) found[({ deck: 'hiddenDeck', rail: 'hiddenRail', side: 'hiddenSide' } as const)[of]]++;
+      }
+      return found;
+    };
+    const cases = Object.entries(WAYS).map(([name, sides]) => {
+      const land = new Land(scenesOf(bridgeAlong(sides, PAINTED))(CELL_SIDE));
+      return { name, land, picture: wholePicture(land), middles: land.scene.bridges.slice(1, -1).map(({ cell }) => centerIn(land.scene, cell)) };
+    });
+
+    it.each(cases)('are the railings to the south, and never the bridge itself, for somebody on it: $name', ({ name, land, picture, middles }) => {
+      const found = middles.map(({ x, y }) => ({ way: land.wayAt({ x, y }), ...seenAt(land, picture, x, y) }));
+      expect(found.map(({ way, hiddenDeck, hiddenSide }) => [way, hiddenDeck, hiddenSide])).toEqual(found.map(() => ['bridge', 0, 0]));
+      expect(Math.min(...found.map(({ deck }) => deck))).toBeGreaterThan(10);
+      if (name === 'across the map') for (const { rail, hiddenRail } of found) expect([hiddenRail >= 10, hiddenRail < rail]).toEqual([true, true]);
+    });
+
+    it('is the same railing wherever across the bridge they are', () => {
+      const [{ land, middles: [{ x, y }] }] = cases;
+      const box = { left: Math.floor(x * CELL_SIDE) - 5, top: 0, right: Math.floor(x * CELL_SIDE) + 5, bottom: Math.floor((y + 1) * CELL_SIDE) };
+      const hidden = Array.from({ length: 8 }, (_, i) => y * CELL_SIDE + i - 4).map(feet => frontPainter(land)(box, feet, 'bridge')!.data.join());
+      expect(new Set(hidden).size).toBe(1);
+    });
+
+    it('is all of the bridge for somebody north of it, and nothing of it for somebody south of it', () => {
+      const [{ land, picture, middles }] = cases;
+      for (const { x, y } of middles) {
+        const [north, south] = [-0.3, 0.45].map(off => ({ way: land.wayAt({ x, y: y + off }), ...seenAt(land, picture, x, y + off) }));
+        expect([north.way, north.hiddenDeck, north.hiddenRail]).toEqual([null, north.deck, north.rail]);
+        expect(north.deck).toBeGreaterThan(20);
+        expect([south.way, south.hiddenDeck, south.hiddenRail, south.hiddenSide]).toEqual([null, 0, 0, 0]);
+        expect(south.side).toBeGreaterThan(10);
+      }
+    });
+
+    it('is on the bridge also right before it, where its first cell begins, and not further off on the way or beside it', () => {
+      const [{ land }] = cases;
+      const [{ cell }] = land.scene.bridges;
+      const { x, y } = centerIn(land.scene, cell);
+      expect([-0.6, -0.9, -1.5].map(off => land.wayAt({ x: x + off, y }))).toEqual(['bridge', 'bridge', null]);
+      expect(land.wayAt({ x: x - 0.9, y: y - 0.4 })).toBeNull();
+    });
+
+    it('is nothing further north than somebody on a way in the mountains south of one', () => {
+      const land = new Land(scenesOf(bridgeInMountains('r', 1, false, { kind: 'bridge', size: 'large' }))(CELL_SIDE));
+      const [{ cell }] = land.scene.bridges;
+      const { x, y } = centerIn(land.scene, cell);
+      let onWay = 0;
+      for (let down = 0.9; down < 3; down += 0.1) for (let aside = -0.6; aside < 0.7; aside += 0.1) {
+        const at = { x: x + aside, y: y + down };
+        const way = land.wayAt(at);
+        if (!land.climbs!.isWayAt(at) || typeof way !== 'number') continue;
+        onWay++;
+        const [px, feet] = [Math.floor(at.x * CELL_SIDE), at.y * CELL_SIDE];
+        const box = { left: px - 5, top: Math.floor(feet) - 12, right: px + 5, bottom: Math.floor(feet) };
+        const [hidden, unhidden] = [way, null].map(on => frontPainter(land)(box, feet, on)?.data);
+        // On the way no more is in front than where there is none.
+        for (let i = 3; hidden && i < hidden.length; i += 4) expect(hidden[i]).toBeLessThanOrEqual(unhidden?.[i] ?? 0);
+      }
+      expect(onWay).toBeGreaterThan(20);
+    });
+
+    it('is no shade on the bridge itself', () => {
+      const canvas = new BridgeCanvas(0, 4, 4);
+      canvas.start(0);
+      canvas.on(2, true);
+      for (const x of [0, 1]) canvas.put(x, 1, [10, 20, 30]);
+      canvas.on(3, false);
+      canvas.put(0, 1, [0, 0, 0], 0.22);
+      canvas.put(1, 1, [0, 0, 0], 0.6);
+      canvas.put(2, 1, [0, 0, 0], 0.22);
+      const { decks, rows } = canvas.cutStanding()!;
+      expect([[...decks], [...rows]]).toEqual([[1, 0, 0], [1, 2, 2]]);
+    });
+
+    it('is the same in pieces as at once', () => {
+      const [{ land, middles: [{ y }] }] = cases;
+      const paint = frontPainter(land);
+      const whole = wholeBox(land.scene);
+      for (const onWay of ['bridge', null] as const) expect(differingPieces(piece => paint(piece, y * CELL_SIDE, onWay) ?? emptyPixels(piece.right - piece.left, piece.bottom - piece.top), piecesOf(whole, () => 48 * 13), paint(whole, y * CELL_SIDE, onWay)!)).toEqual([]);
     });
   });
 

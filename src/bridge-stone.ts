@@ -147,7 +147,8 @@ function housesOf({ look, isStraightAt, stretch: { from, to, length, ends, cells
 
 /** Puts what a bridge has on its piers on both sides of one; towers go down along it. */
 function putPier(site: Site, at: number): void {
-  const { look, parts, half, stretch } = site;
+  const { look, parts, half, isKeptClear, stretch } = site;
+  if (isKeptClear(at)) return;
   if (look.piers === 'turrets') putBeside(site, parts.piers, at, half + 1.5, Math.max(3, stretch.deckAt(at) - 10));
   else putBeside(site, parts.piers, at);
 }

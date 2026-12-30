@@ -33,6 +33,8 @@ export interface Site {
   readonly facingAt: (at: number) => Facing;
   /** Whether the bridge goes on past a gate house at a place as it came to it. */
   readonly isStraightAt: (at: number) => boolean;
+  /** Whether a place is in a cell to keep clear, where nothing stands but what is there at an end and what holds the bridge. */
+  readonly isKeptClear: (at: number) => boolean;
   /** Puts a picture with its foot `off` the middle of the bridge at a place along it. */
   readonly put: (picture: Drawn, at: number, off: number, up?: number) => void;
   readonly build: (solid: Solid) => void;
@@ -180,8 +182,8 @@ const MIDDLE = { pavilion: putPavilion, kiosk: putKiosk } as const;
 
 /** Puts up the gate house or the like that the bridge has. */
 export function putHouse(site: Site, at: number): void {
-  const { look: { middle }, parts, half, facingAt, put } = site;
-  if (middle !== 'pavilion' && middle !== 'kiosk') return;
+  const { look: { middle }, parts, half, facingAt, isKeptClear, put } = site;
+  if ((middle !== 'pavilion' && middle !== 'kiosk') || isKeptClear(at)) return;
   if (facingAt(at).isLevel) put(parts.middle!, at, half - 0.5);
   else MIDDLE[middle](site, at);
 }

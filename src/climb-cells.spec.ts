@@ -12,8 +12,8 @@ const LETTERS = Object.keys(LOOKS);
 const sceneOf = (map: HexMap): HexScene => scenesOf(map)(12);
 
 /** `rows` with `^` for each cell that climbs. */
-function climbing(rows: readonly string[]): string[] {
-  const cells = cellsOf(sceneOf(letterMap(rows, LOOKS)));
+function climbing(rows: readonly string[], looks = LOOKS): string[] {
+  const cells = cellsOf(sceneOf(letterMap(rows, looks)));
   return rows.map((row, r) => [...row].map((letter, c) => (cells.climbs(r * row.length + c) ? '^' : letter)).join(''));
 }
 
@@ -109,6 +109,19 @@ describe('a river that a way goes over', () => {
 
   it('has the way flat where it is wider than a cell on one side', () => {
     expect(climbing(['mmwwmm', 'mmwwmm', 'rrrrrr', 'mwmmmm', 'mwmmmm'])).toEqual(['mmwwmm', 'mmwwmm', '^^r^^^', 'mwmmmm', 'm^mmmm']);
+  });
+});
+
+describe('a cell beside a bridge', () => {
+  const WITH_BRIDGE = { ...LOOKS, b: 'bridge' as const };
+
+  it('is flat where it is a river, and climbs where it is the way that comes to the bridge', () => {
+    expect(climbing(['mmwmm', 'mmwmm', 'rrbrr', 'mmwmm', 'mmwmm'], WITH_BRIDGE)).toEqual(['mm^mm', 'mmwmm', '^^b^^', 'mmwmm', 'mm^mm']);
+  });
+
+  it('goes by the land beside it without the bridge', () => {
+    expect(climbing(['mmmmm', 'gmgmm', 'rrbbr', 'rmmmm', 'mmmmm'], WITH_BRIDGE)[2][1]).toBe('^');
+    expect(climbing(['mmmmm', 'gmgmm', 'rrggr', 'rmmmm', 'mmmmm'], WITH_BRIDGE)[2][1]).toBe('r');
   });
 });
 
