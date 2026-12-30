@@ -15,6 +15,22 @@ export type BoxShapeKind = typeof BOX_SHAPES[number];
 export const BUILDING_FORMS = ['gabled', 'curved', 'flat', 'tower', 'spire'] as const;
 export type BuildingForm = typeof BUILDING_FORMS[number];
 
+/** What a bridge can be: planks on posts, on ropes or on boats; arches of stone; a level deck on piers; one between two trusses; or one that hangs on a curved cable or on straight ones. */
+export const BRIDGE_FORMS = ['planks', 'rope', 'boats', 'arches', 'beams', 'truss', 'cables', 'stays'] as const;
+export type BridgeForm = typeof BRIDGE_FORMS[number];
+
+/** What stands at both sides of the ends of a large bridge, and with it what goes over the way between them. */
+export const BRIDGE_ENDS = ['turrets', 'spires', 'domes', 'horns', 'gates', 'clocks', 'posts', 'beacons', 'scrap'] as const;
+export type BridgeEnds = typeof BRIDGE_ENDS[number];
+
+/** What stands over the way in the middle of a large bridge of stone, or hangs at the pylons of one with cables. */
+export const BRIDGE_MIDDLES = ['pavilion', 'kiosk', 'signs'] as const;
+export type BridgeMiddle = typeof BRIDGE_MIDDLES[number];
+
+/** What stands on the piers of a large bridge. */
+export const BRIDGE_PIERS = ['turrets', 'statues', 'flags'] as const;
+export type BridgePiers = typeof BRIDGE_PIERS[number];
+
 /** The most of each part a recipe keeps; what is over is left out. */
 export const TILE_LIMITS = { layers: 6, props: 3, shapes: 12, side: CELL_SIDE, gateSide: 32, colors: 12 } as const;
 
@@ -26,7 +42,7 @@ export const MIN_STRIP = 2;
 export const TILE_PARAMS = {
   /** How many props stand on it, and how narrow the lanes of a city are. */
   density: ['sparse', 'normal', 'dense'],
-  /** How large its props and its buildings are. */
+  /** How large its props, its buildings and its bridge are. */
   size: ['small', 'normal', 'large'],
   /** Whether its props and its buildings are scattered, in rows or one to a cell. */
   layout: ['scattered', 'rows', 'each'],

@@ -33,6 +33,9 @@ const RECIPES: readonly Fields[] = [
   { ground: { base: COLOR }, strip: { width: 2, wall: { rises: 8, fence: { posts: 6, rails: 2 } } }, material: 'hedge' },
   { ground: { base: COLOR }, gate: { across: { ...picture, width: 32 }, down: picture, slanted: picture } },
   { ground: { base: COLOR }, buildings: { form: 'gabled', walls: [COLOR], roofs: [COLOR], beams: COLOR, panels: COLOR, windows: [COLOR], shines: [COLOR], signs: [COLOR], shops: [COLOR], storeys: 2, width: 9 }, props: [{ name: 'tree', amount: 2, width: 8, height: 8, grows: false, shapes: shapes.slice(2, 3) }] },
+  { ground: { base: COLOR }, bridge: { small: { form: 'boats', color: COLOR, trim: COLOR, planks: COLOR }, normal: { form: 'beams', color: COLOR }, large: { form: 'arches', color: COLOR, trim: COLOR, planks: COLOR, roof: COLOR, lamp: COLOR, inlay: COLOR, ends: 'domes', middle: 'kiosk', piers: 'statues' } }, size: 'large' },
+  { ground: { base: COLOR }, bridge: { large: { form: 'cables', color: COLOR, shines: COLOR, middle: 'signs' } } },
+  { ground: { base: COLOR }, bridge: { form: 'rope', color: COLOR, trim: COLOR } },
 ];
 
 /** Numbers around the ends of every range, and how long lists are that are just full or one over. */
@@ -59,8 +62,8 @@ function* changed(value: Json): Generator<Json> {
   }
 }
 
-/** What the schema leaves to `readTileRecipe`: a prop with `pixels` that grows, characters without a colour, and what a fence has no place for. */
-const BEYOND_SCHEMA = /cannot be drawn larger|Characters without a colour|A `fence` has neither/;
+/** What the schema leaves to `readTileRecipe`: a prop with `pixels` that grows, characters without a colour, and what a fence or a form of bridge has no place for. */
+const BEYOND_SCHEMA = /cannot be drawn larger|Characters without a colour|A `fence` has neither|Only a bridge of/;
 
 /** What the schema and `readTileRecipe` do not agree on; empty where they do. */
 function difference(recipe: Json): string[] {

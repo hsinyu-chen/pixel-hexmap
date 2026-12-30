@@ -1,6 +1,6 @@
 import { isAbsent } from './tile-fields.js';
 import { colorOf, lightness, mixed, rgbOf, type Ink, type Rgb } from './tile-pixels.js';
-import { ABOVE_WORDS, MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, namedParams, type TileParam, type TileParamValues, type TileRecipe, type TileStrip, type WrittenRecipe } from './tile-recipe.js';
+import { ABOVE_WORDS, MAX_LEVEL, MIN_STRIP, TILE_PARAM_KEYS, namedParams, type LargeBridgeBuild, type TileParam, type TileParamValues, type TileRecipe, type TileStrip, type WrittenRecipe } from './tile-recipe.js';
 import type { SpillLook } from './tile-spill.js';
 import { clamp } from './tile-values.js';
 import { materialOf } from './wall-materials.js';
@@ -22,6 +22,8 @@ export const DENSITY_SCALES: Readonly<Record<TileParamValues['density'], number>
 export const SIZE_SCALES: Readonly<Record<TileParamValues['size'], number>> = { small: 0.75, normal: 1, large: 1.5 };
 /** How many times as wide a strip is that is no wall. */
 const WIDTH_SCALES: Readonly<Record<TileParamValues['width'], number>> = { narrow: 2 / 3, normal: 1, wide: 1.5, highway: 7 / 3 };
+/** Which of the sizes a bridge is built as, for each: the first that it has. */
+const NEAREST_SIZES: Readonly<Record<TileParamValues['size'], readonly TileParamValues['size'][]>> = { small: ['small', 'normal', 'large'], normal: ['normal', 'large', 'small'], large: ['large', 'normal', 'small'] };
 /** How far a terrain spills where nothing stops it, in cells. */
 const SPILL_REACHES: Readonly<Record<TileParamValues['spill'], number>> = { none: 0, slight: 0.25, wide: 0.5, far: 0.75 };
 /** How much of that it covers whole, and how fine what it covers past that is. */
@@ -67,17 +69,24 @@ export function hasStraightEdges(recipe: TileRecipe): boolean {
 
 /** Whether `recipe` is land that fills its cells, so that it can spill out of them. */
 function canSpill(recipe: TileRecipe): boolean {
-  return !recipe.liquid && !recipe.strip && !recipe.gate && !hasStraightEdges(recipe) && !standsAround(recipe);
+  return !recipe.liquid && !recipe.strip && !recipe.gate && !recipe.bridge && !hasStraightEdges(recipe) && !standsAround(recipe);
 }
 
 /** Whether `recipe` is a strip that lies flat, for people to go along. */
-function isWay({ strip }: TileRecipe): boolean {
+export function isWay({ strip }: TileRecipe): boolean {
   return strip !== undefined && !strip.wall;
 }
 
 /** Whether `recipe` goes up where it runs between mountains. */
 export function isClimbing(recipe: TileRecipe): boolean {
   return paramsOf(recipe).climb === 'natural' && (recipe.liquid || isWay(recipe));
+}
+
+/** How the bridge that `recipe` is, is built in its size; null for one that is none. */
+export function bridgeBuildOf(recipe: TileRecipe): LargeBridgeBuild | null {
+  const { bridge } = recipe;
+  const size = bridge && NEAREST_SIZES[paramsOf(recipe).size].find(one => bridge[one]);
+  return size ? bridge[size]! : null;
 }
 
 /** How `recipe` spills over the land beside it; null for one that does not. */
@@ -92,11 +101,11 @@ export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
   const isCity = recipe.buildings !== undefined;
   const matters: Readonly<Record<TileParam, boolean>> = {
     density: grows || ((isCity || recipe.props.length > 0) && paramsOf(recipe).layout !== 'each'),
-    size: isCity || recipe.props.length > 0 || recipe.gate !== undefined,
+    size: isCity || recipe.props.length > 0 || recipe.gate !== undefined || recipe.bridge !== undefined,
     layout: isCity || recipe.props.some(({ grows }) => !grows),
     land: canStandAround(recipe),
     tone: true,
-    edge: !standsAround(recipe) && !recipe.strip?.wall && !recipe.gate,
+    edge: !standsAround(recipe) && !recipe.strip?.wall && !recipe.gate && !recipe.bridge,
     width: isWay(recipe),
     material: recipe.strip?.wall !== undefined || recipe.gate !== undefined,
     markings: isWay(recipe) && recipe.strip?.line !== undefined,

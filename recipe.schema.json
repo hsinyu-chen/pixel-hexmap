@@ -263,6 +263,112 @@
       },
       "description": "The buildings of a city, whose props take the place of one now and then. Not for a liquid, a strip or a gate, nor with props that grow."
     },
+    "bridge": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "small": {
+              "$ref": "#/$defs/bridgeBuild",
+              "description": "A narrow one, for people on foot."
+            },
+            "normal": {
+              "$ref": "#/$defs/bridgeBuild",
+              "description": "One as wide as a road."
+            },
+            "large": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "form",
+                "color"
+              ],
+              "properties": {
+                "form": {
+                  "enum": [
+                    "planks",
+                    "rope",
+                    "boats",
+                    "arches",
+                    "beams",
+                    "truss",
+                    "cables",
+                    "stays"
+                  ],
+                  "description": "`planks`: a deck of planks on posts. `rope`: planks that hang on ropes. `boats`: planks on boats. `arches`: arches of stone. `beams`: a level deck on piers. `truss`: a deck between two trusses. `cables`: one that hangs on a curved cable between pylons. `stays`: one on straight cables from the tops of its pylons."
+                },
+                "color": {
+                  "$ref": "#/$defs/color",
+                  "description": "The colour of what it is built of."
+                },
+                "trim": {
+                  "$ref": "#/$defs/color",
+                  "description": "The colour of its rails, ropes, trusses or cables, or of the boats that carry it; one that goes with what it is built of without it."
+                },
+                "planks": {
+                  "$ref": "#/$defs/color",
+                  "description": "The colour of the planks one goes over it on; the ground of the terrain without it, but for `planks`, `rope` and `boats`, whose planks have the `color`."
+                },
+                "roof": {
+                  "$ref": "#/$defs/color",
+                  "description": "The colour of its roofs and banners; that of its trim without it."
+                },
+                "lamp": {
+                  "$ref": "#/$defs/color",
+                  "description": "The colour of its lamps, which shine under a filter with `lights`, at night for one; none without it."
+                },
+                "inlay": {
+                  "$ref": "#/$defs/color",
+                  "description": "The colour of the strip along the middle of the way over it; none without it."
+                },
+                "shines": {
+                  "$ref": "#/$defs/color",
+                  "description": "The colour that the edges and the cables of one with `cables` or `stays` have, and shine in under a filter with `lights`, at night for one."
+                },
+                "ends": {
+                  "enum": [
+                    "turrets",
+                    "spires",
+                    "domes",
+                    "horns",
+                    "gates",
+                    "clocks",
+                    "posts",
+                    "beacons",
+                    "scrap"
+                  ],
+                  "description": "What stands at both sides of its ends. Not for one with `cables` or `stays`."
+                },
+                "middle": {
+                  "enum": [
+                    "pavilion",
+                    "kiosk",
+                    "signs"
+                  ],
+                  "description": "What stands in its middle where it is long enough: a `pavilion` or a `kiosk` on one with `arches`, or `signs` on one with `cables` or `stays`."
+                },
+                "piers": {
+                  "enum": [
+                    "turrets",
+                    "statues",
+                    "flags"
+                  ],
+                  "description": "What stands on its piers where it is long enough. For one with `arches` or a `truss`."
+                }
+              },
+              "description": "One about twice as wide."
+            }
+          },
+          "minProperties": 1,
+          "description": "A bridge by its `size`; one that is left out is built as the nearest of the others. The ground of the terrain is what one goes over it on."
+        },
+        {
+          "$ref": "#/$defs/bridgeBuild"
+        }
+      ],
+      "description": "It is a bridge: what is around its cells, water most of all, goes on under it. One that says how it is built and not for which `size` is a normal one. Not for a liquid, a strip, a gate or a city."
+    },
     "props": {
       "type": "array",
       "maxItems": 3,
@@ -394,7 +500,7 @@
           }
         ]
       },
-      "description": "What stands on it. Nothing does on a wall and in a gate."
+      "description": "What stands on it. Nothing does on a wall, in a gate and on a bridge."
     },
     "density": {
       "enum": [
@@ -410,7 +516,7 @@
         "normal",
         "large"
       ],
-      "description": "How large its props and its buildings are."
+      "description": "How large its props, its buildings and its bridge are."
     },
     "layout": {
       "enum": [
@@ -615,6 +721,26 @@
       },
       "then": {
         "properties": {
+          "props": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "bridge"
+        ]
+      },
+      "then": {
+        "properties": {
+          "liquid": {
+            "const": false
+          },
+          "strip": false,
+          "gate": false,
+          "buildings": false,
           "props": {
             "maxItems": 0
           }
@@ -1324,6 +1450,42 @@
         }
       },
       "description": "A picture of shapes on a canvas."
+    },
+    "bridgeBuild": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "color"
+      ],
+      "properties": {
+        "form": {
+          "enum": [
+            "planks",
+            "rope",
+            "boats",
+            "arches",
+            "beams",
+            "truss",
+            "cables",
+            "stays"
+          ],
+          "description": "`planks`: a deck of planks on posts. `rope`: planks that hang on ropes. `boats`: planks on boats. `arches`: arches of stone. `beams`: a level deck on piers. `truss`: a deck between two trusses. `cables`: one that hangs on a curved cable between pylons. `stays`: one on straight cables from the tops of its pylons."
+        },
+        "color": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of what it is built of."
+        },
+        "trim": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of its rails, ropes, trusses or cables, or of the boats that carry it; one that goes with what it is built of without it."
+        },
+        "planks": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of the planks one goes over it on; the ground of the terrain without it, but for `planks`, `rope` and `boats`, whose planks have the `color`."
+        }
+      },
+      "description": "How a bridge is built."
     }
   }
 }

@@ -300,6 +300,60 @@ describe('readTileRecipe', () => {
     });
   });
 
+  describe('a bridge', () => {
+    const COLOR = '#808080';
+    const SMALL = { form: 'rope', color: COLOR, trim: COLOR, planks: COLOR };
+    const LARGE = { form: 'arches', color: COLOR, trim: COLOR, planks: COLOR, roof: COLOR, lamp: COLOR, inlay: COLOR, ends: 'domes', middle: 'kiosk', piers: 'statues' };
+    const readBridge = (bridge: unknown, more: object = {}) => {
+      const { recipe, problems } = read({ ground: GROUND, bridge, ...more });
+      return { bridge: recipe.bridge, props: recipe.props, problems };
+    };
+
+    it('is read as written, by its sizes', () => {
+      const bridge = { small: SMALL, normal: { form: 'beams', color: COLOR }, large: LARGE };
+      expect(readBridge(bridge)).toEqual({ bridge, props: [], problems: [] });
+    });
+
+    it('is a normal one where it says no size', () => {
+      expect(readBridge(SMALL)).toEqual({ bridge: { normal: SMALL }, props: [], problems: [] });
+      expect(readBridge({ ...SMALL, normal: null, large: undefined })).toEqual({ bridge: { normal: SMALL }, props: [], problems: [] });
+      expect(readBridge({ form: 'beams' }).bridge).toBeUndefined();
+    });
+
+    it('is left out without any size', () => {
+      expect(readBridge({})).toEqual({ bridge: undefined, props: [], problems: ['bridge: A bridge needs `small`, `normal` or `large`, so `bridge` is left out.'] });
+    });
+
+    it('has what only a large one has in no other, with a warning', () => {
+      for (const written of [{ normal: { ...SMALL, lamp: COLOR } }, { ...SMALL, lamp: COLOR }]) {
+        const { bridge, problems } = readBridge(written);
+        expect([bridge, problems]).toEqual([{ normal: SMALL }, [expect.stringMatching(/lamp: Left out: only a `large` bridge/)]]);
+      }
+    });
+
+    it('warns of what does nothing with its form', () => {
+      const problemsOf = (large: object) => readBridge({ large: { color: COLOR, ...large } }).problems.map(problem => problem.split(':')[0]);
+      expect(problemsOf({ form: 'arches', ends: 'domes', middle: 'pavilion', piers: 'flags' })).toEqual([]);
+      expect(problemsOf({ form: 'stays', middle: 'signs', shines: COLOR })).toEqual([]);
+      expect(problemsOf({ form: 'cables', ends: 'domes', middle: 'kiosk', piers: 'flags' })).toEqual(['bridge.large.ends', 'bridge.large.middle', 'bridge.large.piers']);
+      expect(problemsOf({ form: 'arches', middle: 'signs', shines: COLOR })).toEqual(['bridge.large.shines', 'bridge.large.middle']);
+      expect(problemsOf({ form: 'planks', ends: 'posts', piers: 'flags' })).toEqual(['bridge.large.piers']);
+    });
+
+    it('is left out of a liquid, a strip, a gate and a city, with a warning', () => {
+      const picture = { width: 8, height: 8, shapes: [BOX] };
+      const props = [{ name: '', amount: 5, width: 12, height: 14, grows: false, shapes: [{ ...BOX, glow: false }] }];
+      for (const other of [{ liquid: true }, { strip: { width: 6 } }, { gate: { across: picture } }, { buildings: { form: 'flat', walls: [COLOR], roofs: [COLOR] }, props }]) {
+        const { bridge, problems } = readBridge(SMALL, other);
+        expect([bridge, problems.filter(problem => problem.startsWith('bridge:')).length], JSON.stringify(other)).toEqual([undefined, 1]);
+      }
+    });
+
+    it('has nothing standing on it, with a warning', () => {
+      expect(readBridge(SMALL, { props: [{ shapes: [BOX] }] })).toEqual({ bridge: { normal: SMALL }, props: [], problems: ['props: Nothing stands on a bridge, so `props` is left out.'] });
+    });
+  });
+
   it('warns of a key it does not know', () => {
     expect(read({ ground: GROUND, colour: 'red' }).problems).toEqual(['colour: Unknown key.']);
   });

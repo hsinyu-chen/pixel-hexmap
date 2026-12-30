@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { BRIDGE_ROOM, type BridgeCell, type BridgeWay } from './bridge-cells.js';
 import { FAR_VIEWS } from './far-view.js';
+import { besideIn, cellsIn, numberIn, pastSide } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
 import { scenesOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import { BRIDGE_LOOKS, mapWithBridges } from './testing/bridge-maps.js';
 import { letterMap, seenAs } from './testing/letter-map.js';
 import { MOUNTAIN_LOOKS, wildMountains } from './testing/mountain-ways.js';
 import { pixelWords, wholePicture } from './testing/picture-compare.js';
-import { partOf } from './scene-part.js';
+import { partOf, roomOf } from './scene-part.js';
 import { changedBoxes, isSamePart } from './tile-change.js';
 import { hash } from './tile-noise.js';
 import { Land } from './tile-land.js';
@@ -157,4 +160,80 @@ describe('isSamePart', () => {
     expect(isSamePart(partOf(short, middle), partOf(long, middle))).toBe(false);
     expect(isSamePart(partOf(short, start), partOf(long, start))).toBe(true);
   });
+});
+
+describe('isSamePart on a map with bridges', () => {
+  const [SIZE, BLOCK] = [160, 8];
+
+  it('tells of a bridge that goes on another way outside of the part', () => {
+    const [before, next] = ['wbbbbbbbbbbbbw', 'wbbbbbbbbbbbww'].map(row => partOf(scenesOf(letterMap(['w'.repeat(14), row, 'w'.repeat(14)], BRIDGE_LOOKS))(12), { west: 0, north: 0, east: 5, south: 2 }));
+    expect([before.terrain, before.ground].map(cells => cells.join())).toEqual([next.terrain, next.ground].map(cells => cells.join()));
+    expect([isSamePart(before, next), isSamePart(before, before)]).toEqual([false, true]);
+    expect(boxesBetween(before, next).length).toBeGreaterThan(0);
+  });
+
+  /** What the bridges in the block at `west` and `north` are drawn by: which way they run, along all of the stretches in it or next to it and a little past the holds these end at. */
+  function drawnBy(scene: HexScene, west: number, north: number): string {
+    const all = new Map(scene.bridges.map(bridge => [bridge.cell, bridge]));
+    const past = (from: BridgeCell, { side, cells, to }: BridgeWay) => {
+      const run: string[] = [];
+      let [at, by] = [from, side];
+      for (let i = 0; i < cells + (to === 'hold' ? 5 : 0); i++) {
+        at = all.get(besideIn(scene, at.cell)[by])!;
+        run.push(`${at.isHold} ${by}`);
+        by = at.ways.find(way => way.side !== (by + 3) % 6)!.side;
+      }
+      return `${side} ${cells} ${to}: ${run.join()}`;
+    };
+    return cellsIn(scene, { west: west - 2, north: north - 2, east: west + BLOCK + 1, south: north + BLOCK + 1 })
+      .flatMap(cell => (all.has(cell) ? [`${cell} ${all.get(cell)!.isHold} ${all.get(cell)!.ways.map(way => past(all.get(cell)!, way)).join(' ')}`] : [])).join('\n');
+  }
+
+  it('takes the part around a block to tell that a bridge turns past the hold that a stretch in the block ends at', () => {
+    const cols = 90;
+    const at = { west: 24, north: 24 };
+    /** A bridge from the south of the block on by `side`, which turns after `straight` cells. */
+    const bridgeFrom = (off: number, side: number, straight: number) => {
+      const cells = Array<number>(cols * 80).fill(0);
+      let [col, row] = [at.west + off, at.north + BLOCK - 1];
+      for (let i = 0; i < 42; i++) {
+        cells[row * cols + col] = 1;
+        [col, row] = pastSide(col, row, i < straight ? side : side + 1);
+      }
+      return scenesOf({ cols, rows: 80, looks: ['sea', 'bridge'], cells })(24);
+    };
+    const pairs = Array.from({ length: BLOCK }, (_, off) => [1, 2].flatMap(side => Array.from({ length: 10 }, (_, i) => [bridgeFrom(off, side, 42), bridgeFrom(off, side, 10 + i)] as const))).flat();
+    const missed = (room: number) => pairs.filter(([before, next]) => {
+      const [was, now] = [before, next].map(scene => partOf(scene, { west: at.west - room, north: at.north - room, east: at.west + BLOCK - 1 + room, south: at.north + BLOCK - 1 + room }));
+      return isSamePart(was, now) && drawnBy(before, at.west, at.north) !== drawnBy(next, at.west, at.north);
+    }).length;
+    expect(missed(BRIDGE_ROOM)).toBe(0);
+    expect(missed(10)).toBeGreaterThan(0);
+  });
+
+  it('has all that a block with bridges is drawn by, wherever a cell changes, and is the same far from that', () => {
+    const map = mapWithBridges(6, SIZE, SIZE);
+    const before = scenesOf(map)(24);
+    const room = roomOf(before);
+    let [others, bridges] = [0, 0];
+    for (let i = 0; i < 10; i++) {
+      const at = [0, 1].map(axis => 60 + Math.floor(hash(i, axis, 21) * 40));
+      const changed = numberIn(before, at[0], at[1]);
+      const next = scenesOf({ ...map, cells: Array.from(map.cells, (look, cell) => (cell === changed ? (look + 1 + i % 5) % map.looks.length : look)) })(24);
+      for (let north = 0; north < SIZE; north += BLOCK) for (let west = 0; west < SIZE; west += BLOCK) {
+        const [was, now] = [before, next].map(scene => partOf(scene, { west: west - room, north: north - room, east: west + BLOCK - 1 + room, south: north + BLOCK - 1 + room }));
+        const off = Math.max(west - at[0], at[0] - west - BLOCK + 1, north - at[1], at[1] - north - BLOCK + 1);
+        if (isSamePart(was, now)) {
+          if (off > 2 * room) continue;
+          const drawn = [before, next].map(scene => drawnBy(scene, west, north));
+          expect(drawn[1], `${west}, ${north} with ${at.join()}`).toBe(drawn[0]);
+          bridges += drawn[0] === '' ? 0 : 1;
+        } else {
+          others++;
+          expect(off, `${west}, ${north} with ${at.join()}`).toBeLessThanOrEqual(2 * room);
+        }
+      }
+    }
+    expect([others > 10, bridges > 10]).toEqual([true, true]);
+  }, 120_000);
 });

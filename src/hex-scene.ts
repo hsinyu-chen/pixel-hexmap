@@ -1,3 +1,5 @@
+import { besideOf, bridgeCellsOf, type BridgeCell } from './bridge-cells.js';
+import { groundUnderBridges } from './bridge-ground.js';
 import { CLOSE, type FarView } from './far-view.js';
 import { mapSpan, wholeOf, type GridSize, type MapPart } from './hex-layout.js';
 import { UNSEEN, assertHexMap, type HexMap } from './hex-map.js';
@@ -10,7 +12,7 @@ import { shownGround, type FootedTerrain, type Footing } from './tile-ground.js'
 import { recipeIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { marksOf, type Mark } from './tile-marks.js';
-import { hasStraightEdges, inkOf, paramsOf, spillOf, standsAround, stripOf } from './tile-params.js';
+import { bridgeBuildOf, hasStraightEdges, inkOf, paramsOf, spillOf, standsAround, stripOf } from './tile-params.js';
 import { colorOf, rgbOf } from './tile-pixels.js';
 import { CELL_SIDE, namedParams, type TileParam, type TileParamValues, type TileRecipe } from './tile-recipe.js';
 import { isRecord } from './tile-values.js';
@@ -70,6 +72,8 @@ export interface HexScene {
   readonly marked: ReadonlySet<number>;
   /** The pictures over the towns, each in the middle of all the cells of one. */
   readonly marks: readonly Mark[];
+  /** The bridges, cell by cell from north to south; empty without any. What {@link land}, {@link ground} and {@link under} have in those cells is what goes on under them. */
+  readonly bridges: readonly BridgeCell[];
   /** The outlines of the cells show. */
   readonly gridLines: boolean;
 }
@@ -186,14 +190,19 @@ export function terrainsOf(map: Pick<HexMap, 'looks' | 'style' | 'scale'>): Terr
   };
 }
 
-function scenesIn(part: MapPart, terrain: Int16Array, { recipes, lands, footed, ...own }: Terrains, more: Pick<HexScene, 'marked' | 'gridLines'>, rings = Infinity): SceneAt {
-  const land = terrain.map(of => (of === UNSEEN ? UNSEEN : lands[of]));
-  const ground = shownGround(terrain, part, footed, land, rings);
+function scenesIn(part: MapPart, terrain: Int16Array, { recipes, lands, footed, ...keys }: Terrains, more: Pick<HexScene, 'marked' | 'gridLines'>, rings = Infinity): SceneAt {
+  const own = terrain.map(of => (of === UNSEEN ? UNSEEN : lands[of]));
+  const besides = recipes.map(besideOf);
+  const bridges = besides.includes('bridge') ? bridgeCellsOf(part, terrain, lands, besides) : [];
+  const shown = shownGround(terrain, part, footed, own, rings);
+  const ground = bridges.length > 0 ? groundUnderBridges(shown, part, footed, besides) : shown;
+  const land = bridges.length > 0 ? own.slice() : own;
+  for (const { cell } of bridges) land[cell] = ground[cell];
   let under: Int16Array | null = null;
   return (side, view = CLOSE) => {
     const looks = recipes.map(recipe => lookAt(recipe, side, view));
     under ??= looks.some(({ band }) => band?.covers === false) ? groundUnder(ground, looks, footed => shownGround(terrain, part, footed, land, rings), footed) : ground;
-    const scene = { cols: part.cols, rows: part.rows, west: part.west, north: part.north, side, view, looks, ...own, terrain, land, ground, under, ...more };
+    const scene = { cols: part.cols, rows: part.rows, west: part.west, north: part.north, side, view, looks, ...keys, terrain, land, ground, under, bridges, ...more };
     return { ...scene, marks: marksOf(scene) };
   };
 }
@@ -212,10 +221,10 @@ function groundUnder(ground: Int16Array, looks: readonly TileLook[], groundOf: (
  * What tells the picture of `scene` from others, to keep pictures by. Scenes with the same key have the same picture, its moving water and its lights too, and scenes of equal
  * maps the same key; a difference that happens not to show, such as the name of a prop, can still make another key. It holds within one version of the package.
  */
-export function pictureKey({ cols, rows, west, north, side, keys, terrain, land, ground, under, marked, gridLines }: HexScene): string {
+export function pictureKey({ cols, rows, west, north, side, keys, terrain, land, ground, under, bridges, marked, gridLines }: HexScene): string {
   const shown = new Set([...terrain, ...land, ...ground]);
   const cells = [terrain, land, ground, ...(under === ground ? [] : [under])].map(list => list.join());
-  return JSON.stringify([cols, rows, west, north, side, gridLines, keys.filter((_, i) => shown.has(i)), ...cells, [...marked].sort((a, b) => a - b).join()]);
+  return JSON.stringify([cols, rows, west, north, side, gridLines, keys.filter((_, i) => shown.has(i)), ...cells, [...marked].sort((a, b) => a - b).join(), ...(bridges.length > 0 ? [bridges] : [])]);
 }
 
 /** By a recipe, a view and the pixels a cell has: what it is made ready to, once, since drawing its props takes longer than all the rest of a scene. */
@@ -243,12 +252,13 @@ function hasPaletteColor(look: TerrainLook): boolean {
   return !look || (!isOwnLook(look) && !isBuiltinLook(look));
 }
 
-/** All that shows of `recipe` but for what stands on it. Of that only whether any grows, which the ground darkens under, and of a city everything: the houses of two never mix. */
+/** All that shows of `recipe` but for what stands on it. Of that only whether any grows, which the ground darkens under, of a bridge how it is built, and of a city everything: the houses of two never mix. */
 function groundKey(recipe: TileRecipe): string {
   const { ground, props, buildings } = recipe;
   const { density, size, layout } = paramsOf(recipe);
   const ink = inkOf(recipe);
-  const parts = { ground, strip: stripOf(recipe), height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), spill: spillOf(recipe), grows: props.some(({ grows }) => grows), ...(buildings && { city: { buildings, props, density, size, layout } }) };
+  const bridge = bridgeBuildOf(recipe);
+  const parts = { ground, strip: stripOf(recipe), height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), spill: spillOf(recipe), grows: props.some(({ grows }) => grows), ...(bridge && { bridge: { size, build: bridge } }), ...(buildings && { city: { buildings, props, density, size, layout } }) };
   return JSON.stringify(parts, (key, value: unknown) => {
     // A row of pixels can read like a colour; of what is left, only a colour begins with `#`.
     if (key === 'rows') return JSON.stringify(value);
@@ -260,7 +270,7 @@ function groundKey(recipe: TileRecipe): string {
 
 function footingOf(look: Exclude<TerrainLook, LookKind>, recipe: TileRecipe): Footing {
   if (standsAround(recipe)) return 'around';
-  if (recipe.liquid || recipe.strip || recipe.gate || hasStraightEdges(recipe)) return 'built';
+  if (recipe.liquid || recipe.strip || recipe.gate || recipe.bridge || hasStraightEdges(recipe)) return 'built';
   return isOwnLook(look) || !look || isLandKind(look.kind) ? 'land' : 'built';
 }
 

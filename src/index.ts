@@ -8,8 +8,8 @@ export { PLACE_KINDS, isPlaceKind, type PlaceKind } from './place-kinds.js';
 export { LOOK_KINDS, isBuiltinLook, isLookKind, isOwnLook, readLook, type BuiltinLook, type KindLook, type Look, type LookKind, type TerrainLook } from './looks.js';
 export { TILE_PIECES, type TilePiece } from './tile-pieces.js';
 export {
-  BOX_SHAPES, BUILDING_FORMS, TILE_LIMITS, TILE_PARAMS, TILE_PATTERNS, CELL_SIDE, namedParams, readTileRecipe,
-  type AboveKind, type AboveWord, type BoxShape, type BoxShapeKind, type BuildingForm, type MoundShape, type PeakShape, type PieceProp, type PixelShape, type TileAbove, type TileBuildings, type TileFence, type TileGate,
+  BOX_SHAPES, BRIDGE_ENDS, BRIDGE_FORMS, BRIDGE_MIDDLES, BRIDGE_PIERS, BUILDING_FORMS, TILE_LIMITS, TILE_PARAMS, TILE_PATTERNS, CELL_SIDE, namedParams, readTileRecipe,
+  type AboveKind, type AboveWord, type BoxShape, type BoxShapeKind, type BridgeBuild, type BridgeEnds, type BridgeForm, type BridgeMiddle, type BridgePiers, type BuildingForm, type LargeBridgeBuild, type MoundShape, type PeakShape, type PieceProp, type PixelShape, type TileAbove, type TileBridge, type TileBuildings, type TileFence, type TileGate,
   type TileLayer, type TileParam, type TileParamValues, type TileParams, type TilePattern, type TilePicture, type TileProblem, type TileProp, type TileRecipe, type TileShape, type TileStrip, type TileWall, type WrittenRecipe,
 } from './tile-recipe.js';
 export {

@@ -16,10 +16,11 @@ export function partOf(scene: HexScene, rect: CellRect): HexScene {
     }
     return own;
   };
-  const { terrain, land, ground, under, marks } = scene;
+  const { terrain, land, ground, under, marks, bridges } = scene;
+  const ownNumber = (cell: number) => numberIn(part, colIn(scene, cell), rowIn(scene, cell));
   const marked = new Set<number>();
   for (const cell of scene.marked) {
-    const own = numberIn(part, colIn(scene, cell), rowIn(scene, cell));
+    const own = ownNumber(cell);
     if (own >= 0) marked.add(own);
   }
   const ownGround = cut(ground);
@@ -33,6 +34,7 @@ export function partOf(scene: HexScene, rect: CellRect): HexScene {
     under: under === ground ? ownGround : cut(under),
     marked,
     marks: marks.filter(mark => meet(mark.box, box)),
+    bridges: bridges.map(bridge => ({ ...bridge, cell: ownNumber(bridge.cell) })).filter(({ cell }) => cell >= 0),
   };
 }
 

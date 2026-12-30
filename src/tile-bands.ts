@@ -1,4 +1,4 @@
-import { HALF_HEIGHT, SIDES, centerAt, colIn, numberIn, pastSide, placeOf, rowIn, type MapPart } from './hex-layout.js';
+import { ALL_SIDES, HALF_HEIGHT, SIDES, centerAt, colIn, numberIn, pastSide, placeOf, rowIn, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import type { BandLook, GateLie } from './tile-look.js';
@@ -816,7 +816,6 @@ function offsetFrom({ pieces, hasInside }: Course, x: number, y: number): { read
   return OFFSET;
 }
 
-const ALL_SIDES = SIDES.map((_, side) => side);
 /** The three ways straight through a cell, by the first side of each, and what stands across each. */
 const STRAIGHT: readonly GateLie[] = ['across', 'falling', 'rising'];
 const ACROSS: Readonly<Record<GateLie, GateLie>> = { across: 'down', down: 'across', rising: 'falling', falling: 'rising' };

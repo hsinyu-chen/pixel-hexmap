@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { BRIDGE_ROOM } from './bridge-cells.js';
 import { FAR_VIEWS } from './far-view.js';
-import { cellsIn, extentOf, numberIn, type CellRect } from './hex-layout.js';
+import { cellsIn, colIn, extentOf, numberIn, rowIn, type CellRect } from './hex-layout.js';
 import { UNSEEN, type HexMap } from './hex-map.js';
-import { insideOf, litScene, pictureKey, scenesOf, wholeBox, type PixelBox } from './hex-scene.js';
+import { insideOf, litScene, pictureKey, scenesOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
 import { FILTERS } from './map-filter.js';
+import { mapWithBridges } from './testing/bridge-maps.js';
 import { changedBetween, firstDifference } from './testing/picture-compare.js';
 import { MOUNTAIN_LOOKS, wildMountains } from './testing/mountain-ways.js';
 import { partOf, roomOf } from './scene-part.js';
@@ -127,6 +129,24 @@ describe('a part of a map', () => {
         expect(roomOf(whole)).toBe(new Land(whole).room);
       }
     }
+  });
+
+  it('has its bridges by its own numbers for the cells, as they are on all of the map', () => {
+    const whole = scenesOf(mapWithBridges(5, 60, 50))(24);
+    const part = partOf(whole, { west: 21, north: 13, east: 40, south: 32 });
+    const byPlace = (scene: HexScene) => new Map(scene.bridges.map(({ cell, ...bridge }) => [`${colIn(scene, cell)},${rowIn(scene, cell)}`, bridge]));
+    const all = byPlace(whole);
+    expect(part.bridges.length).toBeGreaterThan(20);
+    expect(part.bridges.map(({ cell }) => cell)).toEqual([...part.terrain.keys()].filter(cell => whole.looks[part.terrain[cell]]?.bridge));
+    for (const [at, bridge] of byPlace(part)) expect(bridge, at).toEqual(all.get(at));
+    expect(partOf(whole, { west: 0, north: 0, east: 3, south: 3 }).bridges).toEqual([]);
+  });
+
+  it('takes more cells around it only where the looks of the map have a bridge', () => {
+    const roomWith = (...looks: readonly TerrainLook[]) => roomOf(scenesOf({ cols: 3, rows: 1, cells: [0, 0, 0], looks })(24));
+    expect(roomWith('grass', 'bridge')).toBe(BRIDGE_ROOM);
+    expect(roomWith('grass', 'river')).toBeLessThan(BRIDGE_ROOM);
+    expect(roomWith('mountain', 'river', 'bridge')).toBe(roomWith('mountain', 'river'));
   });
 
   it('is another than one as large somewhere else', () => {

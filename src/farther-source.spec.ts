@@ -89,6 +89,17 @@ describe('fartherSource', () => {
     }
   });
 
+  it('has a way go on over a bridge', async () => {
+    const [cols, rows, by] = [45, 27, 3];
+    const looks = ['grass', 'river', 'road', 'bridge'] as const;
+    const cells = Array.from({ length: cols * rows }, (_, cell) => {
+      const [isRiver, isWay] = [cell % cols >= 17 && cell % cols < 25, Math.floor(cell / cols) === 13];
+      return isWay ? (isRiver ? 3 : 2) : isRiver ? 1 : 0;
+    });
+    const far = await mapOf(fartherSource(sourceOf({ cols, rows, looks, cells }).source, by));
+    expect(kindsOf(far).slice(4 * far.cols, 5 * far.cols).filter(kind => kind !== 'road' && kind !== 'bridge')).toEqual([]);
+  });
+
   it('has what most of a cell is, and has it unseen where that is most', async () => {
     const [G, F] = [0, 1];
     const { source } = sourceOf({ cols: 6, rows: 3, looks: ['grass', 'forest', 'town'], cells: [G, G, F, UNSEEN, UNSEEN, UNSEEN, G, F, F, UNSEEN, UNSEEN, 2, F, G, F, G, G, G] });

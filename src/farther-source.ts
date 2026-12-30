@@ -14,7 +14,7 @@ export const RIM = ROUNDS * COLORS + 1;
 const GROUP = { land: 0, river: 1, road: 2, wall: 3, gate: 4, houses: 5 } as const;
 const GROUP_NAMES = Object.keys(GROUP);
 const GROUP_OF: Readonly<Partial<Record<TerrainKind, keyof typeof GROUP>>> = {
-  river: 'river', road: 'road', track: 'road', wall: 'wall', fence: 'wall', gate: 'gate',
+  river: 'river', road: 'road', track: 'road', bridge: 'road', wall: 'wall', fence: 'wall', gate: 'gate',
   town: 'houses', city: 'houses', structure: 'houses', manor: 'houses', square: 'houses', industry: 'houses', ruins: 'houses',
 };
 /** What a river ends in. */

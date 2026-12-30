@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { UNSEEN, type HexMap } from './hex-map.js';
-import { hexScene, litScene, pictureKey, recipeOf } from './hex-scene.js';
+import { hexScene, litScene, pictureKey, recipeOf, scenesOf } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
+import { partOf } from './scene-part.js';
+import { letterMap } from './testing/letter-map.js';
 import { firstDifference } from './testing/picture-compare.js';
 import { paintMap } from './tile-paint.js';
 
@@ -89,6 +91,13 @@ describe('pictureKey', () => {
     const { ground } = plain;
     const keys = [ground, { ...ground, shines: true }, { ...ground, layers: ground.layers.map(layer => ({ ...layer, lit: '#ff00c0' })) }].map(same => pictureKey(hexScene({ ...MAP, ...withLook(PLAIN, { ...plain, ground: same }) })));
     expect(new Set(keys).size).toBe(3);
+  });
+
+  it('is another where a bridge goes on another way past the part of the map', () => {
+    const map = (row: string) => scenesOf(letterMap(['wwwwwwwwwwww', row, 'wwwwwwwwwwww'], { w: 'sea', b: 'bridge' }))(24);
+    const [long, short, same] = ['bbbbbbbbbbbb', 'bbbbbbbbwwww', 'bbbbbbbbbbbb'].map(row => partOf(map(row), { west: 0, north: 0, east: 5, south: 2 }));
+    expect([...long.ground]).toEqual([...short.ground]);
+    expect([pictureKey(long) === pictureKey(short), pictureKey(long) === pictureKey(same)]).toEqual([false, true]);
   });
 
   it.each<[string, HexMap, HexMap]>([

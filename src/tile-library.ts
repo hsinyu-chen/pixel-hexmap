@@ -1,3 +1,4 @@
+import { bridgeOf } from './library/bridges.js';
 import { COLONY_TILES } from './library/colony-tiles.js';
 import { COLONY_VILLAGE } from './library/colony-village.js';
 import { CYBERPUNK_TILES } from './library/cyberpunk-tiles.js';
@@ -57,7 +58,7 @@ const STYLES = Object.fromEntries(Object.entries({
   gothic: GOTHIC_TILES,
   infernal: INFERNAL_TILES,
   ironfaith: IRONFAITH_TILES,
-} satisfies Record<StyleId, Style>).map(([id, style]): [string, Style] => [id, withSpills(style)])) as Readonly<Record<StyleId, Style>>;
+} satisfies Record<StyleId, Style & { readonly road: TileRecipe }>).map(([id, style]): [string, Style] => [id, { ...withSpills(style), bridge: bridgeOf(id as StyleId, style.road) }])) as Readonly<Record<StyleId, Style>>;
 
 function withSpills<S extends Style | Village>(style: S): S {
   return Object.fromEntries(Object.entries(style).map(([kind, recipe]) => [kind, kind in SPILLS ? { ...SPILLS[kind as TerrainKind], ...recipe } : recipe])) as S;

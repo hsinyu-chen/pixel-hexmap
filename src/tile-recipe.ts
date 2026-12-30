@@ -1,6 +1,6 @@
 import { COLOR_SCHEMA, SHOWN_MISTAKES, color, flag, isAbsent, list, mapping, named, oneByKind, oneOf, optional, own, someOf, text, whole, without, type Field, type FieldsOf, type Raw, type TileProblem } from './tile-fields.js';
 import { TILE_PIECES, type TilePiece } from './tile-pieces.js';
-import { ABOVE_WORDS, BUILDING_FORMS, FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, CELL_SIDE, type AboveKind, type AboveWord, type BoxShapeKind, type BuildingForm, type TileParams, type TilePattern } from './tile-terms.js';
+import { ABOVE_WORDS, BRIDGE_ENDS, BRIDGE_FORMS, BRIDGE_MIDDLES, BRIDGE_PIERS, BUILDING_FORMS, FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, CELL_SIDE, type AboveKind, type AboveWord, type BoxShapeKind, type BridgeEnds, type BridgeForm, type BridgeMiddle, type BridgePiers, type BuildingForm, type TileParams, type TilePattern } from './tile-terms.js';
 import { isRecord } from './tile-values.js';
 
 export type { TileProblem } from './tile-fields.js';
@@ -164,6 +164,46 @@ export interface TileBuildings {
   readonly width: number;
 }
 
+/** How a bridge is built. */
+export interface BridgeBuild {
+  /** `planks`: a deck of planks on posts. `rope`: planks that hang on ropes. `boats`: planks on boats. `arches`: arches of stone. `beams`: a level deck on piers. `truss`: a deck between two trusses. `cables`: one that hangs on a curved cable between pylons. `stays`: one on straight cables from the tops of its pylons. */
+  readonly form: BridgeForm;
+  /** The colour of what it is built of. */
+  readonly color: string;
+  /** The colour of its rails, ropes, trusses or cables, or of the boats that carry it; one that goes with what it is built of without it. */
+  readonly trim?: string;
+  /** The colour of the planks one goes over it on; the ground of the terrain without it, but for `planks`, `rope` and `boats`, whose planks have the `color`. */
+  readonly planks?: string;
+}
+
+/** How a large bridge is built. */
+export interface LargeBridgeBuild extends BridgeBuild {
+  /** The colour of its roofs and banners; that of its trim without it. */
+  readonly roof?: string;
+  /** The colour of its lamps, which shine under a filter with `lights`, at night for one; none without it. */
+  readonly lamp?: string;
+  /** The colour of the strip along the middle of the way over it; none without it. */
+  readonly inlay?: string;
+  /** The colour that the edges and the cables of one with `cables` or `stays` have, and shine in under a filter with `lights`, at night for one. */
+  readonly shines?: string;
+  /** What stands at both sides of its ends. Not for one with `cables` or `stays`. */
+  readonly ends?: BridgeEnds;
+  /** What stands in its middle where it is long enough: a `pavilion` or a `kiosk` on one with `arches`, or `signs` on one with `cables` or `stays`. */
+  readonly middle?: BridgeMiddle;
+  /** What stands on its piers where it is long enough. For one with `arches` or a `truss`. */
+  readonly piers?: BridgePiers;
+}
+
+/** A bridge by its `size`; one that is left out is built as the nearest of the others. The ground of the terrain is what one goes over it on. */
+export interface TileBridge {
+  /** A narrow one, for people on foot. */
+  readonly small?: BridgeBuild;
+  /** One as wide as a road. */
+  readonly normal?: BridgeBuild;
+  /** One about twice as wide. */
+  readonly large?: LargeBridgeBuild;
+}
+
 /** What floats over a terrain and a little past it. */
 export interface TileAbove {
   /** What it is, and with it how it is drawn and how far past the terrain it goes. */
@@ -193,7 +233,9 @@ export interface WrittenRecipe extends Omit<TileParams, 'above'> {
   readonly gate?: TileGate;
   /** The buildings of a city, whose props take the place of one now and then. Not for a liquid, a strip or a gate, nor with props that grow. */
   readonly buildings?: TileBuildings;
-  /** What stands on it. Nothing does on a wall and in a gate. */
+  /** It is a bridge: what is around its cells, water most of all, goes on under it. One that says how it is built and not for which `size` is a normal one. Not for a liquid, a strip, a gate or a city. */
+  readonly bridge?: TileBridge | BridgeBuild;
+  /** What stands on it. Nothing does on a wall, in a gate and on a bridge. */
   readonly props: readonly (TileProp | PieceProp)[];
   /** What floats over it: a word for how the style of the map draws that, or how it is drawn. */
   readonly above?: AboveWord | TileAbove;
@@ -201,7 +243,9 @@ export interface WrittenRecipe extends Omit<TileParams, 'above'> {
 
 /** How a terrain looks. Colours are `#rrggbb`, every number is in its range and no list is over its limit. */
 export interface TileRecipe extends Omit<WrittenRecipe, 'material'> {
-  /** What stands on it. Nothing does on a wall and in a gate. */
+  /** It is a bridge: what is around its cells, water most of all, goes on under it. */
+  readonly bridge?: TileBridge;
+  /** What stands on it. Nothing does on a wall, in a gate and on a bridge. */
   readonly props: readonly TileProp[];
   /** What floats over it. */
   readonly above?: TileAbove;
@@ -368,6 +412,57 @@ const BUILDINGS = mapping<TileBuildings>('`buildings`', {
   width: whole(4, 16, 9),
 });
 
+const ONLY_LARGE = 'Left out: only a `large` bridge has more than a form, a color, a trim and planks.';
+const BUILD = mapping<BridgeBuild>('A bridge', { form: oneOf(BRIDGE_FORMS), color: color(), trim: optional(color()), planks: optional(color()) }, ONLY_LARGE);
+const LARGE_BUILD = mapping<LargeBridgeBuild>('A bridge', {
+  ...BUILD.fields,
+  roof: optional(color()),
+  lamp: optional(color()),
+  inlay: optional(color()),
+  shines: optional(color()),
+  ends: optional(oneOf(BRIDGE_ENDS)),
+  middle: optional(oneOf(BRIDGE_MIDDLES)),
+  piers: optional(oneOf(BRIDGE_PIERS)),
+});
+const HANGING: readonly BridgeForm[] = ['cables', 'stays'];
+/** The forms of a large bridge that have a place for what only some do. */
+const PLACES: { readonly [K in 'shines' | 'ends' | 'middle' | 'piers']: (value: NonNullable<LargeBridgeBuild[K]>) => readonly BridgeForm[] } = {
+  shines: () => HANGING,
+  ends: () => BRIDGE_FORMS.filter(form => !HANGING.includes(form)),
+  middle: value => (value === 'signs' ? HANGING : ['arches']),
+  piers: () => ['arches', 'truss'],
+};
+const LARGE: Field<LargeBridgeBuild> = {
+  schema: LARGE_BUILD.schema,
+  read: (raw, path, report) => {
+    const build = LARGE_BUILD.read(raw, path, report);
+    const tell = <K extends keyof typeof PLACES>(key: K) => {
+      const value = build?.[key];
+      const forms = value === undefined ? null : PLACES[key](value);
+      if (forms && !forms.includes(build!.form)) report([...path, key], `Only a bridge of ${forms.join(' or ')} has a place for this, so it does nothing.`);
+    };
+    (Object.keys(PLACES) as (keyof typeof PLACES)[]).forEach(tell);
+    return build;
+  },
+};
+const SIZES = mapping<TileBridge>('`bridge`', { small: optional(named('bridgeBuild', BUILD)), normal: optional(named('bridgeBuild', BUILD)), large: optional(LARGE) });
+const BRIDGE: Field<TileBridge | BridgeBuild> = {
+  schema: { anyOf: [{ ...SIZES.schema, minProperties: 1 }, named('bridgeBuild', BUILD).schema] },
+  read: (raw, path, report) => {
+    const sizes = Object.keys(SIZES.fields);
+    if (isRecord(raw) && !isAbsent(own(raw, 'form')) && sizes.every(size => isAbsent(own(raw, size)))) return BUILD.read(without(raw, ...sizes), path, report);
+    const bridge = SIZES.read(raw, path, report);
+    if (!bridge || Object.keys(bridge).length > 0) return bridge;
+    report(path, 'A bridge needs `small`, `normal` or `large`, so `bridge` is left out.');
+    return null;
+  },
+};
+
+/** `bridge` by its sizes. */
+export function bySize(bridge: TileBridge | BridgeBuild): TileBridge {
+  return 'form' in bridge ? { normal: bridge } : bridge;
+}
+
 const PARAMS = Object.fromEntries(TILE_PARAM_KEYS.map(key => [key, optional(oneOf(TILE_PARAMS[key], '; it is left out'))])) as unknown as FieldsOf<TileParams>;
 
 const ABOVE = mapping<TileAbove>('`above`', {
@@ -387,6 +482,7 @@ const RECIPE = mapping<WrittenRecipe>('A tile recipe', {
   strip: optional(STRIP),
   gate: optional(GATE),
   buildings: optional(BUILDINGS),
+  bridge: optional(BRIDGE),
   props: list(PROP, TILE_LIMITS.props),
   ...PARAMS,
   above: optional(WORD_OR_ABOVE),
@@ -401,16 +497,18 @@ export function readTileRecipe(raw: unknown): { readonly recipe: WrittenRecipe |
   const report = (path: TileProblem['path'], message: string) => void problems.push({ path, message });
   const read = RECIPE.read(raw, [], report);
   if (!read) return { recipe: null, problems };
-  const { strip, gate, buildings, props, ...rest } = read;
+  const { strip, gate, buildings, bridge, props, ...rest } = read;
   const runs = strip && !rest.liquid ? strip : null;
   const opens = gate && !rest.liquid && !runs ? gate : null;
   if (strip && !runs) report(['strip'], 'A liquid cannot run as a strip, so `strip` is left out.');
   if (gate && !opens) report(['gate'], 'Neither a liquid nor a strip can be a gate, so `gate` is left out.');
   const isCity = buildings && !rest.liquid && !runs && !opens && !props.some(prop => 'grows' in prop && prop.grows);
   if (buildings && !isCity) report(['buildings'], 'Buildings stand neither in a liquid, on a strip, in a gate nor among props that grow, so `buildings` is left out.');
-  const isBare = opens !== null || runs?.wall !== undefined;
-  if (isBare && props.length > 0) report(['props'], opens ? 'Nothing stands in a gate but its own pictures, so `props` is left out.' : 'Nothing stands on a wall but its tower, so `props` is left out.');
-  return { recipe: { ...rest, props: isBare ? [] : props, ...(runs && { strip: runs }), ...(opens && { gate: opens }), ...(isCity && { buildings }) }, problems };
+  const spans = bridge && !rest.liquid && !runs && !opens && !isCity ? bySize(bridge) : null;
+  if (bridge && !spans) report(['bridge'], 'Neither a liquid, a strip, a gate nor a city can be a bridge, so `bridge` is left out.');
+  const bare = opens ? 'in a gate but its own pictures' : runs?.wall ? 'on a wall but its tower' : spans && 'on a bridge';
+  if (bare && props.length > 0) report(['props'], `Nothing stands ${bare}, so \`props\` is left out.`);
+  return { recipe: { ...rest, props: bare ? [] : props, ...(runs && { strip: runs }), ...(opens && { gate: opens }), ...(isCity && { buildings }), ...(spans && { bridge: spans }) }, problems };
 }
 
 /** What `recipe.schema.json` holds a recipe to; `npm run schema` writes it, with what the types here say of each field. */
@@ -423,9 +521,10 @@ export const RECIPE_SCHEMA = {
     { if: { required: ['liquid'], properties: { liquid: { const: true } } }, then: { properties: { strip: false, gate: false } } },
     { if: { required: ['strip'] }, then: { properties: { gate: false } } },
     { if: { anyOf: [{ required: ['gate'] }, { required: ['strip'], properties: { strip: { required: ['wall'] } } }] }, then: { properties: { props: { maxItems: 0 } } } },
+    { if: { required: ['bridge'] }, then: { properties: { liquid: { const: false }, strip: false, gate: false, buildings: false, props: { maxItems: 0 } } } },
     { if: { required: ['buildings'] }, then: { properties: { liquid: { const: false }, strip: false, gate: false, props: { items: { properties: { grows: { const: false } } } } } } },
   ],
-  $defs: { color: COLOR_SCHEMA, shape: SHAPE.schema, wall: WALL.schema, gatePicture: GATE_PICTURE.schema },
+  $defs: { color: COLOR_SCHEMA, shape: SHAPE.schema, wall: WALL.schema, gatePicture: GATE_PICTURE.schema, bridgeBuild: BUILD.schema },
 };
 
 const PARAMS_ALONE = mapping<TileParams>('A look', PARAMS, `Left out: beside \`kind\` a look takes only style, ${TILE_PARAM_KEYS.join(', ')}.`);

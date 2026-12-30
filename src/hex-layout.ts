@@ -116,6 +116,8 @@ export function inside(rect: CellRect, all: CellRect): CellRect {
 
 /** The six sides of a hexagon clockwise from the east: how far the centre of the cell past each is off its own. The one across from a side is three on. */
 export const SIDES = [[1, 0], [0.5, 1], [-0.5, 1], [-1, 0], [-0.5, -1], [0.5, -1]] as const;
+/** The numbers of them. */
+export const ALL_SIDES: readonly number[] = SIDES.map((_, side) => side);
 
 /** The column and the row, counted from 0, of the cell past a side of another, on the grid or off it. */
 export function pastSide(col: number, row: number, side: number): readonly [col: number, row: number] {

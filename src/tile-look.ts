@@ -2,10 +2,10 @@ import { aboveLook, type AboveLook } from './tile-above.js';
 import { BUILDING_RULES } from './building-forms.js';
 import { CLOSE, type FarView } from './far-view.js';
 import { planOf, type LanePlan, type LaneRule } from './tile-lanes.js';
-import { DENSITY_SCALES, SIZE_SCALES, hasStraightEdges, inkOf, isClimbing, paramsOf, spillOf, stripOf } from './tile-params.js';
+import { DENSITY_SCALES, SIZE_SCALES, bridgeBuildOf, hasStraightEdges, inkOf, isClimbing, paramsOf, spillOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
-import { MAX_LEVEL, CELL_SIDE, type BoxShape, type RiseShape, type TileBuildings, type TileFence, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
+import { MAX_LEVEL, CELL_SIDE, type BoxShape, type LargeBridgeBuild, type RiseShape, type TileBuildings, type TileFence, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
 import type { SpillLook } from './tile-spill.js';
 import { drawScaled, drawSized, withGlow, type PropSprite, type Sprite } from './tile-sprite.js';
@@ -42,6 +42,8 @@ export interface TileLook {
   readonly layout: TileParamValues['layout'];
   /** What stands in the middle of each of its cells, where the strips beside it all go on to; null for a terrain that is no gate. */
   readonly gate: GateLook | null;
+  /** How the bridge that it is, is built in its size; null for a terrain that is none. */
+  readonly bridge: LargeBridgeBuild | null;
   /** The buildings that cover it, which its props stand among; null for a terrain that is no city. */
   readonly city: CityLook | null;
   /** The props that stand thicker and larger the further inside the terrain. */
@@ -262,6 +264,7 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
     spacing: grows / Math.sqrt(total * Math.min(1, MOST_COVERED * grows * grows / covered) * crowding),
     layout,
     gate: gate ? gateOf(gate, drawn => picture(drawn, SIZE_SCALES[size] * widens)) : null,
+    bridge: bridgeBuildOf(recipe),
     city,
     growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size] * rises, crowding),
     deep: mixed(base, DEEP, 0.4),

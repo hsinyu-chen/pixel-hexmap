@@ -86,8 +86,9 @@ function isAsLarge(was: HexScene, now: HexScene): boolean {
 function isOther(was: HexScene, now: HexScene): (at: number) => boolean {
   const same = now.keys.map((key, i) => key === was.keys[i]);
   const sameGround = now.groundKeys.map((key, i) => key === was.groundKeys[i]);
+  const otherBridges = new Set(unlike([was.bridges, now.bridges], bridge => [bridge]).map(({ cell }) => cell));
   return at => was.terrain[at] !== now.terrain[at] || was.ground[at] !== now.ground[at] || was.under[at] !== now.under[at]
-    || (now.terrain[at] !== UNSEEN && (!same[now.terrain[at]] || !sameGround[now.ground[at]] || !sameGround[now.under[at]] || was.marked.has(at) !== now.marked.has(at)));
+    || (now.terrain[at] !== UNSEEN && (!same[now.terrain[at]] || !sameGround[now.ground[at]] || !sameGround[now.under[at]] || was.marked.has(at) !== now.marked.has(at) || (otherBridges.size > 0 && otherBridges.has(at))));
 }
 
 /** A place where cells changed. */

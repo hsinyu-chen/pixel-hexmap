@@ -6,10 +6,10 @@ import { recipeIn } from './tile-library.js';
 import { lookOf } from './tile-look.js';
 import { applyFilters, type FilterGuides } from './tile-filter.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
-import { paramsOf, usefulParams } from './tile-params.js';
+import { bridgeBuildOf, paramsOf, usefulParams } from './tile-params.js';
 import { rgbOf, type Pixels } from './tile-pixels.js';
 import { TILE_PARAMS, CELL_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
-import { hexScene, recipeOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
+import { hexScene, recipeOf, terrainsOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { MAP_SCALES, STYLE_IDS, TERRAIN_KINDS } from './styles.js';
 import { drawScaled } from './tile-sprite.js';
 import { BUILT_IN_LOOKS } from './testing/built-in-looks.js';
@@ -118,6 +118,40 @@ describe('the density of a terrain', () => {
   it('counts for a recipe of its own, whose amounts are at their most', () => {
     const full = { ...BLOCK, props: BLOCK.props.map(prop => ({ ...prop, amount: 9 })) };
     expect(standing({ ...full, density: 'dense' })).toBeGreaterThan(standing(full) * 1.5);
+  });
+});
+
+describe('the size of a bridge', () => {
+  const [small, normal, large] = (['rope', 'beams', 'arches'] as const).map(form => ({ form, color: '#808080' }));
+  const formsOf = (bridge: TileRecipe['bridge']) => TILE_PARAMS.size.map(size => bridgeBuildOf({ ...recipeIn({}, 'grass'), props: [], bridge, size })?.form);
+
+  it('is how it is built', () => {
+    expect(formsOf({ small, normal, large })).toEqual(['rope', 'beams', 'arches']);
+  });
+
+  it('is built as the nearest one that it has, as the large one where that is as near as the small one', () => {
+    expect(formsOf({ normal })).toEqual(['beams', 'beams', 'beams']);
+    expect(formsOf({ small, normal })).toEqual(['rope', 'beams', 'beams']);
+    expect(formsOf({ normal, large })).toEqual(['beams', 'beams', 'arches']);
+    expect(formsOf({ small, large })).toEqual(['rope', 'arches', 'arches']);
+    expect(formsOf({ large })).toEqual(['arches', 'arches', 'arches']);
+  });
+
+  it('is there in every style, and has a use where edges and what spills have none', () => {
+    for (const style of STYLE_IDS) {
+      const { bridge } = recipeIn({ style }, 'bridge');
+      expect(Object.keys(bridge!), style).toEqual(TILE_PARAMS.size);
+      expect(readTileRecipe(recipeIn({ style }, 'bridge')).problems, style).toEqual([]);
+    }
+    const useful = usefulParams(recipeIn({}, 'bridge'));
+    expect(useful).toContain('size');
+    for (const key of ['edge', 'density', 'layout', 'spill'] as const) expect(useful, key).not.toContain(key);
+  });
+
+  it('keeps two bridges apart that are of another size or built otherwise', () => {
+    const recipe = { ...recipeIn({}, 'bridge'), bridge: { normal } };
+    const { lands } = terrainsOf({ looks: [recipe, { ...recipe, size: 'large' }, { ...recipe }, { ...recipe, bridge: { normal: small } }] });
+    expect(lands).toEqual([0, 1, 0, 3]);
   });
 });
 
@@ -363,9 +397,9 @@ describe('what stands on the land around it', () => {
     const town = { kind: 'town' } as const;
     const kindsOf = (ground: 'around' | 'own') => TERRAIN_KINDS.filter(kind => kind !== 'town' && groundOf(town, { kind }) === ground);
     expect(kindsOf('around')).toEqual(['grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'city', 'graveyard', 'beach', 'desert', 'snow', 'swamp', 'barren']);
-    expect(kindsOf('own')).toEqual(['road', 'track', 'square', 'structure', 'manor', 'wall', 'gate', 'fence', 'industry', 'ruins', 'sea', 'lake', 'river', 'void']);
+    expect(kindsOf('own')).toEqual(['road', 'track', 'bridge', 'square', 'structure', 'manor', 'wall', 'gate', 'fence', 'industry', 'ruins', 'sea', 'lake', 'river', 'void']);
     expect([groundOf(town, { kind: 'plain' }), groundOf(town, BLOCK)]).toEqual(['around', 'around']);
-    expect([groundOf(town, { kind: 'grass', edge: 'straight' }), groundOf(town, { ...BLOCK, liquid: true }), groundOf(town, { ...BLOCK, strip: { width: 5 } })]).toEqual(['own', 'own', 'own']);
+    expect([groundOf(town, { kind: 'grass', edge: 'straight' }), groundOf(town, { ...BLOCK, liquid: true }), groundOf(town, { ...BLOCK, strip: { width: 5 } }), groundOf(town, { ...BLOCK, props: [], bridge: { form: 'beams', color: '#808080' } })]).toEqual(['own', 'own', 'own', 'own']);
   });
 
   it('has no straight edges, on its own ground without land beside it either', () => {

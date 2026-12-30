@@ -10,7 +10,7 @@ interface Schema {
 }
 
 /** The public types that the `$defs` are of. */
-const DEFINED = { shape: 'TileShape', wall: 'TileWall', gatePicture: 'TilePicture' };
+const DEFINED = { shape: 'TileShape', wall: 'TileWall', gatePicture: 'TilePicture', bridgeBuild: 'BridgeBuild' };
 
 /** `recipe`, the schema of a recipe, with what the JSDoc in `src/tile-recipe.ts` says of each type and of each of its fields. */
 export function withWords(recipe: { readonly description: string; readonly $defs: object }): object {

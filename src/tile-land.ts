@@ -1,3 +1,4 @@
+import { BRIDGE_ROOM } from './bridge-cells.js';
 import { mayClimb } from './climb-cells.js';
 import { PIECES_REACH, PIECES_ROOM } from './climb-pieces.js';
 import { WAYS_ROOM } from './climb-ways.js';
@@ -295,9 +296,9 @@ export class Land {
 
   /** How many cells around a part of the map its picture goes by at most. */
   get room(): number {
-    const { propReach: { changed }, relief, city, sky } = this;
+    const { propReach: { changed }, relief, city, sky, scene: { looks } } = this;
     const [lines, climbing] = mayClimb(this.scene) ? [WAYS_ROOM, farthestAlong(PIECES_REACH) + PIECES_ROOM] : [0, 0];
-    return Math.ceil(Math.max(farthestAlong(changed) + Math.max(BAND_REACH, lines) + GROUND_ROOM, climbing, relief?.room ?? 0, city ? city.room + lines : 0, sky?.room ?? 0));
+    return Math.ceil(Math.max(farthestAlong(changed) + Math.max(BAND_REACH, lines) + GROUND_ROOM, climbing, relief?.room ?? 0, city ? city.room + lines : 0, sky?.room ?? 0, looks.some(({ bridge }) => bridge) ? BRIDGE_ROOM : 0));
   }
 
   /** The row-major index of the cell whose centre is nearest to a pixel, or -1 off the map. */
