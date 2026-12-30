@@ -21,7 +21,7 @@ export const MOUNTAIN_LOOKS: Readonly<Record<string, Look>> = {
 };
 
 /** No flat land under what climbs that anybody has seen. */
-export const DARK_LAND: FlatLand = { terrainAt: () => UNSEEN, isMarked: () => false };
+export const DARK_LAND: FlatLand = { terrainAt: () => UNSEEN, showsWater: () => false, isMarked: () => false };
 
 export const cellsOf = (scene: HexScene): ClimbCells => ClimbCells.of(scene, Bands.of(scene))!;
 

@@ -111,7 +111,7 @@ describe('the pictures of what climbs', () => {
     const pastWays = (rows: readonly string[], isFlatWater: (px: number, py: number) => boolean) => {
       const scene = sceneOf(rows);
       const { cells, ways } = climbsOf(scene);
-      const paint = new ClimbPieces(cells.risen, ways, { ...DARK_LAND, terrainAt: (px, py) => (isFlatWater(px, py) ? LETTERS.indexOf('l') : UNSEEN) });
+      const paint = new ClimbPieces(cells.risen, ways, { ...DARK_LAND, terrainAt: (px, py) => (isFlatWater(px, py) ? LETTERS.indexOf('l') : UNSEEN), showsWater: isFlatWater });
       const coveredBy = (row: number) => new Set(Array.from({ length: cols }, (_, col) => ways.linesIn(row * cols + col)).flat().flatMap(line => {
         const { box, mask } = stripOf(line, scene.looks[line.of].liquid ? null : 'up', 24);
         return [...mask].flatMap((noted, at) => (noted & COVERED ? [`${box.left + at % (box.right - box.left)} ${box.top + Math.floor(at / (box.right - box.left))}`] : []));

@@ -43,6 +43,8 @@ interface Part {
 export interface FlatLand {
   /** The terrain whose ground a pixel shows, or {@link UNSEEN}. */
   terrainAt(px: number, py: number): number;
+  /** Whether a pixel shows water. */
+  showsWater(px: number, py: number): boolean;
   /** Whether a pixel that shows a terrain is on a marking along a way. */
   isMarked(px: number, py: number): boolean;
 }
@@ -146,12 +148,7 @@ export class ClimbPieces {
     const cover = waters.length > 0 ? this.coverOf(waters, box) : null;
     const isByFlat = this.cellsNear(cell).some(at => ground[at] !== UNSEEN && looks[ground[at]].liquid);
     const width = box.right - box.left;
-    return at => cover?.isCovered(at) === true || (isByFlat && this.isFlatWater(box.left + at % width, box.top + Math.floor(at / width)));
-  }
-
-  private isFlatWater(px: number, py: number): boolean {
-    const of = this.flat.terrainAt(px, py);
-    return of !== UNSEEN && this.risen.looks[of].liquid;
+    return at => cover?.isCovered(at) === true || (isByFlat && this.flat.showsWater(box.left + at % width, box.top + Math.floor(at / width)));
   }
 
   /** What tells apart how ways and waters run through a cell. */

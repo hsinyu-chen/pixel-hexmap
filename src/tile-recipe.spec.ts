@@ -338,6 +338,9 @@ describe('readTileRecipe', () => {
       expect(problemsOf({ form: 'cables', ends: 'domes', middle: 'kiosk', piers: 'flags' })).toEqual(['bridge.large.ends', 'bridge.large.middle', 'bridge.large.piers']);
       expect(problemsOf({ form: 'arches', middle: 'signs', shines: COLOR })).toEqual(['bridge.large.shines', 'bridge.large.middle']);
       expect(problemsOf({ form: 'planks', ends: 'posts', piers: 'flags' })).toEqual(['bridge.large.piers']);
+      expect(['arches', 'truss', 'cables', 'stays'].flatMap(form => problemsOf({ form, inlay: COLOR }))).toEqual([]);
+      expect(['planks', 'rope', 'boats', 'beams'].map(form => problemsOf({ form, inlay: COLOR, ends: 'gates' }))).toEqual(Array(4).fill(['bridge.large.inlay']));
+      expect(problemsOf({ form: 'beams', inlay: COLOR, ends: 'clocks' })).toEqual([]);
     });
 
     it('is left out of a liquid, a strip, a gate and a city, with a warning', () => {

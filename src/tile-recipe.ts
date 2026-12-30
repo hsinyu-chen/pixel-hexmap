@@ -426,22 +426,23 @@ const LARGE_BUILD = mapping<LargeBridgeBuild>('A bridge', {
 });
 const HANGING: readonly BridgeForm[] = ['cables', 'stays'];
 /** The forms of a large bridge that have a place for what only some do. */
-const PLACES: { readonly [K in 'shines' | 'ends' | 'middle' | 'piers']: (value: NonNullable<LargeBridgeBuild[K]>) => readonly BridgeForm[] } = {
+const PLACES: Readonly<Record<'inlay' | 'shines' | 'ends' | 'middle' | 'piers', (build: LargeBridgeBuild) => readonly BridgeForm[]>> = {
+  // The boards of `clocks` have it, whatever the way over the bridge is.
+  inlay: ({ ends }) => (ends === 'clocks' ? BRIDGE_FORMS : ['arches', 'truss', ...HANGING]),
   shines: () => HANGING,
   ends: () => BRIDGE_FORMS.filter(form => !HANGING.includes(form)),
-  middle: value => (value === 'signs' ? HANGING : ['arches']),
+  middle: ({ middle }) => (middle === 'signs' ? HANGING : ['arches']),
   piers: () => ['arches', 'truss'],
 };
 const LARGE: Field<LargeBridgeBuild> = {
   schema: LARGE_BUILD.schema,
   read: (raw, path, report) => {
     const build = LARGE_BUILD.read(raw, path, report);
-    const tell = <K extends keyof typeof PLACES>(key: K) => {
-      const value = build?.[key];
-      const forms = value === undefined ? null : PLACES[key](value);
-      if (forms && !forms.includes(build!.form)) report([...path, key], `Only a bridge of ${forms.join(' or ')} has a place for this, so it does nothing.`);
-    };
-    (Object.keys(PLACES) as (keyof typeof PLACES)[]).forEach(tell);
+    if (!build) return build;
+    for (const key of Object.keys(PLACES) as (keyof typeof PLACES)[]) {
+      const forms = PLACES[key](build);
+      if (build[key] !== undefined && !forms.includes(build.form)) report([...path, key], `Only a bridge of ${forms.join(' or ')} has a place for this, so it does nothing.`);
+    }
     return build;
   },
 };

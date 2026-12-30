@@ -208,7 +208,7 @@ Looks whose ground is the same are one piece of land where they touch, without a
 
 Between mountains a road and a track run halfway up, cut into the rock, and a river runs down between the slopes. Peaks in front hide a little of them here and there. You write them as anywhere else: a cell of `road` among cells of `mountain` is a mountain road.
 
-- A cell is drawn so where two or more of the cells beside it are mountains, and these are more than half of the land there; roads, and rivers that are not `level`, do not count. One cell between two such ones is drawn so too, whatever is beside it. A cell all by itself stays flat, and so does a road where it goes through a wall, and a river wider than a cell.
+- A cell is drawn so where two or more of the cells beside it are mountains, and these are more than half of the land there; roads, and rivers that are not `level`, do not count. One cell of the same road or river between two such ones is drawn so too, with fewer mountains beside it. A cell stays flat where no road and no river beside it is drawn so, for a river no other river. So do a road where it goes through a wall or over a lake, a river wider than a cell, and a river beside a [`bridge`](#bridges).
 - Hills change nothing, however large, nor does a `mountain` that is rocks without a peak, as that of `western` is, and that of `medieval` on a map of a village.
 - With fewer than 12 pixels a cell all of them are flat.
 - `climb: 'level'` keeps one flat: the road goes straight over the mountains, and the river is drawn as a lake is, and counts as land beside a road as one does. A map can have both; where one of them crosses the other, the bridge and the river on both sides of it are flat.
@@ -320,13 +320,13 @@ Only `large` has these too:
 |---|---|
 | `roof` | the colour of its roofs and banners |
 | `lamp` | the colour of its lamps, which are lit at night; none without it. With `arches`, a `truss`, `cables` or `stays` they stand along the way |
-| `inlay` | with `arches`, a `truss`, `cables` or `stays`: the colour of a strip along the middle of the way. The boards on `gates` and `clocks` at its ends have it too, whatever the `form` |
+| `inlay` | with `arches`, a `truss`, `cables` or `stays`: the colour of a strip along the middle of the way. The boards of `clocks` at its ends have it too, whatever the `form` |
 | `shines` | with `cables` or `stays`: the colour that its edges and cables have, and are lit in at night |
 | `ends` | what stands at its ends, but not with `cables` or `stays`: `turrets` `spires` `domes` `horns` `gates` `clocks` `posts` `beacons` `scrap` |
 | `middle` | what stands in its middle: a `pavilion` or a `kiosk` with `arches`, `signs` with `cables` or `stays` |
 | `piers` | what stands on its piers, with `arches` or a `truss`: `turrets` `statues` `flags` |
 
-A liquid, a strip, a gate and a city cannot be a bridge, and no `props` stand on one. Where the `form` has no place for `shines`, `ends`, `middle` or `piers`, `problems` says so.
+A liquid, a strip, a gate and a city cannot be a bridge, and no `props` stand on one. Where the `form` has no place for `inlay`, `shines`, `ends`, `middle` or `piers`, `problems` says so.
 
 ## Let a model write one
 

@@ -208,7 +208,7 @@ const scene = hexScene({
 
 在山裡,路和小徑走在半山腰,是從岩壁挖出來的一條;河從兩邊的山坡之間流過。前面的山峰會擋住其中一小段。寫法和別的地方一樣:`mountain` 之間的一格 `road` 就是山路。
 
-- 旁邊有兩格以上是山,而且山超過那裡土地的一半,這一格就會這樣畫;旁邊的路,還有不是 `level` 的河,不算進去。前後兩格都這樣畫時,中間那一格不管旁邊是什麼,也跟著這樣畫。單獨一格仍然是平的,穿過城牆的那一格路、比一格寬的河也是。
+- 旁邊有兩格以上是山,而且山超過那裡土地的一半,這一格就會這樣畫;旁邊的路,還有不是 `level` 的河,不算進去。同一條路或河前後兩格都這樣畫時,中間那一格旁邊的山不夠,也跟著這樣畫。旁邊沒有別的路或河也這樣畫的那一格,仍然是平的,河只看旁邊的河。穿過城牆或跨過湖的那一格路、比一格寬的河、[`bridge`](#橋) 旁邊的河也是平的。
 - 丘陵不算,再大也一樣;沒有山峰、只有岩石的 `mountain` 也不算:`western` 的是這樣,`medieval` 在村子地圖上的也是。
 - 一格不到 12 像素時,全部是平的。
 - 寫 `climb: 'level'` 就一直是平的:路直接越過山,河畫得和湖一樣,在路旁邊也和湖一樣算成土地。同一張地圖可以兩種都有;其中一種跨過另一種時,橋和橋兩邊的河是平的。
@@ -320,13 +320,13 @@ const { recipe: glassBridge, problems } = readTileRecipe({
 |---|---|
 | `roof` | 屋頂與旗子的顏色 |
 | `lamp` | 燈的顏色,夜裡會亮;不寫就沒有燈。`arches`、`truss`、`cables`、`stays` 的燈沿路站著 |
-| `inlay` | 用在 `arches`、`truss`、`cables`、`stays`:橋面中間那一條的顏色。橋頭是 `gates` 或 `clocks` 時,上面的牌子也用這個顏色,哪一種 `form` 都一樣 |
+| `inlay` | 用在 `arches`、`truss`、`cables`、`stays`:橋面中間那一條的顏色。橋頭是 `clocks` 時,上面的牌子也用這個顏色,哪一種 `form` 都一樣 |
 | `shines` | 用在 `cables` 與 `stays`:橋邊和纜索的顏色,夜裡會亮 |
 | `ends` | 橋頭站著什麼,`cables` 與 `stays` 不能用:`turrets` `spires` `domes` `horns` `gates` `clocks` `posts` `beacons` `scrap` |
 | `middle` | 橋中間有什麼:`arches` 用 `pavilion` 或 `kiosk`,`cables` 與 `stays` 用 `signs` |
 | `piers` | 橋墩上站著什麼,用在 `arches` 與 `truss`:`turrets` `statues` `flags` |
 
-液體、`strip`、`gate` 和 `buildings` 不能同時是橋,橋上也不能有 `props`。`shines`、`ends`、`middle`、`piers` 用在沒有作用的 `form` 上,會列在 `problems`。
+液體、`strip`、`gate` 和 `buildings` 不能同時是橋,橋上也不能有 `props`。`inlay`、`shines`、`ends`、`middle`、`piers` 用在沒有作用的 `form` 上,會列在 `problems`。
 
 ## 讓模型寫一份
 

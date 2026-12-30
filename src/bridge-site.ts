@@ -101,13 +101,13 @@ function putCarvedBeam({ build, stretch: { colors: { trim, trimDark, outline } }
 
 /** What goes over the way between the posts of a gate, as one sees it from beside the bridge or built over that. */
 function putGate(site: Site, at: number): void {
-  const { half, parts, put, facingAt, stretch: { deckAt, colors: { inlay, outline } } } = site;
+  const { half, parts, put, facingAt, stretch: { deckAt, colors: { outline } } } = site;
   const deck = deckAt(at);
   if (facingAt(at).isLevel) {
     put(parts.gateRoof, at, half + 2.5, deck + 15);
     return;
   }
-  putCarvedBeam(site, at, 1, half + 3.5, [deck + 11, deck + 14], inlay ?? outline);
+  putCarvedBeam(site, at, 1, half + 3.5, [deck + 11, deck + 14], outline);
   putRoof(site, at, { long: 4.4, wide: half + 6, low: deck + 15.5, rises: 3 });
 }
 
