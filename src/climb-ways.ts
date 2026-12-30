@@ -1,4 +1,4 @@
-import { CLIMB_ROOM, isMountain, type ClimbCells } from './climb-cells.js';
+import { CLIMB_ROOM, type ClimbCells } from './climb-cells.js';
 import { SIDES, besideIn, cellIn, centerIn, type CellRect, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
@@ -64,6 +64,9 @@ interface Spot {
   readonly half: number;
   readonly buried: number;
 }
+
+/** How many sides further on the others of a cell are than the one that something comes in by, the straightest way on first. */
+const ONWARD = [3, 2, 4, 1, 5] as const;
 
 /** The middles of the ways and waters of a scene in the cells that climb. Those through a cell are found once, when they are asked for. */
 export class ClimbWays {
@@ -171,7 +174,7 @@ export class ClimbWays {
         // Across the map it is east of the mountain that it goes round there.
         isShaded: isAcross ? turnFrom(ACROSS, x).value < 0 : waveAt(DOWN, y) > 0.1,
       });
-      const buried = isOwn && leaving.length === 1 && beside.every((at, side) => side === leaving[0].side || this.isMountain(at)) ? 1 : 0;
+      const buried = isOwn && leaving.length === 1 && beside.every((at, side) => side === leaving[0].side || (this.isSeen(at) && this.cells.isMountainous(at))) ? 1 : 0;
       return linesOf({ at: start, weight: 1, half: wide, buried }, out, onMountainAt).map(stops => ({ of: terrain, stops, box: boxAlong(stops), isBridge, isKept, isLevel }));
     });
   }
@@ -184,10 +187,11 @@ export class ClimbWays {
     const half = this.halfOfWater(cell);
     const wet = beside.flatMap((at, side) => (this.cells.isWater(at) || (this.cells.climbs(at) && this.carriesWater(at)) ? [side] : []));
     const sides = wet.filter(side => !isThird(side, wet));
-    const isSpring = sides.length === 1;
-    const across = (sides[0] + SIDES.length / 2) % SIDES.length;
-    // At the edge of the map, or of what is seen of it, it goes on over that.
-    if (isSpring && !this.isSeen(beside[across])) sides.push(across);
+    if (sides.length === 1) {
+      // At the edge of the map, or of what is seen of it, it goes on over that.
+      const onward = ONWARD.map(on => (sides[0] + on) % SIDES.length).find(side => !this.isSeen(beside[side]));
+      if (onward !== undefined) sides.push(onward);
+    }
     const out = sides.map((side): Spot => {
       const isFlat = this.isFlat(beside[side]);
       const [far, [dx, dy]] = [isFlat ? INTO_FLAT : 0.5, SIDES[side]];
@@ -216,12 +220,6 @@ export class ClimbWays {
 
   private isSeen(cell: number): boolean {
     return cell >= 0 && this.scene.terrain[cell] !== UNSEEN;
-  }
-
-  /** Whether a cell is seen to be of mountains, not one of what climbs among them. */
-  private isMountain(cell: number): boolean {
-    const { looks, terrain } = this.scene;
-    return this.isSeen(cell) && isMountain(looks[terrain[cell]]);
   }
 
   /** Whether a cell is seen and does not climb. */

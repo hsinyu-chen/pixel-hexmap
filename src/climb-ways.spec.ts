@@ -156,6 +156,23 @@ describe('what runs through the cells that climb', () => {
     expect(Math.abs(endsOf(water)[1].x - endsOf(water)[0].x)).toBeCloseTo(1, 9);
   });
 
+  it('turns as a water into what is not seen, the straightest way where there are more', () => {
+    const sidesOut = (rows: readonly string[], cell: number) => {
+      const scene = sceneOf(rows);
+      const [line] = linesOf(scene).get(cell)!;
+      expect(line.stops.some(({ buried }) => buried > 0)).toBe(false);
+      const middle = centerIn(scene, cell);
+      const ways = SIDES.map(([dx, dy]) => bentFrom({ x: middle.x + dx / 2, y: middle.y + dy / 2 }));
+      return endsOf(line).map(end => ways.findIndex(way => farFrom(way, end) < 1e-9)).sort();
+    };
+    const sideTo = (east: number, south: number) => SIDES.findIndex(([dx, dy]) => Math.sign(dx) === east && Math.sign(dy) === south);
+    const [west, southEast, northEast] = [sideTo(-1, 0), sideTo(1, 1), sideTo(1, -1)];
+    expect(sidesOut(['mmmmmm', 'mmmmmm', 'wwwmmm', 'mm.mmm', 'mmmmmm'], 14)).toEqual([west, southEast].sort());
+    expect(sidesOut(['mmmmmm', 'mm.mmm', 'wwwmmm', 'mmmmmm', 'mmmmmm'], 14)).toEqual([west, northEast].sort());
+    expect(sidesOut(['mmmmmm', 'm..mmm', 'wwwmmm', 'mmmmmm', 'mmmmmm'], 14)).toEqual([west, northEast].sort());
+    expect(sidesOut(['mmmmmm', 'mm.mmm', 'wwwmmm', 'mm.mmm', 'mmmmmm'], 14)).toEqual([west, northEast].sort());
+  });
+
   it('is kept in sight where ways meet, where one ends and on a bridge', () => {
     const keptIn = (rows: readonly string[], cell: number) => linesOf(sceneOf(rows)).get(cell)?.map(({ isKept, isBridge }) => [isKept, isBridge]);
     expect(keptIn(['mmmmmm', 'rrrrrr', 'mmmmmm'], 8)).toEqual([[false, false]]);

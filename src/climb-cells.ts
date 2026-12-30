@@ -188,7 +188,8 @@ export class ClimbCells {
     return look !== null && !look.climbs && !this.isWay(cell);
   }
 
-  private isMountainous(cell: number): boolean {
+  /** Whether a cell is of mountains, not one of what climbs among them. */
+  isMountainous(cell: number): boolean {
     return this.isLand(cell) && isMountain(this.scene.looks[this.scene.terrain[cell]]);
   }
 
