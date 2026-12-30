@@ -1,10 +1,10 @@
-import type { MapPoint } from '../hex-layout.js';
+import { farFrom, type MapPoint } from '../hex-layout.js';
 import { clamp } from '../tile-values.js';
 import type { Bend } from './closer-bend.js';
 import { spotOf } from './closer-drawn.js';
 import { reachOf, type Slide } from './closer-slide.js';
 import { RING, WATER, type Gathering, type Kind, type Settlements } from './closer-towns.js';
-import { farFrom, stepsFrom, type Grid } from './grid.js';
+import { stepsFrom, type Grid } from './grid.js';
 
 /** How many cells from a settlement on the first map water is still beside it: the sea or a lake, which can have a beach and a road before it, and a river. */
 const [BESIDE_SEA, BESIDE_RIVER] = [3, 1];

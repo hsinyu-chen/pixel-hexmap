@@ -1,6 +1,6 @@
-import type { MapPoint } from '../hex-layout.js';
+import { farFrom, type MapPoint } from '../hex-layout.js';
 import type { Chance } from './chance.js';
-import { cellsWhere, farFrom, isOff, nearestTo, offEdge, type Grid } from './grid.js';
+import { cellsWhere, isOff, nearestTo, offEdge, type Grid } from './grid.js';
 import { reach, wayBack } from './reach.js';
 import { flowOf, watersOf, type Waters } from './rivers.js';
 import { NEAR, type Around } from './world-land.js';

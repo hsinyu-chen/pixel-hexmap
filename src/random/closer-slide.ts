@@ -1,5 +1,4 @@
-import type { MapPoint } from '../hex-layout.js';
-import { farFrom } from './grid.js';
+import { farFrom, type MapPoint } from '../hex-layout.js';
 
 /** Land that is moved in one direction with a settlement on it, so that this is at the water: what is in front is pushed together, what is behind is drawn out, and to the sides it is less and less. Lengths are in cells of the first map. */
 export interface Slide {

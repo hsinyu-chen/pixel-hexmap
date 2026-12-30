@@ -1,9 +1,9 @@
-import type { GridSize, MapPoint } from '../hex-layout.js';
+import { farFrom, type GridSize, type MapPoint } from '../hex-layout.js';
 import { clamp } from '../tile-values.js';
 import type { Climate } from './biomes.js';
 import { sharesOf, type Chance } from './chance.js';
 import type { Natures } from './countryside.js';
-import { cellsWhere, farFrom, isAtOpen, type First, type Grid } from './grid.js';
+import { cellsWhere, isAtOpen, type First, type Grid } from './grid.js';
 import { heightsOf, placeOf, warmthOf, wetnessOf } from './land.js';
 import { DIRECTIONS, type World, type WorldFrame, type WorldGround } from './world.js';
 

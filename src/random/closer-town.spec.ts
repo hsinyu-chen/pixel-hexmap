@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellAt, centerOf, type MapPoint } from '../hex-layout.js';
+import { cellAt, centerOf, farFrom, type MapPoint } from '../hex-layout.js';
 import type { HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
 import { CAPITAL, COASTS, LETTERS, SECOND, cellOn, cellsIn, countOf, drawn, kindIn, map, partAt, piecesOf, rowOf } from '../testing/closer-parts.js';
@@ -9,7 +9,7 @@ import { TAKEN, closerCells, laidOut, rowsOf } from './closer-cells.js';
 import { spotOf } from './closer-drawn.js';
 import { closerTown, type CloserTownJob, type TownPlan, type TownThing } from './closer-town.js';
 import { closerWorld, type CloserTown, type CloserWorld } from './closer-world.js';
-import { farFrom, gridOf, piecesOf as piecesIn, stepsFrom } from './grid.js';
+import { gridOf, piecesOf as piecesIn, stepsFrom } from './grid.js';
 import { LANDS } from './land.js';
 import { randomMap } from './random-map.js';
 

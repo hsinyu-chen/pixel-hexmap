@@ -1,10 +1,9 @@
-import { centerAt, type MapPoint } from '../hex-layout.js';
+import { centerAt, farFrom, type MapPoint } from '../hex-layout.js';
 import { crossingsIn, type Crossings } from './closer-bridges.js';
 import { TAKEN, type Laid } from './closer-cells.js';
 import { spotOf, type Spot } from './closer-drawn.js';
 import { Stands, type Rows } from './closer-stands.js';
 import type { Water } from './closer-towns.js';
-import { farFrom } from './grid.js';
 
 /** How far around the middle of a quarter there are houses, beside how far the outermost ones of the town are. */
 const AROUND_QUARTER = 0.3;

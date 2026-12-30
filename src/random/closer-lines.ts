@@ -1,6 +1,6 @@
-import type { MapPoint } from '../hex-layout.js';
+import { farFrom, type MapPoint } from '../hex-layout.js';
 import { RING, WATER, type Kind, type Settlements } from './closer-towns.js';
-import { farFrom, stepsFrom, type Grid } from './grid.js';
+import { stepsFrom, type Grid } from './grid.js';
 
 type Kinds = readonly Kind[];
 

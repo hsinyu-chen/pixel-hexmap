@@ -4,6 +4,12 @@ export interface MapPoint {
   readonly y: number;
 }
 
+/** How far two points are apart. */
+export function farFrom(one: MapPoint, other: MapPoint): number {
+  const [dx, dy] = [one.x - other.x, one.y - other.y];
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
 /** How far the hexagons of a row stand off the grid's columns, in cells: to the west in the first row and every other one, to the east in the rest. */
 const ROW_SHIFT = 0.25;
 

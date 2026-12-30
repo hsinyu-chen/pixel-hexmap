@@ -1,6 +1,7 @@
+import { farFrom } from '../hex-layout.js';
 import { isFreeFor, rowsOf, TAKEN, type Laid } from './closer-cells.js';
 import type { Water } from './closer-towns.js';
-import { farFrom, piecesOf, stepsFrom } from './grid.js';
+import { piecesOf, stepsFrom } from './grid.js';
 
 /** How many cells from the nearest house a place in a town is still among them. */
 const AMONG = 2;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { farFrom as far } from './random/grid.js';
+import { farFrom as far } from './hex-layout.js';
 import { sentenceOf } from './random/world-problem.js';
 import { apart, harboured, placed, type Placed, type Relation } from './world-where.js';
 

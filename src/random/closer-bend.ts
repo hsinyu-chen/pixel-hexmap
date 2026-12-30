@@ -1,9 +1,8 @@
-import type { MapPoint } from '../hex-layout.js';
+import { farFrom, type MapPoint } from '../hex-layout.js';
 import { Chance } from './chance.js';
 import type { CloserBend } from './closer-job.js';
 import { moved, movedBack, type Slide } from './closer-slide.js';
 import type { Gathering } from './closer-towns.js';
-import { farFrom } from './grid.js';
 
 /** How much room `centerAt` has before the first cell, on any map. */
 const PAD = 0.25;

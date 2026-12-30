@@ -82,12 +82,6 @@ export function lastingNumber({ cols, first }: Grid, cell: number): number {
   return numberIn(first.cols, first.rows, cell % cols - first.left, Math.floor(cell / cols) - first.top);
 }
 
-/** How far two points are apart. */
-export function farFrom(one: MapPoint, other: MapPoint): number {
-  const [dx, dy] = [one.x - other.x, one.y - other.y];
-  return Math.sqrt(dx * dx + dy * dy);
-}
-
 /** The square of how far the middles of two cells are apart, in cells. */
 export function apart({ centres }: Grid, one: number, other: number): number {
   const [dx, dy] = [centres[one].x - centres[other].x, centres[one].y - centres[other].y];

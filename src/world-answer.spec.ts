@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { neighborsOf } from './hex-layout.js';
+import { farFrom, neighborsOf } from './hex-layout.js';
 import { Chance } from './random/chance.js';
-import { farFrom } from './random/grid.js';
 import { sentenceOf, worldMap, type World } from './random/index.js';
 import { landRadius, scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type PlannedScope, type ToldLand, type ToldWorld } from './world-answer.js';
 import { BETWEEN, coversOf, scopePrompt, worldPrompt } from './world-prompts.js';

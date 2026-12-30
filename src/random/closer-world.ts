@@ -1,4 +1,4 @@
-import { centerAt, type GridSize, type MapPart, type MapPoint } from '../hex-layout.js';
+import { centerAt, farFrom, type GridSize, type MapPart, type MapPoint } from '../hex-layout.js';
 import { UNSEEN, assertHexMap, assertPart, kindOf, type HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
 import { assertWhole, clamp, remembered } from '../tile-values.js';
@@ -15,7 +15,7 @@ import { reachOf, type Slide } from './closer-slide.js';
 import type { Rows } from './closer-stands.js';
 import type { CloserTownJob } from './closer-town.js';
 import { workOn, type Place, type Plan, type Work } from './closer-work.js';
-import { farFrom, gridOf } from './grid.js';
+import { gridOf } from './grid.js';
 import { assertSeed } from './settings.js';
 import { framesIn, grownIn } from './stages.js';
 import type { WorldFrame } from './world.js';

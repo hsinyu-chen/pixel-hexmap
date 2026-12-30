@@ -1,5 +1,5 @@
 import { CLIMB_ROOM, type ClimbCells } from './climb-cells.js';
-import { SIDES, besideIn, cellIn, centerIn, type CellRect, type MapPoint } from './hex-layout.js';
+import { SIDES, besideIn, cellIn, centerIn, farFrom, type CellRect, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import type { HexScene } from './hex-scene.js';
 import { shortOf, type Bands } from './tile-bands.js';
@@ -116,7 +116,7 @@ export class ClimbWays {
     for (const line of [...inCell, ...this.linesAt(point)]) {
       if (!this.isWay(line)) continue;
       for (const stop of line.stops) {
-        const off = farOff(stop, point);
+        const off = farFrom(stop, point);
         if (off < least && (inCell.includes(line) || isOver(stop, point))) [order, least] = [stop.order, off];
       }
     }
@@ -228,13 +228,9 @@ export class ClimbWays {
   }
 }
 
-function farOff({ x, y }: MapPoint, point: MapPoint): number {
-  return Math.hypot(x - point.x, y - point.y);
-}
-
 /** Whether a line covers a point at one of its stops. */
 function isOver(stop: Stop, point: MapPoint): boolean {
-  return farOff(stop, point) < stop.half;
+  return farFrom(stop, point) < stop.half;
 }
 
 /** What a line along `stops` covers lies in, in cells. */
@@ -251,7 +247,7 @@ export function boxAlong(stops: readonly Stop[]): Box {
 
 /** The point `by` cells from `from` on the way to `to`. */
 function towards(from: MapPoint, to: MapPoint, by: number): MapPoint {
-  const share = by / farOff(from, to);
+  const share = by / farFrom(from, to);
   return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
 }
 

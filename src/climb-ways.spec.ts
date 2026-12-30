@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ACROSS, DOWN, WAYS_ROOM, turnAt, turnFrom, turnsIn, waveAt, type Line, type Stop } from './climb-ways.js';
-import { SIDES, besideIn, centerIn, type MapPoint } from './hex-layout.js';
+import { SIDES, besideIn, centerIn, farFrom, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { scenesOf, type HexScene } from './hex-scene.js';
-import { farFrom } from './random/grid.js';
 import type { TerrainLook } from './looks.js';
 import { letterMap } from './testing/letter-map.js';
 import { MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains } from './testing/mountain-ways.js';

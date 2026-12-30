@@ -1,4 +1,5 @@
-import { farFrom, type Grid } from './grid.js';
+import { farFrom } from '../hex-layout.js';
+import { type Grid } from './grid.js';
 import { roadsOf, type RoadLand } from './roads.js';
 import type { Stage } from './stages.js';
 

@@ -1,4 +1,4 @@
-import { centerAt, type MapPoint } from '../hex-layout.js';
+import { centerAt, farFrom, type MapPoint } from '../hex-layout.js';
 import { UNSEEN } from '../hex-map.js';
 import type { TerrainKind } from '../styles.js';
 import { clamp } from '../tile-values.js';
@@ -8,7 +8,7 @@ import type { CloserJob } from './closer-job.js';
 import { LandUnder } from './closer-land.js';
 import { SLOT } from './closer-looks.js';
 import { ALONE, WATER, type Kind, type Water } from './closer-towns.js';
-import { cellsWhere, farFrom, gridOfPart, stepsFrom, type Grid } from './grid.js';
+import { cellsWhere, gridOfPart, stepsFrom, type Grid } from './grid.js';
 
 type SmallerKind = TerrainKind & keyof typeof SLOT;
 /** What there is of other land in land of a kind, too small for the first map: where the hills and hollows of one of the {@link FIELDS} are over `over`, or with `isLow` as far under 0. */

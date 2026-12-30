@@ -1,11 +1,11 @@
 import type { HexMap } from '../hex-map.js';
-import type { MapPoint } from '../hex-layout.js';
+import { farFrom, type MapPoint } from '../hex-layout.js';
 import type { MapScale, TerrainKind } from '../styles.js';
 import { assertWhole } from '../tile-values.js';
 import { CLIMATES, DEFAULT_BIOMES, type Biome } from './biomes.js';
 import { Chance } from './chance.js';
 import { countrysideOf } from './countryside.js';
-import { cellsWhere, farFrom, isOff, nearestTo, offEdge, stepsFrom, type Grid } from './grid.js';
+import { cellsWhere, isOff, nearestTo, offEdge, stepsFrom, type Grid } from './grid.js';
 import { grownWaters } from './grown-rivers.js';
 import { LAID, LAID_KINDS, levelled, nearIn } from './laid.js';
 import { assertBiomes, assertSeed } from './settings.js';

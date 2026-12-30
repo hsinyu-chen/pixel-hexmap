@@ -1,5 +1,4 @@
-import type { MapPoint } from './hex-layout.js';
-import { farFrom } from './random/grid.js';
+import { farFrom, type MapPoint } from './hex-layout.js';
 import { clamp } from './tile-values.js';
 import { DIRECTIONS, type Direction, type WorldPlace } from './random/world.js';
 import type { MapProblem, ThingKind } from './random/world-problem.js';

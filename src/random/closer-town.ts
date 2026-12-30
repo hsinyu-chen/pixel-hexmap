@@ -1,11 +1,11 @@
-import { centerAt, type GridSize, type MapPoint } from '../hex-layout.js';
+import { centerAt, farFrom, type GridSize, type MapPoint } from '../hex-layout.js';
 import { bendOf } from './closer-bend.js';
 import { laidOut, rowsOf, TAKEN } from './closer-cells.js';
 import { spotOf, type Spot } from './closer-drawn.js';
 import type { CloserJob } from './closer-job.js';
 import type { Water } from './closer-towns.js';
 import { enclosed } from './enclosed.js';
-import { cellsWhere, farFrom, stepsFrom } from './grid.js';
+import { cellsWhere, stepsFrom } from './grid.js';
 import { reach, wayBack, type Reach } from './reach.js';
 
 /** How many times as far a way through houses and over land counts beside one along a street. */

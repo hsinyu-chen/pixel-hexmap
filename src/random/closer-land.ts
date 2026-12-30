@@ -1,8 +1,8 @@
-import { centerAt, neighborsOf, type GridSize, type MapPoint } from '../hex-layout.js';
+import { centerAt, farFrom, neighborsOf, type GridSize, type MapPoint } from '../hex-layout.js';
 import { UNSEEN } from '../hex-map.js';
 import { WAY, type Net } from './closer-lines.js';
 import { ALONE, RING, WATER, type Kind, type Settlements } from './closer-towns.js';
-import { farFrom, stepsFrom, type Grid } from './grid.js';
+import { stepsFrom, type Grid } from './grid.js';
 
 type Kinds = readonly Kind[];
 

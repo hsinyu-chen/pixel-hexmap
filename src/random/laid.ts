@@ -1,7 +1,8 @@
+import { farFrom } from '../hex-layout.js';
 import type { MapScale, TerrainKind } from '../styles.js';
 import type { Chance } from './chance.js';
 import type { Natures } from './countryside.js';
-import { cellsWhere, farFrom, lastingNumber, numberIn, stepsFrom, type Grid } from './grid.js';
+import { cellsWhere, lastingNumber, numberIn, stepsFrom, type Grid } from './grid.js';
 import type { Around } from './world-land.js';
 import type { Between, World, WorldGround, WorldPlaceKind } from './world.js';
 

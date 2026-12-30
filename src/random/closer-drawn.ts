@@ -1,6 +1,6 @@
-import { SIDES, centerAt, hexDistance, pastSide, standsEast, type MapPoint } from '../hex-layout.js';
+import { SIDES, centerAt, farFrom, hexDistance, pastSide, standsEast, type MapPoint } from '../hex-layout.js';
 import type { Bend } from './closer-bend.js';
-import { farFrom, stepsFrom, type Grid } from './grid.js';
+import { stepsFrom, type Grid } from './grid.js';
 
 /** How far from a wall a road goes that comes along it to a gate, in cells. */
 const BESIDE_WALL = 2;

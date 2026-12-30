@@ -1,7 +1,6 @@
 import { eachOnce, headingOf, isKeyOf, isOneOf, listOf, namesOf, textOf } from './answer-values.js';
-import type { MapPoint } from './hex-layout.js';
+import { farFrom, type MapPoint } from './hex-layout.js';
 import { CLIMATES, type ClimateName } from './random/biomes.js';
-import { farFrom } from './random/grid.js';
 import { DIRECTIONS, WAYS, type Direction, type World, type WorldRiver } from './random/world.js';
 import type { MapProblem } from './random/world-problem.js';
 import { clamp, isRecord } from './tile-values.js';

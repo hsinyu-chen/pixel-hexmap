@@ -1,6 +1,6 @@
-import type { MapPoint } from '../hex-layout.js';
+import { farFrom, type MapPoint } from '../hex-layout.js';
 import type { TerrainKind } from '../styles.js';
-import { farFrom, type Grid } from './grid.js';
+import { type Grid } from './grid.js';
 
 /** What a cell of a map is; null for one never seen, and for a look that is no kind of terrain. */
 export type Kind = TerrainKind | null;

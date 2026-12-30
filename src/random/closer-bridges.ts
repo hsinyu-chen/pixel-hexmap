@@ -1,6 +1,7 @@
+import { farFrom } from '../hex-layout.js';
 import { TAKEN, type Laid } from './closer-cells.js';
 import { makeThin, type Spot } from './closer-drawn.js';
-import { farFrom, piecesOf } from './grid.js';
+import { piecesOf } from './grid.js';
 import { reach, wayBack } from './reach.js';
 
 /** How many bridges a town has at most without a word, and how many houses there are at least on a bank that gets any. */
