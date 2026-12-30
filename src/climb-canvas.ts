@@ -30,6 +30,10 @@ export interface ClimbPiece {
   readonly top: number;
   /** Where in the order from north to south it comes, in cells. */
   readonly order: number;
+  /** Of a water: how `pixels` are in each later frame of moving water. */
+  readonly moved?: readonly Pixels[];
+  /** What of it shines as it is and what that lights around it, with how strongly as the alpha; null for nothing. */
+  readonly shining?: Omit<ClimbPiece, 'order'> | null;
 }
 
 /** What is not empty of a canvas, to be drawn at `order`; none where all of it is. */

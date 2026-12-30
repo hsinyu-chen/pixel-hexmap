@@ -106,6 +106,37 @@ describe('waterPainter', () => {
     expect(moved.length).toBeGreaterThan(200);
   });
 
+  describe('between mountains', () => {
+    const river: TileRecipe = { ...recipeIn({}, 'river'), climb: 'natural' };
+    const rows = Array.from({ length: 9 }, (_, r) => (r === 4 ? 'w' : 'm').repeat(12));
+    const land = landOf(rows, { w: river, m: 'mountain' });
+
+    it('moves a river about as much as on flat land, and nothing else, not what stands before it either', () => {
+      expect(land.climbs?.climbs(4 * 12 + 5)).toBe(true);
+      const red = { ...river, ground: { base: '#aa2020', layers: [] } };
+      const [between, flat] = (['mountain', 'grass'] as const).map(m => {
+        const [own, onRed] = [river, red].map(w => landOf(rows, { w, m }));
+        const [still, stillOnRed] = [own, onRed].map(of => pixelWords(wholePicture(of)));
+        const shown = new Set([...still.keys()].filter(at => still[at] !== stillOnRed[at]));
+        const moved = movedIn(own).map(frame => drawnAt([frame]));
+        return { outside: moved.flat().filter(at => !shown.has(at)), shares: moved.map(({ length }) => length / shown.size) };
+      });
+      expect(between.outside).toEqual([]);
+      between.shares.forEach((share, i) => expect([share > flat.shares[i] / 2, share < flat.shares[i] * 2]).toEqual([true, true]));
+    });
+
+    it('has a box that holds all that moves, and paints the same in pieces', () => {
+      const box = movingBox(land)!;
+      const all = movedIn(land);
+      const { width } = all[0];
+      expect(drawnAt(all).filter(at => at % width < box.left || at % width >= box.right || at < box.top * width || at >= box.bottom * width)).toEqual([]);
+      expect(box.bottom - box.top).toBeLessThan(4 * CELL_SIDE);
+      const paint = waterPainter(land);
+      const painted = [...piecesOf(box, () => 1_700)].map(piece => (paint(piece) ?? []).map(part => ({ ...part, left: piece.left, top: piece.top })));
+      all.forEach((frame, i) => expect(firstDifference(joinedPicture(frame, painted.flatMap(frames => frames.slice(i, i + 1))), frame), `frame ${i + 1}`).toBeNull());
+    });
+  });
+
   it('moves lava without waves along its banks only, and not at all without a bank', () => {
     const lava: TileRecipe = { height: 0, liquid: true, ground: { base: '#802010', layers: [{ pattern: 'cracks', color: '#ffb030', size: 6, amount: 5 }] }, props: [] };
     const rows = Array.from({ length: 9 }, (_, r) => 'l'.repeat(9).split('').map((lava, c) => (r === 4 && c === 4 ? 'g' : lava)).join(''));

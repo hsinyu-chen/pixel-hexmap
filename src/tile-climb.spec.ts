@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { centerIn } from './hex-layout.js';
-import { scenesOf, wholeBox } from './hex-scene.js';
+import { litScene, scenesOf, wholeBox } from './hex-scene.js';
+import type { TerrainLook } from './looks.js';
 import { letterMap } from './testing/letter-map.js';
-import { MOUNTAIN_LOOKS, climbsOf, plainHostsOf, wildMountains } from './testing/mountain-ways.js';
+import { DARK_LAND, MOUNTAIN_LOOKS, climbsOf, plainHostsOf, wildMountains } from './testing/mountain-ways.js';
+import { pixelWords } from './testing/picture-compare.js';
 import { Bands } from './tile-bands.js';
 import { Climbs } from './tile-climb.js';
+import { Land } from './tile-land.js';
+import { recipeIn } from './tile-library.js';
 import { hash } from './tile-noise.js';
+import { mapPainter } from './tile-paint.js';
 
 const sceneOf = (rows: readonly string[], side = 24) => scenesOf(letterMap(rows, MOUNTAIN_LOOKS))(side);
 const climbsIn = (rows: readonly string[], side?: number) => {
   const scene = sceneOf(rows, side);
-  return Climbs.of(scene, Bands.of(scene), () => false);
+  return Climbs.of(scene, Bands.of(scene), DARK_LAND);
 };
 
 describe('Climbs', () => {
@@ -28,7 +33,7 @@ describe('Climbs', () => {
       const map = wildMountains(seed, 40, 34);
       // Nothing climbs in the west of it.
       const scene = scenesOf({ ...map, cells: Array.from(map.cells, (of, cell) => (cell % 40 < 16 ? 0 : of)) })(seed % 2 ? 24 : 12);
-      const climbs = Climbs.of(scene, Bands.of(scene), () => false)!;
+      const climbs = Climbs.of(scene, Bands.of(scene), DARK_LAND)!;
       const { cells, ways, mountains } = climbsOf(scene);
       scene.terrain.forEach((_, cell) => {
         expect(climbs.climbs(cell)).toBe(cells.climbs(cell));
@@ -48,7 +53,7 @@ describe('Climbs', () => {
   it('has a way, but not a water, where one runs', () => {
     const rows = ['mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'mmmmmmm', 'wwwwwww', 'mmmmmmm'];
     const scene = sceneOf(rows);
-    const [climbs, { ways }] = [Climbs.of(scene, Bands.of(scene), () => false)!, climbsOf(scene)];
+    const [climbs, { ways }] = [Climbs.of(scene, Bands.of(scene), DARK_LAND)!, climbsOf(scene)];
     const middleOf = (row: number) => ways.linesIn(row * 7 + 3)[0].stops[12];
     expect([1, 4].map(row => climbs.isWayAt(middleOf(row)))).toEqual([true, false]);
     expect(climbs.isWayAt(centerIn(scene, 2 * 7 + 3))).toBe(false);
@@ -58,7 +63,7 @@ describe('Climbs', () => {
     const cols = 7;
     const [plain, crossed] = [['mmmmmmm', 'mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'mmmmmmm'], ['mmmwmmm', 'mmmwmmm', 'rrrrrrr', 'mmmwmmm', 'mmmwmmm']].map(rows => {
       const scene = sceneOf(rows);
-      const [climbs, line] = [Climbs.of(scene, Bands.of(scene), () => false)!, climbsOf(scene).ways.linesIn(2 * cols + 3).at(-1)!];
+      const [climbs, line] = [Climbs.of(scene, Bands.of(scene), DARK_LAND)!, climbsOf(scene).ways.linesIn(2 * cols + 3).at(-1)!];
       const { x, y, half } = line.stops[12];
       return [-half - 0.6, -half - 0.1, 0, half + 0.08, half + 0.2].map(off => climbs.isByWay({ x, y: y + off }));
     });
@@ -68,8 +73,28 @@ describe('Climbs', () => {
 
   it('has pictures of the ways and waters that climb in a cell, and none of a flat way', () => {
     const scene = sceneOf(['mmmmmmm', 'rrrrrrr', 'mmmmmmm', 'wwwwwww', 'mmmmmmm', 'sssssss', 'mmmmmmm']);
-    const climbs = Climbs.of(scene, Bands.of(scene), () => false)!;
+    const climbs = Climbs.of(scene, Bands.of(scene), DARK_LAND)!;
     expect([1, 3, 5, 2].map(row => climbs.piecesIn(row * 7 + 3, wholeBox(scene)).length > 0)).toEqual([true, true, false, false]);
+  });
+
+  it('has fire between mountains that shines as much as on flat land, but not where a mountain stands before it', () => {
+    const fire = (color?: string): TerrainLook => {
+      const own = recipeIn({ style: 'infernal' }, 'river');
+      return { ...own, climb: 'natural', ground: { ...own.ground, ...(color ? { base: color, layers: [] } : {}) } };
+    };
+    const [land, onBlue] = [fire(), fire('#2020aa')].map(w => new Land(litScene(scenesOf(letterMap(Array.from({ length: 9 }, (_, row) => (row === 4 ? 'gggwwwwwwwww' : 'gggmmmmmmmmm').replace(/^ggg/, row === 4 ? 'www' : 'ggg')), { w, m: 'mountain', g: 'grass' }))(24))));
+    const [{ picture, shining }, { picture: other }] = [land, onBlue].map(of => mapPainter(of)(wholeBox(of.scene)));
+    const [words, others] = [picture, other].map(pixelWords);
+    const isFire = (at: number) => words[at] !== others[at];
+    const strengthAt = (at: number) => shining!.data[at * 4 + 3];
+    const pixels = [...words.keys()];
+    const shareIn = (from: number, to: number) => {
+      const there = pixels.filter(at => isFire(at) && at % picture.width >= from * 24 && at % picture.width < to * 24);
+      return there.filter(at => strengthAt(at) > 250).length / there.length;
+    };
+    expect(land.climbs?.climbs(4 * 12 + 6)).toBe(true);
+    expect([shareIn(0.5, 2) > 0.7, shareIn(5, 11) > 0.7]).toEqual([true, true]);
+    expect(pixels.filter(at => !isFire(at) && strengthAt(at) > 250)).toEqual([]);
   });
 
   it('tells apart cells that a way runs through otherwise', () => {

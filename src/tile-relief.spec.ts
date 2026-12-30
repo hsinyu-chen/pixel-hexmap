@@ -8,7 +8,7 @@ import { summitsOf } from './tile-summits.js';
 import { Bands } from './tile-bands.js';
 import { Climbs } from './tile-climb.js';
 import { atNumber, letterMap, numberOf, seenAs, type At, type Seen } from './testing/letter-map.js';
-import { MOUNTAIN_LOOKS, climbsOf, overlap, wildMountains } from './testing/mountain-ways.js';
+import { DARK_LAND, MOUNTAIN_LOOKS, climbsOf, overlap, wildMountains } from './testing/mountain-ways.js';
 
 const SHROOM = readTileRecipe({ ground: { base: '#000000' }, props: [{ width: 12, height: 14, grows: true, shapes: [{ kind: 'dome', w: 12, h: 8, color: '#ff0000' }] }] }).recipe;
 /** A mountain on either side of the middle, and a tall one far off it with a low one. */
@@ -180,7 +180,7 @@ describe('the mountains by ways and waters that climb', () => {
   const [cols, rows] = [36, 30];
   const wild = (seed: number) => {
     const scene = scenesOf(wildMountains(seed, cols, rows))(seed % 2 === 0 ? 24 : 12);
-    const climbs = Climbs.of(scene, Bands.of(scene), () => false)!;
+    const climbs = Climbs.of(scene, Bands.of(scene), DARK_LAND)!;
     return { scene, climbs, relief: Relief.of(climbs.risen, climbs)!, ...climbsOf(scene) };
   };
 
@@ -216,7 +216,7 @@ describe('the mountains by ways and waters that climb', () => {
     const shape = (kind: 'peak' | 'mound', w: number, h: number) => ({ name: kind, amount: 5, width: w, height: h, grows: true, shapes: [{ kind, x: 0, y: 0, w, h, color: '#808080' }] });
     const mixed: TerrainLook = { ground: { base: '#777777', layers: [] }, height: 6, liquid: false, props: [shape('mound', 12, 24), shape('peak', 24, 8), shape('mound', 20, 20), shape('peak', 24, 10)] };
     const scene = scenesOf(letterMap(Array.from({ length: 7 }, (_, row) => (row === 3 ? 'r' : 'z').repeat(24)), { ...MOUNTAIN_LOOKS, z: mixed }))(24);
-    const climbs = Climbs.of(scene, Bands.of(scene), () => false)!;
+    const climbs = Climbs.of(scene, Bands.of(scene), DARK_LAND)!;
     const relief = Relief.of(climbs.risen, climbs)!;
     const hosts = Array.from({ length: 24 }, (_, col) => relief.standingOn(3 * 24 + col).slice(0, climbs.hostsOf(3 * 24 + col).length)).flat();
     expect(hosts.length).toBeGreaterThan(10);
@@ -246,7 +246,7 @@ describe('the mountains by ways and waters that climb', () => {
   it('are in the cells of a way through them, where a flat one has none, and leave those far from it where they are', () => {
     const letters = Array.from({ length: 24 }, (_, row) => (row === 3 ? 'r' : 'm').repeat(20));
     const [scene, level] = [letters, letters.map(line => line.replaceAll('r', 's'))].map(each => scenesOf(letterMap(each, MOUNTAIN_LOOKS))(24));
-    const climbs = Climbs.of(scene, Bands.of(scene), () => false)!;
+    const climbs = Climbs.of(scene, Bands.of(scene), DARK_LAND)!;
     const [near, flat] = [Relief.of(climbs.risen, climbs)!, Relief.of(level)!];
     const row = (relief: Relief, at: number) => Array.from({ length: 20 }, (_, col) => relief.standingOn(at * 20 + col)).flat();
     expect(row(near, 3).some(({ cut }) => cut)).toBe(true);

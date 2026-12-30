@@ -3,13 +3,14 @@ import { UNSEEN } from './hex-map.js';
 import { CLOSE } from './far-view.js';
 import { litScene, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { areLitBy, shownFilters, type MapFilter } from './map-filter.js';
+import type { ClimbPiece } from './climb-canvas.js';
 import { PIECES_REACH } from './climb-pieces.js';
 import { cellsReaching, farthest, meet, type Box } from './tile-box.js';
 import { beforeWay, cutInTwo } from './tile-cut.js';
 import { applyFilters, faded, regionPainter, waverAt, type FilterGuides } from './tile-filter.js';
 import { CORNER_SHARE, Land, type Standing } from './tile-land.js';
 import { glowAt, hideLight } from './tile-lights.js';
-import { lookOf, type TileLook } from './tile-look.js';
+import { lookOf } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { BLACK, emptyPixels, layOver, layUpTo, mixed, type Pixels, type Rgb } from './tile-pixels.js';
 import { CELL_SIDE, type TileRecipe } from './tile-recipe.js';
@@ -18,23 +19,20 @@ import { RISES } from './tile-rises.js';
 import type { Picture } from './tile-sprite.js';
 import { summitsOf, type Pen, type Summit } from './tile-summits.js';
 import { cornerOf } from './tile-wall.js';
-import { WATER_FRAMES, swayed } from './tile-water.js';
+import { BANK, WATER_FRAMES, bankAt } from './tile-water.js';
 
 const FOG: Rgb = [14, 15, 20];
 const WHITE: Rgb = [255, 255, 255];
 const FOG_LINE: Rgb = mixed(FOG, [70, 78, 96], 0.28);
 
-/** Widths along a border, in pixels at {@link CELL_SIDE} a cell: the outline and the rim of the upper terrain, its shadow on the lower one, and the banks around a liquid. */
+/** Widths along a border, in pixels at {@link CELL_SIDE} a cell: the outline and the rim of the upper terrain, and its shadow on the lower one. */
 const OUTLINE = 1.1;
 const RIM = 2.4;
 const SHADOW = { near: 1.4, far: 2.6 };
 /** How much of the ground under them the outline and the two parts of the shadow hide. */
 const BORDER_SHARES = { outline: 0.5, near: 0.2, far: 0.09 };
-const BANK = { wall: 1.6, foot: 2.6, foam: 3.8, thinFoam: 5.6 };
 /** What a bridge casts on the water: the dark along it, and its shadow. */
 const BRIDGE_SHADOW = { near: 1.2, far: 4 };
-/** How far the thin foam washes in and out, in the same pixels, and how much its gaps close and open with it. */
-const WASH = { width: 0.9, gaps: 0.15 };
 /** Between which distances from the middle of a cell to keep clear what covers it clears, in cells, so that a marker there is on clear ground. */
 const CLEARING = { from: 0.18, to: 0.48 };
 /** Before and behind every foot on a map: where what floats there has its own. */
@@ -56,7 +54,7 @@ const DEEPENING = { from: 0.5, perCell: 0.22, most: 0.55 };
 const NOBODY = -1;
 const WALL = -2;
 
-const SALT = { foam: 8, wash: 77, planks: 5 } as const;
+const SALT = { planks: 5 } as const;
 
 /** The whole picture of `scene` under `filters`, the first at the bottom; a null among them is passed over. With a `box` it is only what the picture has in that, in whole pixels, for which only
  * the cells around it are looked at. Throws where a filter is wrong, and where the box is empty or not of whole pixels in the picture. */
@@ -238,13 +236,13 @@ class Painter {
   painted(): PaintedMap {
     this.ground();
     if (this.isGuided && this.scene.looks.some(({ shining }) => shining)) this.shiningGround();
-    this.cover();
+    this.cover(0);
     const { out: picture, lights, shining, unseen } = this;
     return { picture, lights, shining, unseen };
   }
 
   front(feet: number, onWay: number | null): Pixels | null {
-    this.props(order => (onWay === null ? Math.round(order * this.scene.side) > feet : order > onWay));
+    this.props(0, order => (onWay === null ? Math.round(order * this.scene.side) > feet : order > onWay));
     return this.hidden?.data.some(part => part > 0) ? this.hidden : null;
   }
 
@@ -254,17 +252,22 @@ class Painter {
     cells.forEach((cell, at) => {
       if (cell >= 0 && this.scene.terrain[cell] !== UNSEEN && land.around(cell).flows) flowing.push(at);
     });
-    if (flowing.length === 0) return null;
+    if (flowing.length === 0 && !this.hasClimbingWater()) return null;
     this.ground();
     const ground = out.data.slice();
-    this.cover();
+    this.cover(0);
     const still = out.data.slice();
     return Array.from({ length: WATER_FRAMES - 1 }, (_, i) => {
       out.data.set(ground);
       for (const at of flowing) this.set(at, this.landAt(cells[at], box.left + at % width, box.top + Math.floor(at / width), i + 1));
-      this.cover();
+      this.cover(i + 1);
       return differing(out, still);
     });
+  }
+
+  private hasClimbingWater(): boolean {
+    const { land: { climbs }, scene, box } = this;
+    return climbs !== null && cellsReaching(scene, partOf(box, scene.side), PIECES_REACH).some(cell => climbs.watersIn(cell).some(water => meet(water, box)));
   }
 
   private ground(): void {
@@ -314,9 +317,9 @@ class Painter {
     if (this.isInFront) layOver(this.hidden ??= emptyPixels(this.width, this.height), at, BLACK, share);
   }
 
-  /** Draws what lies over the ground. */
-  private cover(): void {
-    this.props();
+  /** Draws what lies over the ground, in a frame of moving water. */
+  private cover(frame: number): void {
+    this.props(frame);
     this.fog();
     this.marks();
   }
@@ -357,15 +360,15 @@ class Painter {
     if (border.onLine && look.band?.line) return look.band.line;
     if (look.liquid && border.isUnderBridge) return lip < BRIDGE_SHADOW.far ? mixed(color, BLACK, lip < BRIDGE_SHADOW.near ? 0.6 : 0.32) : color;
     if (look.liquid && !this.scene.view.banks) return lip < this.scale * SHORE ? look.bank.thinFoam : color;
-    if (look.liquid) return bank(look.bank, lip, px, py, frame) ?? color;
+    if (look.liquid) return bankAt(look.bank, lip, px, py, frame) ?? color;
     if (lip < SHADOW.near) return mixed(color, BLACK, BORDER_SHARES.near);
     if (lip < SHADOW.far) return mixed(color, BLACK, BORDER_SHARES.far);
     if (inside < Math.max(OUTLINE, this.scale)) return mixed(color, look.line, BORDER_SHARES.outline);
     return inside < RIM ? look.rim : color;
   }
 
-  /** Draws what stands on the ground and floats over it, from north to south; what `isInFront` by its place in that order, in cells, counts for {@link front}. */
-  private props(isInFront: (order: number) => boolean = () => false): void {
+  /** Draws what stands on the ground and floats over it, from north to south, in a frame of moving water; what `isInFront` by its place in that order, in cells, counts for {@link front}. */
+  private props(frame: number, isInFront: (order: number) => boolean = () => false): void {
     const { scene, scene: { side, terrain, land: lands }, box, land } = this;
     const { relief, city, sky, climbs, propReach: { drawn } } = land;
     const part = partOf(box, side);
@@ -381,7 +384,7 @@ class Painter {
       if (terrain[cell] === UNSEEN) continue;
       stand(land.propsOf(cell), prop => this.prop(prop, lands[cell]));
       for (const grown of relief?.reachingInto(cell, part) ?? []) standing.push({ order: grown.order, draw: () => this.grown(grown, lands[cell]) });
-      for (const piece of climbs?.piecesIn(cell, box) ?? []) standing.push({ order: piece.order, isFlat: true, draw: () => this.stamp(piece, piece, NOBODY) });
+      for (const piece of climbs?.piecesIn(cell, box) ?? []) standing.push({ order: piece.order, isFlat: true, draw: () => this.climbing(piece, frame) });
       stand(land.wallsOf(cell), piece => this.stamp(piece, piece, WALL));
       stand(land.towersOf(cell), tower => this.prop(tower, WALL));
       for (const floating of sky?.over(cell) ?? []) standing.push({ order: floating.foot + (floating.isBehind ? -OFF_GROUND : OFF_GROUND), draw: () => this.prop(floating, NOBODY, floating.share) });
@@ -396,6 +399,16 @@ class Painter {
   /** Draws a prop of the land `of` where it stands, as {@link stamp} does. */
   private prop(standing: Standing, of: number, share?: number): void {
     this.stamp(standing.prop.sprite, cornerOf(standing, this.scene.side), of, share);
+  }
+
+  /** Draws a picture of what climbs as it is in a frame of moving water, and notes what of it shines. */
+  private climbing(piece: ClimbPiece, frame: number): void {
+    this.stamp(frame > 0 && piece.moved ? { pixels: piece.moved[frame - 1] } : piece, piece, NOBODY);
+    const shining = this.isGuided ? piece.shining : null;
+    if (!shining) return;
+    this.eachOf(shining.pixels, shining, undefined, false, (at, from, alpha) => {
+      layUpTo(this.shining ??= emptyPixels(this.width, this.height), at, shining.pixels.data, alpha, from);
+    });
   }
 
   /** Draws a grown prop of the land `of` part by part at its own size. */
@@ -525,16 +538,6 @@ class Painter {
       for (let i = 0; i < this.width; i++) visit(j * this.width + i, left + i, top + j);
     }
   }
-}
-
-/** The colour of a liquid with the bank `colors`, `lip` pixels from the terrain over it, its thin foam washing in and out by the frame; null away from it. */
-function bank(colors: TileLook['bank'], lip: number, px: number, py: number, frame: number): Rgb | null {
-  if (lip < BANK.wall) return colors.wall;
-  if (lip < BANK.foot) return colors.foot;
-  if (lip < BANK.foam) return colors.foam;
-  if (lip >= BANK.thinFoam + 2 * WASH.width) return null;
-  const wash = frame === 0 ? 0 : swayed(frame, (hash(px >> 4, py >> 4, SALT.wash) - 0.5) / 2);
-  return lip < BANK.thinFoam + wash * WASH.width && hash(px >> 2, py >> 1, SALT.foam) > 0.4 - wash * WASH.gaps ? colors.thinFoam : null;
 }
 
 /** `pixels` without those that are the same in `still`, a picture of the same size. */

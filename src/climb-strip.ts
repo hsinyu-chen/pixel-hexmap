@@ -30,10 +30,22 @@ interface Edge {
   readonly south: number;
   /** {@link Stop.buried} there. */
   readonly buried: number;
+  /** Where the markings run there; null for none. */
+  readonly mark: Mark | null;
+}
+
+/** The middle of a line at one of its stops, in pixels: which way it goes on there, 1 long, how far through its cell that is, and how much further each pixel of the way. */
+export interface Mark {
+  readonly x: number;
+  readonly y: number;
+  readonly alongX: number;
+  readonly alongY: number;
+  readonly along: number;
+  readonly perPixel: number;
 }
 
 /** That of a pixel that is near none. */
-const NO_EDGE: Edge = { half: 0, inside: 0, south: 0, buried: 0 };
+const NO_EDGE: Edge = { half: 0, inside: 0, south: 0, buried: 0, mark: null };
 
 /** What a line covers of the picture, and how far off its middle the pixels are, row by row of `box`. */
 export interface Strip {
@@ -67,7 +79,7 @@ interface Spot {
 }
 
 /** The strip of a line on a picture of `side` pixels a cell: of a way whose mountain rises to the side `rise`, or of a water with null, whose edges are ragged. */
-export function stripOf({ stops, box: covered }: Pick<Line, 'stops' | 'box'>, rise: Rise | null, side: number): Strip {
+export function stripOf({ stops, box: covered, isMarked }: Pick<Line, 'stops' | 'box' | 'isMarked'>, rise: Rise | null, side: number): Strip {
   const isWater = rise === null;
   const [upX, upY] = isWater || rise === 'up' ? [0, -1] : [rise, 0];
   const [room, unit] = [roomOf(isWater, side), side / CELL_SIDE];
@@ -115,7 +127,7 @@ export function stripOf({ stops, box: covered }: Pick<Line, 'stops' | 'box'>, ri
     off[at] = Math.sqrt(off[at]) * (dx * upX + dy * upY > 0 ? 1 : -1);
     nearest[at] = 2 * nearest[at] + (dy * alongX - dx * alongY > 0 ? 1 : 0);
   }
-  return { box, mask, off, nearest, edges: stops.flatMap((stop, k) => edgesAt(spots[k], stop)) };
+  return { box, mask, off, nearest, edges: stops.flatMap((stop, k) => edgesAt(spots[k], stop, isMarked ? markAt(spots, stops, k) : null)) };
 }
 
 function boxAround({ x, y }: Pick<Spot, 'x' | 'y'>, reach: number, { left, top, right, bottom }: Box): Box {
@@ -131,10 +143,18 @@ export function insideOf(weight: number): number {
 }
 
 /** The edge that looks up the map of a line at one of its stops, and the one that looks down it. */
-function edgesAt({ half, alongX, alongY }: Spot, { weight, buried }: Stop): readonly Edge[] {
+function edgesAt({ half, alongX, alongY }: Spot, { weight, buried }: Stop, mark: Mark | null): readonly Edge[] {
   const south = alongX / (Math.hypot(alongX, alongY) || 1);
   const inside = insideOf(weight);
-  return [{ half, inside, south: -south, buried }, { half, inside, south, buried }];
+  return [{ half, inside, south: -south, buried, mark }, { half, inside, south, buried, mark }];
+}
+
+function markAt(spots: readonly Spot[], stops: readonly Stop[], k: number): Mark {
+  const { x, y } = spots[k];
+  const [last, next] = [Math.max(0, k - 1), Math.min(spots.length - 1, k + 1)];
+  const [dx, dy] = [spots[next].x - spots[last].x, spots[next].y - spots[last].y];
+  const far = Math.sqrt(dx * dx + dy * dy) || 1;
+  return { x, y, alongX: dx / far, alongY: dy / far, along: stops[k].along, perPixel: (stops[next].along - stops[last].along) / far };
 }
 
 /** For each pixel of `box` which of every `step`th of the `spots` is the nearest of those looked for there, the first of two as near, and the square of how far off it is; infinite where none is. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FAR_VIEWS } from './far-view.js';
 import type { HexMap } from './hex-map.js';
-import { scenesOf, type HexScene, type PixelBox } from './hex-scene.js';
+import { scenesOf, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { letterMap, seenAs } from './testing/letter-map.js';
 import { MOUNTAIN_LOOKS, wildMountains } from './testing/mountain-ways.js';
 import { pixelWords, wholePicture } from './testing/picture-compare.js';
@@ -9,6 +9,7 @@ import { partOf } from './scene-part.js';
 import { changedBoxes, isSamePart } from './tile-change.js';
 import { hash } from './tile-noise.js';
 import { Land } from './tile-land.js';
+import { waterPainter } from './tile-paint.js';
 
 const LOOKS = { g: 'grass', m: 'mountain', c: 'city', r: 'river', w: 'wall', f: { kind: 'forest', above: 'clouds' }, s: { kind: 'snow', spill: 'far' }, l: 'lake' } as const;
 const LETTERS = Object.keys(LOOKS);
@@ -89,6 +90,21 @@ describe('changedBoxes of a map with ways and waters that climb', () => {
     const map = wildMountains(seed, cols, rows);
     const cell = 13 * cols + 15;
     for (const terrain of side === 24 ? [4] : [0, 3, 7]) expect(between(side, map, withCells(map, new Map([[cell, terrain]]))).outside).toEqual([]);
+  });
+
+  it('have every pixel that moves otherwise too', () => {
+    const map = wildMountains(24, cols, rows);
+    const river = Object.keys(MOUNTAIN_LOOKS).indexOf('w');
+    const [before, next] = [map, withCells(map, new Map([[13 * cols + 15, river], [13 * cols + 16, river]]))].map(each => scenesOf(each)(12));
+    const boxes = boxesBetween(before, next);
+    const [was, now] = [before, next].map(scene => waterPainter(new Land(scene))(wholeBox(scene))!);
+    const outside = now.flatMap((frame, i) => {
+      const [old, words] = [was[i], frame].map(pixelWords);
+      const differ = [...words.keys()].filter(at => old[at] !== words[at]);
+      expect(differ.length).toBeGreaterThan(0);
+      return differ.map(at => [at % frame.width, Math.floor(at / frame.width)]).filter(([x, y]) => boxes.every(({ left, top, right, bottom }) => x < left || x >= right || y < top || y >= bottom));
+    });
+    expect(outside).toEqual([]);
   });
 
   it('have it for each cell that comes into sight after another, along a road into the mountains and a river out of them', () => {

@@ -187,10 +187,11 @@ function beyond({ west, north, east, south }: CellRect, by: number): CellRect {
 
 /** The part of the picture of `land` that water moves in, in whole pixels; null for none. */
 export function movingBox(land: Land): PixelBox | null {
-  const { scene, scene: { terrain } } = land;
+  const { scene, scene: { terrain }, climbs } = land;
   const flowing = rectOf(scene, extentOf(scene), at => terrain[at] !== UNSEEN && land.around(at).flows);
-  if (!flowing) return null;
-  return pixelBoxOf(boxOfCells(flowing), scene);
+  const boxes = climbs ? Array.from(terrain, (_, cell) => climbs.watersIn(cell)).flat() : [];
+  if (flowing) boxes.push(pixelBoxOf(boxOfCells(flowing), scene));
+  return boxes.length > 0 ? insideOf(around(boxes), scene) : null;
 }
 
 /** Rectangles around the cells of `part` that `isIn` holds for: one for those near each other, but a single one where that would give too many. */

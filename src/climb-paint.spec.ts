@@ -15,9 +15,9 @@ const RED = wayOf('#d01010');
 const BOX = { left: 0, top: 0, right: 5 * SIDE, bottom: 5 * SIDE };
 
 /** A way three cells long from a point, in cells, to the east, with what `at` says of its stops by how far along they are, from 0 to 1. */
-function strip(x: number, y: number, at: (share: number) => Partial<Stop> = () => ({})): Strip {
-  const stops = Array.from({ length: 73 }, (_, k): Stop => ({ x: x + k / 24, y, half: 0.2, weight: 1, order: 0, turn: 0, isShaded: false, buried: 0, ...at(k / 72) }));
-  return stripOf({ stops, box: boxAlong(stops) }, 'up', SIDE);
+function strip(x: number, y: number, at: (share: number) => Partial<Stop> = () => ({}), isMarked = false): Strip {
+  const stops = Array.from({ length: 73 }, (_, k): Stop => ({ x: x + k / 24, y, half: 0.2, weight: 1, order: 0, turn: 0, isShaded: false, along: k / 72, buried: 0, ...at(k / 72) }));
+  return stripOf({ stops, box: boxAlong(stops), isMarked }, 'up', SIDE);
 }
 const ROAD = strip(1, 2.5);
 
@@ -28,13 +28,14 @@ interface Drawing {
   readonly unlike?: readonly Strip[];
   readonly joined?: Joined | null;
   readonly isWet?: Around['isWet'];
+  readonly isOnFlatMark?: Around['isOnFlatMark'];
 }
 
 /** What is drawn of a way in {@link BOX}, with the bed under it on a picture of its own. */
-function drawn({ own = ROAD, look = RED, alike = [], unlike = [], joined = null, isWet = () => false }: Drawing = {}) {
+function drawn({ own = ROAD, look = RED, alike = [], unlike = [], joined = null, isWet = () => false, isOnFlatMark = () => null }: Drawing = {}) {
   const [way, bed] = [canvasOn(BOX, SIDE), canvasOn(BOX, SIDE)];
   const cover = new Cover(BOX, [own]);
-  const around: Around = { others: new Cover(BOX, [...alike, ...unlike]), alike: new Cover(BOX, alike), unlike: unlike.length > 0 ? new Cover(BOX, unlike) : null, isWet };
+  const around: Around = { others: new Cover(BOX, [...alike, ...unlike]), alike: new Cover(BOX, alike), unlike: unlike.length > 0 ? new Cover(BOX, unlike) : null, isWet, isOnFlatMark };
   drawBed(bed, cover, around, 'up', rock);
   drawWay(way, cover, around, joined, look, rock, false);
   return { way, bed, cover };
@@ -44,6 +45,9 @@ const PIXELS = Array.from({ length: WIDTH * (BOX.bottom - BOX.top) }, (_, at) =>
 const columnOf = (at: number) => at % WIDTH;
 const isSeen = ({ pixels: { data } }: Canvas, at: number) => data[at * 4 + 3] > 0;
 const colorAt = ({ pixels: { data } }: Canvas, at: number) => [...data.subarray(at * 4, at * 4 + 3)] as unknown as Rgb;
+/** The look of a wide red way with green markings: a broken line along its middle, or with straight edges an unbroken one between those of its lanes. */
+const markedLook = (edge: 'normal' | 'straight') => lookOf({ height: 3, liquid: false, ground: { base: '#a01010', layers: [] }, strip: { width: 8, line: '#10e010' }, markings: 'drawn', edge, props: [] }, SIDE);
+const isOnLine = (canvas: Canvas, at: number) => isSeen(canvas, at) && colorAt(canvas, at)[1] > 1.5 * colorAt(canvas, at)[0];
 const isRed = (canvas: Canvas, at: number) => isSeen(canvas, at) && colorAt(canvas, at)[0] > 2 * colorAt(canvas, at)[1];
 
 describe('a way on a mountain', () => {
@@ -85,6 +89,48 @@ describe('a way on a mountain', () => {
     // No earth crosses the joint: a stone of the edge at most.
     const [r, g, b] = [0, 1, 2].map(k => (at: number) => colorAt(way, at)[k]);
     expect(PIXELS.filter(at => cover.isCovered(at) && own.isCovered(at) && isSeen(way, at) && Math.max(r(at), b(at)) < 1.5 * g(at)).length).toBeLessThan(5);
+  });
+
+  it('has the markings of its look along its middle through every bend, broken as on flat land, and none where they do not run', () => {
+    const look = markedLook('normal');
+    const bent = (isMarked: boolean) => strip(1, 2.5, share => ({ y: 2.5 + 0.4 * Math.sin(share * 6), along: share * 3 % 1 }), isMarked);
+    const markedIn = (own: Strip) => {
+      const { way, cover } = drawn({ own, look });
+      return { cover, marked: PIXELS.filter(at => isOnLine(way, at)) };
+    };
+    const { cover, marked } = markedIn(bent(true));
+    expect(marked.filter(at => Math.abs(cover.off[at]) > 1.6)).toEqual([]);
+    const columns = new Set(marked.map(columnOf));
+    const perCell = [1, 2, 3].map(cell => [...columns].filter(column => Math.floor(column / SIDE) === cell).length / SIDE);
+    for (const share of perCell) expect([share > 0.4, share < 0.7]).toEqual([true, true]);
+    expect(markedIn(bent(false)).marked).toEqual([]);
+  });
+
+  it('has the line between its lanes unbroken from one cell to the next, whichever of the two is drawn last', () => {
+    const [west, east] = [0, 1.5].map(from => strip(0, 2.5, share => ({ x: 0.75 + from + 1.5 * share, half: 0.35 }), true));
+    const [first, second] = [[west, east], [east, west]].map(([own, other]) => drawn({ own, alike: [other], look: markedLook('straight') }).way);
+    for (const [under, over] of [[first, second], [second, first]]) {
+      const columns = new Set(PIXELS.filter(at => Math.abs(Math.floor(at / WIDTH) + 0.5 - 2.5 * SIDE) < 1 && isOnLine(isSeen(over, at) ? over : under, at)).map(columnOf));
+      expect(Array.from({ length: 2 * SIDE }, (_, i) => i + 1.25 * SIDE).filter(column => !columns.has(column))).toEqual([]);
+    }
+  });
+
+  it('has the markings of the flat way in the next cell where its round end lies over that, and covers no less for them', () => {
+    // Whichever of its ends its stops begin at.
+    for (const [weightAt, past] of [[(share: number) => 1 - share, [4.05, 5]], [(share: number) => share, [0, 0.95]]] as const) {
+      const isPast = (at: number) => columnOf(at) >= past[0] * SIDE && columnOf(at) < past[1] * SIDE;
+      const seen = (isOnFlatMark: Around['isOnFlatMark']) => {
+        const { way, cover } = drawn({ own: strip(1, 2.5, share => ({ half: 0.35, weight: weightAt(share) ** 0.5 }), true), look: markedLook('normal'), isOnFlatMark });
+        const covered = PIXELS.filter(at => cover.isCovered(at) && isSeen(way, at));
+        return { covered, marked: covered.filter(at => isOnLine(way, at)) };
+      };
+      const isOdd = (at: number) => at % 2 === 1;
+      const [onFlat, onOther] = [seen(at => (isPast(at) ? isOdd(at) : null)), seen(() => null)];
+      expect(onFlat.covered).toEqual(onOther.covered);
+      expect(onFlat.marked.filter(isPast)).toEqual(onFlat.covered.filter(at => isPast(at) && isOdd(at)));
+      expect(onFlat.marked.filter(isPast).length).toBeGreaterThan(10);
+      expect(onFlat.marked.filter(at => !isPast(at))).toEqual(onOther.marked.filter(at => !isPast(at)));
+    }
   });
 
   it('is lighter than its look says only where it is as dark as the shade over it, or of the colour of the rock', () => {

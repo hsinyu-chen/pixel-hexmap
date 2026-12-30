@@ -1,5 +1,6 @@
 import { put, type Canvas, type Rock } from './climb-canvas.js';
 import { OPEN, SHADED, type Cover } from './climb-strip.js';
+import { isMarked } from './tile-bands.js';
 import type { Rise } from './tile-cut.js';
 import type { TileLook } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
@@ -40,6 +41,8 @@ export interface Around {
   readonly unlike: Cover | null;
   /** Whether a pixel of the picture is one of a water, on which no rock of the way lies. */
   readonly isWet: (at: number) => boolean;
+  /** Whether a pixel of the picture is on a marking of one of its own kind that lies flat; null where none does. */
+  readonly isOnFlatMark: (at: number) => boolean | null;
 }
 
 /** A way of another kind, on top of the one drawn, which goes over into it. */
@@ -76,11 +79,24 @@ export function drawBed(to: Canvas, way: Cover, { others, isWet }: Around, rise:
  * Draws a way on a mountain: in the shade of that along the side it is cut in, with a broken bright rim and stones of the slope over it along the other, earth that has slid over its lower
  * edge, and a face of rock over its upper one. The last two are not on a bridge. All of that comes in little by little from where the way lies on flat land, whose edges stay to be seen there.
  */
-export function drawWay(to: Canvas, way: Cover, { others, alike, unlike, isWet }: Around, joined: Joined | null, look: TileLook, rock: Rock, isBridge: boolean): void {
+export function drawWay(to: Canvas, way: Cover, { others, alike, unlike, isWet, isOnFlatMark }: Around, joined: Joined | null, look: TileLook, rock: Rock, isBridge: boolean): void {
   const { pixels: { width, height }, left, top, unit } = to;
   const isOnWay = (i: number, j: number) => i >= 0 && j >= 0 && i < width && j < height && (way.isCovered(j * width + i) || others.isCovered(j * width + i));
   const isAround = (i: number, j: number, by: number) => isOnWay(i, j - by) && isOnWay(i, j + by) && isOnWay(i - by, j) && isOnWay(i + by, j);
   const toneAt = toneOf(look, rock, joined, unit);
+  /** Whether a pixel is on a marking: one along the nearest of the ways of its kind, or, past the side of the cell of that, one of the flat way that goes on there. */
+  const isOnMark = (at: number, i: number, j: number): boolean => {
+    const { mark } = (Math.abs(alike.off[at]) < Math.abs(way.off[at]) ? alike : way).edgeAt(at);
+    if (!mark || !look.band) return false;
+    const [dx, dy] = [left + i + 0.5 - mark.x, top + j + 0.5 - mark.y];
+    const past = dx * mark.alongX + dy * mark.alongY;
+    const along = mark.along + past * mark.perPixel;
+    const isOnFlat = along < 0 || along > 1 ? isOnFlatMark(at) : null;
+    if (isOnFlat !== null) return isOnFlat;
+    const [offX, offY] = [dx - past * mark.alongX, dy - past * mark.alongY].map(off => off / unit / CELL_SIDE);
+    return isMarked(look.band, offX, offY, () => clamp(along, 0, 1));
+  };
+  const line = look.band?.line;
   const [rimGaps, rim] = unit < 1 ? [WAY.farGaps, WAY.farRim] : [WAY.gaps, WAY.rim];
   /** The colour of a pixel of the way itself; null where the flat land under it shows. */
   const wayAt = (at: number, i: number, j: number): Rgb | null => {
@@ -88,9 +104,10 @@ export function drawWay(to: Canvas, way: Cover, { others, alike, unlike, isWet }
     const { half, inside } = way.edgeAt(at);
     const isEdge = !isAround(i, j, 1);
     const isByEdge = isEdge || (unit === 1 && !isAround(i, j, 2));
-    if (way.mask[at] & OPEN) return isByEdge ? null : look.ground(x, y, 0);
+    const own = line && isOnMark(at, i, j) ? line : null;
+    if (way.mask[at] & OPEN) return isByEdge ? null : own ?? look.ground(x, y, 0);
     const near = Math.min(1, inside / NEAR_FLAT);
-    const tone = toneAt(x, y, inside, at);
+    const tone = own ?? toneAt(x, y, inside, at);
     const plain = way.mask[at] & SHADED ? mixed(tone, SHADE, WAY.shaded * inside) : tone;
     if (way.off[at] > 0) {
       if (isEdge) return mixed(plain, SHADE, WAY.inner * near);

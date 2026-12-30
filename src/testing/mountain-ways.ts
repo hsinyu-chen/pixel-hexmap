@@ -1,5 +1,6 @@
 import { ClimbCells } from '../climb-cells.js';
 import { ClimbMountains } from '../climb-mountains.js';
+import type { FlatLand } from '../climb-pieces.js';
 import { ClimbWays, type Stop } from '../climb-ways.js';
 import { colIn, numberIn, rowIn } from '../hex-layout.js';
 import { UNSEEN, type HexMap } from '../hex-map.js';
@@ -18,6 +19,9 @@ export const MOUNTAIN_LOOKS: Readonly<Record<string, Look>> = {
   w: { kind: 'river', climb: 'natural' }, l: 'lake', n: { kind: 'lake', climb: 'natural' }, x: 'wall', G: 'gate',
   p: { ground: { base: '#806040', layers: [] }, height: 3, liquid: false, strip: { width: 4 }, climb: 'natural', props: [{ name: 'heap', amount: 4, width: 24, height: 20, grows: true, shapes: [{ kind: 'peak', x: 0, y: 0, w: 24, h: 20, color: '#707070' }] }] },
 };
+
+/** No flat land under what climbs that anybody has seen. */
+export const DARK_LAND: FlatLand = { terrainAt: () => UNSEEN, isMarked: () => false };
 
 export const cellsOf = (scene: HexScene): ClimbCells => ClimbCells.of(scene, Bands.of(scene))!;
 

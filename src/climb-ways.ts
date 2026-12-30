@@ -39,6 +39,8 @@ export interface Stop extends MapPoint {
   readonly turn: number;
   /** It is on the side of that mountain that lies in the shade. */
   readonly isShaded: boolean;
+  /** How far through its cell it is, from 0 to 1. */
+  readonly along: number;
   /** How much of it earth and rocks have come down over: from 0 to 1 at the end of a way among them, or where a water comes out between them. */
   readonly buried: number;
 }
@@ -51,6 +53,8 @@ export interface Line {
   /** What all it covers lies in, in cells. */
   readonly box: Box;
   readonly isBridge: boolean;
+  /** The markings of a way run along it: on flat land there are none on planks. */
+  readonly isMarked: boolean;
   /** All of a way is to be seen, as where some meet or one ends, and on a bridge. */
   readonly isKept: boolean;
   /** It has the mountain it runs on up the map from it, else to one side. */
@@ -153,7 +157,7 @@ export class ClimbWays {
     const middle = centerIn(scene, cell);
     const beside = besideIn(scene, cell);
     const passages = this.bands?.waysIn(cell) ?? [];
-    return passages.flatMap(({ terrain, look, isBridge, ends }) => {
+    return passages.flatMap(({ terrain, look, isBridge, isLine, ends }) => {
       const wide = wideOf(look, scene.side);
       const isOwn = ground[cell] === terrain;
       // In a cell of another way none is left out, which the cells beside it do not see as one of three.
@@ -175,7 +179,7 @@ export class ClimbWays {
         isShaded: isAcross ? turnFrom(ACROSS, x).value < 0 : waveAt(DOWN, y) > 0.1,
       });
       const buried = isOwn && leaving.length === 1 && beside.every((at, side) => side === leaving[0].side || (this.isSeen(at) && this.cells.isMountainous(at))) ? 1 : 0;
-      return linesOf({ at: start, weight: 1, half: wide, buried }, out, onMountainAt).map(stops => ({ of: terrain, stops, box: boxAlong(stops), isBridge, isKept, isLevel }));
+      return linesOf({ at: start, weight: 1, half: wide, buried }, out, onMountainAt).map(stops => ({ of: terrain, stops, box: boxAlong(stops), isBridge, isMarked: isLine && look.line !== null && !(isBridge && look.planks !== null), isKept, isLevel }));
     });
   }
 
@@ -199,7 +203,7 @@ export class ClimbWays {
       return { at: { x: middle.x + dx * far, y: middle.y + dy * far }, weight: isFlat ? 0 : 1, half: there, buried: 0 };
     });
     return linesOf({ at: middle, weight: 1, ...(sides.length === 1 ? { half: half * WATER.begins, buried: 1 } : { half, buried: 0 }) }, out, () => ({ order: middle.y - 0.5, isShaded: false }))
-      .map(stops => ({ of, stops, box: boxAlong(stops), isBridge: false, isKept: false, isLevel: true }));
+      .map(stops => ({ of, stops, box: boxAlong(stops), isBridge: false, isMarked: false, isKept: false, isLevel: true }));
   }
 
   /** Half how wide a water is in the middle of a cell that climbs. */
@@ -260,7 +264,7 @@ function linesOf(middle: Spot, out: readonly Spot[], onMountainAt: (at: MapPoint
     const { at: { x, y }, weight, half, buried } = between(from, middle, to, i / STEPS);
     const turn = turnFrom(DOWN, y);
     // By where on the map it is, so that all that runs there bends alike.
-    return { x: x + waveAt(DOWN, y) * BENDS.x * weight, y: y + waveAt(ACROSS, x) * BENDS.y * weight, half, weight, buried, turn: turn.k, ...onMountainAt({ x, y }, turn) };
+    return { x: x + waveAt(DOWN, y) * BENDS.x * weight, y: y + waveAt(ACROSS, x) * BENDS.y * weight, half, weight, buried, along: i / STEPS, turn: turn.k, ...onMountainAt({ x, y }, turn) };
   }));
 }
 

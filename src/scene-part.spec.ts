@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FAR_VIEWS } from './far-view.js';
 import { cellsIn, extentOf, numberIn, type CellRect } from './hex-layout.js';
 import { UNSEEN, type HexMap } from './hex-map.js';
-import { insideOf, pictureKey, scenesOf, wholeBox, type PixelBox } from './hex-scene.js';
+import { insideOf, litScene, pictureKey, scenesOf, wholeBox, type PixelBox } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
 import { FILTERS } from './map-filter.js';
 import { changedBetween, firstDifference } from './testing/picture-compare.js';
@@ -168,9 +168,13 @@ describe('a part of a map with ways and waters that climb', () => {
   const LETTERS = Object.keys(MOUNTAIN_LOOKS);
   const [cols, rows] = [170, 160];
   const spot: CellRect = { west: 78, north: 73, east: 88, south: 82 };
-  /** Mountains with ways and waters, of which a road and a river go through the spot, a city in the south-east of that, trees in the south-west, and markers. */
+  /** Mountains with ways, one of them with markings, and waters, one of them of fire, of which a road and a river go through the spot, a city in the south-east of that, trees in the south-west, and markers. */
   const maps = [7, 8].map((seed): HexMap => {
-    const { looks, cells } = wildMountains(seed, cols, rows);
+    const { looks: own, cells } = wildMountains(seed, cols, rows);
+    const looks = own.map((look, i): TerrainLook => {
+      if (LETTERS[i] === 'r') return { kind: 'road', climb: 'natural', markings: 'drawn' };
+      return LETTERS[i] === 'w' ? { kind: 'river', climb: 'natural', style: 'infernal' } : look;
+    });
     const landAt = (cell: number) => {
       const [col, row] = [cell % cols, Math.floor(cell / cols)];
       if (row === 76) return LETTERS.indexOf('r');
@@ -183,7 +187,7 @@ describe('a part of a map with ways and waters that climb', () => {
 
   it.each([[24, 0], [12, 0], [24, 1], [12, 1]])('is painted as on the whole map at %i pixels a cell, and the same each time: %i', (side, i) => {
     const { view } = FAR_VIEWS.find(far => far.side === side)!;
-    const whole = scenesOf(maps[i])(side, view);
+    const whole = litScene(scenesOf(maps[i])(side, view));
     const room = roomOf(whole);
     const part = partOf(whole, { west: spot.west - room, north: spot.north - room, east: spot.east + room, south: spot.south + room });
     expect(part.cols).toBeLessThan(cols);
@@ -192,6 +196,7 @@ describe('a part of a map with ways and waters that climb', () => {
     expect(cellsIn(whole, spot).filter(cell => all.climbs?.climbs(cell)).length).toBeGreaterThan(5);
     const isIn = (col: number, row: number) => (col + row) % 3 === 0;
     const pictures = picturesOf(all, box, isIn);
+    expect([pictures['wave1'] !== null, pictures['shining'] !== null]).toEqual([true, true]);
     expect(differences(picturesOf(own, box, isIn), pictures)).toEqual([]);
     expect(differences(picturesOf(again, box, isIn), pictures)).toEqual([]);
   });

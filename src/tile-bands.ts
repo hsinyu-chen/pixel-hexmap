@@ -33,6 +33,8 @@ export interface Passage {
   readonly terrain: number;
   readonly look: BandLook;
   readonly isBridge: boolean;
+  /** It goes on as one line, not to where some meet. */
+  readonly isLine: boolean;
   readonly ends: readonly { readonly side: number; readonly at: Point }[];
 }
 
@@ -159,7 +161,7 @@ export class Bands {
     const others = this.scene.looks.flatMap((_, terrain) => (terrain === own ? [] : [terrain]));
     return [...others, own].filter(terrain => this.isWay(terrain) && this.carries(at, terrain)).map(terrain => {
       const look = this.lookOf(terrain);
-      return { terrain, look, isBridge: this.isBridgeIn(at, terrain, look), ends: this.endsOf(at, terrain, look) };
+      return { terrain, look, isBridge: this.isBridgeIn(at, terrain, look), isLine: this.stretchOf(at, terrain, look) !== null, ends: this.endsOf(at, terrain, look) };
     });
   }
 
@@ -755,9 +757,13 @@ function spotBeside(band: Band, land: number, x: number, y: number): BandSpot {
   return { on: 0, far: [Infinity], edge: -outside, isBridge, onLine: isOnLine(band.look, near, x, y) };
 }
 
-/** Whether a point near a band is on a line along it: the one in its middle, or a dash of that or of one between two lanes. */
-function isOnLine({ line, lanes }: BandLook, { course, offX, offY }: Nearness, x: number, y: number): boolean {
-  if (!line || !course.isLine || course.points.length === 1) return false;
+/** Whether a point near a band is on a line along it. */
+function isOnLine(look: BandLook, { course, offX, offY }: Nearness, x: number, y: number): boolean {
+  return look.line !== null && course.isLine && course.points.length > 1 && isMarked(look, offX, offY, () => shareAlong(course.points, x, y));
+}
+
+/** Whether a point `offX`, `offY` off the middle of a band, in cells, is on a line along that: the one in its middle, or a dash of that or of one between two lanes, by how far through the cell it is `along` the band, from 0 to 1. */
+export function isMarked({ lanes }: BandLook, offX: number, offY: number, along: () => number): boolean {
   const off = Math.hypot(offX, offY);
   // Its width counts along the rows or the columns, whichever it crosses more squarely: so a slanted line has as many pixels in each.
   const squareness = off > 0 ? Math.max(Math.abs(offX), Math.abs(offY)) / off : 1;
@@ -766,7 +772,7 @@ function isOnLine({ line, lanes }: BandLook, { course, offX, offY }: Nearness, x
   if (lanes && isMiddle) return true;
   if (lanes ? !isWithin(off - lanes.off, lanes.half) : !isMiddle) return false;
   // Even about the middle of the cell, so that the dashes go on evenly from one cell to the next.
-  return Math.abs(shareAlong(course.points, x, y) * LINE.dashes % 1 - 0.5) < 0.25;
+  return Math.abs(along() * LINE.dashes % 1 - 0.5) < 0.25;
 }
 
 /** How far along the line through `points` the one of it nearest to a point is, as a share of its length. */

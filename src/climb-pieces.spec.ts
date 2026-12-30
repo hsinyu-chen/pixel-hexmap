@@ -3,11 +3,12 @@ import { rockOf, type ClimbPiece } from './climb-canvas.js';
 import { ClimbPieces, PIECES_REACH, PIECES_ROOM } from './climb-pieces.js';
 import { COVERED, stripOf } from './climb-strip.js';
 import { cellIn, centerIn, colIn, rowIn } from './hex-layout.js';
+import { UNSEEN } from './hex-map.js';
 import type { Line } from './climb-ways.js';
 import { scenesOf, type HexScene } from './hex-scene.js';
 import type { TerrainLook } from './looks.js';
 import { letterMap } from './testing/letter-map.js';
-import { MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains, wildWays } from './testing/mountain-ways.js';
+import { DARK_LAND, MOUNTAIN_LOOKS, climbsOf, partAround, wildMountains, wildWays } from './testing/mountain-ways.js';
 import { pixelWords, wholePicture } from './testing/picture-compare.js';
 import { boxOfCells, widened } from './tile-box.js';
 import type { Rise } from './tile-cut.js';
@@ -25,7 +26,7 @@ const LETTERS = Object.keys(MOUNTAIN_LOOKS);
 const sceneOf = (rows: readonly string[], side = 24): HexScene => scenesOf(letterMap(rows, MOUNTAIN_LOOKS))(side);
 const paintOf = (scene: HexScene) => {
   const { cells, ways, mountains } = climbsOf(scene);
-  return { paint: new ClimbPieces(cells.risen, ways, () => false), ways, mountains };
+  return { paint: new ClimbPieces(cells.risen, ways, DARK_LAND), ways, mountains };
 };
 const cellsOf = (scene: HexScene) => Array.from(scene.terrain, (_, cell) => cell);
 const pictureOf = ({ pixels: { width, height, data }, left, top, order }: ClimbPiece) => ({ width, height, left, top, order, words: [...pixelWords({ data })] });
@@ -110,7 +111,7 @@ describe('the pictures of what climbs', () => {
     const pastWays = (rows: readonly string[], isFlatWater: (px: number, py: number) => boolean) => {
       const scene = sceneOf(rows);
       const { cells, ways } = climbsOf(scene);
-      const paint = new ClimbPieces(cells.risen, ways, isFlatWater);
+      const paint = new ClimbPieces(cells.risen, ways, { ...DARK_LAND, terrainAt: (px, py) => (isFlatWater(px, py) ? LETTERS.indexOf('l') : UNSEEN) });
       const coveredBy = (row: number) => new Set(Array.from({ length: cols }, (_, col) => ways.linesIn(row * cols + col)).flat().flatMap(line => {
         const { box, mask } = stripOf(line, scene.looks[line.of].liquid ? null : 'up', 24);
         return [...mask].flatMap((noted, at) => (noted & COVERED ? [`${box.left + at % (box.right - box.left)} ${box.top + Math.floor(at / (box.right - box.left))}`] : []));
@@ -124,6 +125,58 @@ describe('the pictures of what climbs', () => {
     const isIn = (px: number, py: number) => px > 3 * 24 && px < 6 * 24 && py < 2.3 * 24;
     expect(pastWays(lake, isIn)).toEqual([expect.any(Number), 0]);
     expect(pastWays(lake, isIn)[0]).toBeGreaterThan(500);
+  });
+
+  it.each([24, 12])('have the markings of a road on from flat land into the mountains, but none where it forks, at %i pixels a cell', side => {
+    const cols = 12;
+    const road: TerrainLook = { ground: { base: '#a01010', layers: [] }, height: 3, liquid: false, strip: { width: 4, line: '#10f010' }, markings: 'drawn', climb: 'natural', props: [] };
+    const bare = { ground: { base: '#707070', layers: [] }, height: 2, liquid: false, props: [] } as const;
+    const land = new Land(scenesOf(letterMap(['mmmmmmmmmmmm', 'mmmmmmmmmmmm', 'mmmmmmmmrmmm', 'ggggrrrrrrrr', 'mmmmmmmmmmmm', 'mmmmmmmmmmmm'].map(row => row.replace(/^gggg/, 'rrrr').replace(/^mmmm/, 'gggg')), { m: 'mountain', g: bare, r: road }))(side));
+    const { width, data } = wholePicture(land);
+    const marked = Array.from({ length: cols }, (_, col) => {
+      const middle = centerIn(land.scene, 3 * cols + col).x * side;
+      return Array.from({ length: data.length / 4 }, (_, at) => at).filter(at => Math.abs(at % width + 0.5 - middle) < side / 2 && data[at * 4 + 1] > 1.5 * data[at * 4] && data[at * 4 + 1] > 1.5 * data[at * 4 + 2]).length;
+    });
+    const [flat, steep] = [[1, 2], [5, 6, 10]].map(some => some.map(col => marked[col]));
+    expect(land.climbs?.climbs(3 * cols + 6)).toBe(true);
+    expect(Math.min(...flat)).toBeGreaterThan(0);
+    // A mountain in front can stand over some of them.
+    expect(Math.max(...steep)).toBeGreaterThan(Math.min(...flat) * 0.7);
+    expect(Math.min(...steep)).toBeGreaterThan(0);
+    expect(marked[8] + marked[7] / 4).toBeLessThan(Math.min(...flat));
+  });
+
+  it.each([24, 12])('have as much of a road with markings as of one without where it comes to a gate, to a way of another kind and to the edge of the map, at %i pixels a cell', side => {
+    const roadOf = (climb: 'natural' | 'level', base: string, line?: string): TerrainLook => ({ ground: { base, layers: [] }, height: 3, liquid: false, strip: { width: 8, ...(line ? { line } : {}) }, markings: line ? 'drawn' : 'none', edge: 'straight', climb, props: [] });
+    const maps = {
+      gate: ['mmmmmmmm', 'mmmmrmmm', 'mmmmrmmm', 'xxxGxxxx', 'gggrgggg', 'gggrgggg'],
+      track: ['mmmmfmmm', 'mmmmfmmm', 'ttttttmm', 'mmmmtfff', 'mmmmtmmm', 'mmmmtmmm'],
+      edge: ['mmmmmmmm', 'mmmrmmmm', 'mmmrmmmm', 'mmmrmrmm'],
+    };
+    for (const [name, rows] of Object.entries(maps)) {
+      const wordsOf = (...colors: readonly [base: string, line?: string]) => {
+        const looks = { ...MOUNTAIN_LOOKS, r: roadOf('natural', ...colors), f: roadOf('level', ...colors) };
+        return pixelWords(wholePicture(new Land(scenesOf(letterMap(rows, looks))(side))));
+      };
+      const [bare, otherBare] = [wordsOf('#a01010'), wordsOf('#a01014')];
+      const [marked, otherRoad, otherLine] = [wordsOf('#a01010', '#1010f0'), wordsOf('#a01014', '#1010f0'), wordsOf('#a01010', '#10f0f0')];
+      const pixels = Array.from(bare.keys());
+      const road = pixels.filter(at => bare[at] !== otherBare[at]);
+      expect(road.length, name).toBeGreaterThan(100);
+      expect(pixels.filter(at => marked[at] !== otherLine[at]).length, name).toBeGreaterThan(10);
+      expect(road.filter(at => marked[at] === otherRoad[at] && marked[at] === otherLine[at]).length, name).toBe(0);
+    }
+  });
+
+  it('have no markings on a bridge of planks, as on flat land', () => {
+    const rows = ['mmwmm', 'mmwmm', 'rrrrr', 'mmwmm', 'mmwmm'];
+    const markedOn = (planks?: string) => {
+      const road: TerrainLook = { ground: { base: '#a01010', layers: [] }, height: 3, liquid: false, strip: { width: 4, line: '#10f010', ...(planks ? { planks } : {}) }, markings: 'drawn', climb: 'natural', props: [] };
+      const { ways } = climbsOf(scenesOf(letterMap(rows, { ...MOUNTAIN_LOOKS, r: road }))(24));
+      return [11, 12].map(cell => ways.linesIn(cell).at(-1)!).map(({ isBridge, isMarked }) => [isBridge, isMarked]);
+    };
+    expect(markedOn()).toEqual([[false, true], [true, true]]);
+    expect(markedOn('#907050')).toEqual([[false, true], [true, false]]);
   });
 
   it('lie in rock that rises to the side that the mountain that carries a way down the map is cut on', () => {

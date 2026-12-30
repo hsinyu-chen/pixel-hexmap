@@ -280,7 +280,7 @@ export class Land {
     this.part = placeOf(scene);
     this.picture = wholeBox(scene);
     this.bands = Bands.of(scene);
-    this.climbs = Climbs.of(scene, this.bands, (px, py) => this.isFlatWaterAt(px, py));
+    this.climbs = Climbs.of(scene, this.bands, this);
     this.risen = this.climbs?.risen ?? scene;
     this.aroundOnMap = this.climbs ? remembered(cell => this.surroundingsOf(cell, scene, [])) : cell => this.around(cell);
     this.relief = Relief.of(this.risen, this.climbs);
@@ -686,6 +686,12 @@ export class Land {
     return cell < 0 || this.scene.terrain[cell] === UNSEEN ? UNSEEN : this.shownIn(cell, px, py);
   }
 
+  /** Whether a pixel of a cell ever seen is one of those along the middle of a way that its markings are on. */
+  isMarked(px: number, py: number): boolean {
+    const cell = this.cellAt(px, py);
+    return !this.around(cell).isPlain && this.borderAt(cell, px, py).onLine;
+  }
+
   /** Whether a way that climbs runs over a pixel. */
   isOnClimb(px: number, py: number): boolean {
     const { climbs, scene: { side } } = this;
@@ -696,12 +702,6 @@ export class Land {
   isByClimb(px: number, py: number): boolean {
     const { climbs, scene: { side } } = this;
     return climbs !== null && climbs.isByWay({ x: (px + 0.5) / side, y: (py + 0.5) / side });
-  }
-
-  /** Whether a pixel shows a water that does not climb. */
-  private isFlatWaterAt(px: number, py: number): boolean {
-    const of = this.terrainAt(px, py);
-    return of !== UNSEEN && this.scene.looks[of].liquid;
   }
 
   /** Whether a fence runs over a pixel or right beside it. */
