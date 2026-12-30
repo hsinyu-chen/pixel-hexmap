@@ -110,11 +110,12 @@ function readyOf(raw: unknown): ReadyMapId | null {
 export function readShared(raw: unknown, random = randomOf(raw), ready: ReadyMap | null = null): SharedMap | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { v, blocks: list, style, scale, gridLines, fog, walked, ...rest } = raw as Readonly<Record<string, unknown>>;
-  const blocks = readBlocks(list);
-  if (!blocks || !isPageStyleId(style)) return null;
-  const grid = v === VERSION ? readCells(rest, blocks.length)
-    : v === RANDOM_VERSION ? readPainted(rest, random && gridOf(random), blocks.length)
-    : v === READY_VERSION ? readPainted(rest, ready && placedReady(rest, ready, blocks.length), blocks.length)
+  const read = readBlocks(list);
+  if (!read || !isPageStyleId(style)) return null;
+  const { blocks, places } = read;
+  const grid = v === VERSION ? readCells(rest, places)
+    : v === RANDOM_VERSION ? readPainted(rest, random && gridOf(random), places)
+    : v === READY_VERSION ? readPainted(rest, ready && placedReady(rest, ready, places), places)
     : null;
   if (!grid) return null;
   const steps = Array.isArray(walked) ? walked.filter(isBelow(grid.cells.length)).slice(-200) : [];
@@ -134,24 +135,25 @@ function gridOf(random: RandomSettings): Grid {
   return { cols, rows, cells: cellsOf(random), random };
 }
 
-function placedReady({ places }: Readonly<Record<string, unknown>>, ready: ReadyMap, blockCount: number): Grid | null {
+function placedReady({ places: written }: Readonly<Record<string, unknown>>, ready: ReadyMap, places: readonly number[]): Grid | null {
   const { cols, rows, cells, looks } = ready;
-  if (!Array.isArray(places) || places.length !== looks.length || !places.every(isBelow(blockCount))) return null;
-  return { cols, rows, cells: Array.from(cells, look => places[look]), ready };
+  if (!Array.isArray(written) || written.length !== looks.length || !written.every(isBelow(places.length))) return null;
+  return { cols, rows, cells: Array.from(cells, look => places[written[look]]), ready };
 }
 
-function readCells({ cols, rows, cells }: Readonly<Record<string, unknown>>, blockCount: number): Grid | null {
+/** The map with every cell in it, by the place that its block had in the list it came with; `places` has the one of each now. */
+function readCells({ cols, rows, cells }: Readonly<Record<string, unknown>>, places: readonly number[]): Grid | null {
   if (!isCount(cols) || !isCount(rows) || cols * rows > MOST_CELLS) return null;
-  return Array.isArray(cells) && cells.length === cols * rows && cells.every(isBelow(blockCount)) ? { cols, rows, cells } : null;
+  return Array.isArray(cells) && cells.length === cols * rows && cells.every(isBelow(places.length)) ? { cols, rows, cells: cells.map(place => places[place]) } : null;
 }
 
-function readPainted({ painted }: Readonly<Record<string, unknown>>, before: Grid | null, blockCount: number): Grid | null {
+function readPainted({ painted }: Readonly<Record<string, unknown>>, before: Grid | null, places: readonly number[]): Grid | null {
   if (!before || !Array.isArray(painted) || painted.length % 2 !== 0) return null;
   const cells = [...before.cells];
   for (let i = 0; i < painted.length; i += 2) {
     const [cell, place]: readonly unknown[] = painted.slice(i, i + 2);
-    if (!isBelow(cells.length)(cell) || !isBelow(blockCount)(place)) return null;
-    cells[cell] = place;
+    if (!isBelow(cells.length)(cell) || !isBelow(places.length)(place)) return null;
+    cells[cell] = places[place];
   }
   return { ...before, cells };
 }

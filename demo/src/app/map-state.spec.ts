@@ -178,7 +178,7 @@ describe('MapState', () => {
     const before = one.shared();
     const looks: TerrainLook[] = [{ kind: 'forest', density: 'sparse' }];
     expect(one.show({ cols: 2, rows: 1, cells: [0, 0], looks, scale: 'village', walked: [1] })).toBe(true);
-    expect(one.shared()).toMatchObject({ cols: 2, rows: 1, cells: [29, 29], scale: 'village', walked: [1] });
+    expect(one.shared()).toMatchObject({ cols: 2, rows: 1, cells: [VINEYARD + 1, VINEYARD + 1], scale: 'village', walked: [1] });
     one.undo();
     expect(one.shared()).toEqual(before);
   });

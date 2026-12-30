@@ -1,4 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import axe from 'axe-core';
 import { FILTERS, TERRAIN_KINDS, centerOf, mapSpan, type TerrainKind } from 'pixel-hexmap';
 import { HexView } from 'pixel-hexmap/draw';
@@ -8,6 +9,7 @@ import { firePointer, fireWheel, type PointerAt } from '../../../src/testing/fak
 import { App } from './app';
 import { MOST_ADDED } from './blocks';
 import { Day } from './day';
+import { HexMapView } from './hex-map-view/hex-map-view';
 import { MapState } from './map-state';
 import { crewHere, SMALL_COUNTRY } from './near-map/near-page';
 import { NEAR_CREW } from './near-map/near-maps';
@@ -422,6 +424,20 @@ describe('App', () => {
     text.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     expect(all('.problems li')[0].textContent.replace(/\s+/g, ' ').trim()).toBe('props.0.amount amount is from 1 to 9; 9 is taken.');
+  });
+
+  it('has a bridge beside the ways, in three sizes, and shows its recipe on one over a river', async () => {
+    await click('[role=tab]', 'Paint');
+    expect(names().slice(names().indexOf('Road'), names().indexOf('Road') + 3)).toEqual(['Road', 'Track', 'Bridge']);
+    await click('.blocks input[value="bridge 1"]');
+    await click('.chosen label', 'Large');
+    expect(state.block().look).toEqual({ kind: 'bridge', size: 'large' });
+    await click('[role=tab]', 'Recipe');
+    const { cols, cells, looks } = (fixture.debugElement.query(By.directive(HexMapView)).componentInstance as HexMapView).map();
+    const bridge = looks.length - 1;
+    expect(looks[bridge]).toMatchObject({ bridge: {}, size: 'large' });
+    const first = Array.from(cells).indexOf(bridge);
+    expect([first - cols, first - 1, first + cols].map(cell => looks[cells[cell]])).toEqual(['river', 'road', 'river']);
   });
 
   it('says so when the recipe is no JSON, and opens one for a block with a built-in picture', async () => {

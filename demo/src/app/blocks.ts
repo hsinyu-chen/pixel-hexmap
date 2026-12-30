@@ -131,18 +131,38 @@ export function without({ blocks, cells }: Placed, gone: number): Placed {
   };
 }
 
-/** The list `raw` is, which anybody can have written, with grass for a look that cannot be read; null where the blocks that are always there are not in it or it is too long. */
-export function readBlocks(raw: unknown): readonly Block[] | null {
-  if (!Array.isArray(raw) || raw.length < BUILTIN_BLOCKS.length || raw.length > MOST_BLOCKS) return null;
-  return raw.reduce<readonly Block[]>((blocks, item: unknown, place) => {
-    const given = (typeof item === 'object' && item !== null ? item : {}) as Readonly<Record<string, unknown>>;
-    const [name, read] = [readName(given['name']), readBlockLook(given['look'])];
-    const builtin = BUILTIN_BLOCKS.at(place);
-    if (builtin) return [...blocks, { ...builtin, name, look: read && 'kind' in read && read.kind === builtin.from ? read : builtin.look }];
-    const look = read ?? { kind: 'grass' };
-    const from = 'kind' in look ? look.kind : ORIGINS.find(origin => origin === given['from']) ?? 'recipe';
-    const number = given['number'];
-    const isFree = typeof number === 'number' && Number.isInteger(number) && number > 0 && number <= MOST_NUMBER && !blocks.some(block => block.from === from && block.number === number);
-    return [...blocks, { from, number: isFree ? number : nextNumber(blocks, from), name, look }];
-  }, []);
+/** A list of blocks that was written down, and for each place in it the one its block has now. */
+export interface ReadBlocks {
+  readonly blocks: readonly Block[];
+  readonly places: readonly number[];
+}
+
+/**
+ * The list `raw` is, which anybody can have written, also with a page that had fewer kinds: the blocks that are always there go by what they come from,
+ * wherever they are in it. Grass for a look that cannot be read; null where it is no list or too long.
+ */
+export function readBlocks(raw: unknown): ReadBlocks | null {
+  if (!Array.isArray(raw) || raw.length > MOST_BLOCKS) return null;
+  const given = raw.map((item: unknown) => (typeof item === 'object' && item !== null ? item : {}) as Readonly<Record<string, unknown>>);
+  const placeOf = BUILTIN_BLOCKS.map(({ from, number }) => given.findIndex(one => one['from'] === from && one['number'] === number));
+  const blocks = BUILTIN_BLOCKS.map((builtin, kind) => readBuiltin(builtin, given[placeOf[kind]]));
+  const places = given.map((one, place) => {
+    const kind = placeOf.indexOf(place);
+    return kind >= 0 ? kind : blocks.push(readAdded(blocks, one)) - 1;
+  });
+  return blocks.length > MOST_BLOCKS ? null : { blocks, places };
+}
+
+function readBuiltin(builtin: Block, given: Readonly<Record<string, unknown>> = {}): Block {
+  const look = readBlockLook(given['look']);
+  return { ...builtin, name: readName(given['name']), look: look && 'kind' in look && look.kind === builtin.from ? look : builtin.look };
+}
+
+/** The block `given` is, with a number of its own among `blocks`. */
+function readAdded(blocks: readonly Block[], given: Readonly<Record<string, unknown>>): Block {
+  const look = readBlockLook(given['look']) ?? { kind: 'grass' };
+  const from = 'kind' in look ? look.kind : ORIGINS.find(origin => origin === given['from']) ?? 'recipe';
+  const number = given['number'];
+  const isFree = typeof number === 'number' && Number.isInteger(number) && number > 0 && number <= MOST_NUMBER && !blocks.some(block => block.from === from && block.number === number);
+  return { from, number: isFree ? number : nextNumber(blocks, from), name: readName(given['name']), look };
 }

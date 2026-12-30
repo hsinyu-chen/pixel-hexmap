@@ -1,6 +1,6 @@
 // Draws the pictures of the READMEs and the logo and icon of the demo page, with the built package: `npm run pictures`.
 import { writeFileSync } from 'node:fs';
-import { CELL_SIDE, DEFAULT_STYLE, FILTERS, PLACE_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centerOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type StyleId, type TerrainKind } from 'pixel-hexmap';
+import { CELL_SIDE, DEFAULT_STYLE, FILTERS, PLACE_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centerOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type StyleId, type TerrainKind, type TileParamValues } from 'pixel-hexmap';
 import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
 import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
@@ -32,6 +32,7 @@ const FILLED = ['.###.', '####.', '#####', '.###.'];
 const RUNS: Readonly<Partial<Record<TerrainKind, readonly string[]>>> = {
   road: ['...#.', '...#.', '.###.', '#....'],
   track: ['...#.', '...#.', '.###.', '#....'],
+  bridge: ['.rrr.', '.rrr.', '=###=', '.rrr.'],
   river: ['.#...', '.##..', '...#.', '...##'],
   wall: ['.###.', '#..#.', '#...#', '#####'],
   fence: ['.###.', '#..#.', '#...#', '#####'],
@@ -41,9 +42,9 @@ const RUNS: Readonly<Partial<Record<TerrainKind, readonly string[]>>> = {
   square: ['.....', '.##..', '.###.', '.....'],
 };
 
-/** A patch of grass with `kind` in it. */
+/** A patch of grass with `kind` in it, and a river and a road where it says so. */
 function patch(kind: LookKind, look: Omit<KindLook, 'kind'> = {}, rows: readonly string[] = RUNS[kind as TerrainKind] ?? FILLED, map: Partial<HexMap> = {}): HexMap {
-  return { ...PATCH, cells: [...rows.join('')].map(letter => '.#G'.indexOf(letter)), looks: ['grass', kind === 'gate' ? 'wall' : { kind, ...look }, 'gate'], ...map };
+  return { ...PATCH, cells: [...rows.join('')].map(letter => '.#Gr='.indexOf(letter)), looks: ['grass', kind === 'gate' ? 'wall' : { kind, ...look }, 'gate', 'river', 'road'], ...map };
 }
 
 function looks(): void {
@@ -83,6 +84,43 @@ const CITY = lettered([
 function cities(): void {
   const { width, height } = picture(CITY);
   gallery('docs/cities.png', STYLE_IDS, 2, { width: width * 2, height: height * 2 }, style => [style], (sheet, style, left, top) => sheet.lay(picture({ ...CITY, style }), left, top, 2));
+}
+
+/** A road over a river, and one over a strait on a bridge that turns. */
+const CROSSING = [
+  'T..rrrr.f',
+  '.T.rrrr.f',
+  '===BBBB==',
+  '..rrrr..T',
+  'ff.rrrr..',
+];
+const STRAIT = [
+  'f..~~~~~~~~~~~~~~..',
+  '...~~~~~~~~~~~~~~..',
+  'T..~~~~~~~~~~~~~~.f',
+  '.T~~~~~~~~~~~~~~~..',
+  '===BBBBBBB~~~~~~~..',
+  '..~~~~~~~B~~~~~~~..',
+  '..~~~~~~~~B~~~~~~..',
+  'f~~~~~~~~~BBBBBB===',
+  '.~~~~~~~~~~~~~~~...',
+  '.~~~~~~~~~~~~~~~.T.',
+  '..~~~~~~~~~~~~~~..T',
+];
+
+/** A bridge of each size, large ones in other styles, and a long one, that at half the scale. */
+function bridges(): void {
+  const over = (rows: readonly string[], size: TileParamValues['size'], style: StyleId) => {
+    const map = lettered(rows);
+    return picture({ ...map, style, looks: map.looks.map(look => (look === 'bridge' ? { kind: look, size } : look)) });
+  };
+  const items = [
+    ...TILE_PARAMS.size.map(size => ({ lines: [size, DEFAULT_STYLE], scale: 2, pixels: over(CROSSING, size, DEFAULT_STYLE) })),
+    ...(['eastern', 'oasis', 'steampunk', 'modern', 'cyberpunk', 'gothic'] as const).map(style => ({ lines: ['large', style], scale: 2, pixels: over(CROSSING, 'large', style) })),
+    { lines: ['large and long', 'xianxia'], scale: 1, pixels: over(STRAIT, 'large', 'xianxia') },
+  ];
+  const [width, height] = [items[0].pixels.width * 2, items[0].pixels.height * 2];
+  gallery('docs/bridges.png', items, 2, { width, height }, ({ lines }) => lines, (sheet, { pixels, scale }, left, top) => sheet.lay(pixels, left, top, scale, (x, y) => x < width && y < height));
 }
 
 /** The middle of a village: houses, gardens and stalls around a large building, a field, a wood and a graveyard within its fence. */
@@ -269,4 +307,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, settings, pieces, places, villages, hamlets, own, climates, known, closer, fog, filters]) draw();
+for (const draw of [logo, hero, looks, styles, cities, bridges, settings, pieces, places, villages, hamlets, own, climates, known, closer, fog, filters]) draw();

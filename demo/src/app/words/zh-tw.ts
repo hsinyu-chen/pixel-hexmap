@@ -41,7 +41,7 @@ export const ZH_TW: Words = {
   tabs: { paint: '畫地圖', map: '新地圖', ready: '現成地圖', style: '風格', recipe: '配方' },
 
   kinds: {
-    grass: '草地', farmland: '耕地', garden: '菜園', forest: '森林', hills: '丘陵', mountain: '山', road: '路', track: '土路', square: '廣場',
+    grass: '草地', farmland: '耕地', garden: '菜園', forest: '森林', hills: '丘陵', mountain: '山', road: '路', track: '土路', bridge: '橋', square: '廣場',
     town: '聚落', city: '城市', structure: '大型建築', manor: '莊園', wall: '城牆', gate: '城門', fence: '圍籬', graveyard: '墓園', industry: '廠區', ruins: '廢墟',
     sea: '海', lake: '湖', river: '河', beach: '沙灘', desert: '沙漠', snow: '雪地', swamp: '沼澤', barren: '荒地', void: '虛空',
     vineyard: '葡萄園', recipe: '新圖塊',

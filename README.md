@@ -10,7 +10,7 @@ Give it a hexagon map, one kind of terrain for each cell, and it draws the map a
 
 **[Try it in the browser](https://hsinyu-chen.github.io/pixel-hexmap/)**: paint a map, change its style, make tiles of your own.
 
-- 28 kinds of terrain in 14 styles, each with up to ten settings, for maps of a region and maps of a village.
+- 29 kinds of terrain in 14 styles, each with up to ten settings, for maps of a region and maps of a village.
 - Small pictures for 42 kinds of place, from a lighthouse to a spaceport; a town, an inn or ruins look like the buildings of the map's style.
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
 - Random maps from a seed, with climates and biomes of your own.
@@ -104,13 +104,45 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 ## Kinds of terrain
 
-<img src="docs/looks.png" width="876" alt="A sample of each of the 28 kinds of terrain, with its name.">
+<img src="docs/looks.png" width="876" alt="A sample of each of the 29 kinds of terrain, with its name.">
 
-`road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road over water is a bridge, and a track one cell wide goes over it on planks. A `gate` goes between two cells of a wall. A `town`, a `structure` and a `manor` (the house of a rich household) stand on the land around them; `land: 'own'` puts a manor in a garden of its own. A `city` fills all of its cells with houses and the lanes between them, and leaves room for what stands in it, for a road, a wall and a fence; a map of a village draws a `town` for it. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
+`road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road goes over water just above it, and a track one cell wide goes over it on planks. A [`bridge`](#bridges) carries a road over water in one of three sizes. A `gate` goes between two cells of a wall. A `town`, a `structure` and a `manor` (the house of a rich household) stand on the land around them; `land: 'own'` puts a manor in a garden of its own. A `city` fills all of its cells with houses and the lanes between them, and leaves room for what stands in it, for a road, a wall and a fence; a map of a village draws a `town` for it. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
 
 <img src="docs/cities.png" width="948" alt="A walled city with its gate, a road and a large building, in each of the 14 styles, with their names.">
 
 A `city`, a `wall` with its `gate`, a `road` and a `structure`, in every style. The houses of a city of your own go by its [`buildings`](#a-look-of-your-own).
+
+### Bridges
+
+<img src="docs/bridges.png" width="948" alt="A road over a river on a bridge: a small, a normal and a large one, large ones in six more styles, and a long one over a strait that turns twice.">
+
+`bridge` goes in the cells of the water, from one shore to the other. Roads and tracks beside its ends run on over it.
+
+<!-- examples/bridges.ts#use -->
+```ts
+const crossing = hexScene({
+  cols: 5,
+  rows: 3,
+  cells: [
+    0, 1, 1, 1, 0,
+    2, 3, 3, 3, 2,
+    0, 1, 1, 1, 0,
+  ],
+  looks: ['grass', 'river', 'road', { kind: 'bridge', size: 'large' }],
+});
+```
+
+| `size` | |
+|---|---|
+| `small` | narrower than a road: planks on posts, on ropes or on a row of boats, as the style has it |
+| `normal`, as without a `size` | as wide as a road, with rails: arches of stone, or a level deck on piers |
+| `large` | about twice as wide, with a raised deck and with towers, gates or cables, and lamps that are lit at night but for `wasteland` |
+
+- What goes on under it is not written anywhere: it is the water beside its cells, or the land where there is none.
+- It finds its way by itself: to a road; where there is none, or only one around a sharp bend, to the shore. It can turn, and it can end in the water.
+- One of 13 cells or more is built as several stretches, each with towers or piers of its own. That takes no setting.
+- The deck is higher than the land, by up to 15 pixels in the middle of a large one, where a cell is 24 wide. Draw what goes over it higher by as much as looks right.
+- `randomMap`, `worldMap`, `closerWorld` and the maps of a model have a `road` over their rivers, not this. To have it there, change the look of these cells. Leave the `road` in a map that you give to `closerWorld`, which takes a `bridge` for land.
 
 ## Styles
 
@@ -150,7 +182,7 @@ const scene = hexScene({
 | Setting | Values | What it changes |
 |---|---|---|
 | `density` | `sparse` `normal` `dense` | how many things stand there; in a city, how narrow the lanes are |
-| `size` | `small` `normal` `large` | how large they are |
+| `size` | `small` `normal` `large` | how large they are; of a bridge, which of [the three](#bridges) it is |
 | `layout` | `scattered` `rows` `each` | whether they are strewn about, in rows, or one to a cell; in a city, whether lanes wind between the houses or streets run straight |
 | `land` | `around` `own` | whether they stand on the land around them or on ground of their own |
 | `tone` | `normal` `dark` `pale` `warm` `cold` | all of the colours |
@@ -165,7 +197,7 @@ const scene = hexScene({
 
 A `highway` with straight edges has four lanes. Not every setting makes a difference to every look: a cobbled road has no lines to draw, for one; `usefulParams(recipeOf('town'))` lists those that do.
 
-What a look spills lies over whatever land is there, also over a forest or a mountain, but never over water or a wall, and it leaves the middle of each cell alone, so that a village shut in by snow is still there. It drifts over the edges of a road, and the middle of the road stays clear. Of two looks that both spill the higher one lies over the other. Snow, beaches, deserts, barren land and swamps spill from the start, in every style; `spill: 'none'` gives them the plain border the others have. Water, roads, walls, gates, looks with straight edges and those that stand on the land around them do not spill.
+What a look spills lies over whatever land is there, also over a forest or a mountain, but never over water or a wall, and it leaves the middle of each cell alone, so that a village shut in by snow is still there. It drifts over the edges of a road, and the middle of the road stays clear. Of two looks that both spill the higher one lies over the other. Snow, beaches, deserts, barren land and swamps spill from the start, in every style; `spill: 'none'` gives them the plain border the others have. Water, roads, bridges, walls, gates, looks with straight edges and those that stand on the land around them do not spill.
 
 What floats over a look goes a little past it, over whatever is beside it, and stays clear of the cells in `keepClear`. A few looks have something from the start, such as the mountains of xianxia with their clouds; `above: 'none'` takes it away.
 
@@ -236,12 +268,53 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `props` | up to 3 things: `part` with a `color`, or `width`, `height` and `shapes`; `amount` 1–9; with `grows` those with `shapes` stand taller further inside, as mountains do, but not with `pixels`; of the shapes a `peak` rises into mountains, with a `top` of another colour if you like, and a `mound` into round, low hills that stay on their own land |
 | `strip` | it runs through its cells as a road does: `width` in tenths of a cell, from 2 to 9, or from 1 for a wall, `line`, the colour of its `markings` or of the line along the front of a wall, `planks`, the colour of those it goes over water on, and `wall` to stand up as one: how high it `rises`, 3–12, the colours of its `face` and its `edge`, `teeth` along the top, a `tower`, or a `fence` of `posts` every 2–9 pixels with 0–4 `rails`, which is one line on the ground |
 | `gate` | what stands in the middle of a gate: a picture `across`, and for other directions `down` and `slanted`; the way through shows under one narrower than 24 pixels |
+| `bridge` | it is a bridge, with the `ground` as its deck: [how it is built](#a-bridge-of-your-own) as `small`, `normal` and `large` |
 | `buildings` | they cover all of it but the lanes, as in a city: `form` (`gabled` `curved` `flat` `tower` `spire`), up to 12 colours each for the `walls`, the `roofs`, lit `windows`, `signs` and the lit signs of `shops`, which some buildings with flat roofs have on the ground floor, one for the `beams` and one for the solar `panels` on flat roofs, `storeys` 1–12, and `width` in pixels, 4–16; a prop takes the place of a house now and then |
 | `above` | what floats over it: one of the words above, or `kind` (`ribbons` `puffs` `streaks` `rain` `snow` `smoke` `birds` `drones` `lights`), `amount` 1–9 and 1 to 4 `colors` |
 
 The settings above go into a recipe as well. [`recipe.schema.json`](recipe.schema.json) has every field and its range as a JSON Schema, for an editor. A language model gets [a simpler one](#let-a-model-write-one).
 
 <img src="docs/pieces.png" width="940" alt="The 47 ready-made pictures, with their names.">
+
+### A bridge of your own
+
+<!-- examples/bridges.ts#recipe -->
+```ts
+import { readTileRecipe } from 'pixel-hexmap';
+
+const { recipe: glassBridge, problems } = readTileRecipe({
+  height: 3,
+  ground: { base: '#8a8f98' },
+  bridge: {
+    small: { form: 'rope', color: '#a9825a' },
+    large: { form: 'stays', color: '#dfe6ee', lamp: '#fff2c0', shines: '#7fd6ff' },
+  },
+  size: 'large',
+});
+```
+
+`bridge` says how each `size` is built. One of them is enough: a size that is left out is built as the nearest one there is. `bridge: { form, color }` without a size is a normal one.
+
+| Field | |
+|---|---|
+| `form` | `planks` on posts, planks on `rope` or on `boats`, `arches` of stone, `beams` on piers, a `truss`, or a deck that hangs on curved `cables` or on straight `stays` |
+| `color` | what it is built of |
+| `trim` | its rails, ropes, trusses or cables, or its boats |
+| `planks` | planks to go over on, in place of the `ground`; those of `planks`, `rope` and `boats` have the `color` |
+
+Only `large` has these too:
+
+| Field | |
+|---|---|
+| `roof` | the colour of its roofs and banners |
+| `lamp` | the colour of its lamps, which are lit at night; none without it. With `arches`, a `truss`, `cables` or `stays` they stand along the way |
+| `inlay` | with `arches`, a `truss`, `cables` or `stays`: the colour of a strip along the middle of the way. The boards on `gates` and `clocks` at its ends have it too, whatever the `form` |
+| `shines` | with `cables` or `stays`: the colour that its edges and cables have, and are lit in at night |
+| `ends` | what stands at its ends, but not with `cables` or `stays`: `turrets` `spires` `domes` `horns` `gates` `clocks` `posts` `beacons` `scrap` |
+| `middle` | what stands in its middle: a `pavilion` or a `kiosk` with `arches`, `signs` with `cables` or `stays` |
+| `piers` | what stands on its piers, with `arches` or a `truss`: `turrets` `statues` `flags` |
+
+A liquid, a strip, a gate and a city cannot be a bridge, and no `props` stand on one. Where the `form` has no place for `shines`, `ends`, `middle` or `piers`, `problems` says so.
 
 ## Let a model write one
 
@@ -420,7 +493,7 @@ Every setting can be left out.
 | `towns`, `rivers` | from 0 | how many there are at most; without them it goes by the size of the map |
 | `biomes` | a table | what the land is made of, see below |
 
-`towns` are the numbers of cells, the best place first, a good one to start from. Each of the `rivers` is a list of cells from the spring to the mouth, each of the `roads` one from town to town. Where a road crosses a river there is a bridge, and the cell is in both. Towns with the sea between them have no road.
+`towns` are the numbers of cells, the best place first, a good one to start from. Each of the `rivers` is a list of cells from the spring to the mouth, each of the `roads` one from town to town. Where a road crosses a river it goes over it, and the cell is in both. Towns with the sea between them have no road.
 
 A biome is a look and where it lies: from which `temperature`, `moisture` and `height` to which, all from 0 to 1, and with `coast: true` only by the sea. Each cell of land is the first in the table that suits it (in the `desert`, `tropical` and `swampy` climates all land has the temperature 1); the last one takes what is left and has only a look. The looks are any that a map can have, a recipe of your own included. `DEFAULT_BIOMES` is the usual table, to start one of your own from.
 
@@ -675,6 +748,7 @@ A filter with `lights`, from 0 to 1, lets what shines on the map show through: t
 |---|---|
 | `shines` of `pixels` | a colour for each of the characters that are lit, such as those of windows: `{ g: '#ffc96b' }` |
 | `shines` of another shape | its colour at night; a `peak` and a `mound` do not shine |
+| `lamp` and `shines` of a `large` `bridge` | the colours of [its lamps, and of its edges and cables](#a-bridge-of-your-own) |
 | `ground.shines` | `true` for a ground that shines in its own colours, as lava does |
 | `buildings.shines` | the colours of the lit windows of a city, up to 12; those of `windows` without it |
 | `lit` of one of `ground.layers` | the colour the pattern has instead of its `color` once `lights` are at half or more, as the neon on the waves of `cyberpunk`; it does not shine, and the night lies over it |
@@ -1204,7 +1278,7 @@ const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), 
 
 `fartherSource(source, by)` is the same land from farther away, with `by` × `by` cells in one, an odd number: as pictures of all of a country need it, and again a `CellSource`, so that the next one is best made from it, not from the closest cells.
 
-- A cell has the terrain that most of it has, each number in `looks` counted by itself. `closerWorld` has the same land under several numbers, such as a forest of the `map` it was given and a small one in a meadow, so a few cells show a land that there is less of than of another. Rivers, roads, walls and gates are there wherever they go through, as whole as they were and one cell wide, or more where they were wider than `by`. In front is the gate, then houses, the road, the river and the wall.
+- A cell has the terrain that most of it has, each number in `looks` counted by itself. `closerWorld` has the same land under several numbers, such as a forest of the `map` it was given and a small one in a meadow, so a few cells show a land that there is less of than of another. Rivers, roads, bridges, walls and gates are there wherever they go through, as whole as they were and one cell wide, or more where they were wider than `by`. In front is the gate, then houses, the road and the bridge, the river and the wall.
 - Houses show where they are a third of a cell, and in a cell that has more of them than any beside it, so that a village can still be found. Of several side by side it may be only the largest, and a small walled town can be no more than its gate from very far away.
 - It is unseen where more than half of it is. So make it from all cells, and lay the fog over it after that.
 - A part is the same whichever others are asked for. It asks the source for parts of 256 × 256 cells, counted from the corner of the map, four at once at most each time, and keeps none of them, so memory is no matter however large the map is. What takes long to make you keep yourself, as `keeping` does, which never drops anything.

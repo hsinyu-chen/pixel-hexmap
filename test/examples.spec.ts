@@ -52,6 +52,13 @@ describe('the examples', () => {
     expect([width, height]).toEqual([10.5 * 24, 7.5 * 24]);
   });
 
+  it('bridges: has a recipe without problems and a map with a bridge', async () => {
+    const { problems, glassBridge, crossing } = await import('../examples/bridges.ts');
+    expect(problems).toEqual([]);
+    expect(Object.keys(glassBridge!.bridge!)).toEqual(['small', 'large']);
+    expect(paintMap(crossing).width).toBe(5.5 * 24);
+  });
+
   it('looks: has a recipe without problems and a map with it', async () => {
     const { problems, scene } = await import('../examples/looks.ts');
     expect(problems).toEqual([]);

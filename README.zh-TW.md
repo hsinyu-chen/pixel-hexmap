@@ -10,7 +10,7 @@
 
 **[在瀏覽器試玩](https://hsinyu-chen.github.io/pixel-hexmap/)**:畫地圖、換風格、做自己的圖塊。
 
-- 28 種地形、14 種風格,每種地形最多十項設定;可以畫一個地區,也可以畫一座村子。
+- 29 種地形、14 種風格,每種地形最多十項設定;可以畫一個地區,也可以畫一座村子。
 - 42 種地點的小圖,從燈塔到太空港都有;城鎮、客棧、遺跡這類建築的長相跟著地圖的風格。
 - 自己的圖樣和整套風格都是一份資料,有 47 個現成的小圖可以拿來組。
 - 用種子做出隨機地圖,氣候與生態系可以自己訂。
@@ -104,13 +104,45 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 ## 地形
 
-<img src="docs/looks.png" width="876" alt="28 種地形各一張樣本,附名稱。">
+<img src="docs/looks.png" width="876" alt="29 種地形各一張樣本,附名稱。">
 
-`road`、`track`、`river`、`wall`、`fence` 會一格接一格連起來;路經過水面就成了橋,一格寬的土路經過水面會鋪上木板。`gate` 放在兩格城牆之間。`town`、`structure` 與 `manor`(富貴人家的大宅)站在周圍的土地上;`land: 'own'` 會讓莊園有自己的庭園。`city` 用房屋和巷道蓋滿自己的每一格,會讓開站在裡面的東西、路、城牆和籬笆;村子的地圖上畫成 `town`。`garden`、`square`、`fence`、`graveyard` 是給[村子](#畫一座村子)用的,圖上畫的就是村子裡的樣子;在其他地圖會分別畫成 `farmland`、`town`、`wall`、`ruins`。`plain` 或 `null` 是單一顏色,依它在 `looks` 的順序從十二色裡配一色。
+`road`、`track`、`river`、`wall`、`fence` 會一格接一格連起來;路經過水面時貼著水面過去,一格寬的土路會鋪上木板;[`bridge`](#橋) 讓路從橋上過水,有三種大小。`gate` 放在兩格城牆之間。`town`、`structure` 與 `manor`(富貴人家的大宅)站在周圍的土地上;`land: 'own'` 會讓莊園有自己的庭園。`city` 用房屋和巷道蓋滿自己的每一格,會讓開站在裡面的東西、路、城牆和籬笆;村子的地圖上畫成 `town`。`garden`、`square`、`fence`、`graveyard` 是給[村子](#畫一座村子)用的,圖上畫的就是村子裡的樣子;在其他地圖會分別畫成 `farmland`、`town`、`wall`、`ruins`。`plain` 或 `null` 是單一顏色,依它在 `looks` 的順序從十二色裡配一色。
 
 <img src="docs/cities.png" width="948" alt="一座有城牆、城門、道路與大型建築的城,用 14 種風格各畫一次,附名稱。">
 
 每種風格的 `city`、`wall` 與 `gate`、`road`、`structure`。自己的城由 [`buildings`](#自己的圖樣) 決定房屋的樣子。
+
+### 橋
+
+<img src="docs/bridges.png" width="948" alt="一條路從橋上過河:小橋、一般的橋、大橋,另外六種風格的大橋,還有一座跨過海峽、轉了兩次彎的長橋。">
+
+`bridge` 放在水的格子上,從這一岸排到對岸。兩端旁邊的路和土路會接上去。
+
+<!-- examples/bridges.ts#use -->
+```ts
+const crossing = hexScene({
+  cols: 5,
+  rows: 3,
+  cells: [
+    0, 1, 1, 1, 0,
+    2, 3, 3, 3, 2,
+    0, 1, 1, 1, 0,
+  ],
+  looks: ['grass', 'river', 'road', { kind: 'bridge', size: 'large' }],
+});
+```
+
+| `size` | |
+|---|---|
+| `small` | 比路窄:木樁、繩索或一排小船托著的木板橋,看風格 |
+| `normal`,不寫也是 | 和路一樣寬,有欄杆:石拱橋,或橋墩上的平橋 |
+| `large` | 大約兩倍寬,橋面抬高,有塔、門樓或纜索;夜裡有燈,只有 `wasteland` 沒有 |
+
+- 橋底下是什麼不用寫:旁邊是什麼水就是什麼水,旁邊沒有水就是陸地。
+- 橋往哪邊走由它自己找:接到路;沒有路,或要急轉彎才接得到,就直接上岸。可以轉彎,也可以停在水裡。
+- 13 格以上的橋會自己分成幾段,每一段有自己的塔或橋墩,不用設定。
+- 橋面比陸地高,大橋中間最多高 15 像素(一格寬 24)。畫在橋上走的東西時,自己往上移一些。
+- `randomMap`、`worldMap`、`closerWorld` 和模型畫的地圖,過河的地方是 `road`,不是這種橋。想要的話,把那幾格換成 `bridge`。要交給 `closerWorld` 的地圖就留著 `road`,它會把 `bridge` 當成陸地。
 
 ## 風格
 
@@ -150,7 +182,7 @@ const scene = hexScene({
 | 設定 | 值 | 改變什麼 |
 |---|---|---|
 | `density` | `sparse` `normal` `dense` | 上面的東西有多少;在 `city` 是巷道有多窄 |
-| `size` | `small` `normal` `large` | 東西有多大 |
+| `size` | `small` `normal` `large` | 東西有多大;在 `bridge` 是[三種橋](#橋)的哪一種 |
 | `layout` | `scattered` `rows` `each` | 隨意散布、排成列,或一格一個;在 `city` 是巷道彎曲或街道筆直 |
 | `land` | `around` `own` | 站在周圍的土地上,或自己的地面上 |
 | `tone` | `normal` `dark` `pale` `warm` `cold` | 全部的顏色 |
@@ -165,7 +197,7 @@ const scene = hexScene({
 
 邊界筆直的 `highway` 是四線道。不是每項設定對每種圖樣都有差別,例如石子路沒有標線;`usefulParams(recipeOf('town'))` 會列出有差別的。
 
-漫出去的部分蓋在旁邊任何土地上,森林和山也是,但不蓋水和牆;每一格的中間都留著,被雪包圍的村子還看得到。路會從兩側被蓋住一些,中間留著。兩種圖樣都會漫出時,較高的那種蓋在上面。雪、沙灘、沙漠、荒地與沼澤在每種風格裡本來就會漫出;寫 `spill: 'none'` 就和其他圖樣一樣是普通的邊界。水、路、牆、城門、邊界筆直的圖樣與站在周圍土地上的圖樣不會漫出。
+漫出去的部分蓋在旁邊任何土地上,森林和山也是,但不蓋水和牆;每一格的中間都留著,被雪包圍的村子還看得到。路會從兩側被蓋住一些,中間留著。兩種圖樣都會漫出時,較高的那種蓋在上面。雪、沙灘、沙漠、荒地與沼澤在每種風格裡本來就會漫出;寫 `spill: 'none'` 就和其他圖樣一樣是普通的邊界。水、路、橋、牆、城門、邊界筆直的圖樣與站在周圍土地上的圖樣不會漫出。
 
 飄在上面的東西會稍微超出那片地,蓋到旁邊的圖塊,但會讓開 `keepClear` 的格子。有幾種圖樣本來就有,例如仙俠的山有雲;寫 `above: 'none'` 就拿掉。
 
@@ -236,12 +268,53 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels`;形狀裡的 `peak` 長成山,`top` 可以給山頂另一種顏色,`mound` 長成又圓又低的丘陵,只畫在自己那片地上 |
 | `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成,2–9,牆可以到 1、`line` 是標線(`markings`)的顏色,在牆上是正面那條線的顏色、`planks` 是跨過水面時所鋪板子的顏色,要立起來成為牆就寫 `wall`:`rises` 是高度 3–12、`face` 與 `edge` 是正面與頂端邊緣的顏色、`teeth` 是城垛、`tower` 是塔樓;寫 `fence` 就是籬笆,`posts` 是每隔 2–9 個像素一根柱子,`rails` 是 0–4 條橫桿,在地上只有一條線 |
 | `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted`;比 24 像素窄的門,底下看得到穿過去的路 |
+| `bridge` | 這是一座橋,走的是 `ground` 那個地面;`small`、`normal`、`large` 各寫[怎麼蓋](#自己的橋) |
 | `buildings` | 像 `city` 一樣用房屋蓋滿整片地,只留巷道:`form`(`gabled` 斜屋頂、`curved` 翹簷瓦頂、`flat` 平屋頂、`tower` 高樓、`spire` 尖塔);`walls`、`roofs`、亮燈的 `windows`、`signs`、`shops`(部分平屋頂房屋一樓商店的發光招牌)各最多 12 色,`beams` 一色,`panels` 是平屋頂上太陽能板的顏色,也是一色;`storeys` 1–12 層;`width` 是房屋寬幾個像素,4–16;`props` 偶爾會取代一棟房屋 |
 | `above` | 飄在上面的東西:上面那幾個字之一,或寫 `kind`(`ribbons` `puffs` `streaks` `rain` `snow` `smoke` `birds` `drones` `lights`)、`amount` 1–9、`colors` 1–4 色 |
 
 上面那幾項設定也可以寫進配方。[`recipe.schema.json`](recipe.schema.json) 用 JSON Schema 列出每個欄位與範圍,給編輯器用。給語言模型的是[另一份比較簡單的](#讓模型寫一份)。
 
 <img src="docs/pieces.png" width="940" alt="47 個現成的小圖,附名稱。">
+
+### 自己的橋
+
+<!-- examples/bridges.ts#recipe -->
+```ts
+import { readTileRecipe } from 'pixel-hexmap';
+
+const { recipe: glassBridge, problems } = readTileRecipe({
+  height: 3,
+  ground: { base: '#8a8f98' },
+  bridge: {
+    small: { form: 'rope', color: '#a9825a' },
+    large: { form: 'stays', color: '#dfe6ee', lamp: '#fff2c0', shines: '#7fd6ff' },
+  },
+  size: 'large',
+});
+```
+
+`bridge` 寫每一種 `size` 怎麼蓋。寫一種就夠,沒寫的大小照最接近的那一種。不分大小,直接寫 `bridge: { form, color }`,就是一般的橋。
+
+| 欄位 | |
+|---|---|
+| `form` | `planks` 是木樁上的木板橋、`rope` 是吊索橋、`boats` 是浮橋、`arches` 是石拱橋、`beams` 是橋墩上的平橋、`truss` 是桁架橋;`cables` 用彎的纜索吊著,`stays` 用直的 |
+| `color` | 橋身的顏色 |
+| `trim` | 欄杆、繩索、桁架或纜索的顏色;浮橋是小船的顏色 |
+| `planks` | 橋面鋪木板,不用 `ground`;這是木板的顏色。`planks`、`rope`、`boats` 的木板用 `color` |
+
+只有 `large` 還有這些:
+
+| 欄位 | |
+|---|---|
+| `roof` | 屋頂與旗子的顏色 |
+| `lamp` | 燈的顏色,夜裡會亮;不寫就沒有燈。`arches`、`truss`、`cables`、`stays` 的燈沿路站著 |
+| `inlay` | 用在 `arches`、`truss`、`cables`、`stays`:橋面中間那一條的顏色。橋頭是 `gates` 或 `clocks` 時,上面的牌子也用這個顏色,哪一種 `form` 都一樣 |
+| `shines` | 用在 `cables` 與 `stays`:橋邊和纜索的顏色,夜裡會亮 |
+| `ends` | 橋頭站著什麼,`cables` 與 `stays` 不能用:`turrets` `spires` `domes` `horns` `gates` `clocks` `posts` `beacons` `scrap` |
+| `middle` | 橋中間有什麼:`arches` 用 `pavilion` 或 `kiosk`,`cables` 與 `stays` 用 `signs` |
+| `piers` | 橋墩上站著什麼,用在 `arches` 與 `truss`:`turrets` `statues` `flags` |
+
+液體、`strip`、`gate` 和 `buildings` 不能同時是橋,橋上也不能有 `props`。`shines`、`ends`、`middle`、`piers` 用在沒有作用的 `form` 上,會列在 `problems`。
 
 ## 讓模型寫一份
 
@@ -420,7 +493,7 @@ const scene = hexScene({ ...map, style: 'medieval' });
 | `towns`、`rivers` | 0 以上 | 最多幾個;不寫就看地圖大小 |
 | `biomes` | 一張表 | 陸地由什麼組成,見下面 |
 
-`towns` 是格子的編號,第一個是最好的位置,適合當起點。`rivers` 的每一條是從源頭到河口的一串格子,`roads` 的每一條從一座城鎮到另一座。路跨過河的地方是橋,那一格兩邊都有。隔著海的城鎮之間沒有路。
+`towns` 是格子的編號,第一個是最好的位置,適合當起點。`rivers` 的每一條是從源頭到河口的一串格子,`roads` 的每一條從一座城鎮到另一座。路會跨過河,那一格兩邊都有。隔著海的城鎮之間沒有路。
 
 生態系是一個圖樣加上它在哪裡:`temperature`、`moisture`、`height` 各從多少到多少,都是 0 到 1;寫 `coast: true` 就只在海邊。每格陸地用表裡第一個符合的(`desert`、`tropical`、`swampy` 這三種氣候的陸地溫度全是 1);最後一列收下剩的,只能有圖樣。圖樣可以是地圖能用的任何一種,包括自己的配方。`DEFAULT_BIOMES` 是預設的那張表,可以從它改起。
 
@@ -675,6 +748,7 @@ const clock = setInterval(() => {
 |---|---|
 | `pixels` 的 `shines` | 會亮的字元各給一個顏色,例如窗戶:`{ g: '#ffc96b' }` |
 | 其他形狀的 `shines` | 夜裡的顏色;`peak` 與 `mound` 不會亮 |
+| `large` 的 `bridge` 的 `lamp`、`shines` | [燈的顏色,以及橋邊和纜索的顏色](#自己的橋) |
 | `ground.shines` | 寫 `true`,地面就用自己的顏色發亮,像岩漿 |
 | `buildings.shines` | 城市亮著的窗戶的顏色,最多 12 色;沒寫就用 `windows` 的 |
 | `ground.layers` 裡的 `lit` | `lights` 到一半以上時,這層花紋改用的顏色,例如 `cyberpunk` 海浪上的霓虹;它本身不發亮,夜色照樣蓋在上面 |
@@ -1204,7 +1278,7 @@ const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), 
 
 `fartherSource(source, by)` 是同一片土地從更遠的地方看,一格是原本的 `by` × `by` 格,`by` 是奇數。畫整個國家時用它。它也是一個 `CellSource`,所以更遠的一層從它做,不必從最近的格子做。
 
-- 一格取裡面最多的那種地形,`looks` 裡每個號碼分開數。`closerWorld` 的同一種地會有好幾個號碼,例如交給它的 `map` 上的森林,和草地裡長出來的小樹林,所以有少數幾格顯示的不是真正最多的那種。河、路、牆、城門只要經過就算,原本相連的還是相連,一格寬;原本比 `by` 還寬的,會不只一格。誰蓋住誰的順序是城門、房子、路、河、牆。
+- 一格取裡面最多的那種地形,`looks` 裡每個號碼分開數。`closerWorld` 的同一種地會有好幾個號碼,例如交給它的 `map` 上的森林,和草地裡長出來的小樹林,所以有少數幾格顯示的不是真正最多的那種。河、路、橋、牆、城門只要經過就算,原本相連的還是相連,一格寬;原本比 `by` 還寬的,會不只一格。誰蓋住誰的順序是城門、房子、路和橋、河、牆。
 - 房子佔一格的三分之一以上時會顯示,比相鄰每一格的房子都多時也會,所以小村子還是找得到。好幾座緊鄰時可能只剩最大的那座;有城牆的小鎮從很遠的地方看,可能只剩城門。
 - 一格裡沒看過的超過一半,就是沒看過。所以先用全部的格子縮,再蓋上迷霧。
 - 一塊的格子不會因為旁邊要了哪些塊而不同。它向來源要的是從地圖左上角算起、256 × 256 格的塊,每次要的時候同時最多四塊,用完不留,所以地圖多大都不佔記憶體。算起來久的,像 `keeping` 那樣自己留著;它不會丟掉任何東西。

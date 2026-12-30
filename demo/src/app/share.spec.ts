@@ -2,11 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { STYLE_IDS, TERRAIN_KINDS } from 'pixel-hexmap';
 import { recipeOf } from 'pixel-hexmap/draw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUILTIN_BLOCKS, MOST_ADDED, readBlockLook } from './blocks';
+import { BUILTIN_BLOCKS, MOST_ADDED, MOST_BLOCKS, readBlockLook } from './blocks';
 import { MapState } from './map-state';
-import { FRESH_SEED } from './random-map';
+import { FRESH_SEED, madeOf } from './random-map';
 import { packed, readShared, unpacked, type SharedMap } from './share';
 import { READY_MAPS, whenReady } from './ready-maps';
+import { CHANGED, EVERY_CELL, FULL, KINDS, RANDOM, READY_MADE } from './testing/links-of-28-kinds';
 
 describe('a link', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [{ provide: FRESH_SEED, useValue: () => 'k7f3' }] }));
@@ -140,6 +141,34 @@ describe('a link', () => {
     });
   });
 
+  describe('made when there were fewer kinds', () => {
+    const looksOf = ({ cells, blocks }: SharedMap) => cells.map(place => blocks[place].look);
+    const painted = KINDS.map(kind => ({ kind }));
+
+    it('has every kind in the cells it was in', async () => {
+      expect(looksOf((await unpacked(EVERY_CELL))!)).toEqual([...painted, ...painted]);
+    });
+
+    it('has the names and the settings of its kinds, and as many blocks of its own as it had', async () => {
+      const { blocks } = (await unpacked(CHANGED))!;
+      expect(blocks.slice(0, BUILTIN_BLOCKS.length).filter(({ name }) => name)).toMatchObject(['forest', 'square', 'town', 'river', 'void'].map(kind => ({ from: kind, name: `My ${kind}`, look: { kind, tone: 'dark' } })));
+      const full = (await unpacked(FULL))!;
+      expect(full.blocks).toHaveLength(MOST_BLOCKS);
+      expect(looksOf(full).slice(0, KINDS.length)).toEqual(painted);
+    });
+
+    it.each([[RANDOM, 500], [READY_MADE, 200_000]])('has what was painted over another map, and that map around it', async (link, at) => {
+      const back = (await unpacked(link))!;
+      const looks = looksOf(back);
+      expect(looks.slice(at, at + KINDS.length)).toEqual(painted);
+      const under = back.ready ?? madeOf(back.random!);
+      const plain = under.looks.map(look => JSON.stringify(readBlockLook(look)));
+      const changed = looks.flatMap((look, cell) => (JSON.stringify(look) === plain[under.cells[cell]] ? [] : [cell]));
+      expect(changed.filter(cell => cell < at || cell >= at + back.blocks.length)).toEqual([]);
+      expect(back.cells.length).toBeGreaterThan(at + back.blocks.length);
+    });
+  });
+
   it.each(['', '%%%', 'abc', 'eJwDAAAAAAE'])('gives nothing for %j', async text => {
     expect(await unpacked(text)).toBeNull();
   });
@@ -160,7 +189,8 @@ describe('a link', () => {
 
   describe('that somebody wrote', () => {
     const sparse = { from: 'forest', number: 2, look: { kind: 'forest', density: 'sparse' } };
-    const good = { v: 3, cols: 2, rows: 2, cells: [0, 0, 28, 28], blocks: [...BUILTIN_BLOCKS, sparse], style: 'gothic', scale: 'village', gridLines: false, fog: false, walked: [3] };
+    const FIRST_ADDED = BUILTIN_BLOCKS.length;
+    const good = { v: 3, cols: 2, rows: 2, cells: [0, 0, FIRST_ADDED, FIRST_ADDED], blocks: [...BUILTIN_BLOCKS, sparse], style: 'gothic', scale: 'village', gridLines: false, fog: false, walked: [3] };
 
     it.each<[string, object | null]>([
       ['nothing', null],
@@ -169,15 +199,21 @@ describe('a link', () => {
       ['too many cells', { ...good, cols: 1000, rows: 1000 }],
       ['too few cells', { ...good, cells: [0, 0, 0] }],
       ['cells as a text', { ...good, cells: '0000' }],
-      ['a block that does not exist', { ...good, cells: [0, 0, 0, 29] }],
+      ['a block that does not exist', { ...good, cells: [0, 0, 0, FIRST_ADDED + 1] }],
       ['a cell that is no block', { ...good, cells: [0, 0, 0, -1] }],
       ['no blocks', { ...good, blocks: undefined }],
-      ['too few blocks', { ...good, cells: [0, 0, 0, 0], blocks: BUILTIN_BLOCKS.slice(1) }],
       ['too many blocks', { ...good, blocks: [...BUILTIN_BLOCKS, ...Array.from({ length: MOST_ADDED + 1 }, () => sparse)] }],
       ['a style that does not exist', { ...good, style: 'constructor' }],
     ])('is not read with %s', (_what, raw) => {
       expect(readShared(good)).not.toBeNull();
       expect(readShared(raw)).toBeNull();
+    });
+
+    it('is read by what its blocks come from, whichever kinds are missing in it and wherever they are', () => {
+      const [grass, farmland, ...others] = BUILTIN_BLOCKS;
+      const read = readShared({ ...good, cells: [0, 1, others.length, others.length + 1], blocks: [sparse, ...others, grass] })!;
+      expect(read.blocks).toMatchObject([grass, farmland, ...others, sparse]);
+      expect(read.cells).toEqual([FIRST_ADDED, 2, FIRST_ADDED - 1, 0]);
     });
 
     it('is read without what is wrong in it where it can be drawn all the same', () => {
@@ -189,10 +225,11 @@ describe('a link', () => {
         { from: 'sea', number: 2, name: 'x'.repeat(100), look: { kind: 'forest', tone: 'loud', size: 'large' } },
         null,
       ];
-      blocks[1] = { look: { kind: 'castle' } };
-      blocks[2] = { look: { kind: 'forest' }, name: 'Park' };
-      const read = readShared({ ...good, scale: 'town', walked: [9, -1, 'x', 1], cells: [0, 1, 29, 33], blocks })!;
-      expect(read).toMatchObject({ cells: [0, 1, 29, 33], scale: 'region', walked: [1] });
+      blocks[1] = { ...BUILTIN_BLOCKS[1], look: { kind: 'castle' } };
+      blocks[2] = { ...BUILTIN_BLOCKS[2], look: { kind: 'forest' }, name: 'Park' };
+      const cells = [0, 1, FIRST_ADDED + 1, FIRST_ADDED + 5];
+      const read = readShared({ ...good, scale: 'town', walked: [9, -1, 'x', 1], cells, blocks })!;
+      expect(read).toMatchObject({ cells, scale: 'region', walked: [1] });
       expect(read.blocks.slice(1, 3)).toEqual([BUILTIN_BLOCKS[1], { ...BUILTIN_BLOCKS[2], name: 'Park' }]);
       expect(read.blocks.slice(BUILTIN_BLOCKS.length)).toMatchObject([
         sparse,

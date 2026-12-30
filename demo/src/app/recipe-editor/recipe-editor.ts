@@ -7,6 +7,10 @@ import { HexMapView } from '../hex-map-view/hex-map-view';
 import { Language } from '../language';
 import { MapState, readRecipeText } from '../map-state';
 
+/** What a recipe is shown on, in the cells with an O: land with a river beside it, or for a bridge a road that goes over one. */
+const PATCH = ['..OOO..r...', '.OOOOO.r...', '.OOOOOO.r..', '..OOO...r..'];
+const CROSSING = ['....rrr....', '....rrr....', '====OOO====', '....rrr....'];
+
 /** `message` in its parts, those between two backticks being code. */
 function parted(message: string): readonly { readonly text: string; readonly isCode: boolean }[] {
   return message.split('`').map((text, i) => ({ text, isCode: i % 2 === 1 }));
@@ -33,7 +37,8 @@ export class RecipeEditor {
 
   protected readonly sample = computed<HexMap>(() => {
     const style = this.state.style();
-    return { ...lettered(['..OOO..r...', '.OOOOO.r...', '.OOOOOO.r..', '..OOO...r..'], { O: recipeOf(this.state.block().look, style) }), ...style };
+    const recipe = recipeOf(this.state.block().look, style);
+    return { ...lettered(recipe.bridge ? CROSSING : PATCH, { O: recipe }), ...style };
   });
   private readonly reading = computed(() => readRecipeText(this.state.recipeText() ?? 'null'));
   protected readonly problems = computed(() => {
