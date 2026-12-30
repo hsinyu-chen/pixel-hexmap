@@ -112,6 +112,10 @@ export class Relief {
   private readonly marks: readonly MapPoint[];
   private readonly part: MapPart;
   private readonly depth: Depth;
+  /** The same of the land that what climbs leaves open: with that in the middle nothing can stand where the land is deepest. */
+  private readonly openDepth: Depth;
+  /** By cell: how deep its land is where that is deepest around it, of what is left open. */
+  private readonly deepestAround = remembered((cell: number): number => this.openDepth.deepestAround(this.scene.land[cell], cell));
   private readonly bridges: BridgeRoom | null;
   private readonly high: Scatter;
   private readonly low: Scatter;
@@ -132,6 +136,7 @@ export class Relief {
     this.strewnReach = strewn;
     this.reach = climbs && hosts ? farthest([strewn, hosts]) : strewn;
     this.depth = new Depth(this.part, scene.land);
+    this.openDepth = climbs ? new Depth(this.part, scene.land.map((land, cell) => (climbs.climbs(cell) ? UNSEEN : land))) : this.depth;
     this.bridges = BridgeRoom.of(scene);
     this.slopes = Math.max(...props.map(({ tallest, width, height }) => tallest * width / height)) * SLOPE / CELL_SIDE + 0.1;
     this.marks = [...scene.marked].map(cell => centerIn(this.part, cell));
@@ -172,7 +177,7 @@ export class Relief {
   private allOn(cell: number): readonly Grown[] {
     const strewn = [...this.largeOn(cell), ...this.low.standingAround(centerIn(this.part, cell))];
     if (this.climbs?.climbs(cell)) return [...this.hostsOn(cell), ...strewn];
-    return strewn.length === 0 && this.isAlone(cell) ? this.underMarkerOf(cell) : strewn;
+    return strewn.length === 0 && this.isAlone(cell) ? this.underMarkerOf(cell).filter(({ x, foot }) => !this.climbs?.isTaken({ x, y: foot })) : strewn;
   }
 
   /** A mountain of {@link hostsOn}; null where it would be too low, stand on a bridge or reach over a marker. */
@@ -241,13 +246,13 @@ export class Relief {
     return this.fitted({ prop, x, foot: y, height: prop.tallest * share, form: { kind, seed: seedOf(i, j, SALT.low.seed), blunt }, order: y, cut: null });
   }
 
-  /** How far inside its land a point is, from 0 where the bare edge ends to 1 in the middle, and how deep that is around it; null for none that grows and on the bare edge. */
+  /** How far inside its land a point is, from 0 where the bare edge ends to 1 as deep as others can stand around it, and how deep that is; null for none that grows and on the bare edge. */
   private insideAt(x: number, y: number): { readonly terrain: number; readonly inside: number; readonly most: number } | null {
     const { part, scene: { terrain, land } } = this;
     const cell = cellIn(part, { x, y });
     if (cell < 0 || !this.grows(cell)) return null;
     const depth = this.depth.ofCell(cell) >= MOST_DEEP + HALF_CELL ? MOST_DEEP : this.depth.at(land[cell], { x, y }, MOST_DEEP);
-    const most = Math.max(depth, this.depth.deepestAround(cell));
+    const most = Math.max(depth, this.deepestAround(cell));
     const inside = (depth / most - BARE) / (1 - BARE);
     return inside > 0 ? { terrain: terrain[cell], inside, most } : null;
   }

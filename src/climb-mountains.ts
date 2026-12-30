@@ -28,7 +28,7 @@ const BY_WATER = { least: 0.7, most: 1.15 } as const;
 const SPURS = 0.95;
 /** How far one that carries a way across the map reaches to either side at its foot, as a share of its height. */
 const CARRIER = 0.62;
-/** Where the lesser mountains are that a way up the map is cut into on its way: closer to each other than its turns. */
+/** Where the lesser mountains are that a way up the map is cut into on its way, and those to either side of a water: closer to each other than the turns. */
 const RIBS: Along = { every: 0.7, salt: SALT.rib };
 /** Which stop on its way out of the cell an arm of a fork has a mountain at. */
 const ON_ARM = 17;
@@ -99,7 +99,7 @@ export class ClimbMountains {
       const behind = (foot - y) * CELL_SIDE;
       return behind > -2 && behind < height && Math.abs(atX - x) * CELL_SIDE < steep * (height - behind) * 0.95;
     };
-    return this.ways.covers(point) || this.cells.near({ west: x - 2.6, north: y - 1, east: x + 1.6, south: y + 2.6 }, this.hostsOf).some(isOnHost);
+    return this.ways.covers(point) || this.cells.near({ west: x - 2.6, north: y - 1, east: x + 2.3, south: y + 2.6 }, this.hostsOf).some(isOnHost);
   }
 
   /** The mountains at the turns of the only line through a cell. */
@@ -112,7 +112,7 @@ export class ClimbMountains {
       { ...turn, stop: nearest(stops, isAcross ? 'x' : 'y', turn.at), size: hash(turn.k, Math.round(isAcross ? middle.y : middle.x), SALT.size) }
     ));
     if (isWater) {
-      const by = bends.flatMap(bend => besideWater(bend, isAcross));
+      const by = [...bends.map(bend => atTurn(bend, isAcross)), ...(isAcross ? [] : banksOf(stops, middle))];
       return stops[0].buried === 1 ? [overSpring(stops, hash(Math.round(middle.x), Math.round(middle.y), SALT.size)), ...by] : by;
     }
     if (isAcross) return bends.flatMap(bend => this.alongAcross(bend, middle.y));
@@ -272,30 +272,42 @@ export class ClimbMountains {
   }
 }
 
-/** The mountains at a turn of a water: one behind or before it where it runs across the map, else one to either side. */
-function besideWater({ value, stop, size }: Bend, isAcross: boolean): readonly Wanted[] {
+/** The mountain at a turn of a water: behind or before it where it runs across the map, else on the inside of the turn. */
+function atTurn({ value, stop, size }: Bend, isAcross: boolean): Wanted {
   const by = Math.sign(value);
-  const high = BY_WATER.least + (BY_WATER.most - BY_WATER.least) * size;
-  if (!isAcross) {
-    return [
-      spur({ x: stop.x - by * (0.6 * high + stop.half * 0.2), foot: stop.y + 0.34, high, steep: 0.6, covers: stop }),
-      spur({ x: stop.x + by * (0.75 * high + stop.half), foot: stop.y + 0.1, high, steep: 0.66 }),
-    ];
-  }
-  if (by < 0) return [spur({ x: stop.x, foot: stop.y + stop.half + 0.5, high: 0.5 + stop.half * (0.7 + 0.6 * size), steep: 0.7, covers: stop })];
-  return [{ ...spur({ x: stop.x, foot: stop.y - stop.half - 0.03, high: high * 1.15, steep: 0.7 }), isSpur: false }];
+  const high = byWater(size);
+  if (!isAcross) return spur({ x: stop.x - by * (0.6 * high + stop.half * 0.2), foot: stop.y + 0.34, high, steep: 0.6, covers: stop });
+  if (by < 0) return spur({ x: stop.x, foot: stop.y + stop.half + 0.5, high: 0.5 + stop.half * (0.7 + 0.6 * size), steep: 0.7, covers: stop });
+  return { ...spur({ x: stop.x, foot: stop.y - stop.half - 0.03, high: high * 1.15, steep: 0.7 }), isSpur: false };
+}
+
+/** The lesser mountains all along both sides of a water that runs down the map, in a cell with its middle at `middle`. */
+function banksOf(stops: readonly Stop[], middle: MapPoint): readonly Wanted[] {
+  return turnsIn(RIBS, middle.y).flatMap(({ at, k }) => {
+    const { x, y, half } = nearest(stops, 'y', at);
+    return [-1, 1].map(aside => {
+      const [size, down] = [0, 1].map(i => hash(k, Math.round(middle.x) * 4 + aside + i, SALT.rib));
+      const high = byWater(size);
+      return spur({ x: x + aside * (0.75 * high + half), foot: y + 0.1 + 0.2 * down, high, steep: 0.66 });
+    });
+  });
 }
 
 /** The mountain that a water along `stops` comes out from under: before its first stop where it goes off up the map, else behind that. */
 function overSpring(stops: readonly Stop[], size: number): Wanted {
   const [stop, end] = [stops[0], stops[stops.length - 1]];
-  const high = BY_WATER.least + (BY_WATER.most - BY_WATER.least) * size;
+  const high = byWater(size);
   const isBefore = end.y < stop.y - 0.25;
   return { ...spur({ x: stop.x, foot: stop.y + (isBefore ? 0.35 : 0.06), high, steep: 0.62, covers: stop }), isSpur: isBefore };
 }
 
 function spur({ covers = null, ...at }: Pick<Wanted, 'x' | 'foot' | 'high' | 'steep'> & Partial<Pick<Wanted, 'covers'>>): Wanted {
   return { ...at, covers, order: at.foot, isSpur: true, cut: null };
+}
+
+/** How high a mountain of its `size` by a water is, in cells. */
+function byWater(size: number): number {
+  return BY_WATER.least + (BY_WATER.most - BY_WATER.least) * size;
 }
 
 /** How far over a way of its `size` the mountain that carries it rises, in cells. */

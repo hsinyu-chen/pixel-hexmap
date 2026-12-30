@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MOUNTAINS_ROOM, type Host } from './climb-mountains.js';
+import { ACROSS, turnAt } from './climb-ways.js';
 import { cellIn, centerIn } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { scenesOf, type HexScene } from './hex-scene.js';
@@ -47,6 +48,29 @@ describe('the mountains by what climbs', () => {
     const hosts = Array.from({ length: 30 }, (_, row) => mountains.hostsOf(row * 7 + 3)).flat();
     const { x } = centerIn(scene, 3);
     expect([hosts.filter(host => host.x < x).length > 8, hosts.filter(host => host.x > x).length > 8, hosts.some(({ cut }) => cut)]).toEqual([true, true, false]);
+  });
+
+  it('lie all along a river down the map, between its turns too, and differ from one river to the next', () => {
+    const { ways, mountains } = climbsOf(sceneOf(Array.from({ length: 30 }, () => 'mmmwmmmmmmmwmmm')));
+    const besideOf = (col: number) => Array.from({ length: 30 }, (_, row) => row * 15 + col).flatMap(cell => {
+      const { stops } = ways.linesIn(cell)[0];
+      return mountains.hostsOf(cell).map(host => ({ ...host, aside: host.x - stops.reduce((best, stop) => (Math.abs(stop.y - host.foot) < Math.abs(best.y - host.foot) ? stop : best)).x }));
+    });
+    const [one, other] = [3, 11].map(besideOf);
+    for (const side of [-1, 1]) {
+      const feet = one.filter(({ aside, height }) => aside * side > 0 && height >= 12).map(({ foot }) => foot).sort((a, b) => a - b);
+      expect(Math.max(...feet.slice(1).map((foot, i) => foot - feet[i]))).toBeLessThan(1.6);
+      expect([feet[0] < 1.6, feet[feet.length - 1] > 28.9]).toEqual([true, true]);
+    }
+    expect(one.filter(({ height }) => other.some(host => Math.abs(host.height - height) < 1e-9))).toEqual([]);
+  });
+
+  it('stand at the turns alone of a river across the map', () => {
+    const { mountains } = climbsOf(sceneOf(Array.from({ length: 7 }, (_, row) => (row === 3 ? 'w' : 'm').repeat(40))));
+    const feet = Array.from({ length: 40 }, (_, col) => mountains.hostsOf(3 * 40 + col)).flat().map(({ x }) => x);
+    const turns = Array.from({ length: 40 }, (_, i) => turnAt(ACROSS, i).at);
+    expect(feet.length).toBeGreaterThan(20);
+    expect(feet.filter(x => turns.every(at => Math.abs(at - x) > 0.3))).toEqual([]);
   });
 
   it('are none where a way goes over a water or waters meet, and leave all of those, of bridges and of where one ends to be seen', () => {

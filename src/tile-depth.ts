@@ -11,13 +11,11 @@ export const DEPTH_ROOM = 2 * MOST_DEEP + 1;
 
 /** How far inside a piece of land a point or a cell is, whose cells `lands` numbers alike; `beyond` tells what else counts to any of them, off the map too, where there is no cell. */
 export class Depth {
-  /** By a cell's row-major index, NaN until it is asked for: how far its middle is from any other land, and the deepest cell of its own around it. */
+  /** By a cell's row-major index, NaN until it is asked for: how far its middle is from any other land. */
   private readonly distances: Float64Array;
-  private readonly deepest: Float64Array;
 
   constructor(private readonly part: MapPart, private readonly lands: Int16Array, private readonly beyond: (land: number | undefined) => boolean = () => false) {
     this.distances = new Float64Array(lands.length).fill(NaN);
-    this.deepest = new Float64Array(lands.length).fill(NaN);
   }
 
   /** How far the middle of `cell` is from any other land, in cells, at most a little more than {@link MOST_DEEP}. */
@@ -37,20 +35,17 @@ export class Depth {
     });
   }
 
-  /** The depth of the deepest cell of the land of `cell` within {@link MOST_DEEP} cells of it, no more than that. */
-  deepestAround(cell: number): number {
-    if (Number.isNaN(this.deepest[cell])) {
-      const { part, lands } = this;
-      const [col, row] = [colIn(part, cell), rowIn(part, cell)];
-      let most = 0;
-      for (let down = -MOST_DEEP; down <= MOST_DEEP && most < MOST_DEEP; down++) {
-        for (let east = -MOST_DEEP; east <= MOST_DEEP && most < MOST_DEEP; east++) {
-          const at = numberIn(part, col + east, row + down);
-          if (lands[at] === lands[cell] && down ** 2 + east ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, Math.min(MOST_DEEP, this.ofCell(at)));
-        }
+  /** The depth of the deepest cell of the land `of` within {@link MOST_DEEP} cells of `cell`, no more than that. */
+  deepestAround(of: number, cell: number): number {
+    const { part, lands } = this;
+    const [col, row] = [colIn(part, cell), rowIn(part, cell)];
+    let most = 0;
+    for (let down = -MOST_DEEP; down <= MOST_DEEP && most < MOST_DEEP; down++) {
+      for (let east = -MOST_DEEP; east <= MOST_DEEP && most < MOST_DEEP; east++) {
+        const at = numberIn(part, col + east, row + down);
+        if (lands[at] === of && down ** 2 + east ** 2 <= MOST_DEEP ** 2 + 1) most = Math.max(most, Math.min(MOST_DEEP, this.ofCell(at)));
       }
-      this.deepest[cell] = most;
     }
-    return this.deepest[cell];
+    return most;
   }
 }

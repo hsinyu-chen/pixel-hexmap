@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellAt, centerAt, hexDistance } from './hex-layout.js';
+import { cellAt, centerAt, hexDistance, type MapPoint } from './hex-layout.js';
 import { CELL_SIDE, readTileRecipe } from './tile-recipe.js';
 import { Relief, boxOf, type Grown } from './tile-relief.js';
 import { hexScene, scenesOf } from './hex-scene.js';
@@ -184,6 +184,14 @@ describe('the mountains by ways and waters that climb', () => {
     return { scene, climbs, relief: Relief.of(climbs.risen, climbs)!, ...climbsOf(scene) };
   };
 
+  /** All that stands in the columns `cols` of a range that runs down the map for 40 rows, all of them `row`. */
+  const alongRange = (row: string, cols: readonly number[]) => {
+    const scene = scenesOf(letterMap(Array<string>(40).fill(row), MOUNTAIN_LOOKS))(24);
+    const climbs = Climbs.of(scene, Bands.of(scene), DARK_LAND);
+    const relief = Relief.of(climbs?.risen ?? scene, climbs)!;
+    return Array.from({ length: 40 }, (_, at) => cols.flatMap(col => relief.standingOn(at * row.length + col))).flat();
+  };
+
   it('come first in their cell, and have all others stand off what climbs and low enough to hide none of it', () => {
     let [byThem, others, cut] = [0, 0, 0];
     for (const seed of [31, 32, 33, 34]) {
@@ -210,6 +218,37 @@ describe('the mountains by ways and waters that climb', () => {
       });
     }
     expect([byThem > 200, others > 1000, cut > 20]).toEqual([true, true, true]);
+  });
+
+  it.each([['river', 'w'], ['road', 'r']])('cover the land beside a %s about as much as they do with none there, in a narrow range and in wider ones', (_what, letter) => {
+    /** The share of the columns `beside` that mountains hide. */
+    const covered = (row: string, beside: readonly number[]) => {
+      const all = alongRange(row, [...row].map((_, col) => col));
+      const points = Array.from({ length: 30 }, (_, i) => beside.map(col => centerAt(col, i + 5))).flat()
+        .flatMap(({ x, y }) => Array.from({ length: 36 }, (_, i) => ({ x: x + (i % 6 - 2.5) / 6, y: y + (Math.floor(i / 6) - 2.5) / 6 })));
+      const isHidden = ({ x, y }: MapPoint) => all.some(({ prop, x: atX, foot, height }) => {
+        const up = (foot - y) * CELL_SIDE;
+        return up >= 0 && up < height && Math.abs(x - atX) * CELL_SIDE < prop.width / prop.height / 2 * (height - up);
+      });
+      return points.filter(isHidden).length / points.length;
+    };
+    for (const [row, beside] of [['gggm.mggg', [3, 5]], ['ggmm.mmgg', [2, 3, 5, 6]], ['gmmm.mmmg', [3, 5]]] as const) {
+      expect(covered(row.replace('.', letter), beside), row).toBeGreaterThan(0.8 * covered(row.replace('.', 'm'), beside));
+    }
+  });
+
+  it.each([['river', 'w'], ['road', 'r']])('leave room for others in the cells beside a %s, though the range is deepest where that runs', (_what, letter) => {
+    const highOnes = (row: string) => alongRange(row, [2, 3, 5, 6]).filter(({ height }) => height > 12).length;
+    expect(highOnes(`ggmm${letter}mmgg`)).toBeGreaterThan(highOnes('ggmmmmmgg'));
+  });
+
+  it('let others rise as high right north of a river as in the middle of the range, since that is as deep in it', () => {
+    const rows = Array.from({ length: 9 }, (_, row) => (row === 4 ? 'w' : 'm').repeat(30));
+    const scene = scenesOf(letterMap(rows, MOUNTAIN_LOOKS))(24);
+    const climbs = Climbs.of(scene, Bands.of(scene), DARK_LAND)!;
+    const relief = Relief.of(climbs.risen, climbs)!;
+    const north = Array.from({ length: 30 }, (_, col) => relief.standingOn(3 * 30 + col)).flat();
+    expect(north.filter(({ height }) => height > 40).length).toBeGreaterThan(5);
   });
 
   it('are peaks, and as high as those get, where hills grow among them', () => {
