@@ -8,7 +8,7 @@ const BESIDE_WALL = 2;
 /** The column and the row of a cell of the closer map. */
 export type Spot = readonly [col: number, row: number];
 
-/** A curve from one point of the first map to another, drawn towards a third; the number of its look, -1 for a street that the first map does not have; how many of the cells beside each of its own are of it too, counted from the east; and for a road the look that it has over a river where it comes to a bridge of the first map. */
+/** A curve from one point of the first map to another, drawn towards a third; the number of its look, -1 for a street that the first map does not have; how many of the cells beside each of its own are of it too, counted from the east; and for a road the look that it has over water where it comes to a bridge of the first map. */
 export type DrawnCurve = readonly [fromX: number, fromY: number, overX: number, overY: number, toX: number, toY: number, look: number, more: number, bridge?: number];
 
 /** The cells of lines, each with the number of its look. */
@@ -25,7 +25,7 @@ interface Drawing {
   readonly cellAt: (spot: Spot) => number | null;
 }
 
-/** The lines of a map on a part of the closer one, and the looks of the bridges that its roads are on over a river. */
+/** The lines of a map on a part of the closer one, and the looks of the bridges that its roads are on over water. */
 export function drawnLines({ rivers, walls, roads, bend, grid, cellAt }: Drawing): Readonly<Record<'rivers' | 'walls' | 'roads' | 'bridges', DrawnLine>> {
   /** The cells of the part on a curve, each beside the one before it. */
   const cellsAlong = ([fromX, fromY, overX, overY, toX, toY]: DrawnCurve): number[] => {

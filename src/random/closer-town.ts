@@ -74,7 +74,7 @@ export interface TownPlan {
   /** What `at` in `towns` is for a point of the map. */
   at(point: MapPoint): MapPoint;
   /**
-   * The way on foot from one point to another, through walls by their gates and over rivers by bridges, along streets where that is not much farther: how many metres it is, and
+   * The way on foot from one point to another, through walls by their gates and over water by bridges, along streets where that is not much farther: how many metres it is, and
    * the cells of the map it goes through, both ends among them. Null where there is none, and for a point that is far from the town.
    */
   walk(from: MapPoint, to: MapPoint): { readonly meters: number; readonly cells: readonly number[] } | null;
@@ -122,7 +122,7 @@ export function closerTown({ land, map, town, middle, unit, ...things }: CloserT
   const gates = [...inside].filter(isGate).sort((a, b) => a - b);
 
   const isStreet = (cell: number) => taken[cell] === TAKEN.road;
-  const isWay = (cell: number) => isInPart(cell) && !isBarred(cell) && (isStreet(cell) || taken[cell] <= TAKEN.ground);
+  const isWay = (cell: number) => isInPart(cell) && (isStreet(cell) || !isBarred(cell) && taken[cell] <= TAKEN.ground);
   const lengthOf = (one: number, other: number) => farFrom(grid.centres[one], grid.centres[other]);
   const costOf = (one: number, other: number) => lengthOf(one, other) * (isStreet(one) && isStreet(other) ? 1 : OFF_STREET);
   const quarters = thingsOf(things.quarters);

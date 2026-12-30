@@ -166,7 +166,7 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
 
   /** The street from a cell to the nearest one there is, through gates and over bridges, or without any to the largest bank. */
   function streetOutOf(end: number): readonly number[] {
-    const isStreet = (cell: number) => isInPart(cell) && !isBarred(cell) && (taken[cell] === TAKEN.road || paved.has(cell));
+    const isStreet = (cell: number) => isInPart(cell) && (taken[cell] === TAKEN.road || paved.has(cell));
     const reached = reach(grid, [end], (far, next) => (isStreet(next) || isDry(next) ? far + (bankOf[next] >= 0 ? 1 : 2) : Infinity));
     const main = houses.reduce((best, many, bank) => (many > (houses[best] ?? 0) ? bank : best), -1);
     const to = reached.order.find(isStreet) ?? reached.order.find(cell => bankOf[cell] === main);

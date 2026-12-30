@@ -6,7 +6,7 @@ import { MOST_OFF, bendOf, closerBend, coarserBy, finerBy } from './closer-bend.
 import { RAGGED, RIM, laidOut } from './closer-cells.js';
 import { spotOf, type DrawnCurve, type Spot } from './closer-drawn.js';
 import { VERSION, type CloserBend, type CloserJob } from './closer-job.js';
-import { FirstLand } from './closer-land.js';
+import { FirstLand, terrainUnderBridges } from './closer-land.js';
 import { WAY, curvesOf, linesOf, riversOf, type Curve } from './closer-lines.js';
 import { CloserLooks, SLOT } from './closer-looks.js';
 import { ALONE, RING, gatheringsOf, settlementsOf, type Gathering, type Kind, type Water } from './closer-towns.js';
@@ -54,7 +54,7 @@ export interface CloserTown {
   readonly buildings?: readonly (TownPlace & { readonly look?: TerrainLook })[];
   /** What only has a name there: nothing of the map is another for it. None is in water, and one in the town is beside houses. */
   readonly spots?: readonly TownPlace[];
-  /** How many bridges join the parts of it that a river goes between, those of the roads of the map among them, as far as there is room; with 0 every road ends at the water. Without this it goes by how much of a river is in it. Only a `city` goes on across a river: what is a `town` on both sides is two of them. The first that says it for a settlement counts. */
+  /** How many bridges join the parts of it that a river goes between, those of the roads of the map among them, as far as there is room; with 0 every road ends at the river. Without this it goes by how much of a river is in it. Only a `city` goes on across a river: what is a `town` on both sides is two of them. The first that says it for a settlement counts. */
   readonly bridges?: number;
 }
 
@@ -130,15 +130,16 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
   const size: GridSize = { cols: Math.ceil((map.cols + 0.5) * by), rows: Math.ceil((map.rows + 0.5) * by) };
   const first = gridOf(map);
   const looks = new CloserLooks(map.looks);
-  const lookOf = (cell: number) => (map.cells[cell] === UNSEEN ? UNSEEN : looks.numberOf(map.cells[cell]));
-  const kinds = Array.from({ length: first.count }, (_, cell) => (map.cells[cell] === UNSEEN ? null : kindOf(map.looks[map.cells[cell]])));
-  const rivers = riversOf(first, kinds);
+  const under = terrainUnderBridges(map);
+  const lookOf = (cell: number) => (under[cell] === UNSEEN ? UNSEEN : looks.numberOf(under[cell]));
+  const [kinds, kindsUnder] = [map.cells, under].map(terrains => Array.from({ length: first.count }, (_, cell) => (terrains[cell] === UNSEEN ? null : kindOf(map.looks[terrains[cell]]))));
+  const rivers = riversOf(first, kinds, kindsUnder);
   const settlements = settlementsOf(first, kinds, cell => rivers.has(cell));
-  const lines = linesOf(first, kinds, settlements, rivers);
-  const land = new FirstLand(first, kinds, settlements, lines.walls, cell => map.cells[cell] !== UNSEEN);
+  const lines = linesOf(first, kinds, kindsUnder, settlements, rivers);
+  const land = new FirstLand(first, kindsUnder, settlements, lines.walls, cell => map.cells[cell] !== UNSEEN);
   const gatherings = [...gatheringsOf(settlements.all)].sort((a, b) => a.middle.y - b.middle.y || a.middle.x - b.middle.x);
   const curves = curvesOf(lines, first, kinds, settlements);
-  const { towns: atWater, slides } = shoresOf(first, kinds, settlements, gatherings, bendOf({ cellSize, by, seed, gatherings, slides: [], ...grown }).bend, curves.rivers.map(pointsOn), by);
+  const { towns: atWater, slides } = shoresOf(first, kindsUnder, settlements, gatherings, bendOf({ cellSize, by, seed, gatherings, slides: [], ...grown }).bend, curves.rivers.map(pointsOn), by);
   const bending: CloserBend = { cellSize, by, seed, gatherings, slides, ...grown };
   const { bend } = bendOf(bending);
   const placed = { rivers: placedOf(curves.rivers), walls: placedOf(curves.walls), roads: placedOf(curves.roads) };
@@ -169,7 +170,7 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
     const extentAt = remembered((curve: number) => around(gathered[curve].map(point => bend.crooked(point))));
     const drawnOf = ({ from, over, to, source, more, bridge }: Curve): DrawnCurve => {
       const drawn = [from.x, from.y, over.x, over.y, to.x, to.y, source === null ? -1 : lookOf(source), more] as const;
-      return bridge === undefined ? drawn : [...drawn, lookOf(bridge)];
+      return bridge === undefined ? drawn : [...drawn, looks.numberOf(map.cells[bridge])];
     };
     return list.map((curve, i) => ({ drawn: drawnOf(curve), flat: around(gathered[i]), extent: () => extentAt(i) }));
   }

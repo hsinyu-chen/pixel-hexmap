@@ -250,6 +250,24 @@ describe('closerTown', () => {
     expect(plan.walk(plan.gates[0], at(0, 0))).toBeNull();
   });
 
+  it('has a way over a bridge that goes over the sea', () => {
+    const walkOver = (over: string) => {
+      const one = drawn(`
+        g g g s g g g
+        g c c s g g g
+        g c c ${over} = = =
+        g c c s g g g
+        g g g s g g g`, { ...LETTERS, B: 'bridge' });
+      const world = worldOf(one, 1, { cell: 16, spots: [{ at: at(2, 0) }] });
+      const plan = planOf(world);
+      const { kindAt } = around(world, plan);
+      return plan.walk(plan.middle, plan.spots[0]!.at)?.cells.map(kindAt) ?? null;
+    };
+    expect(walkOver('s')).toBeNull();
+    expect(walkOver('B')).toContain('bridge');
+    expect(walkOver('B')).not.toContain('sea');
+  });
+
   it.each(Object.keys(WALLED) as (keyof typeof WALLED)[])('is one town with houses all over between its walls, whatever ways go through it: %s', name => {
     const [one, cell] = WALLED[name];
     const first = gridOf(one);

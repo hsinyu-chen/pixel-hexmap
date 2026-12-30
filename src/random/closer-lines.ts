@@ -25,7 +25,7 @@ export interface Curve {
   readonly source: number | null;
   /** How many of the cells beside each of its own are of it too, counted from the east. */
   readonly more: number;
-  /** The cell whose bridge a road is on where it is over a river. */
+  /** The cell whose bridge a road is on where it is over water. */
   readonly bridge?: number;
 }
 
@@ -40,21 +40,21 @@ const LONGEST_BRIDGE = 3;
 /** How many cells a street goes at most to the middle of a settlement, and the land that a line takes is at most away. */
 const FARTHEST = 9;
 
-/** The rivers of a map, under its bridges too. */
-export function riversOf(grid: Grid, kinds: Kinds): Net {
+/** The rivers of a map, under its bridges too. `under` has the kinds with the water in the cells of a bridge over the sea or a lake. */
+export function riversOf(grid: Grid, kinds: Kinds, under: Kinds): Net {
   const { neighbours } = grid;
   const rivers = new Line(grid, kinds, ['river']);
   for (const cell of [...rivers.on.keys()]) {
     const [from, second] = rivers.on.get(cell)!;
     if (second !== undefined) continue;
-    const water = neighbours[cell].filter(beside => WATER.includes(kinds[beside]));
+    const water = neighbours[cell].filter(beside => WATER.includes(under[beside]));
     if (water.length > 0) for (const end of endsAt(grid, from, cell, water)) rivers.link([cell, end]);
     else rivers.link(past(grid, cell, from, beside => WAY.includes(kinds[beside]), far => kinds[far] === 'river', LONGEST_BRIDGE));
   }
   return rivers.on;
 }
 
-export function linesOf(grid: Grid, kinds: Kinds, { all }: Settlements, rivers: Net): Lines {
+export function linesOf(grid: Grid, kinds: Kinds, under: Kinds, { all }: Settlements, rivers: Net): Lines {
   const { neighbours } = grid;
   const roads = new Line(grid, kinds, WAY);
   for (const { cells, heart } of all) {
@@ -81,7 +81,7 @@ export function linesOf(grid: Grid, kinds: Kinds, { all }: Settlements, rivers: 
     if (river.length > 0) for (const end of endsAt(grid, from, cell, river)) walls.link([cell, end]);
     else walls.link(past(grid, cell, from, beside => all.some(({ cells }) => cells.includes(beside)), far => RING.includes(kinds[far]), 1));
   }
-  return { rivers, roads: roads.on, walls: walls.on, lengths: lengthsOf(rivers, cell => WATER.includes(kinds[cell])) };
+  return { rivers, roads: roads.on, walls: walls.on, lengths: lengthsOf(rivers, cell => WATER.includes(under[cell])) };
 }
 
 /** The cells of some kinds, each with those beside it. */

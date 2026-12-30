@@ -231,8 +231,8 @@ export function laidOut(job: CloserJob): Laid {
   const roads = new Map([...cellsOf(job.bridges).map(cell => [cell, -1] as const), ...drawn.roads]);
   for (const cell of cellsOf(job.ferries)) roads.delete(cell);
   for (const [cell, look] of roads) {
-    if (cells[cell] === UNSEEN || isWet(cell) && taken[cell] !== TAKEN.river) continue;
-    const bridge = taken[cell] === TAKEN.river ? drawn.bridges.get(cell) : undefined;
+    const bridge = isWet(cell) || taken[cell] === TAKEN.river ? drawn.bridges.get(cell) : undefined;
+    if (cells[cell] === UNSEEN || isWet(cell) && bridge === undefined) continue;
     if (taken[cell] === TAKEN.wall) cells[cell] = own[cell] + SLOT.gate;
     else if (bridge !== undefined) cells[cell] = bridge;
     else if (look < 0 || taken[cell] === TAKEN.houses && kinds.get(look) !== 'road') cells[cell] = own[cell] + SLOT.road;

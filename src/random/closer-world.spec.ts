@@ -455,6 +455,72 @@ describe('closerWorld', () => {
     });
   });
 
+  it.each<[string, string]>([
+    ['a strait', `
+      g g g s g g g
+      g g g s g g g
+      = = = B = = =
+      g g g s g g g
+      g g g s g g g`],
+    ['a strait that goes aslant', `
+      s s g g g g g
+      g s g g g g g
+      g g s g g g g
+      = = B = = = =
+      g g g s g g g
+      g g g s g g g
+      g g g g s g g`],
+    ['a strait that it goes along for a cell', `
+      g g g s g g g
+      g g g s g g g
+      g g g B = = =
+      = = = B g g g
+      g g g s g g g
+      g g g s g g g`],
+    ['a strait of five cells', `
+      g s s s s s g
+      g s s s s s g
+      = B B B B B =
+      g s s s s s g
+      g s s s s s g`],
+    ['a strait from north to south', `
+      g g g = g g g
+      g g g = g g g
+      s s s B s s s
+      s s s B s s s
+      g g g = g g g
+      g g g = g g g`],
+    ['a lake', `
+      g g g g g g g
+      g g l l l g g
+      = = B B B = =
+      g g l l l g g
+      g g g g g g g`],
+    ['the mouth of a river', `
+      g g g r g g g
+      g g g r g g g
+      = = = B = = =
+      s s s s s s s
+      s s s s s s s`],
+  ])('has a bridge over %s, with the water whole under it', (_, rows) => {
+    const looks = { g: 'grass', r: 'river', s: 'sea', l: 'lake', '=': 'road', B: { kind: 'bridge', size: 'large' } } as const;
+    const one = drawn(rows, looks);
+    const bridge = Array.from(one.cells).indexOf(Object.keys(looks).indexOf('B'));
+    for (const [cellSize, seeds] of [[5, 2], [1, 8]]) {
+      const by = Math.round(cellSize / 0.15);
+      for (let seed = 0; seed < seeds; seed++) {
+        const { map: part, middles, world } = partOf({ map: one, cellSize, at: centerOf(one, 24), cols: one.cols * by, rows: one.rows * by, seed });
+        const water = piecesOf(part, ['sea', 'lake', 'river', 'bridge']);
+        const wet = [...middles].flatMap(([cell, at]) => (['sea', 'lake'].includes(kindIn(one, cell) ?? '') ? [water.get(at)] : []));
+        const flowing = [...water.keys()].filter(cell => kindIn(part, cell) === 'river').map(cell => water.get(cell));
+        expect(new Set([...wet, ...flowing]).size, `${cellSize} ${seed}`).toBe(1);
+        expect(new Set(piecesOf(part, ['road', 'bridge']).values()).size, `${cellSize} ${seed}`).toBe(1);
+        expect(countOf(part, 'bridge'), `${cellSize} ${seed}`).toBeGreaterThan(by / 2);
+        if (seed === 0) expectSame(world, partAt(world, world.closer(centerOf(one, bridge)), 60, 50), 30);
+      }
+    }
+  });
+
   it('takes a map of any style, a river below a bridge, and one that runs along a wall', () => {
     const one = drawn(`
       g g g r g g g

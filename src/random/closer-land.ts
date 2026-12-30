@@ -1,5 +1,7 @@
-import { centerAt, farFrom, neighborsOf, type GridSize, type MapPoint } from '../hex-layout.js';
-import { UNSEEN } from '../hex-map.js';
+import type { Beside } from '../bridge-cells.js';
+import { groundUnderBridges } from '../bridge-ground.js';
+import { centerAt, farFrom, neighborsOf, wholeOf, type GridSize, type MapPoint } from '../hex-layout.js';
+import { UNSEEN, kindOf, type HexMap } from '../hex-map.js';
 import { WAY, type Net } from './closer-lines.js';
 import { ALONE, RING, WATER, type Kind, type Settlements } from './closer-towns.js';
 import { stepsFrom, type Grid } from './grid.js';
@@ -15,6 +17,14 @@ export type KnownLand = readonly [cell: number, inside: number, ...from: number[
 const TRAITS = { covered: 1, walled: 2, between: 4 } as const;
 /** How many cells away the land is at most that a line takes. */
 const FARTHEST = 9;
+
+/** The terrain of each cell of a map, but of a bridge over the sea or a lake that of the water, as the picture of the map has it there. */
+export function terrainUnderBridges(map: HexMap): readonly number[] {
+  const kinds = map.looks.map(kindOf);
+  const besides = kinds.map((kind): Beside => (kind === 'bridge' ? 'bridge' : kind === 'river' || WATER.includes(kind) ? 'water' : WAY.includes(kind) ? 'way' : RING.includes(kind) ? 'wall' : 'land'));
+  const under = groundUnderBridges(Int16Array.from(map.cells), wholeOf(map), kinds.map(kind => ({ footing: 'land', height: WATER.includes(kind) ? 0 : 1 })), besides);
+  return Array.from(under, (look, cell) => (look !== UNSEEN && WATER.includes(kinds[look]) ? look : map.cells[cell]));
+}
 
 /** The land of a map, to tell what the closer one takes from where. */
 export class FirstLand {
