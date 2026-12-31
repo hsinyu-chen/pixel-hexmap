@@ -86,6 +86,22 @@ const { buildings: [cathedral], gates, walk } = closerTown(near.townJob(0));
 const way = walk(gates[0], cathedral!.at);   // { meters, cells }, or null where there is none
 // #endregion
 
+// #region quarters
+const quartered = closerWorld({
+  map: realm.map,
+  cellSize: 5,
+  towns: [{
+    cell: harrowgate,
+    across: 6,
+    quarters: [
+      { at: { x: 0, y: 0 }, kind: 'market' },
+      { at: { x: -0.6, y: 0.2 }, kind: 'learning' },
+      { at: { x: 0.6, y: 0.3 }, kind: 'harbour', by: 'river' },
+    ],
+  }],
+});
+// #endregion
+
 // #region farther
 import { fartherSource, type CellSource, type MapPart } from 'pixel-hexmap';
 
@@ -116,4 +132,4 @@ const around = { west: Math.round(x / 5) - 20, north: 2 * Math.round(y / 10) - 1
 const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), looks: five.looks };
 // #endregion
 
-export { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, map, near, part, realm, rivers, roads, scene, towns, way, world };
+export { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, map, near, part, quartered, realm, rivers, roads, scene, towns, way, world };

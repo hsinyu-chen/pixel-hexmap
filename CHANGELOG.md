@@ -4,6 +4,11 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 
 ## Unreleased
 
+- A quarter of a town can have a `kind` in `closerWorld`, one of the 17 `QUARTER_KINDS`, such as `market`, `learning` or `harbour`: its houses, squares, lawns and large buildings are those of such a quarter, in every style. Where two quarters meet they mix.
+- A city that nothing is said of is made of the same kinds of quarters, so it has far more kinds of streets than before, with squares, parks, ponds, temples, schools and markets. All closer maps with a city look other than they did, inside of the city alone.
+- `across` of a town in `closerWorld` says how many kilometres it is across. Without it every town is as large as it was.
+- `building` of a `structure` says which building it is, one of 30: a cathedral, an academy, a guild, a keep, a town hall and more, each drawn for the style. Without it a `structure` is the one that it was.
+- A `small` `ferry` is a jetty in a harbour: `fartherSource` leaves it out, where any other ferry shows from however far away.
 - The package needs Node 24 or later, where it is used without a browser; its checks run on that alone.
 - The README is an introduction now. All else that it had is in guides in [`docs/en`](docs/en/README.md) and [`docs/zh-TW`](docs/zh-TW/README.md), which are in the package too.
 

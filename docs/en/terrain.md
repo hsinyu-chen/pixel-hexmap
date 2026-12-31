@@ -12,6 +12,14 @@ English | [繁體中文](../zh-TW/terrain.md) | [All guides](README.md)
 
 A `city`, a `wall` with its `gate`, a `road` and a `structure`, in every style. The houses of a city of your own go by its [`buildings`](own-looks.md#a-look-of-your-own).
 
+### Large buildings
+
+A `structure` is the large building of its style. With `building` it is another one: `{ kind: 'structure', building: 'guild' }`. `isBuildingKind` says whether a word is one of `BUILDING_KINDS`. Each looks as it does in the style: a `station` is a posting house among knights and a railway station today.
+
+<img src="../buildings.png" width="1164" alt="A sample of each of the 30 large buildings, with its name.">
+
+Every other setting goes with it, `size` too: `large` is one and a half times as large as the picture was drawn. A building is up to a third wider and half as high again as its cell, so leave the cell behind it to something low.
+
 ### Bridges
 
 <img src="../bridges.png" width="948" alt="A road over a river on a bridge: a small, a normal and a large one, large ones in six more styles, and a long one over a strait that turns twice.">
@@ -68,7 +76,7 @@ const landing = hexScene({
 - A jetty stands where a road or a track comes to the shore; without one, in the middle of the shore. A cell far from land has the boat alone.
 - Two ferries beside each other are two, each with its own shore and its own boat.
 - One in `keepClear` has no boat, so that a marker can stand there. From the farthest away of the views of a [large map](on-a-page.md#large-maps) no boat is drawn, as it would hide the river.
-- `randomMap`, `worldMap` and the maps of a model have none. Of a map with a built-in `ferry`, [`closerWorld`](closer.md) has the water there alone, and [`fartherSource`](on-a-page.md#large-maps) has a ferry in each cell that one is in. [One of your own](own-looks.md#a-ferry-of-your-own) is land to both, as every recipe is.
+- `randomMap`, `worldMap` and the maps of a model have none. Of a map with a built-in `ferry`, [`closerWorld`](closer.md) has the water there alone, and [`fartherSource`](on-a-page.md#large-maps) has a ferry in each cell that one is in. One that is `size: 'small'` counts as a jetty in a harbour, and is left out there. [One of your own](own-looks.md#a-ferry-of-your-own) is land to both, as every recipe is.
 
 ## Styles
 

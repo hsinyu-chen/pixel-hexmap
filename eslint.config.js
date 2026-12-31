@@ -4,7 +4,7 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 /** The files behind the light entry, `src/index.ts`. */
-const LIGHT_FILES = ['cell-source', 'farther-source', 'hex-layout', 'hex-map', 'looks', 'map-filter', 'place-kinds', 'styles', 'tile-fields', 'tile-pieces', 'tile-recipe', 'tile-terms', 'tile-values'];
+const LIGHT_FILES = ['cell-source', 'farther-source', 'hex-layout', 'hex-map', 'looks', 'map-filter', 'place-kinds', 'quarter-kinds', 'styles', 'tile-fields', 'tile-pieces', 'tile-recipe', 'tile-terms', 'tile-values'];
 
 /** What else is behind `src/prompt.ts` for a look, of whose answer it draws single things, and for places. */
 const PROMPT_FILES = ['look-answer', 'look-prompts', 'place-subjects', 'tile-mound', 'tile-lights', 'tile-noise', 'tile-peak', 'tile-pixels', 'tile-rises', 'tile-sprite', 'tile-summits'];
@@ -16,7 +16,7 @@ const only = allowed => ({
 });
 
 /** The files that `src/random` is made on. What they and it reckon is the same in every browser, and none of them loads the built-in looks. */
-const RANDOM_BASE = ['bridge-ground', 'hex-layout', 'hex-map', 'tile-ground', 'tile-noise', 'tile-values'];
+const RANDOM_BASE = ['quarter-kinds', 'bridge-ground', 'hex-layout', 'hex-map', 'tile-ground', 'tile-noise', 'tile-values'];
 /** What else is behind `src/prompt.ts` for a map: it loads neither the ready-made pictures nor what draws. */
 const MAP_FILES = ['answer-schema', 'answer-values', 'map-answer', 'map-prompts', 'map-steps', 'town-answer', 'town-prompts', 'world-answer', 'world-prompts', 'world-said', 'world-where'];
 /** The functions of `Math` whose last digit is not the same in every browser, and the one that is never the same. */

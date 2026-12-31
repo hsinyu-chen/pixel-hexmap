@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { cellAt, centerOf, farFrom, type MapPoint } from '../hex-layout.js';
 import type { HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
-import { CAPITAL, COASTS, LETTERS, SECOND, cellOn, cellsIn, countOf, drawn, kindIn, map, partAt, piecesOf, rowOf } from '../testing/closer-parts.js';
+import { CAPITAL, COASTS, LETTERS, SECOND, cellOn, cellsIn, countOf, drawn, kindIn, map, partAt, piecesOf, rowOf, streetsIn } from '../testing/closer-parts.js';
 import { Chance } from './chance.js';
 import { closerBend } from './closer-bend.js';
-import { TAKEN, closerCells, laidOut, rowsOf } from './closer-cells.js';
+import { closerCells, laidOut, rowsOf } from './closer-cells.js';
+import { TAKEN } from './closer-taken.js';
 import { spotOf } from './closer-drawn.js';
 import { closerTown, type CloserTownJob, type TownPlan, type TownThing } from './closer-town.js';
 import { closerWorld, type CloserTown, type CloserWorld } from './closer-world.js';
@@ -20,7 +21,7 @@ const planOf = (world: CloserWorld, town = 0) => closerTown(JSON.parse(JSON.stri
 const around = (world: CloserWorld, { middle }: TownPlan) => {
   const { part, cells } = cellsIn(world, partAt(world, middle, 90, 80));
   const one = { cols: part.cols, rows: part.rows, cells, looks: world.looks } satisfies HexMap;
-  return { one, on: (point: MapPoint | null) => cellOn(world, part, point), kindAt: (cell: number) => kindIn(one, cellOn(world, part, centerOf(world, cell))!) };
+  return { one, part, on: (point: MapPoint | null) => cellOn(world, part, point), kindAt: (cell: number) => kindIn(one, cellOn(world, part, centerOf(world, cell))!) };
 };
 /** A cell with nothing but grass in it and around it. */
 const GRASS = [...map.cells.keys()].find(one => kindIn(map, one) === 'grass' && gridOf(map).neighbours[one].length === 6 && gridOf(map).neighbours[one].every(beside => kindIn(map, beside) === 'grass'))!;
@@ -304,7 +305,7 @@ describe('closerTown', () => {
         const { all, grid } = insideOf(worldOf(country, seed, { cell }));
         const isWall = ({ kind }: { readonly kind: string | null }) => kind === 'wall' || kind === 'gate';
         // A river goes through a gap in the wall.
-        const isShut = (on: number) => isWall(all[on]) || ['sea', 'lake', 'river'].includes(all[on].kind!);
+        const isShut = (on: number) => isWall(all[on]) || ['sea', 'lake', 'river', 'ferry'].includes(all[on].kind!);
         const outside = new Set(all.map(({ on }) => on).filter(on => grid.neighbours[on].length < 6 && !isShut(on)));
         for (const on of outside) for (const beside of grid.neighbours[on]) if (!isShut(beside)) outside.add(beside);
         const near = all.filter(({ on }) => !isShut(on));
@@ -547,24 +548,24 @@ describe('closerTown', () => {
   const bridgesIn = (one: HexMap, cell: number, seed: number, bridges?: number) => {
     const world = worldOf(one, seed, { cell, spots: ACROSS, ...(bridges === undefined ? {} : { bridges }) });
     const plan = planOf(world);
-    const { one: near } = around(world, plan);
+    const { one: near, part } = around(world, plan);
     const without = worldOf(one, seed, { cell, bridges: 0 });
     const bare = around(without, planOf(without)).one;
     const over = [...near.cells.keys()].filter(at => kindIn(bare, at) === 'river' && WAYS.includes(kindIn(near, at)!));
     const pieces = piecesOf({ ...near, looks: ['road', 'grass'], cells: [...near.cells.keys()].map(at => (over.includes(at) ? 0 : 1)) }, ['road']);
-    return { plan, near, bridges: new Set(pieces.values()).size, walk: plan.walk(plan.spots[0]!.at, plan.spots[1]!.at) };
+    return { plan, near, streets: streetsIn(world, part), bridges: new Set(pieces.values()).size, walk: plan.walk(plan.spots[0]!.at, plan.spots[1]!.at) };
   };
 
   it('has bridges where a river goes through a town, as many as it is long, and none side by side', () => {
     for (let seed = 0; seed < 4; seed++) {
       for (const [name, least, most] of [['one', 2, 3], ['forked', 4, 6], ['road', 1, 3]] as const) {
         const [one, cell] = RIVERS[name];
-        const { bridges, walk, near } = bridgesIn(one, cell, seed);
+        const { bridges, walk, near, streets } = bridgesIn(one, cell, seed);
         expect(bridges, `${name} ${seed}`).toBeGreaterThanOrEqual(least);
         expect(bridges, `${name} ${seed}`).toBeLessThanOrEqual(most);
         expect(walk, `${name} ${seed}`).not.toBeNull();
         // Every street goes on to every other one.
-        expect(new Set(piecesOf(near, WAYS).values()).size, `${name} ${seed}`).toBe(1);
+        expect(new Set(piecesOf(near, WAYS, at => streets.has(at)).values()).size, `${name} ${seed}`).toBe(1);
       }
     }
   });
@@ -829,7 +830,7 @@ describe('closerTown', () => {
         const { one: near } = around(world, planOf(world));
         const { centres } = gridOf(near);
         const of = (...some: readonly string[]) => centres.filter((_, at) => some.includes(kindIn(near, at) ?? ''));
-        const houses = of('city', 'town');
+        const houses = of('city', 'town', 'industry', 'ferry');
         const farTo = (water: MapPoint) => houses.reduce((least, house) => Math.min(least, farFrom(house, water)), Infinity);
         for (const kind of kinds) expect(of(kind).reduce((least, water) => Math.min(least, farTo(water)), Infinity), `${name} ${kind} ${seed}`).toBeLessThan(2.3);
       }

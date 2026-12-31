@@ -1,3 +1,4 @@
+import { BUILDING_KINDS, isBuildingKind, type BuildingKind } from './place-kinds.js';
 import { TERRAIN_KINDS, UNKNOWN_STYLE, isStyleId, type StyleAndScale, type StyleId, type TerrainKind } from './styles.js';
 import { readTileParams, readTileRecipe, type TileParams, type TileProblem, type WrittenRecipe } from './tile-recipe.js';
 import { isRecord } from './tile-values.js';
@@ -11,6 +12,8 @@ export interface KindLook extends TileParams {
   readonly kind: LookKind;
   /** The style it is drawn in; that of the map without one. */
   readonly style?: StyleId;
+  /** Which building a `structure` is; the large one of its style without this. */
+  readonly building?: BuildingKind;
 }
 
 /** How a terrain is drawn: by the name of a kind, by one with what is changed of it, or by a recipe of its own. */
@@ -24,6 +27,9 @@ export type TerrainLook = Look | null | undefined;
 
 /** What is said of a value that names no look. */
 export const UNKNOWN_LOOK = `No look has this name; there are ${LOOK_KINDS.join(', ')}.`;
+
+/** What is said of a value that names no building. */
+export const UNKNOWN_BUILDING = `No building has this name; there are ${BUILDING_KINDS.join(', ')}.`;
 
 export function isLookKind(value: unknown): value is LookKind {
   return LOOK_KINDS.some(kind => kind === value);
@@ -54,8 +60,16 @@ export function readLook(raw: unknown): { readonly look: KindLook | WrittenRecip
   const { kind } = raw;
   if (!isLookKind(kind)) return { look: null, problems: [{ path: ['kind'], message: UNKNOWN_LOOK }] };
   const { params, problems } = readTileParams(raw);
-  const style = Object.hasOwn(raw, 'style') ? raw['style'] ?? null : null;
-  if (style === null) return { look: { kind, ...params }, problems };
-  if (!isStyleId(style)) return { look: { kind, ...params }, problems: [{ path: ['style'], message: UNKNOWN_STYLE }, ...problems] };
-  return { look: { kind, style, ...params }, problems };
+  const said = (key: 'style' | 'building') => (Object.hasOwn(raw, key) ? raw[key] ?? null : null);
+  const [style, building] = [said('style'), said('building')];
+  const isOfStyle = isStyleId(style);
+  const isBuilding = kind === 'structure' && isBuildingKind(building);
+  return {
+    look: { kind, ...(isOfStyle && { style }), ...(isBuilding && { building }), ...params },
+    problems: [
+      ...(style === null || isOfStyle ? [] : [{ path: ['style'], message: UNKNOWN_STYLE }]),
+      ...(building === null || isBuilding ? [] : [{ path: ['building'], message: kind === 'structure' ? UNKNOWN_BUILDING : 'Only a `structure` can be a building.' }]),
+      ...problems,
+    ],
+  };
 }

@@ -2,3 +2,9 @@
   position: absolute;
   inset: 0;
 }
+
+/* It stands on the dark around the map, not on paper. */
+p {
+  margin: 1rem;
+  color: #e8dfcb;
+}

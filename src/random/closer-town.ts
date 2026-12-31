@@ -1,6 +1,7 @@
 import { centerAt, farFrom, type GridSize, type MapPoint } from '../hex-layout.js';
 import { bendOf } from './closer-bend.js';
-import { laidOut, rowsOf, TAKEN } from './closer-cells.js';
+import { furnished, rowsOf } from './closer-cells.js';
+import { TAKEN } from './closer-taken.js';
 import { spotOf, type Spot } from './closer-drawn.js';
 import type { CloserJob } from './closer-job.js';
 import type { Water } from './closer-towns.js';
@@ -12,6 +13,8 @@ import { reach, wayBack, type Reach } from './reach.js';
 const OFF_STREET = 2;
 /** How many times as far as over land and streets it counts over water, on a bridge too, and over a wall, for the quarter that a cell belongs to. */
 const [OVER_WATER, OVER_WALL] = [12, 6];
+/** How many cells it is at most to the shore of a pond in a town. */
+const POND = 3;
 /** How much more it takes to shut in a cell of land than one of water, where the walls of a town are open. */
 const LAND_TO_SHUT = 4;
 
@@ -85,17 +88,29 @@ export interface TownPlan {
 
 /** What one of the `towns` has where, from what `townJob` of `closerWorld` says of it. */
 export function closerTown({ land, map, town, middle, unit, ...things }: CloserTownJob): TownPlan {
-  const laid = laidOut(land);
-  const { grid, cellAt, spotAt, isInPart, cells: looks, taken, isBarred, waterAt, walls, builtAt, walledAt, townAt, buildings } = laid;
+  const laid = furnished(land);
+  const { grid, cellAt, spotAt, isInPart, cells: looks, taken, isBarred, isDry, waterAt, walls, builtAt, walledAt, townAt, buildings } = laid;
   const { bend } = bendOf(land);
   const metersOf = (cells: number) => Math.round(cells * land.cellSize / land.by * 1000);
   const homes = cellsWhere(grid, cell => taken[cell] === TAKEN.houses && town >= 0 && builtAt(cell) === town);
   const waters = cellsWhere(grid, cell => waterAt(cell) !== null);
   const stood = new Map(buildings.flatMap(one => (one ? [[one.cell, one.on]] : [])));
   const farTo = (at: MapPoint, cells: readonly number[]) => (cells.length === 0 ? null : metersOf(cells.reduce((least, cell) => Math.min(least, farFrom(grid.centres[cell], at)), Infinity)));
-  const thingsOf = (list: readonly (Settled | null)[]) => list.map((one): TownThing | null => {
+  /** The cells that something with a name is in. */
+  const named = new Set([things.quarters, things.grounds, things.spots, things.crossings].flat().map(one => one && cellAt(one.at)));
+  const isInPond = (cell: number) => taken[cell] === TAKEN.ground && !isDry(cell);
+  /** The nearest cell to one in a pond, or with a building that nothing is said of, that is free of both and that nothing else went to; another cell itself. The middle of a quarter can have its building. */
+  const besideFound = (cell: number, isQuarter: boolean): number => {
+    if (!isInPond(cell) && (isQuarter || taken[cell] !== TAKEN.building || stood.has(cell))) return cell;
+    const aside = [...stepsFrom(grid, cell, POND).keys()].find(one => isDry(one) && taken[one] <= TAKEN.ground && !named.has(one)) ?? cell;
+    named.add(aside);
+    return aside;
+  };
+  const thingsOf = (list: readonly (Settled | null)[], areQuarters = false) => list.map((one): TownThing | null => {
     if (!one) return null;
-    const [at, cell] = [centerAt(...one.at), cellAt(one.at)];
+    const settled = cellAt(one.at);
+    const cell = settled === null ? null : besideFound(settled, areQuarters);
+    const at = cell === null ? centerAt(...one.at) : grid.centres[cell];
     const moved = metersOf(farFrom(at, centerAt(...one.asked)));
     return cell === null ? { at, on: null, moved, houses: null, water: null } : { at, on: stood.get(cell) ?? looks[cell], moved, houses: farTo(at, homes), water: farTo(at, one.by ? waters.filter(water => waterAt(water) === one.by) : waters) };
   });
@@ -128,7 +143,7 @@ export function closerTown({ land, map, town, middle, unit, ...things }: CloserT
   const isWay = (cell: number) => isInPart(cell) && (isStreet(cell) || !isBarred(cell) && taken[cell] <= TAKEN.ground);
   const lengthOf = (one: number, other: number) => farFrom(grid.centres[one], grid.centres[other]);
   const costOf = (one: number, other: number) => lengthOf(one, other) * (isStreet(one) && isStreet(other) ? 1 : OFF_STREET);
-  const quarters = thingsOf(things.quarters);
+  const quarters = thingsOf(things.quarters, true);
   /** The cells inside by the quarter that they belong to. */
   const byQuarter = (): readonly (readonly number[])[] => {
     const starts = quarters.map(quarter => quarter && cellAt(spotOf(quarter.at)));

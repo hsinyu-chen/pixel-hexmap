@@ -1,5 +1,6 @@
 import { farFrom } from '../hex-layout.js';
-import { TAKEN, type Laid } from './closer-cells.js';
+import type { Laid } from './closer-cells.js';
+import { TAKEN } from './closer-taken.js';
 import type { Crossing } from './closer-crossings.js';
 import { makeThin, type Spot } from './closer-drawn.js';
 import { piecesOf, type Grid } from './grid.js';

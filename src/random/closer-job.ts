@@ -1,4 +1,5 @@
 import type { GridSize, MapPart, MapPoint } from '../hex-layout.js';
+import type { QuarterKind } from '../quarter-kinds.js';
 import type { DrawnCurve, Spot } from './closer-drawn.js';
 import type { KnownCell, KnownLand } from './closer-land.js';
 import type { Houses } from './closer-looks.js';
@@ -6,7 +7,7 @@ import type { Slide } from './closer-slide.js';
 import type { Gathering, Kind } from './closer-towns.js';
 
 /** Goes up whenever the same job gives other cells. */
-export const VERSION = 4;
+export const VERSION = 5;
 
 /** One of the quarters of a {@link CloserJob}. */
 export interface JobQuarter {
@@ -16,6 +17,8 @@ export interface JobQuarter {
   readonly town: number;
   /** The look of its houses, -1 for those that the settlement has there without it. */
   readonly look: number;
+  /** What kind of quarter it is; null where that is not said. */
+  readonly kind: QuarterKind | null;
   /** What houses that has if it does not say how close they stand. */
   readonly plain: Houses | null;
   readonly middle: MapPoint;

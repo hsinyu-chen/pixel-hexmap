@@ -1,6 +1,7 @@
 import { centerAt, farFrom, type MapPoint } from '../hex-layout.js';
 import { crossingsIn, middleOf } from './closer-bridges.js';
-import { TAKEN, type Laid } from './closer-cells.js';
+import type { Laid } from './closer-cells.js';
+import { TAKEN } from './closer-taken.js';
 import { spotOf, type Spot } from './closer-drawn.js';
 import type { CloserJob, JobQuarter } from './closer-job.js';
 import { bridgesFor } from './closer-named.js';
@@ -34,7 +35,7 @@ export interface Plan {
   /** The look that is said of its bridges but the `crossings`; -1 for none. */
   readonly bridgeLook: number;
   readonly crossings: readonly (Place & { readonly look: number })[];
-  readonly quarters: readonly (Place & Pick<JobQuarter, 'look' | 'plain' | 'middle'>)[];
+  readonly quarters: readonly (Place & Pick<JobQuarter, 'look' | 'kind' | 'plain' | 'middle'>)[];
   readonly grounds: readonly (Place & { readonly look: number; readonly middle: MapPoint; readonly far: number })[];
   readonly buildings: readonly (Place & { readonly look: number })[];
   readonly spots: readonly Place[];

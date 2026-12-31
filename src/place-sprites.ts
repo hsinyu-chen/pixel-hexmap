@@ -1,19 +1,5 @@
-import { COLONY_PLACES } from './library/colony-places.js';
-import { CYBERPUNK_PLACES } from './library/cyberpunk-places.js';
-import { EASTERN_PLACES } from './library/eastern-places.js';
-import { GOTHIC_PLACES } from './library/gothic-places.js';
-import { INFERNAL_PLACES } from './library/infernal-places.js';
-import { IRONFAITH_PLACES } from './library/ironfaith-places.js';
-import { MODERN_PLACES } from './library/modern-places.js';
-import { OASIS_PLACES } from './library/oasis-places.js';
-import type { Places } from './library/place-parts.js';
-import { SHARED_PLACES } from './library/shared-places.js';
-import { SPACE_PLACES } from './library/space-places.js';
-import { STEAMPUNK_PLACES } from './library/steampunk-places.js';
-import { WASTELAND_PLACES } from './library/wasteland-places.js';
-import { WESTERN_PLACES } from './library/western-places.js';
-import { XIANXIA_PLACES } from './library/xianxia-places.js';
 import { PLACE_KINDS, isPlaceKind, type PlaceKind } from './place-kinds.js';
+import { placePicture } from './place-pictures.js';
 import { UNKNOWN_STYLE, isStyleId, type StyleId } from './styles.js';
 import { hash, noise } from './tile-noise.js';
 import { BLACK, emptyPixels, lightness, mixed, padded, type Pixels, type Rgb } from './tile-pixels.js';
@@ -21,29 +7,11 @@ import { CELL_SIDE } from './tile-recipe.js';
 import { SHADOW_ALPHA, drawSprite, type Sprite } from './tile-sprite.js';
 import { SHADOW } from './tile-summits.js';
 
-/** What each style draws places with; a kind it leaves out has the shared picture, which is how `medieval` draws all of them. */
-const PLACES: Readonly<Record<StyleId, Places>> = {
-  medieval: {},
-  eastern: EASTERN_PLACES,
-  xianxia: XIANXIA_PLACES,
-  oasis: OASIS_PLACES,
-  steampunk: STEAMPUNK_PLACES,
-  western: WESTERN_PLACES,
-  modern: MODERN_PLACES,
-  cyberpunk: CYBERPUNK_PLACES,
-  space: SPACE_PLACES,
-  colony: COLONY_PLACES,
-  wasteland: WASTELAND_PLACES,
-  gothic: GOTHIC_PLACES,
-  infernal: INFERNAL_PLACES,
-  ironfaith: IRONFAITH_PLACES,
-};
-
 /** The small picture of a place on a map of `style`: at most 32 pixels wide and 36 high where a cell is 24, in the middle over its lower edge. */
 export function drawPlace(kind: PlaceKind, style: StyleId): Sprite {
   if (!isPlaceKind(kind)) throw new Error(`"${String(kind)}": No kind of place has this name; there are ${PLACE_KINDS.join(', ')}.`);
   if (!isStyleId(style)) throw new Error(`"${String(style)}": ${UNKNOWN_STYLE}`);
-  return drawSprite(PLACES[style][kind] ?? SHARED_PLACES[kind], BLACK, CELL_SIDE);
+  return drawSprite(placePicture(kind, style), BLACK, CELL_SIDE);
 }
 
 /** The least alpha of what is drawn: a shadow and the light around a glow have less. */

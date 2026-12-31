@@ -68,7 +68,7 @@ export class NearMaps {
       const closing = new AbortController();
       onCleanup(() => closing.abort());
       const { startMaker, makers } = this.crew;
-      import('./near-map').then(({ NearMap }) => NearMap.open(near.settings, startMaker, makers, closing.signal)).then(map => this.there.set(map), (e: unknown) => {
+      import('./near-map').then(({ NearMap }) => NearMap.open(near, startMaker, makers, closing.signal)).then(map => this.there.set(map), (e: unknown) => {
         if (closing.signal.aborted) return;
         console.error('The map from close up could not be begun.', e);
         this.hasFailed.set(true);

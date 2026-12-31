@@ -3,7 +3,7 @@ import { cellAt, centerOf, farFrom, type MapPart, type MapPoint } from '../hex-l
 import { UNSEEN, type HexMap } from '../hex-map.js';
 import { readLook, type TerrainLook } from '../looks.js';
 import { STYLE_IDS } from '../styles.js';
-import { CAPITAL, CASTLE, COASTS, LETTERS, SECOND, cellsIn, countOf, cutFrom, drawn, kindIn, map, near, partAt, partOf, piecesOf, places, rowOf, type Part } from '../testing/closer-parts.js';
+import { CAPITAL, CASTLE, COASTS, LETTERS, SECOND, cellsIn, countOf, cutFrom, drawn, kindIn, map, near, partAt, partOf, piecesOf, places, rowOf, streetsIn, type Part } from '../testing/closer-parts.js';
 import { hash } from '../tile-noise.js';
 import { closerBend } from './closer-bend.js';
 import { closerCells } from './closer-cells.js';
@@ -108,17 +108,17 @@ describe('closerWorld', () => {
 
     it('of towns that nothing is said to be at a water in, also with things in the water and on each other', () => {
       const world = closerWorld({ map, cellSize: 5, seed: 'fixed', towns: [{ cell: SECOND, quarters: [{ at: { x: 0, y: 0 }, look: 'city' }], buildings: rowOf(3) }] });
-      expect(numberOf(world, [CAPITAL, SECOND, CASTLE].map(cell => world.closer(centerOf(map, cell))))).toBe('de2b95d');
+      expect(numberOf(world, [CAPITAL, SECOND, CASTLE].map(cell => world.closer(centerOf(map, cell))))).toBe('ef4c1a8c');
       expect(world.job(partAt(world, world.closer(centerOf(map, SECOND)), 80, 60)).bridges.length).toBeGreaterThan(5);
       const [one, cell] = COASTS.beach;
       const inWater = { x: 1.25, y: 0 };
       const odd = closerWorld({ map: one, cellSize: 5, seed: 1, towns: [{ cell, quarters: [{ at: inWater, look: 'city' }, { at: { x: -0.4, y: 0 }, look: 'town' }, { at: { x: -0.4, y: 0 }, look: 'industry' }], buildings: [{ at: inWater }, { at: { x: 1.1, y: 0.2 } }] }] });
-      expect(numberOf(odd, [odd.towns[0].middle])).toBe('8f2f8eb');
+      expect(numberOf(odd, [odd.towns[0].middle])).toBe('3471ff87');
     });
 
     it('of a town by the sea', () => {
       const { world } = byTheSea(1);
-      expect(numberOf(world, [world.towns[0].middle])).toBe('dd29920c');
+      expect(numberOf(world, [world.towns[0].middle])).toBe('b53f8f53');
     });
   });
 
@@ -374,8 +374,8 @@ describe('closerWorld', () => {
       = = = = = = = =
       g g c c c c g g
       g g c c c c g g`, { g: 'grass', c: 'city', '=': { kind: 'road', width: 'narrow' } });
-    const { map: part, within } = partOf({ map: crossed, cellSize: 5, at: centerOf(crossed, 19), cols: 72, rows: 40 });
-    const streets = [...part.cells.keys()].filter(cell => kindIn(part, cell) === 'road' && kindIn(crossed, within[cell]) === 'road');
+    const { map: part, within, world, part: at } = partOf({ map: crossed, cellSize: 5, at: centerOf(crossed, 19), cols: 72, rows: 40 });
+    const streets = [...streetsIn(world, at)].filter(cell => kindIn(part, cell) === 'road' && kindIn(crossed, within[cell]) === 'road');
     expect(streets.length).toBeGreaterThan(50);
     expect(streets.filter(cell => part.looks[part.cells[cell]] === 'road')).toEqual([]);
   });

@@ -19,7 +19,7 @@ describe('NearMap', () => {
 
   const open = async (count = 1, prepare: (maker: MakerHere, i: number) => void = () => undefined) => {
     const makers: MakerHere[] = [];
-    const map = await NearMap.open(settings, () => {
+    const map = await NearMap.open({ settings }, () => {
       const maker = new MakerHere();
       prepare(maker, makers.push(maker) - 1);
       return maker;

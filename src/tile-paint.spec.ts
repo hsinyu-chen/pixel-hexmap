@@ -645,6 +645,20 @@ describe('recipeOf', () => {
     }
   });
 
+  it('gives a large building of a kind its picture in the style, on the ground that the style has around one, the same each time', () => {
+    const recipe = recipeOf({ kind: 'structure', building: 'temple' });
+    const { props, ...around } = recipeIn({}, 'structure');
+    expect(recipe).toMatchObject(around);
+    expect(recipe.props).toHaveLength(1);
+    expect(recipe.props[0].shapes).not.toEqual(props[0].shapes);
+    expect(recipeOf({ kind: 'structure', building: 'temple' })).toBe(recipe);
+    expect(recipeOf({ kind: 'structure', building: 'temple', style: 'eastern' }).props[0].shapes).not.toEqual(recipe.props[0].shapes);
+    expect(recipeOf({ kind: 'structure', building: 'temple', size: 'large', tone: 'dark' })).toEqual({ ...recipe, size: 'large', tone: 'dark' });
+    const bare = { ...recipeIn({}, 'structure'), props: [] };
+    expect(recipeOf({ kind: 'structure', building: 'temple' }, { style: { structure: bare } })).toMatchObject({ ground: bare.ground, props: recipe.props.map(({ shapes }) => ({ shapes })) });
+    expect(() => recipeOf({ kind: 'structure', building: 'pagoda' as never })).toThrow('"pagoda": No building has this name');
+  });
+
   it('gives a prop that names its picture the shapes of it, and leaves the others as written', () => {
     const own = { ...flat('#010203', 3, { tone: 'dark' }), props: [FLOWER, { name: 'coral', amount: 3, part: 'bare_tree' }] } as const;
     const { props, ...rest } = recipeOf(own);

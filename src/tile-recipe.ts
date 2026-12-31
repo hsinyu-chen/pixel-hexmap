@@ -558,10 +558,10 @@ export const RECIPE_SCHEMA = {
   $defs: { color: COLOR_SCHEMA, shape: SHAPE.schema, wall: WALL.schema, gatePicture: GATE_PICTURE.schema, bridgeBuild: BUILD.schema },
 };
 
-const PARAMS_ALONE = mapping<TileParams>('A look', PARAMS, `Left out: beside \`kind\` a look takes only style, ${TILE_PARAM_KEYS.join(', ')}.`);
+const PARAMS_ALONE = mapping<TileParams>('A look', PARAMS, `Left out: beside \`kind\` a look takes only style, ${TILE_PARAM_KEYS.join(', ')}, and a \`structure\` a \`building\`.`);
 
-/** The parameters of a look named by the `kind` of `raw`, with what is wrong in them; beside `kind` and `style`, which are not read here, nothing else counts. */
+/** The parameters of a look named by the `kind` of `raw`, with what is wrong in them; beside `kind`, `style` and `building`, which are not read here, nothing else counts. */
 export function readTileParams(raw: Raw): { readonly params: TileParams; readonly problems: readonly TileProblem[] } {
   const problems: TileProblem[] = [];
-  return { params: PARAMS_ALONE.read(without(raw, 'kind', 'style'), [], (path, message) => void problems.push({ path, message })) ?? {}, problems };
+  return { params: PARAMS_ALONE.read(without(raw, 'kind', 'style', 'building'), [], (path, message) => void problems.push({ path, message })) ?? {}, problems };
 }

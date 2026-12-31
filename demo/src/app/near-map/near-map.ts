@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { fartherSource, mapSpan, type CellSource, type MapPart, type MapPoint } from 'pixel-hexmap';
-import { closerBend, type CloserWorldSettings } from 'pixel-hexmap/random';
+import { closerBend } from 'pixel-hexmap/random';
+import type { NearPlan } from '../ready-maps';
 import { LEVELS, type Cells, type NearAnswers, type NearKind, type NearQuestion, type NearReply, type NearWorld, type TownThings } from './near-work';
 
 /** The side of the parts that a map of levels is asked for, in cells. */
@@ -155,14 +156,14 @@ export class NearMap {
     const far = levels[levels.length - 1];
     for (const piece of tiers[tiers.length - 1]) {
       const { west, north, cols: across, rows: down } = piece.part;
-      piece.rough = Uint8Array.from({ length: across * down }, (_, i) => overview[(north + Math.floor(i / across)) * far.cols + west + i % across]);
+      piece.rough = Uint16Array.from({ length: across * down }, (_, i) => overview[(north + Math.floor(i / across)) * far.cols + west + i % across]);
     }
     this.levels = levels;
     this.tiers = tiers;
   }
 
-  /** Begins with the map of `settings`, and gives it once anything of it can show. Rejects where no worker can begin, and once `signal` is aborted. */
-  static async open(settings: CloserWorldSettings, startWorker: () => Worker, workers: number, signal: AbortSignal): Promise<NearMap> {
+  /** Begins with the map of `settings` with `paintings` over it, and gives it once anything of it can show. Rejects where no worker can begin, and once `signal` is aborted. */
+  static async open({ settings, paintings = [] }: Pick<NearPlan, 'settings' | 'paintings'>, startWorker: () => Worker, workers: number, signal: AbortSignal): Promise<NearMap> {
     signal.throwIfAborted();
     const hands = Array.from({ length: workers }, () => new Hand(startWorker()));
     const end = () => { for (const hand of hands) hand.end(); };
@@ -170,7 +171,7 @@ export class NearMap {
       end();
       reject(signal.reason);
     }, { once: true }));
-    const worlds = hands.map(hand => hand.ask({ kind: 'world', settings }));
+    const worlds = hands.map(hand => hand.ask({ kind: 'world', settings, paintings }));
     let map: NearMap;
     try {
       map = new NearMap(await Promise.race([Promise.any(worlds), stopped]), hands);
@@ -267,7 +268,7 @@ export class NearMap {
     const { cols, rows, looks } = this.levels[level - 1];
     piece.isBehind = false;
     return this.doing(hand, piece, async () => {
-      const cells = await hand.ask({ kind: 'farther', land: { cols, rows, looks }, by: LEVELS[level].by, part, rough: rough ?? new Uint8Array(), under: under.map(one => ({ part: one.part, cells: one.cells })) });
+      const cells = await hand.ask({ kind: 'farther', land: { cols, rows, looks }, by: LEVELS[level].by, part, rough: rough ?? new Uint16Array(), under: under.map(one => ({ part: one.part, cells: one.cells })) });
       if (isWhole) this.set(piece, cells);
       else piece.mixed = cells;
       this.tell(piece);

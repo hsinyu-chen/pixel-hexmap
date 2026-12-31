@@ -54,6 +54,13 @@ describe('readLook', () => {
     expect(problems).toEqual([{ path: ['style'], message: expect.stringMatching(/^No style has this name; there are medieval, eastern, /) }]);
   });
 
+  it('reads which building a large one is, and says so of one that there is none of and of what is no large building', () => {
+    expect(readLook({ kind: 'structure', building: 'guild', size: 'large' })).toEqual({ look: { kind: 'structure', building: 'guild', size: 'large' }, problems: [] });
+    for (const none of [null, undefined]) expect(readLook({ kind: 'structure', building: none })).toEqual({ look: { kind: 'structure' }, problems: [] });
+    for (const building of ['Guild', '', 3, ['guild'], 'toString']) expect(readLook({ kind: 'structure', building, tone: 'dark' })).toEqual({ look: { kind: 'structure', tone: 'dark' }, problems: [{ path: ['building'], message: expect.stringMatching(/^No building has this name; there are castle, /) }] });
+    expect(readLook({ kind: 'city', building: 'guild' })).toEqual({ look: { kind: 'city' }, problems: [{ path: ['building'], message: 'Only a `structure` can be a building.' }] });
+  });
+
   it('knows no style of a recipe', () => {
     const { look, problems } = readLook({ ground: { base: '#102030' }, style: 'space' });
     expect(look).not.toHaveProperty('style');

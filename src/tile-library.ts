@@ -31,8 +31,10 @@ import { XIANXIA_VILLAGE } from './library/xianxia-village.js';
 import type { Village } from './library/village-parts.js';
 import { withPictures } from './library/piece-pictures.js';
 import { isBuiltinLook, type BuiltinLook, type TerrainLook } from './looks.js';
+import type { BuildingKind } from './place-kinds.js';
+import { buildingPicture } from './place-pictures.js';
 import type { TileParams, TileRecipe } from './tile-recipe.js';
-import { DEFAULT_STYLE, REGION_STAND_INS, STYLE_IDS, VILLAGE_STAND_INS, isVillageKind, type MapScale, type Style, type StyleAndScale, type StyleId, type TerrainKind } from './styles.js';
+import { DEFAULT_STYLE, REGION_STAND_INS, STYLE_IDS, VILLAGE_STAND_INS, isStyleId, isVillageKind, type MapScale, type Style, type StyleAndScale, type StyleId, type TerrainKind } from './styles.js';
 
 /** What the recipes of a kind have in every style that does not say otherwise: how what lies loose or runs out spills over the land beside it, and that a river runs up between mountains, where other waters lie flat. */
 const KIND_PARAMS: Readonly<Partial<Record<TerrainKind, TileParams>>> = {
@@ -99,6 +101,22 @@ export function recipeIn({ style = DEFAULT_STYLE, scale = 'region' }: StyleAndSc
   const inVillage = scale === 'village' ? VILLAGES[style][kind] : undefined;
   if (inVillage) return inVillage;
   return STYLES[style][drawn] ?? STYLES[DEFAULT_STYLE][drawn]!;
+}
+
+/** How much there is of something that stands once in each cell. */
+const ONE_EACH = 5;
+/** What {@link buildingIn} gave, by the `structure` that it is in place of and the building: the same object each time. */
+const BUILDINGS = new WeakMap<TileRecipe, Map<string, TileRecipe>>();
+
+/** What a map in a style draws a `structure` with that is a `building`: the ground around it is that of the style's own. */
+export function buildingIn(map: StyleAndScale, building: BuildingKind): TileRecipe {
+  const structure = recipeIn(map, 'structure');
+  const known = BUILDINGS.get(structure) ?? new Map<string, TileRecipe>();
+  BUILDINGS.set(structure, known);
+  const style = isStyleId(map.style) ? map.style : DEFAULT_STYLE;
+  const recipe = known.get(`${style} ${building}`) ?? { ...structure, props: [{ name: building, amount: structure.props[0]?.amount ?? ONE_EACH, grows: false, ...buildingPicture(building, style) }] };
+  known.set(`${style} ${building}`, recipe);
+  return recipe;
 }
 
 /** Whether `look` is one that another style draws with another picture on a map of `scale`. */

@@ -1,8 +1,8 @@
 // Draws the pictures of the documentation and the logo and icon of the demo page, with the built package: `npm run pictures`.
 import { writeFileSync } from 'node:fs';
-import { CELL_SIDE, DEFAULT_STYLE, FILTERS, PLACE_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centerOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type StyleId, type TerrainKind, type TileParamValues } from 'pixel-hexmap';
+import { BUILDING_KINDS, CELL_SIDE, DEFAULT_STYLE, FILTERS, PLACE_KINDS, QUARTER_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centerOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type QuarterKind, type StyleId, type TerrainKind, type TileParamValues } from 'pixel-hexmap';
 import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
-import { CLIMATES, randomMap, type ClimateName } from 'pixel-hexmap/random';
+import { CLIMATES, closerCells, closerTown, closerWorld, randomMap, worldMap, type ClimateName } from 'pixel-hexmap/random';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
 import { city, realm, world } from '../examples/random.ts';
@@ -149,6 +149,33 @@ const HAMLET = lettered([
 function hamlets(): void {
   const { width, height } = picture(HAMLET);
   gallery('docs/villages.png', STYLE_IDS, 2, { width: width * 2, height: height * 2 }, style => [style], (sheet, style, left, top) => sheet.lay(picture({ ...HAMLET, style, scale: 'village' }), left, top, 2));
+}
+
+function buildings(): void {
+  const { width, height } = PATCH_SIZE;
+  const on = { cols: 4, rows: 5, keepClear: [...Array(20).keys()] };
+  const middle = centerOf(on, 9);
+  gallery('docs/buildings.png', BUILDING_KINDS, 8, PATCH_SIZE, kind => [kind], (sheet, building, left, top) => {
+    const drawn = picture({ ...on, cells: [...on.keepClear].map(cell => (cell === 9 ? 1 : 0)), looks: ['grass', { kind: 'structure', building }] });
+    const [west, north] = [Math.round(middle.x * CELL_SIDE * 2 - width / 2), Math.round(drawn.height - height * 0.62)];
+    sheet.lay(drawn, left - west, top - north, 2, (x, y) => x >= west && x < west + width && y >= north && y < north + height);
+  });
+}
+
+/** Three kilometres of a city by a river, all of one kind. */
+function quarters(): void {
+  const { map, places: [cell] } = worldMap({ world: { width: 60, height: 50, places: [{ name: 'A', at: { x: 0, y: 0 }, kind: 'city' }], rivers: [{ name: 'R', through: [{ x: -28, y: 9 }, { x: 0, y: 5 }, { x: 28, y: 16 }], into: 'edge' }] }, cellSize: 5, seed: 3 });
+  const [cols, rows] = [20, 16];
+  const pieceOf = (kind: QuarterKind) => {
+    const near = closerWorld({ map, cellSize: 5, seed: 3, towns: [{ cell, across: 8, quarters: [{ kind, at: { x: 0.1, y: -0.55 }, ...(kind === 'harbour' && { by: 'river' }) }] }] });
+    const { x, y } = closerTown(near.townJob(0)).quarters[0]!.at;
+    // The middle of the harbour is some way from its water.
+    const [right, down] = kind === 'harbour' ? [4, 1] : [0, 0];
+    const { cells } = closerCells(near.job({ west: Math.round(x - cols / 2) + right, north: 2 * Math.round((y - rows / 2 + down) / 2), cols, rows }));
+    return halved(picture({ cols, rows, cells, looks: near.looks }));
+  };
+  const { width, height } = pieceOf('ordinary');
+  gallery('docs/quarters.png', QUARTER_KINDS, 6, { width, height }, kind => [kind], (sheet, kind, left, top) => sheet.lay(pieceOf(kind), left, top));
 }
 
 function pieces(): void {
@@ -322,4 +349,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, bridges, ferries, settings, pieces, places, villages, hamlets, own, climates, known, closer, fog, filters]) draw();
+for (const draw of [logo, hero, looks, styles, cities, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, quarters, fog, filters]) draw();

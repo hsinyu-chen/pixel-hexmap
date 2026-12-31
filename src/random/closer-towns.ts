@@ -23,6 +23,8 @@ export interface Gathering {
   /** How far they go with what is close around them, and from where on nothing of them is felt. */
   readonly inner: number;
   readonly outer: number;
+  /** How large they are beside what the map has them as, up to 1. */
+  readonly scale: number;
 }
 
 export interface Settlements {
@@ -91,25 +93,28 @@ function groupsIn({ neighbours, count }: Grid, kinds: Kinds, isBetween: (cell: n
   });
 }
 
-/** The land around `settlements` that is gathered with them. */
-export function gatheringsOf(settlements: readonly Settlement[]): Gathering[] {
-  let groups = settlements.map(({ middle, radius }) => ({ middle, radius })).sort((a, b) => b.radius - a.radius);
+/** The land around `settlements` that is gathered with them. `said` has the scale of some by their places among them, and the first of these that is in a gathering is the one of all of it; `usual` is that of any other. */
+export function gatheringsOf(settlements: readonly Settlement[], usual: number, said: ReadonlyMap<number, number>): Gathering[] {
+  let groups = settlements.map(({ middle, radius }, town) => ({ middle, radius, towns: [town] })).sort((a, b) => b.radius - a.radius);
   for (let count = Infinity; groups.length < count;) {
     count = groups.length;
-    const apart: { middle: MapPoint; radius: number }[] = [];
-    for (const { middle, radius } of groups) {
+    const apart: { middle: MapPoint; radius: number; towns: number[] }[] = [];
+    for (const { middle, radius, towns } of groups) {
       const larger = apart.find(other => farFrom(middle, other.middle) < radius + other.radius + APART);
-      if (larger) larger.radius = Math.max(larger.radius, farFrom(middle, larger.middle) + radius);
-      else apart.push({ middle, radius });
+      if (larger) {
+        larger.radius = Math.max(larger.radius, farFrom(middle, larger.middle) + radius);
+        larger.towns.push(...towns);
+      } else apart.push({ middle, radius, towns: [...towns] });
     }
     groups = apart.sort((a, b) => b.radius - a.radius);
   }
-  return groups.map(({ middle, radius }, i) => {
+  return groups.map(({ middle, radius, towns }, i) => {
     // Halfway between two that are close, by how large they are.
     const room = groups.reduce((least, other, k) => (k === i ? least : Math.min(least, farFrom(middle, other.middle) * radius / (radius + other.radius))), Infinity);
     const inner = radius + Math.min(CLOSE, radius);
     const outer = Math.min(inner + Math.min(CLOSE, radius) + ON, room);
-    return { middle, inner: Math.min(inner, (radius + outer) / 2), outer };
+    const sized = [...said.keys()].find(town => towns.includes(town));
+    return { middle, inner: Math.min(inner, (radius + outer) / 2), outer, scale: sized === undefined ? usual : said.get(sized)! };
   });
 }
 

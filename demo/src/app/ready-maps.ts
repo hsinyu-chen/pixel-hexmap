@@ -5,12 +5,14 @@ import { ISLAND, VILLAGE } from '../../../examples/maps';
 import type { LanguageId } from './language';
 import { read } from './map-file';
 import type { NewMap } from './map-state';
+import type { Painting } from './near-map/paintings';
 
 export type NameIn = Readonly<Record<LanguageId, string>>;
 
 /** What a map is made from that shows its land from close up as somebody zooms in, and what has a name on it. */
 export interface NearPlan {
   readonly settings: CloserWorldSettings;
+  readonly paintings?: readonly Painting[];
   /** Each with its number among the `towns` of the settings where it is one of those, in whose order its parts are. */
   readonly places: readonly ({ readonly cell: number; readonly name: NameIn; readonly town?: number } & Readonly<Partial<Record<'quarters' | 'grounds' | 'buildings', readonly { readonly name?: NameIn }[]>>>)[];
 }

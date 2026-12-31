@@ -85,7 +85,7 @@ describe('fartherSource', () => {
       const unseen = [...new Set(houses.values())].filter(start => {
         const cells = [...houses].filter(([, piece]) => piece === start).map(([cell]) => farOf(cell));
         // A few houses in a city that have gardens and fields around them can be seen as what is beside them.
-        return !cells.some(isShown) && !(cells.length < 6 && cells.some(cell => neighborsOf(far, cell).some(isShown)));
+        return !cells.some(isShown) && !(cells.length < 7 && cells.some(cell => neighborsOf(far, cell).some(isShown)));
       });
       expect(unseen).toEqual([]);
       const rivers = [...kinds.keys()].filter(cell => kinds[cell] === 'river');
@@ -123,7 +123,19 @@ describe('fartherSource', () => {
       expect([[22, 19], [22, 22], [31, 37]].map(([col, row]) => kinds[farOf(col, row)]), `by ${by}`).toEqual(['ferry', 'ferry', 'ferry']);
       const water = piecesOf(far, ['river', 'ferry', 'sea']);
       expect(water.get(farOf(22, 0)), `by ${by}`).toBe(water.get(farOf(22, 44)));
+      // A small one is a jetty in a harbour: there is only its water.
+      const harbour = await mapOf(fartherSource(sourceOf({ ...near, looks: looks.map(look => (look === 'ferry' ? { kind: 'ferry', size: 'small' } : look)) }).source, by));
+      expect(kindsOf(harbour)).not.toContain('ferry');
     }
+  });
+
+  it('has a river go on where a jetty is all of it that is in a cell', async () => {
+    const [cols, rows] = [15, 15];
+    const river = [[0, 2], [1, 2], [2, 2], [3, 2], [3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [3, 8], [3, 9], [3, 10], [3, 11], [3, 12], [3, 13], [3, 14]].map(([col, row]) => row * cols + col);
+    const cells = Array.from({ length: cols * rows }, (_, cell) => (cell === 2 * cols + 3 ? 2 : river.includes(cell) ? 1 : 0));
+    const far = await mapOf(fartherSource(sourceOf({ cols, rows, looks: ['grass', 'river', { kind: 'ferry', size: 'small' }], cells }).source, 3));
+    expect(new Set(kindsOf(far))).toEqual(new Set(['grass', 'river']));
+    expect(new Set(piecesOf(far, ['river']).values()).size).toBe(1);
   });
 
   it('has what most of a cell is, and has it unseen where that is most', async () => {

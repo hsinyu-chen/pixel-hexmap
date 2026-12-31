@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { centerOf, farFrom, type MapPoint } from '../hex-layout.js';
 import type { TerrainLook } from '../looks.js';
-import { laidOut, TAKEN } from './closer-cells.js';
+import { laidOut } from './closer-cells.js';
+import { TAKEN } from './closer-taken.js';
 import { closerWorld, type CloserTown } from './closer-world.js';
 import { stepsFrom } from './grid.js';
 import { randomMap } from './random-map.js';
@@ -41,15 +42,14 @@ const looksOf = (houses: readonly { readonly look: TerrainLook }[]) => [...new S
 const SEEDS = [1, 2, 3, 4];
 
 describe('the houses of a settlement', () => {
-  it('stand close in the middle of a city and apart at its edge, with much else between', () => {
-    for (const seed of SEEDS) {
-      const houses = housesOf(country('city', seed), seed);
-      expect(shareOf(houses.filter(({ far }) => far < 0.2), DENSE)).toBeGreaterThan(0.7);
-      const edge = houses.filter(({ far }) => far > 1);
-      expect(shareOf(edge, DENSE, 'city')).toBeLessThan(0.2);
-      expect(shareOf(edge, HOMES, { ...HOMES, density: 'dense' }, { kind: 'town', density: 'dense', land: 'own' }, 'grass', 'barren', 'farmland')).toBeGreaterThan(0.5);
-      expect(looksOf(houses).length).toBeGreaterThan(7);
-    }
+  it('are of many kinds in a city, with the rich and the shops nearer to its middle and the fields and the poor farther out', () => {
+    const all = SEEDS.flatMap(seed => housesOf(country('city', seed), seed));
+    const farOf = (...looks: readonly TerrainLook[]) => { const some = all.filter(({ look }) => looks.some(one => JSON.stringify(one) === JSON.stringify(look))); return some.reduce((sum, { far }) => sum + far, 0) / some.length; };
+    const old: TerrainLook = { kind: 'city', density: 'dense', size: 'small', tone: 'cold' };
+    expect(farOf({ kind: 'city', size: 'large', tone: 'pale' })).toBeLessThan(farOf(old));
+    expect(farOf(old)).toBeLessThan(farOf({ kind: 'town', density: 'dense', land: 'own' }, 'farmland'));
+    expect(looksOf(all).length).toBeGreaterThan(15);
+    for (const look of looksOf(all)) expect(shareOf(all, JSON.parse(look) as TerrainLook)).toBeLessThan(0.3);
   });
 
   it('stand closer the nearer they are to the middle of a town', () => {

@@ -5,11 +5,12 @@ import { mapSpan, wholeOf, type GridSize, type MapPart } from './hex-layout.js';
 import { UNSEEN, assertHexMap, type HexMap } from './hex-map.js';
 import { aboveIn } from './library/above-looks.js';
 import { withPictures } from './library/piece-pictures.js';
-import { UNKNOWN_LOOK, isBuiltinLook, isLookKind, isOwnLook, styleOf, type LookKind, type TerrainLook } from './looks.js';
+import { UNKNOWN_BUILDING, UNKNOWN_LOOK, isBuiltinLook, isLookKind, isOwnLook, styleOf, type LookKind, type TerrainLook } from './looks.js';
+import { isBuildingKind } from './place-kinds.js';
 import { DEFAULT_STYLE, assertStyle, isLandKind, isStyleId, type StyleAndScale, type StyleId } from './styles.js';
 import { around, boxOfPart, type Box } from './tile-box.js';
 import { shownGround, type FootedTerrain, type Footing } from './tile-ground.js';
-import { recipeIn } from './tile-library.js';
+import { buildingIn, recipeIn } from './tile-library.js';
 import { lookOf, type TileLook } from './tile-look.js';
 import { marksOf, type Mark } from './tile-marks.js';
 import { bridgeBuildOf, hasStraightEdges, inkOf, paramsOf, spillOf, standsAround, stripOf } from './tile-params.js';
@@ -90,9 +91,11 @@ export function recipeOf(look: TerrainLook, map: StyleAndScale = {}, index = 0):
   const plain = () => plainRecipe(TERRAIN_PALETTE[index % TERRAIN_PALETTE.length]);
   if (isOwnLook(read)) return read ? withPictures(read, map.style) : plain();
   if (read && !isLookKind(read.kind)) throw new Error(`"${String(read.kind)}": ${UNKNOWN_LOOK}`);
+  const building = read?.kind === 'structure' ? read.building : undefined;
+  if (building !== undefined && !isBuildingKind(building)) throw new Error(`"${String(building)}": ${UNKNOWN_BUILDING}`);
   const drawnIn = read ? styleOf(read, map) : map;
   assertStyle(drawnIn);
-  const recipe = isBuiltinLook(read) ? recipeIn(drawnIn, read.kind) : plain();
+  const recipe = building ? buildingIn(drawnIn, building) : isBuiltinLook(read) ? recipeIn(drawnIn, read.kind) : plain();
   const now = paramsOf(recipe);
   // Markings go by the edges until somebody names them, so naming those it has says something too.
   const changes = Object.entries(namedParams(read ?? {})).filter(([key, value]) => key === 'markings' || value !== now[key as TileParam]);

@@ -1,8 +1,9 @@
 import { cellAt, centerOf, type MapPart, type MapPoint } from '../hex-layout.js';
 import { UNSEEN, type HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
-import { closerCells } from '../random/closer-cells.js';
+import { closerCells, furnished } from '../random/closer-cells.js';
 import { closerWorld, type CloserWorld, type CloserWorldSettings } from '../random/closer-world.js';
+import { TAKEN } from '../random/closer-taken.js';
 import { gridOf } from '../random/grid.js';
 import { worldMap } from '../random/world-map.js';
 import type { World } from '../random/world.js';
@@ -41,6 +42,11 @@ export const partAt = (world: CloserWorld, { x, y }: MapPoint, cols: number, row
 export const cellsIn = (world: CloserWorld, part: MapPart) => {
   const { cells, within, quarters } = closerCells(world.job(part));
   return { part, cells: [...cells], within: [...within], quarters: [...quarters] };
+};
+/** The cells of a part that are streets, and no square among the houses. */
+export const streetsIn = (world: CloserWorld, part: MapPart) => {
+  const { taken, isInPart, spotAt } = furnished(world.job(part));
+  return new Set([...taken.keys()].filter(cell => isInPart(cell) && taken[cell] === TAKEN.road).map(cell => { const [col, row] = spotAt(cell); return (row - part.north) * part.cols + col - part.west; }));
 };
 /** The cell of a part that a point of the closer map is in; null off it. */
 export const cellOn = (world: CloserWorld, { west, north, cols, rows }: MapPart, point: MapPoint | null): number | null => {
@@ -101,10 +107,10 @@ export const COASTS = {
     g g g g g g g g g g g`, LETTERS), 38],
 } as const;
 
-/** The pieces that the cells of `kinds` hang together in, each cell of them with the first one of its own. */
-export const piecesOf = (one: HexMap, kinds: readonly string[]) => {
+/** The pieces that the cells of `kinds` hang together in, each cell of them with the first one of its own; of those that `are` alone. */
+export const piecesOf = (one: HexMap, kinds: readonly string[], are: (cell: number) => boolean = () => true) => {
   const grid = gridOf(one);
-  const isOf = Array.from(one.cells, (_, cell) => kinds.includes(kindIn(one, cell) ?? ''));
+  const isOf = Array.from(one.cells, (_, cell) => kinds.includes(kindIn(one, cell) ?? '') && are(cell));
   const pieces = new Map<number, number>();
   isOf.forEach((is, start) => {
     if (!is || pieces.has(start)) return;

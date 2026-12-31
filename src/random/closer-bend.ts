@@ -8,8 +8,8 @@ import type { Gathering } from './closer-towns.js';
 const PAD = 0.25;
 /** How far things are off a straight copy of the first map, how wide the largest bends are, in cells of it, and how rough they are: from 0.5 on more and more of the land would fold over the finer the closer map is. */
 const [OFF, ACROSS, ROUGH] = [0.22, 2.2, 0.45];
-/** How many kilometres of a settlement each of its cells on the first map stands for, where that has it larger than it is. */
-const TOWN_CELL = 1;
+/** How many kilometres of a settlement each of its cells on the first map stands for, where that has it larger than it is and nobody says how large it is. */
+export const TOWN_CELL = 1;
 /** No point is farther off a straight copy than this, in cells of the first map. */
 export const MOST_OFF = OFF / (1 - ROUGH);
 
@@ -23,9 +23,9 @@ export function closerBend(data: CloserBend): { closer(point: MapPoint): MapPoin
   return { closer: point => bend.closer(point), farther: point => bend.spread(bend.straightened(point)), straight: point => bend.straightened(point) };
 }
 
-export function bendOf({ cellSize, by, seed, gatherings, slides, corner }: CloserBend): { readonly bend: Bend; readonly chance: Chance } {
+export function bendOf({ by, seed, gatherings, slides, corner }: CloserBend): { readonly bend: Bend; readonly chance: Chance } {
   const chance = new Chance(seed, corner);
-  return { bend: new Bend(gatherings, slides, by, Math.min(1, TOWN_CELL / cellSize), chance), chance };
+  return { bend: new Bend(gatherings, slides, by, chance), chance };
 }
 
 /**
@@ -36,8 +36,7 @@ export class Bend {
   private readonly east: (at: MapPoint) => number;
   private readonly south: (at: MapPoint) => number;
 
-  /** @param scale How large settlements are beside what the map has them as, up to 1. */
-  constructor(private readonly gatherings: readonly Gathering[], private readonly slides: readonly Slide[], private readonly finer: number, readonly scale: number, chance: Chance) {
+  constructor(private readonly gatherings: readonly Gathering[], private readonly slides: readonly Slide[], private readonly finer: number, chance: Chance) {
     this.east = chance.hills(finer * ACROSS, ROUGH);
     this.south = chance.hills(finer * ACROSS, ROUGH);
   }
@@ -69,12 +68,17 @@ export class Bend {
 
   /** From where the map has something to where it is with settlements in their real size. */
   gathered(at: MapPoint): MapPoint {
-    return this.slides.reduce(moved, this.around(at, (far, { inner, outer }) => (far < inner ? far * this.scale : inner * this.scale + (far - inner) * (outer - inner * this.scale) / (outer - inner))));
+    return this.slides.reduce(moved, this.around(at, (far, { inner, outer, scale }) => (far < inner ? far * scale : inner * scale + (far - inner) * (outer - inner * scale) / (outer - inner))));
   }
 
   /** The other way than {@link gathered}. */
   spread(at: MapPoint): MapPoint {
-    return this.around(this.slides.reduceRight(movedBack, at), (far, { inner, outer }) => (far < inner * this.scale ? far / this.scale : inner + (far - inner * this.scale) * (outer - inner) / (outer - inner * this.scale)));
+    return this.around(this.slides.reduceRight(movedBack, at), (far, { inner, outer, scale }) => (far < inner * scale ? far / scale : inner + (far - inner * scale) * (outer - inner) / (outer - inner * scale)));
+  }
+
+  /** How large a settlement with its middle there on the first map is beside what that has it as. */
+  scaleAt({ x, y }: MapPoint): number {
+    return this.gatherings.find(({ middle, inner }) => farFrom(middle, { x, y }) < inner)?.scale ?? 1;
   }
 
   private off(at: MapPoint): MapPoint {
@@ -82,9 +86,9 @@ export class Bend {
   }
 
   private around(at: MapPoint, to: (far: number, gathering: Gathering) => number): MapPoint {
-    if (this.scale === 1) return at;
     for (const gathering of this.gatherings) {
-      const { middle, outer } = gathering;
+      const { middle, outer, scale } = gathering;
+      if (scale === 1) continue;
       if (Math.abs(at.x - middle.x) >= outer || Math.abs(at.y - middle.y) >= outer) continue;
       const far = farFrom(at, middle);
       if (far >= outer || far === 0) continue;

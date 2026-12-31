@@ -1,5 +1,6 @@
 import { kindOf } from '../hex-map.js';
 import type { KindLook, TerrainLook } from '../looks.js';
+import type { BuildingKind } from '../place-kinds.js';
 import { RING } from './closer-towns.js';
 
 /** What a closer map makes of a look, by how far after it that is among the looks of the map: the look itself comes first. */
@@ -7,13 +8,20 @@ export const SLOT = {
   own: 0, road: 1, bridge: 2, large: 3,
   grass: 4, forest: 5, hills: 6, barren: 7, lake: 8, farmland: 9, city: 10, poorer: 11, older: 12, sized: 13, wall: 14, gate: 15,
   loose: 16, homes: 17, close: 18, town: 19, outlying: 20, manor: 21, works: 22,
+  slated: 23, grand: 24, warm: 25, dark: 26, rows: 27, terraces: 28, gardens: 29, huts: 30, ruins: 31,
+  market: 32, traders: 33, monument: 34, tower: 35, inn: 36, arena: 37, pavilion: 38, factory: 39, warehouse: 40, palace: 41, townhall: 42, temple: 43, academy: 44, library: 45, keep: 46, barracks: 47, mill: 48,
+  lanes: 49, jetty: 50, station: 51, stable: 52, shop: 53, cathedral: 54,
 } as const;
-type Slot = keyof typeof SLOT;
+export type Slot = keyof typeof SLOT;
 const SLOTS = Object.keys(SLOT) as Slot[];
 /** What the houses of a settlement are. */
 export type Houses = 'city' | 'town';
-/** How many of these there are of a look that is said of a town, but for {@link plainHouses}. */
-const OF_TOWNS = 4;
+/** The buildings among them. */
+const BUILDINGS = [
+  'market', 'traders', 'monument', 'tower', 'inn', 'arena', 'pavilion', 'factory', 'warehouse', 'palace', 'townhall', 'temple', 'academy', 'library', 'keep', 'barracks', 'mill', 'station', 'stable', 'shop', 'cathedral',
+] as const satisfies readonly (Slot & BuildingKind)[];
+/** How many of these there are of a look that is said of a town, and of one of {@link plainHouses}. */
+const [OF_TOWNS, OF_PLAIN] = [SLOT.grass, SLOT.manor];
 
 /** The looks of a closer map: those of the first one with what is made of each, then those that are said of towns. A look keeps its number when it is drawn another way, and when others come after it. */
 export class CloserLooks {
@@ -35,7 +43,7 @@ export class CloserLooks {
     let number = this.ofTowns.get(key);
     if (number === undefined) {
       this.ofTowns.set(key, number = this.all.length);
-      this.all.push(...madeOf(look).slice(0, plainHouses(look) ? SLOTS.length : OF_TOWNS));
+      this.all.push(...madeOf(look).slice(0, plainHouses(look) ? OF_PLAIN : OF_TOWNS));
     }
     return number;
   }
@@ -67,6 +75,18 @@ function madeOf(look: TerrainLook): readonly TerrainLook[] {
     outlying: { ...city, kind: 'town', density: 'sparse' },
     manor: like({ kind: 'manor' }),
     works: like({ kind: 'industry' }),
+    slated: { ...city, tone: 'cold' },
+    grand: { ...city, size: 'large', tone: 'pale' },
+    warm: { ...city, tone: 'warm' },
+    dark: { ...city, density: 'dense', size: 'small', tone: 'dark' },
+    lanes: { ...city, density: 'dense', size: 'small', tone: 'cold' },
+    jetty: like({ kind: 'ferry', size: 'small' }),
+    rows: { ...city, size: 'large', layout: 'rows' },
+    terraces: { ...city, kind: 'town', layout: 'rows', land: 'own' },
+    gardens: { ...city, kind: 'town', size: 'large' },
+    huts: { ...city, kind: 'town', layout: 'rows', tone: 'cold', land: 'own' },
+    ruins: like({ kind: 'ruins' }),
+    ...Object.fromEntries(BUILDINGS.map(building => [building, like({ kind: 'structure', building })])) as Record<typeof BUILDINGS[number], KindLook>,
     sized: { ...(parts ?? { kind: 'structure' }), size: 'large' },
     wall: ringOf('wall'),
     gate: ringOf('gate'),

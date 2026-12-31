@@ -1,6 +1,7 @@
 import type { CellSource } from './cell-source.js';
 import { SIDES, pastSide, type GridSize, type MapPart } from './hex-layout.js';
 import { UNSEEN, assertHexMap, assertPart, kindOf } from './hex-map.js';
+import type { TerrainLook } from './looks.js';
 import type { TerrainKind } from './styles.js';
 
 /** The side of the parts that a source is asked for, in cells, and how many of them at once at most. */
@@ -11,11 +12,17 @@ const [ROUNDS, COLORS] = [2, 3];
 export const RIM = ROUNDS * COLORS + 1;
 
 /** What a cell farther away tells apart in what it stands for. */
-const GROUP = { land: 0, river: 1, road: 2, wall: 3, gate: 4, houses: 5, ferry: 6 } as const;
+const GROUP = { land: 0, river: 1, road: 2, wall: 3, gate: 4, houses: 5, ferry: 6, jetty: 7 } as const;
 const GROUP_NAMES = Object.keys(GROUP);
 const GROUP_OF: Readonly<Partial<Record<TerrainKind, keyof typeof GROUP>>> = {
   river: 'river', road: 'road', track: 'road', bridge: 'road', wall: 'wall', fence: 'wall', gate: 'gate', ferry: 'ferry',
   town: 'houses', city: 'houses', structure: 'houses', manor: 'houses', square: 'houses', industry: 'houses', ruins: 'houses',
+};
+/** A small ferry is a jetty in a harbour and no way across. */
+const groupOf = (look: TerrainLook): number => {
+  const kind = kindOf(look);
+  if (kind === 'ferry' && look && typeof look === 'object' && 'kind' in look && look.size === 'small') return GROUP.jetty;
+  return GROUP[(kind && GROUP_OF[kind]) ?? 'land'];
 };
 /** What a river ends in. */
 const WATER: readonly (TerrainKind | null)[] = ['sea', 'lake'];
@@ -28,7 +35,7 @@ export interface FartherSource extends CellSource {
 }
 
 /**
- * The land of `source` with `by` × `by` of its cells in each: the terrain that most of them have, but rivers, roads, walls, gates and ferries wherever they are, one cell wide unless
+ * The land of `source` with `by` × `by` of its cells in each: the terrain that most of them have, but rivers, roads, walls, gates and ferries, but for `small` ones, wherever they are, one cell wide unless
  * they were wider than `by`. Houses show where they are a third of a cell, and in a cell that has more of them than any beside it, but for one with a gate or a ferry. It is unseen where most
  * of it is. A part has the same cells whichever others are asked for. For each one `source` is asked anew, for parts of 256 × 256 cells counted from its corner, or less at its edges,
  * four at once at most; nothing of them is kept. `by` is an odd number, so that the rows stand as those of `source` do.
@@ -37,7 +44,7 @@ export function fartherSource(source: CellSource, by: number): FartherSource {
   if (!Number.isInteger(by) || by < 3 || by % 2 === 0) throw new Error(`\`by\` is ${String(by)}; it takes an odd number from 3.`);
   const { looks } = source;
   const size: GridSize = { cols: Math.ceil(source.cols / by), rows: Math.ceil(source.rows / by) };
-  const kinds = looks.map(kindOf);
+  const [kinds, groups] = [looks.map(kindOf), looks.map(groupOf)];
 
   /** A part with what is around it, as far as the map goes. */
   const around = ({ west, north, cols, rows }: MapPart): MapPart => {
@@ -62,7 +69,7 @@ export function fartherSource(source: CellSource, by: number): FartherSource {
     partsUnder,
     cellsIn: async part => {
       const left = [...partsUnder(part)];
-      const tally = new Tally(around(part), by, kinds);
+      const tally = new Tally(around(part), by, kinds, groups);
       const askOn = async () => {
         for (let under = left.shift(); under; under = left.shift()) {
           const cells = await source.cellsIn(under);
@@ -85,12 +92,10 @@ class Tally {
   /** For each cell its terrains, each followed by how many of the cells in it have that. */
   private readonly found: number[][];
   private readonly times: Uint32Array;
-  private readonly groups: readonly number[];
 
-  constructor(private readonly part: MapPart, private readonly by: number, private readonly kinds: readonly (TerrainKind | null)[]) {
+  constructor(private readonly part: MapPart, private readonly by: number, private readonly kinds: readonly (TerrainKind | null)[], private readonly groups: readonly number[]) {
     this.found = Array.from({ length: part.cols * part.rows }, () => []);
     this.times = new Uint32Array(kinds.length + 1);
-    this.groups = kinds.map(kind => GROUP[(kind && GROUP_OF[kind]) ?? 'land']);
   }
 
   /** Counts the cells of a part of the map from close up. */
@@ -132,6 +137,8 @@ class Tally {
         most[group][cell] = look;
       }
     });
+    // Where a jetty is all of a river that is in a cell, the river is that beside it.
+    most[GROUP.river] = most[GROUP.river].map((look, cell) => (look >= 0 || most[GROUP.jetty][cell] < 0 ? look : Math.max(-1, ...this.beside(cell).map(other => (other < 0 ? -1 : most[GROUP.river][other])))));
     /** Whether there are more houses in a cell than in any beside it, so that a small settlement can still be found. */
     const isPeak = (cell: number) => houses[cell] > 0 && this.beside(cell).every(other => other < 0 || houses[other] < houses[cell] || houses[other] === houses[cell] && other > cell);
     const isBuilt = found.map((_, cell) => houses[cell] * 3 >= all[cell] && houses[cell] > 0 || isPeak(cell));
@@ -147,7 +154,7 @@ class Tally {
         GROUP.gate, GROUP.ferry, ...isBuilt[cell] ? [GROUP.houses] : [],
         ...road[cell] ? [GROUP.road, GROUP.houses] : [], ...river[cell] ? [GROUP.river] : [], ...wall[cell] ? [GROUP.wall] : [],
         // Where a line is all there is it shows as wide as it is.
-        GROUP.land, GROUP.river, GROUP.road, GROUP.wall, GROUP.houses,
+        GROUP.land, GROUP.river, GROUP.road, GROUP.wall, GROUP.houses, GROUP.jetty,
       ];
       return most[shown.find(group => most[group][cell] >= 0)!][cell];
     };

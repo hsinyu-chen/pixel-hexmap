@@ -1,5 +1,6 @@
 import { farFrom } from '../hex-layout.js';
-import { isFreeFor, rowsOf, TAKEN, type Laid } from './closer-cells.js';
+import { rowsOf, type Laid } from './closer-cells.js';
+import { TAKEN, isFreeFor } from './closer-taken.js';
 import type { Water } from './closer-towns.js';
 import { piecesOf, stepsFrom } from './grid.js';
 

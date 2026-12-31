@@ -40,7 +40,7 @@ export function shoresOf(grid: Grid, kinds: readonly Kind[], { all, of }: Settle
   const { centres, neighbours } = grid;
   const towns: number[] = [];
   const ways = gatherings.flatMap((gathering): Way[] => {
-    const { middle, inner } = gathering;
+    const { middle, inner, scale } = gathering;
     const own = [...all.keys()].filter(town => farFrom(all[town].middle, middle) < inner);
     const cells = [...new Set(own.flatMap(town => [...all[town].cells, ...all[town].cells.flatMap(cell => neighbours[cell]).filter(cell => RING.includes(kinds[cell]))]))];
     const around = [...new Set(cells.flatMap(cell => [...stepsFrom(grid, cell, BESIDE_SEA).keys()]))];
@@ -59,7 +59,7 @@ export function shoresOf(grid: Grid, kinds: readonly Kind[], { all, of }: Settle
     const far = farFrom(target, middle);
     const toward = { x: (target.x - middle.x) / far, y: (target.y - middle.y) / far };
     const places = cells.map(cell => bend.gathered(centres[cell])).map(({ x, y }) => ({ along: (x - middle.x) * toward.x + (y - middle.y) * toward.y, off: Math.abs((x - middle.x) * toward.y - (y - middle.y) * toward.x) }));
-    const half = 0.55 * bend.scale;
+    const half = 0.55 * scale;
     const [front, back, side] = [Math.max(...places.map(({ along }) => along)), Math.max(...places.map(({ along }) => -along)), Math.max(...places.map(({ off }) => off))].map(most => most + half);
     return (far - front) * finer < FROM ? [] : [{ gathering, target, slide: { middle, toward, by: far - front - LEFT / finer, front, back, side, frontEnd: far } }];
   });
@@ -73,7 +73,7 @@ export function shoresOf(grid: Grid, kinds: readonly Kind[], { all, of }: Settle
     const isClose = (other: Way) => [other.slide.middle, other.target].some(point => farFromWay(way, point) < slide.side + other.slide.side + APART) || [slide.middle, target].some(point => farFromWay(other, point) < slide.side + other.slide.side + APART);
     if (others.some(other => isClose(other) && isBefore(other))) return undefined;
     return ROOMS.map((room): Slide => ({ ...slide, backEnd: slide.back + slide.by * room, sideEnd: slide.side + slide.by * room }))
-      .find(one => gatherings.every(other => other === gathering || offFrom(one, other.middle) >= other.inner * bend.scale + ROOM) && edgeOf(one).every(point => others.every(other => isClose(other) || farFromWay(way, point) <= farFromWay(other, point))));
+      .find(one => gatherings.every(other => other === gathering || offFrom(one, other.middle) >= other.inner * other.scale + ROOM) && edgeOf(one).every(point => others.every(other => isClose(other) || farFromWay(way, point) <= farFromWay(other, point))));
   }
 
   function cellIn(point: MapPoint): number {
