@@ -144,7 +144,7 @@ Places lie inside each other: each has smaller ones in it, and is itself in a la
 scale: ${scale !== undefined ? `${scale}, which is ${SCALES[scale].subject}` : `${of === undefined ? 'what the story needs a map of: town only where all of it stays in one, and world also where it begins in a small place and has not left that yet. One of' : `what ${it} is, one of`}
 ${listed(subjectsOf(SCALES))}`}
 map_of: ${of ?? `${scale === undefined ? 'the name of that: of the smallest one in the setting that all the places the story plays in, or can go to, are in' : MAP_OF[scale]}.`}
-in_it: the names of all that the setting has in ${it}, copied letter by letter: first its parts, its places and its waters, then what is in those. What is beside ${it} or farther off is not in it.
+in_it: the names of all that the setting has in ${it}, copied letter by letter. List the parts, the places and the waters of ${it} first, then what is in those. Look through all of the setting for them: some places are described nowhere, and are named only where it tells of a person, of something that happened or of another place. What is beside ${it} or farther off is not in it.
 plan: two or three short sentences: what ${it} is, how large that is, and what the map shows of it.
 climate: of most of it, one of
 ${listed(CLIMATE_SUBJECTS)}
