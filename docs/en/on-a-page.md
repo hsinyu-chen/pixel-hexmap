@@ -151,7 +151,7 @@ What `HexCanvas` and `paintMap` draw is one picture. In it a cell is 24 pixels w
 
 ### Maps made a part at a time
 
-A map of thousands of cells on a side is not made whole to be looked at. A `CellSource` is one that gives its cells a part at a time: `cols`, `rows` and `looks` as a `HexMap` has them, and `cellsIn(part)`, the cells of a rectangle of it by `row * cols + col` from its own corner, at once or later. They can be made when they are asked for, as here, or come from a worker, a database or a server. `near` is [the land around Harrowgate](closer.md).
+A map of thousands of cells on a side is not made whole to be looked at. A `CellSource` is one that gives its cells a part at a time: `cols`, `rows` and `looks` as a `HexMap` has them, and `cellsIn(part)`, the cells of a rectangle of it by `row * cols + col` from its own corner, at once or later. They can be made when they are asked for, as here, or come from a worker, a database or a server. This goes on from the first example of [the land from close up](closer.md).
 
 <!-- examples/random.ts#farther -->
 ```ts
@@ -194,7 +194,7 @@ const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), 
 
 ### Very large maps
 
-`HexView` also shows a map that nobody has whole. In place of a `HexMap` it takes `levels`, the same land in cells of several sizes, each a [`CellSource`](#maps-made-a-part-at-a-time): from close up to the farthest, a cell of each 3, 5, 7 or so on cells of the one before across. It asks for the cells of what is in sight as they are needed, and keeps those used last. `box` and `sheet` are as [above](#large-maps), and the element is as large as the first of the `levels`:
+`HexView` also shows a map that nobody has whole. In place of a `HexMap` it takes `levels`, the same land in cells of several sizes, each a [`CellSource`](#maps-made-a-part-at-a-time): from close up to the farthest, a cell of each 3, 5, 7 or so on cells of the one before across. It asks for the cells of what is in sight as they are needed, and keeps those used last. `box` and `sheet` are as [above](#large-maps), `settings` are those of [`closerWorld`](closer.md) and `map` is the map in them, and the element is as large as the first of the `levels`:
 
 <!-- examples/very-large-map.ts#view -->
 ```ts

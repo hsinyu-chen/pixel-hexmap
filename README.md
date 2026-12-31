@@ -104,13 +104,13 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 ## Guides
 
-All else is in the guides, one topic a page.
+All else is in the [guides](docs/en/README.md), one topic a page, with the [limits](docs/en/README.md#limits) to know.
 
 | Guide | What is in it |
 |---|---|
 | [Terrain, styles and settings](docs/en/terrain.md) | All kinds of terrain, bridges, ferries, the styles, maps of a village, and the settings of a look |
 | [Looks and styles of your own](docs/en/own-looks.md) | Terrain, bridges, ferries and whole styles that you write yourself |
-| [Let a model write one](docs/en/models.md) | How a language model writes a look, a map, or the world of a setting |
+| [Let a model write looks and maps](docs/en/models.md) | How a language model writes a look, a map, or the world of a setting |
 | [Random maps](docs/en/random-maps.md) | Maps from a seed, the map of a world that is written down, and maps that grow |
 | [The land from close up](docs/en/closer.md) | Streets, quarters and buildings of the towns of a map, at 150 metres a cell |
 | [Day, night, fog and water](docs/en/light-and-water.md) | Filters for the time of day and for fog, lights, HDR, and water that moves |

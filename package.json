@@ -47,6 +47,8 @@
   },
   "files": [
     "dist",
+    "docs/en",
+    "docs/zh-TW",
     "recipe.schema.json",
     "CHANGELOG.md"
   ],

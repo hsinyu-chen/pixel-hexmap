@@ -151,7 +151,7 @@ await view.show(map);
 
 ### 一塊一塊做的地圖
 
-一邊幾千格的地圖,不會為了看而整張做出來。`CellSource` 是一次給一塊的地圖:`cols`、`rows`、`looks` 和 `HexMap` 一樣,`cellsIn(part)` 給出其中一個長方形的格子,從那一塊自己的左上角算 `row * cols + col`,可以馬上給,也可以晚點給。格子可以像這裡要了才算,也可以來自 worker、資料庫或伺服器。`near` 是 [Harrowgate 周圍的土地](closer.md)。
+一邊幾千格的地圖,不會為了看而整張做出來。`CellSource` 是一次給一塊的地圖:`cols`、`rows`、`looks` 和 `HexMap` 一樣,`cellsIn(part)` 給出其中一個長方形的格子,從那一塊自己的左上角算 `row * cols + col`,可以馬上給,也可以晚點給。格子可以像這裡要了才算,也可以來自 worker、資料庫或伺服器。這段接在[從近處看](closer.md)的第一個範例後面。
 
 <!-- examples/random.ts#farther -->
 ```ts
@@ -194,7 +194,7 @@ const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), 
 
 ### 很大的地圖
 
-沒有人手上有整張的地圖,`HexView` 也能顯示。不給它 `HexMap`,改給 `levels`:同一片土地的幾種大小的格子,每一種都是一個 [`CellSource`](#一塊一塊做的地圖),從最近的排到最遠的,後一種的一格是前一種的 3、5、7 這樣的奇數格寬。它要用到時才要看得到的格子,並留著最近用過的。`box` 和 `sheet` 和[上面](#大地圖)的一樣,元素的大小照 `levels` 的第一個:
+沒有人手上有整張的地圖,`HexView` 也能顯示。不給它 `HexMap`,改給 `levels`:同一片土地的幾種大小的格子,每一種都是一個 [`CellSource`](#一塊一塊做的地圖),從最近的排到最遠的,後一種的一格是前一種的 3、5、7 這樣的奇數格寬。它要用到時才要看得到的格子,並留著最近用過的。`box` 和 `sheet` 和[上面](#大地圖)的一樣,`settings` 是 [`closerWorld`](closer.md) 的設定,`map` 是裡面的那張地圖,元素的大小照 `levels` 的第一個:
 
 <!-- examples/very-large-map.ts#view -->
 ```ts

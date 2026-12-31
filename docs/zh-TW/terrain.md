@@ -86,7 +86,7 @@ const landing = hexScene({
 
 ## 設定
 
-圖樣可以是一個名稱、名稱加設定,或自己的一份配方。
+圖樣可以是一個名稱、名稱加設定,或自己的一份配方;`vineyard` 是[自己的圖樣那裡的配方](own-looks.md#自己的圖樣)。
 
 <!-- examples/looks.ts#use -->
 ```ts

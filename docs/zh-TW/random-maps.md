@@ -28,7 +28,7 @@ const scene = hexScene({ ...map, style: 'medieval' });
 
 `towns` 是格子的編號,第一個是最好的位置,適合當起點。`rivers` 的每一條是從源頭到河口的一串格子,`roads` 的每一條從一座城鎮到另一座。路會跨過河,那一格兩邊都有。隔著海的城鎮之間沒有路。
 
-生態系是一個圖樣加上它在哪裡:`temperature`、`moisture`、`height` 各從多少到多少,都是 0 到 1;寫 `coast: true` 就只在海邊。每格陸地用表裡第一個符合的(`desert`、`tropical`、`swampy` 這三種氣候的陸地溫度全是 1);最後一列收下剩的,只能有圖樣。圖樣可以是地圖能用的任何一種,包括自己的配方。`DEFAULT_BIOMES` 是預設的那張表,可以從它改起。
+生態系是一個圖樣加上它在哪裡:`temperature`、`moisture`、`height` 各從多少到多少,都是 0 到 1;寫 `coast: true` 就只在海邊。每格陸地用表裡第一個符合的(`desert`、`tropical`、`swampy` 這三種氣候的陸地溫度全是 1);最後一列收下剩的,只能有圖樣。圖樣可以是地圖能用的任何一種,包括自己的配方:`vineyard` 是[自己的圖樣那裡的配方](own-looks.md#自己的圖樣)。`DEFAULT_BIOMES` 是預設的那張表,可以從它改起。
 
 <!-- examples/random.ts#biomes -->
 ```ts

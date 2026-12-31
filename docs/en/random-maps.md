@@ -28,7 +28,7 @@ Every setting can be left out.
 
 `towns` are the numbers of cells, the best place first, a good one to start from. Each of the `rivers` is a list of cells from the spring to the mouth, each of the `roads` one from town to town. Where a road crosses a river it goes over it, and the cell is in both. Towns with the sea between them have no road.
 
-A biome is a look and where it lies: from which `temperature`, `moisture` and `height` to which, all from 0 to 1, and with `coast: true` only by the sea. Each cell of land is the first in the table that suits it (in the `desert`, `tropical` and `swampy` climates all land has the temperature 1); the last one takes what is left and has only a look. The looks are any that a map can have, a recipe of your own included. `DEFAULT_BIOMES` is the usual table, to start one of your own from.
+A biome is a look and where it lies: from which `temperature`, `moisture` and `height` to which, all from 0 to 1, and with `coast: true` only by the sea. Each cell of land is the first in the table that suits it (in the `desert`, `tropical` and `swampy` climates all land has the temperature 1); the last one takes what is left and has only a look. The looks are any that a map can have, a recipe of your own included: `vineyard` is [the one of such a look](own-looks.md#a-look-of-your-own). `DEFAULT_BIOMES` is the usual table, to start one of your own from.
 
 <!-- examples/random.ts#biomes -->
 ```ts

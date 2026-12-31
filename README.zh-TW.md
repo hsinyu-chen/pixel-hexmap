@@ -104,13 +104,13 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 ## 文件
 
-其他的都在文件裡,一頁一個主題。
+其他的都在[文件](docs/zh-TW/README.md)裡,一頁一個主題,使用前要知道的[限制](docs/zh-TW/README.md#限制)也在那裡。
 
 | 文件 | 內容 |
 |---|---|
 | [地形、風格與設定](docs/zh-TW/terrain.md) | 所有的地形、橋、渡口、風格、村子的地圖,以及圖樣的設定 |
 | [自己的圖樣與風格](docs/zh-TW/own-looks.md) | 自己寫地形、橋、渡口和整套風格 |
-| [讓模型寫一份](docs/zh-TW/models.md) | 讓語言模型寫圖樣、地圖,或照設定寫出世界 |
+| [讓模型寫圖樣與地圖](docs/zh-TW/models.md) | 讓語言模型寫圖樣、地圖,或照設定寫出世界 |
 | [隨機地圖](docs/zh-TW/random-maps.md) | 用種子做地圖、畫出已經有設定的世界、把地圖變大 |
 | [從近處看](docs/zh-TW/closer.md) | 地圖上的城從近處看:街道、城區和建築,一格 150 公尺 |
 | [日夜、迷霧與水](docs/zh-TW/light-and-water.md) | 時刻與迷霧的濾鏡、燈光、HDR,還有會動的水 |

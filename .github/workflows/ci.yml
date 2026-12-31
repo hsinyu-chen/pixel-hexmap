@@ -26,7 +26,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          passed=$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha')
+          passed=$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha' || true)
           if [ -n "$passed" ] && files=$(git diff --name-only "$passed" HEAD -- . ':!demo' ':!docs' ':!*.md') && [ -z "$files" ]; then
             echo 'package=false' >> "$GITHUB_OUTPUT"
           else
@@ -38,7 +38,7 @@ jobs:
     needs: changes
     uses: ./.github/workflows/checks.yml
     with:
-      package: ${{ needs.changes.outputs.package == 'true' }}
+      package: ${{ needs.changes.outputs.package != 'false' }}
 
   page:
     needs: checks

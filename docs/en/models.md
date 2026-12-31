@@ -1,4 +1,4 @@
-# Let a model write one
+# Let a model write looks and maps
 
 English | [繁體中文](../zh-TW/models.md) | [All guides](README.md)
 

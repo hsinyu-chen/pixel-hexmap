@@ -5,6 +5,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 ## Unreleased
 
 - The package needs Node 24 or later, where it is used without a browser; its checks run on that alone.
+- The README is an introduction now. All else that it had is in guides in [`docs/en`](docs/en/README.md) and [`docs/zh-TW`](docs/zh-TW/README.md), which are in the package too.
 
 ## 1.10.1
 

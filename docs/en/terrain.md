@@ -86,7 +86,7 @@ With `scale: 'village'` a cell holds one house instead of a part of a town. Ever
 
 ## Settings
 
-A look can be a name, a name with settings, or a recipe of your own.
+A look can be a name, a name with settings, or a recipe of your own; `vineyard` is [the one of such a look](own-looks.md#a-look-of-your-own).
 
 <!-- examples/looks.ts#use -->
 ```ts

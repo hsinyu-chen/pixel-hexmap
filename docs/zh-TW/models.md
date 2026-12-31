@@ -1,4 +1,4 @@
-# 讓模型寫一份
+# 讓模型寫圖樣與地圖
 
 [English](../en/models.md) | 繁體中文 | [所有文件](README.md)
 
