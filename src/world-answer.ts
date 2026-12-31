@@ -162,7 +162,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
 }
 
 /** Whether `scope` is of one town though the setting tells of something outside of it: ask once more then, for a map of the `world`. How much is outside only that answer shows, as a model names more or less of it here. */
-export function isTownOfMore({ across, unit, outside }: PlannedScope): boolean {
+export function isTownOfMore({ across, unit, outside }: WorldScope): boolean {
   return across === SCALES.town.across && unit === SCALES.town.unit && outside.length > 0;
 }
 

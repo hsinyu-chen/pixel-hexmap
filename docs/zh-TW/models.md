@@ -114,6 +114,8 @@ if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.
 
 `guess` 仍然只看設定;定下來的點和設定的說法不合時,會列出 `not-as-said`。改動之後,島和島上的港口也可能列出來,因為放的時候就把它們移到一起了。
 
-地點越多,第二次的回答越長,`max_tokens` 要留夠。
+地點越多,第二次的回答越長,`max_tokens` 要留夠。一張圖最多 40 個地點、14 塊土地、8 座湖、8 條河;地點先放設定說了在哪裡的。
+
+`scope.named` 是圖上每樣東西的名字,後面再接模型說在裡面、圖上卻沒有的:可能是放不下,偶爾是把家族或教派當成了地點。想告訴玩家哪些沒放進去,記得連各地點的 `inside` 一起比對,那些名字也不在圖上。
 
 城鎮裡面有什麼要另外問,一座問一次。`townPrompt('Harrowgate')` 問它的城區、建築和有名字的地方、緊鄰的土地,還有幾座橋,使用者訊息一樣是整份設定;`townFromAnswer(answer, 'Harrowgate')` 讀回答。`townPrompt` 的第二個參數可以給這個地點的 `inside`,也就是已經知道裡面有的名字。每樣東西都有在城的哪一邊(`side`)和多外面(`out`),設定沒寫是 null;靠哪種水(`by`),沒有是 `none`;從別的東西怎麼過來(`near`),有方位(`direction`)和幾公尺(`metres`),設定寫幾分鐘的另外有 `minutes`。建築和有名字的地方還有在哪一區(`in`)。`words` 是模型抄下來的設定原文,值是模型自己補的就沒有,設定不能外流時這一欄也不能。回答讀不懂時 `townFromAnswer` 給 null;模型能選的值列在 `QUARTER_LOOKS`、`OUTS`、`TOWN_COVERS`、`GROUND_SIZES`。這裡面沒有座標:[`closerWorld`](closer.md) 的 `towns` 要的 `at` 由你自己算。
