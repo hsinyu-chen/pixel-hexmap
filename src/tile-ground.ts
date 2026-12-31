@@ -16,22 +16,32 @@ export interface FootedTerrain {
  * `land` has for each cell the one terrain that stands for all with the ground of its own, where several have the same. Those more than `most` rings in stay on their own.
  */
 export function shownGround(terrain: Int16Array, part: MapPart, terrains: readonly FootedTerrain[], land = terrain, most = Infinity): Int16Array {
-  const ground = land.slice();
-  const footingOf = (at: number) => terrains[terrain[at]]?.footing;
-  const isOpen = terrain.map(look => (terrains[look]?.footing === 'around' ? 1 : 0));
-  if (!isOpen.includes(1)) return ground;
+  return groundOn(cellsOf(terrain, terrains.map(({ footing }) => footing === 'around')), terrain, part, terrains, land, most);
+}
 
+/** The cells whose terrain in `terrain`, by its index in `which`, is one of those. */
+export function cellsOf(terrain: Int16Array, which: readonly boolean[]): readonly number[] {
+  const cells: number[] = [];
+  for (let at = 0; at < terrain.length; at++) if (terrain[at] >= 0 && which[terrain[at]]) cells.push(at);
+  return cells;
+}
+
+/** The {@link shownGround} of a map whose cells of terrains that stand on the land around them are `open`. */
+export function groundOn(open: readonly number[], terrain: Int16Array, part: MapPart, terrains: readonly FootedTerrain[], land: Int16Array, most: number): Int16Array {
+  const ground = land.slice();
+  if (open.length === 0) return ground;
+
+  const footings = terrains.map(({ footing }) => footing);
+  const isOpen = new Uint8Array(terrain.length);
+  for (const at of open) isOpen[at] = 1;
   const near = (at: number) => besideIn(part, at).filter(cell => cell >= 0);
-  const isSettled = (at: number) => !isOpen[at] && (footingOf(at) === 'around' || footingOf(at) === 'land');
+  const isSettled = (at: number) => !isOpen[at] && (footings[terrain[at]] === 'around' || footings[terrain[at]] === 'land');
   const mostAround = (at: number) => {
     const around = near(at).filter(isSettled).map(cell => ground[cell]);
     const count = (index: number) => around.filter(other => other === index).length;
     return around.reduce((best, index) => (count(index) - count(best) || terrains[best].height - terrains[index].height || best - index) > 0 ? index : best);
   };
-  let edge: number[] = [];
-  isOpen.forEach((open, at) => {
-    if (open && near(at).some(isSettled)) edge.push(at);
-  });
+  let edge = open.filter(at => near(at).some(isSettled));
   for (let ring = 0; ring < most && edge.length > 0; ring++) {
     const found = edge.map(mostAround);
     edge.forEach((at, i) => {

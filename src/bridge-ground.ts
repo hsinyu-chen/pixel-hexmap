@@ -1,7 +1,7 @@
 import type { Beside } from './bridge-cells.js';
 import { ALL_SIDES, SIDES, besideIn, runsOf, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
-import { shownGround, type FootedTerrain } from './tile-ground.js';
+import { cellsOf, groundOn, type FootedTerrain } from './tile-ground.js';
 import { remembered } from './tile-values.js';
 
 /** How many cells into bridges beside each other what is around them goes on. */
@@ -18,16 +18,19 @@ type Sides = readonly (Beside | null)[];
  * Whether that is water or land follows from `besides` alone, so that two maps with the same there have the same shores.
  */
 export function groundUnderBridges(ground: Int16Array, part: MapPart, terrains: readonly FootedTerrain[], besides: readonly Beside[]): Int16Array {
-  const cells = Array.from(ground.keys()).filter(cell => ground[cell] !== UNSEEN && besides[ground[cell]] === 'bridge');
+  const cells = cellsOf(ground, besides.map(beside => beside === 'bridge'));
   if (cells.length === 0) return ground;
   // Water does not come to a cell through one that has the shore.
+  const dry = dryOf(cells, ground, part, besides);
   const [shut, shutOff] = [terrains.length, ground.slice()];
-  for (const cell of dryOf(cells, ground, part, besides)) shutOff[cell] = shut;
+  for (const cell of dry) shutOff[cell] = shut;
+  const kinds = besides.map(beside => BESIDES.indexOf(beside));
   /** A terrain at `height` where nothing goes on under a bridge but `these`. */
   const footed = (beside: Beside, height: number, these: readonly Beside[]): FootedTerrain => ({ height, footing: beside === 'bridge' ? 'around' : these.includes(beside) ? 'land' : 'built' });
-  const shownOf = (these: readonly Beside[], from = ground) => shownGround(from, part, [...besides.map((beside, of) => footed(beside, terrains[of].height, these)), { height: 0, footing: 'built' }], ground, RINGS);
-  const over = shownOf(['water'], shutOff);
-  const most = shownGround(ground.map(of => (of === UNSEEN ? UNSEEN : BESIDES.indexOf(besides[of]))), part, BESIDES.map((beside, height) => footed(beside, height, ['water', 'land'])), undefined, RINGS);
+  const shownOf = (these: readonly Beside[], from = ground, open = cells) => groundOn(open, from, part, [...besides.map((beside, of) => footed(beside, terrains[of].height, these)), { height: 0, footing: 'built' }], ground, RINGS);
+  const over = shownOf(['water'], shutOff, cells.filter(cell => shutOff[cell] !== shut));
+  const around = ground.map(of => (of === UNSEEN ? UNSEEN : kinds[of]));
+  const most = groundOn(cells, around, part, BESIDES.map((beside, height) => footed(beside, height, ['water', 'land'])), around, RINGS);
   const [water, land, strips] = [shownOf(['water']), shownOf(['land']), shownOf(['way', 'wall'])];
   const under = ground.slice();
   // Water in the cells that lie over it, then what more of is beside them, water or land, and what runs through its cells as a strip only without either.

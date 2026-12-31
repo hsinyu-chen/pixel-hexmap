@@ -391,7 +391,7 @@ describe('closerTown', () => {
         const { all, grid } = insideOf(worldOf(country, 1, { cell, quarters: [{ at: at(0, 0), look: { kind: 'city', density: 'dense' } }] }));
         const isHouse = ({ kind }: { readonly kind: string | null }) => kind === 'city';
         expect(all.filter(one => isHouse(one) && !one.isIn)).toEqual([]);
-        expect(all.filter(({ isIn, kind }) => isIn && !['city', 'road', 'river'].includes(kind!)).map(({ kind }) => kind)).toEqual([]);
+        expect(all.filter(({ isIn, kind }) => isIn && !['city', 'road', 'bridge', 'river'].includes(kind!)).map(({ kind }) => kind)).toEqual([]);
         const rivers = all.filter(({ kind }) => kind === 'river');
         expect(new Set(rivers.map(({ isIn }) => isIn))).toEqual(new Set([true, false]));
         // None of it is far from the houses.
@@ -542,6 +542,7 @@ describe('closerTown', () => {
     expect(farFrom(west.middle, east.middle)).toBeGreaterThan(5);
   });
 
+  const WAYS = ['road', 'bridge'];
   /** The bridges of a town: the pieces of river that are gone from it beside the same one without any. */
   const bridgesIn = (one: HexMap, cell: number, seed: number, bridges?: number) => {
     const world = worldOf(one, seed, { cell, spots: ACROSS, ...(bridges === undefined ? {} : { bridges }) });
@@ -549,7 +550,7 @@ describe('closerTown', () => {
     const { one: near } = around(world, plan);
     const without = worldOf(one, seed, { cell, bridges: 0 });
     const bare = around(without, planOf(without)).one;
-    const over = [...near.cells.keys()].filter(at => kindIn(bare, at) === 'river' && kindIn(near, at) === 'road');
+    const over = [...near.cells.keys()].filter(at => kindIn(bare, at) === 'river' && WAYS.includes(kindIn(near, at)!));
     const pieces = piecesOf({ ...near, looks: ['road', 'grass'], cells: [...near.cells.keys()].map(at => (over.includes(at) ? 0 : 1)) }, ['road']);
     return { plan, near, bridges: new Set(pieces.values()).size, walk: plan.walk(plan.spots[0]!.at, plan.spots[1]!.at) };
   };
@@ -563,7 +564,7 @@ describe('closerTown', () => {
         expect(bridges, `${name} ${seed}`).toBeLessThanOrEqual(most);
         expect(walk, `${name} ${seed}`).not.toBeNull();
         // Every street goes on to every other one.
-        expect(new Set(piecesOf(near, ['road']).values()).size, `${name} ${seed}`).toBe(1);
+        expect(new Set(piecesOf(near, WAYS).values()).size, `${name} ${seed}`).toBe(1);
       }
     }
   });

@@ -823,6 +823,7 @@ export class Land {
     const isOffWays = ({ x, foot: y }: Standing) => !climbs?.covers({ x, y }) && !climbs?.isByWay({ x, y });
     const isOffBridges = (one: Standing) => !bridges?.isIn(boxOfStanding(one));
     const byGround = this.standingByGround(cell);
+    if (!climbs && !byGround.some(one => bridges?.mayBeIn(boxOfStanding(one)))) return { standing: byGround, last: null };
     const offWays = byGround.filter(isOffWays);
     const free = offWays.filter(isOffBridges);
     if (free.length > 0 || byGround.length === 0) return { standing: free, last: null };

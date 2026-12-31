@@ -2,7 +2,7 @@ import { BridgeWalk, StretchLine, type StretchCells } from './bridge-line.js';
 import { BridgePainter, type BridgePiece } from './bridge-paint.js';
 import { RULES } from './bridge-rules.js';
 import { Stretch, reachOf, type BridgeColors } from './bridge-stretch.js';
-import { SIDES, cellsIn, colIn, rowIn, type CellRect, type MapPart, type MapPoint } from './hex-layout.js';
+import { SIDES, cellsIn, colIn, numberIn, rowIn, type CellRect, type MapPart, type MapPoint } from './hex-layout.js';
 import { around, boxOfCells, cellsReaching, meet, widened, type Box, type Reach } from './tile-box.js';
 import type { Land } from './tile-land.js';
 import { LIT, type BridgeLook } from './tile-look.js';
@@ -63,13 +63,15 @@ export class Bridges {
   }
 
   /** Whether a bridge can be drawn in `box`, in cells: most of a map is far from any, and this tells it at once. */
-  mayBeIn({ left, top, right, bottom }: Box): boolean {
+  mayBeIn(box: Box): boolean {
     const { land: { part, scene: { bridges } } } = this;
     if (!this.squares) {
       this.squares = new Uint8Array(part.cols * part.rows);
-      for (const { cell } of bridges) for (const at of squaresIn(part, widened(boxOfCell(part, cell), BRIDGE_REACH))) this.squares[at] = 1;
+      for (const { cell } of bridges) for (const at of cellsIn(part, squaresOf(part, widened(boxOfCell(part, cell), BRIDGE_REACH)))) this.squares[at] = 1;
     }
-    return squaresIn(part, { left, top, right, bottom }).some(at => this.squares![at] === 1);
+    const { west, north, east, south } = squaresOf(part, box);
+    for (let row = north; row <= south; row++) for (let col = west; col <= east; col++) if (this.squares[numberIn(part, col, row)] === 1) return true;
+    return false;
   }
 
   /** The stretches that have a cell in `rect`. */
@@ -126,11 +128,10 @@ function boxOfCell(part: MapPart, cell: number): Box {
   return boxOfCells({ west: col, north: row, east: col, south: row });
 }
 
-/** The places of the squares, one to a column and a row of `part`, that `box` has something of; what is past the edge counts to those along that. */
-function squaresIn(part: MapPart, { left, top, right, bottom }: Box): readonly number[] {
-  const { west, north, cols, rows } = part;
-  const [colOf, rowOf] = [(x: number) => clamp(Math.floor(x), west, west + cols - 1), (y: number) => clamp(Math.floor(y), north, north + rows - 1)];
-  return cellsIn(part, { west: colOf(left), north: rowOf(top), east: colOf(right), south: rowOf(bottom) });
+/** The columns and rows of `part` that `box` has something of; what is past the edge counts to those along that. */
+function squaresOf({ west, north, cols, rows }: MapPart, { left, top, right, bottom }: Box): CellRect {
+  const [east, south] = [west + cols - 1, north + rows - 1];
+  return { west: clamp(Math.floor(left), west, east), north: clamp(Math.floor(top), north, south), east: clamp(Math.floor(right), west, east), south: clamp(Math.floor(bottom), north, south) };
 }
 
 function colorsOf({ body, trim, roof, shines, lamp, inlay }: BridgeLook, water: Rgb): BridgeColors {

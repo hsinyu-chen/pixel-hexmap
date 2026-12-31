@@ -3,6 +3,7 @@ import { UNSEEN } from '../hex-map.js';
 import type { TerrainKind } from '../styles.js';
 import { clamp } from '../tile-values.js';
 import { bendOf } from './closer-bend.js';
+import { crossingsOf } from './closer-crossings.js';
 import { drawnLines, spotOf, throughOneGate, type DrawnLine, type Spot } from './closer-drawn.js';
 import type { CloserJob, JobQuarter } from './closer-job.js';
 import { LandUnder } from './closer-land.js';
@@ -241,14 +242,25 @@ export function laidOut(job: CloserJob): Laid {
   const cellsOf = (spots: readonly Spot[]) => spots.map(cellAt).filter(cell => cell !== null);
   const roads = new Map([...cellsOf(job.bridges).map(cell => [cell, -1] as const), ...drawn.roads]);
   for (const cell of cellsOf(job.ferries)) roads.delete(cell);
+  /** By a cell of a river with a road in it: the look of the bridge that the map has there. */
+  const overRivers = new Map<number, number | undefined>();
+  /** By a cell of a road: the look of a bridge that it goes on over, and whether it is a track. */
+  const onward = new Map<number, { readonly look: number; readonly isTrack: boolean }>();
   for (const [cell, look] of roads) {
     const bridge = isWet(cell) || taken[cell] === TAKEN.river ? drawn.bridges.get(cell) : undefined;
     if (cells[cell] === UNSEEN || isWet(cell) && bridge === undefined) continue;
+    const isStreet = look < 0 || taken[cell] === TAKEN.houses && kinds.get(look) !== 'road';
     if (taken[cell] === TAKEN.wall) cells[cell] = own[cell] + SLOT.gate;
     else if (bridge !== undefined) cells[cell] = bridge;
-    else if (look < 0 || taken[cell] === TAKEN.houses && kinds.get(look) !== 'road') cells[cell] = own[cell] + SLOT.road;
-    else cells[cell] = look;
+    else cells[cell] = isStreet ? own[cell] + SLOT.road : look;
+    onward.set(cell, { look: bridge ?? (isStreet ? own[cell] : look) + SLOT.bridge, isTrack: bridge === undefined && !isStreet && kinds.get(look) === 'track' });
+    if (taken[cell] === TAKEN.river) overRivers.set(cell, bridge);
     taken[cell] = TAKEN.road;
+  }
+  for (const { over, ends } of crossingsOf(grid, new Set(overRivers.keys()), cell => taken[cell] === TAKEN.road, cell => taken[cell] === TAKEN.river || (isWet(cell) && taken[cell] !== TAKEN.road))) {
+    const [one, other] = ends.map(cell => onward.get(cell)!);
+    const look = over.map(cell => overRivers.get(cell)).find(own => own !== undefined) ?? (one.isTrack ? other : one).look;
+    for (const cell of over) cells[cell] = overRivers.get(cell) ?? look;
   }
 
   const isNoPond = (cell: number) => taken[cell] !== TAKEN.open || cells[cell] !== own[cell] + SLOT.lake;

@@ -1,9 +1,9 @@
 import type { BridgeWay } from './bridge-cells.js';
 import { HALF } from './bridge-stretch.js';
-import { SIDES, cellsIn, centerIn, placeOf, type MapPart, type MapPoint } from './hex-layout.js';
+import { SIDES, cellsIn, centerIn, colIn, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import type { HexScene } from './hex-scene.js';
 import { CELL_SIDE } from './tile-recipe.js';
-import { remembered } from './tile-values.js';
+import { clamp, remembered } from './tile-values.js';
 
 /** How many cells past the middle of its own the room of a bridge goes on by the side it leaves by: to the next cell of it, or over the end of the way on the shore. */
 const ONWARD = { bridge: 0.5, shore: 0.9 } as const;
@@ -22,22 +22,33 @@ export class BridgeRoom {
 
   private readonly part: MapPart;
   private readonly ways: ReadonlyMap<number, readonly BridgeWay[]>;
+  /** By column and row: how many of these a square is off the nearest cell of a bridge at least. */
+  private readonly off: Uint8Array;
 
   private constructor(private readonly scene: HexScene) {
     this.part = placeOf(scene);
     this.ways = new Map(scene.bridges.map(({ cell, ways }) => [cell, ways]));
+    this.off = squaresOff(this.part, this.ways.keys());
   }
 
   /** How high something with its foot at a point, `half` as wide to either side as it is high, can be without hiding any of a bridge, none where it would stand on one or on the end of the way that comes to it, in pixels at {@link CELL_SIDE} a cell and at most `most`. */
   highestAt({ x, y }: MapPoint, half: number, most: number): number {
+    const [aside, up] = [most * half / CELL_SIDE + AT_POINT, most / CELL_SIDE + AT_POINT];
+    if (this.offAt(x, y) > Math.max(aside, up) + AT_POINT) return most;
     let room = most;
-    for (const cell of this.cellsNear(x, y, most * half / CELL_SIDE + AT_POINT, most / CELL_SIDE + AT_POINT)) {
+    for (const cell of this.cellsNear(x, y, aside, up)) {
       const wide = this.halfOf(cell);
       for (const place of this.placesOn(cell)) {
         if (y > place.y - wide) room = Math.min(room, (y - place.y - wide + Math.max(0, Math.abs(x - place.x) - wide) / half) * CELL_SIDE);
       }
     }
     return room;
+  }
+
+  /** How many columns or rows a point is off the nearest bridge at least: most of a map is far from any, and this tells it at once. */
+  private offAt(x: number, y: number): number {
+    const { off, part: { west, north, cols, rows } } = this;
+    return off[clamp(Math.floor(y) - north, 0, rows - 1) * cols + clamp(Math.floor(x) - west, 0, cols - 1)];
   }
 
   /** The cells of bridges no more than so far beside a point, and so far north of it. */
@@ -60,4 +71,23 @@ export class BridgeRoom {
     const { looks, terrain, view } = this.scene;
     return HALF[looks[terrain[cell]].bridge!.size] / CELL_SIDE * view.widens + BESIDE;
   }
+}
+
+/** By column and row of `part`: how many columns or rows, whichever are more, a square is off the nearest of `cells`, up to 255. */
+function squaresOff(part: MapPart, cells: Iterable<number>): Uint8Array {
+  const { cols, rows } = part;
+  const wide = cols + 2;
+  // A square more on each side, so that all have others around them.
+  const off = new Uint8Array(wide * (rows + 2)).fill(255);
+  const placeOn = (col: number, row: number) => (row + 1) * wide + col + 1;
+  for (const cell of cells) off[placeOn(colIn(part, cell) - part.west, rowIn(part, cell) - part.north)] = 0;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0, at = placeOn(0, row); col < cols; col++, at++) off[at] = Math.min(off[at], Math.min(off[at - 1], off[at - wide - 1], off[at - wide], off[at - wide + 1], 254) + 1);
+  }
+  for (let row = rows - 1; row >= 0; row--) {
+    for (let col = cols - 1, at = placeOn(col, row); col >= 0; col--, at--) off[at] = Math.min(off[at], Math.min(off[at + 1], off[at + wide + 1], off[at + wide], off[at + wide - 1], 254) + 1);
+  }
+  const own = new Uint8Array(cols * rows);
+  for (let row = 0; row < rows; row++) own.set(off.subarray(placeOn(0, row), placeOn(cols, row)), row * cols);
+  return own;
 }

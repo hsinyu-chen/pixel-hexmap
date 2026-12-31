@@ -4,16 +4,16 @@ import { RING } from './closer-towns.js';
 
 /** What a closer map makes of a look, by how far after it that is among the looks of the map: the look itself comes first. */
 export const SLOT = {
-  own: 0, road: 1, large: 2,
-  grass: 3, forest: 4, hills: 5, barren: 6, lake: 7, farmland: 8, city: 9, poorer: 10, older: 11, sized: 12, wall: 13, gate: 14,
-  loose: 15, homes: 16, close: 17, town: 18, outlying: 19, manor: 20, works: 21,
+  own: 0, road: 1, bridge: 2, large: 3,
+  grass: 4, forest: 5, hills: 6, barren: 7, lake: 8, farmland: 9, city: 10, poorer: 11, older: 12, sized: 13, wall: 14, gate: 15,
+  loose: 16, homes: 17, close: 18, town: 19, outlying: 20, manor: 21, works: 22,
 } as const;
 type Slot = keyof typeof SLOT;
 const SLOTS = Object.keys(SLOT) as Slot[];
 /** What the houses of a settlement are. */
 export type Houses = 'city' | 'town';
 /** How many of these there are of a look that is said of a town, but for {@link plainHouses}. */
-const OF_TOWNS = 3;
+const OF_TOWNS = 4;
 
 /** The looks of a closer map: those of the first one with what is made of each, then those that are said of towns. A look keeps its number when it is drawn another way, and when others come after it. */
 export class CloserLooks {
@@ -49,6 +49,7 @@ function madeOf(look: TerrainLook): readonly TerrainLook[] {
   const ringOf = (kind: 'wall' | 'gate') => (parts && RING.includes(kindOf(parts)) ? { ...parts, kind } : like({ kind }));
   const made: Readonly<Record<Exclude<Slot, 'own'>, KindLook>> = {
     road: like({ kind: 'road' }),
+    bridge: like({ kind: 'bridge', ...(parts?.kind === 'track' && { size: 'small' }) }),
     large: like({ kind: 'structure', size: 'large' }),
     grass: like({ kind: 'grass' }),
     forest: like({ kind: 'forest' }),

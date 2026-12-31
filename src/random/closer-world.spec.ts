@@ -108,17 +108,17 @@ describe('closerWorld', () => {
 
     it('of towns that nothing is said to be at a water in, also with things in the water and on each other', () => {
       const world = closerWorld({ map, cellSize: 5, seed: 'fixed', towns: [{ cell: SECOND, quarters: [{ at: { x: 0, y: 0 }, look: 'city' }], buildings: rowOf(3) }] });
-      expect(numberOf(world, [CAPITAL, SECOND, CASTLE].map(cell => world.closer(centerOf(map, cell))))).toBe('3f805c5');
+      expect(numberOf(world, [CAPITAL, SECOND, CASTLE].map(cell => world.closer(centerOf(map, cell))))).toBe('de2b95d');
       expect(world.job(partAt(world, world.closer(centerOf(map, SECOND)), 80, 60)).bridges.length).toBeGreaterThan(5);
       const [one, cell] = COASTS.beach;
       const inWater = { x: 1.25, y: 0 };
       const odd = closerWorld({ map: one, cellSize: 5, seed: 1, towns: [{ cell, quarters: [{ at: inWater, look: 'city' }, { at: { x: -0.4, y: 0 }, look: 'town' }, { at: { x: -0.4, y: 0 }, look: 'industry' }], buildings: [{ at: inWater }, { at: { x: 1.1, y: 0.2 } }] }] });
-      expect(numberOf(odd, [odd.towns[0].middle])).toBe('e8687f2');
+      expect(numberOf(odd, [odd.towns[0].middle])).toBe('8f2f8eb');
     });
 
     it('of a town by the sea', () => {
       const { world } = byTheSea(1);
-      expect(numberOf(world, [world.towns[0].middle])).toBe('70e1f4a1');
+      expect(numberOf(world, [world.towns[0].middle])).toBe('dd29920c');
     });
   });
 
@@ -213,7 +213,7 @@ describe('closerWorld', () => {
     const found = { rivers: 0, roads: 0 };
     for (const cell of [...places, ...Array.from({ length: 16 }, (_, i) => Math.round(map.cells.length * (i + 0.5) / 16))]) {
       const part = near(cell, { cols: 150, rows: 120 });
-      const [rivers, roads] = [apart(map, part, ['river'], ['river', 'sea', 'lake', 'road', 'track']), apart(map, part, ['road', 'track', 'gate'], ['road', 'track', 'gate'])];
+      const [rivers, roads] = [apart(map, part, ['river'], ['river', 'sea', 'lake', 'road', 'track', 'bridge']), apart(map, part, ['road', 'track', 'gate'], ['road', 'track', 'gate', 'bridge'])];
       expect(rivers.broken).toEqual([]);
       expect(roads.broken).toEqual([]);
       found.rivers += rivers.pairs;
@@ -414,6 +414,30 @@ describe('closerWorld', () => {
     expect(part.cells.map(cell => cell !== UNSEEN)).toEqual(within.map(cell => one.cells[cell] !== UNSEEN));
   });
 
+  it.each<[string, string, Readonly<Record<string, TerrainLook>>, TerrainLook]>([
+    ['small for a track', `
+      g g g r g g g
+      t t t t t t t
+      g g g r g g g`, { t: 'track' }, { kind: 'bridge', size: 'small' }],
+    ['in the style of a road', `
+      g g g r g g g
+      t t t t t t t
+      g g g r g g g`, { t: { kind: 'road', style: 'eastern' } }, { kind: 'bridge', style: 'eastern' }],
+    ['in the style of a city where one of its streets goes on as a track', `
+      g g g g r g g g
+      g c c c r g g g
+      g c c c t t t t
+      g c c c r g g g
+      g g g g r g g g`, { t: 'track', c: { kind: 'city', style: 'oasis' } }, { kind: 'bridge', style: 'oasis' }],
+  ])('has the bridge of a road over a river %s, on each part the same', (_, rows, looks, bridge) => {
+    const one = drawn(rows, { g: 'grass', r: 'river', ...looks });
+    const middle = Math.floor(one.cells.length / 2);
+    const { map: part, world } = partOf({ map: one, cellSize: 5, at: centerOf(one, middle), cols: 60, rows: 40, seed: 1, towns: Object.hasOwn(looks, 'c') ? [{ cell: middle - 2 }] : [] });
+    const bridges = [...part.cells.keys()].filter(cell => kindIn(part, cell) === 'bridge').map(cell => part.looks[part.cells[cell]]);
+    expect(new Set(bridges.map(look => JSON.stringify(readLook(look).look)))).toEqual(new Set([JSON.stringify(bridge)]));
+    expectSame(world, partAt(world, world.closer(centerOf(one, middle)), 24, 16), 3);
+  });
+
   describe('has a bridge over the river alone, and all else as with the road that goes to it,', () => {
     const large: TerrainLook = { kind: 'bridge', size: 'large' };
     const other: TerrainLook = { kind: 'bridge', style: 'cyberpunk' };
@@ -430,7 +454,7 @@ describe('closerWorld', () => {
         g c c B c c = g g
         g c c r c c = g g
         = = = L = = = g g
-        g g g r g g g g g`, 'road', [large, other]],
+        g g g r g g g g g`, 'road', [large, other, { kind: 'bridge' }]],
       ['between two cells of a bridge', `
         g g g g r g g g
         g g g g r g g g
@@ -457,7 +481,7 @@ describe('closerWorld', () => {
       const cells = [...bridges.part.map.cells.keys()];
       const over = cells.filter(cell => kindIn(bridges.part.map, cell) === 'bridge');
       expect(new Set(over.map(cell => lookIn(bridges.part, cell)))).toEqual(new Set(looks.map(look => JSON.stringify(look))));
-      expect(over.filter(cell => !['road', 'track'].includes(kindIn(ways.part.map, cell) ?? ''))).toEqual([]);
+      expect(over.filter(cell => !['road', 'track', 'bridge'].includes(kindIn(ways.part.map, cell) ?? ''))).toEqual([]);
       expect(cells.filter(cell => kindIn(bridges.part.map, cell) !== 'bridge' && lookIn(bridges.part, cell) !== lookIn(ways.part, cell))).toEqual([]);
       const all = ['road', 'track', 'bridge', 'gate'];
       expect(apart(bridges.one, bridges.part, all, all).broken).toEqual([]);
@@ -547,7 +571,7 @@ describe('closerWorld', () => {
       expect(part.map.style).toBe(id);
       const river = [...part.middles].filter(([cell]) => kindIn(one, cell) === 'river').map(([, at]) => at);
       expect(river.length).toBeGreaterThan(4);
-      const over = ['river', 'sea', 'road', 'track', 'gate'];
+      const over = ['river', 'sea', 'road', 'track', 'gate', 'bridge'];
       const start = [...stepsFrom(gridOf(part.map), river[0], 4).keys()].find(cell => kindIn(part.map, cell) === 'river')!;
       const pieces = piecesOf(part.map, over);
       expect(river.every(cell => [...stepsFrom(gridOf(part.map), cell, 4).keys()].some(at => pieces.get(at) === pieces.get(start)))).toBe(true);

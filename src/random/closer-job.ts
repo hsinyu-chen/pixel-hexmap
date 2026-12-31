@@ -6,7 +6,7 @@ import type { Slide } from './closer-slide.js';
 import type { Gathering, Kind } from './closer-towns.js';
 
 /** Goes up whenever the same job gives other cells. */
-export const VERSION = 2;
+export const VERSION = 3;
 
 /** One of the quarters of a {@link CloserJob}. */
 export interface JobQuarter {
