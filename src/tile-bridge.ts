@@ -15,7 +15,7 @@ import { clamp, remembered } from './tile-values.js';
 /** How far past the cells it is in a bridge is drawn, in cells. */
 export const BRIDGE_REACH: Reach = { side: 1.5, up: 4.5, down: 2 };
 /** The same of a ferry: no further than a bridge by what is most of that. */
-const FERRY_REACH: Reach = { ...BRIDGE_REACH, side: 2.5 };
+const FERRY_REACH: Reach = { ...BRIDGE_REACH, side: 2.5, down: 2.6 };
 /** How dark the water is under a bridge, and where one looks down on it from beside that. */
 const SHADE = { under: 0.6, low: 0.45 } as const;
 

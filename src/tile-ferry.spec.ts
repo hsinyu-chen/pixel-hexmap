@@ -229,6 +229,17 @@ describe('a map with ferries', () => {
     expect(crossed).toEqual(bare.bridges);
   });
 
+  it('has all that is drawn of a ferry in the box of that, which is what is painted anew', () => {
+    const outOf = (land: Land) => {
+      const { side } = land.scene;
+      return land.bridges!.stretchesIn(extentOf(land.scene)).flatMap(({ box, pieces }) => pieces().filter(({ left, top, pixels: { width, height, data } }) =>
+        Array.from({ length: width * height }, (_, i) => i).some(i => data[i * 4 + 3] > 0 && !(left + i % width >= box.left * side && left + i % width < box.right * side && top + Math.floor(i / width) >= box.top * side && top + Math.floor(i / width) < box.bottom * side))));
+    };
+    const seas = ['..ss....', '==Fs....', '..ss....', '..s.....', '.sssssss', 'ssssssss', 'ssssssss'];
+    const maps = [mapWithFerries(7, 40, 36), mapWithFerries(8, 40, 36), ...STYLE_IDS.flatMap(style => [seas, seas.map(row => [...row].reverse().join(''))].map(rows => ({ ...mapOf(rows), style })))];
+    for (const at of [...FAR_VIEWS, ...[12, 8, 6, 5, 4].map(side => ({ side, view: CLOSE }))]) for (const map of maps) expect(outOf(landOf(map, at)).length, `${at.side} ${map.style}`).toBe(0);
+  });
+
   it('gives a part of it those of its ferries', () => {
     const whole = scenesOf(mapWithFerries(5, 60, 50))(24);
     const part = partOf(whole, { west: 21, north: 13, east: 40, south: 32 });

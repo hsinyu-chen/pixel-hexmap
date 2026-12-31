@@ -685,12 +685,12 @@ describe('paintSample', () => {
     expect(blue - red).toBeGreaterThan(80);
   });
 
-  it.each(STYLE_IDS)('has the boat of a ferry of the %s style, whole and larger than all else', style => {
+  it.each(STYLE_IDS)('has the boat of a ferry of the %s style, whole and well to be seen', style => {
     const recipe = recipeIn({ style }, 'ferry');
     const [own, other] = [recipe, { ...recipe, ferry: { ...recipe.ferry!, color: '#ff00ff', trim: '#ff00ff', roof: '#ff00ff', sail: '#ff00ff', lamp: undefined, glass: undefined } }].map(paintSample);
     const isBoat = (x: number, y: number) => [0, 1, 2].some(i => own.data[(y * CELL_SIDE + x) * 4 + i] !== other.data[(y * CELL_SIDE + x) * 4 + i]);
     const all = Array.from({ length: CELL_SIDE * CELL_SIDE }, (_, i) => [i % CELL_SIDE, Math.floor(i / CELL_SIDE)] as const);
-    expect(all.filter(([x, y]) => isBoat(x, y)).length).toBeGreaterThan(90);
+    expect(all.filter(([x, y]) => isBoat(x, y)).length).toBeGreaterThan(50);
     expect(all.filter(([x, y]) => (x === 0 || y === 0 || x === CELL_SIDE - 1 || y === CELL_SIDE - 1) && isBoat(x, y))).toEqual([]);
   });
 });

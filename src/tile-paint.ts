@@ -204,7 +204,7 @@ function paintBoat(recipe: TileRecipe): Pixels {
   const cols = 3;
   const land = sampleLand([{ ...recipe, ferry: undefined }, { ...UNDER_WALL, tone: recipe.tone }, recipe], CELL_SIDE, { cols, terrain: Int16Array.of(1, 1, 1, 0, 2, 0, 1, 1, 1) });
   const { x, y } = centerIn(land.scene, cols + 1);
-  const [left, top] = [x - 0.2, y - 0.75].map(at => Math.round(at * CELL_SIDE));
+  const [left, top] = [x - 0.2, y - 0.83].map(at => Math.round(at * CELL_SIDE));
   return landPainter(land)({ left, top, right: left + CELL_SIDE, bottom: top + CELL_SIDE });
 }
 

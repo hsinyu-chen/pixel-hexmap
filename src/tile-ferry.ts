@@ -22,9 +22,8 @@ interface Jetty {
   readonly long: number;
 }
 
-/** Where a boat lies: its picture, and the middle of its foot in pixels of the map. */
+/** Where a boat lies: the middle of its foot in pixels of the map. */
 interface Mooring {
-  readonly lies: 'across' | 'down';
   readonly x: number;
   readonly foot: number;
 }
@@ -33,12 +32,12 @@ const OUT: Readonly<Record<Way, readonly [x: number, y: number]>> = { south: [0,
 /** How far a jetty goes out by how much of the water before it, which is looked at so far; how far on land it begins; and half its width with its posts. */
 const JETTY = { least: 3, most: 11, share: 0.28, seen: 2 * CELL_SIDE, landing: 3, half: 4 } as const;
 /** From how many pixels a cell on a boat is drawn with all it has, for one as large as things are close by, and from how many at all: on a map any smaller it would hide the river. */
-const LEAST = { whole: 16, any: 4 } as const;
-/** How large the small picture of a boat is at least, as a share of one with all it has. */
-const SMALL = 0.5;
-/** How much of a boat lies in the water, from its foot up, by how it lies, and how far past the end of a jetty the middle of that is. */
-const HULL = { across: 5, down: 11 } as const;
-const PAST_END = { across: 2, down: -2 } as const;
+const LEAST = { whole: 18, any: 4 } as const;
+/** How large the small picture of a boat is, as a share of the other. */
+const SMALL = 0.7;
+/** How much of a boat lies in the water, from its foot up; how far past the end of a jetty down the map the middle of that is, and what share of a boat is past the end of one across the map. */
+const HULL = 4;
+const PAST_END = { down: 1, across: 0.25 } as const;
 /** How far off the side of a jetty a boat lies, and how much further off that and further out it is tried; what share of its hull has to come to lie in open water for each pixel of that, and for the side that it lies at less often. */
 const OFF = 1.5;
 const TRIED = { off: [0, 2, 4, 6], out: [0, 2, -2, 4, -4, 6, -6, 8, -8] } as const;
@@ -46,8 +45,8 @@ const WORTH = { pixel: 0.008, side: 0.1 } as const;
 
 /** The pictures of a ferry at its size on a map. */
 export interface FerryPictures {
-  /** The boat as it lies across the map and down it; null where it would be too small to tell. */
-  readonly boat: Readonly<Record<'across' | 'down', Sprite>> | null;
+  /** Null where it would be too small to tell. */
+  readonly boat: Sprite | null;
   readonly jetty: (way: Way, long: number) => Sprite;
 }
 
@@ -56,17 +55,16 @@ export function picturesOf({ form, body, trim, roof, sail, lamp, glass, jetty }:
   const woodOf = (color: Rgb) => ({ o: mixed(color, BLACK, 0.67), L: mixed(color, LIT, 0.4), f: color, s: mixed(color, BLACK, 0.26) });
   const paletteOf = (colors: Readonly<Record<string, Rgb>>) => Object.fromEntries(Object.entries(colors).map(([key, color]) => [key, colorOf(color)]));
   const own = paletteOf({
-    ...woodOf(body), w: mixed(body, BLACK, 0.4), t: trim, T: mixed(trim, BLACK, 0.3), R: mixed(roof, LIT, 0.25), r: roof, d: mixed(roof, BLACK, 0.28),
+    ...woodOf(body), t: trim, T: mixed(trim, BLACK, 0.3), R: mixed(roof, LIT, 0.25), r: roof, d: mixed(roof, BLACK, 0.28),
     c: sail, C: mixed(sail, BLACK, 0.18), k: glass ?? (lamp ? mixed(lamp, BLACK, 0.12) : mixed(body, BLACK, 0.55)), y: lamp ?? trim,
   });
   const planks = paletteOf({ ...woodOf(jetty), p: mixed(jetty, BLACK, 0.45) });
   const shines = lamp ? { k: colorOf(lamp), y: colorOf(lamp) } : undefined;
   const drawn = (rows: readonly string[], palette: Readonly<Record<string, string>>, scale: number, fit = side) =>
     withGlow(fittedTo(drawScaled({ width: rows[0].length, height: rows.length, shapes: [{ kind: 'pixels', x: 0, y: 0, rows, palette, shines }] }, body, rgbOf, scale), fit), side);
-  const { across, down, small } = BOAT_ROWS[form];
-  const far = side * grows < LEAST.whole ? drawn(small, own, 1, CELL_SIDE) : null;
+  const { whole, small } = BOAT_ROWS[form];
   return {
-    boat: side < LEAST.any ? null : { across: far ?? drawn(across, own, grows), down: far ?? drawn(down, own, grows) },
+    boat: side < LEAST.any ? null : side * grows < LEAST.whole ? drawn(small, own, 1, CELL_SIDE) : drawn(whole, own, grows),
     jetty: (way, long) => drawn(jettyRows(way, long), planks, widens),
   };
 }
@@ -102,7 +100,7 @@ export function ferryIn(land: Land, { cell, ways }: BridgeCell, pictures: FerryP
         return pieceOf(picture, left, top, side, row => row);
       });
       if (!mooring) return piers;
-      const picture = pictures.boat![mooring.lies];
+      const picture = pictures.boat!;
       const { pixels: { width, height }, rim } = picture;
       const under = height - Math.round(rim) - 1;
       return [...piers, pieceOf(picture, mooring.x - (width >> 1), mooring.foot - under, side, () => under)];
@@ -131,11 +129,11 @@ function jettyAt(land: Land, { x, y }: MapPoint, to: number): Jetty {
  * Where the boat of a ferry lies, of which this alone decides: beside the first of its `jetties` along the shore, where most of its hull is in open water, but no further off for a little of that,
  * and rather to the south of it, or to the east, but to the west on a shore in the south, so that two on a narrow river lie apart; without a jetty in the `middle` of the cell. No part of it is more than `most` cells to a side of that.
  */
-function mooringOf(land: Land, middle: MapPoint, jetties: readonly Jetty[], boat: NonNullable<FerryPictures['boat']>, most: number): Mooring {
+function mooringOf(land: Land, middle: MapPoint, jetties: readonly Jetty[], { pixels, rim }: Sprite, most: number): Mooring {
   const { side, view: { grows, widens } } = land.scene;
   const scale = side / CELL_SIDE;
   const size = Math.max(grows * scale, SMALL);
-  if (jetties.length === 0) return { lies: 'across', x: Math.floor(middle.x * side), foot: Math.round(middle.y * side + HULL.across / 2 * size) };
+  if (jetties.length === 0) return { x: Math.floor(middle.x * side), foot: Math.round(middle.y * side + HULL / 2 * size) };
   const boxes = jetties.map(({ way, x, y, long }) => {
     const [half, far, back] = [JETTY.half, long, JETTY.landing].map(length => length * scale * widens);
     const [dx, dy] = OUT[way];
@@ -147,10 +145,8 @@ function mooringOf(land: Land, middle: MapPoint, jetties: readonly Jetty[], boat
   const isFree = (x: number, y: number) => land.showsWater(x, y) && !land.climbs?.covers({ x: (x + 0.5) / side, y: (y + 0.5) / side }) && !boxes.some(({ left, right, top, bottom }) => x >= left && x < right && y >= top && y < bottom);
   const [{ way, x, y, long }] = jetties;
   const [dx, dy] = OUT[way];
-  const lies = dx === 0 ? 'across' : 'down';
-  const { pixels, rim } = boat[lies];
   const [wide, high] = [pixels.width, pixels.height].map(length => length - 2 * rim);
-  const deep = Math.min(HULL[lies] * size, high);
+  const deep = Math.min(HULL * size, high);
   const room = Math.max(0, most * side - wide / 2);
   const freeAt = ({ x, foot }: Mooring) => {
     let [free, all] = [0, 0];
@@ -158,9 +154,11 @@ function mooringOf(land: Land, middle: MapPoint, jetties: readonly Jetty[], boat
     return free / all;
   };
   const places = TRIED.off.flatMap(further => TRIED.out.flatMap(outer => [1, -1].map(to => {
-    const [off, out] = [(JETTY.half * widens + OFF) * scale + further * size, long * widens * scale + (PAST_END[lies] + outer) * size];
-    const [atX, foot] = lies === 'across' ? [x + to * (off + wide / 2), y + dy * out + deep / 2] : [x + dx * out, to > 0 ? y + off + high : y - off];
-    const place: Mooring = { lies, x: Math.round(clamp(atX, middle.x * side - room, middle.x * side + room)), foot: Math.round(foot) };
+    const [off, out] = [(JETTY.half * widens + OFF) * scale + further * size, long * widens * scale + outer * size];
+    const [atX, foot] = dx === 0
+      ? [x + to * (off + wide / 2), y + dy * (out + PAST_END.down * size) + deep / 2]
+      : [x + dx * (out + (PAST_END.across - 0.5) * wide), to > 0 ? y + off + high : y - off];
+    const place: Mooring = { x: Math.round(clamp(atX, middle.x * side - room, middle.x * side + room)), foot: Math.round(foot) };
     return { place, worth: freeAt(place) - (further + Math.abs(outer)) * WORTH.pixel - (to === (way === 'north' ? -1 : 1) ? 0 : WORTH.side) };
   })));
   return places.reduce((best, one) => (one.worth > best.worth ? one : best)).place;
