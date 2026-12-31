@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.11.0
 
 - A quarter of a town can have a `kind` in `closerWorld`, one of the 17 `QUARTER_KINDS`, such as `market`, `learning` or `harbour`: its houses, squares, lawns and large buildings are those of such a quarter, in every style. Where two quarters meet they mix.
 - A city that nothing is said of is made of the same kinds of quarters, so it has far more kinds of streets than before, with squares, parks, ponds, temples, schools and markets. All closer maps with a city look other than they did, inside of the city alone.
