@@ -107,12 +107,18 @@ export class ViewBench {
 
   /** Expects the topmost picture and its filters to show `map` as if both were painted at once. */
   expectShown(map: HexMap, side = 24, filters: readonly MapFilter[] = NONE): void {
-    const { page } = this;
-    const over = page.canvases[page.canvases.length - 1];
+    const over = this.page.canvases[this.page.canvases.length - 1];
     const goal = this.goalOf(map, side, filters);
-    const shown = page.shownOn(this.picture);
+    if (filters.length > 0) return this.expectOn([this.picture, over], goal);
+    expect(firstDifference(this.page.shownOn(this.picture), goal.map)).toBeNull();
+    expect(over.width).toBe(0);
+  }
+
+  /** Expects a picture and the filters over it to show `goal`. */
+  expectOn([picture, over]: readonly HTMLCanvasElement[], goal: Goal): void {
+    const { page } = this;
+    const shown = page.shownOn(picture);
     expect(firstDifference(shown, goal.map)).toBeNull();
-    if (filters.length === 0) return expect(over.width).toBe(0);
     const layer = page.shownOn(over);
     const apart = shown.data.map((value, i) => {
       const share = layer.data[i - i % 4 + 3] / 255;

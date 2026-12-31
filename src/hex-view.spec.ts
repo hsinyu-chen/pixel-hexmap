@@ -1,16 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FAR_VIEWS } from './far-view.js';
 import type { HexMap } from './hex-map.js';
-import { scenesOf, wholeBox } from './hex-scene.js';
+import { litScene, wholeBox } from './hex-scene.js';
 import { HexView } from './hex-view.js';
 import { FILTERS } from './map-filter.js';
 import type { Errand } from './paint-shop.js';
 import { LATE_MS } from './parted-map.js';
 import { firstDifference } from './testing/picture-compare.js';
 import { WorkerHere } from './testing/scrolled-page.js';
-import { BROKEN, MAP, SMALL, ViewBench, cellAt, changedAt, eventually, mapOf, seenAt } from './testing/view-bench.js';
-import { Land } from './tile-land.js';
-import { landPainter } from './tile-paint.js';
+import { BROKEN, MAP, SMALL, ViewBench, cellAt, changedAt, eventually, mapOf, seenAt, veil } from './testing/view-bench.js';
+import { applyFilters } from './tile-filter.js';
+import { roughPainter, roughRegionPainter } from './tile-rough.js';
 
 const aTurn = () => new Promise(resolve => { setTimeout(resolve); });
 
@@ -43,20 +44,14 @@ describe('HexView', () => {
     bench.expectShown(MAP);
   });
 
-  it('has the coarsest level under all of it, without the pictures over towns, where nothing of the others is there yet', async () => {
-    bench.open();
+  it.each([24, 2])('has a rough picture of all of it under what is looked at, which is there first, with cells %i pixels wide', async side => {
+    bench.open({ workers: 0 }, side);
     await bench.view.show(MAP);
-    const scene = scenesOf(MAP)(2, { ...seenAt(MAP, 2).view, marks: false });
-    const goal = landPainter(new Land(scene))(wholeBox(scene));
-    expect(seenAt(MAP, 2).view.marks).toBe(true);
-    await eventually(() => {
-      const [coarse] = bench.page.canvases;
-      expect([coarse.width, coarse.height]).toEqual([(MAP.cols + 0.5) * 2, (MAP.rows + 0.5) * 2]);
-      const copy = document.createElement('canvas');
-      [copy.width, copy.height] = [coarse.width, coarse.height];
-      copy.getContext('2d')!.drawImage(coarse, 0, 0);
-      expect(firstDifference(bench.puts[bench.puts.length - 1], goal)).toBeNull();
-    });
+    const [rough] = bench.page.canvases;
+    expect([rough.width, rough.height]).toEqual([(MAP.cols + 0.5) * 2, (MAP.rows + 0.5) * 2]);
+    expect(bench.puts[0].canvas).toBe(rough);
+    const scene = seenAt(MAP, 2);
+    expect(firstDifference(bench.puts[0], roughPainter(scene)(wholeBox(scene)).picture)).toBeNull();
   });
 
   it.each([[12, 12], [6, 6], [4, 4], [2, 2]])('shows cells %i pixels wide in a level of its own, with the one before under it until all of that is there', async (side, level) => {
@@ -144,16 +139,43 @@ describe('HexView', () => {
       }
       bench.page.zoom(MAP, 24);
       await paintOne();
-      expect([top().style.opacity, onFirst.mock.calls.length]).toEqual(['0', 0]);
+      expect(top().style.opacity).toBe('0');
       passSecond();
       await wait(0);
-      expect([top().style.opacity, onFirst.mock.calls.length]).toEqual(['', 1]);
-      // Of what is out of sight nothing is missing.
-      expect(onRough).toHaveBeenCalledTimes(when === 'at once' ? 0 : 1);
+      expect(top().style.opacity).toBe('');
       worker.go();
       await showing;
       await eventually(() => bench.expectShown(MAP));
       expect([onFirst.mock.calls.length, onRough.mock.calls.length]).toEqual([1, 1]);
+    });
+
+    it.each([24, 2])('has the rough picture there before anything else, under all of the filters, and tells so, with cells %i pixels wide', async side => {
+      open(side);
+      const fog = veil(4, 19, MAP);
+      const filters = [FILTERS.night, fog];
+      bench.view.setFilters(filters);
+      const [onFirst, onRough] = [vi.fn(), vi.fn()];
+      let isShown = false;
+      const showing = bench.view.show(MAP, { onFirst, onRough }).then(() => { isShown = true; });
+      await eventually(() => expect(worker.held.length).toBeGreaterThan(0));
+      expect([onFirst, onRough].map(({ mock }) => mock.calls.length)).toEqual([0, 0]);
+      expect(worker.held[0].spot.level).toBe(FAR_VIEWS.length);
+      worker.go(1);
+      await eventually(() => expect(onRough).toHaveBeenCalledOnce());
+      expect([onFirst.mock.calls.length, isShown]).toEqual([1, false]);
+      if (side === 2) {
+        const scene = litScene(seenAt(MAP, 2));
+        const box = wholeBox(scene);
+        const { picture, ...guides } = roughPainter(scene)(box);
+        const filtered = { ...picture, data: picture.data.slice() };
+        const under = Uint8Array.from(MAP.cells, (_, cell) => (fog.cells!.includes(cell) ? 1 : 0));
+        applyFilters(filtered, guides, filters, filter => roughRegionPainter(scene, filter, under)(box));
+        bench.expectOn(bench.page.canvases, { map: picture, filtered });
+      }
+      worker.go();
+      await showing;
+      await eventually(() => bench.expectShown(MAP, side, filters));
+      expect([onFirst, onRough].map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
     });
 
     it('tells of the first piece only once there is one, for a box that has no size yet', async () => {

@@ -4,7 +4,7 @@ import { chunksWanted, coarseAround } from './view-plan.js';
 
 const SIZE = { cols: 300, rows: 200 };
 const LEVELS = ViewLevels.ofMap(SIZE);
-const COARSEST = LEVELS.all.length - 1;
+const ROUGH = LEVELS.all.length - 1;
 /** What a window of 1200 × 800 pixels shows, cells 24 pixels wide, with its top left corner at a chunk. */
 const { width, height } = LEVELS.sizeOf(0);
 const part = { left: 2560 / width, top: 2560 / height, right: 3760 / width, bottom: 3360 / height };
@@ -48,18 +48,25 @@ describe('ViewLevels of several sources', () => {
 });
 
 describe('chunksWanted', () => {
-  it('has what is in sight first, then what is right around that, then the coarsest level', () => {
+  it('has what is in sight first, roughly and then as it is, then what is right around that, then the rest of the rough level', () => {
     const wanted = chunksWanted(still, 0, LEVELS);
     const isSeen = ({ x, y }: { x: number; y: number }) => x >= 10 && x <= 14 && y >= 10 && y <= 13;
-    expect(wanted.slice(0, 20).every(({ spot, why }) => isSeen(spot) && why === 'seen')).toBe(true);
-    const others = wanted.slice(20).findIndex(({ why }) => why !== 'near') + 20;
-    expect(wanted.slice(20, others).every(({ spot }) => spot.level === 0 && !isSeen(spot))).toBe(true);
-    expect(wanted.slice(others, others + 6).map(({ spot }) => spot.level)).toEqual(Array(6).fill(COARSEST));
-    expect(wanted.length).toBeGreaterThan(others + 6);
+    const isRough = ({ spot, why }: (typeof wanted)[number], as: string) => spot.level === ROUGH && why === as;
+    expect(wanted.slice(0, 4).every(one => isRough(one, 'under'))).toBe(true);
+    expect(wanted.slice(4, 24).every(({ spot, why }) => spot.level === 0 && isSeen(spot) && why === 'seen')).toBe(true);
+    const others = wanted.slice(24).findIndex(({ why }) => why !== 'near') + 24;
+    expect(wanted.slice(24, others).every(({ spot }) => spot.level === 0 && !isSeen(spot))).toBe(true);
+    expect(wanted.slice(others, others + 2).every(one => isRough(one, 'coarse'))).toBe(true);
+    expect(wanted.length).toBeGreaterThan(others + 2);
     expect(new Set(wanted.map(({ spot }) => keyOf(spot))).size).toBe(wanted.length);
   });
 
-  it('has the water near what is in sight after the coarsest level, where the cells are large enough to see it', () => {
+  it('has it so from the farthest too, where the rough level is as large', () => {
+    const whole = { part: { left: 0, top: 0, right: 1, bottom: 1 }, dx: 0, dy: 0 };
+    expect(chunksWanted(whole, ROUGH - 1, LEVELS).map(({ spot, why }) => `${spot.level} ${why}`)).toEqual([...Array(6).fill(`${ROUGH} under`), ...Array(6).fill(`${ROUGH - 1} seen`)]);
+  });
+
+  it('has the water near what is in sight after the rough level, where the cells are large enough to see it', () => {
     const flows = [0, 1, 2].map(level => {
       const [wanted, dry] = [true, false].map(isMoving => chunksWanted(still, level, LEVELS, isMoving));
       expect(wanted.filter(({ why }) => why !== 'water')).toEqual(dry);
@@ -91,8 +98,8 @@ describe('chunksWanted', () => {
 
 describe('coarseAround', () => {
   it('is all of a map of up to a thousand cells, and as much around what is in sight of a larger one', () => {
-    expect(coarseAround(part, COARSEST, LEVELS)).toEqual({ left: 0, top: 0, right: 601, bottom: 401 });
-    const { left, right } = coarseAround({ left: 0.5, top: 0.5, right: 0.51, bottom: 0.51 }, COARSEST, ViewLevels.ofMap({ cols: 4000, rows: 4000 }));
+    expect(coarseAround(part, ROUGH, LEVELS)).toEqual({ left: 0, top: 0, right: 601, bottom: 401 });
+    const { left, right } = coarseAround({ left: 0.5, top: 0.5, right: 0.51, bottom: 0.51 }, ROUGH, ViewLevels.ofMap({ cols: 4000, rows: 4000 }));
     expect(right - left).toBeGreaterThan(2000);
     expect(right - left).toBeLessThan(3000);
   });

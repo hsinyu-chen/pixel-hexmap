@@ -11,10 +11,12 @@ import { Land } from './tile-land.js';
 import { hash, noise } from './tile-noise.js';
 import { mapPainter, waterPainter } from './tile-paint.js';
 import { Relief } from './tile-relief.js';
+import { roughPainter, roughRegionPainter } from './tile-rough.js';
 import { CHUNK_SIDE, ViewLevels, type ChunkSpot } from './view-levels.js';
 
 const SIZE = 420;
 const LEVELS = ViewLevels.ofMap({ cols: SIZE, rows: SIZE });
+const ROUGH = LEVELS.all.findIndex(({ isRough }) => isRough);
 /** How a cell of a map looks, by the index of the look, from how high it lies: a number that goes from 0 to 1 slowly. */
 type LookAt = (col: number, row: number, high: number) => number;
 
@@ -117,6 +119,22 @@ describe('ChunkPainter', () => {
       }
       expect(count).toBeGreaterThan(2 * spots.length);
     });
+
+    it('of the rough level as they are on the whole map, by day and by night', () => {
+      const { side, view } = LEVELS.all[ROUGH];
+      const under = new Uint8Array(SIZE * SIZE);
+      for (const cell of VEIL.cells!) under[cell] = 1;
+      const none: ChunkPart = { picture: null, lights: null, shining: null, unseen: null, wave1: null, wave2: null, wave3: null };
+      for (const [map, scene] of [[DAY, scenes(side, view)], [LIT, litScene(scenes(side, view))]] as const) {
+        for (const [x, y] of [[0, 0], [1, 1], [3, 2]]) {
+          const spot = { level: ROUGH, x, y };
+          const box = LEVELS.boxOfChunk(spot);
+          const goal = new Map<string, ChunkPart>([[map, { ...none, ...roughPainter(scene)(box) }], ['veil', { ...none, picture: roughRegionPainter(scene, VEIL, under)(box) }]]);
+          expect([...goal.values()].flatMap(picturesOf).length).toBeGreaterThan(1);
+          expect(differences(chunkOf(painter, spot, [map, 'veil']), goal)).toEqual([]);
+        }
+      }
+    });
   });
 
   describe('keeps', () => {
@@ -147,6 +165,14 @@ describe('ChunkPainter', () => {
       expect([4, 5, 1].map(x => madeFor(null, x))).toEqual([1, 0, 1]);
       const answer = answerOf(painter, { kind: 'paint', spot: { level: 0, x: 0, y: 0 }, parts: [DAY] });
       expect(answer.kind === 'chunk' && answer.blocks).toEqual([LEVELS.blockOf({ level: 0, x: 0, y: 0 })]);
+    });
+
+    it('it while the rough level is painted, which needs none', () => {
+      painter.hear({ kind: 'regions', regions: [{ name: 'veil', filter: { ...FILTERS.remembered, cells: [0, 1, 2] } }] });
+      expect(madeFor(plain, 0)).toBe(1);
+      const rough = answerOf(painter, { kind: 'paint', spot: { level: ROUGH, x: 0, y: 0 }, parts: [DAY, 'veil'] });
+      expect(rough.kind === 'chunk' && rough.blocks).toEqual([LEVELS.blockOf({ level: 0, x: 0, y: 0 })]);
+      expect(madeFor(null, 0)).toBe(0);
     });
 
     it('it for the next map where all that it goes by is the same, whatever changed elsewhere', () => {

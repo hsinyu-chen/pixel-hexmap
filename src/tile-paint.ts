@@ -23,7 +23,8 @@ import { summitsOf, type Pen, type Summit } from './tile-summits.js';
 import { cornerOf } from './tile-wall.js';
 import { BANK, WATER_FRAMES, bankAt } from './tile-water.js';
 
-const FOG: Rgb = [14, 15, 20];
+/** The dark of the cells never seen. */
+export const FOG: Rgb = [14, 15, 20];
 const WHITE: Rgb = [255, 255, 255];
 const FOG_LINE: Rgb = mixed(FOG, [70, 78, 96], 0.28);
 

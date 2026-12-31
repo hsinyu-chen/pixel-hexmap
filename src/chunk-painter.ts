@@ -10,6 +10,7 @@ import { regionPainter } from './tile-filter.js';
 import { Land } from './tile-land.js';
 import { mapPainter, piecesOf, waterPainter } from './tile-paint.js';
 import { emptyPixels, type Pixels } from './tile-pixels.js';
+import { roughPainter, roughRegionPainter } from './tile-rough.js';
 import { recalled } from './tile-values.js';
 import { ViewLevels, type ChunkSpot } from './view-levels.js';
 
@@ -117,10 +118,11 @@ class MapScenes {
   }
 
   at(level: number, isLit: boolean): RoomyScene {
-    const key = `${level} ${isLit}`;
+    const { side, view } = this.levels.all[level];
+    // The rough level has the scene of the farthest.
+    const key = `${side} ${isLit}`;
     let found = this.known.get(key);
     if (!found) {
-      const { side, view } = this.levels.all[level];
       const scene = (this.sceneAt ??= scenesOf(this.map))(side, view);
       this.known.set(key, found = { scene: isLit ? litScene(scene) : scene, room: roomOf(scene) });
     }
@@ -135,12 +137,18 @@ class MapScenes {
 
   /** `filter` over the cells of `part` that it is over, by their numbers there. */
   filterOn(part: HexScene, filter: MapFilter): MapFilter {
+    const under = this.cellsUnder(filter);
+    return { ...filter, cells: [...cellsOfPart(part, wholeOf(this.map), cell => under[cell] === 1)] };
+  }
+
+  /** 1 for each cell of the map that `filter` is over. */
+  cellsUnder(filter: MapFilter): Uint8Array {
     let under = this.under.get(filter);
     if (!under) {
       this.under.set(filter, under = new Uint8Array(this.map.cells.length));
       for (const cell of filter.cells ?? []) under[cell] = 1;
     }
-    return { ...filter, cells: [...cellsOfPart(part, wholeOf(this.map), cell => under[cell] === 1)] };
+    return under;
   }
 }
 
@@ -263,8 +271,22 @@ export class ChunkPainter {
     return land;
   }
 
+  /** What paints a part of a chunk of a rough level, which needs no {@link Land}; null for that of a region that is there no more. */
+  private roughPainterOf(name: string, scenes: MapScenes, { level }: ChunkSpot): ((box: PixelBox) => ChunkPart) | null {
+    const { scene } = scenes.at(level, name === LIT);
+    if (isMap(name)) {
+      const paint = roughPainter(scene);
+      return box => ({ ...NOTHING, ...paint(box) });
+    }
+    const filter = this.regions.get(name);
+    if (!filter) return null;
+    const paint = roughRegionPainter(scene, filter, scenes.cellsUnder(filter));
+    return box => ({ ...NOTHING, picture: paint(box) });
+  }
+
   /** What paints a part of a chunk; null for that of a region that is there no more. */
   private painterOf(name: string, scenes: MapScenes | SourceScenes, spot: ChunkSpot, from: PartCells | null): ((box: PixelBox) => ChunkPart) | null {
+    if (scenes instanceof MapScenes && scenes.levels.all[spot.level].isRough) return this.roughPainterOf(name, scenes, spot);
     if (isMap(name)) {
       const paint = mapPainter(this.landOf(spot, scenes, from, name === LIT));
       return box => ({ ...NOTHING, ...paint(box) });

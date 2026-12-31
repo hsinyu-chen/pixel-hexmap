@@ -17,7 +17,7 @@ import { ViewStage } from './view-stage.js';
 
 /** How a {@link HexView} paints. */
 export interface HexViewOptions extends CrewOptions {
-  /** How many pixels of what is painted are kept, each of 4 bytes, the lights and the dark among them; 16 million without it. What is in sight and right around that is kept in any case, and so is the map as it looks from the farthest. */
+  /** How many pixels of what is painted are kept, each of 4 bytes, the lights and the dark among them; 16 million without it. What is in sight and right around that is kept in any case, and so is the rough picture under it. */
   readonly mostPixels?: number;
 }
 
@@ -95,7 +95,7 @@ export class HexView {
   private readonly over = new AbortController();
 
   private seen: readonly ChunkSpot[] = [];
-  /** The chunks in sight of the levels that lie under others, where the map comes a part at a time. */
+  /** The chunks in sight of the levels that lie under the one looked at. */
   private under: readonly ChunkSpot[] = [];
   /** The level looked at, and whether it waited long enough for all in sight. */
   private leveled: { readonly level: number; isLate: boolean } | null = null;
@@ -127,9 +127,10 @@ export class HexView {
    * A map of `levels` is asked for its cells as they are needed, 256 × 256 at a time and four of these at once at most from each level, and shows what the next level has where they are not there yet. Where some
    * cannot be had, or not be painted, it stays like that: the rest goes on, and they are asked for again once somebody sees them anew. The first time this rejects, also where it is the cells of a filter. The box is as large as its first level is.
    *
-   * What is there of a map shows piece by piece as long as nothing of it was whole before; where the box gets another size while it is painted, from a second after that on. `onFirst` is called once, as soon as the first piece shows, be it
-   * of one of the farther levels or of the map as large before this one: for a map that is out of sight or in a box without a size only once that is no more so, after this resolves. `onRough` is called once, before this resolves, as soon
-   * as something shows everywhere in sight. Neither is once another map comes. Where this rejects for a part of a map of `levels`, they can still be called after that.
+   * What is there of a map shows piece by piece as long as nothing of it was whole before; where the box gets another size while it is painted, from a second after that on. Under a map that is there as a whole lies a rough
+   * picture of it, which is painted before all else. `onFirst` is called once, as soon as the first piece shows, be it of that one, of one of the farther levels or of the map as large before this one: for a map that is
+   * out of sight or in a box without a size only once that is no more so, after this resolves. `onRough` is called once, before this resolves, as soon as something shows everywhere in sight. Neither is once another map
+   * comes. Where this rejects for a part of a map of `levels`, they can still be called after that.
    */
   async show(map: HexMap | MapOfLevels, { onFirst = null, onRough = null }: { readonly onFirst?: (() => void) | null; readonly onRough?: (() => void) | null } = {}): Promise<boolean> {
     if (this.isDisposed) return false;
@@ -457,7 +458,7 @@ export class HexView {
       const before = new Set([...this.seen, ...this.under].map(keyOf));
       this.seen = chunksIn(boxAround(part, level, levels, 0), level);
       this.wanted = chunksWanted(this.course, level, levels, this.flows);
-      this.under = this.parted ? levels.under(level).flatMap(lower => chunksIn(boxAround(part, lower, levels, 0), lower)) : [];
+      this.under = levels.under(level).flatMap(lower => chunksIn(boxAround(part, lower, levels, 0), lower));
       this.see(level, before);
     } else {
       this.course = null;

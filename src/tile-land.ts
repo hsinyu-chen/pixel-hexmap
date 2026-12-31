@@ -91,6 +91,22 @@ const hexTable = remembered((side): HexTable => {
   return table;
 });
 
+/** By the pixels of a part of the picture of `part`, row by row, `side` of them a cell: the number of the cell whose centre is nearest, or -1 off it. */
+export function cellsOfPixels(part: MapPart, side: number, { left, top, right, bottom }: Box): Int32Array {
+  const { col, row } = hexTable(side);
+  const cells = new Int32Array((right - left) * (bottom - top));
+  for (let py = top, at = 0; py < bottom; py++) {
+    const line = (py % (2 * side)) * side;
+    const pair = 2 * Math.floor(py / (2 * side));
+    for (let px = left; px < right; px++, at++) {
+      const piece = line + px % side;
+      const cell = numberIn(part, Math.floor(px / side) + col[piece], pair + row[piece]);
+      cells[at] = cell < 0 && px >= 0 && py >= 0 ? cellIn(part, { x: (px + 0.5) / side, y: (py + 0.5) / side }) : cell;
+    }
+  }
+  return cells;
+}
+
 interface NearHexagon {
   readonly col: number;
   readonly row: number;
@@ -335,19 +351,8 @@ export class Land {
   }
 
   /** {@link cellAt} of all the pixels of a part of the picture, row by row. */
-  cellsOf({ left, top, right, bottom }: Box): Int32Array {
-    const { part, scene: { side }, table } = this;
-    const cells = new Int32Array((right - left) * (bottom - top));
-    for (let py = top, at = 0; py < bottom; py++) {
-      const line = this.pieceAt(0, py);
-      const pair = 2 * Math.floor(py / (2 * side));
-      for (let px = left; px < right; px++, at++) {
-        const piece = line + px % side;
-        const cell = numberIn(part, Math.floor(px / side) + table.col[piece], pair + table.row[piece]);
-        cells[at] = cell < 0 ? this.cellAt(px, py) : cell;
-      }
-    }
-    return cells;
+  cellsOf(box: Box): Int32Array {
+    return cellsOfPixels(this.part, this.scene.side, box);
   }
 
   /** Whether a pixel is on a line between two cells that shows. */

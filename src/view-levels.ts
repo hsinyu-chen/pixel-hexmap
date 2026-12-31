@@ -15,6 +15,10 @@ export interface ViewLevel {
   readonly size: GridSize;
   /** How many cells of the closest source one of its cells is across. */
   readonly across: number;
+  /** How many chunks across and down are painted from one land: what each goes by around it takes up to twice as long to make ready as the chunk itself. */
+  readonly block: number;
+  /** It is painted roughly, in almost no time, to lie under the others until those are there. */
+  readonly isRough: boolean;
 }
 
 /** The least side of a cell at which somebody can see water move. */
@@ -29,9 +33,6 @@ export interface ChunkSpot {
   readonly x: number;
   readonly y: number;
 }
-
-/** How many chunks across and down are painted from one land, by the side of a cell: what each goes by around it takes up to twice as long to make ready as the chunk itself. */
-const blockOfSide = (side: number) => (side >= MOVING_SIDE ? 4 : side > 2 ? 2 : 1);
 
 /** Tells a chunk from all others. */
 export function keyOf({ level, x, y }: ChunkSpot): string {
@@ -51,12 +52,10 @@ export function chunksIn({ left, top, right, bottom }: PixelBox, level: number):
 export class ViewLevels {
   private constructor(readonly all: readonly ViewLevel[], private readonly farthest: number) {}
 
-  /** Of a map that is there as a whole. Under all others lies what is seen from the farthest, but without the pictures over towns, which would be as large as a village from close by. */
+  /** Of a map that is there as a whole. Under all others lies a rough picture of what is seen from the farthest. */
   static ofMap(size: GridSize): ViewLevels {
-    const own = { source: 0, size, across: 1 };
-    const seen = FAR_VIEWS.map((from): ViewLevel => ({ ...from, ...own }));
-    const last = seen[seen.length - 1];
-    return new ViewLevels([...seen, { ...last, view: { ...last.view, marks: false } }], seen.length - 1);
+    const seen = FAR_VIEWS.map((from): ViewLevel => ({ ...from, source: 0, size, across: 1, block: from.side >= MOVING_SIDE ? 4 : 2, isRough: false }));
+    return new ViewLevels([...seen, { ...seen[seen.length - 1], isRough: true }], seen.length - 1);
   }
 
   /**
@@ -70,7 +69,9 @@ export class ViewLevels {
       if (source > 0) across *= timesFarther(sizes[source - 1], size, source);
       const last = all[all.length - 1];
       for (const { side, view } of FAR_VIEWS) {
-        if (!last || side / across < last.side / last.across) all.push({ side, view: { ...view, marks: false }, source, size, across });
+        // The cells of a larger block come from more parts, which all have to be there first.
+        const block = side >= MOVING_SIDE ? 4 : side > 2 ? 2 : 1;
+        if (!last || side / across < last.side / last.across) all.push({ side, view: { ...view, marks: false }, source, size, across, block, isRough: false });
       }
     });
     return new ViewLevels(all, all.length - 1);
@@ -145,8 +146,8 @@ export class ViewLevels {
 
   /** Tells the chunks that are painted from one land from all others. */
   blockOf({ level, x, y }: ChunkSpot): string {
-    const along = blockOfSide(this.all[level].side);
-    return keyOf({ level, x: Math.floor(x / along), y: Math.floor(y / along) });
+    const { block } = this.all[level];
+    return keyOf({ level, x: Math.floor(x / block), y: Math.floor(y / block) });
   }
 
   /** The cells of a chunk with up to `room` around them, those off the map too. */
@@ -156,7 +157,7 @@ export class ViewLevels {
 
   /** The same for all the chunks of the {@link blockOf} a chunk. */
   cellsOfBlock(spot: ChunkSpot, room: number): CellRect {
-    return this.cellsAround(spot, room, blockOfSide(this.all[spot.level].side));
+    return this.cellsAround(spot, room, this.all[spot.level].block);
   }
 
   private cellsAround({ level, x, y }: ChunkSpot, room: number, chunks: number): CellRect {

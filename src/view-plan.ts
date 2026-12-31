@@ -17,8 +17,8 @@ export interface Wanted {
 }
 
 /**
- * Why a chunk is painted, the most urgent first: it shows what there is from the source farther away, a single one often all that is in sight; it is in sight, or right around that; it is of a level that lies under
- * others, for the water alone near what is in sight, or for what comes into sight next.
+ * Why a chunk is painted, the most urgent first: it shows roughly, or from the source farther away, what is in sight, often all of it in a single one; it is in sight, or right around that; it is of a level that
+ * lies under others, for the water alone near what is in sight, or for what comes into sight next.
  */
 export const WHYS = ['under', 'seen', 'near', 'coarse', 'water', 'ahead'] as const;
 export type Why = (typeof WHYS)[number];
@@ -48,7 +48,7 @@ export function coarseAround(part: Box, level: number, levels: ViewLevels): Pixe
 
 /**
  * The chunks to paint of a map that is looked at in `level`, the most urgent first: what is in sight, what is right around that, the levels under it, where it `flows` the water of the first two, and what comes into
- * sight next; of each of these the nearest to where it goes first. Before all of them goes what is in sight of the source farther away.
+ * sight next; of each of these the nearest to where it goes first. Before all of them goes what is in sight of the rough level, or of the source farther away.
  */
 export function chunksWanted({ part, dx, dy }: Course, level: number, levels: ViewLevels, flows = false): readonly Wanted[] {
   const ahead = (by: number, most: number) => clamp(by * AHEAD.ms, -most * AHEAD.most, most * AHEAD.most);
@@ -66,7 +66,7 @@ export function chunksWanted({ part, dx, dy }: Course, level: number, levels: Vi
   const near = boxAround(part, level, levels, NEAR);
   const under = levels.under(level);
   const nearest = under[under.length - 1];
-  if (levels.all[nearest].source > levels.all[level].source) add(boxAround(part, nearest, levels, 0), nearest, 'under');
+  if (levels.all[nearest].isRough || levels.all[nearest].source > levels.all[level].source) add(boxAround(part, nearest, levels, 0), nearest, 'under');
   add(boxAround(part, level, levels, 0), level, 'seen');
   add(near, level, 'near');
   for (const lower of under) add(coarseAround(part, lower, levels), lower, 'coarse');
