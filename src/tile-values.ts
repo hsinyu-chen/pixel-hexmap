@@ -19,7 +19,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 const PAGE_BITS = 10;
 const PAGE = 1 << PAGE_BITS;
 
-/** `of` for the whole numbers from 0, asked once for each: what it gave is given again. It never gives undefined. */
+/** `of` for whole numbers, most of them from 0 on, asked once for each: what it gave is given again. It never gives undefined. */
 export function remembered<T>(of: (key: number) => T): (key: number) => T {
   const pages: (T | undefined)[][] = [];
   return key => {

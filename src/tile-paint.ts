@@ -199,12 +199,12 @@ function paintBridgeMiddle(recipe: TileRecipe): Pixels {
   return landPainter(land)({ left, top, right: left + CELL_SIDE, bottom: top + CELL_SIDE });
 }
 
-/** The boat of a ferry that looks like `recipe`, at its jetty on the northern bank of a river a cell wide, in the tone of it. */
+/** The boat of a ferry that looks like `recipe`, at its jetty on the northern shore of its water, in the tone of it. */
 function paintBoat(recipe: TileRecipe): Pixels {
   const cols = 3;
-  const land = sampleLand([{ ...recipe, ferry: undefined }, { ...UNDER_WALL, tone: recipe.tone }, recipe], CELL_SIDE, { cols, terrain: Int16Array.of(1, 1, 1, 0, 2, 0, 1, 1, 1) });
+  const land = sampleLand([{ ...recipe, ferry: undefined }, { ...UNDER_WALL, tone: recipe.tone }, recipe], CELL_SIDE, { cols, terrain: Int16Array.of(1, 1, 1, 0, 2, 0, 0, 0, 0) });
   const { x, y } = centerIn(land.scene, cols + 1);
-  const [left, top] = [x - 0.2, y - 0.83].map(at => Math.round(at * CELL_SIDE));
+  const [left, top] = [x - 0.2, y - 0.6].map(at => Math.round(at * CELL_SIDE));
   return landPainter(land)({ left, top, right: left + CELL_SIDE, bottom: top + CELL_SIDE });
 }
 

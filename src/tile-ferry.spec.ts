@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { BridgePiece } from './bridge-paint.js';
 import { CLOSE, FAR_VIEWS } from './far-view.js';
 import { colIn, extentOf, numberIn, rowIn } from './hex-layout.js';
 import { UNSEEN, type HexMap } from './hex-map.js';
@@ -125,6 +126,29 @@ describe('the boat of a ferry', () => {
     }
   });
 
+  it.each(LEVELS.slice(0, 2))('is all on the water of a river one cell wide at $side pixels a cell, off its jetties and on the same side of them as from close by, in all styles', at => {
+    const rivers: Readonly<Record<string, readonly string[]>> = {
+      'straight down': ['cccc~cc', 'ccc~ccc', 'cccc~cc', '===F===', 'cccc~cc', 'ccc~ccc', 'cccc~cc'], 'to the southwest': ['ccccc~c', 'cccc~cc', 'cccc~cc', '===F===', 'ccc~ccc', 'cc~cccc', 'cc~cccc'],
+      'out of a wider one': ['cc=~~=c', 'cc=~~=c', 'ccc=~=c', 'cc==F==', 'ccc=~=c', 'cc=~ccc', 'cc~~ccc'], 'across': ['ccc=ccc', 'ccc=ccc', 'ccc=ccc', '~~~F~~~', 'ccc=ccc', 'ccc=ccc', 'ccc=ccc'],
+      'around a corner': ['ccc~ccc', 'ccc~ccc', 'cccc~cc', '==cF~~~', '===cccc', 'ccccccc', 'ccccccc'],
+    };
+    const solidOf = ({ left, top, pixels: { width, height, data } }: BridgePiece) => Array.from({ length: width * height }, (_, i) => i).filter(i => data[i * 4 + 3] === 255).map(i => [left + i % width, top + Math.floor(i / width)] as const);
+    const sideOf = (pieces: readonly BridgePiece[], axis: 0 | 1) => {
+      const [boat, jetty] = [pieces.at(-1)!, pieces[0]].map(solidOf).map(some => some.reduce((sum, one) => sum + one[axis], 0) / some.length);
+      return Math.sign(boat - jetty);
+    };
+    for (const [name, rows] of Object.entries(rivers)) for (const style of STYLE_IDS) {
+      const map = { ...letterMap(rows, { ...LOOKS, c: 'city' }), style };
+      const land = landOf(map, at), pieces = piecesOf(land), told = `${style} ${name}`;
+      const [boat, ...jetties] = [pieces.at(-1)!, ...pieces.slice(0, -1)].map(solidOf);
+      expect(boat.filter(([x, y]) => !land.showsWater(x, y)), told).toEqual([]);
+      const gap = Math.min(...jetties.flat().map(([x, y]) => Math.min(...boat.map(([boatX, boatY]) => Math.max(Math.abs(boatX - x), Math.abs(boatY - y))))));
+      expect(gap, told).toBeGreaterThan(1);
+      const axis = name === 'across' ? 0 : 1;
+      expect(sideOf(pieces, axis), told).toBe(sideOf(piecesOf(landOf(map)), axis));
+    }
+  });
+
   it('is there but in a cell that is to be kept clear, and on a map so small that it would hide the river', () => {
     const rows = LAYOUTS['over a river'];
     expect(piecesOf(landOf(mapOf(rows))).length).toBe(3);
@@ -147,6 +171,13 @@ describe('the boat of a ferry', () => {
     for (const side of [24, 12, 6, 4]) {
       const [jetty, boat] = piecesOf(landOf(mapOf(['ssssss', 'ssssss', 'sssFss', '...=..', '...=..']), { side, view: CLOSE }));
       expect(boat.left + boat.pixels.width / 2, `${side}`).toBeLessThan(jetty.left + jetty.pixels.width / 2);
+    }
+  });
+
+  it('goes to the north of a jetty across the map, on either shore and in a wide river as well', () => {
+    for (const rows of [['ssss..', 'ssss..', 'sssF==', 'ssss..', 'ssss..'], ['..ssss', '..ssss', '==Fsss', '..ssss', '..ssss'], ['..~~..', '..~~..', '==F~==', '..~~..', '..~~..']]) for (const style of STYLE_IDS) for (const at of LEVELS.slice(0, 2)) {
+      const pieces = piecesOf(landOf({ ...mapOf(rows), style }, at));
+      expect(pieces.at(-1)!.top + pieces.at(-1)!.pixels.height, `${style} ${rows[2]} ${at.side}`).toBeLessThan(pieces[0].top + pieces[0].pixels.height);
     }
   });
 
