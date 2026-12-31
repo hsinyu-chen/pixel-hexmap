@@ -13,8 +13,8 @@ const ANSWER = {
     { ...THING, name: 'Old Quarter', kind: 'old', kind_from: 'guess' },
   ],
   sites: [
-    { ...THING, name: 'The Blue Heron', in: 'The Docks', large: false, near: [near('Harrowgate', { heading: 'south of the market', direction: 'south', said: 'ten minutes', unit: 'minutes_on_foot', distance: 10 }), near('Old Quarter', { said: '400 m', distance: 400 })] },
-    { ...THING, name: 'The Keep', in: 'The Hill', large: true, side: 'here' },
+    { ...THING, name: 'The Blue Heron', in: 'The Docks', large: false, crossing: 'none', near: [near('Harrowgate', { heading: 'south of the market', direction: 'south', said: 'ten minutes', unit: 'minutes_on_foot', distance: 10 }), near('Old Quarter', { said: '400 m', distance: 400 })] },
+    { ...THING, name: 'The Keep', in: 'The Hill', large: true, side: 'here', crossing: 'great_bridge' },
   ],
   grounds: [{ ...THING, name: 'Potter Field', cover: 'grass', size: 'small', out: 'outside' }],
 };
@@ -31,6 +31,7 @@ describe('townPrompt', () => {
     expect([...items.required].sort()).toEqual(Object.keys(ANSWER.sites[0]!).sort());
     expect([...items.properties.near.items.required].sort()).toEqual(Object.keys(near('The Docks')).sort());
     expect(system).toMatch(/^- large: /m);
+    expect(system).toMatch(/^- crossing: /m);
     expect(JSON.stringify(schema)).toContain('"here","unsaid"');
     expect(system).toContain('only where its unit is none of these');
     expect(system).not.toMatch(/undefined|\[object|Some of what/);
@@ -62,13 +63,13 @@ describe('townFromAnswer', () => {
       { name: 'Old Quarter', about: '', side: null, out: null, words: '', by: 'none', near: [], kind: 'old', kindFrom: 'guess' },
     ]);
     const [heron, keep] = town.sites;
-    expect(heron).toMatchObject({ in: 'The Docks', large: false });
+    expect(heron).toMatchObject({ in: 'The Docks', large: false, crossing: null });
     expect(heron!.near.map(({ from, direction, words }) => [from, direction, words])).toEqual([['Harrowgate', 'south', { direction: 'south of the market', distance: 'ten minutes' }], ['Old Quarter', null, { direction: '', distance: '400 m' }]]);
     expect(heron!.near[0]!.metres).toBeGreaterThan(500);
     expect(heron!.near[0]!.metres).toBeLessThan(1000);
     expect(heron!.near[1]!.metres).toBeCloseTo(400);
     expect(heron!.near.map(({ minutes }) => minutes)).toEqual([10, null]);
-    expect(keep).toMatchObject({ side: 'here', in: null, large: true });
+    expect(keep).toMatchObject({ side: 'here', in: null, large: true, crossing: 'great_bridge' });
     expect(town.grounds[0]).toMatchObject({ cover: 'grass', size: 'small', out: 'outside' });
   });
 
@@ -118,12 +119,12 @@ describe('townFromAnswer', () => {
   });
 
   it('takes what is usual for a value that there is none of', () => {
-    const wrong = { side: 'up', out: 'far', by: 'swamp', kind: 'haunted', cover: 'lava', size: 'huge', large: 'yes' };
+    const wrong = { side: 'up', out: 'far', by: 'swamp', kind: 'haunted', cover: 'lava', size: 'huge', large: 'yes', crossing: 'tunnel' };
     const all = Object.fromEntries(Object.entries({ quarters: ANSWER.quarters, sites: ANSWER.sites, grounds: ANSWER.grounds }).map(([key, list]) => [key, list.map(one => ({ ...one, ...wrong }))]));
     const { rest, quarters, sites, grounds } = read({ ...all, rest: 'haunted' });
     expect(rest).toBeNull();
     expect(quarters[0]).toMatchObject({ side: null, out: null, by: 'none', kind: 'ordinary', kindFrom: 'guess' });
-    expect(sites[0]).toMatchObject({ large: false });
+    expect(sites[0]).toMatchObject({ large: false, crossing: null });
     expect(grounds[0]).toMatchObject({ cover: 'grass', size: 'medium' });
   });
 

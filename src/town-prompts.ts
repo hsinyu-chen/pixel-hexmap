@@ -46,6 +46,15 @@ export const TOWN_COVERS = {
 /** How large such an area is, in the words of a model. */
 export const GROUND_SIZES = { small: 'a few houses across', medium: 'as wide as a quarter', large: 'half as wide as the town or more' } as const;
 
+/** What a building or a spot of a town is as a way over water, in the words of a model. */
+export const CROSSINGS = {
+  none: 'no way over water, as nearly all are; so is one that a bridge or a ferry leads to, one beside it, one that has it only in its name, and a way over what is no water',
+  footbridge: 'a bridge over water for people on foot, narrow or light',
+  bridge: 'a bridge over water, as they mostly are',
+  great_bridge: 'a bridge over water that the setting has as far larger, longer or grander than others',
+  ferry: 'a boat that takes people over the water and back, or a landing that is there for nothing else',
+} as const;
+
 /** The most of each that are asked for and read. */
 export const MOST_IN_TOWN = { quarters: 12, sites: 24, grounds: 6, near: 2, bridges: 50 } as const;
 
@@ -80,6 +89,9 @@ ${listed(QUARTER_SUBJECTS)}
 sites: what is one building or one spot in ${name}. Each has:
 - in: the name of the quarter that the setting has it in; empty where it names none.
 - large: true where the setting has it as far larger than the houses around, or else false.
+- crossing: what the site is itself, one of
+${listed(CROSSINGS)}
+  Each bridge and each ferry is one site only, by the name that the setting has for it; one without a name is no site.
 grounds: what has an area and no houses, right outside of ${name}. Each has:
 - cover: what is on it, one of
 ${listed(TOWN_COVERS)}
@@ -106,7 +118,7 @@ ${JSON_ONLY}`,
       bridges_said: text(80),
       bridges: whole(0, MOST_IN_TOWN.bridges),
       quarters: upTo(MOST_IN_TOWN.quarters, allOf({ ...thing, kind: oneOf(QUARTER_KINDS), kind_from: oneOf(KIND_SOURCES) })),
-      sites: upTo(MOST_IN_TOWN.sites, allOf({ ...thing, in: text(60), large: yesOrNo })),
+      sites: upTo(MOST_IN_TOWN.sites, allOf({ ...thing, in: text(60), large: yesOrNo, crossing: oneOf(Object.keys(CROSSINGS)) })),
       grounds: upTo(MOST_IN_TOWN.grounds, allOf({ ...thing, cover: oneOf(Object.keys(TOWN_COVERS)), size: oneOf(Object.keys(GROUND_SIZES)) })),
     }),
   };

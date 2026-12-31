@@ -2,7 +2,7 @@ import { eachOnce, headingOf, isKeyOf, isOneOf, listOf, namesOf, textOf } from '
 import { farFrom, type MapPoint } from './hex-layout.js';
 import { STYLE_SUBJECTS } from './map-prompts.js';
 import { CLIMATES, type ClimateName } from './random/biomes.js';
-import { DIRECTIONS, WAYS, type Direction, type World, type WorldRiver } from './random/world.js';
+import { DIRECTIONS, WAYS, type Direction, type World, type WorldPlace, type WorldRiver } from './random/world.js';
 import type { MapProblem } from './random/world-problem.js';
 import type { StyleId } from './styles.js';
 import { clamp, isRecord } from './tile-values.js';
@@ -285,9 +285,9 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
     thing: { name, of: 'land' as const, where, radius: radiusOf(landRadius(radius, scope.across), scope) }, island: island && scope.sea?.length !== 0, nature: { height: HEIGHTS[height], ...COVERS[fits(cover) ? cover : OTHER_COVER] },
   }));
   const places = told.places.map(({ name, where, kind: site, by, about }) => {
-    const { kind, walled } = SITES[site];
+    const { kind, walled, size }: Pick<WorldPlace, 'kind' | 'walled' | 'size'> = SITES[site];
     const bySea = by === 'sea';
-    return { name, of: 'place' as const, where, radius: 0, ...(bySea && scope.sea && { toward: scope.sea }), kind, walled, bySea, about };
+    return { name, of: 'place' as const, where, radius: 0, ...(bySea && scope.sea && { toward: scope.sea }), kind, walled, size, bySea, about };
   });
   const saidLakes = told.lakes.map(({ name, where, radius }): Placed => ({ name, of: 'lake', where, radius: radiusOf(radius, scope) }));
 
@@ -340,7 +340,7 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
       ways: scope.ways,
       between: scope.between,
       climate: CLIMATES[scope.climate],
-      places: sites.map(({ name, kind, walled, bySea }, i) => ({ name, at: points[i], kind, ...(walled && { walled }), ...(bySea && { bySea }) })),
+      places: sites.map(({ name, kind, walled, size, bySea }, i) => ({ name, at: points[i], kind, ...(walled && { walled }), ...(size && { size }), ...(bySea && { bySea }) })),
       grounds: grounds.map(({ radius, nature, index }, i) => {
         const island = islands.find(other => other.index === index);
         return { at: points[sites.length + i], ...nature, ...(island ? { island: true, radius: island.radius } : { radius }) };

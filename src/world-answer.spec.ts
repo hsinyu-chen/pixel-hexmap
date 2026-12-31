@@ -654,6 +654,16 @@ describe('worldFromAnswer', () => {
     expect(read(where('The Plain', 'here', 0), land('The Plain', 'Tower'), land('The Moor', 'The Moor'))).toEqual([{ x: 0, y: 0 }, false, ['unconnected The Moor']]);
   });
 
+  it('has a bridge of each size, and a ferry as a spot', () => {
+    const kinds = ['footbridge', 'bridge', 'great_bridge', 'ferry'];
+    const asked = { ...scope, places: ['Harrowgate', ...kinds].map(name => ({ name, inside: [] })), lands: [], rivers: [], lakes: [] };
+    const told = toldFromAnswer({ places: [{ name: 'Harrowgate', kind: 'town' }, ...kinds.map((kind, i) => ({ name: kind, kind, where: where('Harrowgate', 'east', 10 * i + 10) }))] }, asked)!;
+    expect(told.places.map(({ kind }) => kind)).toEqual(['town', ...kinds]);
+    const { places } = worldFromTold(told, asked).world;
+    expect(places.map(({ kind, size }) => [kind, size])).toEqual([['town', undefined], ['bridge', 'small'], ['bridge', 'normal'], ['bridge', 'large'], ['spot', undefined]]);
+    expect(places.map(place => 'size' in place)).toEqual([false, true, true, true, false]);
+  });
+
   describe('has water between an island and land that is as large', () => {
     const land = (name: string, relation: object[], radius: number, more = {}) => ({ name, where: relation, radius, height: 'flat', cover: 'grass', ...more });
     const guessed = { heading: '', said: '' };

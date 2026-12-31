@@ -1,7 +1,7 @@
 import { JSON_ONLY, allOf, amount, oneOf, text, whole, yesOrNo } from './answer-schema.js';
 import { STYLE_SUBJECTS } from './map-prompts.js';
 import { CLIMATES, type ClimateName } from './random/biomes.js';
-import { DIRECTIONS, type Between, type Ways, type WorldGround, type WorldPlaceKind } from './random/world.js';
+import { DIRECTIONS, type Between, type Ways, type WorldGround, type WorldPlace } from './random/world.js';
 
 type Nature = Omit<WorldGround, 'at' | 'radius' | 'height'>;
 
@@ -32,8 +32,12 @@ export const SITES = {
   village: { kind: 'village', walled: false, subject: 'a few houses among fields' },
   castle: { kind: 'castle', walled: false, subject: 'one large building, or a few together, on its own' },
   pass: { kind: 'pass', walled: false, subject: 'a way through mountains' },
-  landmark: { kind: 'spot', walled: false, subject: 'a spot with a name and no buildings' },
-} as const satisfies Readonly<Record<string, { readonly kind: WorldPlaceKind; readonly walled: boolean; readonly subject: string }>>;
+  footbridge: { kind: 'bridge', size: 'small', walled: false, subject: 'a bridge over a river for people on foot, narrow or light' },
+  bridge: { kind: 'bridge', size: 'normal', walled: false, subject: 'a bridge over a river, as they mostly are' },
+  great_bridge: { kind: 'bridge', size: 'large', walled: false, subject: 'a bridge over a river that the setting has as far larger, longer or grander than others' },
+  ferry: { kind: 'spot', walled: false, subject: 'where a boat takes people over a river and back' },
+  landmark: { kind: 'spot', walled: false, subject: 'any other spot with a name and no buildings' },
+} as const satisfies Readonly<Record<string, Pick<WorldPlace, 'kind' | 'size'> & { readonly walled: boolean; readonly subject: string }>>;
 
 /** How many kilometres each of the lengths is that a setting is written in. */
 export const LENGTHS = { m: 0.001, km: 1, miles: 1.6, li: 0.5, leagues: 5, minutes_on_foot: 0.08, hours_on_foot: 4.5, days_on_foot: 30, days_by_carriage: 40, days_on_horseback: 50, hours_by_car: 70, days_by_ship: 150 } as const;
