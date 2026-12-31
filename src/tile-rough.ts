@@ -53,29 +53,25 @@ export function roughPainter(scene: HexScene): (box: PixelBox) => PaintedMap {
 }
 
 /**
- * Paints parts of the picture of a filter over some cells of `scene`, those that `under` has 1 for, where {@link roughPainter} paints the map: its colour, as strong as it is, all over each of them and over the
- * pixels right around it, but none of a cell never seen. Null for a part that it is not in.
+ * Paints parts of the picture of a filter over some cells of `scene`, those that `under` has 1 for, where {@link roughPainter} paints the map: its colour, as strong as it is, all over each of them that was ever
+ * seen, and over the pixels right around it. Null for a part that it is not in.
  */
 export function roughRegionPainter(scene: HexScene, { color, opacity }: MapFilter, under: ArrayLike<number>): (box: PixelBox) => Pixels | null {
   const { side, terrain } = scene;
   const [veil] = new Uint32Array(Uint8ClampedArray.of(...rgbOf(color), opacity * 255).buffer);
-  const isSeen = (cell: number) => cell >= 0 && terrain[cell] !== UNSEEN;
   return box => {
     // From close by the picture is shown far larger than it is, where each pixel runs into the next and would show some of what is hidden beside it.
     const around = insideOf(widened(box, { side: 1, up: 1, down: 1 }), scene);
-    const [width, across, down] = [box.right - box.left, around.right - around.left, around.bottom - around.top];
-    const cells = cellsOfPixels(placeOf(scene), side, around);
+    const [width, across] = [box.right - box.left, around.right - around.left];
     let region: Pixels | null = null;
     let pixels: Uint32Array | null = null;
-    cells.forEach((cell, at) => {
-      if (under[cell] !== 1 || !isSeen(cell)) return;
-      const [x, y] = [at % across, Math.floor(at / across)];
-      for (let row = Math.max(0, y - 1); row <= Math.min(down - 1, y + 1); row++) {
-        for (let col = Math.max(0, x - 1); col <= Math.min(across - 1, x + 1); col++) {
-          const [px, py] = [around.left + col, around.top + row];
-          if (px < box.left || px >= box.right || py < box.top || py >= box.bottom || !isSeen(cells[row * across + col])) continue;
+    cellsOfPixels(placeOf(scene), side, around).forEach((cell, at) => {
+      if (cell < 0 || under[cell] !== 1 || terrain[cell] === UNSEEN) return;
+      const [px, py] = [around.left + at % across, around.top + Math.floor(at / across)];
+      for (let y = Math.max(box.top, py - 1); y <= Math.min(box.bottom - 1, py + 1); y++) {
+        for (let x = Math.max(box.left, px - 1); x <= Math.min(box.right - 1, px + 1); x++) {
           pixels ??= new Uint32Array((region = emptyPixels(width, box.bottom - box.top)).data.buffer);
-          pixels[(py - box.top) * width + px - box.left] = veil;
+          pixels[(y - box.top) * width + x - box.left] = veil;
         }
       }
     });

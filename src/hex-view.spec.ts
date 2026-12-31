@@ -54,6 +54,22 @@ describe('HexView', () => {
     expect(firstDifference(bench.puts[0], roughPainter(scene)(wholeBox(scene)).picture)).toBeNull();
   });
 
+  it('has the rough picture of the next map too', async () => {
+    bench.open();
+    await bench.view.show(MAP);
+    const map = changedAt(MAP, cellAt(2, 2), cellAt(26, 14));
+    await bench.view.show(map);
+    const [rough] = bench.page.canvases;
+    const scene = seenAt(map, 2);
+    const goal = roughPainter(scene)(wholeBox(scene)).picture;
+    await eventually(() => {
+      const copy = document.createElement('canvas');
+      [copy.width, copy.height] = [rough.width, rough.height];
+      copy.getContext('2d')!.drawImage(rough, 0, 0);
+      expect(firstDifference(bench.puts.pop()!, goal)).toBeNull();
+    });
+  });
+
   it.each([[12, 12], [6, 6], [4, 4], [2, 2]])('shows cells %i pixels wide in a level of its own, with the one before under it until all of that is there', async (side, level) => {
     bench.open();
     await bench.view.show(MAP);
@@ -176,6 +192,27 @@ describe('HexView', () => {
       await showing;
       await eventually(() => bench.expectShown(MAP, side, filters));
       expect([onFirst, onRough].map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
+    });
+
+    it('lays a filter over some cells once it is there for the rough picture in sight too', async () => {
+      open(24);
+      worker.go();
+      await bench.view.show(MAP);
+      await bench.untilStill();
+      worker.go(0);
+      const fog = veil(4, 19, MAP);
+      bench.view.setFilters([fog]);
+      await eventually(() => expect(worker.held.length).toBeGreaterThan(0));
+      const [rough] = worker.held.splice(0, 1);
+      expect(rough.spot.level).toBe(FAR_VIEWS.length);
+      const { length } = worker.sent;
+      worker.go();
+      await eventually(() => expect(worker.sent.length).toBeGreaterThan(length));
+      await wait(1000);
+      const over = bench.page.canvases[bench.page.canvases.length - 1];
+      expect(over.width === 0 || bench.page.shownOn(over).data.every(part => part === 0)).toBe(true);
+      worker.postMessage(rough);
+      await eventually(() => bench.expectShown(MAP, 24, [fog]));
     });
 
     it('tells of the first piece only once there is one, for a box that has no size yet', async () => {

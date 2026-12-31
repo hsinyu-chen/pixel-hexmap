@@ -123,7 +123,7 @@ describe('roughRegionPainter', () => {
   const under = Uint8Array.from(LAND.cells, (_, cell) => (isUnder(cell) ? 1 : 0));
   const filter = { ...FILTERS.remembered, opacity: 1 };
 
-  it('lies all over its own cells, as strong as over the finished map, and on the pixels beside them, but on none never seen', () => {
+  it('lies all over its own cells, as strong as over the finished map, and on the pixels right beside them', () => {
     const scene = farOff(LAND);
     const box = wholeBox(scene);
     const cells = new Land(scene).cellsOf(box);
@@ -136,9 +136,9 @@ describe('roughRegionPainter', () => {
       const finished = regionPainter(new Land(scene), { color, opacity, cells: [...under.keys()].filter(isUnder) })(box)!;
       const [some, others] = [region, finished].map(({ data }) => new Uint32Array(data.buffer));
       const veil = others[cells.findIndex(cell => isUnder(cell) && LAND.cells[cell] !== UNSEEN)];
-      const goal = Array.from(cells, (cell, at) => {
+      const goal = Array.from(cells, (_, at) => {
         const [x, y] = [at % box.right, Math.floor(at / box.right)];
-        return LAND.cells[cell] !== UNSEEN && [-1, 0, 1].some(down => [-1, 0, 1].some(right => isHidden(x + right, y + down))) ? veil : 0;
+        return [-1, 0, 1].some(down => [-1, 0, 1].some(right => isHidden(x + right, y + down))) ? veil : 0;
       });
       expect([...some]).toEqual(goal);
     }
@@ -153,17 +153,17 @@ describe('roughRegionPainter', () => {
     }
   });
 
-  it('lets nothing of what it hides be seen, beside cells never seen neither', () => {
+  it('lets nothing of what it hides be seen, where each pixel runs into the next neither', () => {
     const hidden = { ...LAND, cells: LAND.cells.map((look, cell) => (isUnder(cell) && look !== UNSEEN ? (look + 1) % 5 : look)) };
-    const [some, others] = [LAND, hidden].map(map => {
-      const scene = farOff(map);
-      const { width, height, data } = roughOf(scene).picture;
-      const veil = roughRegionPainter(scene, filter, under)(wholeBox(scene))!.data;
-      return colorsIn(scene, { width, height, data: data.map((part, at) => (veil[at - at % 4 + 3] === 255 ? 0 : part)) });
-    });
+    const scene = farOff(LAND);
+    const box = wholeBox(scene);
+    const [some, others] = [scene, farOff(hidden)].map(one => new Uint32Array(roughOf(one).picture.data.buffer));
+    const veil = new Uint32Array(roughRegionPainter(scene, filter, under)(box)!.data.buffer);
+    const isBare = (x: number, y: number) => x >= 0 && x < box.right && y >= 0 && y < box.bottom && veil[y * box.right + x] === 0;
     // The land that goes on under a fence is that beside it.
-    const other = some.flatMap((colors, cell) => (colors === others[cell] ? [] : [LAND.cells[cell]]));
-    expect(other.filter(look => look !== FENCE)).toEqual([]);
+    const other = [...new Land(scene).cellsOf(box)].flatMap((cell, at) => (some[at] === others[at] || LAND.cells[cell] === FENCE ? [] : [at]));
+    expect(other.length).toBeGreaterThan(100);
+    expect(other.filter(at => [-1, 0, 1].some(down => [-1, 0, 1].some(right => isBare(at % box.right + right, Math.floor(at / box.right) + down))))).toEqual([]);
   });
 
   it('is nothing where it has no cells', () => {
