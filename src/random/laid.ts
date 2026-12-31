@@ -106,7 +106,7 @@ export function levelled(grid: Grid, { grounds = [] }: World, natures: Natures, 
 
 /** The dry cells at most so many steps from the `sites` of places of a kind. */
 export function nearIn(grid: Grid, sites: readonly number[], places: World['places'], isWater: (cell: number) => boolean): Site['near'] {
-  const hasNone = (kind: WorldPlaceKind) => kind === 'spot' || kind === 'pass';
+  const hasNone = (kind: WorldPlaceKind) => kind === 'spot' || kind === 'pass' || kind === 'bridge';
   return (steps, hasBuildings) => sites.flatMap((site, i) => (hasNone(places[i].kind) === hasBuildings ? [] : [...stepsFrom(grid, site, steps).keys()])).filter(cell => !isWater(cell));
 }
 

@@ -155,6 +155,93 @@ describe('worldMap', () => {
     expect(of(ISLES, { cellSize: 1 }).roads).toEqual([]);
   });
 
+  describe('with bridges', () => {
+    const BRIDGED: World = { ...COUNTRY, places: [...COUNTRY.places, { name: 'Upper Bridge', at: at(28, 12), kind: 'bridge' }, { name: 'The Great Span', at: at(75, -4), kind: 'bridge', size: 'large' }] };
+    const [upper, great] = [6, 7];
+    const bridged = SEEDS.map(seed => of(BRIDGED, { cellSize: 5, seed }));
+    const isWet = (made: WorldMap, cell: number) => ['river', 'lake', 'sea'].includes(lookAt(made, cell)) || made.rivers.some(river => river.includes(cell));
+    const bridgesOf = (made: WorldMap) => made.map.cells.flatMap((_, cell) => (JSON.stringify(lookAt(made, cell)).includes('bridge') ? [cell] : []));
+    const spanOver = (made: WorldMap, site: number) => made.roads.find(road => road.length === 3 && road[1] === site)!;
+
+    it('has each in a river between two banks, with a road from one to the other, and no other bridge', () => {
+      for (const made of bridged) {
+        expect(made.problems).toEqual([]);
+        expect([upper, great].map(place => lookAt(made, made.places[place]))).toEqual([{ kind: 'bridge', size: 'small' }, { kind: 'bridge', size: 'large' }]);
+        expect(bridgesOf(made)).toEqual([made.places[upper], made.places[great]].sort((a, b) => a - b));
+        for (const site of bridgesOf(made)) {
+          expect(made.rivers.some(river => river.includes(site))).toBe(true);
+          const [bank, , across] = spanOver(made, site);
+          expect([bank, across].map(cell => isWet(made, cell))).toEqual([false, false]);
+          expect(neighborsOf(made.map, bank)).not.toContain(across);
+        }
+        BRIDGED.places.forEach((place, i) => expect(apart(between(made, 0, i, 5), place.at)).toBeLessThan(place.kind === 'bridge' ? 60 : 25));
+      }
+    });
+
+    it('has another road come to both ends of it, on its own side of the river', () => {
+      for (const made of bridged) for (const site of bridgesOf(made)) {
+        const [bank, , across] = spanOver(made, site);
+        expect(made.roads.filter(road => road.includes(site))).toEqual([[bank, site, across]]);
+        for (const end of [bank, across]) expect(made.roads.some(road => road.includes(end) && !road.includes(site))).toBe(true);
+      }
+    });
+
+    it('is not beside another one, wherever they are said to be', () => {
+      for (const seed of SEEDS) {
+        const twins: World = { ...COUNTRY, places: [...COUNTRY.places, ...['One', 'Two', 'Three'].map(name => ({ name, at: at(28, 12), kind: 'bridge' as const }))] };
+        const made = of(twins, { cellSize: 5, seed });
+        const sites = bridgesOf(made);
+        expect(sites.length).toBe(3);
+        for (const site of sites) expect(neighborsOf(made.map, site).some(beside => sites.includes(beside))).toBe(false);
+      }
+    });
+
+    it('is as large as the way over it where nobody says it, and has its banks joined where there are no ways', () => {
+      const lookIn = (ways: World['ways']) => {
+        const made = of({ ...BRIDGED, ways }, { cellSize: 5 });
+        return [lookAt(made, made.places[upper]), made.roads.length];
+      };
+      expect(lookIn('paved')[0]).toBe('bridge');
+      const town = of({ places: [{ name: 'Mill', at: at(0, 0), kind: 'castle' }, { name: 'Mill Bridge', at: at(60, 0), kind: 'bridge' }], rivers: [{ name: 'Beck', through: [at(60, -200), at(60, 0)], into: 'edge' }], between: 'streets', width: 600, height: 600 }, { cellSize: 15 });
+      expect(lookAt(town, town.places[1])).toBe('bridge');
+      expect(lookIn('none')).toEqual([{ kind: 'bridge', size: 'small' }, 2]);
+    });
+
+    it('is a spot, and told of, without a river near', () => {
+      const dry: World = { places: [COUNTRY.places[0], { name: 'Dry Bridge', at: at(60, 40), kind: 'bridge' }] };
+      const made = of(dry, { cellSize: 5, streams: 0 });
+      expect(made.problems).toEqual([{ code: 'no-river', of: 'place', name: 'Dry Bridge' }]);
+      expect(sentenceOf(made.problems[0])).toBe('Dry Bridge is a bridge, and no river near it can have one.');
+      expect(bridgesOf(made)).toEqual([]);
+      expect(made.places).toEqual(of({ places: [dry.places[0], { ...dry.places[1], kind: 'spot' }] }, { cellSize: 5, streams: 0 }).places);
+    });
+
+    it('stays where it is as the map grows past the edge that its river leaves by', () => {
+      for (const [seed, x] of [[9, -50], [34, 0], [49, -50]]) {
+        const world: World = { places: [{ name: 'Ashby', at: at(0, 0), kind: 'town' }, { name: 'Low Bridge', at: at(x, 60), kind: 'bridge' }], rivers: [{ name: 'Rill', through: [at(30, 0), at(30, 40)], into: 'edge' }] };
+        const made = of(world, { cellSize: 5, seed });
+        const more: World = { ...world, places: [...world.places, { name: 'Farholm', at: at(0, 160), kind: 'town' }] };
+        const grown = of(more, { cellSize: 5, seed, frame: [made.frame, frameFor(more, 5, made.frame)] });
+        expect(apart(between(grown, 0, 1, 5), between(made, 0, 1, 5))).toBeLessThan(1e-6);
+      }
+    });
+
+    it('stays where it is as the map grows, whatever comes to be nearer', () => {
+      for (const [seed, made] of bridged.entries()) {
+        const more: World = { ...BRIDGED, places: [...BRIDGED.places, { name: 'Far Bridge', at: at(-20, 170), kind: 'bridge' }, { name: 'Farholm', at: at(20, 210), kind: 'town' }] };
+        const grown = of(more, { cellSize: 5, seed, frame: [made.frame, frameFor(more, 5, made.frame)] });
+        for (const place of [upper, great]) {
+          expect(apart(between(grown, 0, place, 5), between(made, 0, place, 5))).toBeLessThan(1e-6);
+          expect(lookAt(grown, grown.places[place])).toEqual(lookAt(made, made.places[place]));
+        }
+        for (const site of bridgesOf(grown)) {
+          const [bank, , across] = spanOver(grown, site);
+          expect(grown.roads.filter(road => road.includes(site))).toEqual([[bank, site, across]]);
+        }
+      }
+    });
+  });
+
   it('is as large as the world, and as is asked for at least', () => {
     const { cols, rows } = of(COUNTRY, { cellSize: 5 }).map;
     expect(of(COUNTRY, { cellSize: 10 }).map).toMatchObject({ cols: Math.ceil(cols / 2), rows: Math.ceil(rows / 2) });

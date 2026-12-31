@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- A place of `worldMap` can be a `bridge`, with a `size` or as large as the road over it: it stands in the nearest river, and the roads on both banks go on to it. `no-river` among the `problems` tells of one that has none near and is a `spot`. A world without one gives the same map as before. In TypeScript a `switch` over `WorldPlaceKind` or the codes of `MapProblem` that has to have them all needs these. [More](docs/en/random-maps.md#a-world-that-is-known-already).
+
 ## 1.15.0
 
 - A land of a told world is as large as the setting says however many places there are, or larger where a place that is in it is farther out. It leaves out a patch around each place that is not in it, for which it was smaller before, down to a twentieth of the map, and two lands that meet divide what is between them. `worldFromTold` has it as the new `cover` of a ground, which a world of your own can have too. The sea and the size of a map stay as they were, and so does a world without a `cover`.

@@ -40,6 +40,8 @@ export type MapProblem =
   | Told<'off-map', 'place' | 'lake' | 'river'>
   /** Its point was known, or all is counted from it, and it is not where the setting has it from `from`. */
   | Told<'not-as-said', Solid> & { readonly from: string }
+  /** It is a bridge, and no river near is between two banks: it is on the map as a spot. */
+  | Told<'no-river', 'place'>
   /** It was to be by the sea. */
   | Told<'not-by-sea', 'place'>
   /** It is not on the map, as the sea is there. */
@@ -66,6 +68,7 @@ export function sentenceOf(problem: MapProblem): string {
     case 'moved': return `${name} is ${Math.round(problem.units)} from where it was to be: there is water, or another place, all around there.`;
     case 'off-map': return `${name} is outside of the map.`;
     case 'not-as-said': return `${name} is not where it is said to be from ${problem.from}.`;
+    case 'no-river': return `${name} is a bridge, and no river near it can have one.`;
     case 'not-by-sea': return `${name} is not by the sea.`;
     case 'under-sea': return `${name} is not on the map: the sea is there.`;
     case 'off-course': return `${name} does not go by all that it was to: other water is in its way.`;

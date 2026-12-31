@@ -18,14 +18,36 @@ export interface RoadLand {
   readonly roughOf: (cell: number) => number;
 }
 
-/** The cheapest roads that join all of `towns` that land joins, each from one town to another, both in it. They are looked for from every town at once. Those of `towns` that are in one of the roads `before` are joined already. */
-export function roadsOf(grid: Grid, towns: readonly number[], { isOpen, isRiver, isShore, isWall, heightOf, roughOf }: RoadLand, before: readonly (readonly number[])[] = []): number[][] {
-  const costOf = (cell: number) => {
-    const steep = heightOf(cell) * heightOf(cell);
-    return 1 + COST.rough * roughOf(cell) + COST.climb * steep * steep + (isShore(cell) ? COST.shore : 0);
+/** What a step into a cell costs, and how much more that is into a river and along a wall. */
+function costsOver({ isRiver, isShore, isWall, heightOf, roughOf }: RoadLand) {
+  return {
+    costOf: (cell: number) => {
+      const steep = heightOf(cell) * heightOf(cell);
+      return 1 + COST.rough * roughOf(cell) + COST.climb * steep * steep + (isShore(cell) ? COST.shore : 0);
+    },
+    wetCost: (from: number, to: number) => (!isRiver(to) ? 0 : isRiver(from) ? COST.alongRiver : COST.bridge),
+    wallCost: (from: number, to: number) => (isWall(from) && isWall(to) ? COST.alongWall : 0),
   };
-  const wetCost = (from: number, to: number) => (!isRiver(to) ? 0 : isRiver(from) ? COST.alongRiver : COST.bridge);
-  const wallCost = (from: number, to: number) => (isWall(from) && isWall(to) ? COST.alongWall : 0);
+}
+
+/** The cheapest road from a cell to one that `isEnd` holds for, both in it, over no river; null where it would cost more than `most`. */
+export function roadTo(grid: Grid, from: number, isEnd: (cell: number) => boolean, land: RoadLand, most: number): number[] | null {
+  const { costOf, wallCost } = costsOver(land);
+  let isThere = false;
+  const net = reach(grid, [from], (far, next, cell) => {
+    // No cell after the first end is nearer.
+    isThere ||= isEnd(cell);
+    const at = !isThere && land.isOpen(next) && !land.isRiver(next) ? far + costOf(next) + wallCost(cell, next) : Infinity;
+    return at > most ? Infinity : at;
+  });
+  const end = net.order.find(isEnd);
+  return end === undefined ? null : wayBack(net, end).reverse();
+}
+
+/** The cheapest roads that join all of `towns` that land joins, each from one town to another, both in it. They are looked for from every town at once. Those of `towns` that are in one of the roads `before` are joined already. */
+export function roadsOf(grid: Grid, towns: readonly number[], land: RoadLand, before: readonly (readonly number[])[] = []): number[][] {
+  const { isOpen, isRiver } = land;
+  const { costOf, wetCost, wallCost } = costsOver(land);
   const net = reach(grid, towns, (far, next, cell) => (isOpen(next) ? far + costOf(next) + wetCost(cell, next) + wallCost(cell, next) : Infinity));
 
   const townOf = net.startOf;

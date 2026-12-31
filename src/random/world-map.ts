@@ -14,6 +14,7 @@ import { townsOf } from './towns.js';
 import { NEAR, aroundIn, dryLand, frameOf, holdsOf, naturesOf, togetherIn, type Holds } from './world-land.js';
 import type { MapProblem } from './world-problem.js';
 import { lieOf, worldWaters } from './world-rivers.js';
+import { spanNear, withBridges, type Span } from './world-bridges.js';
 import { worldRoads } from './world-roads.js';
 import { assertWorld, type World, type WorldFrame, type WorldGround, type WorldPlace, type WorldPlaceKind } from './world.js';
 
@@ -46,7 +47,7 @@ export interface WorldMap {
   readonly frame: WorldFrame;
   /**
    * The first of its `looks` are the biomes in their order: a cell with a number below how many there are is that biome. After them come
-   * `sea`, `lake`, `river`, `road`, `track`, `town`, `city`, `structure`, `wall`, `gate` and `farmland`, and where people made all of the land what else they made.
+   * `sea`, `lake`, `river`, `road`, `track`, `town`, `city`, `structure`, `wall`, `gate` and `farmland`, where people made all of the land what else they made, and last a `bridge` of each size that there is.
    */
   readonly map: HexMap & { readonly cells: readonly number[] };
   /** The cell of each place of the world, in their order. */
@@ -57,7 +58,7 @@ export interface WorldMap {
   readonly villages: readonly number[];
   /** Each from its spring to its mouth: those of the world in their order, then the others. */
   readonly rivers: readonly (readonly number[])[];
-  /** Each from one place or village to another, both in it; in halls also to the cell of a ground, as in `grounds`. On a map that grew one can go from a cell of another road. Places with the sea or a lake all across between them have none. */
+  /** Each from one place or village to another, both in it, or to the end of another road; one over a bridge, from bank to bank. In halls also to the cell of a ground, as in `grounds`. On a map that grew one can go from a cell of another road. Places with the sea or a lake all across between them have none. */
   readonly roads: readonly (readonly number[])[];
   /** What is not as the world has it. */
   readonly problems: readonly MapProblem[];
@@ -117,8 +118,10 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const extra = laid ? LAID_KINDS.filter(kind => !BUILT.some(built => built === kind) && !biomes.some(({ look }) => look === kind)) : [];
   const { groundOf, isShore, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, [...BUILT, ...extra]);
 
-  const sites = sitesOf(grid, places, isWater, cellSize, report);
-  const sitesFor = (...kinds: readonly WorldPlaceKind[]) => sites.filter((_, i) => kinds.includes(places[i].kind));
+  const { sites, spans } = sitesOf(grid, places, isWater, (at, isFree) => spanNear(grid, stages, roadLand, at, isFree), cellSize, report);
+  /** What each place is on the map: a bridge without a river is a spot. */
+  const kinds = places.map(({ kind }, i) => (kind === 'bridge' && !spans.has(sites[i]) ? 'spot' : kind));
+  const sitesFor = (...wanted: readonly WorldPlaceKind[]) => sites.filter((_, i) => wanted.includes(kinds[i]));
   places.forEach(({ name, bySea }, i) => {
     if (bySea && ![...stepsFrom(grid, sites[i], BY_SEA).keys()].some(isShore)) report({ code: 'not-by-sea', of: 'place', name });
   });
@@ -137,12 +140,14 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const walled = withinWalls(grid, sites, laid ? [] : places, roadLand.isOpen);
   const isWall = new Set(walled.flatMap(within => [...within ?? []].flatMap(cell => grid.neighbours[cell].filter(beside => !within!.has(beside)))));
   const labels = grounds.map(({ at }) => nearestTo(grid, at, cell => !isWater(cell)));
-  const roads = laid?.joinsAll ? worldRoads(stages, [...new Set([...sites, ...labels])], [], [], roadLand)
-    : ways === 'none' ? [] : worldRoads(stages, sites.filter(site => !spots.has(site)), villages, sitesFor('pass'), { ...roadLand, isWall: cell => isWall.has(cell), isOpen: cell => roadLand.isOpen(cell) && !spots.has(cell) });
+  const over = [...spans.values()];
+  const roads = laid?.joinsAll ? worldRoads(stages, [...new Set([...sites, ...labels])].filter(site => !spans.has(site)), [], [], over, roadLand)
+    : ways === 'none' ? over.map(span => [...span]) : worldRoads(stages, sites.filter(site => !spots.has(site) && !spans.has(site)), villages, sitesFor('pass'), over, { ...roadLand, isWall: cell => isWall.has(cell), isOpen: cell => roadLand.isOpen(cell) && !spots.has(cell) });
 
   const isRoad = new Set(roads.flat().filter(cell => !waters.isLake[cell]));
   const isPaved = new Set(ways === 'paved' ? isRoad : ways === 'paved_near_cities' ? sitesFor('city').flatMap(site => [...stepsFrom(grid, site, PAVED).keys()]) : []);
   const patches = chance.field(grid, grid.span / 14, 0.5);
+  const bridges = new Map(sites.flatMap((site, i) => (spans.has(site) ? [[site, places[i].size] as const] : [])));
   const isGood = (cell: number) => isWild(cell) && height[cell] < 0.85 && !isShore(cell);
   const tilled = tilledIn(grid, grounds, holds, patches).filter(isGood);
 
@@ -158,7 +163,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
       grid, scale, chance, ways: isRoad, paved: [...isRoad].filter(cell => isPaved.has(cell)),
       built: land.built.filter(cell => isBase.has(cell)), near: nearIn(grid, sites, places, isWater), isOpen: cell => isBase.has(cell), put: lay,
     });
-    return { frame: box, map, places: sites, grounds: labels, villages, rivers: waters.rivers, roads, problems };
+    return { frame: box, map: withBridges(map, bridges), places: sites, grounds: labels, villages, rivers: waters.rivers, roads, problems };
   }
   put('farmland', tilled);
   put('farmland', [...villages, ...sitesFor('village')].flatMap(site => grid.neighbours[site]).filter(cell => isGood(cell) && patches[cell] > -0.2));
@@ -175,7 +180,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
     if (middle) put(middle, [sites[i]]);
   });
   put('town', villages);
-  return { frame: box, map, places: sites, grounds: labels, villages, rivers: waters.rivers, roads, problems };
+  return { frame: box, map: withBridges(map, bridges), places: sites, grounds: labels, villages, rivers: waters.rivers, roads, problems };
 }
 
 /** The cells that are farmland by what `grounds` say, `patches` being how uneven that is. */
@@ -197,10 +202,20 @@ function inCells(world: World, { left, top }: WorldFrame, cellSize: number): Wor
   };
 }
 
-/** The cell of each of `places`: the nearest to it that is dry and not taken. */
-function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: number) => boolean, cellSize: number, report: (problem: MapProblem) => void): number[] {
+/** The cell of each of `places`: the nearest to it that is dry and not taken, and for a bridge that of the river it goes over. `spans` has what each bridge joins, by its cell. */
+function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: number) => boolean, spanAt: (at: MapPoint, isFree: (cell: number) => boolean) => Span | null, cellSize: number, report: (problem: MapProblem) => void): { readonly sites: readonly number[]; readonly spans: ReadonlyMap<number, Span> } {
   const taken = new Set<number>();
-  return places.map(({ name, at }) => {
+  const spans = new Map<number, Span>();
+  const sites = places.map(({ name, at, kind }) => {
+    const span = kind === 'bridge' ? spanAt(at, cell => !taken.has(cell)) : null;
+    if (span) {
+      // Two that are side by side would be drawn as one.
+      for (const cell of [...span, ...grid.neighbours[span[1]].filter(isWater)]) taken.add(cell);
+      spans.set(span[1], span);
+      if (isOff(grid, at)) report({ code: 'off-map', of: 'place', name });
+      return span[1];
+    }
+    if (kind === 'bridge') report({ code: 'no-river', of: 'place', name });
     const site = nearestTo(grid, at, cell => !isWater(cell) && !taken.has(cell));
     taken.add(site);
     const off = farFrom(grid.centres[site], at);
@@ -208,6 +223,7 @@ function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: numb
     else if (off > NEAR) report({ code: 'moved', of: 'place', name, units: off * cellSize });
     return site;
   });
+  return { sites, spans };
 }
 
 /** What stands in the middle of a place, and how far its houses go around that; those of a walled city are within its wall. */
@@ -217,6 +233,7 @@ const PLANS: Readonly<Record<WorldPlaceKind, { readonly middle?: 'structure' | '
   village: { middle: 'town' },
   castle: { middle: 'structure' },
   pass: {},
+  bridge: {},
   spot: {},
 };
 

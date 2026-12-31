@@ -1,4 +1,5 @@
 import type { MapPoint } from '../hex-layout.js';
+import type { TileParamValues } from '../tile-terms.js';
 import type { Climate } from './biomes.js';
 import { assertClimate } from './settings.js';
 
@@ -12,8 +13,8 @@ export type Direction = keyof typeof DIRECTIONS;
 export const WAYS = ['none', 'tracks', 'paved_near_cities', 'paved'] as const;
 export type Ways = typeof WAYS[number];
 
-/** What a place is: a large town, an ordinary one, a few houses among fields, one large building, a way through mountains, or a spot with nothing built, which no road goes to. */
-export const WORLD_PLACE_KINDS = ['city', 'town', 'village', 'castle', 'pass', 'spot'] as const;
+/** What a place is: a large town, an ordinary one, a few houses among fields, one large building, a way through mountains, a bridge over a river with a road over it, or a spot with nothing built, which no road goes to. */
+export const WORLD_PLACE_KINDS = ['city', 'town', 'village', 'castle', 'pass', 'bridge', 'spot'] as const;
 export type WorldPlaceKind = typeof WORLD_PLACE_KINDS[number];
 
 /**
@@ -50,6 +51,8 @@ export interface WorldPlace {
   readonly walled?: boolean;
   /** The sea comes up to it. */
   readonly bySea?: boolean;
+  /** How large a `bridge` is. Without it one of a track is `small`, and one of a road `normal`. */
+  readonly size?: TileParamValues['size'];
 }
 
 export interface WorldLake {

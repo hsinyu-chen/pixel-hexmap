@@ -50,7 +50,7 @@ const crossing = hexScene({
 - It finds its way by itself: to a road; where there is none, or only one around a sharp bend, to the shore. It can turn, and it can end in the water.
 - One of 13 cells or more is built as several stretches, each with towers or piers of its own. That takes no setting.
 - The deck is higher than the land, by up to 15 pixels in the middle of a large one, where a cell is 24 wide. Draw what goes over it higher by as much as looks right.
-- `randomMap`, `worldMap` and the maps of a model have a `road` over their rivers, not this. To have it there, change the look of these cells. [`closerWorld`](closer.md) has bridges where the roads of such a map go over its rivers. Of a map with a built-in `bridge`, over a river, the sea or a lake, it has the same one there. Where one kind of water is on a map in two looks, a bridge beside several waters can have another of them under it than in the picture.
+- `randomMap`, `worldMap` and the maps of a model have a `road` over their rivers, not this, but for the places of a world that are a `bridge`. To have it there, change the look of these cells. [`closerWorld`](closer.md) has bridges where the roads of such a map go over its rivers. Of a map with a built-in `bridge`, over a river, the sea or a lake, it has the same one there. Where one kind of water is on a map in two looks, a bridge beside several waters can have another of them under it than in the picture.
 
 ### Ferries
 
