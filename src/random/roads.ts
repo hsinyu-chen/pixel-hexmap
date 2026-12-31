@@ -2,7 +2,7 @@ import type { Grid } from './grid.js';
 import { reach, wayBack } from './reach.js';
 
 /** What a step into a cell costs a road: over plain land from 1 to 2, up to the highest mountains `climb` more. */
-const COST = { climb: 16, rough: 1, shore: 1.5, bridge: 4, alongRiver: 40 } as const;
+const COST = { climb: 16, rough: 1, shore: 1.5, bridge: 4, alongRiver: 40, alongWall: 40 } as const;
 
 /** What a road goes over. */
 export interface RoadLand {
@@ -10,6 +10,8 @@ export interface RoadLand {
   readonly isOpen: (cell: number) => boolean;
   readonly isRiver: (cell: number) => boolean;
   readonly isShore: (cell: number) => boolean;
+  /** Whether a wall is to stand there: a road goes through it in one cell. */
+  readonly isWall: (cell: number) => boolean;
   /** From 0 to 1. */
   readonly heightOf: (cell: number) => number;
   /** How rough it is besides, from 0 to 1: roads bend around it. */
@@ -17,18 +19,19 @@ export interface RoadLand {
 }
 
 /** The cheapest roads that join all of `towns` that land joins, each from one town to another, both in it. They are looked for from every town at once. Those of `towns` that are in one of the roads `before` are joined already. */
-export function roadsOf(grid: Grid, towns: readonly number[], { isOpen, isRiver, isShore, heightOf, roughOf }: RoadLand, before: readonly (readonly number[])[] = []): number[][] {
+export function roadsOf(grid: Grid, towns: readonly number[], { isOpen, isRiver, isShore, isWall, heightOf, roughOf }: RoadLand, before: readonly (readonly number[])[] = []): number[][] {
   const costOf = (cell: number) => {
     const steep = heightOf(cell) * heightOf(cell);
     return 1 + COST.rough * roughOf(cell) + COST.climb * steep * steep + (isShore(cell) ? COST.shore : 0);
   };
   const wetCost = (from: number, to: number) => (!isRiver(to) ? 0 : isRiver(from) ? COST.alongRiver : COST.bridge);
-  const net = reach(grid, towns, (far, next, cell) => (isOpen(next) ? far + costOf(next) + wetCost(cell, next) : Infinity));
+  const wallCost = (from: number, to: number) => (isWall(from) && isWall(to) ? COST.alongWall : 0);
+  const net = reach(grid, towns, (far, next, cell) => (isOpen(next) ? far + costOf(next) + wetCost(cell, next) + wallCost(cell, next) : Infinity));
 
   const townOf = net.startOf;
   const links = net.order.flatMap(one => grid.neighbours[one]
     .filter(other => other > one && townOf[other] >= 0 && townOf[other] !== townOf[one])
-    .map(other => ({ one, other, cost: net.far[one] + net.far[other] + (isRiver(one) ? wetCost(one, other) : 0) })));
+    .map(other => ({ one, other, cost: net.far[one] + net.far[other] + (isRiver(one) ? wetCost(one, other) : 0) + wallCost(one, other) })));
   links.sort((a, b) => a.cost - b.cost || a.one - b.one || a.other - b.other);
 
   const roads: number[][] = [];

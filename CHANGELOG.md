@@ -2,6 +2,11 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- The wall of a city in `worldMap` is no longer built on the other shore of the sea or of a lake, nor are houses of the city. Only a pond that is all inside the city has the wall go around it, as before.
+- A road goes through the wall of a city in one cell. One that went along the wall had a gate in each of them, up to five in a row, which looked like a broken wall. Near such a city some roads go elsewhere. Any other map is as it was.
+
 ## 1.11.0
 
 - A quarter of a town can have a `kind` in `closerWorld`, one of the 17 `QUARTER_KINDS`, such as `market`, `learning` or `harbour`: its houses, squares, lawns and large buildings are those of such a quarter, in every style. Where two quarters meet they mix.

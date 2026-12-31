@@ -218,6 +218,60 @@ describe('worldMap', () => {
         expect(walledIn, told).toEqual([]);
       }
     });
+
+    /** A walled city on the shore of an island, some with a lake right beside it. */
+    const byWater = Array.from({ length: 30 }, (_, seed) => of({
+      sea: ['north', 'east', 'south', 'west'], width: 80, height: 70, ways: 'paved',
+      places: [{ ...capital, bySea: true }, { name: 'Reed Landing', at: at(6, 18), kind: 'village' }, { name: 'Saddlers', at: at(4, -18), kind: 'town' }],
+      ...(seed % 2 && { lakes: [{ name: 'Mere', at: at(-4, 2), radius: 2.4 }] }),
+    }, { cellSize: 2, seed }));
+
+    it('is on the land of the city alone, not on a shore across the sea or a lake', () => {
+      for (const [seed, made] of byWater.entries()) {
+        const reachedOver = (shut: ReadonlySet<number>) => {
+          const reached = new Set([made.places[0]]);
+          for (const cell of reached) for (const next of neighborsOf(made.map, cell)) if (!shut.has(next) && !['wall', 'gate', 'sea', 'lake'].includes(lookAt(made, next))) reached.add(next);
+          return reached;
+        };
+        const onLand = reachedOver(new Set());
+        const walls = [...made.map.cells.keys()].filter(cell => ['wall', 'gate'].includes(lookAt(made, cell)));
+        expect(walls.length, String(seed)).toBeGreaterThan(3);
+        expect(walls.filter(cell => !neighborsOf(made.map, cell).some(next => onLand.has(next))), String(seed)).toEqual([]);
+        // A river goes through a gap in it, with a road over it at times, and nothing else does.
+        const inside = around(made, made.places[0], 2);
+        expect([...reachedOver(new Set(made.rivers.flat()))].filter(cell => !inside.includes(cell)), String(seed)).toEqual([]);
+      }
+    });
+
+    it('goes around a lake that is all in the city', () => {
+      let many = 0;
+      for (let seed = 0; seed < 12; seed++) {
+        const made = of({ places: [capital], lakes: [{ name: 'Pond', at: at(10, 0), radius: 2 }], width: 200, height: 200 }, { cellSize: 5, seed, streams: 0 });
+        const lake = [...made.map.cells.keys()].filter(cell => lookAt(made, cell) === 'lake');
+        const inside = around(made, made.places[0], 2);
+        if (lake.length === 0 || !lake.every(cell => inside.includes(cell))) continue;
+        many++;
+        expect([...inWall(made)].filter(cell => !inside.includes(cell)), String(seed)).toEqual([]);
+      }
+      expect(many).toBeGreaterThan(3);
+    });
+
+    it('turns no road where people made all of the land, which has none', () => {
+      const others: World['places'] = [{ name: 'Saddlers', at: at(15, 10), kind: 'town' }, { name: 'Millbrook', at: at(-15, 12), kind: 'village' }, { name: 'The Watch', at: at(20, -10), kind: 'castle' }];
+      for (const between of ['streets', 'yards'] as const) for (const seed of [2, 8, 11]) {
+        const [told, plain] = [true, false].map(walled => of({ between, width: 120, height: 100, ways: 'paved', places: [{ ...capital, walled }, ...others] }, { cellSize: 5, seed }));
+        expect(told.roads, `${between} ${seed}`).toEqual(plain.roads);
+      }
+    });
+
+    it('has a road go through it in one cell and not along it', () => {
+      const places: World['places'] = [{ ...capital, at: at(-48, 0) }, { name: 'Saddlers', at: at(0, -30), kind: 'town' }, { name: 'Millbrook', at: at(30, 30), kind: 'village' }, { name: 'The Watch', at: at(-30, 10), kind: 'castle' }];
+      const inland = [8, 12, 14, 20].flatMap(seed => [[], ['west']].map(sea => of({ sea: sea as World['sea'], width: 120, height: 100, ways: 'paved', places }, { cellSize: 5, seed })));
+      for (const made of [...countries, ...byWater, ...inland]) {
+        const isWall = (cell: number) => ['wall', 'gate'].includes(lookAt(made, cell));
+        expect(made.roads.filter(road => road.some((cell, i) => i > 0 && isWall(cell) && isWall(road[i - 1])))).toEqual([]);
+      }
+    });
   });
 
   it('has no gap in a wall where a town stands beside it, in whatever order they come', () => {

@@ -53,6 +53,7 @@ export function countrysideOf<K extends TerrainKind>(grid: Grid, isLand: Uint8Ar
       isOpen: cell => isLand[cell] === 1 && !isLake[cell],
       isRiver,
       isShore,
+      isWall: () => false,
       heightOf: cell => height[cell],
       roughOf: cell => (rough[cell] + 1) / 2,
     },

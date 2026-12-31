@@ -9,7 +9,7 @@ export function worldRoads(stages: readonly Stage[], sites: readonly number[], v
   stages.forEach(({ grid, up, down, has }, i) => {
     const isWhole = i === stages.length - 1;
     const part: RoadLand = isWhole ? land : {
-      isOpen: cell => land.isOpen(up(cell)), isRiver: cell => land.isRiver(up(cell)), isShore: cell => land.isShore(up(cell)), heightOf: cell => land.heightOf(up(cell)), roughOf: cell => land.roughOf(up(cell)),
+      isOpen: cell => land.isOpen(up(cell)), isRiver: cell => land.isRiver(up(cell)), isShore: cell => land.isShore(up(cell)), isWall: cell => land.isWall(up(cell)), heightOf: cell => land.heightOf(up(cell)), roughOf: cell => land.roughOf(up(cell)),
     };
     const on = (cells: readonly number[]) => (isWhole ? cells : cells.filter(has).map(down));
     if (i === 0) {
