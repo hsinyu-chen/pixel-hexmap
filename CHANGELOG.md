@@ -4,8 +4,8 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 
 ## 1.3.0
 
-- `HexView` shows a rough picture of a map at once, and the map as it is comes over it piece by piece. On a phone that took up to eight seconds for the first piece of a large map. What is there in the end is the same. `onFirst` and `onRough` of `show` are called when the rough picture shows. [More](README.md#large-maps).
-- `HexView` takes about a sixth less time from the farthest away, up to a quarter less where the browser runs scripts slowly.
+- `HexView` shows a rough picture of a map that is given whole at once, and the map as it is comes over it piece by piece. On a phone that took up to eight seconds for the first piece of a large map. What is there in the end is the same. What shows where nothing is painted yet, also after a jump, is this picture now, without borders and lights; it was the map from the farthest away. `onFirst` and `onRough` of `show` are called when it shows. [More](README.md#large-maps).
+- `HexView` takes about a sixth less time for such a map from the farthest away, up to a quarter less where the browser runs scripts slowly.
 
 ## 1.2.0
 
