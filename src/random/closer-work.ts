@@ -143,13 +143,16 @@ export function workOn({ plans, isByWater, middle, radius, layOut }: Site): Work
   const byFerry = wanted.filter(({ place }) => place.isFerry);
   const landings: { readonly at: Spot; readonly look: number }[] = [];
   const streets: Spot[] = [];
-  ferriesFor(laid, byFerry.map(one => ({ ...wishFor(one), by: one.place.by })), isFirm, new Set(unbridged.map(spot => laid.cellAt(spot)!))).forEach((ferry, i) => {
+  const besideBridge = new Set(byFerry.length === 0 ? [] : [...laid.taken.keys()].filter(cell => laid.taken[cell] === TAKEN.road && laid.waterAt(cell) !== null).flatMap(cell => laid.grid.neighbours[cell]));
+  /** Another street beside a bridge would make a fork of it, which is none. */
+  const isClear = (cell: number) => isStreet(cell) || !besideBridge.has(cell);
+  ferriesFor(laid, byFerry.map(one => ({ ...wishFor(one), by: one.place.by })), cell => isFirm(cell) && isClear(cell), new Set(unbridged.map(spot => laid.cellAt(spot)!))).forEach((ferry, i) => {
     if (!ferry) return;
     const { place } = byFerry[i];
     found.set(place, laid.spotAt(ferry.over[0]));
     landings.push(...ferry.over.map(cell => ({ at: laid.spotAt(cell), look: place.look })));
     for (const end of ferry.ends) {
-      for (const cell of [end, ...streetFor(laid.grid, end, wayIn)]) {
+      for (const cell of [end, ...streetFor(laid.grid, end, { ...wayIn, isDry: one => wayIn.isDry(one) && isClear(one) })]) {
         if (laid.taken[cell] === TAKEN.road) continue;
         laid.taken[cell] = TAKEN.road;
         streets.push(laid.spotAt(cell));

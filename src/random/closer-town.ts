@@ -75,7 +75,7 @@ export interface TownPlan {
   readonly spots: readonly (TownThing | null)[];
   /** Where each of its `buildings` stands; null for one that has no room on dry land other than small islands. */
   readonly buildings: readonly (TownThing | null)[];
-  /** The middle of each of its `crossings`: `water` is 0 for one that goes over a river, and more for one that is only a spot; null as for those. */
+  /** The middle of each of its `crossings`: `water` is 0 for a bridge over a river and for a ferry in any water, and more for one that is only a spot; null as for those. */
   readonly crossings: readonly (TownThing | null)[];
   /** What `at` in `towns` is for a point of the map. */
   at(point: MapPoint): MapPoint;
@@ -112,7 +112,7 @@ export function closerTown({ land, map, town, middle, unit, ...things }: CloserT
     const cell = settled === null ? null : besideFound(settled, areQuarters);
     const at = cell === null ? centerAt(...one.at) : grid.centres[cell];
     const moved = metersOf(farFrom(at, centerAt(...one.asked)));
-    return cell === null ? { at, on: null, moved, houses: null, water: null } : { at, on: stood.get(cell) ?? looks[cell], moved, houses: farTo(at, homes), water: farTo(at, one.by ? waters.filter(water => waterAt(water) === one.by) : waters) };
+    return cell === null ? { at, on: null, moved, houses: null, water: null } : { at, on: stood.get(cell) ?? looks[cell], moved, houses: farTo(at, homes), water: waterAt(cell) !== null ? 0 : farTo(at, one.by ? waters.filter(water => waterAt(water) === one.by) : waters) };
   });
   const isOnMap = (cell: number) => {
     const [col, row] = spotAt(cell);

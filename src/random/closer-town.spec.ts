@@ -778,6 +778,19 @@ describe('closerTown', () => {
       }
     });
 
+    it.each(['one', 'road'] as const)('leaves every bridge near them as it is: %s', name => {
+      const [one, cell] = RIVERS[name];
+      for (let seed = 0; seed < 12; seed++) {
+        const there = at(0, seed / 11 - 0.5);
+        const roadsIn = (crossings: CloserTown['crossings']) => {
+          const world = worldOf(one, seed, { cell, bridges: 3, crossings });
+          const { taken, rivers, cells } = laidOut(world.townJob(0).land);
+          return [...rivers.keys()].filter(on => taken[on] === TAKEN.road && kindOf(world.looks[cells[on]] ?? null) !== 'bridge').length;
+        };
+        expect(roadsIn([{ at: there, look: 'ferry' }, { at: there, look: 'ferry' }]), `${seed}`).toBeLessThanOrEqual(roadsIn([]));
+      }
+    });
+
     it('has one in the water that it is by, though another is nearer', () => {
       const one = drawn(`
         g g g r g g g
@@ -791,7 +804,12 @@ describe('closerTown', () => {
         const world = worldOf(one, 1, { cell: 25, crossings: [{ at: at(by === 'sea' ? -0.6 : 0.9, 0), look: 'ferry', by }] });
         const { landings, waterAt } = landingsOf(world);
         expect(new Set(landings.map(waterAt)), by).toEqual(new Set([by]));
+        expect(planOf(world).crossings[0]!.water, by).toBe(0);
       }
+      // There is no lake, so it lands elsewhere, and says that it does.
+      const elsewhere = worldOf(one, 1, { cell: 25, crossings: [{ at: at(0.9, 0), look: 'ferry', by: 'lake' }] });
+      expect(landingsOf(elsewhere).landings.length).toBeGreaterThan(0);
+      expect(planOf(elsewhere).crossings[0]!.water).toBe(0);
     });
 
     it('has one at the sea at its one shore, and one far from any water only as a spot', () => {
