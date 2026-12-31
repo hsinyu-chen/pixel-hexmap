@@ -18,7 +18,7 @@ const TRAITS = { covered: 1, walled: 2, between: 4 } as const;
 /** How many cells away the land is at most that a line takes. */
 const FARTHEST = 9;
 
-/** The terrain of each cell of a map, but of a bridge over the sea or a lake that of the water, as the picture of a map in built-in looks has it there. Only the picture counts two looks of a river as one, so beside a mouth it can have the river where this has the sea. */
+/** The terrain of each cell of a map, but of a bridge over the sea or a lake that of the water, as the picture of a map in built-in looks has it there. Only the picture counts two looks of one water as one, so where several waters meet it can have another of them. */
 export function terrainUnderBridges(map: HexMap): readonly number[] {
   const kinds = map.looks.map(kindOf);
   const besides = kinds.map((kind): Beside => (kind === 'bridge' ? 'bridge' : kind === 'river' || WATER.includes(kind) ? 'water' : WAY.includes(kind) ? 'way' : RING.includes(kind) ? 'wall' : 'land'));

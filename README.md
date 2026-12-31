@@ -138,11 +138,11 @@ const crossing = hexScene({
 | `normal`, as without a `size` | as wide as a road, with rails: arches of stone, or a level deck on piers |
 | `large` | about twice as wide, with a raised deck and with towers, gates or cables, and lamps that are lit at night but for `wasteland` |
 
-- What goes on under it is not written anywhere: it is the water beside its cells, or the land where there is none.
+- What goes on under it is not written anywhere: it is the water beside its cells, or the land where there is none. At the shore, the end of a bridge has what more of is beside it, water or land, and water where there is as much of both.
 - It finds its way by itself: to a road; where there is none, or only one around a sharp bend, to the shore. It can turn, and it can end in the water.
 - One of 13 cells or more is built as several stretches, each with towers or piers of its own. That takes no setting.
 - The deck is higher than the land, by up to 15 pixels in the middle of a large one, where a cell is 24 wide. Draw what goes over it higher by as much as looks right.
-- `randomMap`, `worldMap`, `closerWorld` and the maps of a model have a `road` over their rivers, not this. To have it there, change the look of these cells. Of a map with a built-in `bridge`, over a river, the sea or a lake, `closerWorld` has the same one there. With two looks of a river on one map, the sea can reach a cell further under a bridge at a mouth than in the picture.
+- `randomMap`, `worldMap`, `closerWorld` and the maps of a model have a `road` over their rivers, not this. To have it there, change the look of these cells. Of a map with a built-in `bridge`, over a river, the sea or a lake, `closerWorld` has the same one there. Where one kind of water is on a map in two looks, a bridge beside several waters can have another of them under it than in the picture.
 
 ## Styles
 
