@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centerOf, neighborsOf } from '../hex-layout.js';
+import { centerOf, neighborsOf, type MapPoint } from '../hex-layout.js';
 import { kindsAt } from '../styles.js';
 import { hash } from '../tile-noise.js';
 import { DEFAULT_BIOMES, frameFor, sentenceOf, worldMap, type World, type WorldFrame, type WorldMap, type WorldMapSettings, type WorldPlace } from './index.js';
@@ -184,23 +184,40 @@ describe('worldMap', () => {
     }
   });
 
-  it('has what is near a walled city outside of its wall, which has houses in it all the same, and the palace beside its middle inside', () => {
+  describe('the wall of a city', () => {
     const capital: WorldPlace = { name: 'Capital', at: at(0, 0), kind: 'city', walled: true };
     const palace: WorldPlace = { name: 'The Palace', at: at(5, 0), kind: 'castle' };
-    const others: readonly WorldPlace[] = [{ name: 'Millbrook', at: at(-10, 0), kind: 'village' }, { name: 'The Tor', at: at(0, 15), kind: 'spot' }, { name: 'Eastgate', at: at(20, 0), kind: 'town' }];
     /** The cells that one comes to from the middle of the city without going through its wall. */
     const inWall = (made: WorldMap) => {
       const cells = new Set([made.places[0]]);
       for (const cell of cells) for (const next of neighborsOf(made.map, cell)) if (!['wall', 'gate'].includes(lookAt(made, next))) cells.add(next);
       return cells;
     };
-    for (const seed of SEEDS) for (const more of [...others.map(other => [other]), [palace, others[0]], [palace, ...others]]) {
-      const made = of({ places: [capital, ...more], width: 300, height: 300 }, { cellSize: 5, seed, streams: 0 });
-      const within = inWall(made), told = `${more.map(({ name }) => name).join()} ${seed}`;
-      expect(within.size, told).toBeLessThan(20);
-      expect(more.filter((_, i) => within.has(made.places[i + 1])).map(({ name }) => name), told).toEqual(more.includes(palace) ? ['The Palace'] : []);
-      expect([...within].filter(cell => lookAt(made, cell) === 'city').length, told).toBeGreaterThan(5);
-    }
+    const drawnWith = (more: readonly WorldPlace[], seed: number) => of({ places: [capital, ...more], width: 300, height: 300 }, { cellSize: 5, seed, streams: 0 });
+
+    it('has what is near outside, with houses inside all the same, and the palace beside the middle inside', () => {
+      const others: readonly WorldPlace[] = [{ name: 'Millbrook', at: at(-10, 0), kind: 'village' }, { name: 'The Tor', at: at(0, 15), kind: 'spot' }, { name: 'Eastgate', at: at(20, 0), kind: 'town' }];
+      for (const seed of SEEDS) for (const more of [...others.map(other => [other]), [palace, others[0]], [palace, ...others]]) {
+        const made = drawnWith(more, seed), within = inWall(made), told = `${more.map(({ name }) => name).join()} ${seed}`;
+        expect(within.size, told).toBeLessThan(20);
+        expect(more.filter((_, i) => within.has(made.places[i + 1])).map(({ name }) => name), told).toEqual(more.includes(palace) ? ['The Palace'] : []);
+        expect([...within].filter(cell => lookAt(made, cell) === 'city').length, told).toBeGreaterThan(5);
+      }
+    });
+
+    it('goes around all that stands cell by cell from the middle on, without a gap, and around two such cities together', () => {
+      const chain = (...points: readonly MapPoint[]): readonly WorldPlace[] => points.map((point, i) => ({ name: `Village ${i}`, at: point, kind: 'village' }));
+      const twin: WorldPlace = { name: 'Twin', at: at(10, 0), kind: 'city', walled: true };
+      const saddlers: WorldPlace = { name: 'Saddlers', at: at(15, 0), kind: 'town' };
+      const joined = [[palace, ...chain(at(7.5, 5), at(5, 10))], [palace, ...chain(at(10, 0), at(15, 0))], [palace, ...chain(at(10, 0)), saddlers], [palace, twin]];
+      for (const seed of SEEDS) for (const more of joined) {
+        const made = drawnWith([...more, { name: 'Millbrook', at: at(-10, 0), kind: 'village' }], seed), within = inWall(made), told = `${more.map(({ name }) => name).join()} ${seed}`;
+        expect(within.size, told).toBeLessThan(35);
+        expect(made.places.map(cell => within.has(cell)), told).toEqual([true, ...more.map(() => true), false]);
+        const walledIn = made.places.filter((_, i) => i > 0 && [saddlers, twin].includes(more[i - 1])).flatMap(cell => neighborsOf(made.map, cell)).filter(cell => !within.has(cell));
+        expect(walledIn, told).toEqual([]);
+      }
+    });
   });
 
   it('has no gap in a wall where a town stands beside it, in whatever order they come', () => {

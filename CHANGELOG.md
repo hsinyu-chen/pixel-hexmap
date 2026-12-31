@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- The wall of a city has no gap any more where three places stand cell by cell from its middle on: it goes around all of them, with their houses. Two walled cities that stand side by side, or that such places join, have one wall. Any other map is as it was.
+
 ## 1.10.0
 
 - `scopePrompt` has a model pick what the map is of, one of the two `SCALES`: the `world` that the story goes through, or the one `town` that it stays in. It no longer asks how far across the map goes. A setting that tells of all the world gave a map of all the world, with the town of the story and all around it in one cell. `scope.across` and `scope.unit` are those of the scale, 800 km or 5000 metres. `scopeFromAnswer` reads the answers to this question, and none that you kept of the last one. [More](README.md#a-world).
