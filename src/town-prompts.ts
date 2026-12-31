@@ -1,15 +1,34 @@
 import { JSON_ONLY, allOf, amount, oneOf, text, whole, yesOrNo } from './answer-schema.js';
+import { QUARTER_KINDS, type QuarterKind } from './quarter-kinds.js';
 import { DIRECTIONS } from './random/world.js';
 import { LENGTHS, WATERS } from './world-prompts.js';
 
-/** What a quarter looks like, in the words of a model, and what to tell the model of it. */
-export const QUARTER_LOOKS = {
-  fine: 'large or new houses with room around them',
-  ordinary: 'houses as anywhere, neither rich nor poor nor old',
-  poor: 'small or broken houses, crowded together',
+/** What to tell a model of each kind of quarter. */
+export const QUARTER_SUBJECTS: Readonly<Record<QuarterKind, string>> = {
+  fine: 'large houses with room around them, for people with money',
+  ordinary: 'homes as anywhere, neither rich nor poor nor old',
+  poor: 'small or broken homes, crowded together',
   old: 'narrow streets between old houses',
-  works: 'yards, sheds, warehouses and workshops more than homes',
-} as const;
+  shops: 'shops for people with money',
+  market: 'stalls and small shops around open squares',
+  pleasure: 'where people go to drink, gamble, or see a show',
+  works: 'yards, workshops, factories and warehouses more than homes',
+  harbour: 'quays where ships of any sort come in, and what they bring',
+  station: 'where travellers and goods set off or change by land or rail',
+  government: 'the halls and offices of those who rule, judge or police',
+  temples: 'places of worship, and those who serve there',
+  learning: 'schools, libraries or laboratories',
+  military: 'soldiers and what they need, closed to others',
+  gardens: 'trees, lawns or ponds, and few houses',
+  farms: 'fields and orchards between a few houses',
+  ruined: 'burnt, fallen in, or left by nearly all',
+};
+
+/** How it is known of what kind a quarter is. */
+export const KIND_SOURCES = ['setting', 'guess'] as const;
+
+/** The kinds that the houses of a town outside of its quarters can be of. */
+export const REST_KINDS = ['fine', 'ordinary', 'poor', 'old', 'works'] as const satisfies readonly QuarterKind[];
 
 /** How far out in a town something is, in the words of a model. */
 export const OUTS = {
@@ -47,11 +66,17 @@ export function townPrompt(name: string, inside: readonly string[] = []): { read
 The program works out all positions, and makes up what you do not write: streets, houses, walls, and the course of a river.
 A thing is on this map where the setting has it in ${name}, or right outside of its last houses, and has a name for it. What is inside of a building, such as a room, is too small for the map. What the setting has in another place, or all over the land, is off it. Each thing is in one of the lists only, and its name is copied letter by letter and never translated.${inside.length > 0 ? `\nSome of what the setting has there: ${inside.join(', ')}.` : ''}
 rest: what the houses are like where the setting has no quarter, one of
-${listed(QUARTER_LOOKS)}
+${listed(Object.fromEntries(REST_KINDS.map(kind => [kind, QUARTER_SUBJECTS[kind]])))}
+  unsaid: where it does not say
 bridges_said: how many bridges there are in ${name}, or that there is none, in the very words of the setting; empty where it does not say.
 bridges: the number in those words; 0 where these are empty.
 quarters: the parts that ${name} is divided into, with streets and houses in them. Each has:
-- look: what its houses are like, one of ${oneOfThese(QUARTER_LOOKS)}.
+- kind: what sort of quarter it is, one of
+${listed(QUARTER_SUBJECTS)}
+  Every quarter has one. Where the setting does not say, it is the likeliest by its name, by what is in it and by what is beside it.
+- kind_from: how that is known, one of
+  setting: the setting says what is there or what it is like there
+  guess: the setting has the name alone, or only where it is
 sites: what is one building or one spot in ${name}. Each has:
 - in: the name of the quarter that the setting has it in; empty where it names none.
 - large: true where the setting has it as far larger than the houses around, or else false.
@@ -77,10 +102,10 @@ ${listed(OUTS)}
   - distance: the number in those words, not worked out; 0 where it gives none.
 ${JSON_ONLY}`,
     schema: allOf({
-      rest: oneOf(Object.keys(QUARTER_LOOKS)),
+      rest: oneOf([...REST_KINDS, 'unsaid']),
       bridges_said: text(80),
       bridges: whole(0, MOST_IN_TOWN.bridges),
-      quarters: upTo(MOST_IN_TOWN.quarters, allOf({ ...thing, look: oneOf(Object.keys(QUARTER_LOOKS)) })),
+      quarters: upTo(MOST_IN_TOWN.quarters, allOf({ ...thing, kind: oneOf(QUARTER_KINDS), kind_from: oneOf(KIND_SOURCES) })),
       sites: upTo(MOST_IN_TOWN.sites, allOf({ ...thing, in: text(60), large: yesOrNo })),
       grounds: upTo(MOST_IN_TOWN.grounds, allOf({ ...thing, cover: oneOf(Object.keys(TOWN_COVERS)), size: oneOf(Object.keys(GROUND_SIZES)) })),
     }),

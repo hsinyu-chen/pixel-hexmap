@@ -9,8 +9,8 @@ const ANSWER = {
   bridges_said: 'two bridges',
   bridges: 2,
   quarters: [
-    { ...THING, name: 'The Docks', about: ' Warehouses. ', place: 'along the western edge', side: 'west', out: 'edge', by: 'river', look: 'works' },
-    { ...THING, name: 'Old Quarter', look: 'old' },
+    { ...THING, name: 'The Docks', about: ' Warehouses. ', place: 'along the western edge', side: 'west', out: 'edge', by: 'river', kind: 'harbour', kind_from: 'setting' },
+    { ...THING, name: 'Old Quarter', kind: 'old', kind_from: 'guess' },
   ],
   sites: [
     { ...THING, name: 'The Blue Heron', in: 'The Docks', large: false, near: [near('Harrowgate', { heading: 'south of the market', direction: 'south', said: 'ten minutes', unit: 'minutes_on_foot', distance: 10 }), near('Old Quarter', { said: '400 m', distance: 400 })] },
@@ -58,8 +58,8 @@ describe('townFromAnswer', () => {
     const town = read();
     expect(town).toMatchObject({ rest: 'poor', bridges: { count: 2, words: 'two bridges' } });
     expect(town.quarters).toEqual([
-      { name: 'The Docks', about: 'Warehouses.', side: 'west', out: 'edge', words: 'along the western edge', by: 'river', near: [], look: 'works' },
-      { name: 'Old Quarter', about: '', side: null, out: null, words: '', by: 'none', near: [], look: 'old' },
+      { name: 'The Docks', about: 'Warehouses.', side: 'west', out: 'edge', words: 'along the western edge', by: 'river', near: [], kind: 'harbour', kindFrom: 'setting' },
+      { name: 'Old Quarter', about: '', side: null, out: null, words: '', by: 'none', near: [], kind: 'old', kindFrom: 'guess' },
     ]);
     const [heron, keep] = town.sites;
     expect(heron).toMatchObject({ in: 'The Docks', large: false });
@@ -118,17 +118,17 @@ describe('townFromAnswer', () => {
   });
 
   it('takes what is usual for a value that there is none of', () => {
-    const wrong = { side: 'up', out: 'far', by: 'swamp', look: 'haunted', cover: 'lava', size: 'huge', large: 'yes' };
+    const wrong = { side: 'up', out: 'far', by: 'swamp', kind: 'haunted', cover: 'lava', size: 'huge', large: 'yes' };
     const all = Object.fromEntries(Object.entries({ quarters: ANSWER.quarters, sites: ANSWER.sites, grounds: ANSWER.grounds }).map(([key, list]) => [key, list.map(one => ({ ...one, ...wrong }))]));
     const { rest, quarters, sites, grounds } = read({ ...all, rest: 'haunted' });
-    expect(rest).toBe('ordinary');
-    expect(quarters[0]).toMatchObject({ side: null, out: null, by: 'none', look: 'ordinary' });
+    expect(rest).toBeNull();
+    expect(quarters[0]).toMatchObject({ side: null, out: null, by: 'none', kind: 'ordinary', kindFrom: 'guess' });
     expect(sites[0]).toMatchObject({ large: false });
     expect(grounds[0]).toMatchObject({ cover: 'grass', size: 'medium' });
   });
 
   it('is null for what is no town, and a town can have nothing in it', () => {
     for (const answer of [null, 'a town', [], {}, { quarters: 'none' }]) expect(townFromAnswer(answer, 'Harrowgate')).toBeNull();
-    for (const list of ['quarters', 'sites', 'grounds']) expect(townFromAnswer({ [list]: [] }, 'Harrowgate')).toEqual({ rest: 'ordinary', bridges: null, quarters: [], sites: [], grounds: [] });
+    for (const list of ['quarters', 'sites', 'grounds']) expect(townFromAnswer({ [list]: [] }, 'Harrowgate')).toEqual({ rest: null, bridges: null, quarters: [], sites: [], grounds: [] });
   });
 });

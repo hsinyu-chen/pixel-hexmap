@@ -1,7 +1,8 @@
 import { eachOnce, headingOf, isKeyOf, isOneOf, listOf, textOf } from './answer-values.js';
+import { isQuarterKind, type QuarterKind } from './quarter-kinds.js';
 import { DIRECTIONS, type Direction } from './random/world.js';
 import { isRecord } from './tile-values.js';
-import { GROUND_SIZES, MOST_IN_TOWN, OUTS, QUARTER_LOOKS, TOWN_COVERS } from './town-prompts.js';
+import { GROUND_SIZES, KIND_SOURCES, MOST_IN_TOWN, OUTS, REST_KINDS, TOWN_COVERS } from './town-prompts.js';
 import { LENGTHS, WATERS } from './world-prompts.js';
 import { distanceSaid, isDistance } from './world-said.js';
 
@@ -35,7 +36,10 @@ export interface ToldTownThing {
   readonly near: readonly ToldWay[];
 }
 export interface ToldQuarter extends ToldTownThing {
-  readonly look: keyof typeof QUARTER_LOOKS;
+  /** What sort of quarter it is, by its name and what is around it where the setting does not say. */
+  readonly kind: QuarterKind;
+  /** `setting` where that says what is there, and `guess` where it does not, and the model picked the likeliest. */
+  readonly kindFrom: typeof KIND_SOURCES[number];
 }
 export interface ToldSite extends ToldTownThing {
   /** The name of the one of the quarters that it is in. */
@@ -49,8 +53,8 @@ export interface ToldGround extends ToldTownThing {
 
 /** What a setting says of what is in a town. No two things have one name. */
 export interface ToldTown {
-  /** What the houses are like that are in none of the quarters. */
-  readonly rest: keyof typeof QUARTER_LOOKS;
+  /** What the houses are like that are in none of the quarters; null where the setting does not say. */
+  readonly rest: typeof REST_KINDS[number] | null;
   /** How many bridges there are, and the words of the setting that say so; null where it does not say. */
   readonly bridges: { readonly count: number; readonly words: string } | null;
   readonly quarters: readonly ToldQuarter[];
@@ -79,11 +83,10 @@ export function townFromAnswer(answer: unknown, name: string): ToldTown | null {
     near: listOf(thing['near'], MOST_IN_TOWN.near).filter(({ from }) => taken.has(textOf(from)) && textOf(from) !== '' && textOf(from) !== textOf(thing['name'])).map(wayOf).filter(({ direction, metres }) => direction !== null || metres !== null),
   });
   const [bridges, said] = [answer['bridges'], textOf(answer['bridges_said']).replace(/^unsaid$/i, '')];
-  const lookOf = (look: unknown) => (isKeyOf(QUARTER_LOOKS, look) ? look : 'ordinary');
   return {
-    rest: lookOf(answer['rest']),
+    rest: isOneOf(REST_KINDS)(answer['rest']) ? answer['rest'] : null,
     bridges: said !== '' && Number.isInteger(bridges) && (bridges as number) >= 0 && (bridges as number) <= MOST_IN_TOWN.bridges ? { count: bridges as number, words: said } : null,
-    quarters: quarters.map(quarter => ({ ...thingOf(quarter), look: lookOf(quarter['look']) })),
+    quarters: quarters.map(({ kind, kind_from: from, ...quarter }) => ({ ...thingOf(quarter), ...(isQuarterKind(kind) ? { kind, kindFrom: from === 'setting' ? from : 'guess' } : { kind: 'ordinary', kindFrom: 'guess' }) })),
     sites: sites.map(site => ({ ...thingOf(site), in: inTown.has(textOf(site['in'])) ? textOf(site['in']) : null, large: site['large'] === true })),
     grounds: grounds.map(ground => ({ ...thingOf(ground), cover: isKeyOf(TOWN_COVERS, ground['cover']) ? ground['cover'] : 'grass', size: isKeyOf(GROUND_SIZES, ground['size']) ? ground['size'] : 'medium' })),
   };

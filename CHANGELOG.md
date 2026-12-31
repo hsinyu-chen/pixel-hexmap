@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- `townPrompt` asks what kind each quarter of a town is, one of the 17 `QUARTER_KINDS`, and `townFromAnswer` has it as `kind`, with `kindFrom`, which is `setting` where that says what is there and `guess` where the model picked the likeliest. It has no `look` any more, and `QUARTER_SUBJECTS` and `REST_KINDS` are there in place of `QUARTER_LOOKS`. `rest` is null where the setting does not say. [More](docs/en/models.md#a-world).
+
 ## 1.12.0
 
 - The world of a setting has up to 40 places instead of 24, and `scopePrompt` has the model name those first that the setting says where they are, and look for names all through the setting, also where that tells of a person or an event. `scopeFromAnswer` tells in `named` what the model named as in it, also what the map has no room for. [More](docs/en/models.md#a-world).
