@@ -154,12 +154,9 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   };
 }
 
-/** How many things outside of a town make the setting one of more than that town. */
-const AROUND = 3;
-
-/** Whether `scope` is of one town though the setting tells of more around it, where the story can go: ask once more then, for a map of the `world`. */
+/** Whether `scope` is of one town though the setting tells of something outside of it: ask once more then, for a map of the `world`. How much is outside only that answer shows, as a model names more or less of it here. */
 export function isTownOfMore({ across, unit, outside }: PlannedScope): boolean {
-  return across === SCALES.town.across && unit === SCALES.town.unit && outside.length >= AROUND;
+  return across === SCALES.town.across && unit === SCALES.town.unit && outside.length > 0;
 }
 
 /** How far across a map of a building is, or of a town where its places are as near to each other as rooms. */
