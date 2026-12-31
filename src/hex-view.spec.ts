@@ -194,27 +194,6 @@ describe('HexView', () => {
       expect([onFirst, onRough].map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
     });
 
-    it('lays a filter over some cells once it is there for the rough picture in sight too', async () => {
-      open(24);
-      worker.go();
-      await bench.view.show(MAP);
-      await bench.untilStill();
-      worker.go(0);
-      const fog = veil(4, 19, MAP);
-      bench.view.setFilters([fog]);
-      await eventually(() => expect(worker.held.length).toBeGreaterThan(0));
-      const [rough] = worker.held.splice(0, 1);
-      expect(rough.spot.level).toBe(FAR_VIEWS.length);
-      const { length } = worker.sent;
-      worker.go();
-      await eventually(() => expect(worker.sent.length).toBeGreaterThan(length));
-      await wait(1000);
-      const over = bench.page.canvases[bench.page.canvases.length - 1];
-      expect(over.width === 0 || bench.page.shownOn(over).data.every(part => part === 0)).toBe(true);
-      worker.postMessage(rough);
-      await eventually(() => bench.expectShown(MAP, 24, [fog]));
-    });
-
     it('tells of the first piece only once there is one, for a box that has no size yet', async () => {
       open(0);
       const onFirst = vi.fn();
@@ -242,6 +221,32 @@ describe('HexView', () => {
       worker.go();
       await eventually(() => bench.expectShown(MAP));
     });
+  });
+
+  it('lays a filter over some cells once it is there for the rough picture in sight too', async () => {
+    // One piece from close by and a rough one, so that each of two workers has one of them.
+    const tiny = mapOf(['gfmw', 'wmfg']);
+    let isHeld = false;
+    const held: (() => void)[] = [];
+    const createWorker = () => new class extends WorkerHere {
+      override postMessage(message: Errand): void {
+        if (isHeld && message.kind === 'paint' && message.spot.level === FAR_VIEWS.length) held.push(() => super.postMessage(message));
+        else super.postMessage(message);
+      }
+    }() as unknown as Worker;
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
+    bench.open({ workers: 2, createWorker }, 24, tiny);
+    await bench.view.show(tiny);
+    await bench.untilStill();
+    isHeld = true;
+    const fog = veil(1, 3, tiny);
+    bench.view.setFilters([fog]);
+    await eventually(() => expect(held).toHaveLength(1));
+    await bench.untilStill();
+    const over = bench.page.canvases[bench.page.canvases.length - 1];
+    expect(over.width === 0 || bench.page.shownOn(over).data.every(part => part === 0)).toBe(true);
+    held[0]();
+    await eventually(() => bench.expectShown(tiny, 24, [fog]));
   });
 
   it('tells at once that the first piece shows where a map as large was there before, and of nothing where another map comes', async () => {
