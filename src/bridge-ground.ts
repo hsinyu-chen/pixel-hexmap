@@ -7,26 +7,34 @@ import { remembered } from './tile-values.js';
 /** How many cells into bridges beside each other what is around them goes on. */
 const RINGS = 8;
 
-/** What can go on under a bridge, that which does so first: water in the cells that lie over it, then what more of is beside them, water or land, and what runs through its cells as a strip only without either. */
-const UNDER: readonly ((beside: Beside) => boolean)[] = [beside => beside === 'water', beside => beside === 'water' || beside === 'land', beside => beside !== 'bridge'];
+/** All that can be beside a bridge, water below land. */
+const BESIDES: readonly Beside[] = ['water', 'land', 'way', 'wall', 'bridge'];
 
 /** What is past each side of a cell; null where nobody sees it. */
 type Sides = readonly (Beside | null)[];
 
-/** `ground` with what goes on under the bridges in their cells; one with nothing around it lies on its own. `besides` and `terrains` go by the indexes in `ground`. */
+/**
+ * `ground` with what goes on under the bridges in their cells; one with nothing around it lies on its own. `besides` and `terrains` go by the indexes in `ground`.
+ * Whether that is water or land follows from `besides` alone, so that two maps with the same there have the same shores.
+ */
 export function groundUnderBridges(ground: Int16Array, part: MapPart, terrains: readonly FootedTerrain[], besides: readonly Beside[]): Int16Array {
   const cells = Array.from(ground.keys()).filter(cell => ground[cell] !== UNSEEN && besides[ground[cell]] === 'bridge');
   if (cells.length === 0) return ground;
   // Water does not come to a cell through one that has the shore.
   const [shut, shutOff] = [terrains.length, ground.slice()];
   for (const cell of dryOf(cells, ground, part, besides)) shutOff[cell] = shut;
+  /** A terrain at `height` where nothing goes on under a bridge but `these`. */
+  const footed = (beside: Beside, height: number, these: readonly Beside[]): FootedTerrain => ({ height, footing: beside === 'bridge' ? 'around' : these.includes(beside) ? 'land' : 'built' });
+  const shownOf = (these: readonly Beside[], from = ground) => shownGround(from, part, [...besides.map((beside, of) => footed(beside, terrains[of].height, these)), { height: 0, footing: 'built' }], ground, RINGS);
+  const over = shownOf(['water'], shutOff);
+  const most = shownGround(ground.map(of => (of === UNSEEN ? UNSEEN : BESIDES.indexOf(besides[of]))), part, BESIDES.map((beside, height) => footed(beside, height, ['water', 'land'])), undefined, RINGS);
+  const [water, land, strips] = [shownOf(['water']), shownOf(['land']), shownOf(['way', 'wall'])];
   const under = ground.slice();
-  UNDER.forEach((goesOn, i) => {
-    const from = i === 0 ? shutOff : ground;
-    const footed = [...besides.map((beside, of): FootedTerrain => ({ height: terrains[of].height, footing: beside === 'bridge' ? 'around' : goesOn(beside) ? 'land' : 'built' })), { height: 0, footing: 'built' } as const];
-    const shown = shownGround(from, part, footed, ground, RINGS);
-    for (const cell of cells) if (under[cell] === ground[cell]) under[cell] = shown[cell];
-  });
+  // Water in the cells that lie over it, then what more of is beside them, water or land, and what runs through its cells as a strip only without either.
+  for (const cell of cells) {
+    const beside = BESIDES[most[cell]];
+    under[cell] = over[cell] !== ground[cell] ? over[cell] : beside === 'water' ? water[cell] : beside === 'land' ? land[cell] : strips[cell];
+  }
   return under;
 }
 
