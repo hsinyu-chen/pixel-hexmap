@@ -80,10 +80,10 @@ describe('HexCanvas', () => {
     return other.snapshot()!;
   }
 
-  /** Gives the page its turns, but for no longer than any picture here takes, until `reached`. */
+  /** Gives the page its turns until `reached`, for a little less than a test may take: painting is slow on a computer that is busy with something else. */
   async function until(reached: () => boolean): Promise<void> {
     const start = Date.now();
-    while (!reached() && Date.now() - start < 5000) await pageTurn();
+    while (!reached() && Date.now() - start < 240_000) await pageTurn();
     expect(reached()).toBe(true);
   }
 

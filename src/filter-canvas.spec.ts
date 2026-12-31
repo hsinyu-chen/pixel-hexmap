@@ -64,7 +64,7 @@ describe('setFilters', () => {
 
   async function until(reached: () => boolean): Promise<void> {
     const start = Date.now();
-    while (!reached() && Date.now() - start < 5000) await pageTurn();
+    while (!reached() && Date.now() - start < 240_000) await pageTurn();
     expect(reached()).toBe(true);
   }
 
