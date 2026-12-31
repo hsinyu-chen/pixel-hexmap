@@ -112,10 +112,9 @@ describe('scopeFromAnswer', () => {
 });
 
 describe('isTownOfMore', () => {
-  it('is a map of one town in a setting that names three things around it', () => {
+  it('is a map of one town in a setting that names anything outside of it', () => {
     const read = (scale: string, outside: readonly string[]) => isTownOfMore(scopeFromAnswer({ ...SCOPE, scale, outside })!);
-    const around = ['The Empire', 'The Desert', 'Saltmouth'];
-    expect([read('town', around), read('town', around.slice(1)), read('world', around)]).toEqual([true, false, false]);
+    expect([read('town', ['The Empire']), read('town', []), read('world', ['The Empire'])]).toEqual([true, false, false]);
   });
 });
 
