@@ -1,11 +1,12 @@
 import type { GridSize, MapPart, MapPoint } from '../hex-layout.js';
 import type { DrawnCurve, Spot } from './closer-drawn.js';
 import type { KnownCell, KnownLand } from './closer-land.js';
+import type { Houses } from './closer-looks.js';
 import type { Slide } from './closer-slide.js';
 import type { Gathering, Kind } from './closer-towns.js';
 
 /** Goes up whenever the same job gives other cells. */
-export const VERSION = 1;
+export const VERSION = 2;
 
 /** One of the quarters of a {@link CloserJob}. */
 export interface JobQuarter {
@@ -13,8 +14,22 @@ export interface JobQuarter {
   readonly cell: number;
   readonly quarter: number;
   readonly town: number;
+  /** The look of its houses, -1 for those that the settlement has there without it. */
   readonly look: number;
+  /** What houses that has if it does not say how close they stand. */
+  readonly plain: Houses | null;
   readonly middle: MapPoint;
+}
+
+/** A settlement of a {@link CloserJob}. */
+export interface JobTown {
+  /** Its middle as if nothing were bent, and how far its outermost houses are from there, both in cells of the first map. */
+  readonly middle: MapPoint;
+  readonly far: number;
+  /** The column and the row of its middle cell on the first map. */
+  readonly heart: Spot;
+  /** What stands around a large building of it. */
+  readonly houses: Houses;
 }
 
 /** How points go between a map and the closer one, as plain data that goes through `JSON` and to a worker as it is. What it has can be other fields in any version. */
@@ -42,6 +57,8 @@ export interface CloserJob extends MapPart, CloserBend {
   readonly cells: readonly KnownCell[];
   readonly lands: readonly KnownLand[];
   readonly kinds: readonly (readonly [look: number, kind: Kind])[];
+  /** The settlements around, by the numbers that they have in the job. */
+  readonly towns: readonly JobTown[];
   readonly rivers: readonly DrawnCurve[];
   readonly walls: readonly DrawnCurve[];
   readonly roads: readonly DrawnCurve[];

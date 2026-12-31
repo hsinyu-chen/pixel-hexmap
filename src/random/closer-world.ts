@@ -8,7 +8,7 @@ import { spotOf, type DrawnCurve, type Spot } from './closer-drawn.js';
 import { VERSION, type CloserBend, type CloserJob } from './closer-job.js';
 import { FirstLand, terrainUnderBridges } from './closer-land.js';
 import { WAY, curvesOf, linesOf, riversOf, type Curve } from './closer-lines.js';
-import { CloserLooks, SLOT } from './closer-looks.js';
+import { CloserLooks, SLOT, plainHouses } from './closer-looks.js';
 import { ALONE, RING, gatheringsOf, settlementsOf, type Gathering, type Kind, type Water } from './closer-towns.js';
 import { shoresOf } from './closer-shore.js';
 import { reachOf, type Slide } from './closer-slide.js';
@@ -46,8 +46,11 @@ export interface TownPlace {
 export interface CloserTown {
   /** A cell of the map in the settlement. */
   readonly cell: number;
-  /** Its parts: each house is of the nearest one, and there are some around the middle of each that is less than 1.3 from that of the town. A castle that stands alone has none. */
-  readonly quarters?: readonly (TownPlace & { readonly look: TerrainLook })[];
+  /**
+   * Its parts: each house is of the nearest one, and there are some around the middle of each that is less than 1.3 from that of the town. A castle that stands alone has none.
+   * The houses are all as its `look` has them, but where that is a `city` or a `town` without a `density` some stand closer than others. Without a `look` they are as if there were no quarters.
+   */
+  readonly quarters?: readonly (TownPlace & { readonly look?: TerrainLook })[];
   /** What is around it, each as far as `size` from its middle. */
   readonly grounds?: readonly { readonly at: MapPoint; readonly size: number; readonly look: TerrainLook }[];
   /** Its large buildings, a large `structure` each unless they have a look of their own. One in the town stands among its houses. */
@@ -155,7 +158,7 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
     const placeFor = ({ at, by: water }: TownPlace): Place => ({ spot: spotOf(bend.crooked(straightAt(at))), by: water, isIn: town >= 0 && farFrom(at, { x: 0, y: 0 }) < IN_TOWN });
     return {
       cell, town, middle, unit, bridges,
-      quarters: quarters.map(one => ({ ...placeFor(one), look: looks.add(one.look), middle: straightAt(one.at) })),
+      quarters: quarters.map(one => ({ ...placeFor(one), look: one.look === undefined ? -1 : looks.add(one.look), plain: one.look === undefined ? null : plainHouses(one.look), middle: straightAt(one.at) })),
       grounds: grounds.map(({ at, look, size: far }) => ({ ...placeFor({ at }), middle: straightAt(at), far: far * unit, look: looks.add(look) })),
       buildings: buildings.map(one => ({ ...placeFor(one), look: one.look === undefined ? -1 : looks.add(one.look) })),
       spots: spots.map(placeFor),
@@ -269,12 +272,16 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
       cells: cells.map(cell => [cell, lookOf(cell), numberOf(settlements.of[cell]), numberOf(settlements.walledIn[cell]), land.traitsOf(cell)]),
       lands: [...lands.values()].map(([cell, inside, ...from]) => [cell, numberOf(inside), ...from]),
       kinds: seen.map(look => [look, kindOf(looks.all[look])]),
+      towns: ids.map(id => settlements.all[id]).map(({ cells: all, middle, houses, heart }) => ({
+        middle: bend.gathered(middle), far: houses * bend.scale, heart: [heart % first.cols, Math.floor(heart / first.cols)],
+        houses: all.some(cell => kinds[cell] === 'town') && !all.some(cell => kinds[cell] === 'city') ? 'town' : 'city',
+      })),
       gatherings: gatherings.filter(gathering => areTouching(gatheringExtent(gathering), wider(flat, REACH))),
       slides: slides.filter(slide => areTouching(slideExtent(slide), wider(flat, REACH))),
       rivers, walls, roads, homes,
       bridges: works.flatMap(({ work }) => work.bridges).filter(isOn),
       ferries: works.flatMap(({ work }) => work.ferries).filter(isOn),
-      quarters: isBare ? [] : plans.filter(({ town }) => ids.includes(town)).flatMap(({ cell, town, quarters }) => quarters.map((place, quarter) => ({ cell, quarter, town: numberOf(town), look: place.look, middle: middleOf(place, workOf(town)) }))),
+      quarters: isBare ? [] : plans.filter(({ town }) => ids.includes(town)).flatMap(({ cell, town, quarters }) => quarters.map((place, quarter) => ({ cell, quarter, town: numberOf(town), look: place.look, plain: place.plain, middle: middleOf(place, workOf(town)) }))),
       grounds: plans.flatMap(({ grounds }) => grounds).filter(({ middle, far }) => areTouching(wider(around([middle]), far * (1 + 2 * RAGGED)), flat)).map(({ middle, far, look }) => ({ middle, far, look })),
       buildings: buildings.map(({ at, town, look }) => ({ at, town: town === null ? null : numberOf(town), look })),
     };

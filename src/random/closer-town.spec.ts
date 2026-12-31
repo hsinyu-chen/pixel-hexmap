@@ -387,10 +387,11 @@ describe('closerTown', () => {
 
     it('is the houses of one without walls, with the streets and the river between them', () => {
       for (const [country, cell] of [RIVERS.one, RIVERS.road]) {
-        const { all, grid } = insideOf(worldOf(country, 1, { cell }));
+        // With nothing between its houses that is outside of it too.
+        const { all, grid } = insideOf(worldOf(country, 1, { cell, quarters: [{ at: at(0, 0), look: { kind: 'city', density: 'dense' } }] }));
         const isHouse = ({ kind }: { readonly kind: string | null }) => kind === 'city';
         expect(all.filter(one => isHouse(one) && !one.isIn)).toEqual([]);
-        expect(all.filter(({ isIn, kind }) => isIn && !['city', 'town', 'road', 'river'].includes(kind!)).map(({ kind }) => kind)).toEqual([]);
+        expect(all.filter(({ isIn, kind }) => isIn && !['city', 'road', 'river'].includes(kind!)).map(({ kind }) => kind)).toEqual([]);
         const rivers = all.filter(({ kind }) => kind === 'river');
         expect(new Set(rivers.map(({ isIn }) => isIn))).toEqual(new Set([true, false]));
         // None of it is far from the houses.

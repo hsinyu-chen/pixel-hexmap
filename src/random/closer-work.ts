@@ -2,6 +2,7 @@ import { centerAt, farFrom, type MapPoint } from '../hex-layout.js';
 import { crossingsIn, type Crossings } from './closer-bridges.js';
 import { TAKEN, type Laid } from './closer-cells.js';
 import { spotOf, type Spot } from './closer-drawn.js';
+import type { JobQuarter } from './closer-job.js';
 import { Stands, type Rows } from './closer-stands.js';
 import type { Water } from './closer-towns.js';
 
@@ -27,7 +28,7 @@ export interface Plan {
   /** How far its outermost houses are from there. */
   readonly unit: number;
   readonly bridges: number | undefined;
-  readonly quarters: readonly (Place & { readonly look: number; readonly middle: MapPoint })[];
+  readonly quarters: readonly (Place & Pick<JobQuarter, 'look' | 'plain' | 'middle'>)[];
   readonly grounds: readonly (Place & { readonly look: number; readonly middle: MapPoint; readonly far: number })[];
   readonly buildings: readonly (Place & { readonly look: number })[];
   readonly spots: readonly Place[];

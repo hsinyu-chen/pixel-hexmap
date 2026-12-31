@@ -18,7 +18,7 @@ const sourceOf = (map: HexMap) => {
 };
 const mapOf = async (source: CellSource): Promise<HexMap> => ({ cols: source.cols, rows: source.rows, looks: source.looks, cells: await source.cellsIn(wholeOf(source)) });
 const kindsOf = (map: HexMap) => Array.from(map.cells, (_, cell) => kindIn(map, cell));
-const HOUSES = ['town', 'city', 'structure'];
+const HOUSES = ['town', 'city', 'structure', 'manor', 'industry'];
 
 describe('fartherSource', () => {
   it('has the same cells on every part, and asks for parts of 256 cells that are all on the map', async () => {
@@ -81,8 +81,13 @@ describe('fartherSource', () => {
         const together = [...before].filter(([, start]) => start === before.get(road)).map(([cell]) => pieces.get(farOf(cell)));
         expect(new Set(together.filter(piece => piece !== undefined)).size).toBe(1);
       }
-      const shown = new Set([...houses].filter(([cell]) => HOUSES.includes(kinds[farOf(cell)] ?? '')).map(([, piece]) => piece));
-      expect(shown).toEqual(new Set(houses.values()));
+      const isShown = (cell: number) => HOUSES.includes(kinds[cell] ?? '');
+      const unseen = [...new Set(houses.values())].filter(start => {
+        const cells = [...houses].filter(([, piece]) => piece === start).map(([cell]) => farOf(cell));
+        // A few houses in a city that have gardens and fields around them can be seen as what is beside them.
+        return !cells.some(isShown) && !(cells.length < 6 && cells.some(cell => neighborsOf(far, cell).some(isShown)));
+      });
+      expect(unseen).toEqual([]);
       const rivers = [...kinds.keys()].filter(cell => kinds[cell] === 'river');
       expect(rivers.length).toBeGreaterThan(8);
       expect(rivers.filter(cell => neighborsOf(far, cell).filter(beside => kinds[beside] === 'river').length > 3).length).toBeLessThan(rivers.length / 10);

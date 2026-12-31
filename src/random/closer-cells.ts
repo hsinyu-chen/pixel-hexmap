@@ -4,10 +4,11 @@ import type { TerrainKind } from '../styles.js';
 import { clamp } from '../tile-values.js';
 import { bendOf } from './closer-bend.js';
 import { drawnLines, spotOf, throughOneGate, type DrawnLine, type Spot } from './closer-drawn.js';
-import type { CloserJob } from './closer-job.js';
+import type { CloserJob, JobQuarter } from './closer-job.js';
 import { LandUnder } from './closer-land.js';
-import { SLOT } from './closer-looks.js';
+import { SLOT, type Houses } from './closer-looks.js';
 import { ALONE, WATER, type Kind, type Water } from './closer-towns.js';
+import { Wards } from './closer-wards.js';
 import { cellsWhere, gridOfPart, stepsFrom, type Grid } from './grid.js';
 
 type SmallerKind = TerrainKind & keyof typeof SLOT;
@@ -36,7 +37,9 @@ export const RIM = 34;
 const TO_WALL = 10;
 /** How far from the middle of a cell of the first map a pond stays, in cells of that. */
 const DRY = 0.3;
-/** How far the edge of the ground around a town goes in and out, as a share of its size. */
+/** How many cells from the middle of a ward there is water where that is by it. */
+const BY_WATER = 3;
+/** How far the edge of the ground around a town, and those of its parts, go in and out, as a share of its size. */
 export const RAGGED = 0.15;
 
 /** What a cell is taken by; what is taken by more gives way to nothing before it. */
@@ -162,29 +165,33 @@ export function laidOut(job: CloserJob): Laid {
   /** In the water of the first map; a pond is no more in the way than the land around it. */
   const isWet = (cell: number) => WATER.includes(land.kindOf(ground[cell]));
   const isBarred = (cell: number) => cells[cell] === UNSEEN || isWet(cell);
+  const waterAt = (cell: number) => (isWet(cell) ? land.kindOf(ground[cell]) as Water : drawn.rivers.has(cell) ? 'river' : null);
   const fieldOf = (name: keyof typeof FIELDS) => chance.field(grid, FIELDS[name].size, FIELDS[name].rough);
   const fields = { woods: fieldOf('woods'), rises: fieldOf('rises'), fields: fieldOf('fields') };
   const isTilled = new Uint8Array(grid.count);
   ground.forEach((cell, i) => {
     if (cells[i] === UNSEEN) return;
-    const kind = homes.has(i) ? kinds.get(own[i]) ?? null : cell < 0 ? 'grass' : land.kindOf(cell);
     if (builtAt(i) >= 0) {
       taken[i] = TAKEN.houses;
-      const isAlone = ALONE.includes(kind);
-      if (kind !== 'city' && !isAlone) return;
-      const height = fields.woods[i];
-      if (height > 0.3) cells[i] = own[i] + SLOT.poorer;
-      else if (height < -0.45) cells[i] = own[i] + SLOT.older;
-      else if (isAlone) cells[i] = own[i] + SLOT.city;
       return;
     }
+    const kind = cell < 0 ? 'grass' : land.kindOf(cell);
     const smaller = SMALLER[kind as TerrainKind]?.find(({ field, over, isLow = false }) => fields[field][i] * (isLow ? -1 : 1) > over);
     const hasSmaller = smaller && !(WATER.includes(smaller.kind) && farFrom(fromAt(i), centreOf(within[i], first.cols)) < DRY);
     if (hasSmaller) cells[i] = own[i] + SLOT[smaller.kind];
     if (TILLED.includes(hasSmaller ? smaller.kind : kind)) isTilled[i] = 1;
   });
 
-  // What the settings say of the settlements.
+  // The houses, and what the settings say of the settlements.
+  const wards = new Wards(job.towns, job.cellSize, job.by, chance, at => {
+    const middle = cellAt(spotOf(bend.crooked(at)));
+    return middle !== null && [...stepsFrom(grid, middle, BY_WATER).keys()].some(cell => waterAt(cell) !== null);
+  });
+  /** What stands around a cell with houses; null for something else than houses. */
+  const housesAt = (cell: number): Houses | null => {
+    const kind = homes.has(cell) ? kinds.get(own[cell]) ?? null : land.kindOf(ground[cell]);
+    return kind === 'town' || kind === 'city' ? kind : ALONE.includes(kind) ? job.towns[builtAt(cell)].houses : null;
+  };
   const quarterAt = (cell: number, town: number): number => {
     let [best, least] = [-1, Infinity];
     if (town >= 0 && quarters.length > 0) {
@@ -199,8 +206,12 @@ export function laidOut(job: CloserJob): Laid {
   for (let cell = 0; cell < grid.count; cell++) {
     if (isBarred(cell)) continue;
     if (taken[cell] === TAKEN.houses) {
-      const quarter = quarterAt(cell, builtAt(cell));
-      if (quarter >= 0) cells[cell] = own[cell] = quarters[quarter].look;
+      const town = builtAt(cell);
+      const quarter = quarters[quarterAt(cell, town)] as JobQuarter | undefined;
+      const isSaid = quarter !== undefined && quarter.look >= 0;
+      const houses = isSaid ? quarter.plain : housesAt(cell);
+      if (isSaid) cells[cell] = own[cell] = quarter.look;
+      if (houses) cells[cell] = own[cell] + SLOT[wards.slotOf({ town, at: flatAt(cell), spot: spotAt(cell), off: fields.rises[cell] * RAGGED }, houses, isSaid)];
       continue;
     }
     const flat = job.grounds.length > 0 ? flatAt(cell) : null;
@@ -241,7 +252,6 @@ export function laidOut(job: CloserJob): Laid {
   }
 
   const isNoPond = (cell: number) => taken[cell] !== TAKEN.open || cells[cell] !== own[cell] + SLOT.lake;
-  const waterAt = (cell: number) => (isWet(cell) ? land.kindOf(ground[cell]) as Water : drawn.rivers.has(cell) ? 'river' : null);
   const isDry = (cell: number) => waterAt(cell) === null && cells[cell] !== UNSEEN && isNoPond(cell);
   const buildings = job.buildings.map(({ at, town, look }) => {
     const target = cellAt(at);

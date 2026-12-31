@@ -8,6 +8,7 @@ import { hash } from '../tile-noise.js';
 import { closerBend } from './closer-bend.js';
 import { closerCells } from './closer-cells.js';
 import type { CloserBend, CloserJob } from './closer-job.js';
+import { SLOT } from './closer-looks.js';
 import { closerWorld, type CloserTown, type CloserWorld } from './closer-world.js';
 import { gridOf, stepsFrom } from './grid.js';
 import { randomMap } from './random-map.js';
@@ -93,23 +94,31 @@ describe('closerWorld', () => {
     });
   });
 
+  it('has the same wards on every part of a city, however wide the cells of the first map are', () => {
+    for (const cellSize of [0.6, 1, 2.4]) {
+      const { map: one, places } = worldMap({ cellSize, seed: 2, world: { width: 40 * cellSize, height: 30 * cellSize, ways: 'tracks', places: [{ name: 'A', at: { x: 0, y: 0 }, kind: 'city' }], rivers: [{ name: 'R', through: [{ x: -18 * cellSize, y: 0 }, { x: 18 * cellSize, y: 4 * cellSize }], into: 'edge' }] } });
+      const world = closerWorld({ map: one, cellSize, seed: 2 });
+      expectSame(world, partAt(world, world.closer(centerOf(one, places[0])), 64, 64), 16);
+    }
+  });
+
   describe('makes the same cells as before, unless `VERSION` goes up,', () => {
     const numberOf = (world: CloserWorld, middles: readonly MapPoint[]) => middles.map(middle => cellsIn(world, partAt(world, middle, 80, 60))).flatMap(({ cells, within, quarters }) => [...cells, ...within, ...quarters])
       .reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16);
 
     it('of towns that nothing is said to be at a water in, also with things in the water and on each other', () => {
       const world = closerWorld({ map, cellSize: 5, seed: 'fixed', towns: [{ cell: SECOND, quarters: [{ at: { x: 0, y: 0 }, look: 'city' }], buildings: rowOf(3) }] });
-      expect(numberOf(world, [CAPITAL, SECOND, CASTLE].map(cell => world.closer(centerOf(map, cell))))).toBe('7bc1648d');
+      expect(numberOf(world, [CAPITAL, SECOND, CASTLE].map(cell => world.closer(centerOf(map, cell))))).toBe('3f805c5');
       expect(world.job(partAt(world, world.closer(centerOf(map, SECOND)), 80, 60)).bridges.length).toBeGreaterThan(5);
       const [one, cell] = COASTS.beach;
       const inWater = { x: 1.25, y: 0 };
       const odd = closerWorld({ map: one, cellSize: 5, seed: 1, towns: [{ cell, quarters: [{ at: inWater, look: 'city' }, { at: { x: -0.4, y: 0 }, look: 'town' }, { at: { x: -0.4, y: 0 }, look: 'industry' }], buildings: [{ at: inWater }, { at: { x: 1.1, y: 0.2 } }] }] });
-      expect(numberOf(odd, [odd.towns[0].middle])).toBe('ae2eea00');
+      expect(numberOf(odd, [odd.towns[0].middle])).toBe('e8687f2');
     });
 
     it('of a town by the sea', () => {
       const { world } = byTheSea(1);
-      expect(numberOf(world, [world.towns[0].middle])).toBe('33b2de0d');
+      expect(numberOf(world, [world.towns[0].middle])).toBe('70e1f4a1');
     });
   });
 
@@ -142,7 +151,7 @@ describe('closerWorld', () => {
     };
     const alone = jobs(coast(...rows));
     for (const job of alone) {
-      const cells = [...closerCells(job).cells].map(cell => Math.floor(cell / 15));
+      const cells = [...closerCells(job).cells].map(cell => Math.floor(cell / Object.keys(SLOT).length));
       const [grid, houses] = [gridOf(job), [...cells.keys()].filter(cell => cells[cell] === 1)];
       expect(houses.some(house => [...stepsFrom(grid, house, 2).keys()].some(cell => cells[cell] === 2))).toBe(true);
     }
@@ -234,7 +243,7 @@ describe('closerWorld', () => {
       g g g # c c c # g g g g
       g g g # # # # g g g g g
       g g g g g g g g g g g g`.trim().split('\n').map((row, i) => more[i] ?? row).join('\n'), { g: 'grass', '#': 'wall', c: 'city', S: 'structure', t: 'town', s: 'sea' });
-  const city = (one: HexMap, seed: number) => partOf({ map: one, cellSize: 5, at: centerOf(one, 53), cols: 72, rows: 60, seed }).map;
+  const city = (one: HexMap, seed: number, towns?: readonly CloserTown[]) => partOf({ map: one, cellSize: 5, at: centerOf(one, 53), cols: 72, rows: 60, seed, towns }).map;
 
   it('keeps a city in its size whatever stands beside its walls', () => {
     const alone = city(walled(), 1);
@@ -249,7 +258,9 @@ describe('closerWorld', () => {
   it('has walls all around, by the sea too, and no houses on their other side', () => {
     const coast = { 2: 'g g g # c c c # s s s s', 3: 'g g # c c c c # s s s s', 4: 'g g # c c S c c # s s s', 5: 'g g # c c c c # s s s s', 6: 'g g g # c c c # s s s s' };
     for (let seed = 0; seed < 6; seed++) {
-      for (const one of [city(walled(), seed), city(walled(coast), seed)]) {
+      // With nothing between the houses that is outside of the walls too.
+      const towns = [{ cell: 53, quarters: [{ at: { x: 0, y: 0 }, look: { kind: 'city', density: 'dense' } }] }] as const;
+      for (const one of [city(walled(), seed, towns), city(walled(coast), seed, towns)]) {
         expect(new Set(piecesOf(one, ['wall']).values()).size).toBe(1);
         const { neighbours } = gridOf(one);
         const beside = [...piecesOf(one, ['city', 'town', 'structure']).keys()].flatMap(cell => neighbours[cell].map(other => kindIn(one, other)));

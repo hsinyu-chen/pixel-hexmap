@@ -35,6 +35,12 @@ export class Chance {
     return cell => hash(cell, 0, salt);
   }
 
+  /** The same for a column and a row, counted on so that a map that grew has what it had. */
+  rollsAt(): (col: number, row: number) => number {
+    const [salt, { x, y }] = [this.nextSalt(), this.corner];
+    return (col, row) => hash(col - x, row - y, salt);
+  }
+
   /** Hills and hollows around 0, by cell: the largest `size` cells across and seldom over 1 high, then ever smaller ones, each half as large as those before and `rough` times as high. */
   field({ centres }: Grid, size: number, rough: number): Float64Array {
     const at = this.hills(size, rough);
