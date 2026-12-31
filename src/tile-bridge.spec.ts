@@ -72,17 +72,17 @@ describe('a map with bridges', () => {
       const map = bridgeAlong(way(17 + (3 * i + at.level) % 13), bridgeOf(SIZES[(i + at.level + 2) % 3]), { style: STYLE_IDS[(3 * i + at.level) % STYLE_IDS.length], shift: (2 * i + at.level) % 7 });
       expect(otherBlocks(map, at), `way ${i}`).toEqual([]);
     });
-  }, 60_000);
+  });
 
   it('is the same from parts of it where the longest bridge without a hold ends far from what is painted', () => {
     for (const way of [straightOn(15, 0), straightOn(15, 1), straightDown(15)]) for (const shift of [2, 3]) expect(otherBlocks(bridgeAlong(way, bridgeOf('large'), { shift }), LEVELS[0])).toEqual([]);
-  }, 60_000);
+  });
 
   it.each(LEVELS)('is the same from parts of it at $side pixels a cell with bridges beside each other, in patches, at the edge and by the dark', at => {
     const map = mapWithBridges(11 + at.level, 34, 30);
     const cells = Array.from(map.cells, (look, cell) => (cell % 34 < 9 && cell % 5 === 0 ? -1 : look));
     expect(otherBlocks({ ...map, cells }, at)).toEqual([]);
-  }, 60_000);
+  });
 
   it.each([['of 6 cells', 1], ['of 12 cells', 2], ['of 18 cells', 3]])('is the same from parts of it with a bridge in a ring %s', (_, radius) => {
     for (const style of ['medieval', 'cyberpunk'] as const) {
@@ -92,7 +92,7 @@ describe('a map with bridges', () => {
       expect(stretchesOf(land)).toHaveLength(land.scene.bridges.filter(({ isHold }) => isHold).length);
       expect(otherBlocks(map, LEVELS[0])).toEqual([]);
     }
-  }, 60_000);
+  });
 
   it('is the same from parts of it with a bridge both of whose ends are at the same cell of land', () => {
     const whole = ringOf(2, 'medieval');
@@ -102,7 +102,7 @@ describe('a map with bridges', () => {
       expect(stretchesOf(land), `gap ${gap}`).toHaveLength(1 + land.scene.bridges.filter(({ isHold }) => isHold).length);
       expect(otherBlocks(map, LEVELS[0]), `gap ${gap}`).toEqual([]);
     }
-  }, 60_000);
+  });
 
   it.each(LEVELS)('has all that is drawn of a stretch in the box of that at $side pixels a cell', ({ side, view }) => {
     for (const style of STYLE_IDS) for (const size of SIZES) for (const way of [straightOn(8, 0), straightOn(8, 1), straightDown(8)]) {
@@ -113,7 +113,7 @@ describe('a map with bridges', () => {
         expect(Math.min(...drawn), `${style} ${size}`).toBeGreaterThanOrEqual(0);
       }
     }
-  }, 60_000);
+  });
 });
 
 describe('a bridge', () => {
@@ -298,7 +298,7 @@ describe('a bridge', () => {
     it.each(LEVELS)('is the same from parts of it at $side pixels a cell', at => {
       const { way } = cases[at.level];
       expect(otherBlocks(inMountains(bridgeAlong(way, bridgeOf('large'), { style: STYLE_IDS[at.level] })), at)).toEqual([]);
-    }, 60_000);
+    });
   });
 
   describe.each(['city', 'forest'] as const)('with its ends in a %s', shore => {
@@ -323,7 +323,7 @@ describe('a bridge', () => {
       for (const [i, way] of [straightOn(6, 0), straightOn(6, 1), straightDown(6)].entries()) {
         expect(otherBlocks(bridgeAlong(way, bridgeOf('large'), { shore, style: STYLE_IDS[i * 4] }), LEVELS[i % 2]), `way ${i}`).toEqual([]);
       }
-    }, 60_000);
+    });
   });
 
   describe('beside a town or a forest of a few cells', () => {
@@ -357,7 +357,7 @@ describe('a bridge', () => {
           expect(Math.max(...standingIn(new Land(scenesOf(map)(side, view)), piece)), `${first} ${side} ${map.style} ${piece.join()}`).toBeGreaterThan(0);
         }
       });
-    }, 60_000);
+    });
 
     it('leaves something of it between a river and a road in the mountains', () => {
       const cases = [[1, 'small', 1], [1, 'large', 0], [1, 'large', 1], [2, 'normal', 1], [3, 'large', 1]] as const;
@@ -375,7 +375,7 @@ describe('a bridge', () => {
           expect(Math.max(...standingIn(land, piece)), `${wide} ${size} ${side} ${isAcross} ${off} ${style} ${piece.join()}`).toBeGreaterThan(0);
         }
       }
-    }, 60_000);
+    });
 
     it('puts nothing over a cell beside it that is to be kept clear, only to leave something', () => {
       const map = bridgeInMountains('r', 1, true, bridgeOf('large'), { style: 'modern' });
@@ -423,7 +423,7 @@ describe('a bridge', () => {
         expect(standing.length).toBeGreaterThan(5);
         expect(standing.filter(one => isInTheWay(land, one)), style).toEqual([]);
       }
-    }, 60_000);
+    });
 
     it.each(LEVELS)('is the same in pieces and from parts of it at $side pixels a cell', at => {
       Object.values(EACH_WAY).forEach((way, i) => {
@@ -436,7 +436,7 @@ describe('a bridge', () => {
           expect(differingPieces(landPainter(land), piecesOf(wholeBox(land.scene), () => 16 * 16), wholePicture(land)), `${i} ${shift}`).toEqual([]);
         }
       });
-    }, 60_000);
+    });
   });
 
   it('is not looked at where nothing of it can show', () => {

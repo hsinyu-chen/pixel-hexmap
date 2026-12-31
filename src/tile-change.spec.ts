@@ -178,7 +178,7 @@ describe('changedBoxes on a map with bridges', () => {
       expect(outside, `${i}`).toEqual([]);
     }
     expect(differ).toBeGreaterThan(6);
-  }, 60_000);
+  });
 
   it.each(['city', 'forest'] as const)('has every pixel that differs of a %s that makes room for a bridge', shore => {
     for (let i = 0; i < 12; i++) {
@@ -188,7 +188,7 @@ describe('changedBoxes on a map with bridges', () => {
       const { count, outside } = differing(...([map, { ...map, cells: Array.from(map.cells, (look, cell) => (cell === other ? 1 : look)) }].map(each => scenesOf(each)(i % 4 ? 24 : 12)) as [HexScene, HexScene]));
       expect([count > 100, outside], `${i}`).toEqual([true, []]);
     }
-  }, 60_000);
+  });
 
   it.each([24, 12, 6])('has every pixel that differs of a forest of a few cells beside a bridge once one more cell is or is not of it, with cells %i pixels wide', side => {
     let others = 0;
@@ -207,7 +207,7 @@ describe('changedBoxes on a map with bridges', () => {
       }
     }
     expect(others).toBeGreaterThan(0);
-  }, 60_000);
+  });
 
   it('has every pixel that differs of a strip of towers beside a bridge once it is a cell longer, and the first of them goes for that', () => {
     const towers: TerrainLook = readTileRecipe({ ground: { base: '#806040' }, props: [{ amount: 8, shapes: [{ kind: 'rect', w: 6, h: 24, color: '#c04040' }] }] }).recipe!;
@@ -228,7 +228,7 @@ describe('changedBoxes on a map with bridges', () => {
       }
     }
     expect(gone).toBeGreaterThan(5);
-  }, 60_000);
+  });
 
   it('has every pixel that differs of mountains that make room for a bridge, and of what climbs to it', () => {
     for (let i = 0; i < 12; i++) {
@@ -237,7 +237,7 @@ describe('changedBoxes on a map with bridges', () => {
       const { count, outside } = differing(...([map, { ...map, cells: Array.from(map.cells, (look, cell) => (cell === other ? 1 + i % 2 : look)) }].map(each => scenesOf(each)([24, 12, 6][i % 3])) as [HexScene, HexScene]));
       expect([count > 20, outside], `${i}`).toEqual([true, []]);
     }
-  }, 60_000);
+  });
 
   it.each(['sea', 'city', 'forest'] as const)('has every pixel that differs where a bridge over a %s comes to turn past the hold at the end of a stretch', over => {
     for (let turn = 14; turn < 24; turn++) {
@@ -254,7 +254,7 @@ describe('changedBoxes on a map with bridges', () => {
       const { count, outside } = differing(before, next);
       expect([count > 0, outside.length]).toEqual([true, 0]);
     }
-  }, 60_000);
+  });
 });
 
 describe('isSamePart on a map with bridges', () => {
@@ -330,5 +330,5 @@ describe('isSamePart on a map with bridges', () => {
       }
     }
     expect([others > 10, bridges > 10]).toEqual([true, true]);
-  }, 120_000);
+  });
 });

@@ -112,7 +112,7 @@ describe('the holds of a bridge', () => {
     const ways = [...STRAIGHT.filter(({ length }) => length % 7 === 5).map(({ side, length, off }) => wayFrom([60 + off, 60], length, () => side)), ...DOWN, ...[0.05, 0.2, 0.35, 0.6].flatMap(turning => Array.from({ length: 60 }, (_, seed) => bentWay(seed, turning)))];
     expect(ways.flatMap(way => otherInBlocks(way, KNOWN))).toEqual([]);
     expect(ways.flatMap(way => otherInBlocks(way, 14))).not.toEqual([]);
-  }, 120_000);
+  });
 
   it('part one that closes in a ring', () => {
     const ring = wayFrom([40, 40], 48, i => Math.floor(i / 8));
