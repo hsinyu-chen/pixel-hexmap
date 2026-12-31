@@ -48,10 +48,10 @@ export interface TownPlace {
   readonly by?: Water;
 }
 
-/** What a settlement has where, by how far that is from `cell`: 1 is as far as its outermost houses are from the middle, and east and south are more. One can have several of these, each from a cell of its own. A cell without a settlement can have `spots` alone, and 1 is a kilometre there. */
 /** A way over water that something is known of. */
 export type CrossingLook = 'bridge' | 'ferry' | KindLook & { readonly kind: 'bridge' | 'ferry' };
 
+/** What a settlement has where, by how far that is from `cell`: 1 is as far as its outermost houses are from the middle, and east and south are more. One can have several of these, each from a cell of its own. A cell without a settlement can have `spots` alone, and 1 is a kilometre there. */
 export interface CloserTown {
   /** A cell of the map in the settlement. */
   readonly cell: number;
