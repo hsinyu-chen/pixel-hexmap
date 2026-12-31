@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- `HexView` takes `onWork`, which tells each time that what it is at becomes another: painting what is in sight, showing the map from another distance until that from this one is there, or nothing. [More](README.md#large-maps).
+
 ## 1.5.0
 
 - `scopePrompt` of `pixel-hexmap/prompt` asks a model for the style of the map too, and `scopeFromAnswer` gives it as `style`, or `null` where the setting does not tell. An object of the type `PlannedScope` that you make yourself in TypeScript needs one. `STYLE_SUBJECTS` has what each style is, in a few words. [More](README.md#a-world).

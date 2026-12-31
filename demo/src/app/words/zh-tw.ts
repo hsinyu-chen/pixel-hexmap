@@ -35,6 +35,8 @@ export const ZH_TW: Words = {
   toLookAt: '這張地圖是用來看的：按住滑鼠右鍵拖曳，放大就看得到城裡。',
   onlyFromFar: '這個瀏覽器做不出近看的地圖，只能從遠處看。',
   gettingBetter: '正在補上細節…',
+  painting: '正在繪製中…',
+  zooming: 'LOD 切換中…',
   notPainted: '這個瀏覽器畫不出地圖。',
 
   sidebar: '圖塊、地圖與風格',

@@ -48,6 +48,8 @@ export const EN = {
   toLookAt: 'This map is to look at: the right mouse button drags it, and zooming in shows its towns from close up.',
   onlyFromFar: 'This browser cannot make the land from close up, so here is the country from far away.',
   gettingBetter: 'Adding detail…',
+  painting: 'Painting…',
+  zooming: 'Switching LOD…',
   notPainted: 'This browser could not paint the map.',
 
   sidebar: 'Blocks, map and style',

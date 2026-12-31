@@ -12,6 +12,7 @@ describe('ScrolledMap', () => {
   let puts: CanvasPut[];
   let fixture: ComponentFixture<ScrolledMap>;
   let host: HTMLElement;
+  let told: unknown[];
 
   beforeEach(async () => {
     puts = mockCanvases();
@@ -21,6 +22,8 @@ describe('ScrolledMap', () => {
     vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(1000);
     fixture = TestBed.createComponent(ScrolledMap);
     host = fixture.nativeElement as HTMLElement;
+    told = [];
+    fixture.componentInstance.work.subscribe(work => told.push(work));
     fixture.componentRef.setInput('map', MAP);
     await fixture.whenStable();
   });
@@ -51,6 +54,8 @@ describe('ScrolledMap', () => {
       expect(host.querySelector('p')).toBeNull();
     });
   });
+
+  it('tells that it paints the map, and once all of it is there', () => eventually(() => expect(told).toEqual(['painting', null])));
 
   it('tells once something of a map shows, and that it could not be painted', async () => {
     const shown = vi.fn();

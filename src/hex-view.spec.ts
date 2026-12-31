@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAR_VIEWS } from './far-view.js';
 import type { HexMap } from './hex-map.js';
 import { litScene, wholeBox } from './hex-scene.js';
-import { HexView } from './hex-view.js';
+import { HexView, type HexViewOptions } from './hex-view.js';
 import { FILTERS } from './map-filter.js';
 import type { Errand } from './paint-shop.js';
 import { LATE_MS } from './parted-map.js';
@@ -118,10 +118,10 @@ describe('HexView', () => {
     const wait = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms); });
     const top = () => bench.page.box.firstElementChild!.lastElementChild as HTMLElement;
     let worker: SlowWorker;
-    const open = (side: number) => {
+    const open = (side: number, options: HexViewOptions = {}) => {
       worker = new SlowWorker();
       bench.setWindow(700, 460);
-      bench.open({ workers: 1, createWorker: () => worker as unknown as Worker }, side);
+      bench.open({ workers: 1, createWorker: () => worker as unknown as Worker, ...options }, side);
     };
 
     /** Lets a second go by for whoever waits that long. */
@@ -207,6 +207,44 @@ describe('HexView', () => {
       await eventually(() => expect(onFirst).toHaveBeenCalledOnce());
     });
 
+    it('is zooming as long as the map from another distance stands in, whatever else changes meanwhile, and painting after that', async () => {
+      const told: (string | null)[] = [];
+      open(12, { onWork: work => told.push(work) });
+      worker.go();
+      await bench.view.show(MAP);
+      await bench.untilStill();
+      worker.go(0);
+      bench.page.zoom(MAP, 24);
+      await eventually(() => expect(worker.held.length).toBeGreaterThan(0));
+      bench.page.scrollTo(40, 40);
+      bench.view.setFilters([veil(2, 9, MAP)]);
+      await wait(50);
+      expect(told).toEqual(['painting', null, 'zooming']);
+      worker.go();
+      await eventually(() => expect(told).toEqual(['painting', null, 'zooming', null]));
+      await bench.untilStill();
+      worker.go(0);
+      const showing = bench.view.show(changedAt(MAP, cellAt(4, 4)));
+      await wait(50);
+      expect(told.slice(4)).toEqual(['painting']);
+      worker.go();
+      await showing;
+      expect(told.slice(4)).toEqual(['painting', null]);
+    });
+
+    it('is at nothing any more as soon as a map cannot be painted, however late that turns out', async () => {
+      const told: (string | null)[] = [];
+      open(24, { onWork: work => told.push(work) });
+      const showing = bench.view.show(BROKEN).catch(() => 'failed');
+      // Longer than it looks again by itself.
+      await wait(500);
+      expect(told).toEqual(['painting']);
+      worker.go();
+      expect(await showing).toBe('failed');
+      await wait(20);
+      expect(told).toEqual(['painting', null]);
+    });
+
     it('keeps a whole picture without gaps until all of the next level is there', async () => {
       open(12);
       worker.go();
@@ -220,6 +258,66 @@ describe('HexView', () => {
       expect(top().style.opacity).toBe('0');
       worker.go();
       await eventually(() => bench.expectShown(MAP));
+    });
+  });
+
+  describe('what it is at', () => {
+    const wait = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms); });
+    const told: (string | null)[] = [];
+    const last = () => told[told.length - 1];
+    const open = (options: HexViewOptions = {}, side = 12) => bench.open({ workers: 0, onWork: work => told.push(work), ...options }, side, SMALL);
+
+    beforeEach(() => { told.length = 0; });
+
+    it('is told each time that becomes another: a map, another distance, a filter and another map', async () => {
+      open();
+      await bench.view.show(SMALL);
+      expect(told).toEqual(['painting', null]);
+      bench.page.zoom(SMALL, 24);
+      await eventually(() => expect(told).toEqual(['painting', null, 'zooming', null]));
+      told.length = 0;
+      bench.view.setFilters([veil(2, 6)]);
+      await eventually(() => expect(told).toEqual(['painting', null]));
+      await bench.view.show(changedAt(SMALL, 3));
+      expect(told).toEqual(['painting', null, 'painting', null]);
+    });
+
+    it('is not told where nothing is to be painted: a filter over all of the map, a scroll to what is there', async () => {
+      open();
+      await bench.view.show(SMALL);
+      await bench.untilStill();
+      told.length = 0;
+      bench.view.setFilters([FILTERS.remembered]);
+      bench.page.scrollTo(8, 8);
+      await wait(50);
+      expect(told).toEqual([]);
+    });
+
+    it('is painting, not zooming, where no distance was whole yet', async () => {
+      open();
+      const showing = bench.view.show(SMALL);
+      bench.page.zoom(SMALL, 24);
+      await showing;
+      await eventually(() => expect(last()).toBeNull());
+      expect(told).toEqual(['painting', null]);
+    });
+
+    it('is nothing out of sight, after a failure and once it is disposed of', async () => {
+      open();
+      await bench.view.show(SMALL);
+      bench.page.scrollTo(5000, 5000);
+      bench.page.zoom(SMALL, 24);
+      await wait(50);
+      expect(last()).toBeNull();
+      bench.page.scrollTo(0, 0);
+      await eventually(() => expect(last()).toBeNull());
+      await expect(bench.view.show({ ...SMALL, looks: BROKEN.looks })).rejects.toThrow();
+      await eventually(() => expect(last()).toBeNull());
+      const { length } = told;
+      void bench.view.show(SMALL);
+      bench.view.dispose();
+      await wait(50);
+      expect(told).toHaveLength(length);
     });
   });
 

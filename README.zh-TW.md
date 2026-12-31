@@ -1248,6 +1248,7 @@ await view.show(map);
 - `setFilters` 和 `setHdrLights` 的作用和 `HexCanvas` 的一樣,但不用給 canvas。水也不用,`moveWater` 讓它在一格 12 像素以上時流動。
 - 剛打開的地圖先鋪一張粗略的底圖:每一格只畫它自己那種地形,沒有邊界、燈光和城鎮上的小圖。真正的圖從中間開始,畫好一塊就蓋上去一塊;在手機上,全部畫完可能要好幾十秒。捲到還沒畫好的地方時,先看到的也是這張底圖,蓋著同樣的濾鏡。`show(map, { onFirst: () => … })` 在畫面上開始有東西時呼叫一次,`onRough` 則在看得到的地方都有東西時呼叫,這時就可以拿掉「載入中」。看得到的地方全部畫好後,`show` 才 resolve。
 - 一格在元素裡的位置用 `cellAt` 和 `centerOf` 算,換算成 `mapSpan` 的比例。你放進這個元素的東西會疊在地圖上面。
+- `new HexView(sheet, { onWork: work => … })` 在它正在做的事改變時通知,可以拿來在頁面上放提示:`'painting'` 是看得到的地方還沒畫好,`'zooming'` 是畫面上還是另一種遠近、當時已經畫好的圖(用 `levels` 的地圖最多一秒,之後算 `'painting'`),`null` 是都畫好了,或不會再有了。地圖不在畫面上時是 `null`;每換一張地圖都會有一下子是 `'painting'`,所以提示晚一點再出現比較好。
 - `new HexView(sheet, { workers, mostPixels })`:不寫的話用 3 個 Worker,畫好的部分最多留 1,600 萬像素,每個 4 位元組。留少一點比較省記憶體,但捲回來時要重畫的比較多。每個 Worker 都要佔自己的記憶體,所以手機上要開少一點:在 Chrome 裡,只要有一個記憶體不夠,整個網頁就會當掉。網頁上所有的 `HexView` 共用 Worker;自己傳 `createWorker` 的,傳同一個函式才會共用。五秒沒有東西要畫,就只留一個 Worker。
 - 地圖可以大到一百萬格:Worker 只準備它要畫的那一塊和周圍的地。在 Chrome 裡,1000 × 1000 格的地圖用 3 個 Worker,網頁最多大約用 800 MB;再蓋上一個遮住整張地圖的濾鏡,大約 900 MB。
 - Vite 8 和 webpack 會自己找到 Worker 的程式。Vite 7 的開發伺服器要在設定裡加上 `optimizeDeps: { exclude: ['pixel-hexmap'] }`。Angular 不會處理套件裡的 Worker:在你自己的 worker 檔裡 import `pixel-hexmap/worker`,再傳入 `createWorker: () => new Worker(new URL('./map.worker', import.meta.url), { type: 'module' })`。Worker 開不起來時,由網頁自己一點一點畫。

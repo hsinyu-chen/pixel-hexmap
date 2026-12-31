@@ -899,7 +899,7 @@ describe('App', () => {
     };
     const isWhole = () => eventually(async () => {
       await fixture.whenStable();
-      expect(host.querySelector('.better')).toBeNull();
+      expect(host.querySelector('.doing')).toBeNull();
       expect(crew.started.every(({ isEnded }) => isEnded)).toBe(true);
     });
 

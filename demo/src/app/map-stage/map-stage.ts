@@ -1,5 +1,6 @@
 import { Component, DOCUMENT, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { cellAt, centerOf, halfHeightAt, mapSpan, type HexMap } from 'pixel-hexmap';
+import type { ViewWork } from 'pixel-hexmap/draw';
 import { MapGestures, type ScreenPoint } from 'pixel-hexmap/gestures';
 import { Hdr } from '../hdr';
 import { Language } from '../language';
@@ -67,10 +68,15 @@ export class MapStage {
   /** There is nothing to see yet since the last map was opened: for a large one that takes far longer than to fetch it. */
   protected readonly isOpening = computed(() => this.near.isOpening() || (this.near.map() ? !this.isGrowing(this.shown()?.map) : this.shown()?.opened !== this.state.opened()));
   private readonly sight = signal<Sight | null>(null);
-  /** Some of what is in the window is rough still. */
-  protected readonly isGettingBetter = computed(() => {
-    const [near, sight] = [this.near.map(), this.sight()];
-    return near !== null && sight !== null && near.lacks(sight);
+  /** What is painted still of what is in the window. */
+  protected readonly work = signal<ViewWork | null>(null);
+  /** What is still being done for what is in the window; null for nothing, and while the large sign tells of a map that is not there yet. */
+  protected readonly doing = computed(() => {
+    if (this.state.isMaking() || this.isOpening()) return null;
+    const [words, near, sight, work] = [this.words(), this.near.map(), this.sight(), this.work()];
+    // It is painted bit by bit as its land comes: that would have the sign change all the time.
+    if (near && sight && near.lacks(sight)) return words.gettingBetter;
+    return work && words[work];
   });
 
   /** How many pixels of the page a cell is wide; none of {@link SIDES} while two fingers are on the map. */

@@ -15,10 +15,15 @@ import { WHYS, boxAround, chunksWanted, type Course, type Wanted } from './view-
 import { SightWatcher } from './view-sight.js';
 import { ViewStage } from './view-stage.js';
 
+/** What a {@link HexView} is at: `zooming` while it still shows a picture from another distance, which was whole, until that from this one is there, or for a map of `levels` for a second at most; `painting` for all else in sight that is not there as it is. */
+export type ViewWork = 'painting' | 'zooming';
+
 /** How a {@link HexView} paints. */
 export interface HexViewOptions extends CrewOptions {
   /** How many pixels of what is painted are kept, each of 4 bytes, the lights and the dark among them; 16 million without it. What is in sight and right around that is kept in any case, and so is the rough picture under it. */
   readonly mostPixels?: number;
+  /** Called each time that what the view is at becomes another, with null once all in sight is there with its filters, or no more of it comes. It is not called after {@link HexView.dispose}, whatever it told last. Moving water, and what is painted ahead around the window, are not told of. */
+  readonly onWork?: (work: ViewWork | null) => void;
 }
 
 const MOST_PIXELS = 16_000_000;
@@ -58,6 +63,7 @@ export class HexView {
   private readonly store = new ChunkStore();
   private readonly stage: ViewStage;
   private readonly mostPixels: number;
+  private readonly onWork: ((work: ViewWork | null) => void) | undefined;
 
   /** The levels and the version of the map that is painted, and the first version since all of it was begun anew. */
   private levels: ViewLevels | null = null;
@@ -77,6 +83,9 @@ export class HexView {
   /** Tell whoever showed the map that something of it shows, and that something does everywhere in sight; null once they did. */
   private onFirst: (() => void) | null = null;
   private onRough: (() => void) | null = null;
+  /** What it is at, and what of that was told last. */
+  private work: ViewWork | null = null;
+  private toldWork: ViewWork | null = null;
 
   private filters: readonly (MapFilter | PartFilter)[] = [];
   /** What shows, and what does once all of that in sight is painted. */
@@ -106,8 +115,9 @@ export class HexView {
   private waking: ReturnType<typeof setTimeout> | undefined;
   private isDisposed = false;
 
-  constructor(private readonly box: HTMLElement, { mostPixels = MOST_PIXELS, ...options }: HexViewOptions = {}) {
+  constructor(private readonly box: HTMLElement, { mostPixels = MOST_PIXELS, onWork, ...options }: HexViewOptions = {}) {
     this.mostPixels = mostPixels;
+    this.onWork = onWork;
     this.frame = box.ownerDocument.createElement('div');
     this.frame.style.cssText = 'position: absolute; inset: 0; overflow: clip; pointer-events: none; z-index: -1';
     // Else that would be under what the box itself lies on.
@@ -433,6 +443,7 @@ export class HexView {
       this.showing = this.onFirst = this.onRough = null;
     } else if (!this.showing) reportError(error);
     this.takeMap();
+    if (this.hasFailed) this.tellWork(null);
   }
 
   private keep({ spot, parts, version }: Extract<Answer, { readonly kind: 'chunk' }>): void {
@@ -546,10 +557,23 @@ export class HexView {
     // All of a map that is there as a whole comes, and a picture without gaps is worth the wait.
     else if (this.leveled?.isLate && (this.parted || !this.stage.hasWhole) && this.hasFirst) this.stage.reveal();
     this.tellSeen();
-    if (this.hasFailed) return;
+    if (this.hasFailed) return this.tellWork(null);
     this.ask();
     this.tell();
-    if (!this.asked && !this.isComparing && this.nextLook === this.look && this.seen.every(spot => this.isDone(spot))) this.finish(true);
+    const isThere = !this.asked && !this.isComparing && this.nextLook === this.look && this.seen.every(spot => this.isDone(spot));
+    if (isThere) this.finish(true);
+    this.tellWork(isThere || this.seen.length === 0 ? null : this.stage.isWaiting && this.stage.hasWhole ? 'zooming' : 'painting');
+  }
+
+  /** Has whoever made this view know what it is at; as {@link tellSeen}, not before the page goes on, and only what is so by then. */
+  private tellWork(work: ViewWork | null): void {
+    if (work === this.work) return;
+    this.work = work;
+    queueMicrotask(() => {
+      if (this.isDisposed || this.work === this.toldWork) return;
+      this.toldWork = this.work;
+      this.onWork?.(this.work);
+    });
   }
 
   /** Has whoever showed the map know what there is to see; not before the page goes on, as they can do anything then, and be wrong. */

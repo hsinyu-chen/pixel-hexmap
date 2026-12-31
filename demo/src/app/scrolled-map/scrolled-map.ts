@@ -1,6 +1,6 @@
 import { Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal } from '@angular/core';
 import type { HexMap, MapFilter, MapOfLevels, MapPart } from 'pixel-hexmap';
-import { HexView } from 'pixel-hexmap/draw';
+import { HexView, type ViewWork } from 'pixel-hexmap/draw';
 import { Language } from '../language';
 
 /** A map in several distances that gets better while it shows. */
@@ -22,6 +22,8 @@ export class ScrolledMap {
   readonly painters = input<number>();
   /** Tells that the first piece of a map shows, or that it cannot be painted. */
   readonly shown = output<HexMap | GrowingMap>();
+  /** Tells what is still painted of what is in sight, each time that becomes another; null for nothing. */
+  readonly work = output<ViewWork | null>();
   readonly filters = input<readonly (MapFilter | null)[]>([]);
 
   readonly waterMoves = input(false);
@@ -32,7 +34,7 @@ export class ScrolledMap {
 
   protected readonly words = inject(Language).words;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly view = computed(() => new HexView(this.host.nativeElement, { workers: this.painters() }));
+  private readonly view = computed(() => new HexView(this.host.nativeElement, { workers: this.painters(), onWork: work => this.work.emit(work) }));
   protected readonly failure = signal(false);
 
   constructor() {

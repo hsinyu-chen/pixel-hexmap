@@ -1,7 +1,9 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { centerOf, mapSpan, type GridSize } from 'pixel-hexmap';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapState } from '../map-state';
+import { ScrolledMap } from '../scrolled-map/scrolled-map';
 import { MapStage } from './map-stage';
 
 const SIDE = 24;
@@ -117,6 +119,25 @@ describe('MapStage in a narrow window', () => {
     state.fog.set(true);
     await fixture.whenStable();
     expect(placeOf(CELL)).toEqual(MIDDLE);
+  });
+
+  it('tells at the bottom right what is painted still, once the map shows and until all is there', async () => {
+    const { componentInstance: map } = fixture.debugElement.query(By.directive(ScrolledMap));
+    const sign = async () => {
+      await fixture.whenStable();
+      return (fixture.nativeElement as HTMLElement).querySelector('.doing')?.textContent.trim() ?? null;
+    };
+    state.show({ ...SIZE, cells: Array<number>(SIZE.cols * SIZE.rows).fill(0), looks: ['grass'], walked: [CELL] });
+    await fixture.whenStable();
+    map.work.emit('painting');
+    // The large sign tells of a map that is not there yet.
+    expect(await sign()).toBeNull();
+    map.shown.emit(map.map());
+    expect(await sign()).toBe('Painting…');
+    map.work.emit('zooming');
+    expect(await sign()).toBe('Switching LOD…');
+    map.work.emit(null);
+    expect(await sign()).toBeNull();
   });
 
   it('stays where it is without fog', async () => {

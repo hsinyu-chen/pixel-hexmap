@@ -3,7 +3,7 @@
     [class.exploring]="state.tool() === 'explore'" [class.moving]="state.near()" [class.held]="isHeld()" [style.width.px]="span().width * side()" [style.height.px]="span().height * side()"
     (click)="tap($event)" (keydown)="key($event)" (focus)="focus($event)">
     @if (!near.isOpening()) {
-      <app-scrolled-map [map]="pictured()" [painters]="state.near() ? painters : undefined" (shown)="noteShown($event)" [filters]="state.filters()" [waterMoves]="state.waterMoves()" [hdrLights]="hdr.isAsked()" (hdrWorks)="hdr.works.set($event)" />
+      <app-scrolled-map [map]="pictured()" [painters]="state.near() ? painters : undefined" (shown)="noteShown($event)" (work)="work.set($event)" [filters]="state.filters()" [waterMoves]="state.waterMoves()" [hdrLights]="hdr.isAsked()" (hdrWorks)="hdr.works.set($event)" />
     }
     <svg class="marks" aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="viewBox()">
       @if (walker(); as at) {
@@ -21,8 +21,8 @@
     }
   </div>
 </div>
-@if (isGettingBetter() && !isOpening()) {
-  <p class="better"><svg viewBox="-0.7 -0.8 1.4 1.6" aria-hidden="true"><polygon [attr.points]="corners" pathLength="6" /></svg>{{ words().gettingBetter }}</p>
+@if (doing(); as doing) {
+  <p class="doing"><svg viewBox="-0.7 -0.8 1.4 1.6" aria-hidden="true"><polygon [attr.points]="corners" /></svg><span>{{ doing }}</span></p>
 }
 <p id="map-keys" class="visually-hidden">{{ state.near() ? words().mapMoves : words().mapKeys(task()) }}</p>
 <p class="told" aria-live="polite">{{ told() }}</p>
