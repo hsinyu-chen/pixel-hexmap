@@ -289,7 +289,7 @@ export function laidOut(job: CloserJob): Laid {
   const said = new Map(job.crossings.filter(({ look }) => look >= 0).flatMap(({ cells: over, look }) => cellsOf(over).map(cell => [cell, look] as const)));
   const roads = new Map([...[...cellsOf(job.bridges), ...said.keys()].map(cell => [cell, -1] as const), ...drawn.roads]);
   // Another town can have a bridge where one is to have none.
-  for (const cell of cellsOf(job.ferries)) if (!said.has(cell)) roads.delete(cell);
+  for (const cell of cellsOf(job.unbridged)) if (!said.has(cell)) roads.delete(cell);
   /** By a cell of a river with a road in it: the look of the bridge that the map or the settings have there. */
   const overRivers = new Map<number, number | undefined>();
   /** By a cell of a road: the look of a bridge that it goes on over, and whether it is a track. */
@@ -317,6 +317,11 @@ export function laidOut(job: CloserJob): Laid {
   for (const over of job.crossings.filter(({ look }) => look < 0).map(one => cellsOf(one.cells))) {
     const end = Math.min(...over.flatMap(cell => grid.neighbours[cell]).filter(cell => onward.has(cell) && !over.includes(cell)));
     for (const cell of over) cells[cell] = onward.get(end)?.look ?? cells[cell];
+  }
+
+  for (const { at, look } of job.landings) {
+    const cell = cellAt(at);
+    if (cell !== null && cells[cell] !== UNSEEN && waterAt(cell) !== null && taken[cell] !== TAKEN.road) cells[cell] = look;
   }
 
   const isNoPond = (cell: number) => taken[cell] !== TAKEN.open && taken[cell] !== TAKEN.ground || cells[cell] !== own[cell] + SLOT.lake;

@@ -18,7 +18,7 @@ const AROUND = 5;
 export interface Crossings {
   /** The cells of bridges and of the streets to them, and those of the river that no road goes over. */
   readonly bridges: readonly Spot[];
-  readonly ferries: readonly Spot[];
+  readonly unbridged: readonly Spot[];
   /** The bridges that are new. */
   readonly ways: readonly Crossing[];
   /** The cells over the river of the roads that were there and are none of the `named` ones. */
@@ -69,7 +69,7 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
   // A road that joins no two large banks is no bridge of the town, but is gone too where there are to be none.
   const joining = roads.filter(road => road.stretch && !(asked !== undefined && isNamed(road)));
   const kept = asked === 0 ? [] : [...joining.slice(0, asked), ...roads.filter(({ stretch }) => !stretch)];
-  const ferries = roads.filter(road => !kept.includes(road) && !isNamed(road)).flatMap(({ cells }) => cells);
+  const unbridged = roads.filter(road => !kept.includes(road) && !isNamed(road)).flatMap(({ cells }) => cells);
   const plans = stretches.map(stretch => {
     const along = alongRiver(stretch);
     const own = kept.filter(road => road.stretch === stretch).map(({ cells }) => along.far[middleOf(cells)]);
@@ -83,14 +83,14 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
   }
   const ways = built.flatMap(one => one.ways);
   const bridgeheads = [...ways, ...named].flatMap(way => way.ends);
-  const gone = new Set(ferries);
+  const gone = new Set(unbridged);
   const paved = new Set(ways.flatMap(({ over }) => over));
   for (const way of [...ways, ...named]) for (const end of way.ends) for (const cell of bankOf[end] >= 0 ? streetFrom(end) : [end, ...streetOutOf(end, way)]) paved.add(cell);
   for (const end of ends) for (const cell of streetOutOf(end)) paved.add(cell);
   const streets = new Map([...taken.keys()].filter(cell => taken[cell] === TAKEN.road && !gone.has(cell) || paved.has(cell)).map(cell => [cell, null]));
   makeThin(grid, streets, cell => taken[cell] === TAKEN.road || isRiver(cell));
   return {
-    bridges: [...streets.keys()].filter(cell => taken[cell] !== TAKEN.road).map(spotAt), ferries: ferries.map(spotAt),
+    bridges: [...streets.keys()].filter(cell => taken[cell] !== TAKEN.road).map(spotAt), unbridged: unbridged.map(spotAt),
     ways, roads: new Set(kept.filter(road => !isNamed(road)).flatMap(({ cells }) => cells)),
   };
 
@@ -161,11 +161,16 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
   /** The street from a cell to the nearest one there is, through gates and over bridges, but not over the one that it is the end of, or without any to the largest bank. */
   function streetOutOf(end: number, bridge?: Crossing): readonly number[] {
     const isStreet = (cell: number) => isInPart(cell) && (taken[cell] === TAKEN.road && !gone.has(cell) || paved.has(cell)) && !bridge?.over.includes(cell);
-    const reached = reach(grid, [end], (far, next) => (isStreet(next) || isDry(next) ? far + (bankOf[next] >= 0 ? 1 : 2) : Infinity));
     const main = houses.reduce((best, many, bank) => (many > (houses[best] ?? 0) ? bank : best), -1);
-    const to = reached.order.find(isStreet) ?? reached.order.find(cell => bankOf[cell] === main);
-    return to === undefined ? [] : wayBack(reached, to);
+    return streetFor(grid, end, { isStreet, isDry, isBuilt: cell => bankOf[cell] >= 0, isHome: cell => bankOf[cell] === main });
   }
+}
+
+/** The street from the cell `end` to the nearest one there is, over dry land and rather where the town is built, or without any to the nearest cell that `isHome`; empty where there is no way to either. */
+export function streetFor(grid: Grid, end: number, { isStreet, isDry, isBuilt, isHome }: Readonly<Record<'isStreet' | 'isDry' | 'isBuilt' | 'isHome', (cell: number) => boolean>>): readonly number[] {
+  const reached = reach(grid, [end], (far, next) => (isStreet(next) || isDry(next) ? far + (isBuilt(next) ? 1 : 2) : Infinity));
+  const to = reached.order.find(isStreet) ?? reached.order.find(isHome);
+  return to === undefined ? [] : wayBack(reached, to);
 }
 
 /** The ways from the cell `start` over a river to each other cell that is none of it, the shortest of them first, and the cells of each from there on back. */

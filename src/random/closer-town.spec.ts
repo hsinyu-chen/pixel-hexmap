@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cellAt, centerOf, farFrom, type MapPoint } from '../hex-layout.js';
-import type { HexMap } from '../hex-map.js';
+import { cellAt, centerAt, centerOf, farFrom, type MapPoint } from '../hex-layout.js';
+import { kindOf, type HexMap } from '../hex-map.js';
 import type { TerrainLook } from '../looks.js';
 import { CAPITAL, COASTS, LETTERS, SECOND, cellOn, cellsIn, countOf, drawn, kindIn, map, partAt, piecesOf, rowOf, streetsIn } from '../testing/closer-parts.js';
 import { Chance } from './chance.js';
 import { closerBend } from './closer-bend.js';
-import { closerCells, laidOut, rowsOf } from './closer-cells.js';
+import { closerCells, furnished, laidOut, rowsOf } from './closer-cells.js';
 import { TAKEN } from './closer-taken.js';
 import { spotOf } from './closer-drawn.js';
 import { closerTown, type CloserTownJob, type TownPlan, type TownThing } from './closer-town.js';
@@ -702,9 +702,109 @@ describe('closerTown', () => {
       }
     });
 
-    it('takes a bridge alone, and none where no settlement is', () => {
-      expect(() => worldOf(map, 1, { cell: CAPITAL, crossings: [{ at: at(0, 0), look: { kind: 'road' } as never }] })).toThrow('it takes a `bridge`');
+    it('takes a bridge or a ferry alone, and none where no settlement is', () => {
+      expect(() => worldOf(map, 1, { cell: CAPITAL, crossings: [{ at: at(0, 0), look: { kind: 'road' } as never }] })).toThrow('it takes a `bridge` or a `ferry`');
       expect(() => worldOf(map, 1, { cell: GRASS, crossings: [{ at: at(0, 0), look: 'bridge' }] })).toThrow('where there is no settlement');
+    });
+  });
+
+  describe('with ferries', () => {
+    const landingsOf = (world: CloserWorld) => {
+      const laid = laidOut(world.townJob(0).land);
+      return { ...laid, landings: [...laid.cells.keys()].filter(on => kindOf(world.looks[laid.cells[on]] ?? null) === 'ferry') };
+    };
+
+    it('has each at both banks of the river where it is said to be, with a street to each and no way over', () => {
+      const [one, cell] = RIVERS.one;
+      for (let seed = 0; seed < 6; seed++) {
+        const y = seed / 5 - 0.5;
+        const world = worldOf(one, seed, { cell, bridges: 0, spots: ACROSS, crossings: [{ at: at(0, y), look: 'ferry' }] });
+        const plan = planOf(world);
+        const [ferry] = plan.crossings;
+        expect(ferry!.water, `${seed}`).toBe(0);
+        expect(world.looks[ferry!.on!]).toEqual({ kind: 'ferry' });
+        expect(plan.at(ferry!.at).y, `${seed}`).toBeCloseTo(y, 0);
+        const { grid, taken, waterAt, landings } = landingsOf(world);
+        const shores = landings.flatMap(on => grid.neighbours[on]).filter(on => taken[on] === TAKEN.road && waterAt(on) === null).map(on => piecesIn(grid, all => taken[all] === TAKEN.road)[on]);
+        expect(new Set(shores).size, `${seed}`).toBe(2);
+        expect(landings.length, `${seed}`).toBeGreaterThan(0);
+        expect(landings.length, `${seed}`).toBeLessThanOrEqual(2);
+        const [west, east] = plan.spots;
+        expect(plan.walk(west!.at, east!.at)).toBeNull();
+        expect(plan.walk(west!.at, ferry!.at) ?? plan.walk(east!.at, ferry!.at), `${seed}`).not.toBeNull();
+      }
+    });
+
+    it('has one where a road of the map ends on both banks, for one that is said to be near there', () => {
+      const [one, cell] = RIVERS.road;
+      for (let seed = 0; seed < 4; seed++) {
+        const [road] = worldOf(one, seed, { cell, bridges: 0 }).townJob(0).land.unbridged;
+        const world = worldOf(one, seed, { cell, bridges: 0, crossings: [{ at: at(0, 0.3), look: 'ferry' }] });
+        expect(farFrom(planOf(world).crossings[0]!.at, centerAt(...road)), `${seed}`).toBeLessThan(3);
+        // The streets to it are those of the road, but for a cell where that comes to the bank aslant.
+        expect(world.townJob(0).land.bridges.length, `${seed}`).toBeLessThan(2);
+      }
+    });
+
+    it('has no jetty of a harbour in its place or beside it', () => {
+      const [one, cell] = RIVERS.one;
+      for (let seed = 0; seed < 4; seed++) {
+        const world = worldOf(one, seed, { cell, bridges: 0, quarters: [{ at: at(-0.4, 0), kind: 'harbour' }, { at: at(0.4, 0), kind: 'harbour' }], crossings: [{ at: at(0, 0), look: 'ferry' }] });
+        const job = world.townJob(0).land;
+        const { grid, cells, cellAt: cellOf } = furnished(job);
+        const lookOf = (on: number) => world.looks[cells[on]] ?? null;
+        expect(job.landings.length, `${seed}`).toBeGreaterThan(0);
+        for (const { at: spot } of job.landings) {
+          const on = cellOf(spot)!;
+          expect(lookOf(on), `${seed}`).toEqual({ kind: 'ferry' });
+          for (const beside of grid.neighbours[on]) expect(lookOf(beside), `${seed}`).not.toEqual({ kind: 'ferry', size: 'small' });
+        }
+        expect([...cells.keys()].some(on => JSON.stringify(lookOf(on)) === JSON.stringify({ kind: 'ferry', size: 'small' })), `${seed}`).toBe(true);
+      }
+    });
+
+    it('has them away from each other and from the bridges, of which there are as many as without', () => {
+      const [one, cell] = RIVERS.one;
+      for (let seed = 0; seed < 4; seed++) {
+        const there = at(0, 0.1);
+        const world = worldOf(one, seed, { cell, bridges: 2, crossings: [{ at: there, look: 'ferry' }, { at: there, look: 'bridge' }, { at: there, look: 'ferry' }] });
+        const { grid, taken, rivers, landings } = landingsOf(world);
+        const over = [...rivers.keys()].filter(on => taken[on] === TAKEN.road);
+        for (const on of landings) for (const other of over) expect(farFrom(grid.centres[on], grid.centres[other]), `${seed}`).toBeGreaterThanOrEqual(1.9);
+        expect(new Set(piecesIn(grid, on => over.includes(on)).filter(piece => piece >= 0)).size, `${seed}`).toBe(3);
+        const [first, bridge, second] = planOf(world).crossings;
+        expect(farFrom(first!.at, second!.at), `${seed}`).toBeGreaterThanOrEqual(1.9);
+        expect(kindOf(world.looks[bridge!.on!])).toBe('bridge');
+      }
+    });
+
+    it('has one in the water that it is by, though another is nearer', () => {
+      const one = drawn(`
+        g g g r g g g
+        g g g r g g g
+        g g c r c b s
+        g g c r c b s
+        g g c r c b s
+        g g g r g g s
+        g g g r g g s`, LETTERS);
+      for (const by of ['river', 'sea'] as const) {
+        const world = worldOf(one, 1, { cell: 25, crossings: [{ at: at(by === 'sea' ? -0.6 : 0.9, 0), look: 'ferry', by }] });
+        const { landings, waterAt } = landingsOf(world);
+        expect(new Set(landings.map(waterAt)), by).toEqual(new Set([by]));
+      }
+    });
+
+    it('has one at the sea at its one shore, and one far from any water only as a spot', () => {
+      const [coast, by] = COASTS.beach;
+      const world = worldOf(coast, 1, { cell: by, crossings: [{ at: at(0.5, 0), look: { kind: 'ferry', style: 'modern' } }] });
+      const { landings } = landingsOf(world);
+      const [ferry] = planOf(world).crossings;
+      expect(landings).toHaveLength(1);
+      expect(world.looks[ferry!.on!]).toEqual({ kind: 'ferry', style: 'modern' });
+
+      const [one, cell] = RIVERS.edge;
+      const far = worldOf(one, 1, { cell, crossings: [{ at: at(-3, 0), look: 'ferry' }, { at: at(3, 0), look: 'ferry' }] });
+      expect(planOf(far).crossings.map(one => one!.water === 0)).toContain(false);
     });
   });
 

@@ -596,17 +596,18 @@ describe('closerWorld', () => {
     }
   });
 
-  it('has the bridges that are said of a town on each part the same', () => {
+  it('has the bridges and ferries that are said of a town on each part the same', () => {
     const one = drawn(`
       g g g g r g g g
       g c c c r c c g
       g c c c r c c g
       g c c c r c c g
       g g g g r g g g`, LETTERS);
-    const crossings = [{ at: { x: 0.2, y: 0.4 }, look: { kind: 'bridge', size: 'large' } }, { at: { x: 0.5, y: -0.6 }, look: 'bridge' }] as const;
+    const crossings = [{ at: { x: 0.2, y: 0.4 }, look: { kind: 'bridge', size: 'large' } }, { at: { x: 0.5, y: -0.6 }, look: 'bridge' }, { at: { x: 0.4, y: 0 }, look: 'ferry' }] as const;
     const { map: part, world } = partOf({ map: one, cellSize: 5, at: centerOf(one, 19), cols: 90, rows: 70, seed: 1, towns: [{ cell: 19, crossings, bridges: 1, bridgeSize: 'small' }] });
     const looks = new Set([...part.cells.keys()].filter(cell => kindIn(part, cell) === 'bridge').map(cell => JSON.stringify(part.looks[part.cells[cell]])));
     expect(looks).toEqual(new Set([{ kind: 'bridge', size: 'large' }, { kind: 'bridge' }, { kind: 'bridge', size: 'small' }].map(look => JSON.stringify(look))));
+    expect([...part.cells.keys()].some(cell => kindIn(part, cell) === 'ferry')).toBe(true);
     expectSame(world, partAt(world, world.closer(centerOf(one, 20)), 40, 60), 9);
   });
 

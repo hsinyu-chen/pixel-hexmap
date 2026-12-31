@@ -20,7 +20,7 @@ const BERTHS = 5;
 const RAGGED = 0.3;
 
 /** Puts the landmarks of the quarters and the wards into a part where all else is: they give way to it, and nothing has a place of its own there that the settings do not know. */
-export function addLandmarks(laid: Laid, { quarters, cellSize, by }: Pick<CloserJob, 'quarters' | 'cellSize' | 'by'>): void {
+export function addLandmarks(laid: Laid, { quarters, landings, cellSize, by }: Pick<CloserJob, 'quarters' | 'landings' | 'cellSize' | 'by'>): void {
   const { grid, cellAt, cells, taken, own, builtAt, quarterAt, quarterKindAt, wardAt, rollAt, flatAt, crookedSpot, waterAt, off } = laid;
   const put = (cell: number, slot: Slot, as: number) => {
     cells[cell] = own[cell] + SLOT[slot];
@@ -36,7 +36,8 @@ export function addLandmarks(laid: Laid, { quarters, cellSize, by }: Pick<Closer
     if (kind === 'harbour' && grid.neighbours[cell].some(beside => waterAt(beside) !== null)) quays.push(cell);
   }
   for (const cell of quays) put(cell, 'road', TAKEN.ground);
-  const berths = new Set(quays.flatMap(cell => grid.neighbours[cell].filter(beside => waterAt(beside) !== null && taken[beside] !== TAKEN.road && cells[beside] !== UNSEEN)));
+  const atFerries = new Set(landings.map(({ at }) => cellAt(at)).flatMap(cell => (cell === null ? [] : [cell, ...grid.neighbours[cell]])));
+  const berths = new Set(quays.flatMap(cell => grid.neighbours[cell].filter(beside => waterAt(beside) !== null && taken[beside] !== TAKEN.road && cells[beside] !== UNSEEN && !atFerries.has(beside))));
   const isFirst = (cell: number) => [...stepsFrom(grid, cell, BERTHS - 1).keys()].every(other => other === cell || !berths.has(other) || rollAt(other) > rollAt(cell));
   for (const cell of [...berths].filter(isFirst)) put(cell, 'jetty', taken[cell]);
 

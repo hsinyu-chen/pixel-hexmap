@@ -1,10 +1,11 @@
 import { centerAt, farFrom, type MapPoint } from '../hex-layout.js';
-import { crossingsIn, middleOf } from './closer-bridges.js';
+import { crossingsIn, middleOf, streetFor } from './closer-bridges.js';
 import type { Laid } from './closer-cells.js';
 import { TAKEN } from './closer-taken.js';
 import { spotOf, type Spot } from './closer-drawn.js';
 import type { CloserJob, JobQuarter } from './closer-job.js';
-import { bridgesFor } from './closer-named.js';
+import { ferriesFor } from './closer-ferries.js';
+import { bridgesFor, type BridgeWish } from './closer-named.js';
 import { Stands, type Rows } from './closer-stands.js';
 import type { Water } from './closer-towns.js';
 
@@ -34,7 +35,7 @@ export interface Plan {
   readonly bridges: number | undefined;
   /** The look that is said of its bridges but the `crossings`; -1 for none. */
   readonly bridgeLook: number;
-  readonly crossings: readonly (Place & { readonly look: number })[];
+  readonly crossings: readonly (Place & { readonly look: number; readonly isFerry: boolean })[];
   readonly quarters: readonly (Place & Pick<JobQuarter, 'look' | 'kind' | 'plain' | 'middle'>)[];
   readonly grounds: readonly (Place & { readonly look: number; readonly middle: MapPoint; readonly far: number })[];
   readonly buildings: readonly (Place & { readonly look: number })[];
@@ -42,7 +43,7 @@ export interface Plan {
 }
 
 /** What a settlement has for what the settings say of it. */
-export interface Work extends Pick<CloserJob, 'bridges' | 'ferries' | 'crossings'> {
+export interface Work extends Pick<CloserJob, 'bridges' | 'unbridged' | 'landings' | 'crossings'> {
   /** Where houses are that the first map does not have. */
   readonly homes: Rows;
   /** Where each thing is; null for one that has no room, and none for one that is too far away to tell. */
@@ -112,18 +113,24 @@ export function workOn({ plans, isByWater, middle, radius, layOut }: Site): Work
   const homes = before.rowsOf([...new Set([...settled.flatMap(one => one.homes), ...isByWater ? before.toWater() : []])]);
   if (homes.length > 0) ({ laid, town } = layOut(homes));
 
+  const isStreet = (cell: number) => laid.isInPart(cell) && laid.taken[cell] === TAKEN.road;
+  const isBuilt = (cell: number) => laid.builtAt(cell) === town;
+  const wayIn = { isStreet, isBuilt, isDry: (cell: number) => laid.isInPart(cell) && laid.isDry(cell) && !laid.walls.has(cell), isHome: (cell: number) => laid.taken[cell] === TAKEN.houses && isBuilt(cell) };
   const wanted = plans.flatMap(plan => plan.crossings).flatMap(place => {
     const at = cellOf(place);
     return at === null ? [] : [{ place, at }];
   });
-  const over = bridgesFor(laid, wanted.map(({ place, at }) => ({ at, isClose: place.isIn ? closeFor(place) : (cell: number) => farFrom(centres[cell], centres[at]) <= BRIDGE_REACH })), wanted.length > 0 ? new Stands(laid, town).isFirm : () => false);
-  const named = wanted.flatMap(({ place }, i) => (over[i] ? [{ place, bridge: over[i] }] : []));
+  const wishFor = ({ place, at }: typeof wanted[number]): BridgeWish => ({ at, isClose: place.isIn ? closeFor(place) : (cell: number) => farFrom(centres[cell], centres[at]) <= BRIDGE_REACH });
+  const isFirm = wanted.length > 0 ? new Stands(laid, town).isFirm : () => false;
+  const byBridge = wanted.filter(({ place }) => !place.isFerry);
+  const over = bridgesFor(laid, byBridge.map(wishFor), isFirm);
+  const named = byBridge.flatMap(({ place }, i) => (over[i] ? [{ place, bridge: over[i] }] : []));
   for (const { bridge } of named) for (const cell of bridge.over) laid.taken[cell] = TAKEN.road;
-  const { bridges, ferries, ways, roads } = town < 0 ? { bridges: [], ferries: [], ways: [], roads: new Set<number>() } : crossingsIn(
+  const { bridges, unbridged, ways, roads } = town < 0 ? { bridges: [], unbridged: [], ways: [], roads: new Set<number>() } : crossingsIn(
     laid, town, settled.filter(one => one.homes.length > 0).map(({ cell }) => cell), named.map(({ bridge }) => bridge), plans.find(one => one.bridges !== undefined)?.bridges,
   );
   for (const spot of bridges) laid.taken[laid.cellAt(spot)!] = TAKEN.road;
-  for (const spot of ferries) laid.taken[laid.cellAt(spot)!] = TAKEN.river;
+  for (const spot of unbridged) laid.taken[laid.cellAt(spot)!] = TAKEN.river;
   const known = laid.crossings();
   const said = plans.find(one => one.bridgeLook >= 0)?.bridgeLook;
   const sized = known.filter(one => one.over.some(cell => roads.has(cell)) && !one.over.some(cell => laid.bridges.has(cell)));
@@ -132,11 +139,28 @@ export function workOn({ plans, isByWater, middle, radius, layOut }: Site): Work
   const others = said === undefined ? unknown : [...ways, ...sized];
   const crossings = [...named.map(({ place, bridge }) => ({ bridge, look: place.look })), ...others.map(bridge => ({ bridge, look: said ?? -1 }))].map(({ bridge, look }) => ({ cells: bridge.over.map(laid.spotAt), look }));
   for (const { place, bridge } of named) found.set(place, laid.spotAt(middleOf(bridge.over)));
+
+  const byFerry = wanted.filter(({ place }) => place.isFerry);
+  const landings: { readonly at: Spot; readonly look: number }[] = [];
+  const streets: Spot[] = [];
+  ferriesFor(laid, byFerry.map(one => ({ ...wishFor(one), by: one.place.by })), isFirm, new Set(unbridged.map(spot => laid.cellAt(spot)!))).forEach((ferry, i) => {
+    if (!ferry) return;
+    const { place } = byFerry[i];
+    found.set(place, laid.spotAt(ferry.over[0]));
+    landings.push(...ferry.over.map(cell => ({ at: laid.spotAt(cell), look: place.look })));
+    for (const end of ferry.ends) {
+      for (const cell of [end, ...streetFor(laid.grid, end, wayIn)]) {
+        if (laid.taken[cell] === TAKEN.road) continue;
+        laid.taken[cell] = TAKEN.road;
+        streets.push(laid.spotAt(cell));
+      }
+    }
+  });
   const stands = new Stands(laid, town);
   const wishOf = (at: number, place: Place) => ({ at, inland: withQuarter(at, place), by: place.by, isIn: place.isIn, isClose: closeFor(place) });
   settle(plans.flatMap(plan => plan.buildings), (at, place) => stands.building(wishOf(at, place)));
   settle(plans.flatMap(plan => plan.spots), (at, place) => stands.spot(wishOf(at, place)));
-  // One that is over no river is a name on the land.
+  // One without water is a name on the land.
   settle(wanted.map(({ place }) => place).filter(place => !found.has(place)), (at, place) => stands.spot(wishOf(at, place)));
-  return { bridges, ferries, crossings, homes, found };
+  return { bridges: [...bridges, ...streets], unbridged, landings, crossings, homes, found };
 }

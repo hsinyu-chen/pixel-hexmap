@@ -7,7 +7,7 @@ import type { Slide } from './closer-slide.js';
 import type { Gathering, Kind } from './closer-towns.js';
 
 /** Goes up whenever the same job gives other cells. */
-export const VERSION = 5;
+export const VERSION = 6;
 
 /** One of the quarters of a {@link CloserJob}. */
 export interface JobQuarter {
@@ -65,9 +65,11 @@ export interface CloserJob extends MapPart, CloserBend {
   readonly rivers: readonly DrawnCurve[];
   readonly walls: readonly DrawnCurve[];
   readonly roads: readonly DrawnCurve[];
-  /** The cells of bridges in towns and of the streets to them, and those of rivers that no road goes over. */
+  /** The cells of bridges in towns and of the streets to these and to ferries, and those of rivers that no road goes over. */
   readonly bridges: readonly Spot[];
-  readonly ferries: readonly Spot[];
+  readonly unbridged: readonly Spot[];
+  /** The cells of water that ferries land in, and their looks. */
+  readonly landings: readonly { readonly at: Spot; readonly look: number }[];
   /** The cells over rivers of the bridges that the settings say something of, and of further ones that their roads do not show to be bridges, and the look of each of these; -1 for that of a street that it joins. */
   readonly crossings: readonly { readonly cells: readonly Spot[]; readonly look: number }[];
   /** The quarters of the towns around: what `quarters` of {@link closerCells} has the places in. */

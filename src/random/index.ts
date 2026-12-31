@@ -4,7 +4,7 @@ export { closerBend } from './closer-bend.js';
 export { closerCells, type CloserCells } from './closer-cells.js';
 export type { CloserBend, CloserJob } from './closer-job.js';
 export { closerTown, type CloserTownJob, type TownPlan, type TownThing } from './closer-town.js';
-export { CLOSER_CELL, closerWorld, type CloserTown, type CloserWorld, type CloserWorldSettings, type TownPlace } from './closer-world.js';
+export { CLOSER_CELL, closerWorld, type CloserTown, type CloserWorld, type CloserWorldSettings, type CrossingLook, type TownPlace } from './closer-world.js';
 export { LANDS, type Land } from './land.js';
 export { randomMap, type RandomMap } from './random-map.js';
 export type { RandomMapSettings } from './settings.js';
