@@ -1,8 +1,10 @@
 import { eachOnce, headingOf, isKeyOf, isOneOf, listOf, namesOf, textOf } from './answer-values.js';
 import { farFrom, type MapPoint } from './hex-layout.js';
+import { STYLE_SUBJECTS } from './map-prompts.js';
 import { CLIMATES, type ClimateName } from './random/biomes.js';
 import { DIRECTIONS, WAYS, type Direction, type World, type WorldRiver } from './random/world.js';
 import type { MapProblem } from './random/world-problem.js';
+import type { StyleId } from './styles.js';
 import { clamp, isRecord } from './tile-values.js';
 import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
 import { distanceSaid, isDistance } from './world-said.js';
@@ -18,6 +20,8 @@ const NARROW = 0.6;
 export interface PlannedScope extends WorldScope {
   /** What the people there can build and how they travel, in the words of the model. */
   readonly age: string;
+  /** The style that the buildings of that world look most like; null where the model did not say, or named none that there is. */
+  readonly style: StyleId | null;
   /** What the setting says of this map that cannot all be true, in sentences with the words of it. */
   readonly contradictions: readonly string[];
 }
@@ -99,7 +103,7 @@ export interface PlannedWorld {
 /** What `answer`, the parsed answer of a model asked with `scopePrompt`, says. What cannot be read is as usual; a map without a name has that of its first place. Null without a size for the map and a place on it. */
 export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   if (!isRecord(answer)) return null;
-  const { map_of, extent, in_it, across, unit, sea, climate, ways, between, age, contradictions } = answer;
+  const { map_of, extent, in_it, across, unit, sea, climate, ways, between, age, style, contradictions } = answer;
   const mapOf = textOf(map_of);
   const sides = namesOf(sea, DIRECTION_NAMES.length).filter(isOneOf(DIRECTION_NAMES));
   const isOther = (name: string) => name !== '' && name !== mapOf;
@@ -132,6 +136,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
     ways: isOneOf(WAYS)(ways) ? ways : 'tracks',
     between: isKeyOf(BETWEEN, between) ? between : 'farmland',
     age: textOf(age),
+    style: isKeyOf(STYLE_SUBJECTS, style) ? style : null,
     lands,
     places,
     lakes,

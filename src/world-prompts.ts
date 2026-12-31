@@ -1,4 +1,5 @@
 import { JSON_ONLY, allOf, amount, oneOf, text, whole, yesOrNo } from './answer-schema.js';
+import { STYLE_SUBJECTS } from './map-prompts.js';
 import { CLIMATES, type ClimateName } from './random/biomes.js';
 import { DIRECTIONS, type Between, type Ways, type WorldGround, type WorldPlaceKind } from './random/world.js';
 
@@ -75,6 +76,9 @@ const WAY_SUBJECTS: Readonly<Record<Ways, string>> = {
   paved: 'paved from place to place: the great roads of an empire, and the roads and paths of an age of cars',
 };
 
+/** The styles a map can be drawn in, and what a model says where a setting tells of none. */
+const STYLES_SAID = { ...STYLE_SUBJECTS, unsaid: 'nothing in the setting tells what world it is' } as const;
+
 /** The most of each that are asked for and read. */
 export const MOST = { grounds: 14, places: 24, waters: 8, outside: 8, within: 40, inside: 12, relations: 2, through: 6, contradictions: 5 } as const;
 
@@ -137,6 +141,8 @@ across: how far it is from one side of ${it} to the other, in that unit. Where t
 climate: of most of it, one of
 ${listed(CLIMATE_SUBJECTS)}
 age: in one sentence, what the people there can build and how they travel.
+style: what the buildings of that world look like, the nearest of
+${listed(STYLES_SAID)}
 ways: what the roads between its places are in that age, one of
 ${listed(WAY_SUBJECTS)}
 between: what is between its places where the setting has no name for it, one of
@@ -159,6 +165,7 @@ ${JSON_ONLY}`,
       across: whole(1, 20000),
       climate: oneOf(Object.keys(CLIMATES)),
       age: text(300),
+      style: oneOf(Object.keys(STYLES_SAID)),
       ways: oneOf(Object.keys(WAY_SUBJECTS)),
       between: oneOf(Object.keys(BETWEEN)),
       outside: upTo(MOST.outside, text(60)),

@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- `scopePrompt` of `pixel-hexmap/prompt` asks a model for the style of the map too, and `scopeFromAnswer` gives it as `style`, or `null` where the setting does not tell. An object of the type `PlannedScope` that you make yourself in TypeScript needs one. `STYLE_SUBJECTS` has what each style is, in a few words. [More](README.md#a-world).
+
 ## 1.4.0
 
 - The houses of `closerWorld` are no longer the same all over a town. Where nothing is said of them they stand close in the middle and apart at the edge, and a `city` has wards: old ones, workshops by the water, grand houses among trees, the poor and some fields at the edge. A quarter needs no `look` now, and has the same without one; `look: undefined` was a plain colour. In one whose `look` is a `city` or a `town` without a `density` some houses stand closer than others; give a `density` to have them all alike. Streets, walls, bridges, buildings and distances are as they were, but `version` of a job is 2, so cells that you keep are made anew. [More](README.md#the-land-from-close-up).
