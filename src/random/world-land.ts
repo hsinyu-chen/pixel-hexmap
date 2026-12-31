@@ -5,6 +5,8 @@ import { sharesOf, type Chance } from './chance.js';
 import type { Natures } from './countryside.js';
 import { cellsWhere, isAtOpen, type First, type Grid } from './grid.js';
 import { heightsOf, placeOf, warmthOf, wetnessOf } from './land.js';
+import type { Stage } from './stages.js';
+import { putCapes } from './world-capes.js';
 import { DIRECTIONS, type World, type WorldFrame, type WorldGround } from './world.js';
 
 type Way = readonly [x: number, y: number];
@@ -74,8 +76,9 @@ export function aroundIn(grid: Grid, chance: Chance): Around {
   };
 }
 
-/** By cell, whether it is land: all but what lies toward the sides the sea is on and around the islands, where the grounds, the lakes and the places are on land too. All in cells. */
-export function dryLand(grid: Grid, { sea = [], places, grounds = [], lakes = [] }: World, around: Around, chance: Chance): Uint8Array {
+/** By cell, whether it is land: all but what lies toward the sides the sea is on and around the islands, where the grounds, the lakes and the places are on land too, that of the mainland for all that are on no island. All in cells. */
+export function dryLand(stages: readonly Stage[], { sea = [], places, grounds = [], lakes = [] }: World, around: Around, chance: Chance): Uint8Array {
+  const { grid } = stages[stages.length - 1];
   const islands = grounds.filter(({ island }) => island);
   // Drawn where there is no sea too: what is left to chance after it stays the same when a world gets its first island.
   const lie = chance.field(grid, grid.span / 2.2, 0.55);
@@ -87,7 +90,8 @@ export function dryLand(grid: Grid, { sea = [], places, grounds = [], lakes = []
   const [mainland, sites] = [grounds.filter(({ island }) => !island), places.map(place => ({ ...place, radius: FIRM }))];
   const onNone = ({ at }: Round, margin: number) => islands.every(island => farFrom(island.at, at) > island.radius + margin);
   // A rock in the sea is a spot too: no other land is around it for that.
-  const nearer = nearerTo(grid, islands, [...[...mainland, ...lakes].filter(land => onNone(land, 0)), ...sites.filter(({ kind, ...site }) => kind !== 'spot' && onNone(site, FIRM))], lie);
+  const others = [...[...mainland, ...lakes].filter(land => onNone(land, 0)), ...sites.filter(({ kind, ...site }) => kind !== 'spot' && onNone(site, FIRM))];
+  const nearer = nearerTo(grid, islands, others, lie);
   const waters = (all: readonly Round[]) => all.map(({ at, radius }) => around(at, radius, 0.5));
   const bays = sides.length === 0 ? [] : waters(sites.filter(({ bySea, ...site }) => bySea && onNone(site, FIRM)).flatMap(({ at }) => bayOf(grid, at, sides)));
   const isles = islands.map(island => ({
@@ -114,6 +118,11 @@ export function dryLand(grid: Grid, { sea = [], places, grounds = [], lakes = []
       open.push(next);
     }
   }
+  // A world of islands has no mainland, but at most rocks.
+  if (islands.length > 0 && others.length === 0) return isLand;
+  const things = [...mainland, ...lakes, ...sites].filter(land => onNone(land, FIRM)).map(({ at }) => at);
+  const isStrait = (cell: number) => nearer(cell) > 0 && islands.some(({ at, radius }) => farFrom(at, grid.centres[cell]) < radius * ISLAND.most + STRAIT);
+  putCapes(stages, isLand, things, { depth: shore, bay: cell => most(bays, cell), isStrait }, around);
   return isLand;
 }
 

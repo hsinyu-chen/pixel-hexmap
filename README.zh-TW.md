@@ -626,7 +626,7 @@ for (const problem of realm.problems) console.warn(sentenceOf(problem));
 | `places` | 每個地點的 `name`、位置與 `kind`:`city`、`town`、`village`、`castle`、`pass`(穿過山的路)、`spot`(沒有建築的地方)。`walled` 讓城市圍上城牆,有路穿過的地方開城門;`bySea` 讓海靠到它旁邊。 |
 | `grounds` | 有自己樣子的一塊地,範圍到 `radius` 為止:`height`、`moisture`、`temperature`,以及有多少是田(`fields`),都是 0 到 1。邊緣會漸漸變成周圍的樣子。設了 `island` 就是一座島,不論海在哪一邊,四周都是海。 |
 | `rivers`、`lakes` | 河從第一個點附近、背向去路的那一側發源,依序經過其他的點;`into` 寫 `sea` 流進海,寫 `edge` 流出地圖,不寫就流到最近的水或地圖邊緣。 |
-| `sea` | 哪幾邊是海。 |
+| `sea` | 哪幾邊是海。會被海隔開的地點、`grounds` 和湖,都有陸地伸過去連著;在 `island` 上或緊鄰島的例外。 |
 | `ways` | 地點之間的路(不會越過海或湖):`tracks`、`paved_near_cities`、`paved` 或 `none`。 |
 | `between` | 地點之間有什麼。`farmland` 會自動補上沒有名字的村莊,不寫也一樣;`wilderness` 沒有人住。範圍是一座城或更小時,可以用 `streets`(街道和房子)、`yards`(院子和庭園)、`halls`(廳室和走道,外面是虛空),這三種不會自己長出樹林、山和水。 |
 | `climate` | 沒有特別寫的陸地是什麼樣子,例如 `CLIMATES` 裡的一組。 |
@@ -634,7 +634,7 @@ for (const problem of realm.problems) console.warn(sentenceOf(problem));
 
 回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`grounds` 是離每塊土地中間最近的陸地格子,`rivers` 先列世界裡寫的那幾條。`problems` 列出哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開:`code` 說是什麼事,`of` 和 `name` 說是世界裡的哪個東西。這是給遊戲用的資料,`sentenceOf` 會把它寫成英文句子;`readTileRecipe` 的 `problems` 則不同,是指向配方某處的 `path` 加上寫好的 `message`。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`;用 `streets`、`yards`、`halls` 時還有 `grass`、`void`、`square`、`garden`。
 
-- 落在海裡的地點,周圍會長出一小塊地;落在湖或河裡的,移到最近的乾地,超過三格才會列出 `moved`。
+- 落在海裡的地點,陸地會伸過去;落在湖或河裡的,移到最近的乾地,超過三格才會列出 `moved`。
 - `bySea` 會把海帶到離城鎮幾格的地方,不會貼著房子;做不到時列出 `not-by-sea`。
 - 用 `streets`、`yards`、`halls` 時,只寫了 `height` 的土地會跟周圍一樣蓋滿,高到 0.7 左右才會變成丘陵。`worldMap` 要給畫圖時用的 `scale`,例如 `worldMap({ world, cellSize: 10, scale: 'village' })`:這時 `streets` 是一棟棟房子組成的街廓,院子和廳室的地面是 `square`;不給的話,`streets` 是整片城市,地面是 `road`。`walled` 的地點在這三種裡沒有城牆。
 - `pass` 留在原本說的位置,周圍補上山(上面那三種除外)。有沒有路經過、附近有沒有別的山,都不會說。
@@ -660,7 +660,7 @@ frames[1] = grown.frame;   // the list to keep with the map
 - 像上面這種地圖,原來的格子平均每 100 格換掉 1 到 2 格,多半是通往新地點的路,或繞去新的點的河。新的島或海峽換得比較多,大約 100 格裡有 8 格。
 - `cellSize` 和 `seed` 要相同。換了 `cellSize` 就是另一張地圖,列表從它的 `frame` 重新開始。
 - `villages` 和 `streams` 仍然是整張地圖的上限;不給的話,地圖變大就會跟著變多。
-- 海在哪一側是照第一個 `frame` 定的:在那一側的海裡加城鎮,周圍只會有一小塊陸地。在沒有海的那一側加 `bySea` 的城鎮,一半以上的地圖會換掉。
+- 海在哪一側是照第一個 `frame` 定的:在那一側的海裡加城鎮,陸地會伸過去;加在舊地圖邊緣以外的,周圍可能只有一小塊陸地。在沒有海的那一側加 `bySea` 的城鎮,一半以上的地圖會換掉。
 - 往西或往北變大時,格子的內容不變,但單棵樹、房子和海岸的邊緣可能畫得不一樣。往東和往南則連圖都不變。
 - 從近處看,接到舊邊緣外面的河,有些河段會變寬或變窄,因為河寬是照整條河的長度算的。
 - 列表裡每個 `frame` 大約要花做一張同樣大的地圖的時間,沒有多出東西的就不要放進去。

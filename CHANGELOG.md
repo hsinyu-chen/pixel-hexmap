@@ -2,8 +2,9 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.10.1
 
+- The sea of `worldMap` no longer cuts off a place, a ground or a lake from the mainland, but for what is on an island or right beside one: land goes out to it. With the sea on all sides that was so on 4 maps of 10, and the first city could be alone on an island. A map where nothing was cut off is as it was.
 - The wall of a city has no gap any more where three places stand cell by cell from its middle on: it goes around all of them, with their houses. Two walled cities that stand side by side, or that such places join, have one wall. Any other map is as it was.
 
 ## 1.10.0

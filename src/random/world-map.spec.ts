@@ -61,7 +61,7 @@ describe('worldMap', () => {
   it('is the same for the same settings, today as when this was written, and another for another seed', () => {
     expect(of(COUNTRY, { cellSize: 5, seed: 2 })).toEqual(countries[2]);
     const numbers = [...countries, of(ISLES, { cellSize: 1 })].flatMap(({ map, places, rivers, roads }) => [...map.cells, ...places, ...rivers.flat(), ...roads.flat()]);
-    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('70bf5cbb');
+    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('36f93372');
     expect(new Set(countries.map(({ map }) => map.cells.join())).size).toBe(SEEDS.length);
   });
 
@@ -571,6 +571,65 @@ describe('worldMap', () => {
       expect(island.size).toBeGreaterThan(40);
       expect(roads.some(road => road.includes(places[1]) && road.includes(places[0]))).toBe(false);
     }
+  });
+
+  describe('with places toward the corner that the sea is in', () => {
+    /** A capital by the sea and what is near it in the southwest, and all else far away in the north. */
+    const far = (sea: World['sea'], more: Partial<World> = {}): World => ({
+      sea, width: 800, height: 800, grounds: [{ at: at(300, -300), radius: 100 }, ...more.grounds ?? []],
+      places: [
+        { name: 'Saltmouth', at: at(0, 0), kind: 'city', walled: true, bySea: true }, { name: 'The Row', at: at(0, -30), kind: 'town' }, { name: 'Gull', at: at(-15, 0), kind: 'village', bySea: true },
+        { name: 'High Keep', at: at(0, -900), kind: 'city' }, ...more.places ?? [],
+      ],
+    });
+    const cutOff = ({ map, places }: WorldMap) => places.filter(cell => !landOf(map, places[0]).has(cell));
+
+    it('has land out to each of them, and leaves by the sea what is said to be there', () => {
+      for (const sea of [['south', 'west'], ['south', 'west', 'east'], ['south', 'west', 'north', 'east']] as const) {
+        for (let seed = 0; seed < 12; seed++) {
+          const made = of(far(sea), { cellSize: 10, seed });
+          expect([cutOff(made), made.problems], `${sea.join()} ${seed}`).toEqual([[], []]);
+        }
+      }
+    });
+
+    it('goes around an island on the way, which stays one', () => {
+      const island = { places: [{ name: 'The Cairn', at: at(80, -60), kind: 'spot' }], grounds: [{ at: at(80, -60), radius: 40, island: true }] } as const;
+      for (let seed = 0; seed < 12; seed++) {
+        const made = of(far(['south', 'west', 'north', 'east'], island), { cellSize: 10, seed });
+        expect([cutOff(made), made.problems], `seed ${seed}`).toEqual([[made.places[4]], []]);
+      }
+    });
+
+    it('leaves the rocks alone in a world of islands, which has no mainland', () => {
+      const rocks = [[0, 0], [0, 120], [110, 60], [-120, 40]].map(([x, y], i) => ({ name: `Rock ${i}`, at: at(x, y), kind: 'spot' as const }));
+      for (const sea of [[], ['north', 'east', 'south', 'west']] as const) {
+        const made = of({ sea, places: rocks, grounds: [{ at: at(0, 0), radius: 40, island: true }] }, { cellSize: 5, seed: 3 });
+        expect(cutOff(made), sea.join()).toEqual(made.places.slice(1));
+      }
+    });
+
+    it('has no sea that is shut in', () => {
+      for (let seed = 0; seed < 12; seed++) {
+        const { map } = of(far(['south', 'west', 'north', 'east']), { cellSize: 10, seed });
+        const seaCells = map.cells.flatMap((look, cell) => (map.looks[look] === 'sea' ? [cell] : [])), open = new Set(seaCells.filter(cell => neighborsOf(map, cell).length < 6));
+        for (const cell of open) for (const next of neighborsOf(map, cell)) if (map.looks[map.cells[next]] === 'sea') open.add(next);
+        expect(open.size, `seed ${seed}`).toBe(seaCells.length);
+      }
+    });
+
+    it('stays as it was when it grows, and has what came to it past the sea on some land of its own', () => {
+      const cellSize = 10, world = far(['south', 'west', 'north', 'east']);
+      for (let seed = 0; seed < 6; seed++) {
+        const first = of(world, { cellSize, seed });
+        const more: World = { ...world, places: [...world.places, { name: 'Far Isle', at: at(first.frame.right + 100, -500), kind: 'village' }] };
+        const grown = of(more, { cellSize, seed, frame: [first.frame, frameFor(more, cellSize, first.frame)] });
+        const isSea = (made: WorldMap) => (cell: number) => lookAt(made, cell) === 'sea';
+        const [left, top] = [(first.frame.left - grown.frame.left) / cellSize, (first.frame.top - grown.frame.top) / cellSize].map(Math.round);
+        const other = first.map.cells.filter((_, cell) => isSea(first)(cell) !== isSea(grown)((Math.floor(cell / first.map.cols) + top) * grown.map.cols + cell % first.map.cols + left));
+        expect([cutOff(grown), other.length], `seed ${seed}`).toEqual([[grown.places[4]], 0]);
+      }
+    });
   });
 
   it('has the sea around islands alone where it is on no side, wherever on one its harbour is', () => {

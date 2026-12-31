@@ -101,7 +101,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const scaled = inCells(world, frames[0], cellSize);
   const { places, grounds = [], lakes = [], rivers: named = [], ways = 'tracks', between = 'farmland', climate = CLIMATES.temperate } = scaled;
 
-  const isLand = dryLand(grid, scaled, around, chance);
+  const isLand = dryLand(stages, scaled, around, chance);
   const rough = chance.field(grid, 4, 0.5);
   const natures = naturesOf(grid, isLand, rough, grounds, climate, around, chance);
   const { height } = natures;

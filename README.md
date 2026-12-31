@@ -626,7 +626,7 @@ Points and lengths are in any one unit, kilometres here, with `x` eastward and `
 | `places` | Each with a `name`, where it is and its `kind`: `city`, `town`, `village`, `castle`, `pass` for a way through mountains, or `spot`, where nothing is built. `walled` puts a wall around a city, with a gate wherever a road goes through it, `bySea` brings the sea up to it. |
 | `grounds` | Parts of the land with a nature of their own, each as far as its `radius` goes: `height`, `moisture`, `temperature` and how much of it is `fields`, all from 0 to 1. They fade into what is around them. One that is an `island` has the sea around it, on whatever side that is. |
 | `rivers`, `lakes` | A river rises near the first of its points, on the side away from where it goes on to, and goes by the others, `into` the `sea`, over the `edge` of the map, or without it into what is nearest. |
-| `sea` | The sides the sea is on. |
+| `sea` | The sides the sea is on. Land goes out to each place, ground and lake that the sea would cut off, but for what is on an `island` or right beside one. |
 | `ways` | What joins the places, but not across the sea or a lake: `tracks`, `paved_near_cities`, `paved` or `none`. |
 | `between` | What lies between the places: `farmland`, also without it, with villages that the world does not name, or `wilderness`, where nobody lives. For a map of a town or of less there are `streets` of houses, `yards` with gardens, and `halls` with corridors and a void around them: there no wood, hill or water is made up. |
 | `climate` | What the land is like where no ground says so, one of `CLIMATES` for example. |
@@ -634,7 +634,7 @@ Points and lengths are in any one unit, kilometres here, with `x` eastward and `
 
 What comes back is a map and where things are on it: `places` has the cell of each place and `grounds` the dry cell nearest to the middle of each ground, in their order, `rivers` those of the world first. `problems` has what is not as the world has it, such as a town that had to move out of a lake: `code` says what, `of` and `name` which thing of the world. They are data for your game, which `sentenceOf` puts into English, while a problem of `readTileRecipe` is a `path` into the recipe and a finished `message`. `seed`, `biomes` and the order of the `looks` are as for a random map, with `track`, `city`, `wall` and `gate` among the looks besides, and with `streets`, `yards` or `halls` also `grass`, `void`, `square` and `garden`.
 
-- A place in the sea gets a little land around it; one in a lake or a river goes to the nearest dry cell, and `moved` tells of more than three cells.
+- Land goes out to a place in the sea; one in a lake or a river goes to the nearest dry cell, and `moved` tells of more than three cells.
 - `bySea` brings the sea to within a few cells of a town, not to its houses, and `not-by-sea` tells where it could not.
 - With `streets`, `yards` or `halls` a ground with nothing but a `height` is built over like all around it, up to about 0.7, where hills begin. Give `worldMap` the `scale` that you draw the map in, `worldMap({ world, cellSize: 10, scale: 'village' })`: there `streets` are blocks of single houses, and yards and halls have a floor of `square`; without it `streets` are parts of a city, and the floor is `road`. No wall goes around a `walled` place in them.
 - A `pass` stays where it is said to be and gets mountains around it, but not with those three. Nothing tells whether a road goes over it, or whether there are other mountains there.
@@ -660,7 +660,7 @@ The next time `frameFor(next, 5, grown.frame)` goes at the end of that list. `fr
 - On maps like the one above 1 or 2 in 100 of the old cells change on average, most of them for a road to a new place, or a river that goes another way to a new point. A new island or strait changes more, about 8 in 100.
 - It takes the same `cellSize` and `seed`. With another `cellSize` the map is another, and the list begins anew with its `frame`.
 - `villages` and `streams` are still the most on all of the map. Without them there are more as it grows.
-- The side that the sea is on goes by the first frame: a town added in the sea there has only a little land around it. One `bySea` on a side without a sea makes more than half of the map another.
+- The side that the sea is on goes by the first frame: land goes out to a town added in the sea there, and one added past the edge of the old map there can have only a little land around it. One `bySea` on a side without a sea makes more than half of the map another.
 - To the west or the north a single tree, a house or the edge of a coast can be drawn another way, though each cell has what it had. To the east and the south the picture stays.
 - From close up a river that goes on past the old edge can be wider or narrower on some stretches, as it goes by the length of all of it.
 - Each frame in the list takes about as long as a map of its size, so leave out one that added nothing.
