@@ -144,7 +144,7 @@ Places lie inside each other: each has smaller ones in it, and is itself in a la
 scale: ${scale !== undefined ? `${scale}, which is ${SCALES[scale].subject}` : `${of === undefined ? 'what the story needs a map of: town only where all of it stays in one, and world also where it begins in a small place and has not left that yet. One of' : `what ${it} is, one of`}
 ${listed(subjectsOf(SCALES))}`}
 map_of: ${of ?? `${scale === undefined ? 'the name of that: of the smallest one in the setting that all the places the story plays in, or can go to, are in' : MAP_OF[scale]}.`}
-in_it: the names of all that the setting has in ${it}: its parts, its places and what is in those, its waters. What is beside ${it} or farther off is not in it.
+in_it: the names of all that the setting has in ${it}, copied letter by letter: first its parts, its places and its waters, then what is in those. What is beside ${it} or farther off is not in it.
 plan: two or three short sentences: what ${it} is, how large that is, and what the map shows of it.
 climate: of most of it, one of
 ${listed(CLIMATE_SUBJECTS)}
@@ -158,7 +158,7 @@ ${listed(subjectsOf(BETWEEN))}
 Then the names in the setting, each in one of these lists only, copied letter by letter and never translated. A list with nothing in it is empty.
 outside: what is not in ${it}: what that is itself in, and what lies beside it or farther off.
 lands: what has an area in ${it}: the domains, provinces or quarters it is divided into, a wood, a plain, a range of mountains. On a map with towns on it, a town or a village is not a land but a place, also where it is one of the parts that ${it} is divided into.
-places: what is a point in ${it}, in all of its lands, the one that the protagonist is in first, then those that the setting says where they are, then the others, the most important first: a town, a village, a building on its own, a pass, a monument. inside: the names of what the setting has in it: its quarters, its buildings, its rooms.
+places: what is a point in ${it}, in all of its lands: a town, a village, a building on its own, a pass, a monument. First the one that the protagonist is in, then those of which the setting tells where they are, then the others; of each of these the most important first. inside: the names of what the setting has in it: its quarters, its buildings, its rooms.
 lakes, rivers: the waters of ${it}.
 sea: the sides of ${it} that the setting says the sea is on, of ${SIDES.join(', ')}.
 contradictions: what the setting says of places or ways on this map that cannot all be true, each in one sentence in the language of the setting.

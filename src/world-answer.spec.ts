@@ -81,7 +81,7 @@ describe('worldFromTold', () => {
 
 describe('scopeFromAnswer', () => {
   it('reads what the map shows', () => {
-    expect(scopeFromAnswer(SCOPE)).toEqual({ mapOf: 'The Marches', across: 800, unit: 'km', sea: ['west'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: 'Horses and carts.', style: 'gothic', lands: SCOPE.lands, places: SCOPE.places, lakes: SCOPE.lakes, rivers: SCOPE.rivers, outside: SCOPE.outside, contradictions: ['The keep is both old and new.'], named: ['The Downs', 'Harrowgate', 'The Teeth', 'Saltmouth', 'High Pass', 'Mirror', 'Harrow', 'Beck'] } satisfies PlannedScope);
+    expect(scopeFromAnswer(SCOPE)).toEqual({ mapOf: 'The Marches', across: 800, unit: 'km', sea: ['west'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: 'Horses and carts.', style: 'gothic', lands: SCOPE.lands, places: SCOPE.places, lakes: SCOPE.lakes, rivers: SCOPE.rivers, outside: SCOPE.outside, contradictions: ['The keep is both old and new.'], named: ['The Downs', 'The Teeth', 'Harrowgate', 'Saltmouth', 'High Pass', 'Mirror', 'Harrow', 'Beck'] } satisfies PlannedScope);
   });
 
   it('has the size of the scale, and between the places what goes with that', () => {
@@ -103,8 +103,16 @@ describe('scopeFromAnswer', () => {
   it('tells all that was named as in it, once each, also what is more than a map has', () => {
     const many = Array.from({ length: MOST.places + 2 }, (_, i) => ({ name: `Village ${i}`, inside: [] }));
     const { places, named } = scopeFromAnswer({ ...SCOPE, in_it: ['The Marches', 'The Downs', 'Raven Post', 'The Empire', 'Raven Post'], places: many })!;
-    expect(places.map(({ name }) => name)).toEqual(many.slice(0, MOST.places).map(({ name }) => name));
-    expect(named).toEqual(['The Downs', 'Raven Post', 'The Teeth', ...many.map(({ name }) => name), 'Mirror', 'Harrow', 'Beck']);
+    const names = many.map(({ name }) => name), shown = names.slice(0, MOST.places);
+    expect(places.map(({ name }) => name)).toEqual(shown);
+    expect(named).toEqual(['The Downs', 'The Teeth', ...shown, 'Mirror', 'Harrow', 'Beck', 'Raven Post', ...names.slice(MOST.places)]);
+  });
+
+  it('tells nothing as in it that is beside the map, and all that is on it, whatever list that came from', () => {
+    const namedOf = (answer: object) => scopeFromAnswer({ ...SCOPE, map_of: 'Harrowgate', ...answer })!.named;
+    expect(namedOf({ scale: 'town', lakes: [], rivers: [] })).toEqual(['The Old School', 'The Docks']);
+    expect(namedOf({})).toEqual(['The Downs', 'The Teeth', 'Harrowgate', 'Saltmouth', 'High Pass', 'Mirror', 'Harrow', 'Beck']);
+    expect(namedOf({ map_of: 'The Marches', places: [{ name: 'The Teeth', inside: ['The Old Mine'] }, ...SCOPE.places] })).toContain('The Old Mine');
   });
 
   it('has the name of the first place where the map has none, and all that is on it', () => {
@@ -834,9 +842,9 @@ describe('worldFromAnswer', () => {
   });
 
   it('says which rivers it knows nothing of, and lets more places be asked for than a model names', () => {
-    const names = Array.from({ length: 30 }, (_, i) => `P${i}`);
+    const names = Array.from({ length: MOST.places + 6 }, (_, i) => `P${i}`);
     const { world, problems } = worldFromAnswer({ places: names.map(name => ({ name, kind: 'village', where: where('P0', 'here', 0) })), rivers: [{ name: 'Harrow', through: ['Oldtown'], into: 'sea' }] }, { ...scope, places: names.map(name => ({ name, inside: [] })), lands: [], lakes: [] })!;
-    expect(world.places).toHaveLength(30);
+    expect(world.places).toHaveLength(names.length);
     expect(problems.map(sentenceOf)).toEqual(['Nothing says where Harrow flows, so it is not on the map.', 'Nothing says where Beck flows, so it is not on the map.']);
   });
 
