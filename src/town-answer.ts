@@ -57,7 +57,7 @@ export interface ToldGround extends ToldTownThing {
 export interface ToldTown {
   /** What the houses are like that are in none of the quarters; null where the setting does not say. */
   readonly rest: typeof REST_KINDS[number] | null;
-  /** How many bridges there are, those among the `sites` too, and the words of the setting that say so; null where it does not say. */
+  /** How many bridges the setting says there are, whether or not it counts those among the `sites`, and its words for that; null where it does not say. */
   readonly bridges: { readonly count: number; readonly words: string } | null;
   readonly quarters: readonly ToldQuarter[];
   readonly sites: readonly ToldSite[];
