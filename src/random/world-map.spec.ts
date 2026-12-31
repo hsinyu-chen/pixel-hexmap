@@ -61,7 +61,7 @@ describe('worldMap', () => {
   it('is the same for the same settings, today as when this was written, and another for another seed', () => {
     expect(of(COUNTRY, { cellSize: 5, seed: 2 })).toEqual(countries[2]);
     const numbers = [...countries, of(ISLES, { cellSize: 1 })].flatMap(({ map, places, rivers, roads }) => [...map.cells, ...places, ...rivers.flat(), ...roads.flat()]);
-    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('12e4aef7');
+    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('70bf5cbb');
     expect(new Set(countries.map(({ map }) => map.cells.join())).size).toBe(SEEDS.length);
   });
 
@@ -197,12 +197,18 @@ describe('worldMap', () => {
     }
   });
 
-  it('has a river rise behind the first of its points, seen from the next', () => {
-    for (let seed = 0; seed < 12; seed++) {
+  it('has a river rise behind the first of its points, as it goes on from there', () => {
+    const inn = { name: 'Inn', at: at(0, 0), kind: 'village' } as const;
+    const worlds: Readonly<Record<string, (to: number) => World>> = {
+      'with room all around': to => ({ width: 240, height: 200, places: [inn], rivers: [{ name: 'Yuan', through: [at(0, 0), at(60 * to, 0)], into: 'edge' }] }),
+      'from the outermost place': to => ({ places: [inn, { ...inn, name: 'North', at: at(60 * to, -60) }, { ...inn, name: 'South', at: at(60 * to, 60) }], rivers: [{ name: 'Yuan', through: [at(0, 0), at(60 * to, 0), at(120 * to, 0)], into: 'edge' }] }),
+      'with a bend at first': to => ({ width: 240, height: 200, places: [inn], rivers: [{ name: 'Yuan', through: [at(0, 0), at(-6 * to, 0), at(90 * to, 0)], into: 'edge' }] }),
+    };
+    for (const [name, world] of Object.entries(worlds)) for (let seed = 0; seed < 12; seed++) {
       for (const to of [1, -1]) {
-        const made = of({ width: 240, height: 200, places: [{ name: 'Inn', at: at(0, 0), kind: 'village' }], rivers: [{ name: 'Yuan', through: [at(0, 0), at(60 * to, 0)], into: 'edge' }] }, { cellSize: 2, seed });
-        const rise = made.frame.left + centerOf(made.map, made.rivers[0][0]).x * 2;
-        expect(rise * to, `seed ${seed}, to ${to}`).toBeLessThan(0);
+        const made = of(world(to), { cellSize: 3, seed });
+        const rise = made.frame.left + centerOf(made.map, made.rivers[0][0]).x * 3;
+        expect(rise * to, `${name}, seed ${seed}, to ${to}`).toBeLessThan(0);
       }
     }
   });
@@ -430,6 +436,19 @@ describe('worldMap', () => {
         for (const stop of world.rivers![1].through) expect(Math.min(...map.rivers[1].map(cell => apart(cellOf(cell), stop)))).toBeLessThan(cellSize * 5);
         expect(changed(first, map, [at(-260, 90), ...mill.through])).toBeLessThan(0.02);
       });
+    });
+
+    it('has a river rise where it did when the map comes to show the point that it goes on to', () => {
+      const world: World = { width: 200, height: 200, places: [{ name: 'Inn', at: at(0, 0), kind: 'village' }], rivers: [{ name: 'Yuan', through: [at(0, 0), at(260, 0)], into: 'edge' }] };
+      const frame = { left: -120, right: 120, top: -120, bottom: 120 };
+      const riseIn = (one: WorldMap) => {
+        const { x, y } = centerOf(one.map, one.rivers[0][0]);
+        return at(one.frame.left + x * cellSize, one.frame.top + y * cellSize);
+      };
+      for (let seed = 0; seed < 8; seed++) {
+        const before = of(world, { cellSize, seed, frame });
+        expect(apart(riseIn(before), riseIn(grown(world, seed, [before.frame]).map)), `seed ${seed}`).toBeLessThan(0.01);
+      }
     });
 
     it('leaves no river without a mouth, also where two go on beside each other or one goes into another', () => {

@@ -1,3 +1,4 @@
+import type { MapPoint } from '../hex-layout.js';
 import { isOff, type Grid } from './grid.js';
 import type { Waters } from './rivers.js';
 import type { Stage } from './stages.js';
@@ -15,6 +16,11 @@ interface Named {
   readonly points: number;
   readonly course: Course;
   readonly problems: readonly MapProblem[];
+}
+/** A river of the world as one of the frames shows it. */
+interface Shown extends WorldRiver {
+  /** Its points from the first in the frame on, with those that are not. */
+  readonly onward: readonly MapPoint[];
 }
 /** The rivers in one frame, by the cells of the whole map. */
 interface Rivers {
@@ -37,7 +43,8 @@ export function grownWaters(stages: readonly Stage[], lie: Lie, rivers: readonly
     const { grid, up, down } = stage;
     const part = partOf(lie, stage);
     const isLast = i === stages.length - 1;
-    const shown = rivers.map(river => (isLast ? river : { ...river, through: river.through.filter(at => !isOff(grid, at)) }));
+    const isShown = (at: MapPoint) => isLast || !isOff(grid, at);
+    const shown = rivers.map(river => ({ ...river, through: river.through.filter(isShown), onward: river.through.slice(river.through.findIndex(isShown)) }));
     const isOld = (cell: number) => i > 0 && stages[i - 1].has(up(cell));
     const { named, inOrder, nameless } = new Growing(grid, part, isOld).goneOn(inCells(made, down), shown);
     const courses = [...inOrder.map(i => named[i]?.course ?? []), ...nameless];
@@ -63,7 +70,7 @@ class Growing {
   }
 
   /** The rivers `before` in this stage, where `shown` are those of the world with the points that it has. */
-  goneOn(before: Rivers, shown: readonly WorldRiver[]): Rivers {
+  goneOn(before: Rivers, shown: readonly Shown[]): Rivers {
     const isSame = (one: Named | null, i: number) => one !== null && one.points === shown[i].through.length && !one.problems.some(({ code }) => code === 'no-mouth');
     // Those that are laid again, and all that flow into them, come after the others.
     const later = new Set<number>();
@@ -98,13 +105,13 @@ class Growing {
     return { points, course, problems: more };
   }
 
-  private laid(river: WorldRiver, before: Named | null): Named {
+  private laid(river: Shown, before: Named | null): Named {
     const problems: MapProblem[] = [];
     const own = new Set(before?.course);
     const { springFor, costOf } = this.land;
     const course = courseOf(this.grid, river, {
       ...this.land,
-      springFor: stops => (own.has(stops[0]) ? before!.course[0] : springFor(stops)),
+      springFor: stop => (own.has(stop) ? before!.course[0] : springFor(stop, river.onward)),
       costOf: cell => costOf(cell) * (own.has(cell) ? OWN_BED : 1),
     }, problem => problems.push(problem));
     return { points: river.through.length, course, problems };
