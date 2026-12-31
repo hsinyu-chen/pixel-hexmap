@@ -1,5 +1,5 @@
-import { besideOf, bridgeCellsOf, type BridgeCell } from './bridge-cells.js';
-import { groundUnderBridges } from './bridge-ground.js';
+import { besideOf, crossingsOf, ferryTerrainOf, type BridgeCell } from './bridge-cells.js';
+import { groundUnderBridges, waterUnderFerries } from './bridge-ground.js';
 import { CLOSE, type FarView } from './far-view.js';
 import { mapSpan, wholeOf, type GridSize, type MapPart } from './hex-layout.js';
 import { UNSEEN, assertHexMap, type HexMap } from './hex-map.js';
@@ -60,7 +60,7 @@ export interface HexScene {
   readonly groundKeys: readonly string[];
   /** By the index of a terrain: the style of the picture over a town of it; null for one that is no town, as on a map of single houses. */
   readonly towns: readonly (StyleId | null)[];
-  /** By a cell's row-major index: the index of its terrain, or {@link UNSEEN}. */
+  /** By a cell's row-major index: the index of its terrain, or {@link UNSEEN}. In the cell of a ferry it is that of the water there. */
   readonly terrain: Int16Array;
   /** By a cell's row-major index: the index of the first terrain with the ground of its own, which stands for all of them; or {@link UNSEEN}. */
   readonly land: Int16Array;
@@ -72,7 +72,7 @@ export interface HexScene {
   readonly marked: ReadonlySet<number>;
   /** The pictures over the towns, each in the middle of all the cells of one. */
   readonly marks: readonly Mark[];
-  /** The bridges, cell by cell from north to south; empty without any. What {@link land}, {@link ground} and {@link under} have in those cells is what goes on under them. */
+  /** The bridges and the ferries, cell by cell from north to south; empty without any. What {@link land}, {@link ground} and {@link under} have in those cells is what goes on under them. */
   readonly bridges: readonly BridgeCell[];
   /** The outlines of the cells show. */
   readonly gridLines: boolean;
@@ -190,12 +190,12 @@ export function terrainsOf(map: Pick<HexMap, 'looks' | 'style' | 'scale'>): Terr
   };
 }
 
-function scenesIn(part: MapPart, terrain: Int16Array, { recipes, lands, footed, ...keys }: Terrains, more: Pick<HexScene, 'marked' | 'gridLines'>, rings = Infinity): SceneAt {
+function scenesIn(part: MapPart, cells: Int16Array, { recipes, lands, footed, ...keys }: Terrains, more: Pick<HexScene, 'marked' | 'gridLines'>, rings = Infinity): SceneAt {
+  const terrain = waterUnderFerries(cells, part, recipes.map(ferryTerrainOf));
   const own = terrain.map(of => (of === UNSEEN ? UNSEEN : lands[of]));
-  const besides = recipes.map(besideOf);
-  const bridges = besides.includes('bridge') ? bridgeCellsOf(part, terrain, lands, besides) : [];
+  const bridges = crossingsOf(part, cells, terrain, lands, recipes);
   const shown = shownGround(terrain, part, footed, own, rings);
-  const ground = bridges.length > 0 ? groundUnderBridges(shown, part, footed, besides) : shown;
+  const ground = bridges.length > 0 ? groundUnderBridges(shown, part, footed, recipes.map(besideOf)) : shown;
   const land = bridges.length > 0 ? own.slice() : own;
   for (const { cell } of bridges) land[cell] = ground[cell];
   let under: Int16Array | null = null;
@@ -222,7 +222,7 @@ function groundUnder(ground: Int16Array, looks: readonly TileLook[], groundOf: (
  * maps the same key; a difference that happens not to show, such as the name of a prop, can still make another key. It holds within one version of the package.
  */
 export function pictureKey({ cols, rows, west, north, side, keys, terrain, land, ground, under, bridges, marked, gridLines }: HexScene): string {
-  const shown = new Set([...terrain, ...land, ...ground]);
+  const shown = new Set([...terrain, ...land, ...ground, ...bridges.map(({ of }) => of)]);
   const cells = [terrain, land, ground, ...(under === ground ? [] : [under])].map(list => list.join());
   return JSON.stringify([cols, rows, west, north, side, gridLines, keys.filter((_, i) => shown.has(i)), ...cells, [...marked].sort((a, b) => a - b).join(), ...(bridges.length > 0 ? [bridges] : [])]);
 }

@@ -1,4 +1,5 @@
 import { bridgeOf } from './library/bridges.js';
+import { ferryOf } from './library/ferries.js';
 import { COLONY_TILES } from './library/colony-tiles.js';
 import { COLONY_VILLAGE } from './library/colony-village.js';
 import { CYBERPUNK_TILES } from './library/cyberpunk-tiles.js';
@@ -59,7 +60,10 @@ const STYLES = Object.fromEntries(Object.entries({
   gothic: GOTHIC_TILES,
   infernal: INFERNAL_TILES,
   ironfaith: IRONFAITH_TILES,
-} satisfies Record<StyleId, Style & { readonly road: TileRecipe }>).map(([id, style]): [string, Style] => [id, { ...withKindParams(style), bridge: bridgeOf(id as StyleId, style.road) }])) as Readonly<Record<StyleId, Style>>;
+} satisfies Record<StyleId, Style & { readonly road: TileRecipe }>).map(([id, style]: [string, Style & { readonly road: TileRecipe }]): [string, Style] => {
+  const bridge = bridgeOf(id as StyleId, style.road);
+  return [id, { ...withKindParams(style), bridge, ferry: ferryOf(id as StyleId, style.lake ?? MEDIEVAL_TILES.lake, bridge) }];
+})) as Readonly<Record<StyleId, Style>>;
 
 function withKindParams<S extends Style | Village>(style: S): S {
   return Object.fromEntries(Object.entries(style).map(([kind, recipe]) => [kind, kind in KIND_PARAMS ? { ...KIND_PARAMS[kind as TerrainKind], ...recipe } : recipe])) as S;

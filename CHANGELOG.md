@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## 1.9.0
+
+- A `ferry` is a new kind of terrain: a cell of the water beside the shore with a jetty and a boat, in every style. In a river one cell wide it has a jetty on both shores. The water in it is that beside it. With `ferry` a recipe of your own is one, with one of nine boats. `fartherSource` keeps a built-in one, and `closerWorld` has the water there alone. [More](README.md#ferries).
+
 ## 1.8.0
 
 - A town of `closerWorld` takes `crossings`: bridges whose place and look are known, in it and outside, each over the river where that is the nearest, by a road that is there already or with a street to it. `bridges` is how many there are beside these, and `bridgeSize` how large those are. `closerTown` tells where each of the `crossings` is. [More](README.md#the-land-from-close-up).

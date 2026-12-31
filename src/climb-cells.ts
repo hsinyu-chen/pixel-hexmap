@@ -30,9 +30,12 @@ export class ClimbCells {
   private climbing: readonly number[] | null = null;
   private depth: Depth | null = null;
   private readonly part: MapPart;
+  /** The cells of the bridges and the ferries. */
+  private readonly crossed: ReadonlySet<number>;
 
   private constructor(private readonly scene: HexScene, private readonly bands: Bands | null) {
     this.part = placeOf(scene);
+    this.crossed = new Set(scene.bridges.map(({ cell }) => cell));
   }
 
   /** The scene with the mountains beside it in each cell that climbs; the scene itself where none does. */
@@ -61,7 +64,7 @@ export class ClimbCells {
   }
 
   /** Whether a cell climbs. A water that goes under something flat lies flat on both sides of it, or it would end there twice. */
-  readonly climbs = decided((cell: number): boolean => this.goesUp(cell) && !(this.isWater(cell) && this.beside(cell).some(at => this.isFlatBridge(at))));
+  readonly climbs = decided((cell: number): boolean => this.goesUp(cell) && !(this.isWater(cell) && [cell, ...this.beside(cell)].some(at => this.isFlatBridge(at))));
 
   /** How far inside the mountains a cell of {@link risen} is, from 0 at their edge to 1 deep in them. */
   insideOf(cell: number): number {
@@ -167,10 +170,10 @@ export class ClimbCells {
     return this.isWater(cell) || (this.isWay(cell) && this.beside(cell).filter(at => this.isWater(at)).length > 2);
   }
 
-  /** Whether a cell is one of a bridge, or of a way, a wall or a gate that water goes under and that does not go up. */
+  /** Whether a cell is one of a bridge or a ferry, or of a way, a wall or a gate that water goes under and that does not go up. */
   private isFlatBridge(cell: number): boolean {
     const look = this.lookOf(cell);
-    return !!look?.bridge || (look?.band?.isStrip === true && this.isOverWater(cell) && !this.goesUp(cell));
+    return this.crossed.has(cell) || (look?.band?.isStrip === true && this.isOverWater(cell) && !this.goesUp(cell));
   }
 
   private isOverWater(cell: number): boolean {

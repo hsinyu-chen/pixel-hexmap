@@ -4,14 +4,28 @@ import { UNSEEN } from './hex-map.js';
 import { cellsOf, groundOn, type FootedTerrain } from './tile-ground.js';
 import { remembered } from './tile-values.js';
 
-/** How many cells into bridges beside each other what is around them goes on. */
+/** How many cells into bridges, or ferries, beside each other what is around them goes on. */
 const RINGS = 8;
+
+/** What a terrain is to a ferry. */
+export interface FerryTerrain {
+  readonly height: number;
+  readonly isWater: boolean;
+  readonly isFerry: boolean;
+}
 
 /** All that can be beside a bridge, water below land. */
 const BESIDES: readonly Beside[] = ['water', 'land', 'way', 'wall', 'bridge'];
 
 /** What is past each side of a cell; null where nobody sees it. */
 type Sides = readonly (Beside | null)[];
+
+/** The `terrain` of a part of a map with the water that more of is beside them in the cells of its ferries; one without any keeps its own. `terrains` go by the indexes in it. */
+export function waterUnderFerries(terrain: Int16Array, part: MapPart, terrains: readonly FerryTerrain[]): Int16Array {
+  const cells = cellsOf(terrain, terrains.map(({ isFerry }) => isFerry));
+  if (cells.length === 0) return terrain;
+  return groundOn(cells, terrain, part, terrains.map(({ height, isWater, isFerry }) => ({ height, footing: isFerry ? 'around' : isWater ? 'land' : 'built' })), terrain, RINGS);
+}
 
 /**
  * `ground` with what goes on under the bridges in their cells; one with nothing around it lies on its own. `besides` and `terrains` go by the indexes in `ground`.

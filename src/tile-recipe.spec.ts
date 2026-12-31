@@ -357,6 +357,29 @@ describe('readTileRecipe', () => {
     });
   });
 
+  describe('a ferry', () => {
+    const COLOR = '#808080';
+    const FERRY = { form: 'sail', color: COLOR, trim: COLOR, roof: COLOR, sail: COLOR, lamp: COLOR, glass: COLOR, jetty: COLOR };
+    const readFerry = (ferry: unknown, more: object = { liquid: true }) => {
+      const { recipe, problems } = read({ ground: GROUND, ferry, ...more });
+      return { ferry: recipe.ferry, props: recipe.props, problems };
+    };
+
+    it('is read as written, and needs no more than what its boat is and the colour of that', () => {
+      expect(readFerry(FERRY)).toEqual({ ferry: FERRY, props: [], problems: [] });
+      expect(readFerry({ form: 'pod', color: COLOR })).toEqual({ ferry: { form: 'pod', color: COLOR }, props: [], problems: [] });
+      expect(readFerry({ form: 'pod' }).ferry).toBeUndefined();
+    });
+
+    it('is left out where it is in no liquid, with a warning', () => {
+      expect(readFerry(FERRY, {})).toEqual({ ferry: undefined, props: [], problems: ['ferry: Only a liquid can be a ferry, so `ferry` is left out.'] });
+    });
+
+    it('has nothing standing in its water, with a warning', () => {
+      expect(readFerry(FERRY, { liquid: true, props: [{ shapes: [BOX] }] })).toEqual({ ferry: FERRY, props: [], problems: ['props: Nothing stands in the water of a ferry, so `props` is left out.'] });
+    });
+  });
+
   it('warns of a key it does not know', () => {
     expect(read({ ground: GROUND, colour: 'red' }).problems).toEqual(['colour: Unknown key.']);
   });

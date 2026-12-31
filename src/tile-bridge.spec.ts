@@ -1,57 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import type { BridgePiece } from './bridge-paint.js';
-import { FAR_VIEWS } from './far-view.js';
-import { besideIn, centerIn, colIn, extentOf, numberIn, pastSide, rowIn, wholeOf, type CellRect, type MapPart } from './hex-layout.js';
+import { besideIn, centerIn, extentOf, pastSide, wholeOf } from './hex-layout.js';
 import type { HexMap } from './hex-map.js';
-import { GROUND_ROOM, insideOf, scenesOf, scenesOfPart, terrainsOf, wholeBox, type HexScene } from './hex-scene.js';
+import { scenesOf, wholeBox } from './hex-scene.js';
 import { FILTERS } from './map-filter.js';
 import type { TerrainLook } from './looks.js';
-import { partOf, roomOf } from './scene-part.js';
 import { STYLE_IDS, type StyleId } from './styles.js';
 import { BRIDGE_LOOKS, bridgeAlong, bridgeInMountains, inMountains, mapWithBridges, straightDown, straightOn, turning } from './testing/bridge-maps.js';
 import { letterMap } from './testing/letter-map.js';
 import { MOUNTAIN_LOOKS } from './testing/mountain-ways.js';
+import { LEVELS, otherBlocks } from './testing/part-pictures.js';
 import { differingPieces, firstDifference, pixelWords, wholePicture } from './testing/picture-compare.js';
 import { Land, type Standing } from './tile-land.js';
-import { landPainter, mapPainter, paintMap, piecesOf, waterPainter } from './tile-paint.js';
+import { landPainter, paintMap, piecesOf, waterPainter } from './tile-paint.js';
 import { readTileRecipe } from './tile-recipe.js';
 
 const SIZES = ['small', 'normal', 'large'] as const;
 const bridgeOf = (size: (typeof SIZES)[number]) => ({ kind: 'bridge', size }) as const;
-const LEVELS = FAR_VIEWS.map((view, level) => ({ ...view, level }));
 const WAYS = { 'across the map': (count: number) => straightOn(count, 0), 'down to the east': (count: number) => straightOn(count, 1), 'down to the west': (count: number) => straightOn(count, 2), 'straight down': straightDown, 'at random': (count: number) => turning(count, 0, count) };
 const stretchesOf = (land: Land) => land.bridges!.stretchesIn(extentOf(land.scene));
-
-/** The part of `map` in `rect` as somebody has it who reads a map a part at a time. */
-function readPart(map: HexMap, rect: CellRect, at: (typeof LEVELS)[number]): HexScene {
-  const all = scenesOf(map)(at.side, at.view);
-  const [west, north] = [Math.max(0, rect.west - GROUND_ROOM), Math.max(0, rect.north - GROUND_ROOM)];
-  const part: MapPart = { west, north, cols: Math.min(map.cols - 1, rect.east + GROUND_ROOM) - west + 1, rows: Math.min(map.rows - 1, rect.south + GROUND_ROOM) - north + 1 };
-  const cells = Int16Array.from({ length: part.cols * part.rows }, (_, cell) => map.cells[numberIn(all, colIn(part, cell), rowIn(part, cell))]);
-  return partOf(scenesOfPart(part, cells, terrainsOf(map))(at.side, at.view), rect);
-}
-
-/** The blocks of `map` that are not painted from the parts around them as they are in all of the picture, with what shines there. */
-function otherBlocks(map: HexMap, at: (typeof LEVELS)[number]): readonly string[] {
-  const block = 9;
-  const whole = scenesOf(map)(at.side, at.view);
-  const paintAll = mapPainter(new Land(whole));
-  const room = roomOf(whole);
-  const others: string[] = [];
-  for (let north = 0; north < map.rows; north += block) for (let west = 0; west < map.cols; west += block) {
-    const box = insideOf({ left: west * at.side, top: north * at.side, right: (west + block) * at.side, bottom: (north + block) * at.side }, whole);
-    if (box.left >= box.right || box.top >= box.bottom) continue;
-    const rect = { west: west - room, north: north - room, east: west + block + room, south: north + block + room };
-    const expected = paintAll(box);
-    for (const [name, scene] of [['cut', partOf(whole, rect)], ['read', readPart(map, rect, at)]] as const) {
-      const own = mapPainter(new Land(scene))(box);
-      const lights = [own.lights, expected.lights].map(some => (some?.data.some(value => value > 0) ? some : null));
-      const isLitAlike = lights[0] && lights[1] ? firstDifference(lights[0], lights[1]) === null : lights[0] === lights[1];
-      if (firstDifference(own.picture, expected.picture) !== null || !isLitAlike) others.push(`${name} ${west},${north}`);
-    }
-  }
-  return others;
-}
 
 /** A map of the sea with a large bridge that goes around in a ring, and a road as its third look. */
 function ringOf(radius: number, style: StyleId): HexMap & { readonly cells: readonly number[] } {

@@ -10,7 +10,7 @@
 
 **[在瀏覽器試玩](https://hsinyu-chen.github.io/pixel-hexmap/)**:畫地圖、換風格、做自己的圖塊。
 
-- 29 種地形、14 種風格,每種地形最多十項設定;可以畫一個地區,也可以畫一座村子。
+- 30 種地形、14 種風格,每種地形最多十項設定;可以畫一個地區,也可以畫一座村子。
 - 42 種地點的小圖,從燈塔到太空港都有;城鎮、客棧、遺跡這類建築的長相跟著地圖的風格。
 - 自己的圖樣和整套風格都是一份資料,有 47 個現成的小圖可以拿來組。
 - 用種子做出隨機地圖,氣候與生態系可以自己訂。
@@ -104,9 +104,9 @@ writeFileSync('map.png', PNG.sync.write(png));
 
 ## 地形
 
-<img src="docs/looks.png" width="876" alt="29 種地形各一張樣本,附名稱。">
+<img src="docs/looks.png" width="876" alt="30 種地形各一張樣本,附名稱。">
 
-`road`、`track`、`river`、`wall`、`fence` 會一格接一格連起來;路經過水面時貼著水面過去,一格寬的土路會鋪上木板;[`bridge`](#橋) 讓路從橋上過水,有三種大小。`gate` 放在兩格城牆之間。`town`、`structure` 與 `manor`(富貴人家的大宅)站在周圍的土地上;`land: 'own'` 會讓莊園有自己的庭園。`city` 用房屋和巷道蓋滿自己的每一格,會讓開站在裡面的東西、路、城牆和籬笆;村子的地圖上畫成 `town`。`garden`、`square`、`fence`、`graveyard` 是給[村子](#畫一座村子)用的,圖上畫的就是村子裡的樣子;在其他地圖會分別畫成 `farmland`、`town`、`wall`、`ruins`。`plain` 或 `null` 是單一顏色,依它在 `looks` 的順序從十二色裡配一色。
+`road`、`track`、`river`、`wall`、`fence` 會一格接一格連起來;路經過水面時貼著水面過去,一格寬的土路會鋪上木板;[`bridge`](#橋) 讓路從橋上過水,有三種大小;[`ferry`](#渡口) 是渡口,岸邊有船。`gate` 放在兩格城牆之間。`town`、`structure` 與 `manor`(富貴人家的大宅)站在周圍的土地上;`land: 'own'` 會讓莊園有自己的庭園。`city` 用房屋和巷道蓋滿自己的每一格,會讓開站在裡面的東西、路、城牆和籬笆;村子的地圖上畫成 `town`。`garden`、`square`、`fence`、`graveyard` 是給[村子](#畫一座村子)用的,圖上畫的就是村子裡的樣子;在其他地圖會分別畫成 `farmland`、`town`、`wall`、`ruins`。`plain` 或 `null` 是單一顏色,依它在 `looks` 的順序從十二色裡配一色。
 
 <img src="docs/cities.png" width="948" alt="一座有城牆、城門、道路與大型建築的城,用 14 種風格各畫一次,附名稱。">
 
@@ -143,6 +143,32 @@ const crossing = hexScene({
 - 13 格以上的橋會自己分成幾段,每一段有自己的塔或橋墩,不用設定。
 - 橋面比陸地高,大橋中間最多高 15 像素(一格寬 24)。畫在橋上走的東西時,自己往上移一些。
 - `randomMap`、`worldMap` 和模型畫的地圖,過河的地方是 `road`,不是這種橋。想要的話,把那幾格換成 `bridge`。這種地圖的路過河的地方,在 [`closerWorld`](#從近處看) 的細圖上是橋。交給它的地圖上有內建的 `bridge` 時,過河、跨海、跨湖都一樣,細圖的那裡也是同一種橋。同一種水在一張地圖上有兩種樣子時,旁邊有好幾種水的橋,底下可能是和圖上不同的另一種水。
+
+### 渡口
+
+<img src="docs/ferries.png" width="1116" alt="一條路從兩邊通到河邊,兩岸各有一個碼頭,旁邊有船,用 14 種風格各畫一次,附名稱;另外有寬的河與海邊。">
+
+`ferry` 放在岸邊的一格水上,是沒有橋、要坐船過去的地方。岸邊有碼頭,旁邊停一艘船,樣子跟著地圖的風格。一格寬的河放一格就有兩岸的碼頭;更寬的水,兩邊各放一格。
+
+<!-- examples/ferries.ts#use -->
+```ts
+const landing = hexScene({
+  cols: 5,
+  rows: 3,
+  cells: [
+    0, 0, 2, 0, 0,
+    1, 1, 3, 1, 1,
+    0, 0, 2, 0, 0,
+  ],
+  looks: ['grass', 'river', 'road', 'ferry'],
+});
+```
+
+- 是什麼水不用寫:旁邊哪種水多就是哪種,河會從這一格流過去。放在陸地上就是一個小水塘。
+- 碼頭在路或土路通到岸邊的地方;沒有路就在岸的中間。離岸很遠的只有船。
+- 相鄰的兩格是兩個渡口,各有自己的岸和船。
+- 寫進 `keepClear` 的那一格沒有船,可以放標記。[大地圖](#大地圖)最遠的那一層不畫船,不然會蓋掉整條河。
+- `randomMap`、`worldMap` 和模型畫的地圖都沒有渡口。地圖上有內建的 `ferry` 時,[`closerWorld`](#從近處看) 的細圖上那裡只有水;[`fartherSource`](#大地圖) 縮小後,有渡口的格子仍是渡口。[自己的渡口](#自己的渡口) 和其他配方一樣,這兩個都當成陸地。
 
 ## 風格
 
@@ -281,6 +307,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成,2–9,牆可以到 1、`line` 是標線(`markings`)的顏色,在牆上是正面那條線的顏色、`planks` 是跨過水面時所鋪板子的顏色,要立起來成為牆就寫 `wall`:`rises` 是高度 3–12、`face` 與 `edge` 是正面與頂端邊緣的顏色、`teeth` 是城垛、`tower` 是塔樓;寫 `fence` 就是籬笆,`posts` 是每隔 2–9 個像素一根柱子,`rails` 是 0–4 條橫桿,在地上只有一條線 |
 | `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted`;比 24 像素窄的門,底下看得到穿過去的路 |
 | `bridge` | 這是一座橋,走的是 `ground` 那個地面;`small`、`normal`、`large` 各寫[怎麼蓋](#自己的橋) |
+| `ferry` | 這是一個渡口,在旁邊的水裡:[船和碼頭的樣子](#自己的渡口) |
 | `buildings` | 像 `city` 一樣用房屋蓋滿整片地,只留巷道:`form`(`gabled` 斜屋頂、`curved` 翹簷瓦頂、`flat` 平屋頂、`tower` 高樓、`spire` 尖塔);`walls`、`roofs`、亮燈的 `windows`、`signs`、`shops`(部分平屋頂房屋一樓商店的發光招牌)各最多 12 色,`beams` 一色,`panels` 是平屋頂上太陽能板的顏色,也是一色;`storeys` 1–12 層;`width` 是房屋寬幾個像素,4–16;`props` 偶爾會取代一棟房屋 |
 | `above` | 飄在上面的東西:上面那幾個字之一,或寫 `kind`(`ribbons` `puffs` `streaks` `rain` `snow` `smoke` `birds` `drones` `lights`)、`amount` 1–9、`colors` 1–4 色 |
 
@@ -327,6 +354,33 @@ const { recipe: glassBridge, problems } = readTileRecipe({
 | `piers` | 橋墩上站著什麼,用在 `arches` 與 `truss`:`turrets` `statues` `flags` |
 
 液體、`strip`、`gate` 和 `buildings` 不能同時是橋,橋上也不能有 `props`。`inlay`、`shines`、`ends`、`middle`、`piers` 用在沒有作用的 `form` 上,會列在 `problems`。
+
+### 自己的渡口
+
+<!-- examples/ferries.ts#recipe -->
+```ts
+import { readTileRecipe } from 'pixel-hexmap';
+
+const { recipe: redSteamer, problems } = readTileRecipe({
+  height: 1,
+  liquid: true,
+  ground: { base: '#3f8fbf' },
+  ferry: { form: 'steam', color: '#a8322d', trim: '#f2e6c8', lamp: '#ffd98a', jetty: '#8a6a45' },
+});
+```
+
+`ferry` 只能寫在 `liquid` 裡,旁邊沒有水時才看得到自己的 `ground`;上面不能有 `props`。
+
+| 欄位 | |
+|---|---|
+| `form` | 船的樣子:`sail` 是方帆、`lateen` 是斜帆、`canopy` 是圓篷、`pavilion` 是有柱子的亭船、`steam` 是有明輪的汽船、`raft` 是有小屋的木筏、`motor` 是有船艙的汽艇、`gondola` 是船頭高高翹起的細長船、`pod` 是有圓罩的圓船 |
+| `color` | 船身的顏色 |
+| `trim` | 船身那一圈的顏色 |
+| `roof` | 屋頂、篷或圓罩的顏色,也是方帆上條紋的顏色;不寫就用 `trim` 的 |
+| `sail` | 帆的顏色 |
+| `lamp` | 燈的顏色,夜裡會亮,窗戶也跟著亮;不寫就都不亮 |
+| `glass` | 窗戶白天的顏色;不寫就用 `lamp` 的 |
+| `jetty` | 碼頭木板的顏色;不寫就用 `color` 的 |
 
 ## 讓模型寫一份
 
@@ -762,6 +816,7 @@ const clock = setInterval(() => {
 | `pixels` 的 `shines` | 會亮的字元各給一個顏色,例如窗戶:`{ g: '#ffc96b' }` |
 | 其他形狀的 `shines` | 夜裡的顏色;`peak` 與 `mound` 不會亮 |
 | `large` 的 `bridge` 的 `lamp`、`shines` | [燈的顏色,以及橋邊和纜索的顏色](#自己的橋) |
+| `ferry` 的 `lamp` | [燈和窗戶的顏色](#自己的渡口) |
 | `ground.shines` | 寫 `true`,地面就用自己的顏色發亮,像岩漿 |
 | `buildings.shines` | 城市亮著的窗戶的顏色,最多 12 色;沒寫就用 `windows` 的 |
 | `ground.layers` 裡的 `lit` | `lights` 到一半以上時,這層花紋改用的顏色,例如 `cyberpunk` 海浪上的霓虹;它本身不發亮,夜色照樣蓋在上面 |
@@ -1293,7 +1348,7 @@ const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), 
 
 `fartherSource(source, by)` 是同一片土地從更遠的地方看,一格是原本的 `by` × `by` 格,`by` 是奇數。畫整個國家時用它。它也是一個 `CellSource`,所以更遠的一層從它做,不必從最近的格子做。
 
-- 一格取裡面最多的那種地形,`looks` 裡每個號碼分開數。`closerWorld` 的同一種地會有好幾個號碼,例如交給它的 `map` 上的森林,和草地裡長出來的小樹林,所以有少數幾格顯示的不是真正最多的那種。河、路、橋、牆、城門只要經過就算,原本相連的還是相連,一格寬;原本比 `by` 還寬的,會不只一格。誰蓋住誰的順序是城門、房子、路和橋、河、牆。
+- 一格取裡面最多的那種地形,`looks` 裡每個號碼分開數。`closerWorld` 的同一種地會有好幾個號碼,例如交給它的 `map` 上的森林,和草地裡長出來的小樹林,所以有少數幾格顯示的不是真正最多的那種。河、路、橋、牆、城門只要經過就算,原本相連的還是相連,一格寬;原本比 `by` 還寬的,會不只一格;有渡口的格子就是渡口。誰蓋住誰的順序是城門、渡口、房子、路和橋、河、牆。
 - 房子佔一格的三分之一以上時會顯示,比相鄰每一格的房子都多時也會,所以小村子還是找得到。好幾座緊鄰時可能只剩最大的那座;有城牆的小鎮從很遠的地方看,可能只剩城門。
 - 一格裡沒看過的超過一半,就是沒看過。所以先用全部的格子縮,再蓋上迷霧。
 - 一塊的格子不會因為旁邊要了哪些塊而不同。它向來源要的是從地圖左上角算起、256 × 256 格的塊,每次要的時候同時最多四塊,用完不留,所以地圖多大都不佔記憶體。算起來久的,像 `keeping` 那樣自己留著;它不會丟掉任何東西。

@@ -10,7 +10,7 @@ import type { Climbs } from './tile-climb.js';
 import type { Cut } from './tile-cut.js';
 import { DEPTH_ROOM, Depth, HALF_CELL, MOST_DEEP } from './tile-depth.js';
 import { LIGHT_REACH } from './tile-lights.js';
-import type { GrowingProp } from './tile-look.js';
+import { isCrossing, type GrowingProp } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { PAGE_PLACES, Pages, indexInPage } from './tile-pages.js';
 import { CELL_SIDE } from './tile-recipe.js';
@@ -147,7 +147,7 @@ export class Relief {
     // Two feet are up to a cell and a half further apart than the columns of their cells are, and a cell and a third than the rows.
     const influence = Math.floor(Math.max(strewn.side + 1.5, this.high.reach.x + 1.5, strewn.up + 1.34, this.high.reach.y + 1.34));
     // From the middle of a cell the room of a bridge there goes on to that of the next, and the foot of a mountain is no further off the middle of its own.
-    const byBridges = scene.looks.some(({ bridge }) => bridge) ? Math.ceil(Math.max(strewn.side, strewn.up)) + BRIDGE_CELLS : 0;
+    const byBridges = scene.looks.some(isCrossing) ? Math.ceil(Math.max(strewn.side, strewn.up)) + BRIDGE_CELLS : 0;
     this.influence = Math.max(influence, climbs ? PAST_WAYS : 0, byBridges);
     const spotRoom = Math.max(strewn.up + 1, byBridges, hosts ? Math.max(DEPTH_ROOM + CLIMB_ROOM, OTHERS_ROOM) : DEPTH_ROOM);
     this.room = Math.max(farthestAlong(strewn) + CHAIN * Math.max(this.high.reach.x, this.high.reach.y) + spotRoom, hosts ? farthestAlong(hosts) + MOUNTAINS_ROOM : 0);

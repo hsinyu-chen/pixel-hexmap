@@ -105,7 +105,7 @@ export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
     layout: isCity || recipe.props.some(({ grows }) => !grows),
     land: canStandAround(recipe),
     tone: true,
-    edge: !standsAround(recipe) && !recipe.strip?.wall && !recipe.gate && !recipe.bridge,
+    edge: !standsAround(recipe) && !recipe.strip?.wall && !recipe.gate && !recipe.bridge && !recipe.ferry,
     width: isWay(recipe),
     material: recipe.strip?.wall !== undefined || recipe.gate !== undefined,
     markings: isWay(recipe) && recipe.strip?.line !== undefined,
@@ -114,7 +114,7 @@ export function usefulParams(recipe: TileRecipe): readonly TileParam[] {
     spill: canSpill(recipe),
     splash: spillOf(recipe) !== null,
     fringe: spillOf(recipe) !== null,
-    above: true,
+    above: !recipe.ferry,
   };
   return TILE_PARAM_KEYS.filter(key => matters[key]);
 }

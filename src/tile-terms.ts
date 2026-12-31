@@ -31,6 +31,10 @@ export type BridgeMiddle = typeof BRIDGE_MIDDLES[number];
 export const BRIDGE_PIERS = ['turrets', 'statues', 'flags'] as const;
 export type BridgePiers = typeof BRIDGE_PIERS[number];
 
+/** What the boat of a ferry can be: one with a square sail or a slanted one; under a round canopy or a roof on posts; a steamer; a raft with a hut; a motor boat; a slender one with a high bow; or a round one under a dome. */
+export const FERRY_FORMS = ['sail', 'lateen', 'canopy', 'pavilion', 'steam', 'raft', 'motor', 'gondola', 'pod'] as const;
+export type FerryForm = typeof FERRY_FORMS[number];
+
 /** The most of each part a recipe keeps; what is over is left out. */
 export const TILE_LIMITS = { layers: 6, props: 3, shapes: 12, side: CELL_SIDE, gateSide: 32, colors: 12 } as const;
 

@@ -157,6 +157,16 @@ describe('a part of a map', () => {
     }
   });
 
+  it('takes as many around a ferry as around a bridge', () => {
+    const of = (...looks: readonly TerrainLook[]) => scenesOf({ cols: 3, rows: 1, cells: [0, 0, 0], looks })(24);
+    for (const look of ['sea', 'forest', 'city', { kind: 'mountain', size: 'large' }] as const) {
+      const [bridged, ferried] = [of(look, 'bridge'), of(look, 'ferry')];
+      expect(roomOf(ferried), JSON.stringify(look)).toBe(roomOf(bridged));
+      expect(new Land(ferried).relief?.influence).toBe(new Land(bridged).relief?.influence);
+      expect(new Land(ferried).propReach).toEqual(new Land(bridged).propReach);
+    }
+  });
+
   it('takes more where high mountains can hide a bridge, which a change of one can reach as far around', () => {
     const of = (...looks: readonly TerrainLook[]) => scenesOf({ cols: 3, rows: 1, cells: [0, 0, 0], looks })(24);
     const [bare, bridged] = [of({ kind: 'mountain', size: 'large' }), of({ kind: 'mountain', size: 'large' }, 'bridge')];

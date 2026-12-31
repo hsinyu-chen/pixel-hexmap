@@ -33,6 +33,7 @@ const RUNS: Readonly<Partial<Record<TerrainKind, readonly string[]>>> = {
   road: ['...#.', '...#.', '.###.', '#....'],
   track: ['...#.', '...#.', '.###.', '#....'],
   bridge: ['.rrr.', '.rrr.', '=###=', '.rrr.'],
+  ferry: ['..=..', 'rr#rr', '..=..', '.=...'],
   river: ['.#...', '.##..', '...#.', '...##'],
   wall: ['.###.', '#..#.', '#...#', '#####'],
   fence: ['.###.', '#..#.', '#...#', '#####'],
@@ -121,6 +122,17 @@ function bridges(): void {
   ];
   const [width, height] = [items[0].pixels.width * 2, items[0].pixels.height * 2];
   gallery('docs/bridges.png', items, 2, { width, height }, ({ lines }) => lines, (sheet, { pixels, scale }, left, top) => sheet.lay(pixels, left, top, scale, (x, y) => x < width && y < height));
+}
+
+/** A road that goes on past a river with a ferry, one past a wider river with one on each side, and one that ends by the sea. */
+const LANDING = lettered(['..=..', 'rrFrr', '..=..', '.=...']);
+const FERRIES = { 'wide river': lettered(['..=..', 'rrFrr', 'rrFrr', '..=..']), sea: lettered(['.f~~~', '==F~~', '.~~~~', 'f~~~~']) };
+
+/** A ferry in each style, and by wider water. */
+function ferries(): void {
+  const { width, height } = picture(LANDING);
+  const items = [...STYLE_IDS.map(style => ({ name: style as string, map: { ...LANDING, style } })), ...Object.entries(FERRIES).map(([name, map]) => ({ name, map }))];
+  gallery('docs/ferries.png', items, 4, { width: width * 2, height: height * 2 }, ({ name }) => [name], (sheet, { map }, left, top) => sheet.lay(picture(map), left, top, 2));
 }
 
 /** The middle of a village: houses, gardens and stalls around a large building, a field, a wood and a graveyard within its fence. */
@@ -310,4 +322,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, bridges, settings, pieces, places, villages, hamlets, own, climates, known, closer, fog, filters]) draw();
+for (const draw of [logo, hero, looks, styles, cities, bridges, ferries, settings, pieces, places, villages, hamlets, own, climates, known, closer, fog, filters]) draw();

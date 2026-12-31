@@ -1,4 +1,5 @@
-import { besideOf, bridgeCellsOf } from './bridge-cells.js';
+import { crossingsOf, ferryTerrainOf } from './bridge-cells.js';
+import { waterUnderFerries } from './bridge-ground.js';
 import type { BridgePiece } from './bridge-paint.js';
 import { centerIn, wholeOf, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
@@ -123,12 +124,13 @@ const UNDER_WALL: TileRecipe = { height: 0, liquid: false, ground: { base: '#8d9
 /** What a sample of a bridge goes over. */
 const UNDER_BRIDGE: TileRecipe = { height: 0, liquid: true, ground: { base: '#4a94c0', layers: [] }, props: [] };
 
-/** A square piece, {@link CELL_SIDE} pixels a side, of land that looks like `recipe`: where the props and buildings that show whole cover the most, or around the largest of those that grow; of a wall, its end; of a bridge, its middle. What floats over it is left out, which would blur the rest at this size. */
+/** A square piece, {@link CELL_SIDE} pixels a side, of land that looks like `recipe`: where the props and buildings that show whole cover the most, or around the largest of those that grow; of a wall, its end; of a bridge, its middle; of a ferry, its boat at a jetty. What floats over it is left out, which would blur the rest at this size. */
 export function paintSample(look: TileRecipe): Pixels {
   // Of a city the houses are to be seen, not a tree among them.
   const recipe = look.buildings ? { ...look, props: [] } : look;
   if (recipe.strip?.wall) return paintWallEnd(recipe);
   if (recipe.bridge) return paintBridgeMiddle(recipe);
+  if (recipe.ferry) return paintBoat(recipe);
   const wide = recipe.props.some(({ grows }) => grows);
   const across = wide ? WIDE_SAMPLE_CELLS : 1;
   const side = CELL_SIDE / across;
@@ -165,10 +167,12 @@ export function paintSample(look: TileRecipe): Pixels {
 }
 
 /** A map seen all over of the terrains that look like `recipes`, by their indexes in the cells of `terrain`, row by row, with `ground` under its bridges. */
-function sampleLand(recipes: readonly TileRecipe[], side: number, { cols, terrain, ground = terrain }: { readonly cols: number; readonly terrain: Int16Array; readonly ground?: Int16Array }): Land {
+function sampleLand(recipes: readonly TileRecipe[], side: number, { cols, terrain: cells, ground: shown }: { readonly cols: number; readonly terrain: Int16Array; readonly ground?: Int16Array }): Land {
   const looks = recipes.map(recipe => lookOf({ ...recipe, above: undefined }, side));
-  const part = wholeOf({ cols, rows: terrain.length / cols });
-  const bridges = bridgeCellsOf(part, terrain, [...recipes.keys()], recipes.map(besideOf));
+  const part = wholeOf({ cols, rows: cells.length / cols });
+  const terrain = waterUnderFerries(cells, part, recipes.map(ferryTerrainOf));
+  const ground = shown ?? terrain;
+  const bridges = crossingsOf(part, cells, terrain, [...recipes.keys()], recipes);
   return new Land({ ...part, side, view: CLOSE, looks, keys: looks.map(() => ''), groundKeys: looks.map(() => ''), towns: looks.map(() => null), terrain, land: ground, ground, under: ground, marked: new Set(), marks: [], bridges, gridLines: false });
 }
 
@@ -192,6 +196,15 @@ function paintBridgeMiddle(recipe: TileRecipe): Pixels {
   const land = sampleLand([water, bank, recipe], CELL_SIDE, { cols, terrain: Int16Array.of(0, 0, 0, 1, 2, 1, 0, 0, 0), ground: Int16Array.of(0, 0, 0, 1, 0, 1, 0, 0, 0) });
   const { x, y } = centerIn(land.scene, middle);
   const [left, top] = [x - 0.5, y - 0.7].map(at => Math.round(at * CELL_SIDE));
+  return landPainter(land)({ left, top, right: left + CELL_SIDE, bottom: top + CELL_SIDE });
+}
+
+/** The boat of a ferry that looks like `recipe`, at its jetty on the northern bank of a river a cell wide, in the tone of it. */
+function paintBoat(recipe: TileRecipe): Pixels {
+  const cols = 3;
+  const land = sampleLand([{ ...recipe, ferry: undefined }, { ...UNDER_WALL, tone: recipe.tone }, recipe], CELL_SIDE, { cols, terrain: Int16Array.of(1, 1, 1, 0, 2, 0, 1, 1, 1) });
+  const { x, y } = centerIn(land.scene, cols + 1);
+  const [left, top] = [x - 0.2, y - 0.75].map(at => Math.round(at * CELL_SIDE));
   return landPainter(land)({ left, top, right: left + CELL_SIDE, bottom: top + CELL_SIDE });
 }
 

@@ -1,5 +1,5 @@
 import type { Beside } from '../bridge-cells.js';
-import { groundUnderBridges } from '../bridge-ground.js';
+import { groundUnderBridges, waterUnderFerries } from '../bridge-ground.js';
 import { centerAt, farFrom, neighborsOf, wholeOf, type GridSize, type MapPoint } from '../hex-layout.js';
 import { UNSEEN, kindOf, type HexMap } from '../hex-map.js';
 import { WAY, type Net } from './closer-lines.js';
@@ -7,6 +7,9 @@ import { ALONE, RING, WATER, type Kind, type Settlements } from './closer-towns.
 import { stepsFrom, type Grid } from './grid.js';
 
 type Kinds = readonly Kind[];
+
+/** What the picture counts a kind of terrain as where two of them are as many. */
+const heightOf = (kind: Kind) => (WATER.includes(kind) ? 0 : 1);
 
 /** What is known of a cell of the first map: its number, that of its look on the closer one or {@link UNSEEN}, the settlement that is built there, the one whose walls are around it, both -1 for none, and the sum of its {@link TRAITS}. */
 export type KnownCell = readonly [cell: number, look: number, town: number, inside: number, traits: number];
@@ -18,11 +21,19 @@ const TRAITS = { covered: 1, walled: 2, between: 4 } as const;
 /** How many cells away the land is at most that a line takes. */
 const FARTHEST = 9;
 
+/** `map` without its ferries: with the water beside them in their cells, and a lake where there is none. */
+export function withoutFerries(map: HexMap): HexMap {
+  const kinds = map.looks.map(kindOf);
+  if (!kinds.includes('ferry')) return map;
+  const cells = waterUnderFerries(Int16Array.from(map.cells), wholeOf(map), kinds.map(kind => ({ height: heightOf(kind), isWater: kind === 'river' || WATER.includes(kind), isFerry: kind === 'ferry' })));
+  return { ...map, cells, looks: map.looks.map((look, i) => (kinds[i] !== 'ferry' ? look : typeof look === 'object' ? { ...look, kind: 'lake' as const } : 'lake')) };
+}
+
 /** The terrain of each cell of a map, but of a bridge over the sea or a lake that of the water, as the picture of a map in built-in looks has it there. Only the picture counts two looks of one water as one, so where several waters meet it can have another of them. */
 export function terrainUnderBridges(map: HexMap): readonly number[] {
   const kinds = map.looks.map(kindOf);
   const besides = kinds.map((kind): Beside => (kind === 'bridge' ? 'bridge' : kind === 'river' || WATER.includes(kind) ? 'water' : WAY.includes(kind) ? 'way' : RING.includes(kind) ? 'wall' : 'land'));
-  const under = groundUnderBridges(Int16Array.from(map.cells), wholeOf(map), kinds.map(kind => ({ footing: 'land', height: WATER.includes(kind) ? 0 : 1 })), besides);
+  const under = groundUnderBridges(Int16Array.from(map.cells), wholeOf(map), kinds.map(kind => ({ footing: 'land', height: heightOf(kind) })), besides);
   return Array.from(under, (look, cell) => (look !== UNSEEN && WATER.includes(kinds[look]) ? look : map.cells[cell]));
 }
 

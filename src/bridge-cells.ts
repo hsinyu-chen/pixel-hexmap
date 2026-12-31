@@ -1,4 +1,5 @@
-import { ALL_SIDES, SIDES, besideIn, colIn, rowIn, standsEast, type MapPart } from './hex-layout.js';
+import type { FerryTerrain } from './bridge-ground.js';
+import { ALL_SIDES, SIDES, besideIn, colIn, rowIn, runsOf, standsEast, type MapPart } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { hash } from './tile-noise.js';
 import { bridgeBuildOf, isWay } from './tile-params.js';
@@ -17,14 +18,16 @@ export interface BridgeWay {
   readonly to: 'hold' | 'shore' | 'water' | 'open';
 }
 
-/** The bridge in one cell. */
+/** The bridge or the ferry in one cell. */
 export interface BridgeCell {
   /** The row-major index of the cell. */
   readonly cell: number;
+  /** The index of its look: that of the cell itself is of the water in the one of a ferry. */
+  readonly of: number;
   /** Whether it is one of the holds, the places that part a long bridge into stretches, each built as a bridge of its own. */
   readonly isHold: boolean;
-  /** By the two sides it comes in and leaves by, the one with the lower number first. */
-  readonly ways: readonly [BridgeWay, BridgeWay];
+  /** Of a bridge the two sides it comes in and leaves by, the one with the lower number first. Of a ferry the one of each shore that has a jetty, the first of them that where its boat lies. */
+  readonly ways: readonly BridgeWay[];
 }
 
 /** What is past a side of a cell. */
@@ -34,6 +37,14 @@ const WANTED: Readonly<Record<Beyond, number>> = { way: 4, land: 2, wall: 2, ope
 const TURNING = 1.5;
 /** How much less it wants to come back to the bank it comes from. */
 const SAME_BANK = 3;
+
+/** How much a ferry wants to land at each. */
+const LANDS_AT: Readonly<Partial<Record<Beyond, number>>> = { way: 3, land: 2, wall: 1 };
+
+/** What the terrain of `recipe` is to a ferry. */
+export function ferryTerrainOf({ height, liquid, ferry }: TileRecipe): FerryTerrain {
+  return { height, isWater: liquid, isFerry: ferry !== undefined };
+}
 
 /** The holds of a bridge: how many cells they are off its ends at least, how many cells on either side of one come after it, every how many cells of a straight way in any direction one comes first, and how often more are picked among the cells no nearer than that to one. */
 const HOLDS = { clear: 6, beside: 5, every: 7, rounds: 3 } as const;
@@ -60,6 +71,27 @@ export function besideOf(recipe: TileRecipe): Beside {
 function rankOf(col: number, row: number): number {
   const leaning = col - (row - (standsEast(row) ? 1 : 0)) / 2;
   return ((leaning + 3 * row) % HOLDS.every === 0 ? 1 : 0) + hash(col, row, SALT);
+}
+
+/** The bridges and the ferries in the `cells` of `part`, from north to south: `terrain` has the water in those of ferries, and `lands` those of its terrains that are one where they touch. */
+export function crossingsOf(part: MapPart, cells: Int16Array, terrain: Int16Array, lands: readonly number[], recipes: readonly TileRecipe[]): readonly BridgeCell[] {
+  const besides = recipes.map(besideOf);
+  const bridges = besides.includes('bridge') ? bridgeCellsOf(part, terrain, lands, besides) : [];
+  const ferries = recipes.some(({ ferry }) => ferry) ? ferryCellsOf(part, cells, terrain, recipes.map(({ ferry }) => ferry !== undefined), besides) : [];
+  return ferries.length > 0 ? [...bridges, ...ferries].sort((a, b) => a.cell - b.cell) : bridges;
+}
+
+/** The ferries in the `cells` that have one, each with a jetty at every stretch of shore around it: where a way comes to that, else in its middle, or right to the west of that. */
+function ferryCellsOf(part: MapPart, cells: Int16Array, terrain: Int16Array, isFerry: readonly boolean[], besides: readonly Beside[]): readonly BridgeCell[] {
+  return Array.from(cells.keys()).filter(cell => cells[cell] !== UNSEEN && isFerry[cells[cell]]).map(cell => {
+    const worth = besideIn(part, cell).map(at => (at < 0 || terrain[at] === UNSEEN ? 0 : LANDS_AT[besides[terrain[at]]] ?? 0));
+    const sides = runsOf(ALL_SIDES.filter(side => worth[side] > 0)).map(shore => {
+      const offMiddle = (side: number) => Math.abs(shore.indexOf(side) - (shore.length - 1) / 2);
+      return shore.reduce((best, side) => ((worth[side] - worth[best] || offMiddle(best) - offMiddle(side) || SIDES[best][0] - SIDES[side][0]) > 0 ? side : best));
+    });
+    const ways = sides.sort((a, b) => Number(worth[b] === LANDS_AT.way) - Number(worth[a] === LANDS_AT.way) || SIDES[a][1] - SIDES[b][1] || a - b);
+    return { cell, of: cells[cell], isHold: false, ways: ways.map(side => ({ side, cells: 0, to: 'shore' as const })) };
+  });
 }
 
 /**
@@ -133,7 +165,7 @@ export function bridgeCellsOf(part: MapPart, terrain: Int16Array, lands: readonl
   };
   return Array.from(terrain.keys()).filter(isBridge).map(cell => {
     const [a, b] = sidesOf(cell);
-    return { cell, isHold: isHold(cell), ways: [wayFrom(cell, a), wayFrom(cell, b)] };
+    return { cell, of: terrain[cell], isHold: isHold(cell), ways: [wayFrom(cell, a), wayFrom(cell, b)] };
   });
 }
 
@@ -150,7 +182,7 @@ function sidesAlone(what: readonly Beyond[]): readonly number[] {
   return pairs.reduce((best, pair) => (pair.worth > best.worth ? pair : best)).sides;
 }
 
-/** Where the bridges of a part of a map come to the shore: the cell there that is not theirs any more, and the side by which they come to it. */
+/** Where the bridges and the jetties of a part of a map come to the shore: the cell there that is not theirs any more, and the side by which they come to it. */
 export function shoresOf(part: MapPart, bridges: readonly BridgeCell[]): readonly { readonly cell: number; readonly side: number }[] {
   return bridges.flatMap(({ cell, ways }) => ways.filter(({ cells, to }) => cells === 0 && to === 'shore').map(({ side }) => ({ cell: besideIn(part, cell)[side], side: oppositeOf(side) }))).filter(({ cell }) => cell >= 0);
 }

@@ -7,7 +7,7 @@ import { MOST_OFF, bendOf, closerBend, coarserBy, finerBy } from './closer-bend.
 import { RAGGED, RIM, laidOut } from './closer-cells.js';
 import { spotOf, type DrawnCurve, type Spot } from './closer-drawn.js';
 import { VERSION, type CloserBend, type CloserJob } from './closer-job.js';
-import { FirstLand, terrainUnderBridges } from './closer-land.js';
+import { FirstLand, terrainUnderBridges, withoutFerries } from './closer-land.js';
 import { WAY, curvesOf, linesOf, riversOf, type Curve } from './closer-lines.js';
 import { CloserLooks, SLOT, bridgeBeside, plainHouses } from './closer-looks.js';
 import { ALONE, RING, gatheringsOf, settlementsOf, type Gathering, type Kind, type Water } from './closer-towns.js';
@@ -134,8 +134,9 @@ interface Extent {
  * their real size, about a kilometre for a cell of the first map, with streets, walls, gates and bridges, and the woods, hills and fields that are too small for that. It is made part by part, each when it is asked for. Throws where the map has cells which
  * are as close already, or is a map with single houses.
  */
-export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: CloserWorldSettings): CloserWorld {
-  assertHexMap(map);
+export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame }: CloserWorldSettings): CloserWorld {
+  assertHexMap(given);
+  const map = withoutFerries(given);
   if (!(cellSize >= 4 * CLOSER_CELL && cellSize < Infinity)) throw new Error(`\`cellSize\` is ${String(cellSize)}; there is a closer map from 0.6 km a cell.`);
   if (map.scale === 'village') throw new Error('A map with single houses has no closer one.');
   assertSeed(seed);

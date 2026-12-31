@@ -369,6 +369,59 @@
       ],
       "description": "It is a bridge: what is around its cells, water most of all, goes on under it. One that says how it is built and not for which `size` is a normal one. Not for a liquid, a strip, a gate or a city."
     },
+    "ferry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "color"
+      ],
+      "properties": {
+        "form": {
+          "enum": [
+            "sail",
+            "lateen",
+            "canopy",
+            "pavilion",
+            "steam",
+            "raft",
+            "motor",
+            "gondola",
+            "pod"
+          ],
+          "description": "Its boat. `sail`: with a square sail. `lateen`: with a slanted one. `canopy`: under a round canopy. `pavilion`: under a roof on posts. `steam`: a steamer with paddle wheels. `raft`: a raft with a hut. `motor`: a motor boat with a cabin. `gondola`: a slender one with a high bow. `pod`: a round one under a dome."
+        },
+        "color": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of the hull."
+        },
+        "trim": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of the band along the hull; one that goes with that without it."
+        },
+        "roof": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of the roof, the canopy or the dome, and of the stripes on a square sail; that of the trim without it."
+        },
+        "sail": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of the sail; a pale one without it."
+        },
+        "lamp": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of the lamps, which shine under a filter with `lights`, at night for one, and the windows with them; none do without it."
+        },
+        "glass": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of the windows by day; that of the lamps without it."
+        },
+        "jetty": {
+          "$ref": "#/$defs/color",
+          "description": "The colour of the planks of its jetties; that of the hull without it."
+        }
+      },
+      "description": "It is a ferry: a cell of the water beside it, with a jetty at each shore there and a boat. Only for a liquid, whose own ground shows where there is no water beside it."
+    },
     "props": {
       "type": "array",
       "maxItems": 3,
@@ -500,7 +553,7 @@
           }
         ]
       },
-      "description": "What stands on it. Nothing does on a wall, in a gate and on a bridge."
+      "description": "What stands on it. Nothing does on a wall, in a gate, on a bridge or in the water of a ferry."
     },
     "density": {
       "enum": [
@@ -741,6 +794,23 @@
           "strip": false,
           "gate": false,
           "buildings": false,
+          "props": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ferry"
+        ]
+      },
+      "then": {
+        "properties": {
+          "liquid": {
+            "const": true
+          },
           "props": {
             "maxItems": 0
           }

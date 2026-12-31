@@ -380,6 +380,24 @@ describe('closerWorld', () => {
     expect(streets.filter(cell => part.looks[part.cells[cell]] === 'road')).toEqual([]);
   });
 
+  it('has the water where a ferry is that the map would have there without it, a lake where it has none', () => {
+    const river = map.looks.indexOf('river');
+    expect(river).toBeGreaterThanOrEqual(0);
+    // At its mouth a river has more of the sea beside it, which a ferry goes by.
+    const rivers = [...map.cells.keys()].filter(cell => map.cells[cell] === river && gridOf(map).neighbours[cell].every(beside => !['sea', 'lake'].includes(kindIn(map, beside) ?? '')));
+    const isFerry = new Set(rivers.filter((_, i) => i % 5 === 2));
+    expect(isFerry.size).toBeGreaterThan(3);
+    const withSome = { ...map, looks: [...map.looks, 'ferry' as const], cells: Array.from(map.cells, (look, cell) => (isFerry.has(cell) ? map.looks.length : look)) };
+    const looksOn = (one: HexMap, cell: number) => {
+      const world = closerWorld({ map: one, cellSize: 5, seed: 2 });
+      return Array.from(cellsIn(world, partAt(world, world.closer(centerOf(one, cell)), 60, 50)).cells, look => (look < 0 ? null : world.looks[look]));
+    };
+    for (const cell of [...isFerry].slice(0, 4)) expect(looksOn(withSome, cell)).toEqual(looksOn(map, cell));
+
+    const pond = (letter: string) => drawn(['', 'g g g g g', 'g g o g g', 'g g g g g'].join('\n').replace('o', letter), { g: 'grass', l: 'lake', F: 'ferry' });
+    expect(looksOn(pond('F'), 7)).toEqual(looksOn(pond('l'), 7));
+  });
+
   it('has a town in the style that the map has it in', () => {
     const style = 'cyberpunk';
     const one = { ...walled(), looks: ['grass', { kind: 'wall', style }, { kind: 'city', style }, 'structure', 'town', 'sea'] as TerrainLook[] };

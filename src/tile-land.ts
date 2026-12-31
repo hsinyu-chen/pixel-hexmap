@@ -10,7 +10,7 @@ import { BAND_REACH, Bands, RUNS_OUT, outsideOf, spotAmong, type Band, type Cour
 import { BRIDGE_REACH, Bridges } from './tile-bridge.js';
 import { City } from './tile-city.js';
 import { Climbs } from './tile-climb.js';
-import type { GateLook, LookProp } from './tile-look.js';
+import { isCrossing, type GateLook, type LookProp } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
 import { alongPlanks, deckOf, offDeck, type Deck } from './tile-planks.js';
 import { CELL_SIDE } from './tile-recipe.js';
@@ -253,7 +253,7 @@ function propReaches({ looks, side, view, marked }: HexScene): { readonly drawn:
   const top = height + (marked.size > 0 || looks.some(({ layout, gate }) => layout === 'each' || gate) ? OVER_MARKER : -Math.min(LOWEST_FOOT, height / 2));
   const walls = wallReach(looks);
   /** How far off a cell can be that has what another would have to itself, see {@link Land.hasOwn}, and past that one that keeps something by a bridge where another is bare. */
-  const apart = (view.grows < LEAST_APART ? 0 : view.grows) + (props.length > 0 && looks.some(({ bridge }) => bridge) ? BARE_REACH : 0);
+  const apart = (view.grows < LEAST_APART ? 0 : view.grows) + (props.length > 0 && looks.some(isCrossing) ? BARE_REACH : 0);
   const withWalls = (reach: Reach): Reach => {
     const { side, up, down } = farthest([reach, walls]);
     return { side: side + room, up: up + room, down: down + room };
@@ -336,7 +336,7 @@ export class Land {
   get room(): number {
     const { propReach: { changed }, relief, city, sky, scene: { looks } } = this;
     // What stands beside a bridge goes by all that goes by.
-    const bridges = looks.some(({ bridge }) => bridge) ? BRIDGE_ROOM : 0;
+    const bridges = looks.some(isCrossing) ? BRIDGE_ROOM : 0;
     const [lines, climbing] = mayClimb(this.scene) ? [WAYS_ROOM, farthestAlong(PIECES_REACH) + PIECES_ROOM] : [0, 0];
     return Math.ceil(Math.max(farthestAlong(changed) + Math.max(Math.max(BAND_REACH, lines) + GROUND_ROOM, bridges), climbing, relief?.room ?? 0, city ? city.room + Math.max(lines, bridges) : 0, sky?.room ?? 0));
   }

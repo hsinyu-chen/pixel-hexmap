@@ -105,6 +105,27 @@ describe('fartherSource', () => {
     expect(kindsOf(far).slice(4 * far.cols, 5 * far.cols).filter(kind => kind !== 'road' && kind !== 'bridge')).toEqual([]);
   });
 
+  it('has a ferry wherever there is one, though roads and houses are beside it, and the river go on there', async () => {
+    const [cols, rows] = [45, 45];
+    const looks = ['grass', 'river', 'road', 'ferry', 'town', 'sea'] as const;
+    const cells = Array.from({ length: cols * rows }, (_, cell) => {
+      const [col, row] = [cell % cols, Math.floor(cell / cols)];
+      if (row > 36) return row === 37 && col === 31 ? 3 : 5;
+      if (col === 22) return row === 19 || row === 22 ? 3 : 1;
+      if (row === 22 && (col === 23 || col === 24)) return 4;
+      return row === 19 || col === 31 ? 2 : 0;
+    });
+    const near = { cols, rows, looks, cells };
+    for (const by of [3, 5, 9]) {
+      const far = await mapOf(fartherSource(sourceOf(near).source, by));
+      const kinds = kindsOf(far);
+      const farOf = (col: number, row: number) => Math.floor(row / by) * far.cols + Math.floor(col / by);
+      expect([[22, 19], [22, 22], [31, 37]].map(([col, row]) => kinds[farOf(col, row)]), `by ${by}`).toEqual(['ferry', 'ferry', 'ferry']);
+      const water = piecesOf(far, ['river', 'ferry', 'sea']);
+      expect(water.get(farOf(22, 0)), `by ${by}`).toBe(water.get(farOf(22, 44)));
+    }
+  });
+
   it('has what most of a cell is, and has it unseen where that is most', async () => {
     const [G, F] = [0, 1];
     const { source } = sourceOf({ cols: 6, rows: 3, looks: ['grass', 'forest', 'town'], cells: [G, G, F, UNSEEN, UNSEEN, UNSEEN, G, F, F, UNSEEN, UNSEEN, 2, F, G, F, G, G, G] });

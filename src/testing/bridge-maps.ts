@@ -21,6 +21,25 @@ export function mapWithBridges(seed: number, cols: number, rows: number): HexMap
   return { cols, rows, looks: Object.values(BRIDGE_LOOKS), cells: Array.from({ length: cols * rows }, (_, cell) => LETTERS.indexOf(letterAt(cell % cols, Math.floor(cell / cols)))) };
 }
 
+/** What there is on a {@link mapWithFerries}, each by the letter for it. */
+export const FERRY_LOOKS: Readonly<Record<string, TerrainLook>> = { ...BRIDGE_LOOKS, F: 'ferry', E: { kind: 'ferry', style: 'eastern' }, m: 'mountain', c: 'city', W: { kind: 'river', climb: 'natural' } };
+
+/** Rivers, a sea and roads with ferries alone, beside each other and in small patches, also on land and beside bridges, among towns, woods, mountains and cities. */
+export function mapWithFerries(seed: number, cols: number, rows: number): HexMap {
+  const letters = Object.keys(FERRY_LOOKS);
+  const letterAt = (col: number, row: number) => {
+    const chance = (by: number, salt: number) => hash(Math.floor(col / by), Math.floor(row / by), seed + salt);
+    const isWet = col % 11 === 4 || row % 19 === 9 || chance(6, 1) < 0.15;
+    if (chance(3, 2) < 0.03) return 'F';
+    if (isWet && hash(col, row, seed) < 0.2) return hash(col, row, seed + 3) < 0.7 ? 'F' : 'E';
+    if (row % 9 === 5) return isWet ? (chance(4, 4) < 0.3 ? 'b' : col % 11 === 4 ? 'W' : 'F') : 'r';
+    if (chance(6, 1) < 0.15) return 's';
+    if (isWet) return 'W';
+    return 'gmcftmg'[Math.floor(chance(7, 5) * 7)];
+  };
+  return { cols, rows, looks: Object.values(FERRY_LOOKS), cells: Array.from({ length: cols * rows }, (_, cell) => letters.indexOf(letterAt(cell % cols, Math.floor(cell / cols)))) };
+}
+
 /** By which side a way that begins with `first` leaves each of `count` cells: straight on; or straight down the map, by turns to the east and to the west. */
 export const straightOn = (count: number, first: number): readonly number[] => Array<number>(count).fill(first);
 export const straightDown = (count: number): readonly number[] => Array.from({ length: count }, (_, i) => 1 + i % 2);

@@ -56,7 +56,7 @@ export const EN = {
   tabs: { paint: 'Paint', map: 'Map', ready: 'Gallery', style: 'Style', recipe: 'Recipe' },
 
   kinds: {
-    grass: 'Grass', farmland: 'Farmland', garden: 'Garden', forest: 'Forest', hills: 'Hills', mountain: 'Mountain', road: 'Road', track: 'Track', bridge: 'Bridge', square: 'Square',
+    grass: 'Grass', farmland: 'Farmland', garden: 'Garden', forest: 'Forest', hills: 'Hills', mountain: 'Mountain', road: 'Road', track: 'Track', bridge: 'Bridge', ferry: 'Ferry', square: 'Square',
     town: 'Town', city: 'City', structure: 'Structure', manor: 'Manor', wall: 'Wall', gate: 'Gate', fence: 'Fence', graveyard: 'Graveyard', industry: 'Industry', ruins: 'Ruins',
     sea: 'Sea', lake: 'Lake', river: 'River', beach: 'Beach', desert: 'Desert', snow: 'Snow', swamp: 'Swamp', barren: 'Barren', void: 'Void',
     vineyard: 'Vineyard', recipe: 'New block',

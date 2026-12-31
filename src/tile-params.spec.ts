@@ -413,7 +413,7 @@ describe('what stands on the land around it', () => {
     const town = { kind: 'town' } as const;
     const kindsOf = (ground: 'around' | 'own') => TERRAIN_KINDS.filter(kind => kind !== 'town' && groundOf(town, { kind }) === ground);
     expect(kindsOf('around')).toEqual(['grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'city', 'graveyard', 'beach', 'desert', 'snow', 'swamp', 'barren']);
-    expect(kindsOf('own')).toEqual(['road', 'track', 'bridge', 'square', 'structure', 'manor', 'wall', 'gate', 'fence', 'industry', 'ruins', 'sea', 'lake', 'river', 'void']);
+    expect(kindsOf('own')).toEqual(['road', 'track', 'bridge', 'ferry', 'square', 'structure', 'manor', 'wall', 'gate', 'fence', 'industry', 'ruins', 'sea', 'lake', 'river', 'void']);
     expect([groundOf(town, { kind: 'plain' }), groundOf(town, BLOCK)]).toEqual(['around', 'around']);
     expect([groundOf(town, { kind: 'grass', edge: 'straight' }), groundOf(town, { ...BLOCK, liquid: true }), groundOf(town, { ...BLOCK, strip: { width: 5 } }), groundOf(town, { ...BLOCK, props: [], bridge: { form: 'beams', color: '#808080' } })]).toEqual(['own', 'own', 'own', 'own']);
   });

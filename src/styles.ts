@@ -3,7 +3,7 @@ import { isRecord } from './tile-values.js';
 
 /** The kinds of terrain there is a look for, in the order they are offered. */
 export const TERRAIN_KINDS = [
-  'grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'road', 'track', 'bridge', 'square', 'town', 'city', 'structure', 'manor', 'wall', 'gate', 'fence', 'graveyard', 'industry', 'ruins',
+  'grass', 'farmland', 'garden', 'forest', 'hills', 'mountain', 'road', 'track', 'bridge', 'ferry', 'square', 'town', 'city', 'structure', 'manor', 'wall', 'gate', 'fence', 'graveyard', 'industry', 'ruins',
   'sea', 'lake', 'river', 'beach', 'desert', 'snow', 'swamp', 'barren', 'void',
 ] as const;
 export type TerrainKind = typeof TERRAIN_KINDS[number];

@@ -9,7 +9,7 @@ export { LOOK_KINDS, isBuiltinLook, isLookKind, isOwnLook, readLook, type Builti
 export { TILE_PIECES, type TilePiece } from './tile-pieces.js';
 export {
   BOX_SHAPES, BRIDGE_ENDS, BRIDGE_FORMS, BRIDGE_MIDDLES, BRIDGE_PIERS, BUILDING_FORMS, TILE_LIMITS, TILE_PARAMS, TILE_PATTERNS, CELL_SIDE, namedParams, readTileRecipe,
-  type AboveKind, type AboveWord, type BoxShape, type BoxShapeKind, type BridgeBuild, type BridgeEnds, type BridgeForm, type BridgeMiddle, type BridgePiers, type BuildingForm, type LargeBridgeBuild, type MoundShape, type PeakShape, type PieceProp, type PixelShape, type TileAbove, type TileBridge, type TileBuildings, type TileFence, type TileGate,
+  type AboveKind, type AboveWord, type BoxShape, type BoxShapeKind, type BridgeBuild, type BridgeEnds, type BridgeForm, type BridgeMiddle, type BridgePiers, type BuildingForm, type FerryForm, type LargeBridgeBuild, type MoundShape, type PeakShape, type PieceProp, type PixelShape, type TileAbove, type TileBridge, type TileBuildings, type TileFence, type TileFerry, type TileGate,
   type TileLayer, type TileParam, type TileParamValues, type TileParams, type TilePattern, type TilePicture, type TileProblem, type TileProp, type TileRecipe, type TileShape, type TileStrip, type TileWall, type WrittenRecipe,
 } from './tile-recipe.js';
 export {

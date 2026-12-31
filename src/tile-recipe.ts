@@ -1,6 +1,6 @@
 import { COLOR_SCHEMA, SHOWN_MISTAKES, color, flag, isAbsent, list, mapping, named, oneByKind, oneOf, optional, own, someOf, text, whole, without, type Field, type FieldsOf, type Raw, type TileProblem } from './tile-fields.js';
 import { TILE_PIECES, type TilePiece } from './tile-pieces.js';
-import { ABOVE_WORDS, BRIDGE_ENDS, BRIDGE_FORMS, BRIDGE_MIDDLES, BRIDGE_PIERS, BUILDING_FORMS, FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, CELL_SIDE, type AboveKind, type AboveWord, type BoxShapeKind, type BridgeEnds, type BridgeForm, type BridgeMiddle, type BridgePiers, type BuildingForm, type TileParams, type TilePattern } from './tile-terms.js';
+import { ABOVE_WORDS, BRIDGE_ENDS, BRIDGE_FORMS, BRIDGE_MIDDLES, BRIDGE_PIERS, BUILDING_FORMS, FERRY_FORMS, FILLED_SHAPES, MAX_LEVEL, MIN_STRIP, TILE_LIMITS, TILE_PARAMS, TILE_PARAM_KEYS, TILE_PATTERNS, CELL_SIDE, type AboveKind, type AboveWord, type BoxShapeKind, type BridgeEnds, type BridgeForm, type BridgeMiddle, type BridgePiers, type BuildingForm, type FerryForm, type TileParams, type TilePattern } from './tile-terms.js';
 import { isRecord } from './tile-values.js';
 
 export type { TileProblem } from './tile-fields.js';
@@ -204,6 +204,26 @@ export interface TileBridge {
   readonly large?: LargeBridgeBuild;
 }
 
+/** What a ferry has in its water. */
+export interface TileFerry {
+  /** Its boat. `sail`: with a square sail. `lateen`: with a slanted one. `canopy`: under a round canopy. `pavilion`: under a roof on posts. `steam`: a steamer with paddle wheels. `raft`: a raft with a hut. `motor`: a motor boat with a cabin. `gondola`: a slender one with a high bow. `pod`: a round one under a dome. */
+  readonly form: FerryForm;
+  /** The colour of the hull. */
+  readonly color: string;
+  /** The colour of the band along the hull; one that goes with that without it. */
+  readonly trim?: string;
+  /** The colour of the roof, the canopy or the dome, and of the stripes on a square sail; that of the trim without it. */
+  readonly roof?: string;
+  /** The colour of the sail; a pale one without it. */
+  readonly sail?: string;
+  /** The colour of the lamps, which shine under a filter with `lights`, at night for one, and the windows with them; none do without it. */
+  readonly lamp?: string;
+  /** The colour of the windows by day; that of the lamps without it. */
+  readonly glass?: string;
+  /** The colour of the planks of its jetties; that of the hull without it. */
+  readonly jetty?: string;
+}
+
 /** What floats over a terrain and a little past it. */
 export interface TileAbove {
   /** What it is, and with it how it is drawn and how far past the terrain it goes. */
@@ -235,7 +255,9 @@ export interface WrittenRecipe extends Omit<TileParams, 'above'> {
   readonly buildings?: TileBuildings;
   /** It is a bridge: what is around its cells, water most of all, goes on under it. One that says how it is built and not for which `size` is a normal one. Not for a liquid, a strip, a gate or a city. */
   readonly bridge?: TileBridge | BridgeBuild;
-  /** What stands on it. Nothing does on a wall, in a gate and on a bridge. */
+  /** It is a ferry: a cell of the water beside it, with a jetty at each shore there and a boat. Only for a liquid, whose own ground shows where there is no water beside it. */
+  readonly ferry?: TileFerry;
+  /** What stands on it. Nothing does on a wall, in a gate, on a bridge or in the water of a ferry. */
   readonly props: readonly (TileProp | PieceProp)[];
   /** What floats over it: a word for how the style of the map draws that, or how it is drawn. */
   readonly above?: AboveWord | TileAbove;
@@ -245,7 +267,7 @@ export interface WrittenRecipe extends Omit<TileParams, 'above'> {
 export interface TileRecipe extends Omit<WrittenRecipe, 'material'> {
   /** It is a bridge: what is around its cells, water most of all, goes on under it. */
   readonly bridge?: TileBridge;
-  /** What stands on it. Nothing does on a wall, in a gate and on a bridge. */
+  /** What stands on it. Nothing does on a wall, in a gate, on a bridge or in the water of a ferry. */
   readonly props: readonly TileProp[];
   /** What floats over it. */
   readonly above?: TileAbove;
@@ -464,6 +486,10 @@ export function bySize(bridge: TileBridge | BridgeBuild): TileBridge {
   return 'form' in bridge ? { normal: bridge } : bridge;
 }
 
+const FERRY = mapping<TileFerry>('`ferry`', {
+  form: oneOf(FERRY_FORMS), color: color(), trim: optional(color()), roof: optional(color()), sail: optional(color()), lamp: optional(color()), glass: optional(color()), jetty: optional(color()),
+});
+
 const PARAMS = Object.fromEntries(TILE_PARAM_KEYS.map(key => [key, optional(oneOf(TILE_PARAMS[key], '; it is left out'))])) as unknown as FieldsOf<TileParams>;
 
 const ABOVE = mapping<TileAbove>('`above`', {
@@ -484,6 +510,7 @@ const RECIPE = mapping<WrittenRecipe>('A tile recipe', {
   gate: optional(GATE),
   buildings: optional(BUILDINGS),
   bridge: optional(BRIDGE),
+  ferry: optional(FERRY),
   props: list(PROP, TILE_LIMITS.props),
   ...PARAMS,
   above: optional(WORD_OR_ABOVE),
@@ -498,7 +525,7 @@ export function readTileRecipe(raw: unknown): { readonly recipe: WrittenRecipe |
   const report = (path: TileProblem['path'], message: string) => void problems.push({ path, message });
   const read = RECIPE.read(raw, [], report);
   if (!read) return { recipe: null, problems };
-  const { strip, gate, buildings, bridge, props, ...rest } = read;
+  const { strip, gate, buildings, bridge, ferry, props, ...rest } = read;
   const runs = strip && !rest.liquid ? strip : null;
   const opens = gate && !rest.liquid && !runs ? gate : null;
   if (strip && !runs) report(['strip'], 'A liquid cannot run as a strip, so `strip` is left out.');
@@ -507,9 +534,11 @@ export function readTileRecipe(raw: unknown): { readonly recipe: WrittenRecipe |
   if (buildings && !isCity) report(['buildings'], 'Buildings stand neither in a liquid, on a strip, in a gate nor among props that grow, so `buildings` is left out.');
   const spans = bridge && !rest.liquid && !runs && !opens && !isCity ? bySize(bridge) : null;
   if (bridge && !spans) report(['bridge'], 'Neither a liquid, a strip, a gate nor a city can be a bridge, so `bridge` is left out.');
-  const bare = opens ? 'in a gate but its own pictures' : runs?.wall ? 'on a wall but its tower' : spans && 'on a bridge';
+  const sails = ferry && rest.liquid ? ferry : null;
+  if (ferry && !sails) report(['ferry'], 'Only a liquid can be a ferry, so `ferry` is left out.');
+  const bare = opens ? 'in a gate but its own pictures' : runs?.wall ? 'on a wall but its tower' : spans ? 'on a bridge' : sails && 'in the water of a ferry';
   if (bare && props.length > 0) report(['props'], `Nothing stands ${bare}, so \`props\` is left out.`);
-  return { recipe: { ...rest, props: bare ? [] : props, ...(runs && { strip: runs }), ...(opens && { gate: opens }), ...(isCity && { buildings }), ...(spans && { bridge: spans }) }, problems };
+  return { recipe: { ...rest, props: bare ? [] : props, ...(runs && { strip: runs }), ...(opens && { gate: opens }), ...(isCity && { buildings }), ...(spans && { bridge: spans }), ...(sails && { ferry: sails }) }, problems };
 }
 
 /** What `recipe.schema.json` holds a recipe to; `npm run schema` writes it, with what the types here say of each field. */
@@ -523,6 +552,7 @@ export const RECIPE_SCHEMA = {
     { if: { required: ['strip'] }, then: { properties: { gate: false } } },
     { if: { anyOf: [{ required: ['gate'] }, { required: ['strip'], properties: { strip: { required: ['wall'] } } }] }, then: { properties: { props: { maxItems: 0 } } } },
     { if: { required: ['bridge'] }, then: { properties: { liquid: { const: false }, strip: false, gate: false, buildings: false, props: { maxItems: 0 } } } },
+    { if: { required: ['ferry'] }, then: { properties: { liquid: { const: true }, props: { maxItems: 0 } } } },
     { if: { required: ['buildings'] }, then: { properties: { liquid: { const: false }, strip: false, gate: false, props: { items: { properties: { grows: { const: false } } } } } } },
   ],
   $defs: { color: COLOR_SCHEMA, shape: SHAPE.schema, wall: WALL.schema, gatePicture: GATE_PICTURE.schema, bridgeBuild: BUILD.schema },

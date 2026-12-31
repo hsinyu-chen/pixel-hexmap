@@ -5,7 +5,7 @@ import { planOf, type LanePlan, type LaneRule } from './tile-lanes.js';
 import { DENSITY_SCALES, SIZE_SCALES, bridgeBuildOf, hasStraightEdges, inkOf, isClimbing, paramsOf, spillOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
-import { MAX_LEVEL, CELL_SIDE, type BoxShape, type LargeBridgeBuild, type RiseShape, type TileBuildings, type TileFence, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
+import { MAX_LEVEL, CELL_SIDE, type BoxShape, type LargeBridgeBuild, type RiseShape, type TileBuildings, type TileFence, type TileFerry, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
 import type { SpillLook } from './tile-spill.js';
 import { drawScaled, drawSized, withGlow, type PropSprite, type Sprite } from './tile-sprite.js';
@@ -44,6 +44,8 @@ export interface TileLook {
   readonly gate: GateLook | null;
   /** The bridge that it is; null for a terrain that is none. */
   readonly bridge: BridgeLook | null;
+  /** The ferry that it is, whose cells are those of the water beside it; null for a terrain that is none. */
+  readonly ferry: FerryLook | null;
   /** The buildings that cover it, which its props stand among; null for a terrain that is no city. */
   readonly city: CityLook | null;
   /** The props that stand thicker and larger the further inside the terrain. */
@@ -103,6 +105,23 @@ export interface BridgeLook extends Pick<LargeBridgeBuild, 'form' | 'ends' | 'mi
   readonly lamp: Rgb | null;
   readonly inlay: Rgb | null;
   readonly shines: Rgb | null;
+}
+
+/** What a ferry has in its water, its colours in ink; null for one that it does not have. */
+export interface FerryLook extends Pick<TileFerry, 'form'> {
+  readonly body: Rgb;
+  readonly trim: Rgb;
+  readonly roof: Rgb;
+  readonly sail: Rgb;
+  readonly lamp: Rgb | null;
+  readonly glass: Rgb | null;
+  /** The planks of its jetties. */
+  readonly jetty: Rgb;
+}
+
+/** Whether a terrain is a bridge or a ferry. */
+export function isCrossing({ bridge, ferry }: TileLook): boolean {
+  return bridge !== null || ferry !== null;
 }
 
 /** How a terrain that lies in a band runs through its cells. */
@@ -212,6 +231,8 @@ const TOOTH = 3;
 /** The ground under a gate, which it hides. */
 const GATE_BAND: BandLook = { half: 0.2, isStrip: true, covers: true, wanders: false, line: null, lanes: null, planks: null, wall: null };
 export const LIT: Rgb = [255, 255, 240];
+/** A sail without a colour of its own. */
+const CANVAS = '#f0e6cc';
 const FROTH: Rgb = [240, 250, 250];
 /** How much lighter than its liquid foam must be to show on it. */
 const FOAM_CONTRAST = 35;
@@ -281,6 +302,7 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
     layout,
     gate: gate ? gateOf(gate, drawn => picture(drawn, SIZE_SCALES[size] * widens)) : null,
     bridge: bridgeOf(recipe, ink, side),
+    ferry: recipe.ferry ? ferryOf(recipe.ferry, ink) : null,
     city,
     growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size] * rises, crowding),
     deep: mixed(base, DEEP, 0.4),
@@ -300,6 +322,13 @@ function bridgeOf(recipe: TileRecipe, ink: Ink, side: number): BridgeLook | null
   const inked = (part: 'trim' | 'planks' | 'roof' | 'lamp' | 'inlay' | 'shines') => (build[part] === undefined ? null : ink(build[part]));
   const trim = inked('trim') ?? mixed(ink(color), LIT, 0.4);
   return { form, size, isGrand, body: ink(color), trim, roof: inked('roof') ?? trim, planks: inked('planks'), lamp: inked('lamp'), inlay: inked('inlay'), shines: inked('shines'), ...(isGrand && { ends, middle, piers }) };
+}
+
+function ferryOf({ form, color, trim, roof, sail, lamp, glass, jetty = color }: TileFerry, ink: Ink): FerryLook {
+  const inked = (one: string | undefined) => (one === undefined ? null : ink(one));
+  const body = ink(color);
+  const band = inked(trim) ?? mixed(body, BLACK, 0.35);
+  return { form, body, trim: band, roof: inked(roof) ?? band, sail: ink(sail ?? CANVAS), lamp: inked(lamp), glass: inked(glass), jetty: ink(jetty) };
 }
 
 /** `recipe` with the `lit` colours of its patterns for their colours. */

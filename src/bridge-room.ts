@@ -1,4 +1,4 @@
-import type { BridgeWay } from './bridge-cells.js';
+import type { BridgeCell } from './bridge-cells.js';
 import { HALF } from './bridge-stretch.js';
 import { SIDES, cellsIn, centerIn, colIn, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import type { HexScene } from './hex-scene.js';
@@ -10,6 +10,8 @@ const ONWARD = { bridge: 0.5, shore: 0.9 } as const;
 /** How far apart the places are that its room is told by, and how much more there is to either side than its deck is wide, in cells. */
 const STEP = 0.1;
 const BESIDE = 0.12;
+/** The same of a ferry in all, whose boat lies beside its jetty. */
+const AT_FERRY = 0.45;
 /** How many cells off a point the column or the row of a cell is at most whose bridge has its room there. */
 const AT_POINT = 1.5;
 
@@ -21,14 +23,14 @@ export class BridgeRoom {
   }
 
   private readonly part: MapPart;
-  private readonly ways: ReadonlyMap<number, readonly BridgeWay[]>;
+  private readonly crossings: ReadonlyMap<number, BridgeCell>;
   /** By column and row: how many of these a square is off the nearest cell of a bridge at least. */
   private readonly off: Uint8Array;
 
   private constructor(private readonly scene: HexScene) {
     this.part = placeOf(scene);
-    this.ways = new Map(scene.bridges.map(({ cell, ways }) => [cell, ways]));
-    this.off = squaresOff(this.part, this.ways.keys());
+    this.crossings = new Map(scene.bridges.map(bridge => [bridge.cell, bridge]));
+    this.off = squaresOff(this.part, this.crossings.keys());
   }
 
   /** How high something with its foot at a point, `half` as wide to either side as it is high, can be without hiding any of a bridge, none where it would stand on one or on the end of the way that comes to it, in pixels at {@link CELL_SIDE} a cell and at most `most`. */
@@ -53,13 +55,13 @@ export class BridgeRoom {
 
   /** The cells of bridges no more than so far beside a point, and so far north of it. */
   private cellsNear(x: number, y: number, aside: number, up: number): readonly number[] {
-    return cellsIn(this.part, { west: x - aside - 0.5, north: y - up, east: x + aside, south: y + AT_POINT }).filter(cell => this.ways.has(cell));
+    return cellsIn(this.part, { west: x - aside - 0.5, north: y - up, east: x + aside, south: y + AT_POINT }).filter(cell => this.crossings.has(cell));
   }
 
   /** The places along the bridge in a cell. */
   private readonly placesOn = remembered((cell: number): readonly MapPoint[] => {
     const { x, y } = centerIn(this.part, cell);
-    return this.ways.get(cell)!.flatMap(({ side, cells, to }) => {
+    return this.crossings.get(cell)!.ways.flatMap(({ side, cells, to }) => {
       const far = cells === 0 && to === 'shore' ? ONWARD.shore : ONWARD.bridge;
       const [dx, dy] = SIDES[side];
       return Array.from({ length: Math.round(far / STEP) + 1 }, (_, i) => ({ x: x + dx * i * STEP, y: y + dy * i * STEP }));
@@ -68,8 +70,9 @@ export class BridgeRoom {
 
   /** Half how wide the room of the bridge in a cell is, in cells. */
   private halfOf(cell: number): number {
-    const { looks, terrain, view } = this.scene;
-    return HALF[looks[terrain[cell]].bridge!.size] / CELL_SIDE * view.widens + BESIDE;
+    const { looks, view } = this.scene;
+    const { bridge, ferry } = looks[this.crossings.get(cell)!.of];
+    return ferry ? AT_FERRY : HALF[bridge!.size] / CELL_SIDE * view.widens + BESIDE;
   }
 }
 
