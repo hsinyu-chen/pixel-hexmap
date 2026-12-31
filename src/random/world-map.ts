@@ -58,7 +58,7 @@ export interface WorldMap {
   readonly villages: readonly number[];
   /** Each from its spring to its mouth: those of the world in their order, then the others. */
   readonly rivers: readonly (readonly number[])[];
-  /** Each from one place or village to another, both in it, or to the end of another road; one over a bridge, from bank to bank. In halls also to the cell of a ground, as in `grounds`. On a map that grew one can go from a cell of another road. Places with the sea or a lake all across between them have none. */
+  /** Each from one place or village to another, both in it, or to the end of another road; one over a bridge from the land on one side to that on the other. In halls also to the cell of a ground, as in `grounds`. On a map that grew one can go from a cell of another road. Places with the sea or a lake all across between them have none. */
   readonly roads: readonly (readonly number[])[];
   /** What is not as the world has it. */
   readonly problems: readonly MapProblem[];
@@ -118,7 +118,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const extra = laid ? LAID_KINDS.filter(kind => !BUILT.some(built => built === kind) && !biomes.some(({ look }) => look === kind)) : [];
   const { groundOf, isShore, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, [...BUILT, ...extra]);
 
-  const { sites, spans } = sitesOf(grid, places, isWater, (at, isFree) => spanNear(grid, stages, roadLand, at, isFree), cellSize, report);
+  const { sites, spans } = sitesOf(grid, places, isWater, (at, isFree, isLoose) => spanNear(grid, stages, roadLand, at, isFree, isLoose), cellSize, report);
   /** What each place is on the map: a bridge without a river is a spot. */
   const kinds = places.map(({ kind }, i) => (kind === 'bridge' && !spans.has(sites[i]) ? 'spot' : kind));
   const sitesFor = (...wanted: readonly WorldPlaceKind[]) => sites.filter((_, i) => wanted.includes(kinds[i]));
@@ -142,7 +142,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const labels = grounds.map(({ at }) => nearestTo(grid, at, cell => !isWater(cell)));
   const over = [...spans.values()];
   const roads = laid?.joinsAll ? worldRoads(stages, [...new Set([...sites, ...labels])].filter(site => !spans.has(site)), [], [], over, roadLand)
-    : ways === 'none' ? over.map(span => [...span]) : worldRoads(stages, sites.filter(site => !spots.has(site) && !spans.has(site)), villages, sitesFor('pass'), over, { ...roadLand, isWall: cell => isWall.has(cell), isOpen: cell => roadLand.isOpen(cell) && !spots.has(cell) });
+    : ways === 'none' ? over.map(({ road }) => [...road]) : worldRoads(stages, sites.filter(site => !spots.has(site) && !spans.has(site)), villages, sitesFor('pass'), over, { ...roadLand, isWall: cell => isWall.has(cell), isOpen: cell => roadLand.isOpen(cell) && !spots.has(cell) });
 
   const isRoad = new Set(roads.flat().filter(cell => !waters.isLake[cell]));
   const isPaved = new Set(ways === 'paved' ? isRoad : ways === 'paved_near_cities' ? sitesFor('city').flatMap(site => [...stepsFrom(grid, site, PAVED).keys()]) : []);
@@ -203,21 +203,25 @@ function inCells(world: World, { left, top }: WorldFrame, cellSize: number): Wor
 }
 
 /** The cell of each of `places`: the nearest to it that is dry and not taken, and for a bridge that of the river it goes over. `spans` has what each bridge joins, by its cell. */
-function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: number) => boolean, spanAt: (at: MapPoint, isFree: (cell: number) => boolean) => Span | null, cellSize: number, report: (problem: MapProblem) => void): { readonly sites: readonly number[]; readonly spans: ReadonlyMap<number, Span> } {
+function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: number) => boolean, spanAt: (at: MapPoint, isFree: (cell: number) => boolean, isLoose: (cell: number) => boolean) => Span | null, cellSize: number, report: (problem: MapProblem) => void): { readonly sites: readonly number[]; readonly spans: ReadonlyMap<number, Span> } {
   const taken = new Set<number>();
   const spans = new Map<number, Span>();
+  /** What no road but its own goes to. */
+  const shut = new Set<number>();
   const sites = places.map(({ name, at, kind }) => {
-    const span = kind === 'bridge' ? spanAt(at, cell => !taken.has(cell)) : null;
+    const span = kind === 'bridge' ? spanAt(at, cell => !taken.has(cell), cell => !shut.has(cell)) : null;
     if (span) {
       // Two that are side by side would be drawn as one.
-      for (const cell of [...span, ...grid.neighbours[span[1]].filter(isWater)]) taken.add(cell);
-      spans.set(span[1], span);
+      for (const cell of [...span.road, ...grid.neighbours[span.river].filter(isWater)]) taken.add(cell);
+      for (const cell of span.road) shut.add(cell);
+      spans.set(span.river, span);
       if (isOff(grid, at)) report({ code: 'off-map', of: 'place', name });
-      return span[1];
+      return span.river;
     }
     if (kind === 'bridge') report({ code: 'no-river', of: 'place', name });
     const site = nearestTo(grid, at, cell => !isWater(cell) && !taken.has(cell));
     taken.add(site);
+    if (kind === 'bridge' || kind === 'spot') shut.add(site);
     const off = farFrom(grid.centres[site], at);
     if (isOff(grid, at)) report({ code: 'off-map', of: 'place', name });
     else if (off > NEAR) report({ code: 'moved', of: 'place', name, units: off * cellSize });

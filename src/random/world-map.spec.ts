@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { centerOf, neighborsOf, type MapPoint } from '../hex-layout.js';
 import { kindsAt } from '../styles.js';
 import { hash } from '../tile-noise.js';
-import { DEFAULT_BIOMES, frameFor, sentenceOf, worldMap, type World, type WorldFrame, type WorldMap, type WorldMapSettings, type WorldPlace } from './index.js';
+import { closerCells, closerWorld, DEFAULT_BIOMES, frameFor, sentenceOf, worldMap, type World, type WorldFrame, type WorldMap, type WorldMapSettings, type WorldPlace } from './index.js';
 
 const SEEDS = Array.from({ length: 6 }, (_, seed) => seed);
 const at = (x: number, y: number) => ({ x, y });
@@ -161,7 +161,11 @@ describe('worldMap', () => {
     const bridged = SEEDS.map(seed => of(BRIDGED, { cellSize: 5, seed }));
     const isWet = (made: WorldMap, cell: number) => ['river', 'lake', 'sea'].includes(lookAt(made, cell)) || made.rivers.some(river => river.includes(cell));
     const bridgesOf = (made: WorldMap) => made.map.cells.flatMap((_, cell) => (JSON.stringify(lookAt(made, cell)).includes('bridge') ? [cell] : []));
-    const spanOver = (made: WorldMap, site: number) => made.roads.find(road => road.length === 3 && road[1] === site)!;
+    /** The road over a bridge, and its banks. */
+    const spanOver = (made: WorldMap, site: number) => {
+      const over = made.roads.find(road => road.includes(site))!, on = over.indexOf(site);
+      return { over, banks: [over[on - 1], over[on + 1]], ends: [over[0], over[over.length - 1]] };
+    };
 
     it('has each in a river between two banks, with a road from one to the other, and no other bridge', () => {
       for (const made of bridged) {
@@ -170,8 +174,8 @@ describe('worldMap', () => {
         expect(bridgesOf(made)).toEqual([made.places[upper], made.places[great]].sort((a, b) => a - b));
         for (const site of bridgesOf(made)) {
           expect(made.rivers.some(river => river.includes(site))).toBe(true);
-          const [bank, , across] = spanOver(made, site);
-          expect([bank, across].map(cell => isWet(made, cell))).toEqual([false, false]);
+          const { over, banks: [bank, across] } = spanOver(made, site);
+          expect(over.filter(cell => isWet(made, cell))).toEqual([site]);
           expect(neighborsOf(made.map, bank)).not.toContain(across);
         }
         BRIDGED.places.forEach((place, i) => expect(apart(between(made, 0, i, 5), place.at)).toBeLessThan(place.kind === 'bridge' ? 60 : 25));
@@ -180,9 +184,11 @@ describe('worldMap', () => {
 
     it('has another road come to both ends of it, on its own side of the river', () => {
       for (const made of bridged) for (const site of bridgesOf(made)) {
-        const [bank, , across] = spanOver(made, site);
-        expect(made.roads.filter(road => road.includes(site))).toEqual([[bank, site, across]]);
-        for (const end of [bank, across]) expect(made.roads.some(road => road.includes(end) && !road.includes(site))).toBe(true);
+        const { over, ends } = spanOver(made, site);
+        for (const cell of over.slice(1, -1)) expect(made.roads.filter(road => road.includes(cell))).toEqual([over]);
+        // They come together a cell away from the water.
+        for (const end of ends) expect(neighborsOf(made.map, end)).not.toContain(site);
+        for (const end of ends) expect(made.roads.some(road => road.includes(end) && !road.includes(site))).toBe(true);
       }
     });
 
@@ -207,6 +213,18 @@ describe('worldMap', () => {
       expect(lookIn('none')).toEqual([{ kind: 'bridge', size: 'small' }, 2]);
     });
 
+    it('is one from close up too, over the river there', () => {
+      const made = bridged[0], { map } = made;
+      const world = closerWorld({ map: { ...map, style: 'medieval' }, cellSize: 5, seed: 0, towns: [], frame: made.frame });
+      for (const [place, size] of [[upper, 'small'], [great, 'large']] as const) {
+        const { x, y } = world.closer(centerOf(map, made.places[place]));
+        const part = { west: Math.round(x) - 6, north: Math.round(y / 2) * 2 - 6, cols: 12, rows: 12 };
+        const looks = Array.from(closerCells(world.job(part)).cells, look => world.looks[look]);
+        expect(looks).toContainEqual({ kind: 'bridge', size });
+        expect(looks).toContain('river');
+      }
+    });
+
     it('is a spot, and told of, without a river near', () => {
       const dry: World = { places: [COUNTRY.places[0], { name: 'Dry Bridge', at: at(60, 40), kind: 'bridge' }] };
       const made = of(dry, { cellSize: 5, streams: 0 });
@@ -223,6 +241,7 @@ describe('worldMap', () => {
         const more: World = { ...world, places: [...world.places, { name: 'Farholm', at: at(0, 160), kind: 'town' }] };
         const grown = of(more, { cellSize: 5, seed, frame: [made.frame, frameFor(more, 5, made.frame)] });
         expect(apart(between(grown, 0, 1, 5), between(made, 0, 1, 5))).toBeLessThan(1e-6);
+        expect(spanOver(grown, grown.places[1]).over.length).toBe(spanOver(made, made.places[1]).over.length);
       }
     });
 
@@ -233,10 +252,11 @@ describe('worldMap', () => {
         for (const place of [upper, great]) {
           expect(apart(between(grown, 0, place, 5), between(made, 0, place, 5))).toBeLessThan(1e-6);
           expect(lookAt(grown, grown.places[place])).toEqual(lookAt(made, made.places[place]));
+          expect(spanOver(grown, grown.places[place]).over.length).toBe(spanOver(made, made.places[place]).over.length);
         }
         for (const site of bridgesOf(grown)) {
-          const [bank, , across] = spanOver(grown, site);
-          expect(grown.roads.filter(road => road.includes(site))).toEqual([[bank, site, across]]);
+          const { over } = spanOver(grown, site);
+          for (const cell of over.slice(1, -1)) expect(grown.roads.filter(road => road.includes(cell))).toEqual([over]);
         }
       }
     });
