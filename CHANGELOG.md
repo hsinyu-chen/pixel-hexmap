@@ -4,7 +4,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 
 ## Unreleased
 
-- The sea of `worldMap` comes no farther in where a side between two others is said too: `north`, `northeast` and `east` give the coast that `north` and `east` give. With all eight sides it cut off places at the edge, which were on islands that nobody had asked for. A world with such sides comes out as another map than before for the same `seed`.
+- The sea of `worldMap` comes no farther in where the corner between two sides is said too: `north`, `northeast` and `east` give the coast that `north` and `east` give. With all eight sides it cut off places at the edge, which were on islands that nobody had asked for. A world with both sides and corners in its `sea` can come out as another map than before for the same `seed`.
 
 ## 1.6.0
 

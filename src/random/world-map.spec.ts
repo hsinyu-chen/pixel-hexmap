@@ -197,7 +197,7 @@ describe('worldMap', () => {
     }
   });
 
-  it('has the sea no farther in where a side between two others is said too', () => {
+  it('has the sea no farther in where the corner between two sides is said too', () => {
     for (const [said, more] of [[['north', 'east', 'south', 'west'], ['northeast', 'southeast', 'southwest', 'northwest']], [['north', 'east'], ['northeast']]] as const) {
       for (const seed of SEEDS) {
         const [made, same] = [[...said], [...more, ...said]].map(sea => of({ ...COUNTRY, sea }, { cellSize: 5, seed }));
