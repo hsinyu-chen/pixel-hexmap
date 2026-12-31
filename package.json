@@ -51,7 +51,7 @@
     "CHANGELOG.md"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
     "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
@@ -73,7 +73,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^22.20.8",
+    "@types/node": "^24.19.5",
     "@types/pngjs": "^6.0.5",
     "@webgpu/types": "^0.1.74",
     "ajv": "^8.20.0",

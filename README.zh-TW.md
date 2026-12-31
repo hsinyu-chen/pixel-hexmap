@@ -26,7 +26,7 @@ npm install pixel-hexmap
 
 已經在 GitHub 上、還沒發佈的版本用 `npm install github:hsinyu-chen/pixel-hexmap` 安裝,安裝時會自動編譯。npm 12 預設不從 git 安裝,要加上 `--allow-git=root`。pnpm 會要你允許它編譯,並告訴你怎麼做。
 
-套件是附型別的 ESM,適用目前的各家瀏覽器與 Node 22 以上。
+套件是附型別的 ESM,適用目前的各家瀏覽器與 Node 24 以上。
 
 | 匯入 | 內容 |
 |---|---|

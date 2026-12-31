@@ -19,4 +19,4 @@ npm install
 npm start
 ```
 
-`npm run pictures` draws the pictures of the introduction and the guides anew, `npm run schema` writes `recipe.schema.json` from the types and the fields in `src/tile-recipe.ts`. The code in them is taken from [`examples/`](../../examples), which the tests run; `npm run try-install` checks the types of those for other engines against these engines. The scripts need Node 22.18 or later.
+`npm run pictures` draws the pictures of the introduction and the guides anew, `npm run schema` writes `recipe.schema.json` from the types and the fields in `src/tile-recipe.ts`. The code in them is taken from [`examples/`](../../examples), which the tests run; `npm run try-install` checks the types of those for other engines against these engines.

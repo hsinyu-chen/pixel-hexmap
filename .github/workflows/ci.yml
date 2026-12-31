@@ -9,8 +9,36 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      package: ${{ steps.compare.outputs.package }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Beside the last commit of main that passed, and not the one before: what failed there is still to be checked.
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha')
+          if [ -n "$passed" ] && files=$(git diff --name-only "$passed" HEAD -- . ':!demo' ':!docs' ':!*.md') && [ -z "$files" ]; then
+            echo 'package=false' >> "$GITHUB_OUTPUT"
+          else
+            echo "${files:-All of it is checked.}"
+            echo 'package=true' >> "$GITHUB_OUTPUT"
+          fi
+
   checks:
+    needs: changes
     uses: ./.github/workflows/checks.yml
+    with:
+      package: ${{ needs.changes.outputs.package == 'true' }}
 
   page:
     needs: checks

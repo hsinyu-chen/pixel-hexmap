@@ -26,7 +26,7 @@ npm install pixel-hexmap
 
 What is on GitHub and not released yet installs with `npm install github:hsinyu-chen/pixel-hexmap`, which builds it on the way. npm 12 installs from git only when told to: add `--allow-git=root`. pnpm asks you to allow the build, and says how.
 
-The package is ESM with types, for any current browser and Node 22 or later.
+The package is ESM with types, for any current browser and Node 24 or later.
 
 | Import | What is in it |
 |---|---|

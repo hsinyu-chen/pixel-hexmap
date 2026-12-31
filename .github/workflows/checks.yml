@@ -2,30 +2,62 @@ name: Checks
 
 on:
   workflow_call:
+    inputs:
+      package:
+        description: Whether to check the package too, and not only the demo and the guides.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 jobs:
   package:
+    if: inputs.package
     runs-on: ubuntu-latest
-    # A spec waits minutes for what never comes, and there can be many of them.
-    timeout-minutes: 30
-    strategy:
-      matrix:
-        node: [22, 24]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
-      - run: npm test
       - run: npm run try-install
+
+  tests:
+    if: inputs.package
+    runs-on: ubuntu-latest
+    # A spec waits minutes for what never comes, and there can be many of them.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/4
+
+  guides:
+    if: ${{ !inputs.package }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- test/docs.spec.ts
 
   demo:
     runs-on: ubuntu-latest

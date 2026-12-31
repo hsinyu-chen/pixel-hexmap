@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- The package needs Node 24 or later, where it is used without a browser; its checks run on that alone.
+
 ## 1.10.1
 
 - The sea of `worldMap` no longer cuts off a place, a ground or a lake from the mainland, but for what is on an island or right beside one: land goes out to it. With the sea on all sides that was so on 4 maps of 10, and the first city could be alone on an island. A map where nothing was cut off is as it was.

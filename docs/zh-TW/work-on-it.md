@@ -19,4 +19,4 @@ npm install
 npm start
 ```
 
-`npm run pictures` 重畫簡介與文件裡的圖,`npm run schema` 從 `src/tile-recipe.ts` 的型別與欄位寫出 `recipe.schema.json`。裡面的程式碼取自 [`examples/`](../../examples),測試會執行它們;其他引擎的範例由 `npm run try-install` 對著那些引擎檢查型別。這些指令稿需要 Node 22.18 以上。
+`npm run pictures` 重畫簡介與文件裡的圖,`npm run schema` 從 `src/tile-recipe.ts` 的型別與欄位寫出 `recipe.schema.json`。裡面的程式碼取自 [`examples/`](../../examples),測試會執行它們;其他引擎的範例由 `npm run try-install` 對著那些引擎檢查型別。
