@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.12.0
 
 - The world of a setting has up to 40 places instead of 24, and `scopePrompt` has the model name those first that the setting says where they are, and look for names all through the setting, also where that tells of a person or an event. `scopeFromAnswer` tells in `named` what the model named as in it, also what the map has no room for. [More](docs/en/models.md#a-world).
 
