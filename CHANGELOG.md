@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.6.1
 
 - The sea of `worldMap` comes no farther in where the corner between two sides is said too: `north`, `northeast` and `east` give the coast that `north` and `east` give. With all eight sides it cut off places at the edge, which were on islands that nobody had asked for. A world with both sides and corners in its `sea` can come out as another map than before for the same `seed`.
 
