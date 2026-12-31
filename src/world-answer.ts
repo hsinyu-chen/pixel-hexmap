@@ -28,6 +28,11 @@ export interface PlannedScope extends WorldScope {
   readonly style: StyleId | null;
   /** What the setting says of this map that cannot all be true, in sentences with the words of it. */
   readonly contradictions: readonly string[];
+  /**
+   * All that the model named as in it, whether the map has it or not. Those that are in none of the other lists were too many for the map, or were left out of
+   * them; a model takes a family or an order for a place at times.
+   */
+  readonly named: readonly string[];
 }
 
 /** What the setting says of where a thing is. */
@@ -135,6 +140,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   const isNamedAfterPlace = isTown || ((within.length === 0 || inLand.length === 0) && inLand.length + lands.length + lakes.length + rivers.length > 0);
   const places = isNamedAfterPlace ? [...listed.filter(({ name }) => name === mapOf).map(({ name }): ScopedPlace => ({ name, inside: isTown ? own.filter(isOther) : [] })), ...inLand] : inLand;
   if (places.length === 0) return null;
+  const all = [in_it, answer['lands'], listOf(answer['places'], MOST.within).map(({ name }) => name), answer['lakes'], answer['rivers']].flatMap(names => namesOf(names, MOST.within));
   return {
     mapOf: mapOf || places[0].name,
     across,
@@ -151,6 +157,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
     rivers,
     outside,
     contradictions: namesOf(contradictions, MOST.contradictions),
+    named: [...new Set(all)].filter(isOnMap),
   };
 }
 

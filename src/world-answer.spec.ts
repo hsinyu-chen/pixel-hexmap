@@ -3,7 +3,7 @@ import { farFrom, neighborsOf } from './hex-layout.js';
 import { Chance } from './random/chance.js';
 import { sentenceOf, worldMap, type World } from './random/index.js';
 import { fittedScope, isTownOfMore, landRadius, scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type PlannedScope, type ToldLand, type ToldWorld } from './world-answer.js';
-import { BETWEEN, SCALES, coversOf, scopePrompt, worldPrompt } from './world-prompts.js';
+import { BETWEEN, MOST, SCALES, coversOf, scopePrompt, worldPrompt } from './world-prompts.js';
 
 const SCOPE = { scale: 'world', map_of: 'The Marches', in_it: ['The Downs', 'Harrowgate'], plan: 'x', climate: 'temperate', age: 'Horses and carts.', style: 'gothic', ways: 'tracks', between: 'farmland', outside: ['The Empire', 'Nowhere'], lands: ['The Downs', 'The Teeth'], places: [{ name: 'Harrowgate', inside: ['The Old School', 'The Docks'] }, { name: 'Saltmouth', inside: [] }, { name: 'High Pass', inside: [] }], lakes: ['Mirror'], rivers: ['Harrow', 'Beck'], sea: ['west'], contradictions: ['The keep is both old and new.'] };
 const scope: PlannedScope = { ...scopeFromAnswer(SCOPE)!, across: 300 };
@@ -81,7 +81,7 @@ describe('worldFromTold', () => {
 
 describe('scopeFromAnswer', () => {
   it('reads what the map shows', () => {
-    expect(scopeFromAnswer(SCOPE)).toEqual({ mapOf: 'The Marches', across: 800, unit: 'km', sea: ['west'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: 'Horses and carts.', style: 'gothic', lands: SCOPE.lands, places: SCOPE.places, lakes: SCOPE.lakes, rivers: SCOPE.rivers, outside: SCOPE.outside, contradictions: ['The keep is both old and new.'] } satisfies PlannedScope);
+    expect(scopeFromAnswer(SCOPE)).toEqual({ mapOf: 'The Marches', across: 800, unit: 'km', sea: ['west'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: 'Horses and carts.', style: 'gothic', lands: SCOPE.lands, places: SCOPE.places, lakes: SCOPE.lakes, rivers: SCOPE.rivers, outside: SCOPE.outside, contradictions: ['The keep is both old and new.'], named: ['The Downs', 'Harrowgate', 'The Teeth', 'Saltmouth', 'High Pass', 'Mirror', 'Harrow', 'Beck'] } satisfies PlannedScope);
   });
 
   it('has the size of the scale, and between the places what goes with that', () => {
@@ -94,10 +94,17 @@ describe('scopeFromAnswer', () => {
   });
 
   it('takes what is usual for what it cannot read, and is null without a place', () => {
-    expect(scopeFromAnswer({ map_of: 'A', scale: 'moon', sea: ['up', 'east', 'east', 3], ways: 'rails', between: 'rails', climate: 'wet', places: [{ name: 'B' }, { name: 'B', inside: ['C'] }, 'D', { name: ' ' }] })).toEqual({ mapOf: 'A', across: 800, unit: 'km', sea: ['east'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: '', style: null, lands: [], places: [{ name: 'B', inside: [] }], lakes: [], rivers: [], outside: [], contradictions: [] });
+    expect(scopeFromAnswer({ map_of: 'A', scale: 'moon', sea: ['up', 'east', 'east', 3], ways: 'rails', between: 'rails', climate: 'wet', places: [{ name: 'B' }, { name: 'B', inside: ['C'] }, 'D', { name: ' ' }] })).toEqual({ mapOf: 'A', across: 800, unit: 'km', sea: ['east'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: '', style: null, lands: [], places: [{ name: 'B', inside: [] }], lakes: [], rivers: [], outside: [], contradictions: [], named: ['B'] });
     expect(scopeFromAnswer({ ...SCOPE, sea: [] })).toHaveProperty('sea', null);
     for (const style of ['unsaid', 'toString', 'Gothic', 3]) expect(scopeFromAnswer({ ...SCOPE, style })).toHaveProperty('style', null);
     for (const bad of [null, 'x', [], {}, { map_of: 'A', scale: 'town' }, { map_of: 'A', places: [{ name: ' ' }] }]) expect(scopeFromAnswer(bad)).toBeNull();
+  });
+
+  it('tells all that was named as in it, once each, also what is more than a map has', () => {
+    const many = Array.from({ length: MOST.places + 2 }, (_, i) => ({ name: `Village ${i}`, inside: [] }));
+    const { places, named } = scopeFromAnswer({ ...SCOPE, in_it: ['The Marches', 'The Downs', 'Raven Post', 'The Empire', 'Raven Post'], places: many })!;
+    expect(places.map(({ name }) => name)).toEqual(many.slice(0, MOST.places).map(({ name }) => name));
+    expect(named).toEqual(['The Downs', 'Raven Post', 'The Teeth', ...many.map(({ name }) => name), 'Mirror', 'Harrow', 'Beck']);
   });
 
   it('has the name of the first place where the map has none, and all that is on it', () => {

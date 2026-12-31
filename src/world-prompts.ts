@@ -87,7 +87,7 @@ const WAY_SUBJECTS: Readonly<Record<Ways, string>> = {
 const STYLES_SAID = { ...STYLE_SUBJECTS, unsaid: 'nothing in the setting tells what world it is' } as const;
 
 /** The most of each that are asked for and read. */
-export const MOST = { grounds: 14, places: 24, waters: 8, outside: 8, within: 40, inside: 12, relations: 2, through: 6, contradictions: 5 } as const;
+export const MOST = { grounds: 14, places: 40, waters: 8, outside: 8, within: 80, inside: 12, relations: 2, through: 6, contradictions: 5 } as const;
 
 const listed = (subjects: Readonly<Record<string, string>>) => Object.entries(subjects).map(([key, subject]) => `  ${key}: ${subject}`).join('\n');
 const subjectsOf = (all: Readonly<Record<string, { readonly subject: string }>>) => Object.fromEntries(Object.entries(all).map(([key, { subject }]) => [key, subject]));
@@ -158,7 +158,7 @@ ${listed(subjectsOf(BETWEEN))}
 Then the names in the setting, each in one of these lists only, copied letter by letter and never translated. A list with nothing in it is empty.
 outside: what is not in ${it}: what that is itself in, and what lies beside it or farther off.
 lands: what has an area in ${it}: the domains, provinces or quarters it is divided into, a wood, a plain, a range of mountains. On a map with towns on it, a town or a village is not a land but a place, also where it is one of the parts that ${it} is divided into.
-places: what is a point in ${it}, in all of its lands, the one that the protagonist is in first and then the most important: a town, a village, a building on its own, a pass, a monument. inside: the names of what the setting has in it: its quarters, its buildings, its rooms.
+places: what is a point in ${it}, in all of its lands, the one that the protagonist is in first, then those that the setting says where they are, then the others, the most important first: a town, a village, a building on its own, a pass, a monument. inside: the names of what the setting has in it: its quarters, its buildings, its rooms.
 lakes, rivers: the waters of ${it}.
 sea: the sides of ${it} that the setting says the sea is on, of ${SIDES.join(', ')}.
 contradictions: what the setting says of places or ways on this map that cannot all be true, each in one sentence in the language of the setting.
