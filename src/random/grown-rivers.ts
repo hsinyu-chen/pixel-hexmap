@@ -104,7 +104,7 @@ class Growing {
     const { springFor, costOf } = this.land;
     const course = courseOf(this.grid, river, {
       ...this.land,
-      springFor: stop => (own.has(stop) ? before!.course[0] : springFor(stop)),
+      springFor: stops => (own.has(stops[0]) ? before!.course[0] : springFor(stops)),
       costOf: cell => costOf(cell) * (own.has(cell) ? OWN_BED : 1),
     }, problem => problems.push(problem));
     return { points: river.through.length, course, problems };

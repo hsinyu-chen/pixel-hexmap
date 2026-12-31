@@ -13,6 +13,8 @@ type OfCell = (cell: number) => boolean;
 const COST = { climb: 10, bend: 1.5 } as const;
 /** How far from the first of its points a river rises, as parts of the shorter side of the map. */
 const SPRING = { least: 1 / 9, most: 1 / 5 } as const;
+/** The cosine of the most that the way from the first of its points to its spring is off the opposite of the way to the next one. */
+const UPSTREAM = 0.5;
 /** How high the bed of a river of the world is at its spring: under all land without one. */
 const BED = -1;
 
@@ -69,7 +71,7 @@ export function riverLandOf(grid: Grid, { isLand, height, rough, bends, isLake }
     isLand: cell => isLand[cell] === 1,
     isLake: cell => isLake.has(cell),
     isMouth: cell => !isDry(cell) || isRiver.has(cell) || offEdge(grid, cell) === 0,
-    springFor: stop => springOf(grid, stop, cell => isDry(cell) && !isRiver.has(cell), height),
+    springFor: stops => springOf(grid, stops, cell => isDry(cell) && !isRiver.has(cell), height),
     costOf: cell => 1 + (bends[cell] + rough[cell] + 2) * COST.bend + height[cell] * height[cell] * height[cell] * COST.climb,
   };
 }
@@ -79,8 +81,8 @@ export interface RiverLand {
   readonly isLake: (cell: number) => boolean;
   /** Whether a river can end in a cell. */
   readonly isMouth: (cell: number) => boolean;
-  /** Where one rises that goes by `stop` first. */
-  readonly springFor: (stop: number) => number;
+  /** Where one rises that goes by `stops` in their order. */
+  readonly springFor: (stops: readonly number[]) => number;
   readonly costOf: (cell: number) => number;
 }
 
@@ -88,7 +90,7 @@ export interface RiverLand {
 export function courseOf(grid: Grid, river: WorldRiver, land: RiverLand, report: (problem: MapProblem) => void): number[] {
   const { name, through } = river;
   const stops = through.map(at => nearestTo(grid, at, land.isLand));
-  const course = [land.springFor(stops[0])];
+  const course = [land.springFor(stops)];
   const isNear = (at: MapPoint, i: number) => farFrom(grid.centres[stops[i]], at) <= NEAR;
   if (!stops.every(stop => course.includes(stop) || goOn(grid, land, course, cell => cell === stop)) || !through.every(isNear)) report({ code: through.some(at => isOff(grid, at)) ? 'off-map' : 'off-course', of: 'river', name });
   toMouth(grid, river, land, course, report);
@@ -119,9 +121,19 @@ export function goOn(grid: Grid, land: RiverLand, course: number[], isThere: OfC
   return true;
 }
 
-/** The highest cell not far from `from` that a river can rise in. */
-function springOf(grid: Grid, from: number, isOpen: (cell: number) => boolean, height: Float64Array): number {
+/** The highest cell not far from the first of `stops` that a river can rise in, on the far side from the next one where there is any: from anywhere else it would turn back on itself. */
+function springOf(grid: Grid, stops: readonly number[], isOpen: (cell: number) => boolean, height: Float64Array): number {
+  const { centres } = grid;
+  const [from] = stops;
+  const next = stops.find(stop => stop !== from);
+  const isUpstream = (cell: number) => {
+    if (next === undefined) return true;
+    const [at, on, back] = [centres[from], centres[next], centres[cell]];
+    return (at.x - on.x) * (back.x - at.x) + (at.y - on.y) * (back.y - at.y) >= UPSTREAM * farFrom(at, on) * farFrom(at, back);
+  };
   const near = reach(grid, [from], (far, next) => (isOpen(next) && far < grid.span * SPRING.most ? far + 1 : Infinity));
-  const sites = near.order.filter(cell => near.far[cell] > grid.span * SPRING.least && offEdge(grid, cell) > 0);
+  const all = near.order.filter(cell => near.far[cell] > grid.span * SPRING.least && offEdge(grid, cell) > 0);
+  const upstream = all.filter(isUpstream);
+  const sites = upstream.length > 0 ? upstream : all;
   return sites.reduce((best, cell) => (height[cell] > height[best] ? cell : best), sites[0] ?? from);
 }

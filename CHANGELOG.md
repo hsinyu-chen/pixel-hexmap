@@ -5,6 +5,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 ## Unreleased
 
 - `HexView` takes `onWork`, which tells each time that what it is at becomes another: painting what is in sight, showing the map from another distance until that from this one is there, or nothing. [More](README.md#large-maps).
+- A river of `worldMap` that goes by more than one point rises on the far side of the first one, away from the next. It could rise ahead of it, and turned back on itself. So a world with such a river can come out as another map than before for the same `seed`.
 
 ## 1.5.0
 

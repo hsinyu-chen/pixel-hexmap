@@ -61,7 +61,7 @@ describe('worldMap', () => {
   it('is the same for the same settings, today as when this was written, and another for another seed', () => {
     expect(of(COUNTRY, { cellSize: 5, seed: 2 })).toEqual(countries[2]);
     const numbers = [...countries, of(ISLES, { cellSize: 1 })].flatMap(({ map, places, rivers, roads }) => [...map.cells, ...places, ...rivers.flat(), ...roads.flat()]);
-    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('324bfacc');
+    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('12e4aef7');
     expect(new Set(countries.map(({ map }) => map.cells.join())).size).toBe(SEEDS.length);
   });
 
@@ -193,6 +193,16 @@ describe('worldMap', () => {
       for (const made of [one, other]) {
         const ring = all.filter(cell => !inside.includes(cell) && !['river', 'lake'].includes(lookAt(made, cell)));
         expect(ring.filter(cell => lookAt(made, cell) !== 'wall')).toEqual([]);
+      }
+    }
+  });
+
+  it('has a river rise behind the first of its points, seen from the next', () => {
+    for (let seed = 0; seed < 12; seed++) {
+      for (const to of [1, -1]) {
+        const made = of({ width: 240, height: 200, places: [{ name: 'Inn', at: at(0, 0), kind: 'village' }], rivers: [{ name: 'Yuan', through: [at(0, 0), at(60 * to, 0)], into: 'edge' }] }, { cellSize: 2, seed });
+        const rise = made.frame.left + centerOf(made.map, made.rivers[0][0]).x * 2;
+        expect(rise * to, `seed ${seed}, to ${to}`).toBeLessThan(0);
       }
     }
   });
