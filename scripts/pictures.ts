@@ -1,4 +1,4 @@
-// Draws the pictures of the READMEs and the logo and icon of the demo page, with the built package: `npm run pictures`.
+// Draws the pictures of the documentation and the logo and icon of the demo page, with the built package: `npm run pictures`.
 import { writeFileSync } from 'node:fs';
 import { CELL_SIDE, DEFAULT_STYLE, FILTERS, PLACE_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centerOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type StyleId, type TerrainKind, type TileParamValues } from 'pixel-hexmap';
 import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
@@ -201,7 +201,7 @@ function villages(): void {
   sheet.save('docs/village.png');
 }
 
-/** The looks and the style the README writes, twice their size. */
+/** The looks and the style the documentation writes, twice their size. */
 function own(): void {
   const vineyards = picture(lettered(['..ff......r...', '.ffVVVV...r...', '..VVVVVV..rr..', '.VVVVV..T..r..', '..VVVV.TTT.rr.', '.........T..r.'], { V: vineyard }));
   const sheet = new Sheet(vineyards.width * 2, vineyards.height * 2);

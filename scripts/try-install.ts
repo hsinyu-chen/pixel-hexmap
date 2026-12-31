@@ -1,4 +1,4 @@
-// Installs the packed package into an empty project and uses it there as the README does: `npm run try-install`.
+// Installs the packed package into an empty project and uses it there as the documentation does: `npm run try-install`.
 import { execSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -213,7 +213,7 @@ export const ZH_TW: Words = {
     medieval: '中世紀奇幻', eastern: '東方古風', xianxia: '仙境', oasis: '沙漠古國', steampunk: '蒸汽龐克', western: '西部', modern: '現代都市',
     cyberpunk: '賽博龐克', space: '科幻太空', colony: '殖民星球', wasteland: '末日廢土', gothic: '哥德暗黑', infernal: '魔界', ironfaith: '鋼鐵信仰', parchment: '羊皮紙',
   },
-  parchmentNote: '「羊皮紙」不是內建的，是 README 裡自己寫一套風格的範例。',
+  parchmentNote: '「羊皮紙」不是內建的，是說明文件裡自己寫一套風格的範例。',
 
   recipeOf: block => `「${block}」的配方`,
   recipeHelp: '配方是一份 JSON，寫圖塊長什麼樣子：地面，加上最多三種站在上面的東西。一邊改，地圖就一邊跟著變。要改別塊，先到「畫地圖」選它。',

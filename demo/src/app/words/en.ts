@@ -229,7 +229,7 @@ export const EN = {
     medieval: 'Medieval', eastern: 'Eastern', xianxia: 'Xianxia', oasis: 'Oasis', steampunk: 'Steampunk', western: 'Western', modern: 'Modern',
     cyberpunk: 'Cyberpunk', space: 'Space', colony: 'Colony', wasteland: 'Wasteland', gothic: 'Gothic', infernal: 'Infernal', ironfaith: 'Iron faith', parchment: 'Parchment',
   } satisfies NamesOf<PageStyleId>,
-  parchmentNote: '“Parchment” does not come with the package: it is the example in the README of a style that you write yourself.',
+  parchmentNote: '“Parchment” does not come with the package: it is the example in the guides of a style that you write yourself.',
 
   recipeOf: (block: string) => `Recipe of “${block}”`,
   recipeHelp: 'A recipe is JSON that says how a block looks: its ground, and up to three things that stand on it. The map follows as you type. To edit another block, choose it under Paint.',
