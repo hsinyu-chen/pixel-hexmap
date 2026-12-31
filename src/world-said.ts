@@ -33,7 +33,9 @@ export function numberIn(words: string): number | null {
   return Number.isNaN(number) ? null : number;
 }
 
-export const isDistance = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value < Infinity;
+/** Past this a number is none that anybody can have meant, and points so far apart cannot be told from each other any more. */
+const MOST_DISTANCE = 1e9;
+export const isDistance = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= MOST_DISTANCE;
 
 /** `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with `unit` left as it was. */
 export function distanceSaid(distance: number, unit: keyof typeof LENGTHS, said: string): number {

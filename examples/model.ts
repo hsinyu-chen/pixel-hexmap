@@ -57,7 +57,7 @@ Saltmouth, its harbour, is a day's ride down the river. Between the two there is
 const scope = scopeFromAnswer(await answerOf(scopePrompt(), setting));
 const told = scope && worldFromAnswer(await answerOf(worldPrompt(scope), setting), scope);
 
-const duchy = told && worldMap({ world: told.world, cellSize: scope.across / 60 });
+const duchy = told && worldMap({ world: told.world, cellSize: scope.across / 160 });
 if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(sentenceOf(problem));
 // #endregion
 

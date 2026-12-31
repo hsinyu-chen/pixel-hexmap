@@ -2,7 +2,7 @@ const beside = (from: string, direction: string, unit: string, distance: number)
 
 /** What a model answers to `scopePrompt` for a small duchy by the sea. */
 export const DUCHY_SCOPE = {
-  map_of: 'Harrowgate and its land', extent: 'land', in_it: ['Harrowgate', 'Saltmouth', 'The Harrow'], plan: 'A city, its harbour and the land between them.', across: 90, unit: 'km', climate: 'temperate', age: 'Horses and carts.', style: 'medieval', ways: 'tracks', between: 'farmland', outside: [],
+  scale: 'world', map_of: 'Harrowgate and its land', in_it: ['Harrowgate', 'Saltmouth', 'The Harrow'], plan: 'A city, its harbour and the land between them.', climate: 'temperate', age: 'Horses and carts.', style: 'medieval', ways: 'tracks', between: 'farmland', outside: [],
   lands: ['The Eastern Mountains', 'The Fields', "The Kings' Wood"], places: [{ name: 'Harrowgate', inside: [] }, { name: 'Saltmouth', inside: [] }], lakes: [], rivers: ['The Harrow'], sea: ['west'], contradictions: [],
 };
 

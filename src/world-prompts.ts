@@ -47,26 +47,33 @@ const CLIMATE_SUBJECTS: Readonly<Record<ClimateName, string>> = {
   alpine: 'high up and cool',
 };
 
-/** What a map can be of, in the words of a model, how many kilometres across that can be, and what is usual. */
-export const EXTENTS = {
-  land: { subject: 'a country, a province, a county, islands, any region with towns in it', least: 1, most: 20000, usual: { across: 200, unit: 'km' } },
-  town: { subject: 'a city, a town, a village, a base: it has quarters and buildings in it, and no other town', least: 0.1, most: 60, usual: { across: 4000, unit: 'm' } },
-  site: { subject: 'a school, a castle, a station, an estate: it has buildings and yards in it', least: 0.02, most: 10, usual: { across: 600, unit: 'm' } },
-} as const satisfies Readonly<Record<string, { readonly subject: string; readonly least: number; readonly most: number; readonly usual: Pick<WorldScope, 'across' | 'unit'> }>>;
+/** What a map can be of, in the words of a model, and how far across it goes at first. `hasTowns` is for one with whole towns on it. */
+export const SCALES = {
+  world: { hasTowns: true, across: 800, unit: 'km', subject: 'a world, a country, a region: it has more than one town in it, or lands to go to' },
+  town: { hasTowns: false, across: 5000, unit: 'm', subject: 'one town, village, school, castle, base or ship, with what is right around it' },
+} as const satisfies Readonly<Record<string, Pick<WorldScope, 'across' | 'unit'> & { readonly hasTowns: boolean; readonly subject: string }>>;
 
-/** What is between the places of a map that a setting has no names for, in the words of a model, and which extents have it. */
+export type ScaleName = keyof typeof SCALES;
+
+/** What a map of each scale is of where nobody says it, in the words of a model. */
+const MAP_OF: Readonly<Record<ScaleName, string>> = {
+  world: 'the name of the smallest one in the setting that has more than one town or land in it, and all the places the story plays in or can go to',
+  town: 'the name of the one that the story plays in now',
+};
+
+/** What is between the places of a map that a setting has no names for, in the words of a model, and whether that is on a map with whole towns on it. */
 export const BETWEEN = {
-  farmland: { extents: ['land'], subject: 'farms and villages' },
-  wilderness: { extents: ['land'], subject: 'land that nobody lives on' },
-  streets: { extents: ['town', 'site'], subject: 'streets with houses on them, as inside a town' },
-  yards: { extents: ['town', 'site'], subject: 'yards, gardens and open ground, as around a school or a castle' },
-  halls: { extents: ['town', 'site'], subject: 'halls, cabins and corridors, as in a station, a ship or under the ground' },
-} as const satisfies Readonly<Record<Between, { readonly extents: readonly (keyof typeof EXTENTS)[]; readonly subject: string }>>;
+  farmland: { hasTowns: true, subject: 'farms and villages' },
+  wilderness: { hasTowns: true, subject: 'land that nobody lives on' },
+  streets: { hasTowns: false, subject: 'streets with houses on them, as inside a town' },
+  yards: { hasTowns: false, subject: 'yards, gardens and open ground, as around a school or a castle' },
+  halls: { hasTowns: false, subject: 'halls, cabins and corridors, as in a station, a ship or under the ground' },
+} as const satisfies Readonly<Record<Between, { readonly hasTowns: boolean; readonly subject: string }>>;
 
 /** What can cover a land of a world, by what that has between its places: only what people made all of is built over. */
 export function coversOf(between: Between): readonly (keyof typeof COVERS)[] {
   const all = Object.keys(COVERS) as (keyof typeof COVERS)[];
-  return BETWEEN[between].extents.some(extent => extent === 'land') ? all.filter(cover => cover !== 'built') : all;
+  return BETWEEN[between].hasTowns ? all.filter(cover => cover !== 'built') : all;
 }
 
 const WAY_SUBJECTS: Readonly<Record<Ways, string>> = {
@@ -105,6 +112,8 @@ export interface WorldScope {
   readonly mapOf: string;
   /** How far it is from one side to the other. */
   readonly across: number;
+  /** How far across a model was told that it goes, where `fittedScope` has made it another size since. */
+  readonly askedAcross?: number;
   readonly unit: 'km' | 'm';
   /** The sides the sea is on; null where nobody said, and then it is where the places by the sea have it. */
   readonly sea: readonly (keyof typeof DIRECTIONS)[] | null;
@@ -124,20 +133,19 @@ export interface WorldScope {
 /**
  * What to ask a model first for the map of a setting: what the map shows and by what rules. The system message, and the JSON Schema of its answer. The
  * user message is the setting. A long one can go first there, with the text of the system message after it: some models think before they answer only then.
- * `of` is what the map is to show; without it the model picks the part that the story plays in.
+ * `of` is what the map is to show; without it that is the world that the story goes through or the one town that it stays in, by `scale`, or else as the
+ * model picks.
  */
-export function scopePrompt(of?: string): { readonly system: string; readonly schema: object } {
+export function scopePrompt(of?: string, scale?: ScaleName): { readonly system: string; readonly schema: object } {
   const it = of ?? 'map_of';
   return {
     system: `You read the setting of a story and list what one map of it shows, for a program that draws the map.
 Places lie inside each other: each has smaller ones in it, and is itself in a larger one. This map shows one of them${of === undefined ? '' : `, ${of}`}: the parts that it is divided into, and what is in these as points. What is inside such a point is too small for this map, however much the setting tells of it, and what is not in ${it} is off it.
-map_of: ${of === undefined ? 'the name of what the map shows: the smallest one in the setting that all the places the story plays in, or goes to, are in.' : of}
-extent: what ${it} is, one of
-${listed(subjectsOf(EXTENTS))}
+scale: ${scale !== undefined ? `${scale}, which is ${SCALES[scale].subject}` : `${of === undefined ? 'what the story needs a map of: town only where all of it stays in one, and world also where it begins in a small place and has not left that yet. One of' : `what ${it} is, one of`}
+${listed(subjectsOf(SCALES))}`}
+map_of: ${of ?? `${scale === undefined ? 'the name of that: of the smallest one in the setting that all the places the story plays in, or can go to, are in' : MAP_OF[scale]}.`}
 in_it: the names of all that the setting has in ${it}: its parts, its places and what is in those, its waters. What is beside ${it} or farther off is not in it.
 plan: two or three short sentences: what ${it} is, how large that is, and what the map shows of it.
-unit: km where one is on the way for hours or days, m where one walks across in minutes.
-across: how far it is from one side of ${it} to the other, in that unit. Where the setting does not say, what is usual.
 climate: of most of it, one of
 ${listed(CLIMATE_SUBJECTS)}
 age: in one sentence, what the people there can build and how they travel.
@@ -150,19 +158,16 @@ ${listed(subjectsOf(BETWEEN))}
 Then the names in the setting, each in one of these lists only, copied letter by letter and never translated. A list with nothing in it is empty.
 outside: what is not in ${it}: what that is itself in, and what lies beside it or farther off.
 lands: what has an area in ${it}: the domains, provinces or quarters it is divided into, a wood, a plain, a range of mountains. On a map with towns on it, a town or a village is not a land but a place, also where it is one of the parts that ${it} is divided into.
-places: what is a point in ${it}, in all of its lands, the most important first: a town, a village, a building on its own, a pass, a monument. inside: the names of what the setting has in it: its quarters, its buildings, its rooms.
+places: what is a point in ${it}, in all of its lands, the one that the protagonist is in first and then the most important: a town, a village, a building on its own, a pass, a monument. inside: the names of what the setting has in it: its quarters, its buildings, its rooms.
 lakes, rivers: the waters of ${it}.
 sea: the sides of ${it} that the setting says the sea is on, of ${SIDES.join(', ')}.
 contradictions: what the setting says of places or ways on this map that cannot all be true, each in one sentence in the language of the setting.
 ${JSON_ONLY}`,
     schema: allOf({
+      scale: oneOf(scale === undefined ? Object.keys(SCALES) : [scale]),
       map_of: of === undefined ? text(80) : oneOf([of]),
-      extent: oneOf(Object.keys(EXTENTS)),
       in_it: upTo(MOST.within, text(60)),
       plan: text(500),
-      // Before `across`: a model that has not written the unit yet wants it right after the number, and where only a number fits it goes on with more digits.
-      unit: oneOf(['km', 'm']),
-      across: whole(1, 20000),
       climate: oneOf(Object.keys(CLIMATES)),
       age: text(300),
       style: oneOf(Object.keys(STYLES_SAID)),

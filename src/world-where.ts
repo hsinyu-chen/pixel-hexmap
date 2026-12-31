@@ -43,8 +43,8 @@ export interface Spot {
 const SLACK = { distance: 0.2, direction: 0.92 } as const;
 /** How far from another a thing is that nobody says a distance of, by how far it is across the map. */
 export const USUAL_OFF = 0.25;
-/** What is farther from the first than so many times across the map is not on it. */
-export const FARTHEST = 3;
+/** What is farther from the first place than so many times across the map is not on it. */
+export const FARTHEST = 1.5;
 /** How far a land goes past the places in it, how far of the way to the nearest place that is not in it, and how far of the way across the map at least where it goes less far for that. */
 const ROOM = { within: 1.15, toOthers: 0.8, least: 0.05 } as const;
 /** The cosine of how far off a side one still goes toward it. */
@@ -77,8 +77,7 @@ const shoreOf = (one: Placed, other: Placed) => (one.radius === 0 || other.radiu
 /**
  * Where each of `things` is, in their order, by what is said of where they are from each other: what the first of them is placed by in the end, or
  * else the first place that is by nothing, is at 0, 0.
- * What cannot be true of one is told to `report`, and it is put where the first that is said of it has it, or the second where that would have it in the lake that it is off. The map is about `across` from side to side:
- * a point that is said to be farther off than {@link FARTHEST} has it is told too, and is no farther, while a land or a lake is as far as it is said to be.
+ * What cannot be true of one is told to `report`, and it is put where the first that is said of it has it, or the second where that would have it in the lake that it is off. The map is about `across` from side to side.
  * What `known` has the number of is at its point there, whatever is said of it, and the first is placed as the others are where all that it is said to be from
  * is known. `usual` has where all of them are without that: what is still there, with all that it is said to be from, is as it always was.
  */
@@ -197,10 +196,7 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     }
     const { at: point, by } = spotOf();
     reasons[i] = by;
-    const [far, most] = [farFrom(origin, point), across * FARTHEST];
-    const isNear = far <= most || things[i].radius > 0;
-    if (!isNear && (!given || isUsual(start))) report({ code: 'too-far', of: 'place', name: things[i].name, times: far / across });
-    points[i] = given ?? (isNear ? point : moved(origin, along([point.x - origin.x, point.y - origin.y]), most));
+    points[i] = given ?? point;
   };
   const isFree = (i: number) => saidOf(i).length === 0;
   const chain = new Set(things.length > 0 ? [0] : []);
@@ -228,7 +224,7 @@ export function placed(things: readonly Placed[], across: number, report: (probl
       const { i } = waiting.find(one => isFree(one.i)) ?? waiting[0];
       put(i, [], () => {
         report({ code: 'unconnected', of: things[i].of, name: things[i].name });
-        return { at: somewhere(origin, across * USUAL_OFF + shoresOf(things[i]), things[i]), by: [] };
+        return { at: somewhere(points[0] ?? origin, across * USUAL_OFF + shoresOf(things[i]), things[i]), by: [] };
       });
     }
   }

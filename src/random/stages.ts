@@ -79,9 +79,11 @@ export function stagesOf(sizes: readonly First[]): readonly Stage[] {
 /**
  * The frame for a map of `world` that shows `shown` now, and is to have all of the world on it: `shown` itself where it has, or as many whole cells more as are missing.
  * Put it at the end of the frames that the map had, and `worldMap` with all of them leaves what is on the map where it is.
+ * Without `shown` it is the frame that `worldMap` takes by itself: how large a map will be with cells of some size can be told from that before it is made.
  */
-export function frameFor(world: World, cellSize: number, shown: WorldFrame): WorldFrame {
+export function frameFor(world: World, cellSize: number, shown?: WorldFrame): WorldFrame {
   const wanted = frameOf(world, cellSize);
+  if (!shown) return wanted;
   if (wanted.left >= shown.left && wanted.top >= shown.top && wanted.right <= shown.right && wanted.bottom <= shown.bottom) return shown;
   const left = shown.left - stepsTo((shown.left - wanted.left) / cellSize) * cellSize;
   const top = shown.top - stepsTo((shown.top - wanted.top) / cellSize, ROWS) * cellSize;

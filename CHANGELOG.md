@@ -2,6 +2,16 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## 1.10.0
+
+- `scopePrompt` has a model pick what the map is of, one of the two `SCALES`: the `world` that the story goes through, or the one `town` that it stays in. It no longer asks how far across the map goes. A setting that tells of all the world gave a map of all the world, with the town of the story and all around it in one cell. `scope.across` and `scope.unit` are those of the scale, 800 km or 5000 metres. `scopeFromAnswer` reads the answers to this question, and none that you kept of the last one. [More](README.md#a-world).
+- `scopePrompt(of, scale)` leaves the model no choice of the scale. `isTownOfMore` tells of a first answer with one town where the setting has more around it, which is to be asked again for the `world`. `fittedScope` has a map of a town finer where its places are as near to each other as rooms. [More](README.md#a-world).
+- A place that is said to be more than one and a half times as far from the first one as the map goes across is not on it, and neither is such a land or lake; these were not from three times as far on. `told.outside` has it with its direction and the point `at` that it would have, and the problem `too-far` has `from`, `direction` and `distance` beside `times`. A place was put nearer, and made the map three times as large. Points that you give to `worldFromTold` are on the map as before.
+- A walled city goes less far on the side of a place that the world has two or three cells from its middle, so that the place is outside of the wall. A village there was among the houses of the city. What is right beside the middle, such as a palace, is inside the wall as before, with what is right beside that, and a map without such places is as it was.
+- `scopePrompt` asks for the place that the protagonist is in before the others, so that all is counted from there.
+- A distance of more than a billion is read as none.
+- `frameFor` tells without its third argument what `worldMap` will show, so the size of a map can be known before it is made.
+
 ## 1.9.0
 
 - A `ferry` is a new kind of terrain: a cell of the water beside the shore with a jetty and a boat, in every style. In a river one cell wide it has a jetty on both shores. The water in it is that beside it. With `ferry` a recipe of your own is one, with one of nine boats. `fartherSource` keeps a built-in one, and `closerWorld` has the water there alone. [More](README.md#ferries).

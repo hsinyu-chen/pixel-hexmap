@@ -143,15 +143,14 @@ describe('placed', () => {
     }
   });
 
-  it('keeps on the map what is said to be far off it, and says so', () => {
-    const { at, problems } = put(thing('A'), thing('B', by('A', 'east', 20000)), thing('C', by('B', 'east', 700)), thing('D', by('A', 'west', 500)));
-    expect(at).toEqual({ A: [0, 0], B: [720, 0], C: [720, 0], D: [-500, 0] });
-    expect(problems).toEqual(['B is said to be 83 times as far away as the map goes; it is nearer on it.', 'C is said to be 6 times as far away as the map goes; it is nearer on it.']);
+  it('leaves all as far off as it is said to be', () => {
+    const { at, problems } = put(thing('A'), thing('B', by('A', 'east', 20000)), thing('C', by('B', 'east', 700)), land('Moor', 30, by('A', 'east', 2000)), { ...land('Mere', 25, by('Moor', 'east', 100)), of: 'lake' as const });
+    expect([at, problems]).toEqual([{ A: [0, 0], B: [20000, 0], C: [20700, 0], Moor: [2000, 0], Mere: [2125, 0] }, []]);
   });
 
-  it('leaves a land and a lake as far off as they are said to be', () => {
-    const { at, problems } = put(thing('A'), land('Moor', 30, by('A', 'east', 2000)), { ...land('Mere', 25, by('Moor', 'east', 100)), of: 'lake' as const });
-    expect([at, problems]).toEqual([{ A: [0, 0], Moor: [2000, 0], Mere: [2125, 0] }, []]);
+  it('puts what nothing is said of near the first, also where that is far from what all is counted from', () => {
+    const { points, problems } = put(thing('A', by('Moor', 'south', 900)), thing('B'), land('Moor', 30));
+    expect([far(points[0], points[1]), problems]).toEqual([expect.closeTo(60), ['Nothing says where B is from anything else on the map.']]);
   });
 
   it('puts what hangs together with nothing, or in a circle, near the others, and says so', () => {

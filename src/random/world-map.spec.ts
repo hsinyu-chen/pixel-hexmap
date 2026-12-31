@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { centerOf, neighborsOf } from '../hex-layout.js';
 import { kindsAt } from '../styles.js';
 import { hash } from '../tile-noise.js';
-import { DEFAULT_BIOMES, frameFor, sentenceOf, worldMap, type World, type WorldFrame, type WorldMap, type WorldMapSettings } from './index.js';
+import { DEFAULT_BIOMES, frameFor, sentenceOf, worldMap, type World, type WorldFrame, type WorldMap, type WorldMapSettings, type WorldPlace } from './index.js';
 
 const SEEDS = Array.from({ length: 6 }, (_, seed) => seed);
 const at = (x: number, y: number) => ({ x, y });
@@ -181,6 +181,25 @@ describe('worldMap', () => {
       const walls = new Set(around(made, made.places[0], 3));
       expect(made.villages.filter(village => walls.has(village))).toEqual([]);
       expect(made.roads.flat()).not.toContain(made.places[1]);
+    }
+  });
+
+  it('has what is near a walled city outside of its wall, which has houses in it all the same, and the palace beside its middle inside', () => {
+    const capital: WorldPlace = { name: 'Capital', at: at(0, 0), kind: 'city', walled: true };
+    const palace: WorldPlace = { name: 'The Palace', at: at(5, 0), kind: 'castle' };
+    const others: readonly WorldPlace[] = [{ name: 'Millbrook', at: at(-10, 0), kind: 'village' }, { name: 'The Tor', at: at(0, 15), kind: 'spot' }, { name: 'Eastgate', at: at(20, 0), kind: 'town' }];
+    /** The cells that one comes to from the middle of the city without going through its wall. */
+    const inWall = (made: WorldMap) => {
+      const cells = new Set([made.places[0]]);
+      for (const cell of cells) for (const next of neighborsOf(made.map, cell)) if (!['wall', 'gate'].includes(lookAt(made, next))) cells.add(next);
+      return cells;
+    };
+    for (const seed of SEEDS) for (const more of [...others.map(other => [other]), [palace, others[0]], [palace, ...others]]) {
+      const made = of({ places: [capital, ...more], width: 300, height: 300 }, { cellSize: 5, seed, streams: 0 });
+      const within = inWall(made), told = `${more.map(({ name }) => name).join()} ${seed}`;
+      expect(within.size, told).toBeLessThan(20);
+      expect(more.filter((_, i) => within.has(made.places[i + 1])).map(({ name }) => name), told).toEqual(more.includes(palace) ? ['The Palace'] : []);
+      expect([...within].filter(cell => lookAt(made, cell) === 'city').length, told).toBeGreaterThan(5);
     }
   });
 
@@ -505,6 +524,7 @@ describe('worldMap', () => {
     it('tells a frame that has all of the first in whole cells, and two rows at a time to the north', () => {
       const [{ frame }] = made;
       expect(frameFor(COUNTRY, cellSize, frame)).toBe(frame);
+      expect(frameFor(COUNTRY, cellSize)).toEqual(of(COUNTRY, { cellSize }).frame);
       const { all, map } = grown(beyond(-301, -302), 0, [frame]);
       const [west, north] = [(frame.left - all[1].left) / cellSize, (frame.top - all[1].top) / cellSize];
       expect(west).toBeGreaterThan(0);

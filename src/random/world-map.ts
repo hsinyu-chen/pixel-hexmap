@@ -215,16 +215,36 @@ const PLANS: Readonly<Record<WorldPlaceKind, { readonly middle?: 'structure' | '
   spot: {},
 };
 
+/** How far from its middle a walled city goes, in steps; the wall is around that. */
+const WALLED = 2;
+
+/**
+ * The cells within the wall of the city at `site`. What is right beside its middle is in it, such as a palace, a gate or a suburb, and so is what is right
+ * beside one of those. Any other of `sites` is outside, with a cell for the wall between: the city goes less far on that side.
+ */
+function withinWall(grid: Grid, site: number, sites: readonly number[]): ReadonlySet<number> {
+  const { neighbours } = grid;
+  const steps = stepsFrom(grid, site, WALLED);
+  const own = [site, ...neighbours[site].filter(cell => sites.includes(cell))];
+  const others = sites.filter(other => !own.includes(other) && !neighbours[other].some(cell => cell !== site && own.includes(cell)));
+  const barred = new Set(others.flatMap(other => [other, ...neighbours[other]]));
+  const within = new Set([site]);
+  // A set goes on to what is added to it meanwhile.
+  for (const cell of within) for (const next of neighbours[cell]) if (steps.has(next) && !barred.has(next)) within.add(next);
+  return within;
+}
+
 /** Puts what stands around `sites` on the map, in the cells that `isFree` holds for: the houses of all, then the walls, which so have no gaps. */
 function surround(grid: Grid, sites: readonly number[], places: readonly WorldPlace[], put: Put, isRoad: ReadonlySet<number>, isFree: (cell: number) => boolean, isChosen: (cell: number) => boolean): void {
   const walls: number[] = [];
   for (const [i, { kind, walled }] of places.entries()) {
     const { houses, far = 0 } = PLANS[kind];
     if (!houses) continue;
-    const isWalled = walled === true && houses === 'city';
-    const around = [...stepsFrom(grid, sites[i], isWalled ? far + 2 : far)].filter(([cell]) => isFree(cell));
-    if (isWalled) walls.push(...around.filter(([, steps]) => steps === far + 2).map(([cell]) => cell));
-    put(houses, around.filter(([cell, steps]) => !isRoad.has(cell) && (isWalled ? steps < far + 2 : houses === 'city' || isChosen(cell))).map(([cell]) => cell));
+    if (walled === true && houses === 'city') {
+      const within = withinWall(grid, sites[i], sites);
+      walls.push(...[...within].flatMap(cell => grid.neighbours[cell]).filter(cell => !within.has(cell) && isFree(cell)));
+      put(houses, [...within].filter(cell => isFree(cell) && !isRoad.has(cell)));
+    } else put(houses, [...stepsFrom(grid, sites[i], far).keys()].filter(cell => isFree(cell) && !isRoad.has(cell) && (houses === 'city' || isChosen(cell))));
   }
   put('gate', walls.filter(cell => isRoad.has(cell)));
   put('wall', walls.filter(cell => !isRoad.has(cell)));

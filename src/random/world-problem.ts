@@ -1,4 +1,5 @@
 import type { COVERS, LENGTHS, SIZES } from '../world-prompts.js';
+import type { Direction } from './world.js';
 
 /** What a thing of a world is. Two of them can have the same name, such as a lake and the river that comes out of it. */
 export type ThingKind = 'place' | 'land' | 'lake' | 'river';
@@ -29,8 +30,8 @@ export type MapProblem =
   | Told<'contradiction', Solid> & { readonly from: string; readonly other: string }
   /** It is an island, and there is no water between it and the land `from` where the setting has it. */
   | Told<'no-strait', 'land'> & { readonly from: string }
-  /** It is said to be so many `times` as far away as the map goes, and is nearer on it. */
-  | Told<'too-far', 'place'> & { readonly times: number }
+  /** It is not on the map, but `distance` to the `direction` of `from`, the first place: so many `times` as far as the map goes. */
+  | Told<'too-far', Solid> & { readonly times: number; readonly from: string; readonly direction: Direction; readonly distance: number }
   /** Nothing says where it is from anything else on the map; it is on it all the same. */
   | Told<'unconnected', Solid>
   /** It is so many `units` of the world from where it was to be: there is water, or another place, all around there. */
@@ -60,7 +61,7 @@ export function sentenceOf(problem: MapProblem): string {
     case 'unfit-cover': return `What covers ${name} does not go with this map, so it is taken for ${problem.taken}.`;
     case 'contradiction': return `${name} cannot be both where it is said to be from ${problem.from} and from ${problem.other}; it is placed by ${problem.from}.`;
     case 'no-strait': return `There is no room for water between ${name}, which is an island, and ${problem.from}.`;
-    case 'too-far': return `${name} is said to be ${Math.round(problem.times)} times as far away as the map goes; it is nearer on it.`;
+    case 'too-far': return `${name} is about ${Math.round(problem.distance)} from ${problem.from}, to the ${problem.direction}: too far away to be on the map.`;
     case 'unconnected': return `Nothing says where ${name} is from anything else on the map.`;
     case 'moved': return `${name} is ${Math.round(problem.units)} from where it was to be: there is water, or another place, all around there.`;
     case 'off-map': return `${name} is outside of the map.`;

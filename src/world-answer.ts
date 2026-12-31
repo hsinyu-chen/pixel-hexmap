@@ -6,15 +6,19 @@ import { DIRECTIONS, WAYS, type Direction, type World, type WorldRiver } from '.
 import type { MapProblem } from './random/world-problem.js';
 import type { StyleId } from './styles.js';
 import { clamp, isRecord } from './tile-values.js';
-import { BETWEEN, COVERS, EXTENTS, HEIGHTS, LENGTHS, MOST, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
+import { BETWEEN, COVERS, HEIGHTS, LENGTHS, MOST, SCALES, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
 import { distanceSaid, isDistance } from './world-said.js';
 import { FARTHEST, USUAL_OFF, apart, guessesOf, harboured, isSamePoint, isWordless, offLand, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
 
 const DIRECTION_NAMES = Object.keys(DIRECTIONS) as readonly Direction[];
-/** With more than `far` times as far as the map goes the unit was not meant, where the number alone is at least `near` of that. */
+/** Without the words of the setting for it, and with more than `far` times as far as the map goes, the unit was not meant where the number alone is at least `near` of that. */
 const MISREAD = { far: 1.5, near: 0.1 } as const;
 /** How far the other way a map goes at least, against its longer side. */
 const NARROW = 0.6;
+/** Two places that are nearer to each other than this part of how far the map goes lie as good as in one spot of it. */
+const ONE_SPOT = 1 / 50;
+/** As many things as a map shows apart from each other at least, where the setting has them. */
+const LEAST_SHOWN = 3;
 
 /** What a model decided that a map of a setting shows. */
 export interface PlannedScope extends WorldScope {
@@ -94,17 +98,18 @@ export interface PlannedWorld {
   readonly lands: readonly Located[];
   /** In the order of the lakes of the world. */
   readonly lakes: readonly Located[];
-  /** What lies around the map, and which way one leaves for it. */
-  readonly outside: readonly { readonly name: string; readonly direction: Direction }[];
+  /** What lies around the map, and which way one leaves for it. `at` is where it would be, for what was told of like the things on the map and is too far away. */
+  readonly outside: readonly { readonly name: string; readonly direction: Direction; readonly at?: MapPoint }[];
   /** What was said of where things are that cannot be so, and the lands with a size that is none or a cover that is not for such a map. What concerns a thing that is not in the scope is left out. */
   readonly problems: readonly MapProblem[];
 }
 
-/** What `answer`, the parsed answer of a model asked with `scopePrompt`, says. What cannot be read is as usual; a map without a name has that of its first place. Null without a size for the map and a place on it. */
+/** What `answer`, the parsed answer of a model asked with `scopePrompt`, says. What cannot be read is as usual; a map without a name has that of its first place. Null without a place on it. */
 export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   if (!isRecord(answer)) return null;
-  const { map_of, extent, in_it, across, unit, sea, climate, ways, between, age, style, contradictions } = answer;
+  const { map_of, scale, in_it, sea, climate, ways, between, age, style, contradictions } = answer;
   const mapOf = textOf(map_of);
+  const { hasTowns, across, unit } = SCALES[isKeyOf(SCALES, scale) ? scale : 'world'];
   const sides = namesOf(sea, DIRECTION_NAMES.length).filter(isOneOf(DIRECTION_NAMES));
   const isOther = (name: string) => name !== '' && name !== mapOf;
   const outside = namesOf(answer['outside'], MOST.outside).filter(isOther);
@@ -112,10 +117,12 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   const listed = eachOnce(answer['places'], MOST.places).map(({ name, inside }): ScopedPlace => ({ name: textOf(name), inside: namesOf(inside, MOST.inside) })).filter(({ name }) => name !== '');
   // Where the one that the map is of is listed too, what is inside it is on the map, and the others are beside it unless they were said to be in it.
   // Nothing is in itself: where that was said, it was of something larger.
-  const within = (listed.find(({ name }) => name === mapOf)?.inside ?? []).filter(isOther);
+  const own = listed.find(({ name }) => name === mapOf)?.inside ?? [];
+  // A map with whole towns on it can be named after one of them: what is inside that is too small for it, and the others are not beside the map.
+  const isTown = hasTowns && ![...listed.map(({ name }) => name), ...['lands', 'lakes', 'rivers'].flatMap(key => namesOf(answer[key], MOST.places))].some(name => name !== mapOf && own.includes(name));
+  const within = isTown ? [] : own.filter(isOther);
   const inIt = namesOf(in_it, MOST.within);
   const isPart = (name: string) => within.length === 0 || within.includes(name) || (!inIt.includes(mapOf) && inIt.includes(name));
-  const hasBeside = listed.some(({ name }) => name !== mapOf && !isPart(name));
   const onMap = (key: string, most: number) => namesOf(answer[key], most).filter(isOnMap);
   const [lands, lakes, rivers] = [onMap('lands', MOST.grounds).filter(isPart), onMap('lakes', MOST.waters), onMap('rivers', MOST.waters)];
   const points = listed.filter(({ name }) => isOnMap(name) && isPart(name) && !lands.includes(name));
@@ -125,16 +132,17 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   const others = [...new Set([...within, ...inLands])].filter(name => isOnMap(name) && !known.has(name));
   const inLand = [...points, ...others.map((name): ScopedPlace => ({ name, inside: [] }))];
   // Some models name a map after the place in its middle: that has no other place inside it then, and other things around it.
-  const isNamedAfterPlace = (within.length === 0 || inLand.length === 0) && inLand.length + lands.length + lakes.length + rivers.length > 0;
-  const places = isNamedAfterPlace ? [...listed.filter(({ name }) => name === mapOf).map(({ name }): ScopedPlace => ({ name, inside: [] })), ...inLand] : inLand;
-  if (!(typeof across === 'number' && across > 0) || places.length === 0) return null;
+  const isNamedAfterPlace = isTown || ((within.length === 0 || inLand.length === 0) && inLand.length + lands.length + lakes.length + rivers.length > 0);
+  const places = isNamedAfterPlace ? [...listed.filter(({ name }) => name === mapOf).map(({ name }): ScopedPlace => ({ name, inside: isTown ? own.filter(isOther) : [] })), ...inLand] : inLand;
+  if (places.length === 0) return null;
   return {
     mapOf: mapOf || places[0].name,
-    ...sizeOf(across, unit === 'm' ? 'm' : 'km', isKeyOf(EXTENTS, extent) ? extent : 'land', isKeyOf(BETWEEN, between) ? between : null, hasBeside),
+    across,
+    unit,
     sea: sides.length > 0 ? sides : null,
     climate: isOneOf(Object.keys(CLIMATES) as readonly ClimateName[])(climate) ? climate : 'temperate',
     ways: isOneOf(WAYS)(ways) ? ways : 'tracks',
-    between: isKeyOf(BETWEEN, between) ? between : 'farmland',
+    between: isKeyOf(BETWEEN, between) && BETWEEN[between].hasTowns === hasTowns ? between : hasTowns ? 'farmland' : 'streets',
     age: textOf(age),
     style: isKeyOf(STYLE_SUBJECTS, style) ? style : null,
     lands,
@@ -146,17 +154,35 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   };
 }
 
+/** How many things outside of a town make the setting one of more than that town. */
+const AROUND = 3;
+
+/** Whether `scope` is of one town though the setting tells of more around it, where the story can go: ask once more then, for a map of the `world`. */
+export function isTownOfMore({ across, unit, outside }: PlannedScope): boolean {
+  return across === SCALES.town.across && unit === SCALES.town.unit && outside.length >= AROUND;
+}
+
+/** How far across a map of a building is, or of a town where its places are as near to each other as rooms. */
+const BUILDING = 1000;
+
 /**
- * How far across a map of an `extent` is. Where that cannot be as large, or as small, as it was said to be, one of the two is wrong, and what is `between`
- * the places tells which: the size stands where that is found on a map of such a size, and is what is usual where it is not. With `hasBeside` it was taken
- * for something larger, which has what is beside it too, and is no larger than usual.
+ * `scope` with a map of one town as large as it has to be for what `answer`, that to `worldPrompt`, says of how far apart things are: finer where a place would
+ * lie in one spot with the first one, as in a school or a station, as long as that leaves enough on it.
  */
-function sizeOf(across: number, unit: 'km' | 'm', extent: keyof typeof EXTENTS, between: keyof typeof BETWEEN | null, hasBeside: boolean): Pick<WorldScope, 'across' | 'unit'> {
-  const far = across * LENGTHS[unit];
-  const { least, usual } = EXTENTS[extent];
-  const canBe = (one: keyof typeof EXTENTS) => far >= EXTENTS[one].least && far <= EXTENTS[one].most;
-  const stands = hasBeside ? far >= least && far <= usual.across * LENGTHS[usual.unit] : canBe(extent) || (between !== null && BETWEEN[between].extents.some(canBe));
-  return stands ? { across, unit } : usual;
+export function fittedScope<T extends WorldScope>(answer: unknown, scope: T): T {
+  if (scope.across !== SCALES.town.across || scope.unit !== SCALES.town.unit) return scope;
+  const finer: T = { ...scope, across: BUILDING, askedAcross: scope.across };
+  const [now, then] = [scope, finer].map(each => ({ planned: worldFromAnswer(answer, each), across: each.across })).map(({ planned, across }) => planned && shownOn(planned.world, across));
+  return now?.isCrowded && then && !then.isCrowded && then.shown >= Math.min(LEAST_SHOWN, now.shown) ? finer : scope;
+}
+
+/** Whether a place of `world` lies in one spot with the first, and how many things of it lie apart from each other, on a map that goes `across`. What is at the very point of another belongs there. */
+function shownOn({ places, grounds = [], lakes = [] }: World, across: number): { readonly isCrowded: boolean; readonly shown: number } {
+  const isNear = (one: MapPoint, other: MapPoint) => farFrom(one, other) <= across * ONE_SPOT;
+  const apart: MapPoint[] = [];
+  for (const { at } of [...places, ...grounds, ...lakes]) if (!apart.some(other => isNear(other, at))) apart.push(at);
+  const [{ at: first }] = places;
+  return { isCrowded: places.some(({ at }) => !isSamePoint(at, first, across) && isNear(at, first)), shown: apart.length };
 }
 
 /** What `answer`, the parsed answer of a model asked with `worldPrompt` for `scope`, describes. What cannot be read is left out; null where that leaves no place. */
@@ -279,12 +305,13 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
     if (land !== undefined) report({ code: 'no-strait', of: 'land', name: all[island].name, from: all[land].name });
   }
   const lakes = saidLakes.filter((_, i) => isOn[places.length + saidGrounds.length + i]);
-  const beyond = all.flatMap(({ name }, i) => (isOn[i] ? [] : [{ name, direction: sideOf(spots[i].at, originOf(spots)) }]));
+  const beyond = all.flatMap(({ name }, i) => (isOn[i] ? [] : [{ name, direction: sideOf(settled[i], settled[0]), at: settled[i] }]));
   const [things, points] = [all.filter((_, i) => isOn[i]), settled.filter((_, i) => isOn[i])];
+  const sites = places.filter((_, i) => isOn[i]);
   // The setting says the same of a thing wherever that is now.
   const located = usual.spots.map((spot, i): Located => locatedAt(all[i].name, spot, all)).filter((_, i) => isOn[i]);
-  const harbours = points.filter((_, i) => places[i]?.bySea);
-  const sea = scope.sea ?? (harbours.length === 0 ? [] : [openSideOf(harbours, points.filter((_, i) => !places[i]?.bySea))]);
+  const harbours = points.filter((_, i) => sites[i]?.bySea);
+  const sea = scope.sea ?? (harbours.length === 0 ? [] : [openSideOf(harbours, points.filter((_, i) => !sites[i]?.bySea))]);
   const pointOf = new Map(things.map(({ name }, i) => [name, points[i]] as const).reverse());
   const isBeyond = (name: string) => beyond.some(other => other.name === name);
   const listed = listedIn(scope);
@@ -308,17 +335,17 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
       ways: scope.ways,
       between: scope.between,
       climate: CLIMATES[scope.climate],
-      places: places.map(({ name, kind, walled, bySea }, i) => ({ name, at: points[i], kind, ...(walled && { walled }), ...(bySea && { bySea }) })),
+      places: sites.map(({ name, kind, walled, bySea }, i) => ({ name, at: points[i], kind, ...(walled && { walled }), ...(bySea && { bySea }) })),
       grounds: grounds.map(({ radius, nature, index }, i) => {
         const island = islands.find(other => other.index === index);
-        return { at: points[places.length + i], ...nature, ...(island ? { island: true, radius: island.radius } : { radius }) };
+        return { at: points[sites.length + i], ...nature, ...(island ? { island: true, radius: island.radius } : { radius }) };
       }),
-      lakes: lakes.map(({ name, radius }, i) => ({ name, radius, at: points[places.length + grounds.length + i] })),
+      lakes: lakes.map(({ name, radius }, i) => ({ name, radius, at: points[sites.length + grounds.length + i] })),
       rivers,
     },
-    places: places.map(({ name, about }, i) => ({ ...located[i], about, inside: scope.places.find(place => place.name === name)?.inside ?? [] })),
-    lands: located.slice(places.length, places.length + grounds.length),
-    lakes: located.slice(places.length + grounds.length),
+    places: sites.map(({ name, about }, i) => ({ ...located[i], about, inside: scope.places.find(place => place.name === name)?.inside ?? [] })),
+    lands: located.slice(sites.length, sites.length + grounds.length),
+    lakes: located.slice(sites.length + grounds.length),
     outside: [...told.outside.filter(({ name }) => !isBeyond(name)), ...beyond],
     problems,
   };
@@ -329,7 +356,7 @@ interface Layout {
   /** As they are said to be from each other, before any harbour is on the shore of its island. */
   readonly spots: readonly Spot[];
   readonly settled: readonly MapPoint[];
-  /** The map of a town does not reach the lake that the setting has a day away. */
+  /** The map does not reach what the setting has too far away. */
   readonly isOn: readonly boolean[];
   readonly islands: ReturnType<typeof apart>;
 }
@@ -339,13 +366,14 @@ function laidOut({ all, places, islands: said, across }: { readonly all: readonl
   const counted = new Map([...held].map(([i, at]) => [i, usual && isSamePoint(at, usual.settled[i], across) ? usual.spots[i].at : at]));
   const spots = placed(all, across, report, counted, usual?.spots.map(({ at }) => at));
   const points = spots.map(({ at }) => at);
-  const isOn = points.map((point, i) => i < places.length || held.has(i) || farFrom(originOf(spots), point) <= across * FARTHEST);
+  const isOn = points.map((point, i) => held.has(i) || farFrom(points[0], point) <= across * FARTHEST);
+  all.forEach(({ of, name }, i) => {
+    const distance = farFrom(points[0], points[i]);
+    if (!isOn[i]) report({ code: 'too-far', of, name, times: distance / across, from: all[0].name, direction: sideOf(points[i], points[0]), distance });
+  });
   const islands = apart(said.filter(({ index }) => isOn[index]), points);
   return { spots, isOn, islands, settled: harboured(points, places, islands, held) };
 }
-
-/** What all of a layout is counted from. */
-const originOf = (spots: readonly Spot[]): MapPoint => spots.find(({ by }) => by === null)?.at ?? { x: 0, y: 0 };
 
 /** All names that `scope` has. */
 function listedIn({ places, lands, lakes, rivers, outside }: WorldScope): ReadonlySet<string> {
@@ -396,7 +424,7 @@ function outOn(side: Direction, { x, y }: MapPoint): number {
 function openSideOf(harbours: readonly MapPoint[], others: readonly MapPoint[]): Direction {
   const outBy = (side: Direction) => {
     const farOut = (point: MapPoint) => outOn(side, point);
-    return Math.min(...harbours.map(farOut)) - Math.max(...others.map(farOut), -EXTENTS.land.most);
+    return Math.min(...harbours.map(farOut)) - (others.length > 0 ? Math.max(...others.map(farOut)) : 0);
   };
   return DIRECTION_NAMES.reduce((best, side) => (outBy(side) > outBy(best) + 1e-6 ? side : best));
 }
@@ -417,12 +445,12 @@ function oneOfEach(relations: readonly Record<string, unknown>[]): Record<string
   });
 }
 
-function relationOf(thing: Pick<Placed, 'of' | 'name'>, { from, heading, direction, said, distance: written, unit }: Record<string, unknown>, { across, unit: own }: WorldScope, report: (problem: MapProblem) => void): Relation[] {
+function relationOf(thing: Pick<Placed, 'of' | 'name'>, { from, heading, direction, said, distance: written, unit }: Record<string, unknown>, { across, askedAcross = across, unit: own }: WorldScope, report: (problem: MapProblem) => void): Relation[] {
   if (!isDistance(written)) return [];
   const known = isKeyOf(LENGTHS, unit) ? unit : own;
   const distance = known === unit ? distanceSaid(written, known, textOf(said)) : written;
   const far = known === unit ? distance * LENGTHS[known] / LENGTHS[own] : distance;
-  const isMisread = far > across * MISREAD.far && distance <= across && distance >= across * MISREAD.near;
+  const isMisread = !textOf(said) && far > askedAcross * MISREAD.far && distance <= askedAcross && distance >= askedAcross * MISREAD.near;
   if (isMisread) report({ code: 'misread', ...thing, from: textOf(from), distance, unit: known, taken: own });
   // What the setting has at a distance is not right there: some models write `here` where it has no direction.
   const isAside = isOneOf(DIRECTION_NAMES)(direction) && headingOf(heading) !== '' && !textOf(said);
