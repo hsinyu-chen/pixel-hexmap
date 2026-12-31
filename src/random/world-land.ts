@@ -80,7 +80,9 @@ export function dryLand(grid: Grid, { sea = [], places, grounds = [], lakes = []
   // Drawn where there is no sea too: what is left to chance after it stays the same when a world gets its first island.
   const lie = chance.field(grid, grid.span / 2.2, 0.55);
   if (sea.length === 0 && islands.length === 0) return new Uint8Array(grid.count).fill(1);
-  const sides = sea.map(side => DIRECTIONS[side]);
+  const ways = sea.map(side => DIRECTIONS[side]);
+  // A bay goes straight out where that is no farther than aslant.
+  const sides = [...ways.filter(way => !isSlanting(way)), ...ways.filter(isSlanting)];
   const shore = shoreOf(grid, sides, lie);
   const [mainland, sites] = [grounds.filter(({ island }) => !island), places.map(place => ({ ...place, radius: FIRM }))];
   const onNone = ({ at }: Round, margin: number) => islands.every(island => farFrom(island.at, at) > island.radius + margin);
@@ -115,13 +117,20 @@ export function dryLand(grid: Grid, { sea = [], places, grounds = [], lakes = []
   return isLand;
 }
 
+const isSlanting = ([x, y]: Way) => x !== 0 && y !== 0;
+
 /** How much a cell is in the sea on `sides`: from 0 well inland to 1 at the edge, along a coast as uneven as `lie`. */
 function shoreOf(grid: Grid, sides: readonly Way[], lie: Float64Array): OfCell {
+  // The sea in the north and in the east is in the northeast too, and no farther in where all three are said.
+  const [straight, slanting] = [sides.filter(side => !isSlanting(side)), sides.filter(isSlanting)];
   return cell => {
     const [x, y] = placeOf(grid, cell);
-    const far = sides.map(([toX, toY]) => Math.max(0, (x * toX + y * toY) / (Math.abs(toX) + Math.abs(toY))));
-    // Rounded where the sides meet.
-    return smooth((Math.sqrt(far.reduce((sum, one) => sum + one * one, 0)) + Math.max(-1, lie[cell]) * COAST.uneven - COAST.from) / COAST.deep);
+    /** Rounded where the sides meet. */
+    const farTo = (all: readonly Way[]) => Math.sqrt(all.reduce((sum, [toX, toY]) => {
+      const one = Math.max(0, (x * toX + y * toY) / (Math.abs(toX) + Math.abs(toY)));
+      return sum + one * one;
+    }, 0));
+    return smooth((Math.max(farTo(straight), farTo(slanting)) + Math.max(-1, lie[cell]) * COAST.uneven - COAST.from) / COAST.deep);
   };
 }
 

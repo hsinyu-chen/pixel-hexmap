@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- The sea of `worldMap` comes no farther in where a side between two others is said too: `north`, `northeast` and `east` give the coast that `north` and `east` give. With all eight sides it cut off places at the edge, which were on islands that nobody had asked for. A world with such sides comes out as another map than before for the same `seed`.
+
 ## 1.6.0
 
 - `HexView` takes `onWork`, which tells each time that what it is at becomes another: painting what is in sight, showing the map from another distance until that from this one is there, or nothing. [More](README.md#large-maps).

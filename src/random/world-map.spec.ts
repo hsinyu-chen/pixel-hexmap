@@ -197,6 +197,24 @@ describe('worldMap', () => {
     }
   });
 
+  it('has the sea no farther in where a side between two others is said too', () => {
+    for (const [said, more] of [[['north', 'east', 'south', 'west'], ['northeast', 'southeast', 'southwest', 'northwest']], [['north', 'east'], ['northeast']]] as const) {
+      for (const seed of SEEDS) {
+        const [made, same] = [[...said], [...more, ...said]].map(sea => of({ ...COUNTRY, sea }, { cellSize: 5, seed }));
+        expect(same.map.cells, `${said.join()}, seed ${seed}`).toEqual(made.map.cells);
+      }
+    }
+  });
+
+  it('has land from each place to the others with the sea on all sides', () => {
+    const world: World = { sea: ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'], places: [[0, 0], [120, 0], [0, 90], [0, -120], [-90, 0]].map(([x, y]) => ({ name: `${x}, ${y}`, at: at(x, y), kind: 'town' })) };
+    for (let seed = 0; seed < 12; seed++) {
+      const { map, places } = of(world, { cellSize: 2, seed });
+      const land = landOf(map, places[0]);
+      expect(places.filter(place => !land.has(place)), `seed ${seed}`).toEqual([]);
+    }
+  });
+
   it('has a river rise behind the first of its points, as it goes on from there', () => {
     const inn = { name: 'Inn', at: at(0, 0), kind: 'village' } as const;
     const worlds: Readonly<Record<string, (to: number) => World>> = {
