@@ -65,6 +65,8 @@ addEventListener('message', ({ data: { settings, part } }) => {
 });
 ```
 
+On the page, where `settings` are those of `closerWorld`, and `map` and `places` what `worldMap` gave:
+
 <!-- examples/closer-page.ts#page -->
 ```ts
 import { centerOf } from 'pixel-hexmap';

@@ -65,6 +65,8 @@ addEventListener('message', ({ data: { settings, part } }) => {
 });
 ```
 
+頁面這一邊;`settings` 是 `closerWorld` 的設定,`map` 和 `places` 是 `worldMap` 給的:
+
 <!-- examples/closer-page.ts#page -->
 ```ts
 import { centerOf } from 'pixel-hexmap';
