@@ -33,7 +33,7 @@ export class Stands {
   /** The cells that something without a building is at. */
   private readonly spots = new Set<number>();
   /** Whether a cell is dry, no wall, and on no small island but one with houses of the town. */
-  private readonly isFirm: (cell: number) => boolean;
+  readonly isFirm: (cell: number) => boolean;
 
   constructor(private readonly laid: Laid, private readonly town: number) {
     this.taken = laid.taken;

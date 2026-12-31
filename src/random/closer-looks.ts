@@ -74,6 +74,12 @@ function madeOf(look: TerrainLook): readonly TerrainLook[] {
   return SLOTS.map(slot => (slot === 'own' ? look : Object.keys(made[slot]).length === 1 ? made[slot].kind : made[slot]));
 }
 
+/** The look of a bridge in the style of `beside`, but for one with a style of its own. */
+export function bridgeBeside(beside: TerrainLook, look: 'bridge' | KindLook): KindLook {
+  const [own, style] = [typeof look === 'string' ? { kind: look } : look, partsOf(beside)?.style];
+  return style && !own.style ? { ...own, style } : own;
+}
+
 /** What houses a look has that does not say how close they stand; null for any other. */
 export function plainHouses(look: TerrainLook): Houses | null {
   const parts = partsOf(look);

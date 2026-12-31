@@ -30,6 +30,7 @@ export interface CloserTownJob {
   readonly grounds: readonly (Settled | null)[];
   readonly spots: readonly (Settled | null)[];
   readonly buildings: readonly (Settled | null)[];
+  readonly crossings: readonly (Settled | null)[];
 }
 
 /** Where something is, and where it was said to be. */
@@ -71,6 +72,8 @@ export interface TownPlan {
   readonly spots: readonly (TownThing | null)[];
   /** Where each of its `buildings` stands; null for one that has no room on dry land other than small islands. */
   readonly buildings: readonly (TownThing | null)[];
+  /** The middle of each of its `crossings`: `water` is 0 for one that goes over a river, and more for one that is only a spot; null as for those. */
+  readonly crossings: readonly (TownThing | null)[];
   /** What `at` in `towns` is for a point of the map. */
   at(point: MapPoint): MapPoint;
   /**
@@ -158,6 +161,7 @@ export function closerTown({ land, map, town, middle, unit, ...things }: CloserT
     grounds: thingsOf(things.grounds),
     spots: thingsOf(things.spots),
     buildings: thingsOf(things.buildings),
+    crossings: thingsOf(things.crossings),
     at: point => {
       const { x, y } = bend.straightened(point);
       return { x: (x - middle.x) / unit, y: (y - middle.y) / unit };

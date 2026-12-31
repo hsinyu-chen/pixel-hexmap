@@ -1,6 +1,7 @@
 import { centerAt, farFrom, type GridSize, type MapPart, type MapPoint } from '../hex-layout.js';
 import { UNSEEN, assertHexMap, assertPart, kindOf, type HexMap } from '../hex-map.js';
-import type { TerrainLook } from '../looks.js';
+import type { KindLook, TerrainLook } from '../looks.js';
+import type { TileParamValues } from '../tile-terms.js';
 import { assertWhole, clamp, remembered } from '../tile-values.js';
 import { MOST_OFF, bendOf, closerBend, coarserBy, finerBy } from './closer-bend.js';
 import { RAGGED, RIM, laidOut } from './closer-cells.js';
@@ -8,13 +9,13 @@ import { spotOf, type DrawnCurve, type Spot } from './closer-drawn.js';
 import { VERSION, type CloserBend, type CloserJob } from './closer-job.js';
 import { FirstLand, terrainUnderBridges } from './closer-land.js';
 import { WAY, curvesOf, linesOf, riversOf, type Curve } from './closer-lines.js';
-import { CloserLooks, SLOT, plainHouses } from './closer-looks.js';
+import { CloserLooks, SLOT, bridgeBeside, plainHouses } from './closer-looks.js';
 import { ALONE, RING, gatheringsOf, settlementsOf, type Gathering, type Kind, type Water } from './closer-towns.js';
 import { shoresOf } from './closer-shore.js';
 import { reachOf, type Slide } from './closer-slide.js';
 import type { Rows } from './closer-stands.js';
 import type { CloserTownJob } from './closer-town.js';
-import { workOn, type Place, type Plan, type Work } from './closer-work.js';
+import { BRIDGE_REACH, workOn, type Place, type Plan, type Work } from './closer-work.js';
 import { gridOf } from './grid.js';
 import { assertSeed } from './settings.js';
 import { framesIn, grownIn } from './stages.js';
@@ -24,9 +25,11 @@ import type { WorldFrame } from './world.js';
 export const CLOSER_CELL = 0.15;
 /** How many cells around a settlement are laid out with it, and how many more at most for what `towns` has outside of it. */
 const [ROOM, MOST_ROOM] = [8, 100];
+/** How far from the middle of the longest bridge its ends are, in cells. */
+const HALF_BRIDGE = 5;
 /** How far from a part the ends of a line can be that comes to it, in cells of the first map. */
 const REACH = 2;
-const NO_WORK: Work = { bridges: [], ferries: [], homes: [], found: new Map() };
+const NO_WORK: Work = { bridges: [], ferries: [], crossings: [], homes: [], found: new Map() };
 /** How far from its middle something is still in a town, beside how far its outermost houses are. */
 const IN_TOWN = 1.3;
 /** Points around the middle of a cell that all of it is in between. */
@@ -57,8 +60,18 @@ export interface CloserTown {
   readonly buildings?: readonly (TownPlace & { readonly look?: TerrainLook })[];
   /** What only has a name there: nothing of the map is another for it. None is in water, and one in the town is beside houses. */
   readonly spots?: readonly TownPlace[];
-  /** How many bridges join the parts of it that a river goes between, those of the roads of the map among them, as far as there is room; with 0 every road ends at the river. Without this it goes by how much of a river is in it. Only a `city` goes on across a river: what is a `town` on both sides is two of them. The first that says it for a settlement counts. */
+  /**
+   * The bridges that something is known of. Each goes over the river where that is nearest to `at` and there is room, for one in a town at most 1.5 from the middle, and for one outside at most some 2.4 kilometres away: where a road does so already within some 600 metres that is the one, and else there is a new one, with a street to it.
+   * One without a river around is what a spot would be. They are in the style of the town without one of their own.
+   */
+  readonly crossings?: readonly { readonly at: MapPoint; readonly look: 'bridge' | KindLook & { readonly kind: 'bridge' } }[];
+  /**
+   * How many other bridges join the parts of it that a river goes between, those of the roads of the map among them, as far as there is room; with 0 every other road ends at the river. Without this it goes by how much of a river is in it, and the `crossings` there count too.
+   * Only a `city` goes on across a river: what is a `town` on both sides is two of them. The first that says it for a settlement counts.
+   */
   readonly bridges?: number;
+  /** How large these others are, but for those that are bridges on the map itself; without it each goes by its road. The first that says it for a settlement counts. */
+  readonly bridgeSize?: TileParamValues['size'];
 }
 
 export interface CloserWorldSettings {
@@ -149,19 +162,22 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
   const moving = [...gatherings.map(gatheringExtent), ...slides.map(slideExtent)];
   const extents = first.centres.map((_, cell) => extentIn(cell));
 
-  const plans = towns.map(({ cell, quarters = [], grounds = [], buildings = [], spots = [], bridges }): Plan => {
+  const plans = towns.map(({ cell, quarters = [], grounds = [], buildings = [], spots = [], crossings = [], bridges, bridgeSize }): Plan => {
     const town = settlements.of[cell];
-    if (town < 0 && (quarters.length > 0 || grounds.length > 0 || buildings.length > 0 || bridges !== undefined)) throw new Error(`\`towns\` has the cell ${cell}, where there is no settlement: it can have \`spots\` alone.`);
+    if (town < 0 && (quarters.length > 0 || grounds.length > 0 || buildings.length > 0 || crossings.length > 0 || bridges !== undefined || bridgeSize !== undefined)) throw new Error(`\`towns\` has the cell ${cell}, where there is no settlement: it can have \`spots\` alone.`);
     const middle = bend.gathered(first.centres[cell]);
     const unit = town < 0 ? 1 / cellSize : settlements.all[town].houses * bend.scale;
     const straightAt = ({ x, y }: MapPoint): MapPoint => ({ x: middle.x + x * unit, y: middle.y + y * unit });
     const placeFor = ({ at, by: water }: TownPlace): Place => ({ spot: spotOf(bend.crooked(straightAt(at))), by: water, isIn: town >= 0 && farFrom(at, { x: 0, y: 0 }) < IN_TOWN });
+    const bridgeOf = (look: 'bridge' | KindLook) => looks.add(bridgeBeside(map.looks[map.cells[cell]], look));
     return {
       cell, town, middle, unit, bridges,
       quarters: quarters.map(one => ({ ...placeFor(one), look: one.look === undefined ? -1 : looks.add(one.look), plain: one.look === undefined ? null : plainHouses(one.look), middle: straightAt(one.at) })),
       grounds: grounds.map(({ at, look, size: far }) => ({ ...placeFor({ at }), middle: straightAt(at), far: far * unit, look: looks.add(look) })),
       buildings: buildings.map(one => ({ ...placeFor(one), look: one.look === undefined ? -1 : looks.add(one.look) })),
       spots: spots.map(placeFor),
+      crossings: crossings.map(({ at, look }) => ({ ...placeFor({ at }), look: bridgeOf(look) })),
+      bridgeLook: bridgeSize === undefined ? -1 : bridgeOf({ kind: 'bridge', size: bridgeSize }),
     };
   });
   const isBuiltOn = new Set(plans.filter(({ buildings }) => buildings.length > 0).map(({ town }) => town));
@@ -209,8 +225,13 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
     const [col, row] = spotOf(bend.crooked(own[0].middle));
     const room = town < 0 ? { west: col, north: row, east: col, south: row } : extentOf(roomOf(town));
     const most = wider(room, MOST_ROOM);
-    const spots = own.flatMap(plan => [...plan.quarters, ...plan.grounds, ...plan.spots, ...plan.buildings]).map(({ spot: [x, y] }) => ({ x: clamp(x, most.west, most.east), y: clamp(y, most.north, most.south) }));
+    const spots = own.flatMap(plan => [...plan.quarters, ...plan.grounds, ...plan.spots, ...plan.buildings, ...plan.crossings].map(({ spot }) => spot).concat(plan.crossings.filter(({ isIn }) => !isIn).flatMap(aroundBridge))).map(([x, y]) => ({ x: clamp(x, most.west, most.east), y: clamp(y, most.north, most.south) }));
     return partIn(around([...cornersOf(room), ...spots]), size);
+  }
+  /** The corners of where a bridge outside of a town can be; the rest of the way there is in the {@link ROOM} around. */
+  function aroundBridge({ spot: [col, row] }: Place): readonly Spot[] {
+    const far = BRIDGE_REACH - ROOM + HALF_BRIDGE;
+    return [[col - far, row - far], [col + far, row + far]];
   }
   const plansOf = (town: number) => plans.filter(plan => plan.town === town);
   const areaAround = remembered((town: number): MapPart => areaOf(town, plansOf(town)));
@@ -227,7 +248,7 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
     const { cells, houses, middle } = settlements.all[town];
     const isByWater = atWater.includes(town);
     // No river goes through the middle of a single cell of houses.
-    const canHaveRiver = cells.length > 1 || own.some(({ bridges }) => bridges !== undefined);
+    const canHaveRiver = cells.length > 1 || own.some(({ bridges, bridgeLook }) => bridges !== undefined || bridgeLook >= 0);
     const { job, numberOf } = jobOf(areaAround(town), true);
     if (!isByWater && !own.some(hasPlaces) && !(canHaveRiver && job.rivers.length > 0)) return NO_WORK;
     return workOn({ plans: own, isByWater, middle: bend.closer(middle), radius: houses * bend.scale * by, layOut: homes => ({ laid: laidOut({ ...job, homes: homes.length > 0 ? [homesOf(town, numberOf(town), homes)] : [] }), town: numberOf(town) }) });
@@ -281,6 +302,7 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
       rivers, walls, roads, homes,
       bridges: works.flatMap(({ work }) => work.bridges).filter(isOn),
       ferries: works.flatMap(({ work }) => work.ferries).filter(isOn),
+      crossings: works.flatMap(({ work }) => work.crossings).map(({ cells: over, look }) => ({ cells: over.filter(isOn), look })).filter(one => one.cells.length > 0),
       quarters: isBare ? [] : plans.filter(({ town }) => ids.includes(town)).flatMap(({ cell, town, quarters }) => quarters.map((place, quarter) => ({ cell, quarter, town: numberOf(town), look: place.look, plain: place.plain, middle: middleOf(place, workOf(town)) }))),
       grounds: plans.flatMap(({ grounds }) => grounds).filter(({ middle, far }) => areTouching(wider(around([middle]), far * (1 + 2 * RAGGED)), flat)).map(({ middle, far, look }) => ({ middle, far, look })),
       buildings: buildings.map(({ at, town, look }) => ({ at, town: town === null ? null : numberOf(town), look })),
@@ -307,7 +329,7 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
         const at = found.get(list[i]);
         return at === null || !isOnMap(spot) ? null : { asked: spot, at: at ?? spot, ...(water && { by: water }) };
       });
-      return { land: job, map: size, town: numberOf(town), middle, unit, quarters: placesOf(plan.quarters), grounds: placesOf(plan.grounds), spots: placesOf(plan.spots), buildings: placesOf(plan.buildings) };
+      return { land: job, map: size, town: numberOf(town), middle, unit, quarters: placesOf(plan.quarters), grounds: placesOf(plan.grounds), spots: placesOf(plan.spots), buildings: placesOf(plan.buildings), crossings: placesOf(plan.crossings) };
     },
   };
 
@@ -317,8 +339,8 @@ export function closerWorld({ map, cellSize, seed = 0, towns = [], frame }: Clos
 }
 
 /** Whether the settings have something in or around a town that needs a place there. */
-function hasPlaces({ quarters, buildings, spots }: Plan): boolean {
-  return quarters.length + buildings.length + spots.length > 0;
+function hasPlaces({ quarters, buildings, spots, crossings }: Plan): boolean {
+  return quarters.length + buildings.length + spots.length + crossings.length > 0;
 }
 
 function gatheringExtent({ middle, outer }: Gathering): Extent {
@@ -338,10 +360,11 @@ function pointsOn({ from, over, to }: Curve): readonly MapPoint[] {
 }
 
 function assertTowns(towns: readonly CloserTown[], map: GridSize): void {
-  for (const { cell, quarters = [], grounds = [], buildings = [], spots = [], bridges = 0 } of towns) {
+  for (const { cell, quarters = [], grounds = [], buildings = [], spots = [], crossings = [], bridges = 0 } of towns) {
     if (!Number.isInteger(cell) || cell < 0 || cell >= map.cols * map.rows) throw new Error(`\`towns\` has the cell ${cell}; the cells of the map go from 0 to ${map.cols * map.rows - 1}.`);
-    for (const { at } of [...quarters, ...grounds, ...buildings, ...spots]) if (!Number.isFinite(at.x + at.y)) throw new Error(`\`at\` is ${JSON.stringify(at)}; it takes two numbers, \`x\` and \`y\`.`);
+    for (const { at } of [...quarters, ...grounds, ...buildings, ...spots, ...crossings]) if (!Number.isFinite(at.x + at.y)) throw new Error(`\`at\` is ${JSON.stringify(at)}; it takes two numbers, \`x\` and \`y\`.`);
     for (const { size } of grounds) if (!(size > 0 && size < Infinity)) throw new Error(`\`size\` is ${String(size)}; it takes a number above 0.`);
+    for (const { look } of crossings) if (kindOf(look) !== 'bridge') throw new Error(`\`crossings\` has the look ${JSON.stringify(look)}; it takes a \`bridge\`.`);
     assertWhole({ bridges }, 0);
   }
 }

@@ -1,7 +1,8 @@
 import { farFrom } from '../hex-layout.js';
 import { TAKEN, type Laid } from './closer-cells.js';
+import type { Crossing } from './closer-crossings.js';
 import { makeThin, type Spot } from './closer-drawn.js';
-import { piecesOf } from './grid.js';
+import { piecesOf, type Grid } from './grid.js';
 import { reach, wayBack } from './reach.js';
 
 /** How many bridges a town has at most without a word, and how many houses there are at least on a bank that gets any. */
@@ -9,7 +10,7 @@ const [MOST, LEAST_HOUSES] = [6, 25];
 /** How many bridges a stretch of river has that has houses on both sides for as many cells. */
 const WANTED = [{ from: 16, bridges: 3 }, { from: 8, bridges: 2 }, { from: 0, bridges: 1 }];
 /** How many cells of river a bridge goes over at most, and how many there are at least from one bridge to the next. */
-const [WIDEST, APART] = [6, 4];
+export const [WIDEST, APART] = [6, 4];
 /** How many cells from the last houses a road over the river still counts as one in the town. */
 const AROUND = 5;
 
@@ -17,22 +18,23 @@ export interface Crossings {
   /** The cells of bridges and of the streets to them, and those of the river that no road goes over. */
   readonly bridges: readonly Spot[];
   readonly ferries: readonly Spot[];
-}
-
-/** Where a bridge can be: the cells of the river that it goes over, between two banks, and the cell on each. */
-interface Way {
-  readonly ends: readonly [number, number];
-  readonly over: readonly number[];
+  /** The bridges that are new. */
+  readonly ways: readonly Crossing[];
+  /** The cells over the river of the roads that were there and are none of the `named` ones. */
+  readonly roads: ReadonlySet<number>;
 }
 
 /** Some of a river with one bank on one side of it and another on the other. */
 interface Stretch {
   readonly banks: readonly [number, number];
-  readonly ways: Way[];
+  readonly ways: Crossing[];
 }
 
-/** The bridges in the settlement `town` of a part of the closer map: as many as `asked` where there is room for them, else by how long its banks are, with the roads that join them already. From each of `ends` there is a street to the rest of the town. */
-export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, walls, builtAt }: Laid, town: number, ends: readonly number[], asked?: number): Crossings {
+/**
+ * The bridges in the settlement `town` of a part of the closer map: as many as `asked` where there is room for them, else by how long its banks are, with the roads that join them already. From each of `ends` there is a street to the rest of the town.
+ * The `named` ones, which are roads there already, count among those that it has by its banks, but not among those `asked` for. They have streets to both ends.
+ */
+export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, walls, builtAt }: Laid, town: number, ends: readonly number[], named: readonly Crossing[], asked?: number): Crossings {
   const { neighbours, centres } = grid;
   const isOver = (cell: number) => taken[cell] === TAKEN.road && rivers.has(cell) && !isBarred(cell);
   const isRiver = (cell: number) => taken[cell] === TAKEN.river || isOver(cell);
@@ -61,10 +63,12 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
     return { cells, banks, stretch: stretches.find(({ banks: [a, b], ways }) => banks.has(a) && banks.has(b) && riverOf[ways[0].over[0]] === riverOf[cells[0]]) };
   }).filter(({ banks }) => banks.size > 0);
 
+  const overNamed = new Set(named.flatMap(({ over }) => over));
+  const isNamed = ({ cells }: typeof roads[number]) => cells.some(cell => overNamed.has(cell));
   // A road that joins no two large banks is no bridge of the town, but is gone too where there are to be none.
-  const joining = roads.filter(({ stretch }) => stretch);
+  const joining = roads.filter(road => road.stretch && !(asked !== undefined && isNamed(road)));
   const kept = asked === 0 ? [] : [...joining.slice(0, asked), ...roads.filter(({ stretch }) => !stretch)];
-  const ferries = roads.filter(road => !kept.includes(road)).flatMap(({ cells }) => cells);
+  const ferries = roads.filter(road => !kept.includes(road) && !isNamed(road)).flatMap(({ cells }) => cells);
   const plans = stretches.map(stretch => {
     const along = alongRiver(stretch);
     const own = kept.filter(road => road.stretch === stretch).map(({ cells }) => along.far[middleOf(cells)]);
@@ -77,26 +81,30 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
     built = builtNow();
   }
   const ways = built.flatMap(one => one.ways);
-  const bridgeheads = ways.flatMap(way => way.ends);
+  const bridgeheads = [...ways, ...named].flatMap(way => way.ends);
+  const gone = new Set(ferries);
   const paved = new Set(ways.flatMap(({ over }) => over));
-  for (const end of bridgeheads) for (const cell of streetFrom(end)) paved.add(cell);
+  for (const way of [...ways, ...named]) for (const end of way.ends) for (const cell of bankOf[end] >= 0 ? streetFrom(end) : [end, ...streetOutOf(end, way)]) paved.add(cell);
   for (const end of ends) for (const cell of streetOutOf(end)) paved.add(cell);
-  const streets = new Map([...taken.keys()].filter(cell => taken[cell] === TAKEN.road || paved.has(cell)).map(cell => [cell, null]));
+  const streets = new Map([...taken.keys()].filter(cell => taken[cell] === TAKEN.road && !gone.has(cell) || paved.has(cell)).map(cell => [cell, null]));
   makeThin(grid, streets, cell => taken[cell] === TAKEN.road || isRiver(cell));
-  return { bridges: [...streets.keys()].filter(cell => taken[cell] !== TAKEN.road).map(spotAt), ferries: ferries.map(spotAt) };
+  return {
+    bridges: [...streets.keys()].filter(cell => taken[cell] !== TAKEN.road).map(spotAt), ferries: ferries.map(spotAt),
+    ways, roads: new Set(kept.filter(road => !isNamed(road)).flatMap(({ cells }) => cells)),
+  };
 
   /** For each stretch how many new bridges it is to have, one before any has a second one, and those that it has room for. */
-  function builtNow(): readonly { readonly ways: readonly Way[]; readonly wanted: number }[] {
+  function builtNow(): readonly { readonly ways: readonly Crossing[]; readonly wanted: number }[] {
     const counts = plans.map(({ own }) => own.length);
     let left = (asked ?? Math.max(MOST, joining.length)) - Math.min(joining.length, asked ?? Infinity);
     for (let round = 1; left > 0 && plans.some(({ most }) => most >= round); round++) {
       plans.forEach(({ most }, i) => { if (left > 0 && counts[i] < Math.min(round, most)) { counts[i]++; left--; } });
     }
-    const over = kept.flatMap(({ cells }) => cells);
+    const over = [...kept.flatMap(({ cells }) => cells), ...overNamed];
     return plans.map(({ stretch, along, own }, i) => {
       const places = Array.from({ length: counts[i] }, (_, k) => (k + 0.5) / counts[i] * along.length);
       for (const far of own) places.splice(places.reduce((best, place, k) => (Math.abs(place - far) < Math.abs(places[best] - far) ? k : best), 0), 1);
-      const costOf = (way: Way, place: number) => way.over.length * 4 + Math.abs(along.far[middleOf(way.over)] - place) + (way.over.some(cell => neighbours[cell].some(beside => walls.has(beside))) ? APART : 0);
+      const costOf = (way: Crossing, place: number) => way.over.length * 4 + Math.abs(along.far[middleOf(way.over)] - place) + (way.over.some(cell => neighbours[cell].some(beside => walls.has(beside))) ? APART : 0);
       const found = places.flatMap(place => {
         const free = stretch.ways.filter(way => way.over.every(cell => over.every(bridge => farFrom(centres[bridge], centres[cell]) >= APART)));
         const best = free.slice(0, 1).map(first => free.reduce((least, way) => (costOf(way, place) < costOf(least, place) ? way : least), first));
@@ -111,31 +119,16 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
   function stretchesOf(): readonly Stretch[] {
     const found = new Map<string, Stretch>();
     bankOf.forEach((bank, start) => {
-      if (!isLarge(bank) || !neighbours[start].some(beside => riverOf[beside] >= 0)) return;
-      const before = new Map([[start, -1]]);
+      if (!isLarge(bank)) return;
       const there = new Set<number>();
-      let last = [start];
-      for (let far = 0; far <= WIDEST; far++) {
-        const next: number[] = [];
-        for (const cell of last) {
-          for (const beside of neighbours[cell]) {
-            if (before.has(beside)) continue;
-            const other = bankOf[beside];
-            if (riverOf[beside] >= 0) {
-              before.set(beside, cell);
-              next.push(beside);
-            } else if (far > 0 && other > bank && isLarge(other) && !there.has(other)) {
-              there.add(other);
-              const over: number[] = [];
-              for (let at = cell; at !== start; at = before.get(at)!) over.push(at);
-              const key = `${bank} ${other} ${riverOf[cell]}`;
-              const stretch = found.get(key) ?? { banks: [bank, other], ways: [] };
-              stretch.ways.push({ ends: [start, beside], over });
-              found.set(key, stretch);
-            }
-          }
-        }
-        last = next;
+      for (const way of waysFrom(grid, start, cell => riverOf[cell] >= 0)) {
+        const other = bankOf[way.ends[1]];
+        if (other <= bank || !isLarge(other) || there.has(other)) continue;
+        there.add(other);
+        const key = `${bank} ${other} ${riverOf[way.over[0]]}`;
+        const stretch = found.get(key) ?? { banks: [bank, other], ways: [] };
+        stretch.ways.push(way);
+        found.set(key, stretch);
       }
     });
     const sizeOf = ({ banks: [a, b] }: Stretch) => Math.min(houses[a], houses[b]);
@@ -164,9 +157,9 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
     return wayBack(reached, cells.reduce((best, cell) => (farFrom(centres[cell], middle) < farFrom(centres[best], middle) ? cell : best), end));
   }
 
-  /** The street from a cell to the nearest one there is, through gates and over bridges, or without any to the largest bank. */
-  function streetOutOf(end: number): readonly number[] {
-    const isStreet = (cell: number) => isInPart(cell) && (taken[cell] === TAKEN.road || paved.has(cell));
+  /** The street from a cell to the nearest one there is, through gates and over bridges, but not over the one that it is the end of, or without any to the largest bank. */
+  function streetOutOf(end: number, bridge?: Crossing): readonly number[] {
+    const isStreet = (cell: number) => isInPart(cell) && (taken[cell] === TAKEN.road && !gone.has(cell) || paved.has(cell)) && !bridge?.over.includes(cell);
     const reached = reach(grid, [end], (far, next) => (isStreet(next) || isDry(next) ? far + (bankOf[next] >= 0 ? 1 : 2) : Infinity));
     const main = houses.reduce((best, many, bank) => (many > (houses[best] ?? 0) ? bank : best), -1);
     const to = reached.order.find(isStreet) ?? reached.order.find(cell => bankOf[cell] === main);
@@ -174,7 +167,32 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
   }
 }
 
-function middleOf(cells: readonly number[]): number {
+/** The ways from the cell `start` over a river to each other cell that is none of it, the shortest of them first, and the cells of each from there on back. */
+export function waysFrom({ neighbours }: Grid, start: number, isRiver: (cell: number) => boolean): readonly Crossing[] {
+  const found: Crossing[] = [];
+  const before = new Map([[start, -1]]);
+  let last = [start];
+  for (let far = 0; far <= WIDEST; far++) {
+    const next: number[] = [];
+    for (const cell of last) {
+      for (const beside of neighbours[cell]) {
+        if (before.has(beside) || !isRiver(beside) && far === 0) continue;
+        before.set(beside, cell);
+        if (isRiver(beside)) {
+          next.push(beside);
+          continue;
+        }
+        const over: number[] = [];
+        for (let at = cell; at !== start; at = before.get(at)!) over.push(at);
+        found.push({ ends: [start, beside], over });
+      }
+    }
+    last = next;
+  }
+  return found;
+}
+
+export function middleOf(cells: readonly number[]): number {
   return cells[cells.length >> 1];
 }
 

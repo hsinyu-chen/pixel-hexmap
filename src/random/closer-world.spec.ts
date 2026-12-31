@@ -3,7 +3,7 @@ import { cellAt, centerOf, farFrom, type MapPart, type MapPoint } from '../hex-l
 import { UNSEEN, type HexMap } from '../hex-map.js';
 import { readLook, type TerrainLook } from '../looks.js';
 import { STYLE_IDS } from '../styles.js';
-import { CAPITAL, CASTLE, COASTS, SECOND, cellsIn, countOf, cutFrom, drawn, kindIn, map, near, partAt, partOf, piecesOf, places, rowOf, type Part } from '../testing/closer-parts.js';
+import { CAPITAL, CASTLE, COASTS, LETTERS, SECOND, cellsIn, countOf, cutFrom, drawn, kindIn, map, near, partAt, partOf, piecesOf, places, rowOf, type Part } from '../testing/closer-parts.js';
 import { hash } from '../tile-noise.js';
 import { closerBend } from './closer-bend.js';
 import { closerCells } from './closer-cells.js';
@@ -576,6 +576,20 @@ describe('closerWorld', () => {
       const pieces = piecesOf(part.map, over);
       expect(river.every(cell => [...stepsFrom(gridOf(part.map), cell, 4).keys()].some(at => pieces.get(at) === pieces.get(start)))).toBe(true);
     }
+  });
+
+  it('has the bridges that are said of a town on each part the same', () => {
+    const one = drawn(`
+      g g g g r g g g
+      g c c c r c c g
+      g c c c r c c g
+      g c c c r c c g
+      g g g g r g g g`, LETTERS);
+    const crossings = [{ at: { x: 0.2, y: 0.4 }, look: { kind: 'bridge', size: 'large' } }, { at: { x: 0.5, y: -0.6 }, look: 'bridge' }] as const;
+    const { map: part, world } = partOf({ map: one, cellSize: 5, at: centerOf(one, 19), cols: 90, rows: 70, seed: 1, towns: [{ cell: 19, crossings, bridges: 1, bridgeSize: 'small' }] });
+    const looks = new Set([...part.cells.keys()].filter(cell => kindIn(part, cell) === 'bridge').map(cell => JSON.stringify(part.looks[part.cells[cell]])));
+    expect(looks).toEqual(new Set([{ kind: 'bridge', size: 'large' }, { kind: 'bridge' }, { kind: 'bridge', size: 'small' }].map(look => JSON.stringify(look))));
+    expectSame(world, partAt(world, world.closer(centerOf(one, 20)), 40, 60), 9);
   });
 
   it('says what cannot be', () => {

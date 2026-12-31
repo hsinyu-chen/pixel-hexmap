@@ -579,6 +579,134 @@ describe('closerTown', () => {
     expect(bridgesIn(...RIVERS.one, 1, 4).bridges).toBe(4);
   });
 
+  describe('with bridges that have a name', () => {
+    const lookAt = (world: CloserWorld, thing: TownThing | null) => world.looks[thing!.on!];
+    /** The looks of the bridges around a town, by how many cells each look has. */
+    const looksIn = (world: CloserWorld) => new Set(around(world, planOf(world)).one.cells.filter(cell => kindIn({ cols: 1, rows: 1, looks: world.looks, cells: [cell] }, 0) === 'bridge').map(cell => JSON.stringify(world.looks[cell])));
+    const large = { kind: 'bridge', size: 'large' } as const;
+
+    it('has each over the river where it is said to be, as it is said to look, with a way from bank to bank', () => {
+      const [one, cell] = RIVERS.one;
+      for (let seed = 0; seed < 6; seed++) {
+        const [y, size] = [seed / 5 - 0.5, (['small', 'normal', 'large'] as const)[seed % 3]];
+        const world = worldOf(one, seed, { cell, bridges: 0, spots: ACROSS, crossings: [{ at: at(0, y), look: { kind: 'bridge', size } }] });
+        const plan = planOf(world);
+        const [bridge] = plan.crossings;
+        expect(bridge!.water, `${seed}`).toBe(0);
+        expect(plan.at(bridge!.at).y, `${seed}`).toBeCloseTo(y, 0);
+        expect(lookAt(world, bridge)).toEqual({ kind: 'bridge', size });
+        const walk = plan.walk(plan.spots[0]!.at, plan.spots[1]!.at);
+        expect(walk?.cells, `${seed}`).toContain(cellAt(world, bridge!.at));
+      }
+    });
+
+    it('takes the road that is there already, once, and with no other bridges leaves that alone', () => {
+      const [one, cell] = RIVERS.road;
+      for (let seed = 0; seed < 4; seed++) {
+        const before = worldOf(one, seed, { cell, bridges: 1, spots: ACROSS });
+        const plan = planOf(before);
+        const { kindAt } = around(before, plan);
+        const there = plan.walk(plan.spots[0]!.at, plan.spots[1]!.at)!.cells;
+        const { x, y } = plan.at(centerOf(before, there.find(on => kindAt(on) === 'bridge')!));
+        const world = worldOf(one, seed, { cell, bridges: 0, crossings: [{ at: at(x, y), look: large }, { at: at(x, y), look: 'bridge' }] });
+        const [first, second] = planOf(world).crossings;
+        expect(there, `${seed}`).toContain(cellAt(world, first!.at));
+        expect(lookAt(world, first)).toEqual(large);
+        expect(farFrom(first!.at, second!.at), `${seed}`).toBeGreaterThanOrEqual(4);
+        expect(bridgesIn(one, cell, seed, 0).bridges).toBe(0);
+        expect(looksIn(world)).toEqual(new Set([JSON.stringify(large), JSON.stringify({ kind: 'bridge' })]));
+      }
+    });
+
+    it('counts them where nothing is said of how many there are, and has as many others as are asked for', () => {
+      const [one, cell] = RIVERS.one;
+      const crossings = [{ at: at(0, 0), look: large }];
+      const count = (more: Partial<CloserTown>) => {
+        const world = worldOf(one, 2, { cell, ...more });
+        const { grid, taken, rivers } = laidOut(world.townJob(0).land);
+        return new Set(piecesIn(grid, on => taken[on] === TAKEN.road && rivers.has(on)).filter(piece => piece >= 0)).size;
+      };
+      expect(count({ crossings })).toBe(count({}));
+      for (const bridges of [0, 1, 2]) expect(count({ crossings, bridges })).toBe(bridges + 1);
+    });
+
+    it('has every other one as a bridge too, also where streets go along the river', () => {
+      const [one, cell] = RIVERS.one;
+      for (let seed = 0; seed < 4; seed++) {
+        const world = worldOf(one, seed, { cell, bridges: 3, bridgeSize: 'small', crossings: [{ at: at(0.2, 0.4), look: large }, { at: at(0.2, -0.4), look: large }] });
+        const { land } = world.townJob(0);
+        const { grid, taken, rivers, cells } = laidOut(land);
+        const over = [...grid.centres.keys()].filter(on => taken[on] === TAKEN.road && rivers.has(on)).map(on => JSON.stringify(world.looks[cells[on]]));
+        expect(new Set(over), `${seed}`).toEqual(new Set([JSON.stringify(large), JSON.stringify({ kind: 'bridge', size: 'small' })]));
+        expect(land.crossings.length, `${seed}`).toBe(5);
+      }
+    });
+
+    it('has one that is said to be outside of the town there, with a street to it, and one far from any river only as a spot', () => {
+      const [one, cell] = RIVERS.one;
+      const world = worldOf(one, 1, { cell, crossings: [{ at: at(0, -2), look: 'bridge' }] });
+      const plan = planOf(world);
+      expect(plan.crossings[0]!.water).toBe(0);
+      expect(plan.at(plan.crossings[0]!.at).y).toBeLessThan(-1.7);
+      expect(plan.walk(plan.middle, plan.crossings[0]!.at)).not.toBeNull();
+
+      const [coast, by] = COASTS.beach;
+      const dry = worldOf(coast, 1, { cell: by, crossings: [{ at: at(-0.2, -0.4), look: large }] });
+      const [bridge] = planOf(dry).crossings;
+      expect(bridge!.water).toBeGreaterThan(0);
+      expect(dry.job(partAt(dry, bridge!.at, 40, 40)).crossings).toEqual([]);
+    });
+
+    it('has the others as large as they are said to be, all in the style of the town, but those of the map as they are', () => {
+      const own = { kind: 'bridge', style: 'modern' } as const;
+      const styled = { ...RIVERS.road[0], looks: RIVERS.road[0].looks.map((look): TerrainLook => (look === 'city' ? { kind: 'city', style: 'oasis' } : look)) };
+      const cell = RIVERS.road[1];
+      for (const bridgeSize of ['small', 'normal', 'large'] as const) {
+        expect(looksIn(worldOf(styled, 1, { cell, bridges: 3, bridgeSize }))).toEqual(new Set([JSON.stringify({ kind: 'bridge', size: bridgeSize, style: 'oasis' })]));
+      }
+      expect(looksIn(worldOf(styled, 1, { cell, bridges: 0, crossings: [{ at: at(0, 0), look: own }] }))).toEqual(new Set([JSON.stringify(own)]));
+      const over = Array.from(styled.cells, (look, i) => (i % styled.cols === 4 && kindIn(styled, i) === 'road' ? styled.looks.length : look));
+      const bridged = { ...styled, cells: over, looks: [...styled.looks, own] };
+      expect(looksIn(worldOf(bridged, 1, { cell, bridges: 1, bridgeSize: 'large' }))).toEqual(new Set([JSON.stringify(own)]));
+    });
+
+    it('has the bridge of a town whose neighbour across the river is to have none', () => {
+      const one = withRiver(`
+        g g t t r t t g g
+        = = = = = = = = =
+        g g t t r t t g g`);
+      const both = { ...one, looks: [...one.looks, 'town' as const], cells: Array.from(one.cells, look => (look < 0 ? one.looks.length : look)) };
+      const [west, east] = [75, 77];
+      const world = worldOf(both, 1, { cell: west, crossings: [{ at: at(0.8, 0), look: large }] }, { cell: east, bridges: 0 });
+      const bridge = planOf(world).crossings[0]!;
+      expect(bridge.water).toBe(0);
+      expect(lookAt(world, bridge)).toEqual(large);
+    });
+
+    it('takes a road only where that is close by or nothing else is nearer, and nothing far from where it is to be outside of the town', () => {
+      const [road, on] = RIVERS.road;
+      const plan = planOf(worldOf(road, 1, { cell: on, bridges: 0, crossings: [{ at: at(0, 0.6), look: 'bridge' }] }));
+      expect(plan.at(plan.crossings[0]!.at).y).toBeCloseTo(0.6, 0);
+      const [one, cell] = RIVERS.edge;
+      const far = planOf(worldOf(one, 1, { cell, crossings: [{ at: at(-3, 0), look: large }, { at: at(3, 0), look: large }] }));
+      expect(far.crossings.map(bridge => bridge!.water === 0)).toEqual([false, false]);
+    });
+
+    it('has the new ones in the style of the streets that they join', () => {
+      const [one, cell] = RIVERS.one;
+      const styled = { kind: 'city', style: 'oasis' } as const;
+      for (let seed = 0; seed < 3; seed++) {
+        const looks = looksIn(worldOf(one, seed, { cell, quarters: [{ at: at(-0.5, 0), look: styled }, { at: at(0.5, 0), look: styled }] }));
+        expect([...looks].map(look => (JSON.parse(look) as { readonly style?: string }).style), `${seed}`).toEqual(['oasis']);
+      }
+    });
+
+    it('takes a bridge alone, and none where no settlement is', () => {
+      expect(() => worldOf(map, 1, { cell: CAPITAL, crossings: [{ at: at(0, 0), look: { kind: 'road' } as never }] })).toThrow('it takes a `bridge`');
+      expect(() => worldOf(map, 1, { cell: GRASS, crossings: [{ at: at(0, 0), look: 'bridge' }] })).toThrow('where there is no settlement');
+    });
+  });
+
   it('puts nothing in the water, and what is in a town beside its houses', () => {
     for (let seed = 0; seed < 20; seed++) {
       const { map: one, towns } = randomMap({ cols: 44, rows: 34, seed, towns: 2, rivers: 4, land: LANDS[seed % LANDS.length] });

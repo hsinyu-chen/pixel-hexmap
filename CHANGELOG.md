@@ -2,6 +2,11 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## 1.8.0
+
+- A town of `closerWorld` takes `crossings`: bridges whose place and look are known, in it and outside, each over the river where that is the nearest, by a road that is there already or with a street to it. `bridges` is how many there are beside these, and `bridgeSize` how large those are. `closerTown` tells where each of the `crossings` is. [More](README.md#the-land-from-close-up).
+- Every bridge that a town has beside the roads of the map is a `bridge`. Some of them, with a street along the river, were a `road` in the water. `version` of a job is 4, so cells that you keep are made anew.
+
 ## 1.7.0
 
 - A road of `closerWorld` goes over a river on a `bridge`, in a town and outside: in the style of the road or of its town, and a `small` one between two ends of a `track`. It was a `road` over the water, which also cut a narrow river in two. How many bridges a town has, and the ways over them, are as they were. A `road` that goes along the river for some cells, only cuts a corner of it, or has a fork in it is as before. `looks` have a `bridge` for each look of the map, so other numbers, and `version` of a job is 3, so cells that you keep are made anew. [More](README.md#the-land-from-close-up).
