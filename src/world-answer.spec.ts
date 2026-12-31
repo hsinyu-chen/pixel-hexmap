@@ -106,6 +106,8 @@ describe('scopeFromAnswer', () => {
     const names = many.map(({ name }) => name), shown = names.slice(0, MOST.places);
     expect(places.map(({ name }) => name)).toEqual(shown);
     expect(named).toEqual(['The Downs', 'The Teeth', ...shown, 'Mirror', 'Harrow', 'Beck', 'Raven Post', ...names.slice(MOST.places)]);
+    const waters = Array.from({ length: MOST.waters + 2 }, (_, i) => `Beck ${i}`);
+    expect(scopeFromAnswer({ ...SCOPE, rivers: waters })!.named.slice(-2)).toEqual(waters.slice(-2));
   });
 
   it('tells nothing as in it that is beside the map, and all that is on it, whatever list that came from', () => {

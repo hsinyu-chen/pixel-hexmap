@@ -140,7 +140,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
   const isNamedAfterPlace = isTown || ((within.length === 0 || inLand.length === 0) && inLand.length + lands.length + lakes.length + rivers.length > 0);
   const places = isNamedAfterPlace ? [...listed.filter(({ name }) => name === mapOf).map(({ name }): ScopedPlace => ({ name, inside: isTown ? own.filter(isOther) : [] })), ...inLand] : inLand;
   if (places.length === 0) return null;
-  const moreListed = listOf(answer['places'], MOST.within).map(({ name }) => textOf(name));
+  const moreListed = [...listOf(answer['places'], MOST.within).map(({ name }) => textOf(name)), ...['lands', 'lakes', 'rivers'].flatMap(key => namesOf(answer[key], MOST.within))];
   return {
     mapOf: mapOf || places[0].name,
     across,
