@@ -4,7 +4,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 
 ## 1.23.0
 
-- `scopePrompt` has every town and village of a map with towns on it as a place, never as a land, and whatever one finds in a town `inside` of its town: also where the setting does not say of which, for which there is the new `guessed` of `PlannedScope`, the names of those that the model put where they most likely are. [More](docs/en/models.md#a-world).
+- `scopePrompt` has every town and village of a map with towns on it as a place, never as a land, and whatever one finds in a town `inside` of its town: also where the setting does not say of which, for which there is the new `guessed` of `PlannedScope`, the names of those that the model put where they most likely are. An object of the type `PlannedScope` that you make yourself in TypeScript needs one. [More](docs/en/models.md#a-world).
 - The answer to it has up to 30 names `inside` a place, which were 12.
 
 ## 1.22.0

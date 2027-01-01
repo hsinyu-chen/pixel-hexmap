@@ -161,7 +161,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
     rivers,
     outside,
     contradictions: namesOf(contradictions, MOST.contradictions),
-    guessed: namesOf(answer['guessed'], MOST.inside).filter(name => places.some(({ inside }) => inside.includes(name))),
+    guessed: namesOf(answer['guessed'], MOST.within).filter(name => places.some(({ inside }) => inside.includes(name))),
     named: [...new Set([...lands, ...places.map(({ name }) => name), ...lakes, ...rivers, ...[...inIt, ...moreListed].filter(name => isOnMap(name) && isPart(name))])],
   };
 }
