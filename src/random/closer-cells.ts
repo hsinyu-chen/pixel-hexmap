@@ -110,7 +110,7 @@ export interface Laid {
   readonly amongAt: (cell: number) => QuarterPlan['among'];
   /** The ward of a town that a cell is in or nearest to, also where the cell has no house of that town. */
   readonly wardIn: (town: number, cell: number) => Ward;
-  /** The same for the town of its houses: only for a cell that has some. */
+  /** The same for the town that a cell is built in: only for one that is in some. */
   readonly wardAt: (cell: number) => Ward;
   /** What life is like where a city goes by that; null anywhere else. */
   readonly lifeAt: (cell: number) => Life | null;
