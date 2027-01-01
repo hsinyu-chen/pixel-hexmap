@@ -10,11 +10,31 @@ permissions:
   contents: read
 
 jobs:
+  passed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      on-main: ${{ steps.look.outputs.on-main }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq length || true)
+          echo "CI on main passed this commit ${runs:-an unknown number of} times."
+          if [ "${runs:-0}" -gt 0 ]; then echo 'on-main=true' >> "$GITHUB_OUTPUT"; fi
+
   checks:
+    needs: passed
+    if: needs.passed.outputs.on-main != 'true'
     uses: ./.github/workflows/checks.yml
 
   npm:
-    needs: checks
+    needs: [passed, checks]
+    # Without `cancelled` in it this is skipped after a job that was; and a job that runs out of time counts as no failure.
+    if: ${{ !cancelled() && (needs.passed.outputs.on-main == 'true' || needs.checks.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
