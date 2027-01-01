@@ -78,7 +78,7 @@ export interface CloserBend {
 
 /**
  * All that a part of a closer map depends on, as plain data that goes through `JSON` and to a worker as it is: the same job always gives the same cells, and
- * what changes somewhere else on the map changes nothing in it, but for the numbers of the looks that are said of towns: a look that none of the `towns` before it has, and a further one of the map, move those of the towns after it and of looks that are only painted. Settlements have numbers of their own in it. All but the part, `version` and `quarters` can be other fields in any version.
+ * what changes somewhere else on the map changes nothing in it, but for the numbers of the looks that are said of towns: a look that none of the `towns` before it has, and a further one of the map, move those of the towns after it and of looks that are only painted; so does a town that goes by life for the first time. Settlements have numbers of their own in it. All but the part, `version` and `quarters` can be other fields in any version.
  */
 export interface CloserJob extends MapPart, CloserBend {
   /** That of what makes the cells: another one makes others. */

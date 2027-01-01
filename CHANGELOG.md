@@ -13,6 +13,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 - A quarter with a `kind` or a `zone` can have a `size`, as far as it goes. What is past it is in no quarter: `quarters` of `closerCells` is -1 there, and `insideByQuarter` of `closerTown` leaves it out.
 - A city with any of these has groups of buildings: a large one in the middle of a quarter with a `kind` or a `zone`, and small ones here and there, such as a school with its library around a lawn or a keep inside a wall, each with a street to it. One of the `buildings` that is what the main one would be stays where it is, and the group lies around it. [More](docs/en/cities.md#groups-of-buildings).
 - The houses in such a city differ from ward to ward, also within one kind of quarter, where more than one sort suits it.
+- Such a city has ferries of its own, where a river is between two lively banks and the way over the nearest bridge is long. [More](docs/en/cities.md#ferries).
 - `fartherSource` leaves out a `wall` and a `gate` that are `small`, as it does a `small` `ferry`.
 - A town in `closerWorld` can have a `painting`: cells that you painted by hand, a letter for each, that lie over everything else there, and where the things of the town are on it. [More](docs/en/cities.md#painted-by-hand).
 - A city without any of these has the same cells as before, and its jobs are the same, so cells that you keep stay good.

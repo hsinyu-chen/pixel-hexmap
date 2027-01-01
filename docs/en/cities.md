@@ -14,6 +14,7 @@ Each of these goes over those above it, but a group of buildings makes room for 
 | [Life](#life) | how rich, crowded, lively, wild and dirty it is, in all of the city or in a circle | `life` |
 | [Quarters](#quarters) | what a part of it is for, or which kind it is | `quarters`, with a `zone` or a `kind` |
 | [Groups of buildings](#groups-of-buildings) | a large one in the middle of a quarter, small ones here and there, in a city that goes by life | nothing to write |
+| [Ferries](#ferries) | where a river is between two lively banks and the bridges are far, in a city that goes by life | nothing to write |
 | Grounds and buildings | what is in one place | `grounds`, `buildings` |
 | [Painted by hand](#painted-by-hand) | what single cells are | `painting` |
 
@@ -145,6 +146,16 @@ In a city that goes by [life](#by-itself), large buildings stand together as a p
 - **A building of yours leads**: where a quarter has one of your `buildings` that is what the main one of a group would be, such as an `academy` in a quarter for `learning`, the group lies around it. It stays where it is, and the group has no other one of its sort, but for stalls, storehouses, factories, inns and manors, of which there are several. Of two, the one nearer to the middle of the quarter leads.
 - **They take houses alone**: streets, water, walls, your `grounds` and your other `buildings` and `spots` stay as they are, and a group is never in two quarters.
 - **From far away** the wall and the gate of a group are not shown as those of a town are: they are `size: 'small'`, which [`fartherSource`](on-a-page.md#large-maps) leaves out. `gates` of `closerTown` has those of the town alone.
+
+## Ferries
+
+A city that goes by [life](#by-itself) has ferries of its own over its rivers, with a jetty on both banks and a street to each, as [one that you name](closer.md) has. You write nothing for them.
+
+- **Where one comes**: both banks belong to the city and have houses, both are lively or one is a harbour, and the way on foot over the nearest bridge is 1.8 kilometres or more. A city ten kilometres across with a river through it has about one to three, one of three kilometres one or none.
+- **How many**: at most one from one bridge to the next, 600 metres or more from a bridge and three kilometres or more from each other.
+- **Yours come first**: no other ferry comes where one of your `crossings` is between the same two bridges, and there are as many bridges as `bridges` says. With `bridges: 0` a ferry can be the only way over.
+- **They have no name**: `crossings` of `closerTown` has those that you name alone. Nobody walks over a ferry, so `walk` goes by the bridges.
+- On the sea and on lakes none comes; a harbour there has its jetties.
 
 ## Painted by hand
 

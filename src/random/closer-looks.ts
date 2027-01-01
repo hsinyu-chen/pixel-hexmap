@@ -11,9 +11,12 @@ export const SLOT = {
   slated: 23, grand: 24, warm: 25, dark: 26, rows: 27, terraces: 28, gardens: 29, huts: 30, ruins: 31,
   market: 32, traders: 33, monument: 34, tower: 35, inn: 36, arena: 37, pavilion: 38, factory: 39, warehouse: 40, palace: 41, townhall: 42, temple: 43, academy: 44, library: 45, keep: 46, barracks: 47, mill: 48,
   lanes: 49, jetty: 50, station: 51, stable: 52, shop: 53, cathedral: 54,
+  ferry: 55,
 } as const;
 export type Slot = keyof typeof SLOT;
 const SLOTS = Object.keys(SLOT) as Slot[];
+/** How many of these there are of every look of the map: those after them are only of the looks of a city that goes by what life is like there. */
+const OF_ALL = SLOT.ferry;
 /** What the houses of a settlement are. */
 export type Houses = 'city' | 'town';
 /** The buildings among them. */
@@ -33,25 +36,25 @@ export class CloserLooks {
   /** By what it says, the first number that each look has. */
   private readonly numbers = new Map<string, number>();
   private readonly ofTowns = new Map<string, number>();
+  private readonly ofLived = new Map<string, number>();
 
   constructor(looks: readonly TerrainLook[]) {
-    for (const look of looks) this.push(madeOf(look));
+    for (const look of looks) this.push(madeOf(look).slice(0, OF_ALL));
   }
 
   /** The number of the look in `place` on the first map. */
   numberOf(place: number): number {
-    return place * SLOTS.length;
+    return place * OF_ALL;
   }
 
   /** The number of a look that is said of a town, the same for all that say the same. */
   add(look: TerrainLook): number {
-    const key = keyOf(look);
-    let number = this.ofTowns.get(key);
-    if (number === undefined) {
-      this.ofTowns.set(key, number = this.all.length);
-      this.push(madeOf(look).slice(0, plainHouses(look) ? OF_PLAIN : OF_TOWNS));
-    }
-    return number;
+    return this.once(this.ofTowns, look, plainHouses(look) ? OF_PLAIN : OF_TOWNS);
+  }
+
+  /** The number of a look of the map in a city that goes by what life is like there, the same for all of these, with everything that is made of it. */
+  lived(look: TerrainLook): number {
+    return this.once(this.ofLived, look, SLOTS.length);
   }
 
   /** The number of a look that is painted over all else, with nothing made of it: that of the first one that says the same, or a new one. To be asked for after all that towns say, so that it moves no other. */
@@ -59,6 +62,17 @@ export class CloserLooks {
     const key = keyOf(look);
     if (!this.numbers.has(key)) this.push([look]);
     return this.numbers.get(key)!;
+  }
+
+  /** The number that `look` has among `numbers`, with so `many` of what is made of it: a new one the first time. */
+  private once(numbers: Map<string, number>, look: TerrainLook, many: number): number {
+    const key = keyOf(look);
+    let number = numbers.get(key);
+    if (number === undefined) {
+      numbers.set(key, number = this.all.length);
+      this.push(madeOf(look).slice(0, many));
+    }
+    return number;
   }
 
   private push(looks: readonly TerrainLook[]): void {
@@ -112,6 +126,7 @@ function madeOf(look: TerrainLook): readonly TerrainLook[] {
     sized: { ...(parts ?? { kind: 'structure' }), size: 'large' },
     wall: ringOf('wall'),
     gate: ringOf('gate'),
+    ferry: like({ kind: 'ferry' }),
   };
   return SLOTS.map(slot => (slot === 'own' ? look : Object.keys(made[slot]).length === 1 ? made[slot].kind : made[slot]));
 }

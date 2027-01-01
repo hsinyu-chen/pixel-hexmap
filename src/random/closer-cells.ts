@@ -6,10 +6,10 @@ import { clamp, remembered } from '../tile-values.js';
 import { bendOf } from './closer-bend.js';
 import { crossingsOf, type Crossing } from './closer-crossings.js';
 import { drawnLines, spotOf, throughOneGate, type DrawnLine, type Spot } from './closer-drawn.js';
-import type { CloserJob, JobQuarter } from './closer-job.js';
+import type { CloserJob, JobQuarter, JobTown } from './closer-job.js';
 import { LandUnder } from './closer-land.js';
 import { addLandmarks } from './closer-landmarks.js';
-import { Lived } from './closer-life.js';
+import { Lived, type Life } from './closer-life.js';
 import { SLOT, type Houses } from './closer-looks.js';
 import { paintOver } from './closer-painting.js';
 import type { QuarterPlan } from './closer-quarters.js';
@@ -108,6 +108,8 @@ export interface Laid {
   /** The buildings that stand among houses one by one, by the share of the houses that is one. */
   readonly amongAt: (cell: number) => QuarterPlan['among'];
   readonly wardAt: (cell: number) => Ward;
+  /** What life is like where a city goes by that; null anywhere else. */
+  readonly lifeAt: (cell: number) => Life | null;
   /** A value from 0 to 1 for each cell, by where it is on the closer map. */
   readonly rollAt: (cell: number) => number;
   /** Where a cell is as if nothing were bent, and the column and the row of such a point. */
@@ -269,6 +271,7 @@ export function laidOut(job: CloserJob): Laid {
     const kind = kindIn(quarter, cell);
     return kind ? makeupOf(builtAt(cell)).amongOf(wardAt(cell), kind, quarter?.zone) : [];
   };
+  const lifeAt = (cell: number) => ((job.towns[builtAt(cell)] as JobTown | undefined)?.life ? lived.lifeOf(wardAt(cell)) : null);
   const mainKindOf = ({ kind, zone, town, middle }: JobQuarter) => kind ?? (zone ? makeupOf(town).kindOf(wards.wardAt({ town, at: nearBy(middle, bend.crooked(middle)) }), zone) : null);
   for (let cell = 0; cell < grid.count; cell++) {
     if (isBarred(cell)) continue;
@@ -369,7 +372,7 @@ export function laidOut(job: CloserJob): Laid {
     const town = townOn(cell);
     return town >= 0 || !drawn.walls.has(cell) || isBarred(cell) ? town : grid.neighbours[cell].map(townOn).find(one => one >= 0) ?? -1;
   };
-  return { grid, cellAt, spotAt, isInPart, cells, own, within, taken, isBarred, waterAt, isDry, off: fields.rises, rivers: drawn.rivers, walls: drawn.walls, bridges: drawn.bridges, crossings, builtAt, walledAt, townAt, quarterAt, quarterKindAt, mainKindOf, amongAt, wardAt, rollAt, flatAt, crookedSpot, buildings };
+  return { grid, cellAt, spotAt, isInPart, cells, own, within, taken, isBarred, waterAt, isDry, off: fields.rises, rivers: drawn.rivers, walls: drawn.walls, bridges: drawn.bridges, crossings, builtAt, walledAt, townAt, quarterAt, quarterKindAt, mainKindOf, amongAt, wardAt, lifeAt, rollAt, flatAt, crookedSpot, buildings };
 }
 
 /** Cells by their rows on the closer map, from one column to another. */

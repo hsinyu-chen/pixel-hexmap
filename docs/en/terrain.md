@@ -89,7 +89,7 @@ const landing = hexScene({
 - A jetty stands where a road or a track comes to the shore; without one, in the middle of the shore. A cell far from land has the boat alone.
 - Two ferries beside each other are two, each with its own shore and its own boat.
 - One in `keepClear` has no boat, so that a marker can stand there. From the farthest away of the views of a [large map](on-a-page.md#large-maps) no boat is drawn, as it would hide the river.
-- `randomMap`, `worldMap` and the maps of a model have none. [`closerWorld`](closer.md) has one where a town has it among its `crossings`; of a built-in `ferry` on the map itself it has the water there alone, and [`fartherSource`](on-a-page.md#large-maps) has a ferry in each cell that one is in. One that is `size: 'small'` counts as a jetty in a harbour, and is left out there. [One of your own](own-looks.md#a-ferry-of-your-own) is land to both, as every recipe is.
+- `randomMap`, `worldMap` and the maps of a model have none. [`closerWorld`](closer.md) has one where a town has it among its `crossings`, and some in [cities that go by life](cities.md#ferries); of a built-in `ferry` on the map itself it has the water there alone, and [`fartherSource`](on-a-page.md#large-maps) has a ferry in each cell that one is in. One that is `size: 'small'` counts as a jetty in a harbour, and is left out there. [One of your own](own-looks.md#a-ferry-of-your-own) is land to both, as every recipe is.
 
 ## Styles
 

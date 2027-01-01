@@ -86,10 +86,11 @@ const MOODS = [30, 22, 26, 30] as const;
 
 /** The wards of cities by what life is like there. That goes by the ward itself and what the first map has beside it, by the levers and by the quarters that the settings have: another ward changes nothing in it. */
 export class Lived implements Makeup {
+  /** What life is like in a ward. */
+  readonly lifeOf = recalled(Infinity, (ward: Ward) => this.lifeIn(ward));
   private readonly moods;
   private readonly seats;
   private readonly patches;
-  private readonly lifeOf = recalled(Infinity, (ward: Ward) => this.lifeIn(ward));
   private readonly sortsOf = recalled(Infinity, (ward: Ward) => recalled(Infinity, (kind: QuarterKind) => this.sortsIn(ward, kind)));
   private readonly ownKindOf = recalled(Infinity, (ward: Ward) => this.kindIn(ward));
   private readonly kindsInZones = new Map(QUARTER_ZONES.map(zone => [zone, recalled(Infinity, (ward: Ward) => this.kindAmong(ward, ZONES[zone]))]));

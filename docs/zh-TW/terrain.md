@@ -89,7 +89,7 @@ const landing = hexScene({
 - 碼頭在路或土路通到岸邊的地方;沒有路就在岸的中間。離岸很遠的只有船。
 - 相鄰的兩格是兩個渡口,各有自己的岸和船。
 - 寫進 `keepClear` 的那一格沒有船,可以放標記。[大地圖](on-a-page.md#大地圖)最遠的那一層不畫船,不然會蓋掉整條河。
-- `randomMap`、`worldMap` 和模型畫的地圖都沒有渡口。[`closerWorld`](closer.md) 的細圖上,城鎮的 `crossings` 寫了渡口的地方才有;地圖上本來就有的內建 `ferry`,細圖上那裡只有水;[`fartherSource`](on-a-page.md#大地圖) 縮小後,有渡口的格子仍是渡口;`size: 'small'` 的當成港口裡的棧橋,縮小後就不畫。[自己的渡口](own-looks.md#自己的渡口) 和其他配方一樣,這兩個都當成陸地。
+- `randomMap`、`worldMap` 和模型畫的地圖都沒有渡口。[`closerWorld`](closer.md) 的細圖上,城鎮的 `crossings` 寫了渡口的地方有,[看生活分布的城](cities.md#渡口)自己也會長出幾處;地圖上本來就有的內建 `ferry`,細圖上那裡只有水;[`fartherSource`](on-a-page.md#大地圖) 縮小後,有渡口的格子仍是渡口;`size: 'small'` 的當成港口裡的棧橋,縮小後就不畫。[自己的渡口](own-looks.md#自己的渡口) 和其他配方一樣,這兩個都當成陸地。
 
 ## 風格
 

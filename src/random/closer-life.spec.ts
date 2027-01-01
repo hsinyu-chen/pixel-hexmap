@@ -319,7 +319,7 @@ describe('a quarter with a `zone` or a `size`', () => {
       const world = closerWorld({ map, cellSize: 5, seed: 1, towns: [{ cell: place, ...town }] });
       const job: CloserJob = world.job(partAt(world, world.towns[0].middle, 30, 30));
       const laid = furnished(job);
-      return [...laid.cells.keys()].map(cell => ({ look: laid.cells[cell], isIn: laid.quarterAt(cell, laid.townAt(cell)) >= 0 }));
+      return [...laid.cells.keys()].map(cell => ({ look: JSON.stringify(world.looks[laid.cells[cell]]), isIn: laid.quarterAt(cell, laid.townAt(cell)) >= 0 }));
     };
     const plain = cellsWith({});
     expect(cellsWith({ life: [{ wealth: 1 }] })).toEqual(plain);

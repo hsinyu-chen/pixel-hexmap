@@ -8,7 +8,7 @@ import { hash } from '../tile-noise.js';
 import { closerBend } from './closer-bend.js';
 import { closerCells } from './closer-cells.js';
 import type { CloserBend, CloserJob } from './closer-job.js';
-import { SLOT } from './closer-looks.js';
+import { CloserLooks } from './closer-looks.js';
 import { closerWorld, type CloserTown, type CloserWorld } from './closer-world.js';
 import { gridOf, stepsFrom } from './grid.js';
 import { randomMap } from './random-map.js';
@@ -173,7 +173,7 @@ describe('closerWorld', () => {
     };
     const alone = jobs(coast(...rows));
     for (const job of alone) {
-      const cells = [...closerCells(job).cells].map(cell => Math.floor(cell / Object.keys(SLOT).length));
+      const cells = [...closerCells(job).cells].map(cell => Math.floor(cell / new CloserLooks([]).numberOf(1)));
       const [grid, houses] = [gridOf(job), [...cells.keys()].filter(cell => cells[cell] === 1)];
       expect(houses.some(house => [...stepsFrom(grid, house, 2).keys()].some(cell => cells[cell] === 2))).toBe(true);
     }

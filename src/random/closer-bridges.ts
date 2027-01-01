@@ -23,6 +23,8 @@ export interface Crossings {
   readonly ways: readonly Crossing[];
   /** The cells over the river of the roads that were there and are none of the `named` ones. */
   readonly roads: ReadonlySet<number>;
+  /** The number of the bank of the town that a cell is on, which are one where a street goes around the end of the river; null where there are not as many houses as a bridge is for. */
+  readonly bankAt: (cell: number) => number | null;
 }
 
 /** Some of a river with one bank on one side of it and another on the other. */
@@ -91,7 +93,7 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
   makeThin(grid, streets, cell => taken[cell] === TAKEN.road || isRiver(cell));
   return {
     bridges: [...streets.keys()].filter(cell => taken[cell] !== TAKEN.road).map(spotAt), unbridged: unbridged.map(spotAt),
-    ways, roads: new Set(kept.filter(road => !isNamed(road)).flatMap(({ cells }) => cells)),
+    ways, roads: new Set(kept.filter(road => !isNamed(road)).flatMap(({ cells }) => cells)), bankAt: cell => (isLarge(bankOf[cell]) ? bankOf[cell] : null),
   };
 
   /** For each stretch how many new bridges it is to have, one before any has a second one, and those that it has room for. */
