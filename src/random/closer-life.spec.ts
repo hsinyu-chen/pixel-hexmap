@@ -188,6 +188,58 @@ describe('a city by what life is like there', () => {
   });
 });
 
+describe('the homes of a city that goes by life', () => {
+  interface Parts { readonly kind: string; readonly density?: string; readonly size?: string; readonly layout?: string; readonly tone?: string }
+  const partsOf = (look: TerrainLook): Parts => (typeof look === 'string' ? { kind: look } : look as Parts);
+  /** What stands in each cell of houses in the north east of some cities, where there is no river, or of a quarter for homes there. */
+  const homesIn = (life: readonly TownLife[], zone?: 'homes', seeds: readonly number[] = [1, 2, 3]) => seeds.flatMap(seed => {
+    const at = { x: 0.35, y: -0.35 };
+    const { world, laid, houses, pointOf } = wardsOf({ life, ...(zone && { quarters: [{ at, size: 0.5, zone }] }) }, seed);
+    return houses.filter(cell => farFrom(pointOf(cell), at) < 0.45).map(cell => partsOf(world.looks[laid.cells[cell]]));
+  });
+  const shareOf = (homes: readonly Parts[], is: (look: Parts) => boolean) => homes.filter(is).length / homes.length;
+  const isVilla = ({ kind, size }: Parts) => kind === 'villas' && size !== 'small';
+  /** Houses that stand alone, with the fields and the trees between them. */
+  const isAlone = ({ kind, density, size }: Parts) => kind === 'town' || kind === 'villas' && size === 'small' || kind === 'city' && density === 'sparse' && size === undefined || ['farmland', 'grass', 'forest', 'barren'].includes(kind);
+  const isGrand = ({ kind, tone }: Parts) => kind === 'city' && tone === 'pale';
+  const isCrowded = (look: Parts) => look.kind === 'city' && !isAlone(look);
+  const isNarrow = ({ kind, density }: Parts) => kind === 'city' && density === 'dense';
+  const isSlum = ({ kind, tone }: Parts) => kind === 'city' && tone === 'dark';
+
+  it.each([undefined, 'homes'] as const)('go by wealth and by crowding, in a quarter for them as by themselves: %s', zone => {
+    const at = (wealth: number, crowding: number, more: TownLife = {}) => homesIn([{ wealth, crowding }, more], zone);
+    expect(shareOf(at(1, -1), isVilla)).toBeGreaterThan(0.5);
+    expect(shareOf(at(1, 1), isVilla)).toBeLessThan(0.05);
+    expect(shareOf(at(1, 1), isGrand)).toBeGreaterThan(0.4);
+    expect(shareOf(at(0, -1), isAlone)).toBeGreaterThan(0.35);
+    expect(shareOf(at(0, 1), isCrowded)).toBeGreaterThan(0.8);
+    expect(shareOf(at(-1, -1), look => isAlone(look) || isSlum(look))).toBeGreaterThan(0.7);
+    expect(shareOf(at(-1, -1), isVilla)).toBeLessThan(0.05);
+    expect(shareOf(at(-1, 1), isNarrow)).toBeGreaterThan(0.3);
+    expect(shareOf(at(-1, 1, { disorder: 1 }), isSlum)).toBeGreaterThan(2 * shareOf(at(-1, 1), isSlum));
+  });
+
+  it('go over from one sort to the other little by little', () => {
+    const shares = [-1, -0.5, 0, 0.5, 1].map(crowding => shareOf(homesIn([{ wealth: 1, crowding }], 'homes', SEEDS), isVilla));
+    for (const [i, share] of shares.slice(1).entries()) expect(share).toBeLessThan(shares[i] + 0.02);
+    expect(shares[2]).toBeGreaterThan(shares[4] + 0.1);
+    expect(shares[2]).toBeLessThan(shares[0] - 0.1);
+  });
+
+  it('are nowhere small houses in even rows', () => {
+    for (const kind of QUARTER_KINDS) {
+      const { world, job } = wardsOf({ quarters: [{ at: { x: 0, y: 0 }, size: 0.5, kind }] });
+      const small = [...new Set(furnished(job).cells)].map(look => partsOf(world.looks[look])).filter(look => look.kind === 'town');
+      expect(small.filter(({ layout }) => layout !== 'scattered'), kind).toEqual([]);
+    }
+  });
+
+  it('are villas in no city that does not go by life', () => {
+    const { world, job } = wardsOf({ quarters: [{ at: { x: 0, y: 0 }, kind: 'fine' }] });
+    expect([...furnished(job).cells].filter(look => partsOf(world.looks[look]).kind === 'villas')).toEqual([]);
+  });
+});
+
 describe('a quarter with a `zone` or a `size`', () => {
   const KINDS: Readonly<Record<QuarterZone, readonly QuarterKind[]>> = {
     homes: ['fine', 'ordinary', 'old', 'poor'], mixed: ['ordinary', 'old', 'shops'], trade: ['shops', 'market', 'pleasure'], industry: ['works', 'station'], port: ['harbour'],

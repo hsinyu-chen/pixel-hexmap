@@ -55,7 +55,7 @@ const lived = closerWorld({
 | Lever | By itself | More of it | Less of it |
 |---|---|---|---|
 | `wealth` | higher in the middle, lower where it is dirty | large houses, ponds and shops | the poor, farms |
-| `crowding` | higher in the middle, lower at the edge and where the rich live | narrow lanes, houses close together | gardens, farms, large plots |
+| `crowding` | higher in the middle, lower at the edge and where the rich live | narrow lanes, houses close together | villas, farms, houses that stand alone |
 | `bustle` | higher in the middle, along the roads and by the harbour | shops, markets, and shops among the homes | quiet homes and farms |
 | `disorder` | higher where it is poor, crowded or dirty, lower in the middle | the poor and ruins | temples, barracks, large houses |
 | `grime` | higher by the harbour | workshops | gardens, large houses |
@@ -64,6 +64,23 @@ const lived = closerWorld({
 - **More than one**: levers on the same place add up, up to 1 and down to -1. So what you have of your own, such as how safe a part of the city is, can be some of each of several levers.
 - **A ward is changed as a whole**, by where its middle is. So what changes can go on for up to about a kilometre past the edge of a circle, and a circle of less than a kilometre can change nothing. A ward with its middle outside stays of its kind; only a square, a lawn, a [group of buildings](#groups-of-buildings) or a street of a changed one beside it can reach into it.
 - **Only a `city` has wards.** In a `town` levers change only what is in quarters with a `zone` or a `kind`.
+
+## Homes
+
+Which homes there are goes by two of the five values, how rich and how crowded it is:
+
+<img src="../homes.png" width="1812" alt="The same quarter for homes six times: rich, in between and poor, and each of these crowded.">
+
+| | Not crowded | Crowded |
+|---|---|---|
+| Rich | [`villas`](terrain.md#villas), each in its garden | rows of grand houses |
+| In between | houses that stand alone, with fields and trees between them | terraces and gabled town houses |
+| Poor | huts here and there | the narrow lanes of the old town, and with more `disorder` slums |
+
+- **By levers alone** it is so in the whole city or in a circle. Shops, workshops and all else that life there asks for are among the homes then.
+- **In a quarter** with the `zone` `homes` there are nearly only homes, and the levers say which. One with the `kind` `fine` has villas, and grand houses where it is crowded.
+- **Little by little**: between two fields of the table a part of the city has some of both, more of the one that it is closer to.
+- A city that does not go by life has no `villas`.
 
 ## Quarters
 
@@ -116,7 +133,7 @@ This city goes by [life](#by-itself) too, so most of them have a [group of build
 
 | `kind` | What is there |
 |---|---|
-| `fine` | large houses with room around them, trees and ponds |
+| `fine` | large houses with room around them, trees and ponds; in a city that goes by life [villas](#homes) |
 | `ordinary` | houses of all sorts, neither rich nor poor, with a small square here and there |
 | `poor` | small houses crowded together |
 | `old` | narrow lanes with towers here and there |

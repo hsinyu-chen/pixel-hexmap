@@ -15,7 +15,7 @@ import { paintOver } from './closer-painting.js';
 import type { QuarterPlan } from './closer-quarters.js';
 import { TAKEN, isFreeFor } from './closer-taken.js';
 import { ALONE, WATER, type Kind, type Water } from './closer-towns.js';
-import { BY_RINGS, Wards, slotIn, type House, type Makeup, type Ward } from './closer-wards.js';
+import { BY_RINGS, Wards, type House, type Makeup, type Ward } from './closer-wards.js';
 import { cellsWhere, gridOfPart, stepsFrom, type Grid } from './grid.js';
 
 type SmallerKind = TerrainKind & keyof typeof SLOT;
@@ -282,7 +282,7 @@ export function laidOut(job: CloserJob): Laid {
         if (quarter.plain) cells[cell] += SLOT[wards.plainSlotOf(houseAt(cell, flatAt(cell)), quarter.plain)];
       } else {
         const kind = kindIn(quarter, cell);
-        const slot = kind ? slotIn(makeupOf(builtAt(cell)), wardAt(cell), kind, grid.centres[cell], rollAt(cell)) : housesAt(cell) && wards.townSlotOf(houseAt(cell, flatAt(cell)));
+        const slot = kind ? makeupOf(builtAt(cell)).slotOf(wardAt(cell), kind, grid.centres[cell], rollAt(cell)) : housesAt(cell) && wards.townSlotOf(houseAt(cell, flatAt(cell)));
         if (slot) cells[cell] = own[cell] + SLOT[slot];
       }
       continue;

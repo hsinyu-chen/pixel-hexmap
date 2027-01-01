@@ -41,7 +41,7 @@ export const WATER: Kinds = ['sea', 'lake'];
 /** What stands as one building in land of another kind. */
 export const ALONE: Kinds = ['structure', 'manor'];
 export const RING: Kinds = ['wall', 'gate', 'fence'];
-const BUILT: Kinds = ['town', 'city', 'square', 'industry', 'ruins', 'graveyard', ...ALONE];
+const BUILT: Kinds = ['town', 'city', 'villas', 'square', 'industry', 'ruins', 'graveyard', ...ALONE];
 /** Those that are one settlement across a street or a river. */
 const DENSE: Kinds = ['city', 'structure'];
 const BETWEEN: Kinds = ['road', 'bridge', 'river'];

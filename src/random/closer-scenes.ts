@@ -7,7 +7,7 @@ import type { Slot } from './closer-looks.js';
 /** What the letters of a group of buildings stand for. */
 const LETTERS = {
   a: 'grass', t: 'forest', l: 'lake', b: 'barren', r: 'road',
-  c: 'warm', e: 'works', g: 'gardens', h: 'grand', k: 'dark', o: 'slated', q: 'manor', u: 'huts', x: 'rows', y: 'terraces', z: 'lanes',
+  c: 'warm', e: 'works', g: 'villas', h: 'grand', k: 'slums', o: 'slated', q: 'manor', u: 'blocks', x: 'rows', y: 'gabled', z: 'alleys',
   m: 'market', n: 'inn', s: 'shop', w: 'warehouse',
   A: 'arena', B: 'barracks', C: 'academy', D: 'traders', F: 'keep', H: 'townhall', K: 'cathedral', L: 'library', M: 'monument', O: 'palace', P: 'pavilion', S: 'stable', T: 'temple', W: 'tower', Y: 'factory', Z: 'station',
   '#': 'wall', '+': 'road', G: 'gate',

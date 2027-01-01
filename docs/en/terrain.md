@@ -23,7 +23,7 @@ A `city`, a `wall` with its `gate`, a `road` and a `structure`, in every style. 
 - The houses of a `city` beside them step aside, and plots do so for a cell in `keepClear`.
 - On a map of a village that is about one home to a cell.
 - `density` is how many of the plots are built on, `size` how large they are, trees and all. `land: 'around'` puts them on the land around them, without a garden between them. `layout` makes no difference: they are always in rows.
-- `randomMap`, `worldMap` and the maps of a model have none. [`closerWorld`](closer.md) has homes all over the cells that they are in on the map, as it does with a land, and [`fartherSource`](on-a-page.md#large-maps) counts them with the houses.
+- `randomMap`, `worldMap` and the maps of a model have none. [`closerWorld`](closer.md) takes those on the map for a part of a town, as large as one of so many cells, and has them in [cities that go by life](cities.md#homes) where people are rich and have room; [`fartherSource`](on-a-page.md#large-maps) counts them with the houses.
 
 ### Large buildings
 

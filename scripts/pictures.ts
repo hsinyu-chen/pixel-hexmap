@@ -199,6 +199,25 @@ function lives(): void {
   gallery('docs/life.png', LIVES, 3, { width, height }, ([name]) => [name], (sheet, [, ...life], left, top) => sheet.lay(drawn(life), left, top));
 }
 
+/** The homes of a city by how rich and how crowded it is. */
+function homes(): void {
+  const HOMES: readonly (readonly [name: string, life: TownLife])[] = [
+    ['rich', { wealth: 1, crowding: -1 }], ['in between', { crowding: -1 }], ['poor', { wealth: -1, crowding: -1 }],
+    ['rich and crowded', { wealth: 1, crowding: 1 }], ['in between and crowded', { crowding: 1 }], ['poor and crowded', { wealth: -1, crowding: 1 }],
+  ];
+  const { map, places: [cell] } = riverside();
+  const [cols, rows] = [24, 18];
+  const drawn = (life: TownLife) => {
+    const at = { x: 0.1, y: -0.5 };
+    const near = closerWorld({ map, cellSize: 5, seed: 3, towns: [{ cell, across: 10, life: [life], quarters: [{ at, zone: 'homes', size: 0.6 }] }] });
+    const { middle: { x, y }, size } = near.towns[0];
+    const { cells } = closerCells(near.job({ west: Math.round(x + at.x * size - cols / 2), north: 2 * Math.round((y + at.y * size - rows / 2) / 2), cols, rows }));
+    return picture({ cols, rows, cells, looks: near.looks });
+  };
+  const { width, height } = drawn({});
+  gallery('docs/homes.png', HOMES, 3, { width, height }, ([name]) => [name], (sheet, [, life], left, top) => sheet.lay(drawn(life), left, top));
+}
+
 /** Three kilometres of a city by a river, all of one kind, with its groups of buildings. */
 function quarters(): void {
   const { map, places: [cell] } = riverside();
@@ -386,4 +405,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, villas, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, lives, quarters, fog, filters]) draw();
+for (const draw of [logo, hero, looks, styles, cities, villas, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, lives, homes, quarters, fog, filters]) draw();

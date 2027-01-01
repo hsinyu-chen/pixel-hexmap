@@ -23,7 +23,7 @@
 - 旁邊 `city` 的房屋會讓開;`keepClear` 的格子,這些住宅會讓開。
 - 在村子的地圖上,大約一格一戶。
 - `density` 是多少塊地蓋了房子,`size` 是它們有多大,樹也一起。`land: 'around'` 讓它們直接放在周圍的土地上,中間沒有庭園。`layout` 沒有差別,一定是成列的。
-- `randomMap`、`worldMap` 和模型畫的地圖都沒有別墅區。[`closerWorld`](closer.md) 把它當成一種土地,地圖上的那幾格在細圖裡整片都是住宅;[`fartherSource`](on-a-page.md#大地圖) 把它和房屋算在一起。
+- `randomMap`、`worldMap` 和模型畫的地圖都沒有別墅區。[`closerWorld`](closer.md) 把地圖上的別墅區當成城鎮的一部分,大小和同樣格數的城鎮一樣;[看生活分布的城](cities.md#住宅)裡,富裕又不擁擠的地方也會長出別墅;[`fartherSource`](on-a-page.md#大地圖) 把它和房屋算在一起。
 
 ### 大建築
 

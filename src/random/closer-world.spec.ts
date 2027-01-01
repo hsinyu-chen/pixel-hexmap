@@ -305,6 +305,21 @@ describe('closerWorld', () => {
     }
   });
 
+  it('has villas as large as a town of as many cells, and no larger', () => {
+    const quarter = (homes: 'town' | 'villas') => drawn(`
+      g g g g g g g
+      g g g h h g g
+      g g g h h h g
+      g g g h h g g
+      g g g g g g g`, { g: 'grass', h: homes });
+    const [town, villas] = (['town', 'villas'] as const).map(homes => partOf({ map: quarter(homes), cellSize: 5, at: centerOf(quarter(homes), 18), cols: 100, rows: 100 }));
+    expect(villas.world.towns).toEqual(town.world.towns);
+    expect(villas.world.bend).toEqual(town.world.bend);
+    const count = countOf(villas.map, 'villas');
+    expect(count).toBeGreaterThan(200);
+    expect(count).toBeLessThan(600);
+  });
+
   it('has ponds in a swamp, but none that a road breaks off at', () => {
     const one = drawn(Array.from({ length: 9 }, (_, row) => Array(16).fill(row === 4 ? '=' : 'w').join(' ')).join('\n'), { w: 'swamp', '=': 'road' });
     for (let seed = 0; seed < 4; seed++) {

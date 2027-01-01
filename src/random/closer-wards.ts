@@ -38,8 +38,8 @@ export interface House {
 export interface Makeup {
   /** The kind of a ward, or of what is in it of a quarter that is meant for something. */
   kindOf(ward: Ward, zone?: QuarterZone): QuarterKind;
-  /** What the houses of a kind are in a ward, at a point of the closer map. */
-  housesOf(ward: Ward, kind: QuarterKind, at: MapPoint): Slot;
+  /** What a house is in a quarter of a kind, or what is there in place of it, at a point of the closer map and by an even value from 0 to 1. */
+  slotOf(ward: Ward, kind: QuarterKind, at: MapPoint, roll: number): Slot;
   /** What stands among them there. */
   amongOf(ward: Ward, kind: QuarterKind, zone?: QuarterZone): QuarterPlan['among'];
 }
@@ -138,13 +138,13 @@ export const BY_RINGS: Makeup = {
     if (isPort && roll < WORKS) return roll < HARBOUR ? 'harbour' : 'works';
     return chosen(RINGS.find(({ to }) => far < to)!.kinds, isPort ? (roll - WORKS) / (1 - WORKS) : roll).one;
   },
-  housesOf: ({ look }, kind) => chosen(QUARTER_PLANS[kind].houses, look).one,
+  slotOf: ({ look }, kind, _, roll) => instead(QUARTER_PLANS[kind].between, roll) ?? chosen(QUARTER_PLANS[kind].houses, look).one,
   amongOf: (_, kind) => QUARTER_PLANS[kind].among,
 };
 
-/** What a house is in a quarter of a kind, at a point of the closer map and by an even value from 0 to 1. */
-export function slotIn(makeup: Makeup, ward: Ward, kind: QuarterKind, at: MapPoint, roll: number): Slot {
-  return QUARTER_PLANS[kind].between.find(({ upTo }) => roll < upTo)?.slot ?? makeup.housesOf(ward, kind, at);
+/** What is there in place of a house; undefined where that stands. */
+export function instead(between: QuarterPlan['between'], roll: number): Slot | undefined {
+  return between.find(({ upTo }) => roll < upTo)?.slot;
 }
 
 /** What stands out in a ward of a kind; null for nothing. */
