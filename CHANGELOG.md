@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.14.0
 
 - The boat of a `ferry` lies in open water, off the shore and off its jetties, also in a river one cell wide, where it was half on land or before a jetty and hard to tell from that. At a jetty that goes across the map it is rather to the north, where no house or mountain hides it.
 - The jetties of a ferry over narrow water go out less far and leave room for a boat between them.
