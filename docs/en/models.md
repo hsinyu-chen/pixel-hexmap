@@ -2,7 +2,7 @@
 
 English | [繁體中文](../zh-TW/models.md) | [All guides](README.md)
 
-`pixel-hexmap/prompt` has what it takes to have a language model write a look, or lay out a whole map: the system message and the JSON Schema of the answer, and the reading of what comes back. It sends nothing itself. Here the model runs on your own machine behind an OpenAI-compatible server, llama.cpp for one; other services want a key as well. Keep a key of yours out of a page that others open: anybody who does can read it, so let a server of yours send the request.
+`pixel-hexmap/prompt` has what it takes to have a language model write a look, lay out a whole map, or read the rooms of a house from a text: the system message and the JSON Schema of the answer, and the reading of what comes back. It sends nothing itself. Here the model runs on your own machine behind an OpenAI-compatible server, llama.cpp for one; other services want a key as well. Keep a key of yours out of a page that others open: anybody who does can read it, so let a server of yours send the request.
 
 <!-- examples/model.ts#ask -->
 ```ts
@@ -119,3 +119,33 @@ The more places there are, the longer the second answer: give the request a `max
 `scope.named` has the names of all that is on the map, and after them what else the model named as in it: what there was no room for, and at times a family or an order that it took for a place. A name that is not in the text you gave it is missing. Compare them with the names `inside` the places too, which are not on the map either, to tell a player what is left out.
 
 What is inside of a town is a question of its own, one for each. `townPrompt('Harrowgate')` asks for its quarters, its buildings and spots, the land right around it and its bridges, with the same setting as the user message, and `townFromAnswer(answer, 'Harrowgate')` reads the answer. `townPrompt` takes the names in the `inside` of the place as a second argument. Every quarter has a `kind`, one of the `QUARTER_KINDS`, and `kindFrom`: `setting` where that says what is there, or `guess` where the model picked the likeliest. Everything has the `side` of the town that it is on and how far `out`, null where the setting does not say, the water it is `by`, or `none`, and `near`: the ways to it from other things, each with its `direction` and its `metres`, and `minutes` where the setting has it so. A building or a spot has the quarter it is `in` too, and as its `crossing` whether it is itself a `footbridge`, `bridge`, `great_bridge` or `ferry`, null for all others. A bridge or a ferry without a name is not among them. `bridges` is the number that the setting gives, 50 at most, which can be with or without these. `words` has the words of the setting that the model copied for it, none where it made the value up, and is as private as the setting. `townFromAnswer` gives null where the answer cannot be read, and what the model can choose from is in `QUARTER_SUBJECTS`, `CROSSINGS`, `OUTS`, `TOWN_COVERS` and `GROUND_SIZES`. `rest` is the kind of the houses in no quarter, one of `REST_KINDS`, or null. No point is in it: work out the `at` of each for the `towns` of [`closerWorld`](closer.md).
+
+## A house
+
+A text that tells how a house is laid out can become its [rooms](rooms.md). The user message is the text alone, and `housePrompt` takes what the house is called.
+
+<!-- examples/model.ts#house -->
+```ts
+import { houseFromAnswer, housePrompt, roomsFromTold } from 'pixel-hexmap/prompt';
+import { housePlan } from 'pixel-hexmap/rooms';
+
+const text = `
+Ground floor: a taproom with four round tables, four chairs at each. The bar is at its east end, with no wall between.
+Behind the kitchen is the office, which has no other door. Two guest rooms upstairs.
+A passage leads from the cellar to the old mill.
+`;
+const inn = houseFromAnswer(await answerOf(housePrompt('The Lantern'), text), text);
+const rooms = inn && roomsFromTold(inn);
+const lantern = rooms && housePlan({ rooms, style: 'medieval' });
+```
+
+The model writes down only what the text says: which rooms there are, on which floor, of which kind, and what of their furniture, size, place, joins and ways out is told. `housePlan` makes up the rest.
+
+- `houseFromAnswer` takes the text as well, to compare the names with it. `isCopied` of a room is false where the text does not have its name, so you can ask the player about that one. It gives null for an answer without a room.
+- `problems` says what in the answer could not be read and was left out, in English and with words of the text, so it is as private as the text.
+- `floor` of a told room counts as people do: 1 is at the height of the street, 2 above it, -1 under it. `roomsFromTold` makes of that the floors of the plan, where the ground is 0. An `attic` comes above all numbered floors, what is on the `roof` above that, and a `yard` on the ground.
+- The ids of the rooms are their names, with a number for the second of a name. For ids of your own, give `roomsFromTold(inn, ids)` one for each room, in the order of `inn.rooms`.
+- What has no place in the house is in [`missingIn`](rooms.md#what-stands-in-a-room) and [`missingWays`](rooms.md#ways-between-rooms).
+- At most 40 rooms are read, with 14 things, 4 joins and 4 ways out each. A `size` in square feet, ping or tatami comes out in square metres.
+
+Ask once and keep the plan, or the rooms: another answer can have other names and other kinds. `THING_SUBJECTS` says of each thing that can be told what it is, as `ROOM_SUBJECTS` does of the rooms.

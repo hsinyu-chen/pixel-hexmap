@@ -61,4 +61,18 @@ const duchy = told && worldMap({ world: told.world, cellSize: scope.across / 160
 if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.warn(sentenceOf(problem));
 // #endregion
 
-export { duchy, glass, planned, scene, told, winter };
+// #region house
+import { houseFromAnswer, housePrompt, roomsFromTold } from 'pixel-hexmap/prompt';
+import { housePlan } from 'pixel-hexmap/rooms';
+
+const text = `
+Ground floor: a taproom with four round tables, four chairs at each. The bar is at its east end, with no wall between.
+Behind the kitchen is the office, which has no other door. Two guest rooms upstairs.
+A passage leads from the cellar to the old mill.
+`;
+const inn = houseFromAnswer(await answerOf(housePrompt('The Lantern'), text), text);
+const rooms = inn && roomsFromTold(inn);
+const lantern = rooms && housePlan({ rooms, style: 'medieval' });
+// #endregion
+
+export { duchy, glass, lantern, planned, scene, told, winter };

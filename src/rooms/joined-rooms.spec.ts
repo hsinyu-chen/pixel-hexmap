@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { JoinName } from '../room-ways.js';
 import { around } from './blocks.js';
-import { housePlan, type HouseRoom } from './house.js';
+import type { HouseRoom } from '../house-room.js';
+import { housePlan } from './house.js';
 import { moveRoom } from './move-room.js';
 import { WALL, type FloorPlan, type HousePlan, type PlannedDoor } from './house-plan.js';
 import { readHousePlan } from './kept-plan.js';

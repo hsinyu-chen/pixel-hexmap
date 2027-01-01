@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { UNSEEN, cellAt, centerOf, daylight } from 'pixel-hexmap';
 import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/draw';
-import { LOOK_PROMPTS, mapPrompt, scopeFromAnswer, scopePrompt, worldPrompt } from 'pixel-hexmap/prompt';
+import { LOOK_PROMPTS, housePrompt, mapPrompt, scopeFromAnswer, scopePrompt, worldPrompt } from 'pixel-hexmap/prompt';
 import { closerCells, closerTown, type CloserCells } from 'pixel-hexmap/random';
+import { missingWays } from 'pixel-hexmap/rooms';
 import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ISLAND, VILLAGE } from '../examples/maps.ts';
 import { fakeFrames, firePointer, fireWheel } from '../src/testing/fake-gestures.ts';
+import { INN_ANSWER } from '../src/testing/house-answers.ts';
 import { PARTS_ANSWER } from '../src/testing/look-answers.ts';
 import { CASTLE_ANSWER } from '../src/testing/map-answers.ts';
 import { DUCHY_ANSWER, DUCHY_SCOPE } from '../src/testing/world-answers.ts';
@@ -65,14 +67,14 @@ describe('the examples', () => {
     expect(paintMap(scene).width).toBe(3.5 * 24);
   });
 
-  it('model: asks for a look, for a map and for a world, reads them from between other words and draws them', async () => {
+  it('model: asks for a look, for a map, for a world and for a house, reads them from between other words and draws them', async () => {
     const said = (answer: object) => Response.json({ choices: [{ message: { content: `Here it is:\n\`\`\`json\n${JSON.stringify(answer)}\n\`\`\`` } }] });
-    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(said(PARTS_ANSWER)).mockResolvedValueOnce(said(CASTLE_ANSWER)).mockResolvedValueOnce(said(DUCHY_SCOPE)).mockResolvedValueOnce(said(DUCHY_ANSWER));
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(said(PARTS_ANSWER)).mockResolvedValueOnce(said(CASTLE_ANSWER)).mockResolvedValueOnce(said(DUCHY_SCOPE)).mockResolvedValueOnce(said(DUCHY_ANSWER)).mockResolvedValueOnce(said(INN_ANSWER));
     const log = vi.spyOn(console, 'log').mockReturnValue();
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
-    const { duchy, glass, planned, scene, told, winter } = await import('../examples/model.ts');
-    expect(send.mock.calls.map(([url]) => url)).toEqual(Array(4).fill('http://localhost:8080/v1/chat/completions'));
-    const [forLook, forMap, forScope, forWorld] = send.mock.calls.map(([, init]) => JSON.parse(init?.body as string) as unknown);
+    const { duchy, glass, lantern, planned, scene, told, winter } = await import('../examples/model.ts');
+    expect(send.mock.calls.map(([url]) => url)).toEqual(Array(5).fill('http://localhost:8080/v1/chat/completions'));
+    const [forLook, forMap, forScope, forWorld, forHouse] = send.mock.calls.map(([, init]) => JSON.parse(init?.body as string) as unknown);
     const asked = ({ system, schema }: { system: string; schema: object }, content: string) => ({
       max_tokens: 8192, messages: [{ content: system }, { content }], response_format: { type: 'json_schema', json_schema: { schema } },
     });
@@ -89,6 +91,9 @@ describe('the examples', () => {
     expect(told?.places.map(({ name }) => name)).toEqual(DUCHY_SCOPE.places.map(({ name }) => name));
     expect(warn).not.toHaveBeenCalled();
     expect(duchy?.places.map(cell => duchy.map.looks[duchy.map.cells[cell]])).toEqual(['structure', 'town']);
+    expect(forHouse).toMatchObject(asked(housePrompt('The Lantern'), expect.stringContaining('a taproom with four round tables') as unknown as string));
+    expect(lantern?.floors.map(({ floor, rooms }) => [floor, rooms.filter(({ id }) => id !== null).map(({ id }) => id).sort()])).toEqual([[-1, ['cellar']], [0, ['bar', 'kitchen', 'office', 'taproom']], [1, ['guest rooms', 'guest rooms 2']]]);
+    expect(missingWays(lantern!)).toEqual([]);
   });
 
   it('style: draws a map in a style of its own', async () => {

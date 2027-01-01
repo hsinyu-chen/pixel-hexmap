@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { housePlan, type HouseRoom } from './house.js';
+import type { HouseRoom } from '../house-room.js';
+import { housePlan } from './house.js';
 import type { HousePlan } from './house-plan.js';
 import { cutOff, floorByWell } from './reach.js';
 

@@ -9,6 +9,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 - `size`, `side` and `beside` say how large a room is and where: 120 square metres, in the front, to the right of the kitchen. [More](docs/en/rooms.md#how-large-a-room-is-and-where).
 - Around an upper floor the roofs of those under it are seen, where it was the ground before. `around` of `drawFloor` is for a house that is in a street, in water, among the stars, on grass or in the earth, whatever its style is.
 - `exits` of a room lead to other places: a door, an opening in the wall, a hole in the floor with a ladder, or a dock. `exitAt` tells which one is at a point of the plan. [More](docs/en/rooms.md#ways-out-of-the-house).
+- `housePrompt`, `houseFromAnswer` and `roomsFromTold` of `pixel-hexmap/prompt` have a language model read the rooms of a house from a text that tells of it, with what the text says of their furniture, size, place, joins and ways out. [More](docs/en/models.md#a-house).
 - `moveRoom` leaves no room without a way to it, which could happen on the floors above and with one that was dropped far from the house: that stays nearer now. Those `inside` a room go along with it.
 - `readHousePlan` reads a plan that was kept, and gives null for what is none. [More](docs/en/rooms.md#a-house-that-grows).
 

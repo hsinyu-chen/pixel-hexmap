@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { overlap } from './blocks.js';
 import { drawFloor } from './draw-floor.js';
-import { housePlan, type HouseRoom } from './house.js';
+import type { HouseRoom } from '../house-room.js';
+import { housePlan } from './house.js';
 import { FACE, exitAt, type FloorPlan, type HousePlan, type PlannedDoor } from './house-plan.js';
 import { readHousePlan } from './kept-plan.js';
 import { missingWays } from './missing-ways.js';

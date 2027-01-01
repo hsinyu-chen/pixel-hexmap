@@ -47,7 +47,7 @@ const { pixels } = drawFloor(inn, 0);
 
 <img src="../room-kinds.png" width="868" alt="32 種房間各一張和名稱,用它常見的風格畫:大廳、臥室、店面、鍛造間、實驗室、神龕、牢房、中庭等。">
 
-`pixel-hexmap/prompt` 的 `ROOM_SUBJECTS` 說明每一種是什麼,給要挑種類的語言模型看。
+`pixel-hexmap/prompt` 的 `ROOM_SUBJECTS` 說明每一種是什麼,給要挑種類的語言模型看。模型也可以[從一段文字讀出所有房間](models.md#房子)。
 
 ## 房間裡有什麼
 

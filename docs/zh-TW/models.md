@@ -2,7 +2,7 @@
 
 [English](../en/models.md) | 繁體中文 | [所有文件](README.md)
 
-`pixel-hexmap/prompt` 讓語言模型寫出一份圖樣,或是排出整張地圖:有系統訊息、回答的 JSON Schema,以及讀取回答的函式。它自己不連線。這裡的模型跑在你自己的電腦上,由相容 OpenAI 的伺服器提供,例如 llama.cpp;其他服務還需要金鑰。別把自己的金鑰寫進給別人開的網頁,打開的人都讀得到;改由你的伺服器轉送。
+`pixel-hexmap/prompt` 讓語言模型寫出一份圖樣、排出整張地圖,或是從一段文字讀出房子的房間:有系統訊息、回答的 JSON Schema,以及讀取回答的函式。它自己不連線。這裡的模型跑在你自己的電腦上,由相容 OpenAI 的伺服器提供,例如 llama.cpp;其他服務還需要金鑰。別把自己的金鑰寫進給別人開的網頁,打開的人都讀得到;改由你的伺服器轉送。
 
 <!-- examples/model.ts#ask -->
 ```ts
@@ -119,3 +119,33 @@ if (duchy) for (const problem of [...told.problems, ...duchy.problems]) console.
 `scope.named` 是圖上每樣東西的名字,後面再接模型說在裡面、圖上卻沒有的:可能是放不下,偶爾是把家族或教派當成了地點。你沒有給它看的段落裡的名字不會有。想告訴玩家哪些沒放進去,記得連各地點的 `inside` 一起比對,那些名字也不在圖上。
 
 城鎮裡面有什麼要另外問,一座問一次。`townPrompt('Harrowgate')` 問它的城區、建築和有名字的地方、緊鄰的土地,還有幾座橋,使用者訊息一樣是整份設定;`townFromAnswer(answer, 'Harrowgate')` 讀回答。`townPrompt` 的第二個參數可以給這個地點的 `inside`,也就是已經知道裡面有的名字。每個城區都有種類(`kind`,`QUARTER_KINDS` 其中之一)和 `kindFrom`:`setting` 是設定說了那裡有什麼,`guess` 是設定沒說,由模型挑最可能的。每樣東西都有在城的哪一邊(`side`)和多外面(`out`),設定沒寫是 null;靠哪種水(`by`),沒有是 `none`;從別的東西怎麼過來(`near`),有方位(`direction`)和幾公尺(`metres`),設定寫幾分鐘的另外有 `minutes`。建築和有名字的地方還有在哪一區(`in`),和它自己是不是過水的地方(`crossing`):`footbridge`、`bridge`、`great_bridge` 或 `ferry`,其他都是 null。沒有名字的橋和渡船不會列在這裡。`bridges` 是設定裡寫的座數(最多 50),有沒有算進這些橋不一定。`words` 是模型抄下來的設定原文,值是模型自己補的就沒有,設定不能外流時這一欄也不能。回答讀不懂時 `townFromAnswer` 給 null;模型能選的值列在 `QUARTER_SUBJECTS`、`CROSSINGS`、`OUTS`、`TOWN_COVERS`、`GROUND_SIZES`。`rest` 是不在任何城區的房子是哪一種(`REST_KINDS`),沒說就是 null。這裡面沒有座標:[`closerWorld`](closer.md) 的 `towns` 要的 `at` 由你自己算。
+
+## 房子
+
+一段說明房子配置的文字,可以變成它的[房間](rooms.md)。使用者訊息就是那段文字,`housePrompt` 要的是這棟房子叫什麼。
+
+<!-- examples/model.ts#house -->
+```ts
+import { houseFromAnswer, housePrompt, roomsFromTold } from 'pixel-hexmap/prompt';
+import { housePlan } from 'pixel-hexmap/rooms';
+
+const text = `
+Ground floor: a taproom with four round tables, four chairs at each. The bar is at its east end, with no wall between.
+Behind the kitchen is the office, which has no other door. Two guest rooms upstairs.
+A passage leads from the cellar to the old mill.
+`;
+const inn = houseFromAnswer(await answerOf(housePrompt('The Lantern'), text), text);
+const rooms = inn && roomsFromTold(inn);
+const lantern = rooms && housePlan({ rooms, style: 'medieval' });
+```
+
+模型只寫下文字裡說的:有哪些房間、在哪一層、是哪一種,以及文字提到的家具、大小、位置、相連和出口。其餘由 `housePlan` 補上。
+
+- `houseFromAnswer` 也要那段文字,用來比對名稱。房間的 `isCopied` 是 false,表示文字裡沒有這個名稱,可以問玩家。回答裡一間房都沒有時是 null。
+- `problems` 說明回答裡哪些讀不懂、沒有採用。內容是英文,會帶到那段文字裡的字,和那段文字一樣要保密。
+- 讀回來的 `floor` 照一般人的算法:街道的高度是 1,上面是 2,地下是 -1。`roomsFromTold` 換成平面圖的樓層,地面是 0。閣樓(`attic`)排在所有有號碼的樓層上面,屋頂上的(`roof`)再上面一層,院子(`yard`)在地面。
+- 房間的 `id` 就是名稱,同名的從第二間起加上數字。想用自己的 `id`,就寫 `roomsFromTold(inn, ids)`,照 `inn.rooms` 的順序每間給一個。
+- 房子裡放不下的,在 [`missingIn`](rooms.md#房間裡有什麼) 和 [`missingWays`](rooms.md#房間怎麼相連)。
+- 最多讀 40 間,每間 14 種東西、4 處相連、4 個出口。平方英尺、坪和疊的 `size` 會換成平方公尺。
+
+問一次就把平面圖或房間存起來:再問一次,名稱和種類可能不同。`THING_SUBJECTS` 說明每一種能指定的東西是什麼,就像 `ROOM_SUBJECTS` 說明房間。

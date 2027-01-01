@@ -47,7 +47,7 @@ There are 32, in `ROOM_KINDS`, and `isRoomKind` says whether a word is one of th
 
 <img src="../room-kinds.png" width="868" alt="Each of the 32 kinds of room with its name, in styles that it is often in: halls, bedrooms, shops, a forge, a laboratory, a shrine, a cell, a courtyard and others.">
 
-`ROOM_SUBJECTS` in `pixel-hexmap/prompt` says of each kind what it is, for a language model that is to pick one.
+`ROOM_SUBJECTS` in `pixel-hexmap/prompt` says of each kind what it is, for a language model that is to pick one. A model can also [read all the rooms from a text](models.md#a-house).
 
 ## What stands in a room
 
