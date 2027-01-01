@@ -82,6 +82,9 @@ export function ground(color: Color, tuft: Color, { share = 0.1, stone }: { read
   };
 }
 
+/** What is around a cellar. */
+export const EARTH = ground('#3d332c', '#2b2420', { stone: '#564b43' });
+
 const [STARS, VOID] = [['#ffffff', '#8fa4c4', '#3f4d6c'].map(color => lit(color)), rgb('#0d1220')];
 /** The void between the stars. */
 export function stars(x: number, y: number): ReturnType<typeof rgb> {

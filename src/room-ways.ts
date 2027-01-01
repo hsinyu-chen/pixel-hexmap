@@ -27,3 +27,11 @@ export interface RoomExit {
 export function isExitName(value: unknown): value is ExitName {
   return EXIT_NAMES.some(name => name === value);
 }
+
+/** On which side of a house, or of another room, a room is: `front` is the south, where one comes in, and `left` the west. */
+export const ROOM_SIDES = ['front', 'back', 'left', 'right', 'middle', 'north', 'east', 'south', 'west'] as const;
+export type RoomSide = typeof ROOM_SIDES[number];
+
+export function isRoomSide(value: unknown): value is RoomSide {
+  return ROOM_SIDES.some(side => side === value);
+}

@@ -45,6 +45,20 @@ const diner = housePlan({
 const missing = diner.floors[0].rooms.flatMap(missingIn);   // empty: there is room for all of it
 // #endregion
 
+// #region places
+const manor = housePlan({
+  rooms: [
+    { id: 'Hall', kind: 'hall', size: 120, side: 'front' },
+    { id: 'Kitchen', kind: 'kitchen', side: 'back' },
+    { id: 'Pantry', kind: 'storage', beside: 'Kitchen', side: 'right' },
+    { id: 'Library', kind: 'library', side: 'left' },
+    { id: 'Bedroom', kind: 'bedroom', floor: 1 },
+  ],
+  seed: 1,
+});
+const upstairs = drawFloor(manor, 1, { around: 'street' });
+// #endregion
+
 // #region joins
 import { missingWays } from 'pixel-hexmap/rooms';
 
@@ -83,4 +97,4 @@ const kept = JSON.stringify(larger);
 const again = readHousePlan(JSON.parse(kept));   // null where it is no plan
 // #endregion
 
-export { again, apart, diner, found, inn, lair, larger, missing, moved, pixels, tavern };
+export { again, apart, diner, found, inn, lair, larger, manor, missing, moved, pixels, tavern, upstairs };

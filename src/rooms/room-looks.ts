@@ -2,7 +2,7 @@ import type { StyleId } from '../styles.js';
 import type { Paint } from './paint.js';
 import { lit, type Texture } from './room-canvas.js';
 import type { FloorUse } from './spaces.js';
-import { banded, boards, carpet, cracked, grating, ground, panelled, panels, planks, plaster, plates, sheets, slabs, stars, stones, tiles } from './textures.js';
+import { EARTH, banded, boards, carpet, cracked, grating, ground, panelled, panels, planks, plaster, plates, sheets, slabs, stars, stones, tiles } from './textures.js';
 
 export interface DoorLook {
   readonly form: 'planks' | 'panel' | 'lattice' | 'slide' | 'bars' | 'iron';
@@ -29,6 +29,8 @@ export interface RoomLook {
   readonly ground: Texture;
   /** What is around the floors under the ground. */
   readonly under: Texture;
+  /** What a lower floor is under, as it is seen from above. */
+  readonly roof: Texture;
   readonly door: DoorLook;
   readonly window: { readonly frame: string; readonly glass: string; readonly drapes: readonly string[] };
   readonly hanging: Hanging;
@@ -40,7 +42,6 @@ const PLAIN: Paint = {
 };
 const SKY = '#a9d8ea';
 const NIGHT = '#26406a';
-const EARTH = ground('#3d332c', '#2b2420', { stone: '#564b43' });
 
 /** The houses of each style. */
 export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
@@ -51,6 +52,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: planks('#a9713f', '#7a4b27'), quiet: planks('#a06a3c', '#744626'), hard: slabs('#8d8780', '#67615c'), wet: slabs('#9a9a94', '#70706a', [10, 7]), grate: slabs('#7d7872', '#57524d'), open: slabs('#b39b74', '#8b7553', [10, 7]) },
     ground: ground('#6aa548', '#8cc763', { share: 0.16 }),
     under: EARTH,
+    roof: slabs('#8f5238', '#6b3a28', [8, 5]),
     door: { form: 'planks', color: '#8b5a34', trim: '#e8c468' },
     window: { frame: '#6b4226', glass: SKY, drapes: ['#b5533c', '#5d7f9b', '#6b8f4e'] },
     hanging: { light: 'torch', picture: 'painting' },
@@ -62,6 +64,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: slabs('#9c9a92', '#75736c', [16, 10]), quiet: planks('#b07a48', '#835530'), hard: slabs('#8a8981', '#65645d', [12, 8]), wet: slabs('#a3b0ae', '#788583', [10, 8]), grate: slabs('#77766f', '#55544e'), open: slabs('#bdb7a6', '#948e7c', [18, 10]) },
     ground: ground('#a9ad7d', '#7f9a58', { share: 0.14, stone: '#8d8d86' }),
     under: EARTH,
+    roof: slabs('#5a646c', '#424b52', [6, 5]),
     door: { form: 'lattice', color: '#7a3324', trim: '#d8a848' },
     window: { frame: '#7a3324', glass: '#f3e6bd', drapes: [] },
     hanging: { light: 'lantern', picture: 'scroll' },
@@ -73,6 +76,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: tiles('#e3ece8', '#d4e2df', '#b2c8c6', 12), quiet: planks('#cdb68c', '#a48d64'), hard: slabs('#c0cfcd', '#96a9a8', [14, 9]), wet: tiles('#bfe0e2', '#aed4d8', '#8db9c0', 10), grate: slabs('#a7bbbb', '#7d9292'), open: slabs('#dfe7de', '#b5c3bb', [18, 10]) },
     ground: ground('#cfe3dc', '#8cc5a8', { share: 0.16, stone: '#a7bfc0' }),
     under: EARTH,
+    roof: slabs('#6fa5ab', '#4f8189', [6, 5]),
     door: { form: 'lattice', color: '#4f8a92', trim: '#e6c566' },
     window: { frame: '#5f9da3', glass: '#fdf6d2', drapes: [] },
     hanging: { light: 'lantern', picture: 'scroll' },
@@ -84,6 +88,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: tiles('#d08a58', '#c67d4c', '#a5633a', 10), quiet: tiles('#d9a46c', '#cf975e', '#ab7746', 10), hard: slabs('#c6a273', '#9c7b52', [14, 9]), wet: tiles('#7fc0c0', '#e9e2c9', '#5f9a9c', 8), grate: slabs('#ab8a60', '#836743'), open: slabs('#dcb988', '#b59263', [14, 9]) },
     ground: ground('#e2c183', '#c9a463', { share: 0.12, stone: '#b8935c' }),
     under: EARTH,
+    roof: slabs('#d4ad78', '#bb9160', [24, 16]),
     door: { form: 'planks', color: '#2f7f8a', trim: '#e2b64a' },
     window: { frame: '#7c4a2a', glass: '#bfe4ea', drapes: ['#b5483a', '#2f8a95', '#e2b64a'] },
     hanging: { light: 'lantern', picture: 'banner' },
@@ -95,6 +100,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: planks('#8a5a3a', '#5f3b25'), quiet: planks('#7d4f34', '#553322'), hard: plates('#77706a', '#4d4742'), wet: tiles('#c9c6b8', '#8d8f88', '#6d6e68', 8), grate: grating('#a07a46', '#2c2420'), open: slabs('#8d857c', '#645d56', [10, 7]) },
     ground: slabs('#857d75', '#5f5852', [9, 6]),
     under: EARTH,
+    roof: slabs('#675c63', '#4a4147', [8, 5]),
     door: { form: 'panel', color: '#6b4030', trim: '#d9a24e' },
     window: { frame: '#5a3a30', glass: '#d9cfa2', drapes: ['#7d3b38', '#5b6f56'] },
     hanging: { light: 'torch', picture: 'painting' },
@@ -106,6 +112,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: planks('#b58552', '#8a5f38', 6, 40), quiet: planks('#ab7b4a', '#805733', 6, 40), hard: planks('#9a7550', '#705236', 6, 40), wet: planks('#a5835c', '#7a5e40', 6, 40), grate: planks('#8a6a4a', '#624932', 6, 40), open: planks('#c0996a', '#94714a', 6, 40) },
     ground: ground('#cf9f66', '#9a9a52', { share: 0.1, stone: '#a87c50' }),
     under: EARTH,
+    roof: planks('#94694a', '#6e4c34', 6, 40),
     door: { form: 'planks', color: '#8a5c36', trim: '#c9a24a' },
     window: { frame: '#75502f', glass: SKY, drapes: ['#9c4038', '#d8c7a0'] },
     hanging: { light: 'torch', picture: 'trophy' },
@@ -118,6 +125,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: planks('#d3a873', '#ad8150', 4), quiet: carpet('#6a7f93'), hard: tiles('#dcd3c2', '#cfc4b0', '#b5a88f', 10), wet: tiles('#e4ebee', '#d3dfe5', '#b4c5ce', 8), grate: plates('#8b9298', '#666d73'), open: planks('#9b8d80', '#6f6359', 4) },
     ground: ground('#6aa548', '#8cc763', { share: 0.14 }),
     under: EARTH,
+    roof: slabs('#8d6a58', '#6f5244', [8, 5]),
     door: { form: 'panel', color: '#d9c3a0', trim: '#8b8375' },
     window: { frame: '#f6f2ea', glass: SKY, drapes: ['#8fa9c4', '#d9a08a', '#a5b98a'] },
     hanging: { light: 'none', picture: 'painting' },
@@ -130,6 +138,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: tiles('#3a3850', '#343249', '#262438', 12), quiet: carpet('#4a3c62'), hard: plates('#474860', '#2c2c40'), wet: tiles('#48607a', '#405670', '#2e3e56', 8), grate: grating('#5c6480', '#15131f'), open: plates('#403e56', '#28263a') },
     ground: tiles('#26253a', '#232236', '#1c1b2c', 24),
     under: EARTH,
+    roof: plates('#3b3952', '#25233a'),
     door: { form: 'slide', color: '#5a5f80', trim: '#35d0f0' },
     window: { frame: '#59557c', glass: '#6a4fd0', drapes: [] },
     hanging: { light: 'neon', picture: 'sign' },
@@ -141,6 +150,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: plates('#76838f', '#58646f'), quiet: plates('#7b8896', '#5f6b78', [30, 20]), hard: plates('#6e7a85', '#515c66'), wet: tiles('#c4d2da', '#b6c6cf', '#95a8b3', 10), grate: grating('#6f7a84', '#2c343c'), open: plates('#68747f', '#4c5761') },
     ground: stars,
     under: stars,
+    roof: plates('#8995a0', '#68747f'),
     door: { form: 'slide', color: '#c9d2d9', trim: '#e0a93a' },
     window: { frame: '#56636f', glass: NIGHT, drapes: [] },
     hanging: { light: 'strip', picture: 'none' },
@@ -152,6 +162,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: plates('#b0a898', '#8c8474'), quiet: carpet('#a58f78'), hard: plates('#a09888', '#7d7566'), wet: tiles('#e2e4de', '#d2d8d4', '#b0bab6', 10), grate: grating('#8f887a', '#38322c'), open: plates('#a8977f', '#83735c') },
     ground: ground('#b8633c', '#9a4e2e', { share: 0.05, stone: '#8a4528' }),
     under: EARTH,
+    roof: plates('#c4bcae', '#9b9386'),
     door: { form: 'slide', color: '#efe9dc', trim: '#e8853a' },
     window: { frame: '#8a8378', glass: '#f0c9a0', drapes: [] },
     hanging: { light: 'strip', picture: 'none' },
@@ -163,6 +174,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: cracked(slabs('#a0937f', '#85786a', [22, 14]), '#5d5246', 0.04), quiet: planks('#94785a', '#69523c'), hard: cracked(slabs('#8f8575', '#756b5d', [22, 14]), '#50473d', 0.04), wet: tiles('#a9aea0', '#989f92', '#767c70', 8), grate: grating('#85705a', '#28211c'), open: planks('#8d7860', '#65543f') },
     ground: ground('#b39468', '#8f8a50', { share: 0.07, stone: '#8a7656' }),
     under: EARTH,
+    roof: slabs('#8a7260', '#665242', [9, 14]),
     door: { form: 'panel', color: '#7c6a58', trim: '#c98a3c' },
     window: { frame: '#5f5347', glass: '#b9c4b0', drapes: [] },
     hanging: { light: 'none', picture: 'sign' },
@@ -174,6 +186,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: tiles('#6c6a7c', '#565466', '#41404f', 12), quiet: planks('#6b4b40', '#48302b'), hard: slabs('#66657a', '#47465a'), wet: tiles('#8b93a5', '#788094', '#5a6175', 8), grate: slabs('#565568', '#3b3a4b'), open: slabs('#72718a', '#53526a', [14, 9]) },
     ground: ground('#4e6450', '#6c8560', { share: 0.14, stone: '#5d6068' }),
     under: EARTH,
+    roof: slabs('#4a4a5c', '#343443', [6, 5]),
     door: { form: 'planks', color: '#54382f', trim: '#c2a050' },
     window: { frame: '#3c3b4a', glass: '#a884d0', drapes: ['#6a3a72', '#8a2f3c'] },
     hanging: { light: 'torch', picture: 'banner' },
@@ -185,6 +198,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: cracked(slabs('#54464b', '#3a2e33', [16, 10]), '#f0682a', 0.014), quiet: slabs('#5e4a4c', '#413235', [14, 9]), hard: slabs('#4b4045', '#332a2f'), wet: tiles('#6c5a60', '#5c4b51', '#43363c', 8), grate: cracked(grating('#6a565a', '#231a1d'), '#ff8a30', 0.03), open: slabs('#4f4348', '#352b30', [14, 9]) },
     ground: cracked(ground('#4a3c3e', '#35292c', { share: 0.1, stone: '#2f2528' }), '#ff7a2a', 0.05),
     under: EARTH,
+    roof: slabs('#4e3c42', '#33262b', [8, 5]),
     door: { form: 'planks', color: '#4b2c2a', trim: '#e0913a' },
     window: { frame: '#33272b', glass: '#f08a3c', drapes: [] },
     hanging: { light: 'torch', picture: 'banner' },
@@ -196,6 +210,7 @@ export const ROOM_LOOKS: Readonly<Record<StyleId, RoomLook>> = {
     floors: { main: plates('#67676b', '#454549', [28, 18]), quiet: slabs('#6e6966', '#4c4846', [16, 10]), hard: plates('#5d5e62', '#3f4043'), wet: tiles('#8b9092', '#7a7f82', '#5b6063', 8), grate: grating('#7a7466', '#201e1e'), open: slabs('#6c6a69', '#4a4848', [18, 11]) },
     ground: ground('#77736c', '#5f5b55', { share: 0.08, stone: '#55524e' }),
     under: EARTH,
+    roof: plates('#5c5c60', '#3e3e42'),
     door: { form: 'slide', color: '#77787c', trim: '#c29a4a' },
     window: { frame: '#454549', glass: '#e0b060', drapes: [] },
     hanging: { light: 'torch', picture: 'banner' },

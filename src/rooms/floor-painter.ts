@@ -1,4 +1,5 @@
 import { Chance } from '../random/chance.js';
+import type { Around } from './arounds.js';
 import { hash } from '../tile-noise.js';
 import { clamp } from '../tile-values.js';
 import { FACE, OUTER_FACE, WALL, type FloorPlan, type PlannedDoor, type PlannedRoom } from './house-plan.js';
@@ -18,13 +19,18 @@ export interface FloorMarks {
   readonly hidden?: readonly string[];
   /** The room that is picked: it has a white frame. */
   readonly chosen?: string;
+  /** What is around the house; what is usual for its style when left out. */
+  readonly around?: Around;
   /** Rooms without the jokes that are hidden on the walls, for where nothing is to smile about; `true` is for all. */
   readonly noJokes?: true | readonly string[];
 }
 
-/** What goes on above and under a floor. */
+/** What is around a floor, above it and under it. */
 export interface Levels {
   readonly isUnder: boolean;
+  readonly ground: Texture;
+  /** The rooms of the floors under it whose roofs are seen beside it. */
+  readonly roofed: readonly PlannedRoom[];
   readonly isUp: boolean;
   readonly isDown: boolean;
 }
@@ -54,6 +60,8 @@ interface Told {
 export class FloorPainter {
   private readonly canvas: RoomCanvas;
   private readonly at: Int16Array;
+  /** Where the roofs of lower floors are. */
+  private readonly roofs: Uint8Array;
   private readonly rooms: readonly PlannedRoom[];
   private readonly doors: readonly PlannedDoor[];
   private readonly told: ReadonlyMap<number, Told>;
@@ -65,6 +73,11 @@ export class FloorPainter {
     const [width, height] = [Math.max(...rooms.map(room => room.x + room.width)) + AROUND - west, Math.max(...rooms.map(room => room.y + room.height)) + SOUTH - north];
     this.canvas = new RoomCanvas(west, north, width, height, rgb(look.ink));
     this.at = new Int16Array(width * height).fill(GROUND);
+    this.roofs = new Uint8Array(width * height);
+    for (const { x, y, width: wide, height: high } of levels.roofed) {
+      const [left, right] = [x - WALL - west, x + wide + WALL - west].map(at => clamp(at, 0, width));
+      for (let row = Math.max(0, y - WALL - north); row < Math.min(height, y + high + WALL - north); row++) this.roofs.fill(1, row * width + left, row * width + right);
+    }
   }
 
   painted({ here, hidden = [], chosen, noJokes = [] }: FloorMarks): RoomCanvas {
@@ -150,11 +163,11 @@ export class FloorPainter {
 
   /** The ground, the upper edges of the walls, and what is seen of them from outside. */
   private paintWalls(): void {
-    const { canvas, look: { wall } } = this;
-    const ground = this.levels.isUnder ? this.look.under : this.look.ground;
+    const { canvas, look: { wall, roof }, levels: { ground } } = this;
     const { west, north, pixels: { width, height } } = canvas;
     const [out, dark, post] = [rgb(wall.out), toned(wall.out, 0.62), wall.post === undefined ? null : rgb(wall.post)];
-    for (let y = north; y < north + height; y++) for (let x = west; x < west + width; x++) if (this.whatIs(x, y) === GROUND) canvas.dot(x, y, ground(x, y));
+    for (let y = north; y < north + height; y++) for (let x = west; x < west + width; x++) if (this.whatIs(x, y) === GROUND && !this.isRoof(x, y)) canvas.dot(x, y, ground(x, y));
+    this.paintRoofs(roof);
     for (let y = north; y < north + height; y++) {
       for (let x = west; x < west + width; x++) {
         if (this.whatIs(x, y) !== WALLS) continue;
@@ -166,6 +179,30 @@ export class FloorPainter {
           canvas.dot(x, y + down, down === OUTER_FACE ? canvas.ink : down > OUTER_FACE - 3 ? dark : isPost ? post : down < 3 ? toned(out, 0.8) : out);
         }
         for (let down = OUTER_FACE + 1; down < OUTER_FACE + 7 && !this.isBuilt(x + 3, y + down); down++) canvas.shade(x + 3, y + down, 1, 1, 0.28);
+      }
+    }
+  }
+
+  private isRoof(x: number, y: number): boolean {
+    const { west, north, pixels: { width, height } } = this.canvas;
+    const [column, row] = [clamp(x - west, 0, width - 1), clamp(y - north, 0, height - 1)];
+    return this.roofs[row * width + column] === 1;
+  }
+
+  /** The roofs of lower floors, where this one leaves them free: darker than what is on it, with an edge and a shadow on the ground. */
+  private paintRoofs(roof: Texture): void {
+    const { canvas } = this;
+    const { west, north, pixels: { width, height } } = canvas;
+    const isSeen = (x: number, y: number) => this.whatIs(x, y) === GROUND;
+    for (let y = north; y < north + height; y++) {
+      for (let x = west; x < west + width; x++) {
+        if (!isSeen(x, y)) continue;
+        if (!this.isRoof(x, y)) {
+          if (this.isRoof(x - 3, y - 4)) canvas.shade(x, y, 1, 1, 0.24);
+          continue;
+        }
+        const isEdge = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => isSeen(x + dx, y + dy) && !this.isRoof(x + dx, y + dy));
+        canvas.dot(x, y, isEdge ? canvas.ink : toned(roof(x, y), 0.84));
       }
     }
   }

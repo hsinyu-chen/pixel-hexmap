@@ -89,6 +89,37 @@ const missing = diner.floors[0].rooms.flatMap(missingIn);   // empty: there is r
 - 房間最多放大到同種房間的兩倍寬、兩倍深。還是放不下的由 `missingIn` 告訴你,`other` 和桌邊坐不下的位子也算在內。一間最多畫 200 件,一張桌子連同座位算一件。
 - 清單是空的,房間就是空的。樓梯間只放得下樓梯。
 
+## 房間的大小和位置
+
+房間會自己找位置。你知道該在哪裡的時候,寫出來:
+
+<!-- examples/rooms.ts#places -->
+```ts
+const manor = housePlan({
+  rooms: [
+    { id: 'Hall', kind: 'hall', size: 120, side: 'front' },
+    { id: 'Kitchen', kind: 'kitchen', side: 'back' },
+    { id: 'Pantry', kind: 'storage', beside: 'Kitchen', side: 'right' },
+    { id: 'Library', kind: 'library', side: 'left' },
+    { id: 'Bedroom', kind: 'bedroom', floor: 1 },
+  ],
+  seed: 1,
+});
+const upstairs = drawFloor(manor, 1, { around: 'street' });
+```
+
+<img src="../room-places.png" width="664" alt="範例裡的莊園在街上:大廳在前面,圖書室在左邊,廚房在後面,儲藏室在廚房右邊。樓上那一層,臥室四周看得到一樓的屋頂。">
+
+| 欄位 | 說的是 |
+|---|---|
+| `size` | 大約幾平方公尺:最小是同種房間最小的尺寸,最大到每邊兩倍 |
+| `side` | 在房子的哪一側:`front` 前、`back` 後、`left` 左、`right` 右、`middle` 中間,或 `north`、`east`、`south`、`west`。前面是南邊 |
+| `beside` | 要緊鄰哪一間,填它的 `id`,有沒有門都可以。這時 `side` 是指在那一間的哪一側 |
+
+- `side` 和 `beside` 是希望:放不進去的時候,房間會在別的地方。中間大多是最大的那間,寫 `middle` 不一定如願。
+- `size` 比 `things` 優先:小房間裡擺不下的東西,由 `missingIn` 告訴你。
+- 房間第一次找位置的時候才算數。`before` 裡已經有的房間維持原樣。
+
 ## 房間怎麼相連
 
 沒寫的時候,門開在該開的地方,每間都走得到。兩間之間是什麼用 `joins` 寫,從哪一間進去用 `inside` 寫。
@@ -242,13 +273,14 @@ function show(chosen?: string): void {
 show();
 ```
 
-圖的 `west` 和 `north` 是它的左上角在平面圖的哪裡。`roomAt` 告訴你一個點在哪一間房。
+圖的 `west` 和 `north` 是它的左上角在平面圖的哪裡。`roomAt` 告訴你一個點在哪一間房。樓上那幾層的四周,看得到下面樓層的屋頂。
 
 | 標示 | 看起來 |
 |---|---|
 | `here` | 有人在的那一間:整間亮起來,加金色的框 |
 | `hidden` | 不顯示的房間:整間全黑。名字也不要寫上去 |
 | `chosen` | 選中的那一間:加白色的框 |
+| `around` | 房子四周是什麼,`AROUNDS` 之一:`grass` 草地、`street` 街道、`earth` 土、`water` 水、`space` 太空。沒寫就是那種風格平常的樣子。地下室四周是土,房子在水裡或太空裡時除外 |
 | `noJokes` | 牆上不掛梗的房間,`true` 是全部:給不適合開玩笑的房間用 |
 
 ## 比白色更亮的燈光

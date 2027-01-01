@@ -89,6 +89,37 @@ const missing = diner.floors[0].rooms.flatMap(missingIn);   // empty: there is r
 - A room gets up to twice as wide and as deep as others of its kind. `missingIn` says what still has no place in it: that and `other`, and seats that no table is long enough for. 200 things are the most that a room shows, a table with its seats being one.
 - An empty list is an empty room. In a stairwell there is room for the stairs alone.
 
+## How large a room is, and where
+
+The rooms find their places by themselves. Say it where you know better:
+
+<!-- examples/rooms.ts#places -->
+```ts
+const manor = housePlan({
+  rooms: [
+    { id: 'Hall', kind: 'hall', size: 120, side: 'front' },
+    { id: 'Kitchen', kind: 'kitchen', side: 'back' },
+    { id: 'Pantry', kind: 'storage', beside: 'Kitchen', side: 'right' },
+    { id: 'Library', kind: 'library', side: 'left' },
+    { id: 'Bedroom', kind: 'bedroom', floor: 1 },
+  ],
+  seed: 1,
+});
+const upstairs = drawFloor(manor, 1, { around: 'street' });
+```
+
+<img src="../room-places.png" width="664" alt="The manor of the example in a street: the hall is in the front, the library on the left, the kitchen at the back with the pantry to the right of it. On the floor above, the roof of the ground floor is seen around the bedroom.">
+
+| Field | What it says |
+|---|---|
+| `size` | About how many square metres the room has: from the least for its kind to twice the largest on each side |
+| `side` | On which side of the house it is: `front`, `back`, `left`, `right`, `middle`, or `north`, `east`, `south`, `west`. The front is in the south |
+| `beside` | The `id` of a room that it is to lie next to, with a door or without. `side` is then a side of that room |
+
+- `side` and `beside` are wishes: a room that cannot be there lies somewhere else. So are they for the `middle`, which the largest room mostly has.
+- `size` goes before `things`: what has no place in a small room is in what `missingIn` gives.
+- They count when a room gets its place. One that has it in `before` stays as it is.
+
 ## Ways between rooms
 
 Where you say nothing, the doors are where they have to be to get everywhere. Say what is between two rooms with `joins`, and which room one gets in from with `inside`.
@@ -242,13 +273,14 @@ function show(chosen?: string): void {
 show();
 ```
 
-`west` and `north` of a picture are where its upper left corner is in the plan. `roomAt` tells which room a point is in.
+`west` and `north` of a picture are where its upper left corner is in the plan. `roomAt` tells which room a point is in. Around an upper floor you see the roofs of those under it.
 
 | Mark | What it shows |
 |---|---|
 | `here` | The room that somebody is in: it is lit, with a golden frame |
 | `hidden` | Rooms of which nothing shows: they are black. Write no name on them either |
 | `chosen` | The room that is picked: a white frame |
+| `around` | What is around the house, one of `AROUNDS`: `grass`, `street`, `earth`, `water` or `space`. When left out it is what is usual for the style. A cellar has earth around it, but in water and in space |
 | `noJokes` | Rooms without jokes on their walls, or `true` for all: for a room where nothing is to smile about |
 
 ## Lights brighter than white

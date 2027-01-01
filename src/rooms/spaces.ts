@@ -60,3 +60,26 @@ export const SPACES: Readonly<Record<RoomKind, Space>> = {
 
 /** What a floor can begin with. */
 export const MAIN_KINDS: readonly RoomKind[] = ['hall', 'living', 'shop', 'bar', 'courtyard'];
+
+/** How much longer than is usual a side can be for what a room was told to have or how large it was told to be. */
+export const LARGER = 2;
+/** How many square metres a square of one step is. */
+const SQUARE = 0.25;
+
+/** The space of a room of about as many square metres, as broad for its depth as is usual for its kind, and no side shorter than `least`. */
+export function sizedSpace(kind: RoomKind, size: number, least: readonly [across: number, deep: number]): Pick<Space, 'across' | 'deep'> {
+  const { across, deep } = SPACES[kind];
+  const sides = ([from, , to]: Lengths, short: number) => Array.from({ length: (from === to ? to : to * LARGER) - from + 1 }, (_, i) => from + i).filter(side => side >= short);
+  const off = (a: number, b: number) => Math.max(a, b) / Math.min(a, b);
+  // The walls around it, half of which are in its steps, are no floor.
+  const floor = (w: number, h: number) => (w - 0.75) * (h - 0.75) * SQUARE;
+  let [best, lowest]: [readonly [number, number], number] = [[across[1], deep[1]], Infinity];
+  for (const w of sides(across, least[0])) {
+    for (const h of sides(deep, least[1])) {
+      const cost = 4 * off(floor(w, h), size) + off(w * deep[1], h * across[1]);
+      if (cost < lowest) [best, lowest] = [[w, h], cost];
+    }
+  }
+  const about = (side: number, own: Lengths, short: number): Lengths => (own[0] === own[2] ? own : [Math.max(side - 1, own[0], short), side, side + 1]);
+  return { across: about(best[0], across, least[0]), deep: about(best[1], deep, least[1]) };
+}

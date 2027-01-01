@@ -5,7 +5,7 @@ import { Furnisher, isBeforeDoor, isStuck, type BareRoom } from './furnish.js';
 import type { Family, Side, Spot } from './furnishings.js';
 import { FACE, STEP, WALL, type PlannedRoom, type RoomThing } from './house-plan.js';
 import { PIECES, isPieceName } from './pieces.js';
-import { SPACES, type Space } from './spaces.js';
+import { LARGER, SPACES, type Space } from './spaces.js';
 import { waysTo } from './stairs.js';
 import { groupOf, spotsOf } from './told-things.js';
 
@@ -29,8 +29,8 @@ interface Group {
 
 /** In which order things are put in, by where they go best: what only has one place to go comes first. */
 const ORDER: readonly Spot[] = ['gate', 'middle', 'end', 'wall', 'window', 'centre', 'free', 'corner'];
-/** How much larger than one of its kind a room can get for its things, and in how many steps that is tried. */
-const [LARGER, TRIES] = [2, 8];
+/** In how many steps it is tried how much larger than one of its kind a room is to be for its things. */
+const TRIES = 8;
 const SIDES: readonly Side[] = ['north', 'east', 'south', 'west'];
 
 export function wantOf({ what, count = 1, seats, at }: WantedThing): Want {
