@@ -2,7 +2,16 @@ import { hash } from '../tile-noise.js';
 import { byLook, type Paint } from './paint.js';
 import type { Drawing } from './pictures-to-keep.js';
 import { mug } from './pictures-to-sit.js';
-import { lit, toned, type Color, type RoomCanvas } from './room-canvas.js';
+import { lit, square, toned, type Color, type RoomCanvas } from './room-canvas.js';
+
+/** The edge of a disc. */
+function ring(canvas: RoomCanvas, x: number, y: number, across: number, down: number, color: Color): void {
+  for (let at = 0; at <= across; at++) {
+    for (const row of [down * Math.sqrt(1 - square(at / across)), ...(at < across ? [down * Math.sqrt(1 - square((at + 0.5) / across))] : [])]) {
+      for (const [left, up] of [[at, row], [-at, row], [at, -row], [-at, -row]]) canvas.dot(x + left, y + up, color);
+    }
+  }
+}
 
 /** Lines between stones on the front of something. */
 function courses(canvas: RoomCanvas, x: number, y: number, width: number, high: number, stone: string): void {
@@ -44,6 +53,57 @@ export const WORKING = {
     flames(canvas, x + 11, y - 4, 16, 8, paint);
     canvas.plate(x - 2, y - 28, 42, 5, dark);
     canvas.glow(x + 19, y + 4, 34, fire[1], 0.26);
+  },
+  firepit: (canvas, x, y, paint, look) => {
+    const { stone, dark, metal, fire } = paint;
+    canvas.box(x, y, 28, 18, 3, byLook([dark, stone], look));
+    canvas.plate(x + 4, y - 17, 20, 11, '#b9b0a4', toned(stone, 0.5));
+    canvas.rect(x + 9, y - 10, 10, 2, toned(dark, 0.9));
+    flames(canvas, x + 9, y - 11, 10, 5, paint);
+    if (look % 3 > 0) {
+      canvas.disc(x + 14, y - 16, 5, 3.4, toned(metal, 0.45));
+      canvas.disc(x + 14, y - 17, 3.6, 2, toned(metal, 0.7));
+      canvas.rect(x + 14, y - 24, 1, 5, canvas.ink);
+    }
+    canvas.glow(x + 14, y - 8, 28, fire[1], 0.26);
+  },
+  projector: (canvas, x, y, { metal, signal }, look) => {
+    const top = canvas.barrel(x + 13, y, 13, 6, toned(metal, 0.8), toned(metal, 0.5));
+    canvas.disc(x + 13, top, 9, 5, lit(toned(signal, 0.7), 0.6));
+    for (let up = 2; up < 20; up++) canvas.rect(x + 13 - 4 - Math.round(up * 0.45), top - up, 8 + Math.round(up * 0.45) * 2, 1, lit(signal), 0.16);
+    const shown = byLook(['globe', 'map', 'stars'] as const, look);
+    const line = lit(toned(signal, 1.6));
+    if (shown === 'globe') {
+      canvas.disc(x + 13, top - 14, 7, 7, lit(signal), 0.45);
+      for (const across of [8, 3]) ring(canvas, x + 13, top - 14, across, 8, line);
+      canvas.rect(x + 6, top - 14, 15, 1, line);
+    } else if (shown === 'map') {
+      canvas.rect(x + 3, top - 20, 21, 13, lit(signal), 0.35);
+      canvas.frame(x + 3, top - 20, 21, 13, line);
+      for (const [at, row] of [[6, -11], [8, -13], [11, -12], [14, -15], [17, -16], [20, -14]]) canvas.rect(x + at, top + row, 2, 1, line);
+      canvas.rect(x + 16, top - 18, 2, 2, lit('#ff8a6a'));
+    } else {
+      for (let star = 0; star < 14; star++) canvas.dot(x + 4 + Math.floor(hash(star, look, 3) * 19), top - 6 - Math.floor(hash(star, look, 4) * 16), line);
+      canvas.disc(x + 13, top - 14, 2.4, 2.4, lit('#ffe0a0'));
+      ring(canvas, x + 13, top - 14, 10, 4, line);
+    }
+    canvas.glow(x + 13, top - 12, 22, signal, 0.22);
+  },
+  crystal: (canvas, x, y, { stone, signal, fire }, look) => {
+    const color = byLook([signal, '#b58af0', '#6fd6c8', fire[1]], look);
+    const top = canvas.barrel(x + 8, y, 8, 5, stone);
+    const shard = (at: number, foot: number, width: number, high: number) => {
+      for (let up = 0; up < high; up++) {
+        const half = Math.max(0, Math.round(width / 2 * Math.min(1, (high - up) / (width * 0.9))));
+        canvas.rect(x + at - half - 1, foot - up, half * 2 + 2, 1, canvas.ink);
+        canvas.rect(x + at - half, foot - up, half, 1, lit(toned(color, 1.45)));
+        canvas.rect(x + at, foot - up, half, 1, lit(toned(color, 0.9)));
+      }
+    };
+    shard(4, top + 1, 4, 10);
+    shard(13, top + 1, 4, 8);
+    shard(8, top + 2, 7, 21);
+    canvas.glow(x + 8, top - 8, 24, color, 0.26);
   },
   stove: (canvas, x, y, paint) => {
     const { top } = canvas.box(x, y, 34, 12, 13, paint.stone, { front: paint.stone });

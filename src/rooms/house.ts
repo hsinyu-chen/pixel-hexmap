@@ -1,10 +1,14 @@
 import { Chance } from '../random/chance.js';
 import { ROOM_KINDS, isRoomKind, type RoomKind } from '../room-kinds.js';
+import { SEAT_NAMES, THING_NAMES, THING_SPOTS, isThingName, type WantedThing } from '../room-things.js';
 import { DEFAULT_STYLE, STYLE_IDS, isStyleId, type StyleId } from '../styles.js';
 import { around, canJoin, hasRoomForDoor, overlap, sharedWall, type Block, type Box } from './blocks.js';
 import { doorsOf, groundBefore } from './doors.js';
 import { EAVES, furnished, type Way } from './furnish.js';
+import { spaceFor, toldThings, wantOf, type Want } from './furnish-told.js';
+import type { Side } from './furnishings.js';
 import { FACE, STEP, WALL, type FloorPlan, type HousePlan, type PlanPoint, type PlannedDoor, type PlannedRoom, type RoomThing } from './house-plan.js';
+import { MOST, isMany, problemIn } from './kept-plan.js';
 import { laidOut, type WantedRoom } from './layout.js';
 import { ROOM_FAMILIES } from './room-families.js';
 import { clamp } from '../tile-values.js';
@@ -16,6 +20,8 @@ export interface HouseRoom {
   readonly kind: RoomKind;
   /** 0, which it is when left out, is on the ground, 1 above that and -1 under it. */
   readonly floor?: number;
+  /** All that stands in it, no more and no less, as far as there is room; none for an empty list. When left out it has what such a room mostly has. */
+  readonly things?: readonly WantedThing[];
 }
 
 export interface HouseSettings {
@@ -49,6 +55,7 @@ const BEYOND = 40;
 /**
  * Lays out the rooms of a house, furnished in a style: each floor for itself, with the stairwell of them all at the same place. The same settings give the same plan.
  * A room that is in `before` keeps its place, its size and its things, but for those where a new door is, so that a house can grow while it is told of.
+ * A room that is told of other things than before keeps those of its things that are still wanted, and gets or loses the others.
  * Only what lies where the stairwell has to be goes elsewhere, which is so for the room of the stairs itself once it is of another kind.
  */
 export function housePlan({ rooms, style, seed, before }: HouseSettings): HousePlan {
@@ -58,7 +65,7 @@ export function housePlan({ rooms, style, seed, before }: HouseSettings): HouseP
   if (!isStyleId(own)) throw new Error(`"${String(own)}": No style has this name; there are ${STYLE_IDS.join(', ')}.`);
   const isLike = !before || style === undefined || style === before.style;
   const drafts = [...new Set(rooms.map(({ floor = 0 }) => floor))].map(floor => draftOf(rooms.filter(room => (room.floor ?? 0) === floor), floor, isLike, before?.floors.find(one => one.floor === floor)));
-  return builtFrom(drafts, own, seed ?? before?.seed ?? 0);
+  return builtFrom(drafts, own, seed ?? before?.seed ?? 0, new Map(rooms.flatMap(({ id, things }) => (things ? [[id, things.map(wantOf)] as const] : []))));
 }
 
 /**
@@ -83,7 +90,7 @@ export function moveRoom(plan: HousePlan, id: string, to: PlanPoint): HousePlan 
     const placed = stay.map(one => (one === moved ? { ...one, x: box.x * STEP + WALL / 2, y: box.y * STEP + WALL / 2 } : one));
     return { floor: floor.floor, placed, doors: keptDoors(floor, one => (one === moved ? -1 : stay.indexOf(one))), wanted: there.filter(one => !stay.includes(one)) };
   });
-  return builtFrom(drafts, plan.style, plan.seed);
+  return builtFrom(drafts, plan.style, plan.seed, new Map(plan.floors.flatMap(({ rooms }) => rooms).flatMap(({ id, wants }) => (id !== null && wants ? [[id, wants.map(wantOf)] as const] : []))));
 }
 
 /** Whether a corridor that nobody told of leads nowhere without the room that is moved. */
@@ -138,7 +145,9 @@ function keptDoors<T>({ rooms, doors }: { readonly rooms: readonly T[]; readonly
   });
 }
 
-function builtFrom(drafts: readonly Draft[], style: StyleId, seed: string | number): HousePlan {
+/** @param told What the rooms were told to have, by their ids. */
+function builtFrom(drafts: readonly Draft[], style: StyleId, seed: string | number, told: ReadonlyMap<string | null, readonly Want[]>): HousePlan {
+  const family = ROOM_FAMILIES[style];
   const ground = drafts.reduce((near, { floor }) => (Math.abs(floor) < Math.abs(near) || floor === -near && floor > near ? floor : near), Infinity);
   let stairs: Box | boolean = drafts.length > 1;
   let under: Box | null = null;
@@ -149,13 +158,18 @@ function builtFrom(drafts: readonly Draft[], style: StyleId, seed: string | numb
     const { floor, placed, doors, wanted } = clearedFor(stairs, draft);
     const isGround = floor === ground;
     const chance = new Chance(`${seed} floor ${floor}`);
-    const blocks = laidOut({ isGround, placed: placed.map(blockOf), wanted, stairs, free: doors.flatMap(door => (door.between[1] === null ? [groundBefore(door, blockOf(placed[door.between[0]]))] : [])), under }, chance);
+    const sized = wanted.map(room => ({ id: room.id, kind: room.kind, ...(told.has(room.id) && { space: spaceFor(room.kind, told.get(room.id)!, family) }) }));
+    const blocks = laidOut({ isGround, placed: placed.map(blockOf), wanted: sized, stairs, free: doors.flatMap(door => (door.between[1] === null ? [groundBefore(door, blockOf(placed[door.between[0]]))] : [])), under }, chance);
     const all = doorsOf(blocks, doors, isGround, chance);
     const rooms = blocks.map((block, i): PlannedRoom => {
       const room = { id: block.id, kind: block.kind, x: block.x * STEP + WALL / 2, y: block.y * STEP + WALL / 2, width: block.w * STEP - WALL, height: block.h * STEP - WALL };
       const ways = all.filter(({ between }) => between.includes(i)).map(door => wayBefore(door, room));
+      const bare = { ...room, ways, outer: outerSides(blocks, i) };
       const own = new Chance(`${seed} ${floor} ${block.id ?? `${block.kind} ${block.x} ${block.y}`}`);
-      return { ...room, things: furnished({ ...room, ways }, ROOM_FAMILIES[style], own, i < placed.length ? placed[i].things : null) };
+      const { things = null, wants: were } = placed[i] ?? {};
+      const wants = told.get(block.id);
+      if (wants) return { ...room, things: toldThings(bare, family, own, wants, things && { things, wants: were }), wants };
+      return { ...room, things: furnished(bare, family, own, were ? null : things) };
     });
     floors.push({ floor, rooms, doors: all });
     const well = blocks.find(({ kind }) => kind === 'stairs');
@@ -163,6 +177,15 @@ function builtFrom(drafts: readonly Draft[], style: StyleId, seed: string | numb
     under ??= around(blocks);
   }
   return { style, seed, floors: floors.sort((a, b) => a.floor - b.floor) };
+}
+
+/** The sides of a room that have no other room behind half of them. */
+function outerSides(blocks: readonly Block[], i: number): readonly Side[] {
+  const own = blocks[i];
+  const walls = blocks.flatMap((other, j) => (j === i || SPACES[other.kind].isOutside ? [] : [sharedWall(own, other)].filter(wall => wall !== null)));
+  const behind = (isAcross: boolean, at: number) => walls.filter(wall => wall.isAcross === isAcross && (isAcross ? wall.y : wall.x) === at).reduce((sum, { length }) => sum + length, 0);
+  const sides = [['north', true, own.y, own.w], ['east', false, own.x + own.w, own.h], ['south', true, own.y + own.h, own.w], ['west', false, own.x, own.h]] as const;
+  return sides.filter(([, isAcross, at, long]) => behind(isAcross, at) < long / 2).map(([side]) => side);
 }
 
 function rankOf({ placed }: Draft): number {
@@ -184,27 +207,24 @@ function wayBefore({ between: [, other], isAcross, isOpen, x, y, length }: Plann
   return top < 0 ? { x: left - 1, y: from, w: length + 2, h: high, ...out } : { x: left - 1, y: room.height - deep, w: length + 2, h: deep, ...out };
 }
 
-function assertPlan({ floors }: HousePlan): void {
-  if (!Array.isArray(floors)) throw new Error('`before` is not the plan of a house: it has no `floors`.');
-  for (const { floor, rooms, doors } of floors as HousePlan['floors']) {
-    if (!Array.isArray(rooms) || !Array.isArray(doors)) throw new Error(`\`before\` has no rooms or no doors on floor ${floor}.`);
-    const ids = rooms.flatMap(({ id }) => (id === null ? [] : [id]));
-    const twice = ids.find((id, i) => ids.indexOf(id) < i);
-    if (twice !== undefined) throw new Error(`"${twice}": \`before\` has two rooms with this id on floor ${floor}.`);
-    const lost = rooms.find(({ x, y, width, height }) => ![x, y, width, height].every(Number.isInteger));
-    if (lost) throw new Error(`"${lost.id}": \`before\` does not say where this room is, in whole pixels.`);
-    const bare = rooms.find(({ things }) => !Array.isArray(things) || !(things as readonly RoomThing[]).every(({ x, y, look }) => [x, y, look].every(Number.isInteger)));
-    if (bare) throw new Error(`"${bare.id}": \`before\` does not say of all things in this room where they are and which \`look\` they have.`);
-  }
+function assertPlan(plan: HousePlan): void {
+  const problem = problemIn(plan);
+  if (problem) throw new Error(problem);
 }
 
 function assertRooms(rooms: readonly HouseRoom[]): void {
   const ids = new Set<string>();
-  for (const { id, kind, floor = 0 } of rooms) {
+  for (const { id, kind, floor = 0, things = [] } of rooms) {
     if (typeof id !== 'string') throw new Error(`"${String(id)}": The id of a room is a string.`);
     if (ids.has(id)) throw new Error(`"${id}": Two rooms have this id.`);
     if (!isRoomKind(kind)) throw new Error(`"${String(kind)}": No kind of room has this name; there are ${ROOM_KINDS.join(', ')}.`);
     if (!Number.isInteger(floor)) throw new Error(`"${id}": \`floor\` is ${String(floor)}; it takes a whole number.`);
+    for (const { what, count = 1, seats, at } of things) {
+      if (!isThingName(what)) throw new Error(`"${id}": "${String(what)}" is no thing that can be told; there are ${THING_NAMES.join(', ')}.`);
+      if (seats && !SEAT_NAMES.includes(seats.what)) throw new Error(`"${id}": "${String(seats.what)}" is nothing that people sit on at a "${what}"; there are ${SEAT_NAMES.join(', ')}.`);
+      if (at !== undefined && !THING_SPOTS.includes(at)) throw new Error(`"${id}": "${String(at)}" is no place for a "${what}"; there are ${THING_SPOTS.join(', ')}.`);
+      if (![count, seats?.count ?? 0].every(isMany)) throw new Error(`"${id}": \`count\` of "${what}" or of its seats is not a whole number from 0 to ${MOST}.`);
+    }
     ids.add(id);
   }
 }

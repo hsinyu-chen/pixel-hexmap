@@ -1,4 +1,5 @@
 import type { RoomKind } from '../room-kinds.js';
+import type { WantedThing } from '../room-things.js';
 import type { StyleId } from '../styles.js';
 import type { PieceName } from './pieces.js';
 
@@ -34,6 +35,8 @@ export interface PlannedRoom {
   readonly width: number;
   readonly height: number;
   readonly things: readonly RoomThing[];
+  /** What it was told to have, which its things go by; not there for a room that was told nothing. */
+  readonly wants?: readonly WantedThing[];
 }
 
 /** A point of a plan, in its pixels. */
@@ -49,6 +52,8 @@ export interface RoomThing {
   readonly y: number;
   /** Which of its looks it has, such as its colour: any whole number from 0 on is one. */
   readonly look: number;
+  /** In a room that was told what it has, which of that it is: a table and its seats have the same number, counted through all that is wanted there. */
+  readonly of?: number;
 }
 
 export interface PlannedDoor {

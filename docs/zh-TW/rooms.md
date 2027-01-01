@@ -49,6 +49,46 @@ const { pixels } = drawFloor(inn, 0);
 
 `pixel-hexmap/prompt` 的 `ROOM_SUBJECTS` 說明每一種是什麼,給要挑種類的語言模型看。
 
+## 房間裡有什麼
+
+房間裡的東西由種類決定。寫了 `things` 就只放你寫的那些,房間也照它們需要的大小來做。
+
+<!-- examples/rooms.ts#things -->
+```ts
+import { missingIn } from 'pixel-hexmap/rooms';
+
+const diner = housePlan({
+  rooms: [
+    {
+      id: 'Dining room', kind: 'dining', things: [
+        { what: 'table', count: 3, seats: { what: 'chair', count: 4 } },
+        { what: 'table', seats: { what: 'sofa', count: 2 }, at: 'window' },
+        { what: 'counter', seats: { what: 'stool', count: 3 } },
+        { what: 'screen' },
+        { what: 'plant', count: 2 },
+      ],
+    },
+    { id: 'Kitchen', kind: 'kitchen' },
+  ],
+  style: 'modern',
+});
+const missing = diner.floors[0].rooms.flatMap(missingIn);   // empty: there is room for all of it
+```
+
+<img src="../told-rooms.png" width="488" alt="範例裡的餐廳,四種風格:桌子、沙發、櫃台、屏風和盆栽都一樣,家具換成各風格的樣子。">
+
+| 設定 | 作用 | 沒寫的時候 |
+|---|---|---|
+| `what` | 是什麼,`THING_NAMES` 的 55 種之一,例如 `bed`、`table`、`hearth`、`vehicle` | |
+| `count` | 有幾個 | 1 |
+| `seats` | 每張桌子、書桌或櫃台旁坐的是什麼(`SEAT_NAMES` 之一),以及幾個 | 通常有的那些 |
+| `at` | `window` 靠外牆,`wall` 靠後面的牆,`corner` 在角落,`middle` 在中間。床、櫃子這類要靠牆的,除了 `middle` 都留在後面的牆邊 | 它通常在的地方 |
+
+- 樣子由風格決定:`hearth` 在東方是火塘,`vehicle` 會是馬車、汽車或探測車。
+- `other` 給沒有名稱可用的東西,不會畫出來。
+- 房間最多放大到同種房間的兩倍寬、兩倍深。還是放不下的由 `missingIn` 告訴你,`other` 和桌邊坐不下的位子也算在內。一間最多畫 200 件,一張桌子連同座位算一件。
+- 清單是空的,房間就是空的。樓梯間只放得下樓梯。
+
 ## 會長大的房子
 
 把平面圖留著,例如存成 JSON,下次當作 `before` 交回來。兩邊都有的房間,位置、大小和家具都不變,新的房間繞著它們放。
@@ -59,8 +99,19 @@ const larger = housePlan({ rooms: [...rooms, { id: 'Pantry', kind: 'storage' }],
 ```
 
 - 新開的門可能會佔掉原本擺著東西的地方。如果佔掉的是那間房最主要的東西,例如臥室的床,那間就重新布置。
+- 換了 `things` 的房間,清單上還有的東西留在原位,只補上缺的。換了座位的桌子會留在原本的位置附近。
 - `rooms` 裡沒寫到的房間就沒有了,位置也不保留。
 - 換了 `kind` 的房間,或換了 `style` 的整棟房子,位置不變,家具重新布置。只有變成樓梯間、原本是樓梯間,或剛好在樓梯間要放的位置的房間,可能會換位置。
+
+存在檔案或資料庫裡的平面圖,用 `readHousePlan` 讀回來。內容壞掉的會得到 null,網頁不會因此停住:
+
+<!-- examples/rooms.ts#kept -->
+```ts
+import { readHousePlan } from 'pixel-hexmap/rooms';
+
+const kept = JSON.stringify(larger);
+const again = readHousePlan(JSON.parse(kept));   // null where it is no plan
+```
 
 ## 搬動房間
 
@@ -149,6 +200,6 @@ await lights.setHdrLights(glow);
 ## 限制
 
 - 房間都是長方形,沒有圓塔、洞穴和船身的形狀。
-- 家具不能一件一件指定,由房間的種類和風格決定。
+- 東西的位置只能用 `at` 大致指定,不能指定到像素;顏色和桌上擺什麼也不能指定。
 - 放得離其他房間很遠的那一間,就是單獨的一棟,有自己的門;在樓上的話沒有門。
 - 平面圖裡有家具的名稱、位置和花色,以後的版本也會照樣畫出來。

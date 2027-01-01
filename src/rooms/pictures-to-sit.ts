@@ -25,6 +25,13 @@ function seat(canvas: RoomCanvas, x: number, y: number, paint: Paint, look: numb
   if (look % 2 === 1) canvas.rect(x + 2, y - 11, 7, 4, clothFor(paint, look));
 }
 
+/** A chair from the side: it faces the east, or else the west. */
+function chairAside(canvas: RoomCanvas, x: number, y: number, paint: Paint, look: number, isEast: boolean): void {
+  canvas.box(x, y, 10, 8, 5, paint.wood);
+  if (look % 2 === 1) canvas.rect(x + (isEast ? 4 : 2), y - 11, 4, 5, clothFor(paint, look));
+  upright(canvas, x + (isEast ? 0 : 7), y - 3, 3, 14, toned(paint.wood, 0.95));
+}
+
 function bottle(canvas: RoomCanvas, x: number, y: number, color: Color): void {
   canvas.rect(x, y - 4, 3, 5, color);
   canvas.rect(x + 1, y - 7, 1, 3, color);
@@ -62,6 +69,8 @@ export const SITTING = {
     upright(canvas, x, y - 3, 11, 12, toned(wood, 0.9));
     canvas.rect(x + 2, y - 11, 7, 1, toned(wood, 0.55));
   },
+  chairEast: (canvas, x, y, paint, look) => chairAside(canvas, x, y, paint, look, true),
+  chairWest: (canvas, x, y, paint, look) => chairAside(canvas, x, y, paint, look, false),
   cushion: (canvas, x, y, paint, look) => {
     const { trim } = paint;
     const color = clothFor(paint, look + 1);
@@ -86,6 +95,48 @@ export const SITTING = {
       canvas.rect(x + 27, y - 26, 10, 24, pillowed);
       for (let row = 2; row < 24; row += 5) canvas.rect(x + 27, y - 26 + row, 10, 1, toned(pillowed, 0.75));
     }
+  },
+  sofaBack: (canvas, x, y, paint, look) => {
+    const { trim, linen } = paint;
+    const cloth = clothFor(paint, look);
+    const pillowed = cloth === trim ? linen : trim;
+    canvas.rect(x + 1, y - 19, 44, 12, toned(cloth, 1.15));
+    const form = byLook(['one', 'two', 'throw'] as const, look, 6);
+    if (form !== 'throw') canvas.plate(x + 9, y - 18, 8, 7, pillowed, toned(pillowed, 0.7));
+    if (form === 'two') canvas.plate(x + 29, y - 18, 8, 7, pillowed, toned(pillowed, 0.7));
+    for (const at of [0, 39]) upright(canvas, x + at, y, 7, 20, toned(cloth, 1.05));
+    canvas.shade(x + 1, y, 46, 2);
+    upright(canvas, x, y, 46, 12, toned(cloth, 0.85));
+    canvas.rect(x + 23, y - 10, 1, 9, toned(cloth, 0.6));
+    if (form === 'throw') {
+      canvas.rect(x + 27, y - 12, 10, 9, pillowed);
+      for (let row = 1; row < 9; row += 4) canvas.rect(x + 27, y - 12 + row, 10, 1, toned(pillowed, 0.75));
+    }
+  },
+  cornerSofa: (canvas, x, y, paint, look) => {
+    const { trim, linen } = paint;
+    const cloth = clothFor(paint, look);
+    const pillowed = cloth === trim ? linen : trim;
+    const isWest = look % 2 === 0;
+    const wing = x + (isWest ? 0 : 44);
+    const back = y - 22;
+    upright(canvas, x, back - 16, 60, 11, toned(cloth, 0.9));
+    canvas.box(x, back, 60, 12, 6, cloth);
+    canvas.box(wing, y, 16, 28, 6, cloth);
+    canvas.rect(wing + 1, back - 17, 14, 14, toned(cloth, 1.18));
+    upright(canvas, isWest ? x : x + 53, y - 6, 7, 43, toned(cloth, 1.05));
+    upright(canvas, isWest ? x + 53 : x, back, 7, 21, toned(cloth, 1.05));
+    for (const at of [22, 37]) canvas.rect(x + at, back - 17, 1, 11, toned(cloth, 0.65));
+    canvas.rect(isWest ? wing + 7 : wing + 1, y - 20, 8, 1, toned(cloth, 0.65));
+    canvas.plate(x + 26, back - 20, 8, 7, pillowed, toned(pillowed, 0.7));
+    if (look % 3 > 0) canvas.plate(isWest ? x + 7 : x + 45, back - 18, 8, 7, pillowed, toned(pillowed, 0.7));
+  },
+  armchairBack: (canvas, x, y, paint, look) => {
+    const color = clothFor(paint, look + look % 2);
+    canvas.rect(x + 1, y - 17, 18, 11, toned(color, 1.15));
+    for (const at of [0, 15]) upright(canvas, x + at, y, 5, 18, toned(color, 1.05));
+    canvas.shade(x + 1, y, 20, 2);
+    upright(canvas, x, y, 20, 11, toned(color, 0.85));
   },
   armchair: (canvas, x, y, paint, look) => {
     const color = clothFor(paint, look + look % 2);
@@ -210,6 +261,20 @@ export const SITTING = {
       canvas.rect(x + at + 2, top + row + 1, 4, 1, '#a59c8c');
     }
     canvas.rect(x + 34, top + 10, 2, 4, '#6f9fbf');
+  },
+  banquetTable: (canvas, x, y, paint, look) => {
+    const { top } = canvas.box(x, y, 92, 16, 7, paint.wood);
+    legs(canvas, x, y, 92);
+    canvas.rect(x + 45, y - 5, 2, 4, canvas.ink);
+    const isLaid = look % 3 > 0;
+    if (isLaid) canvas.rect(x + 1, top + 5, 90, 6, clothFor(paint, look));
+    for (const at of [22, 68]) candle(canvas, x + at, top + 8, paint);
+    for (const at of [7, 32, 55, 79]) {
+      plate(canvas, x + at, top + 3, byLook(['#b5533c', '#d9a441', '#7ea35a'], look + at));
+      mug(canvas, x + at + 6, top + 13);
+    }
+    canvas.disc(x + 45, top + 7, 6, 3.4, '#efe7d6');
+    canvas.disc(x + 45, top + 6, 4, 2.4, byLook(['#b9713a', '#c9574b', '#e0b04a'], look));
   },
   desk: (canvas, x, y, paint, look) => {
     const { top } = canvas.box(x, y, 34, 12, 9, paint.wood);

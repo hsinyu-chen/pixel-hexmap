@@ -6,8 +6,15 @@ export type Family = 'old' | 'low' | 'steam' | 'modern' | 'space';
 /** A piece, for each family its own; one that is left out has that of an old house, and null has none. */
 export type Pick = PieceName | { readonly old: PieceName | null } & Partial<Readonly<Record<Family, PieceName | null>>>;
 
-/** Where a piece goes: to the north wall, somewhere, at an end or in the middle; before the piece that came last; in a corner in the south; somewhere on the floor; in rows on all of it; or in line with the gate, as one drives in. */
-export type Spot = 'wall' | 'end' | 'middle' | 'before' | 'corner' | 'free' | 'rows' | 'gate';
+/** Where a piece goes: to the north wall, somewhere, at an end or in the middle; before the piece that came last; in a corner in the south; somewhere on the floor; in rows on all of it; in line with the gate, as one drives in; in the middle of the floor; or by an outside wall. */
+/** What a pick is in a family; null where that has none. */
+export function namedIn(pick: Pick, family: Family): PieceName | null {
+  if (typeof pick === 'string') return pick;
+  const own = pick[family];
+  return own === undefined ? pick.old : own;
+}
+
+export type Spot = 'wall' | 'end' | 'middle' | 'before' | 'corner' | 'free' | 'rows' | 'gate' | 'centre' | 'window';
 
 /** What goes with a piece, by how far its left side and its foot are from those of the piece. */
 export type Companion = readonly [piece: Pick, x: number, y: number];

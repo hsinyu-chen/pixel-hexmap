@@ -2,13 +2,17 @@ import type { Chance } from '../random/chance.js';
 import type { RoomKind } from '../room-kinds.js';
 import { clamp } from '../tile-values.js';
 import { around, canJoin, hasRoomForDoor, overlap, sharedWall, type Block, type Box } from './blocks.js';
-import { MAIN_KINDS, SPACES } from './spaces.js';
+import { MAIN_KINDS, SPACES, type Space } from './spaces.js';
 
 export interface WantedRoom {
   /** null for a corridor that nobody told of and that lost its place. */
   readonly id: string | null;
   readonly kind: RoomKind;
+  /** How large it is to be, unless it is as any of its kind. */
+  readonly space?: Pick<Space, 'across' | 'deep'>;
 }
+
+const spaceOf = ({ kind, space }: WantedRoom) => space ?? SPACES[kind];
 
 export interface WantedFloor {
   readonly isGround: boolean;
@@ -81,8 +85,8 @@ class Layout {
       if (first.kind !== 'entrance') this.keepFront(this.blocks[this.blocks.length - 1]);
       return;
     }
-    const { across: [, w], deep: [, h] } = SPACES[first.kind];
-    this.blocks.push({ ...first, x: 0, y: 0, w: first.kind === 'corridor' ? this.corridorLength() : w, h });
+    const { across: [, w], deep: [, h] } = spaceOf(first);
+    this.blocks.push({ id: first.id, kind: first.kind, x: 0, y: 0, w: first.kind === 'corridor' ? this.corridorLength(first) : w, h });
     this.keepFront(this.blocks[0]);
   }
 
@@ -96,11 +100,11 @@ class Layout {
     else this.place(room);
   }
 
-  /** As long as half of the rooms that are to lie along it, of which there are some on both sides. */
-  private corridorLength(): number {
-    const along = this.floor.wanted.filter(({ kind }) => !SPACES[kind].leadsOn).reduce((sum, { kind }) => sum + SPACES[kind].across[1], 0);
+  /** As long as half of the rooms that are to lie along it, of which there are some on both sides, and as it takes for its things. */
+  private corridorLength({ space }: WantedRoom): number {
+    const along = this.floor.wanted.filter(({ kind }) => !SPACES[kind].leadsOn).reduce((sum, room) => sum + spaceOf(room).across[1], 0);
     const [least, , most] = SPACES.corridor.across;
-    return clamp(Math.ceil(along / 2) + 2, least, most);
+    return Math.max(space?.across[1] ?? 0, clamp(Math.ceil(along / 2) + 2, least, most));
   }
 
   private addCorridor(): void {
@@ -110,7 +114,7 @@ class Layout {
     else this.place({ id: null, kind: 'corridor' });
   }
 
-  private place(room: Pick<Block, 'id' | 'kind'>): void {
+  private place(room: WantedRoom): void {
     let best = this.bestFor(room, true);
     if (!best && room.kind !== 'corridor' && room.kind !== 'stairs') {
       this.addCorridor();
@@ -161,9 +165,10 @@ class Layout {
   }
 
   /** The best place for a room, beside one that it can have its door to or beside any. */
-  private bestFor(room: Pick<Block, 'id' | 'kind'>, hasHost: boolean): Block | null {
-    const { across, deep } = SPACES[room.kind];
-    const widths = room.kind === 'corridor' ? [this.corridorLength()] : span(across);
+  private bestFor(room: WantedRoom, hasHost: boolean): Block | null {
+    const { id, kind } = room;
+    const { across, deep } = spaceOf(room);
+    const widths = room.kind === 'corridor' ? [this.corridorLength(room)] : span(across);
     const hosts = hasHost ? this.blocks.filter(({ kind }) => this.canHost(kind, room.kind)).filter(block => this.doorsOf(block) < (DOORS[block.kind] ?? 1)) : this.blocks;
     this.look();
     let best: Block | null = null;
@@ -178,10 +183,10 @@ class Layout {
             ...rows.flatMap(y => [host.x - w, host.x + host.w].map(x => ({ x, y }))),
           ];
           for (const at of places) {
-            const block = { ...room, ...at, w, h };
+            const block = { id, kind, ...at, w, h };
             const wall = sharedWall(block, host);
             if (!wall || hasHost && !hasRoomForDoor(wall) || !this.isFree(block)) continue;
-            const cost = this.costOf(block, host.kind, wall.isAcross);
+            const cost = this.costOf(block, host.kind, wall.isAcross) + COST.size * (Math.abs(w - across[1]) + Math.abs(h - deep[1]));
             if (cost < least) [best, least] = [block, cost];
           }
         }
@@ -199,7 +204,7 @@ class Layout {
   }
 
   private costOf(block: Block, host: RoomKind, isAcross: boolean): number {
-    const { across, deep, beside } = SPACES[block.kind];
+    const { beside } = SPACES[block.kind];
     const touching = this.blocks.reduce((sum, other) => sum + (sharedWall(block, other)?.length ?? 0), 0);
     const before = around([...this.blocks, ...(this.floor.under ? [this.floor.under] : [])]);
     const after = around([before, block]);
@@ -207,7 +212,7 @@ class Layout {
     const uneven = [[block.x, this.lefts], [block.x + block.w, this.lefts], [block.y, this.tops], [block.y + block.h, this.tops]] as const;
     const isBehind = (block.kind === 'balcony' || block.kind === 'entrance') && this.blocks.some(other => other.y === block.y + block.h && sharedWall(block, other));
     const pick = beside ? beside.indexOf(host) : 0;
-    return 2 * (block.w + block.h - touching) + COST.wider * (after.w - before.w + after.h - before.h) + COST.size * (Math.abs(block.w - across[1]) + Math.abs(block.h - deep[1]))
+    return 2 * (block.w + block.h - touching) + COST.wider * (after.w - before.w + after.h - before.h)
       + COST.gap * gaps + COST.uneven * uneven.filter(([at, lines]) => isNearlyIn(at, lines)).length + COST.other * (pick < 0 ? 1 : pick * 0.2) + (isAcross ? 0 : COST.down) + (isBehind ? COST.behind : 0) - COST.between * Math.max(0, this.partsAt(block) - 1) + COST.chance * this.rollAt(block.x * 64 + block.w, block.y * 64 + block.h);
   }
 }

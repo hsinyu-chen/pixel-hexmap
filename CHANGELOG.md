@@ -2,6 +2,11 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- A room of `housePlan` can be told what stands in it: `things`, such as four tables with four chairs each, a hearth and a counter. It has just those, in the look of its style, and is as large as they need. `missingIn` says what has no place. With `before`, a changed list moves nothing that is still in it. [More](docs/en/rooms.md#what-stands-in-a-room).
+- `readHousePlan` reads a plan that was kept, and gives null for what is none. [More](docs/en/rooms.md#a-house-that-grows).
+
 ## 1.19.0
 
 - The levers in the `life` of a city change the houses in a quarter with a `kind` as well, which hardly changed before: more `disorder` brings shacks and ruins to a market or a harbour, and more `wealth` better homes. It stays of its kind, with its squares and its large buildings. [More](docs/en/cities.md#life). A city without levers has the same cells as before. All that [`closerCells`](docs/en/closer.md) made and you keep is made anew, as its jobs have another `version`.

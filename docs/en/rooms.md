@@ -49,6 +49,46 @@ There are 32, in `ROOM_KINDS`, and `isRoomKind` says whether a word is one of th
 
 `ROOM_SUBJECTS` in `pixel-hexmap/prompt` says of each kind what it is, for a language model that is to pick one.
 
+## What stands in a room
+
+A room has what one of its kind mostly has. Give it `things`, and it has just those, and is as large as they need.
+
+<!-- examples/rooms.ts#things -->
+```ts
+import { missingIn } from 'pixel-hexmap/rooms';
+
+const diner = housePlan({
+  rooms: [
+    {
+      id: 'Dining room', kind: 'dining', things: [
+        { what: 'table', count: 3, seats: { what: 'chair', count: 4 } },
+        { what: 'table', seats: { what: 'sofa', count: 2 }, at: 'window' },
+        { what: 'counter', seats: { what: 'stool', count: 3 } },
+        { what: 'screen' },
+        { what: 'plant', count: 2 },
+      ],
+    },
+    { id: 'Kitchen', kind: 'kitchen' },
+  ],
+  style: 'modern',
+});
+const missing = diner.floors[0].rooms.flatMap(missingIn);   // empty: there is room for all of it
+```
+
+<img src="../told-rooms.png" width="488" alt="The dining room of the example in four styles: the same tables, sofas, counter, screen and plants, with the furniture of each style.">
+
+| Setting | What it does | When left out |
+|---|---|---|
+| `what` | What it is, one of the 55 `THING_NAMES`, such as `bed`, `table`, `hearth` or `vehicle` | |
+| `count` | How many of it there are | 1 |
+| `seats` | What people sit on at each table, desk or counter, one of `SEAT_NAMES`, and how many | what is mostly there |
+| `at` | `window` is by an outside wall, `wall` by the one in the back, `corner` and `middle` what they say. What has its back to a wall, such as a bed or a shelf, stays by the one in the back but for `middle` | where it mostly stands |
+
+- The style decides how a thing looks: a `hearth` is a firepit in the east, and a `vehicle` is a cart, a car or a rover.
+- `other` is for what has no name of its own. It is not drawn.
+- A room gets up to twice as wide and as deep as others of its kind. `missingIn` says what still has no place in it: that and `other`, and seats that no table is long enough for. 200 things are the most that a room shows, a table with its seats being one.
+- An empty list is an empty room. In a stairwell there is room for the stairs alone.
+
 ## A house that grows
 
 Keep the plan, as JSON for example, and give it back as `before`. Every room that is in both stays where it is, as large as it is and with its things. New ones are put around them.
@@ -59,8 +99,19 @@ const larger = housePlan({ rooms: [...rooms, { id: 'Pantry', kind: 'storage' }],
 ```
 
 - A new door can take the place of something that stood there. If that was what the room is for, such as the bed of a bedroom, the room is furnished anew.
+- A room with another list of `things` keeps what is still in it and gets the rest. A table with other seats stays near to where it was.
 - A room that is left out of `rooms` is gone, and its place with it.
 - A room with another `kind`, and all of them with another `style`, stay in place and are furnished anew. Only a room that becomes the stairwell, was it, or lies where the stairwell has to go can get another place.
+
+`readHousePlan` reads a plan that you kept in a file or a store. It gives null where that is none, so that a broken one does not stop your page:
+
+<!-- examples/rooms.ts#kept -->
+```ts
+import { readHousePlan } from 'pixel-hexmap/rooms';
+
+const kept = JSON.stringify(larger);
+const again = readHousePlan(JSON.parse(kept));   // null where it is no plan
+```
 
 ## Moving a room
 
@@ -149,6 +200,6 @@ await lights.setHdrLights(glow);
 ## Limits
 
 - Rooms are rectangles. There are no round towers, caves or hulls of ships.
-- Things cannot be told one by one: the kind of a room and the style decide.
+- Where a thing stands can only be told by `at`, not to the pixel. Nor can its colour or what lies on it.
 - A room that is dropped far from the others is a building of its own, with its own door. On an upper floor it has none.
 - A plan holds the names, the places and the looks of things, which later versions still draw.

@@ -7,6 +7,7 @@ import { ROOM_KINDS, drawFloor, housePlan, type RoomKind } from 'pixel-hexmap/ro
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
 import { city, realm, world } from '../examples/random.ts';
+import { diner } from '../examples/rooms.ts';
 import { scene as paperScene } from '../examples/style.ts';
 import { hero } from './hero.ts';
 import { LETTER_HEIGHT, Sheet, labelDots, labelWidth } from './sheet.ts';
@@ -428,6 +429,14 @@ function roomKinds(): void {
   gallery('docs/room-kinds.png', items, 4, { width, height }, ({ kind }) => [kind], (sheet, { pixels }, left, top) => sheet.lay(pixels, left + Math.round((width - pixels.width) / 2), top + height - pixels.height));
 }
 
-const PICTURES = [logo, hero, looks, styles, cities, villas, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, lives, homes, quarters, fog, filters, houses, roomKinds];
+/** A room that was told what it has, in four styles. */
+function toldRooms(): void {
+  const wants = diner.floors.flatMap(({ rooms }) => rooms).find(({ kind }) => kind === 'dining')!.wants;
+  const items = (['modern', 'medieval', 'eastern', 'space'] as const).map(style => ({ style, pixels: drawFloor(housePlan({ rooms: [{ id: 'Dining room', kind: 'dining', things: wants }], style, seed: 3 }), 0).pixels }));
+  const [width, height] = [Math.max(...items.map(({ pixels }) => pixels.width)), Math.max(...items.map(({ pixels }) => pixels.height))];
+  gallery('docs/told-rooms.png', items, 2, { width, height }, ({ style }) => [style], (sheet, { pixels }, left, top) => sheet.lay(pixels, left + Math.round((width - pixels.width) / 2), top + height - pixels.height));
+}
+
+const PICTURES = [logo, hero, looks, styles, cities, villas, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, lives, homes, quarters, fog, filters, houses, roomKinds, toldRooms];
 const wanted = process.argv.slice(2);
 for (const draw of PICTURES) if (wanted.length === 0 || wanted.includes(draw.name)) draw();

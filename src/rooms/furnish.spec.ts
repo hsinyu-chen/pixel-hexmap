@@ -9,12 +9,13 @@ import { FACE, type HousePlan, type PlannedDoor, type PlannedRoom } from './hous
 import { LOOKS, PIECES, isPieceName, type PieceName } from './pieces.js';
 import { ROOM_FAMILIES } from './room-families.js';
 import { SPACES } from './spaces.js';
+import { SEATS, THINGS } from './told-things.js';
 
 const STYLES: Readonly<Record<Family, StyleId>> = { old: 'medieval', low: 'eastern', steam: 'steampunk', modern: 'modern', space: 'space' };
 const FAMILIES = Object.entries(STYLES) as readonly (readonly [Family, StyleId])[];
 const SEEDS = [1, 2, 3];
 /** What stands partly under a table. */
-const SEATS: readonly PieceName[] = ['stool', 'chair', 'chairBack', 'swivel', 'cushion', 'bench'];
+const LOW_SEATS: readonly PieceName[] = ['stool', 'chair', 'chairBack', 'swivel', 'cushion', 'bench'];
 
 const named = (piece: Pick, family: Family): PieceName | null => (typeof piece === 'string' ? piece : piece[family] === undefined ? piece.old : piece[family]);
 
@@ -48,7 +49,7 @@ describe.each(FAMILIES)('the things of a room in the %s style', (family, style) 
     for (const kind of ROOM_KINDS) {
       for (const { room } of rooms(kind, style)) {
         for (const { name, x, y, w, h } of feet(room)) expect(x >= 0 && y >= 0 && x + w <= room.width && y + h <= room.height, `${name} in a ${kind}`).toBe(true);
-        const all = standing(room).filter(({ name }) => !SEATS.includes(name));
+        const all = standing(room).filter(({ name }) => !LOW_SEATS.includes(name));
         for (const [i, one] of all.entries()) for (const other of all.slice(0, i)) expect(overlap(one, other), `${one.name} and ${other.name} in a ${kind}`).toBe(false);
       }
     }
@@ -83,7 +84,9 @@ it('leaves the middle of the foot of a room free for its name, but for what belo
 
 it('has no piece that no room has', () => {
   const all = Object.values(FURNISHINGS).flat().flatMap(({ piece, with: companions = [] }) => [piece, ...companions.map(([other]) => other)]);
-  expect(new Set(all.flatMap(piece => (Object.keys(STYLES) as Family[]).map(family => named(piece, family))).filter(name => name !== null).flatMap(turnsOf))).toEqual(new Set(Object.keys(PIECES)));
+  const told = Object.values(THINGS).flatMap(({ pieces, outside, inMiddle }) => [...pieces, ...(outside ? [outside] : []), ...(inMiddle ? [inMiddle] : [])]);
+  const seats = Object.values(SEATS).flatMap(({ north, south, ends = [] }) => [north, south, ...ends]);
+  expect(new Set([...all, ...told, ...seats].flatMap(piece => (Object.keys(STYLES) as Family[]).map(family => named(piece, family))).filter(name => name !== null).flatMap(turnsOf))).toEqual(new Set(Object.keys(PIECES)));
   expect(['bed', 'toString'].map(isPieceName)).toEqual([true, false]);
   expect(new Set(Object.values(ROOM_FAMILIES))).toEqual(new Set(Object.keys(STYLES)));
 });

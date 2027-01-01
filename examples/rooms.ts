@@ -24,4 +24,32 @@ const pantry = larger.floors.flatMap(floor => floor.rooms).find(({ id }) => id =
 const moved = moveRoom(larger, 'Pantry', { x: pantry.x + 160, y: pantry.y });
 // #endregion
 
-export { inn, larger, moved, pixels };
+// #region things
+import { missingIn } from 'pixel-hexmap/rooms';
+
+const diner = housePlan({
+  rooms: [
+    {
+      id: 'Dining room', kind: 'dining', things: [
+        { what: 'table', count: 3, seats: { what: 'chair', count: 4 } },
+        { what: 'table', seats: { what: 'sofa', count: 2 }, at: 'window' },
+        { what: 'counter', seats: { what: 'stool', count: 3 } },
+        { what: 'screen' },
+        { what: 'plant', count: 2 },
+      ],
+    },
+    { id: 'Kitchen', kind: 'kitchen' },
+  ],
+  style: 'modern',
+});
+const missing = diner.floors[0].rooms.flatMap(missingIn);   // empty: there is room for all of it
+// #endregion
+
+// #region kept
+import { readHousePlan } from 'pixel-hexmap/rooms';
+
+const kept = JSON.stringify(larger);
+const again = readHousePlan(JSON.parse(kept));   // null where it is no plan
+// #endregion
+
+export { again, diner, inn, larger, missing, moved, pixels };
