@@ -87,6 +87,18 @@ describe('worldMap', () => {
     }
   });
 
+  it('has the grounds of a manor where there is one, and else no look for them', () => {
+    const manor = (world: World) => of({ ...world, places: world.places.map(place => (place.kind === 'castle' ? { ...place, kind: 'manor' } : place)) }, { cellSize: 5, seed: 3 });
+    const made = manor(COUNTRY), castle = of(COUNTRY, { cellSize: 5, seed: 3 });
+    expect(lookAt(made, made.places[3])).toBe('manor');
+    expect(made.map.cells.filter((cell, i) => made.map.looks[cell] !== castle.map.looks[castle.map.cells[i]])).toHaveLength(1);
+    expect(castle.map.looks).not.toContain('manor');
+    for (const between of ['streets', 'yards', 'halls'] as const) {
+      const laid = manor({ ...COUNTRY, sea: [], grounds: [], lakes: [], rivers: [], between });
+      expect(lookAt(laid, laid.places[3])).toBe('manor');
+    }
+  });
+
   it('has the sea on its sides alone, and up to the places by it', () => {
     for (const made of countries) {
       const { cols, rows } = made.map;

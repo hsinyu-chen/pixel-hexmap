@@ -85,7 +85,7 @@ for (const problem of realm.problems) console.warn(sentenceOf(problem));
 
 | 世界裡的 | |
 |---|---|
-| `places` | 每個地點的 `name`、位置與 `kind`:`city`、`town`、`village`、`castle`、`pass`(穿過山的路)、`bridge`(河上的橋,可以用 `size` 說多大)、`spot`(沒有建築的地方)。`walled` 讓城市圍上城牆,有路穿過的地方開城門;`bySea` 讓海靠到它旁邊。 |
+| `places` | 每個地點的 `name`、位置與 `kind`:`city`、`town`、`village`、`castle`、`manor`(單獨一座宅邸)、`pass`(穿過山的路)、`bridge`(河上的橋,可以用 `size` 說多大)、`spot`(沒有建築的地方)。`walled` 讓城市圍上城牆,有路穿過的地方開城門;`bySea` 讓海靠到它旁邊。 |
 | `grounds` | 有自己樣子的一塊地,範圍到 `radius` 為止:`height`、`moisture`、`temperature`,以及有多少是田(`fields`),都是 0 到 1。邊緣會漸漸變成周圍的樣子。設了 `cover`(`{ radius, past }`),它的樣子就改成蓋到那個 `radius` 為止,`past` 的每個點周圍留一小塊不蓋(正好在它中間的點不算),兩塊碰在一起時各分一半;它自己的 `radius` 則只表示不管海在哪,這個範圍一定是陸地。設了 `island` 就是一座島,不論海在哪一邊,四周都是海。 |
 | `rivers`、`lakes` | 河從第一個點附近、背向去路的那一側發源,依序經過其他的點;`into` 寫 `sea` 流進海,寫 `edge` 流出地圖,不寫就流到最近的水或地圖邊緣。 |
 | `sea` | 哪幾邊是海。會被海隔開的地點、`grounds` 和湖,都有陸地伸過去連著;在 `island` 上或緊鄰島的例外。 |
@@ -94,7 +94,7 @@ for (const problem of realm.problems) console.warn(sentenceOf(problem));
 | `climate` | 沒有特別寫的陸地是什麼樣子,例如 `CLIMATES` 裡的一組。 |
 | `width`、`height` | 地圖至少要多寬、多高;不寫就剛好放得下世界裡的東西。 |
 
-回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`grounds` 是離每塊土地中間最近的陸地格子,`rivers` 先列世界裡寫的那幾條。`problems` 列出哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開:`code` 說是什麼事,`of` 和 `name` 說是世界裡的哪個東西。這是給遊戲用的資料,`sentenceOf` 會把它寫成英文句子;`readTileRecipe` 的 `problems` 則不同,是指向配方某處的 `path` 加上寫好的 `message`。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`;用 `streets`、`yards`、`halls` 時還有 `grass`、`void`、`square`、`garden`;有橋的話,每一種大小的 `bridge` 排在最後。
+回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`grounds` 是離每塊土地中間最近的陸地格子,`rivers` 先列世界裡寫的那幾條。`problems` 列出哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開:`code` 說是什麼事,`of` 和 `name` 說是世界裡的哪個東西。這是給遊戲用的資料,`sentenceOf` 會把它寫成英文句子;`readTileRecipe` 的 `problems` 則不同,是指向配方某處的 `path` 加上寫好的 `message`。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`;用 `streets`、`yards`、`halls` 時還有 `grass`、`void`、`square`、`garden`;世界裡有 `manor` 時它接在後面;有橋的話,每一種大小的 `bridge` 排在最後。
 
 - 落在海裡的地點,陸地會伸過去;落在湖或河裡的,移到最近的乾地,超過三格才會列出 `moved`。
 - `bySea` 會把海帶到離城鎮幾格的地方,不會貼著房子;做不到時列出 `not-by-sea`。

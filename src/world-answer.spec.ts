@@ -694,6 +694,14 @@ describe('worldFromAnswer', () => {
     expect(read(where('The Plain', 'here', 0), land('The Plain', 'Tower'), land('The Moor', 'The Moor'))).toEqual([{ x: 0, y: 0 }, false, ['unconnected The Moor']]);
   });
 
+  it('has a manor as that, and a large building of any sort as a castle', () => {
+    const kinds = ['castle', 'manor', 'large_building'];
+    const asked = { ...scope, places: ['Harrowgate', ...kinds].map(name => ({ name, inside: [] })), lands: [], rivers: [], lakes: [] };
+    const told = toldFromAnswer({ places: [{ name: 'Harrowgate', kind: 'town' }, ...kinds.map((kind, i) => ({ name: kind, kind, where: where('Harrowgate', 'east', 10 * i + 10) }))] }, asked)!;
+    expect(told.places.map(({ kind }) => kind)).toEqual(['town', ...kinds]);
+    expect(worldFromTold(told, asked).world.places.map(({ kind }) => kind)).toEqual(['town', 'castle', 'manor', 'castle']);
+  });
+
   it('has a bridge of each size, and a ferry as a spot', () => {
     const kinds = ['footbridge', 'bridge', 'great_bridge', 'ferry'];
     const asked = { ...scope, places: ['Harrowgate', ...kinds].map(name => ({ name, inside: [] })), lands: [], rivers: [], lakes: [] };

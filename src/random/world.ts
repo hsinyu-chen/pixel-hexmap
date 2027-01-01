@@ -13,8 +13,8 @@ export type Direction = keyof typeof DIRECTIONS;
 export const WAYS = ['none', 'tracks', 'paved_near_cities', 'paved'] as const;
 export type Ways = typeof WAYS[number];
 
-/** What a place is: a large town, an ordinary one, a few houses among fields, one large building, a way through mountains, a bridge over a river with a road over it, or a spot with nothing built, which no road goes to. */
-export const WORLD_PLACE_KINDS = ['city', 'town', 'village', 'castle', 'pass', 'bridge', 'spot'] as const;
+/** What a place is: a large town, an ordinary one, a few houses among fields, one large building, a large house to live in, a way through mountains, a bridge over a river with a road over it, or a spot with nothing built, which no road goes to. */
+export const WORLD_PLACE_KINDS = ['city', 'town', 'village', 'castle', 'manor', 'pass', 'bridge', 'spot'] as const;
 export type WorldPlaceKind = typeof WORLD_PLACE_KINDS[number];
 
 /**

@@ -47,7 +47,7 @@ export interface WorldMap {
   readonly frame: WorldFrame;
   /**
    * The first of its `looks` are the biomes in their order: a cell with a number below how many there are is that biome. After them come
-   * `sea`, `lake`, `river`, `road`, `track`, `town`, `city`, `structure`, `wall`, `gate` and `farmland`, where people made all of the land what else they made, and last a `bridge` of each size that there is.
+   * `sea`, `lake`, `river`, `road`, `track`, `town`, `city`, `structure`, `wall`, `gate` and `farmland`, where people made all of the land what else they made, a `manor` where the world has one, and last a `bridge` of each size that there is.
    */
   readonly map: HexMap & { readonly cells: readonly number[] };
   /** The cell of each place of the world, in their order. */
@@ -65,7 +65,7 @@ export interface WorldMap {
 }
 
 const BUILT = ['sea', 'lake', 'river', 'road', 'track', 'town', 'city', 'structure', 'wall', 'gate', 'farmland'] as const satisfies readonly TerrainKind[];
-type Put = (kind: typeof BUILT[number], where: Iterable<number>) => void;
+type Put = (kind: typeof BUILT[number] | 'manor', where: Iterable<number>) => void;
 
 const MOST_CELLS = 1_000_000;
 /** How far a village that the world does not name is from its places at least, in cells: out of their walls and fields. */
@@ -116,7 +116,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const lie = lieOf(grid, isLand, height, rough, lakes, around, chance, report);
   const waters = stages.length > 1 ? grownWaters(stages, lie, named, streamsIn, report) : worldWaters(grid, lie, named, streamsIn(stages[0]), report);
   const extra = laid ? LAID_KINDS.filter(kind => !BUILT.some(built => built === kind) && !biomes.some(({ look }) => look === kind)) : [];
-  const { groundOf, isShore, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, [...BUILT, ...extra]);
+  const { groundOf, isShore, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, [...BUILT, ...extra, ...(places.some(({ kind }) => kind === 'manor') ? ['manor' as const] : [])]);
 
   const { sites, spans } = sitesOf(grid, places, isWater, (at, isFree, isLoose) => spanNear(grid, stages, roadLand, at, isFree, isLoose), cellSize, report);
   /** What each place is on the map: a bridge without a river is a spot. */
@@ -163,6 +163,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
       grid, scale, chance, ways: isRoad, paved: [...isRoad].filter(cell => isPaved.has(cell)),
       built: land.built.filter(cell => isBase.has(cell)), near: nearIn(grid, sites, places, isWater), isOpen: cell => isBase.has(cell), put: lay,
     });
+    lay('manor', sitesFor('manor'));
     return { frame: box, map: withBridges(map, bridges), places: sites, grounds: labels, villages, rivers: waters.rivers, roads, problems };
   }
   put('farmland', tilled);
@@ -231,11 +232,12 @@ function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: numb
 }
 
 /** What stands in the middle of a place, and how far its houses go around that; those of a walled city are within its wall. */
-const PLANS: Readonly<Record<WorldPlaceKind, { readonly middle?: 'structure' | 'town'; readonly houses?: 'city' | 'town'; readonly far?: number }>> = {
+const PLANS: Readonly<Record<WorldPlaceKind, { readonly middle?: 'structure' | 'manor' | 'town'; readonly houses?: 'city' | 'town'; readonly far?: number }>> = {
   city: { middle: 'structure', houses: 'city', far: 1 },
   town: { middle: 'town', houses: 'town', far: 1 },
   village: { middle: 'town' },
   castle: { middle: 'structure' },
+  manor: { middle: 'manor' },
   pass: {},
   bridge: {},
   spot: {},

@@ -2,6 +2,12 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## 1.21.0
+
+- `manor`, a new kind of place in a `World`: one large house to live in, which looks like the `manor` of the style. [More](docs/en/random-maps.md).
+- `worldPrompt` lets a model say that a place is a `manor` or a `large_building`, such as a monastery or a school on its own. A `castle` is now told as a castle, a fort or another stronghold, where it stood for any large building before. Both other kinds are drawn without a change to a map that you keep.
+- In TypeScript a `Record` or a `switch` that has to have every `WorldPlaceKind`, or every key of `SITES`, needs these.
+
 ## 1.20.1
 
 - A quarter whose middle lies outside of the houses no longer stops the whole city. In one that goes by `life` that was an error since 1.17.0, for a market, a harbour and all other kinds with groups of buildings. Such a quarter has its group at the houses beside it, where there are any.
