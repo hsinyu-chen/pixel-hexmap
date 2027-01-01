@@ -131,6 +131,24 @@ describe('the groups of buildings of a city', () => {
     }
   });
 
+  it('are at the houses beside the middle of a quarter that lies outside of them, and not where there are no houses', () => {
+    const one = drawn(`
+      g g g g g g
+       g g g g g g
+      g g c g g g
+       g g g g g g
+      g g g g g g`, LETTERS);
+    const jobWith = (y: number) => closerWorld({ map: one, cellSize: 5, seed: 3, towns: [{ cell: 14, across: 4, life: [], quarters: [{ kind: 'market', at: { x: 0, y }, size: 0.6 }] }] }).townJob(0);
+    for (const y of [-1.35, 1.35]) {
+      const job = jobWith(y);
+      const { builtAt, cellAt, grid } = furnished(job.land);
+      const [middle, { kind, size, scene, turn, at }] = [closerTown(job).quarters[0]!.at, job.land.groups![0]];
+      const main = cellAt(spotIn(at, cellsOf(SCENES[kind]![size][scene], turn).find(({ isMain }) => isMain)!))!;
+      expect([job.land.quarters[0].hasGroup, kind, builtAt(grid.centres.findIndex(({ x, y: down }) => x === middle.x && down === middle.y)), builtAt(main)]).toEqual([true, 'market', -1, 0]);
+    }
+    expect(jobWith(1.8).land.quarters[0].hasGroup).toBeFalsy();
+  });
+
   describe('in a city at the edge of a map without water', () => {
     const edge = drawn(['c', 'c', 'c', 'c', 'g', 'g'].map(letter => ['g', 'g', 'g', ...Array<string>(6).fill(letter), 'g', 'g', 'g'].join(' ')).join('\n'), LETTERS);
     const jobWith = (seed: number, more: Partial<CloserTown> = {}) => closerWorld({ map: edge, cellSize: 5, seed, towns: [{ cell: 5, quarters: [-0.6, 0, 0.6].map(x => ({ at: { x, y: -0.7 }, size: 0.5, kind: 'military' })), ...more }] }).townJob(0);

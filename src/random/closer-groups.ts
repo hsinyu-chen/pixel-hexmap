@@ -96,7 +96,7 @@ export function putGroup({ cellAt, cells, own, taken }: Pick<Laid, 'cellAt' | 'c
  * They take nothing but houses, and none beside water, a wall, another group or the edge of the part: there is a way around each. Where a ward can have one goes by chance and by the land, not by what the wards are, so that one that becomes another changes no group but its own.
  */
 export function groupsIn(laid: Laid, town: number, quarters: readonly QuarterIn[], buildings: readonly Named[], spots: readonly number[]): readonly GroupIn[] {
-  const { grid, cellAt, spotAt, isInPart, taken, builtAt, waterAt, walls, isDry, quarterAt, quarterKindAt, mainKindOf, wardAt, crookedSpot } = laid;
+  const { grid, cellAt, spotAt, isInPart, taken, builtAt, waterAt, walls, isDry, quarterAt, quarterKindAt, mainKindOf, wardIn, wardAt, crookedSpot } = laid;
   const { neighbours, centres } = grid;
   const isOurs = (cell: number) => isInPart(cell) && taken[cell] === TAKEN.houses && builtAt(cell) === town;
   const isRoomy = decided(cell => isOurs(cell) && neighbours[cell].every(beside => isInPart(beside) && waterAt(beside) === null && !walls.has(beside)));
@@ -158,10 +158,10 @@ export function groupsIn(laid: Laid, town: number, quarters: readonly QuarterIn[
     const kind = mainKindOf(quarter);
     if (middle === null || !kind || !SCENES[kind]) return;
     const farTo = (cell: number) => farFrom(centres[cell], centres[middle]);
-    const ward = wardAt(middle);
+    const { look } = wardIn(town, middle);
     const choices = (size: Choice['size']) => [...SCENES[kind]![size].keys()].map((scene): Choice => ({ kind, size, scene })).filter(choice => isNew(choice, middle, mayBe(quarter)));
     const large = choices('large');
-    const all = [...ward.look < 0.5 ? large : large.reverse(), ...choices('small')];
+    const all = [...look < 0.5 ? large : large.reverse(), ...choices('small')];
     const own = [...buildings.keys()].filter(i => builtAt(buildings[i].cell) === town && quarterOf(buildings[i].cell) === place).sort((a, b) => farTo(buildings[a].cell) - farTo(buildings[b].cell));
     const isLed = own.some(leader => all.some(choice => mainOf(choice) === buildings[leader].slot && add(around(choice, place, buildings[leader].cell), place, leader)));
     if (!isLed) all.filter(choice => !own.some(i => buildings[i].slot === mainOf(choice))).some(choice => add(near(choice, place, middle, FROM_QUARTER), place));

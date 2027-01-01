@@ -108,6 +108,9 @@ export interface Laid {
   readonly mainKindOf: (quarter: JobQuarter) => QuarterKind | null;
   /** The buildings that stand among houses one by one, by the share of the houses that is one. */
   readonly amongAt: (cell: number) => QuarterPlan['among'];
+  /** The ward of a town that a cell is in or nearest to, also where the cell has no house of that town. */
+  readonly wardIn: (town: number, cell: number) => Ward;
+  /** The same for the town of its houses: only for a cell that has some. */
   readonly wardAt: (cell: number) => Ward;
   /** What life is like where a city goes by that; null anywhere else. */
   readonly lifeAt: (cell: number) => Life | null;
@@ -258,7 +261,8 @@ export function laidOut(job: CloserJob): Laid {
     }
     return sized.place >= 0 ? sized.place : other.place;
   };
-  const wardAt = remembered((cell: number) => wards.wardAt(houseAt(cell, nearTo(cell))));
+  const wardIn = (town: number, cell: number) => wards.wardAt({ town, at: nearTo(cell) });
+  const wardAt = remembered((cell: number) => wardIn(builtAt(cell), cell));
   const rollAt = (cell: number) => wards.rollAt(spotAt(cell));
   const quarterOf = (cell: number) => quarters[quarterAt(cell, builtAt(cell))] as JobQuarter | undefined;
   /** What kind of quarter a cell with houses is in where `quarter` is the one of the settings; null for none. */
@@ -374,7 +378,7 @@ export function laidOut(job: CloserJob): Laid {
     const town = townOn(cell);
     return town >= 0 || !drawn.walls.has(cell) || isBarred(cell) ? town : grid.neighbours[cell].map(townOn).find(one => one >= 0) ?? -1;
   };
-  return { grid, cellAt, spotAt, isInPart, cells, own, within, taken, isBarred, waterAt, isDry, off: fields.rises, rivers: drawn.rivers, walls: drawn.walls, bridges: drawn.bridges, crossings, builtAt, walledAt, townAt, quarterAt, quarterKindAt, mainKindOf, amongAt, wardAt, lifeAt, rollAt, flatAt, crookedSpot, buildings };
+  return { grid, cellAt, spotAt, isInPart, cells, own, within, taken, isBarred, waterAt, isDry, off: fields.rises, rivers: drawn.rivers, walls: drawn.walls, bridges: drawn.bridges, crossings, builtAt, walledAt, townAt, quarterAt, quarterKindAt, mainKindOf, amongAt, wardIn, wardAt, lifeAt, rollAt, flatAt, crookedSpot, buildings };
 }
 
 /** Cells by their rows on the closer map, from one column to another. */
