@@ -9,8 +9,8 @@ import { FOG, landPainter, type PaintedMap } from './tile-paint.js';
 import { emptyPixels, rgbOf, type Pixels } from './tile-pixels.js';
 import { CELL_SIDE } from './tile-recipe.js';
 
-/** How many cells across the small land is that a pattern is cut from, and how many of them at each side are left out, where one can see that it ends. */
-const LAND = { cells: 14, edge: 3 } as const;
+/** How many cells across the small land is that a pattern is cut from, how many of them at each side are left out, where one can see that it ends, and its first column: there a city has about as many lanes as in all of it. */
+const LAND = { cells: 14, edge: 3, west: 30 } as const;
 const PATTERN_CELLS = LAND.cells - 2 * LAND.edge;
 
 /** A square of {@link PATTERN_CELLS} cells to repeat, the four parts of the colour of a pixel as one number. */
@@ -105,9 +105,9 @@ function groundOf(look: TileLook, side: number): Pattern {
 }
 
 function landOf(scene: HexScene, of: number, land: number, on: number): Pattern {
-  const { cells, edge } = LAND;
+  const { cells, edge, west } = LAND;
   const allOf = (index: number) => new Int16Array(cells * cells).fill(index);
-  const small = new Land({ ...scene, cols: cells, rows: cells, west: 0, north: 0, terrain: allOf(of), land: allOf(land), ground: allOf(on), under: allOf(on), marked: new Set(), marks: [], bridges: [], gridLines: false });
+  const small = new Land({ ...scene, cols: cells, rows: cells, west, north: 0, terrain: allOf(of), land: allOf(land), ground: allOf(on), under: allOf(on), marked: new Set(), marks: [], bridges: [], gridLines: false });
   const [from, to] = [edge, cells - edge].map(cell => cell * scene.side);
-  return new Uint32Array(landPainter(small)({ left: from, top: from, right: to, bottom: to }).data.buffer);
+  return new Uint32Array(landPainter(small)({ left: west * scene.side + from, top: from, right: west * scene.side + to, bottom: to }).data.buffer);
 }

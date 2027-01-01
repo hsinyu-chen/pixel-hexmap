@@ -5,6 +5,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 ## Unreleased
 
 - The lanes of a `city` are paved, in each style in its own way, such as cobbles, flagstones or asphalt with a kerb, and no longer look like the ground that the houses stand on. `lanes` of the `buildings` of a recipe does it for a city of your own. [More](docs/en/own-looks.md#a-look-of-your-own).
+- The rough picture that a view shows at once is about as bright as the map where that has a `city`, seen from far away; it was darker.
 - `villas`, a 31st kind of terrain: the homes of the rich, each on a plot of its own with a yard before and behind the house, in every style. Maps without it look as before. In TypeScript a `Record` or a `switch` over `TerrainKind` that has to have every kind needs this one. [More](docs/en/terrain.md#villas).
 - `plots` in a recipe has pictures of whole plots that lie in rows beside each other. [More](docs/en/own-looks.md#a-look-of-your-own).
 - A city in `closerWorld` can have a `life`: levers for wealth, crowding, bustle, disorder and grime, each from -1 to 1, for the whole city or for a circle in it. What stands in each ward and what its houses are follows from these. [More](docs/en/cities.md#life).

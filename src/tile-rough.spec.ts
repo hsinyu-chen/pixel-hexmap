@@ -112,7 +112,7 @@ describe('roughPainter', () => {
         const [look] = scene.looks;
         if (look.band || look.bridge || look.gate) continue;
         const [some, others] = [roughPainter(scene)(inside).picture, landPainter(new Land(scene))(inside)].map(meanOf);
-        for (let k = 0; k < 3; k++) expect(Math.abs(some[k] - others[k]), `${kind} ${some.map(Math.round).join()} ${others.map(Math.round).join()}`).toBeLessThan(25);
+        for (let k = 0; k < 3; k++) expect(Math.abs(some[k] - others[k]), `${kind} ${some.map(Math.round).join()} ${others.map(Math.round).join()}`).toBeLessThan(kind === 'city' ? 15 : 25);
       }
     }
   });
