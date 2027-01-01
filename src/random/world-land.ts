@@ -5,6 +5,7 @@ import { sharesOf, type Chance } from './chance.js';
 import type { Natures } from './countryside.js';
 import { cellsWhere, isAtOpen, nearestTo, stepsFrom, type First, type Grid } from './grid.js';
 import { heightsOf, placeOf, warmthOf, wetnessOf } from './land.js';
+import { reach } from './reach.js';
 import type { Stage } from './stages.js';
 import { putCapes } from './world-capes.js';
 import { DIRECTIONS, type World, type WorldFrame, type WorldGround } from './world.js';
@@ -110,9 +111,16 @@ export interface Holds {
 export const togetherIn = ({ each, areApart }: Holds, cell: number, partOf: (ground: number) => number) =>
   each.reduce((so, one, i) => (areApart ? so + one(cell) * partOf(i) : Math.max(so, one(cell) * partOf(i))), 0);
 
-/** The {@link Holds} of `grounds`: where one of them says how far it covers the land, each goes up to the next, around what is not in it. */
-export function holdsOf(grid: Grid, grounds: readonly WorldGround[], { around, off }: ReturnType<typeof aroundIn>): Holds {
+/** The {@link Holds} of `grounds`: where one of them says how far it covers the land, each goes up to the next, around what is not in it, and not across the sea from an island or to one. */
+export function holdsOf(grid: Grid, isLand: Uint8Array, grounds: readonly WorldGround[], { around, off }: ReturnType<typeof aroundIn>): Holds {
   if (!grounds.some(({ cover }) => cover)) return { each: grounds.map(({ at, radius }) => around(at, radius, EDGE)), areApart: false };
+  const isDry = (cell: number) => isLand[cell] === 1;
+  // By cell the island that it is on: 0 for all other land.
+  const isleOf = new Uint16Array(grid.count);
+  grounds.filter(({ island }) => island).forEach(({ at }, i) => {
+    const middle = nearestTo(grid, at, isDry);
+    if (isleOf[middle] === 0) for (const cell of reach(grid, [middle], (far, next) => (isDry(next) ? far + 1 : Infinity)).order) isleOf[cell] = i + 1;
+  });
   const nearest = new Map<string, number>();
   const cellAt = (point: MapPoint) => {
     const key = `${point.x},${point.y}`;
@@ -121,8 +129,9 @@ export function holdsOf(grid: Grid, grounds: readonly WorldGround[], { around, o
   };
   const shares = grounds.map(({ at, radius: least, island, cover: { radius, past } = { radius: least, past: [] } }) => {
     const [isOn, far] = [around(at, radius, EDGE), off(at, radius * EDGE)];
-    if (island) return Float32Array.from({ length: grid.count }, (_, cell) => isOn(cell));
-    const share = Float32Array.from({ length: grid.count }, (_, cell) => inside(far(cell), radius, Math.max(BORDER.wide, radius * BORDER.fade)));
+    const own = isleOf[nearestTo(grid, at, isDry)];
+    const most = island ? isOn : (cell: number) => inside(far(cell), radius, Math.max(BORDER.wide, radius * BORDER.fade));
+    const share = Float32Array.from({ length: grid.count }, (_, cell) => (isleOf[cell] === own ? most(cell) : 0));
     // Nothing that is at its very middle is outside of it.
     for (const point of past.filter(point => farFrom(point, at) > PAST * 2)) {
       const isPast = around(point, PAST, 0);

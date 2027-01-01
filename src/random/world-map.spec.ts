@@ -463,6 +463,19 @@ describe('worldMap', () => {
       }
     });
 
+    it('and not over to an island, which is none of it to its shore, nor from one', () => {
+      const isle = { at: at(-170, 0), radius: 60, island: true, ...wood };
+      const grounds = [isle, { at: at(-60, 0), radius: 10, cover: { radius: 200, past: [] }, ...sand }, { at: at(-170, 25), radius: 10, cover: { radius: 150, past: [] }, ...wood }];
+      for (const seed of SEEDS) {
+        const map = of({ ways: 'none', width: 600, height: 400, places: [{ name: 'Harrowgate', at: at(40, 0), kind: 'town' }], grounds }, { cellSize: 5, seed, villages: 0, streams: 0 });
+        const island = landOf(map.map, map.grounds[0]);
+        expect(island.has(map.grounds[1]), `seed ${seed}`).toBe(false);
+        expect([...island].filter(cell => lookAt(map, cell) === 'desert'), `seed ${seed}`).toEqual([]);
+        // Its middle is less than one and a half times as far from that of the island as this goes.
+        expect(share(looksAround(map, map.grounds[1], 3), 'desert'), `seed ${seed}`).toBeGreaterThan(0.8);
+      }
+    });
+
     it('up to where the middle of another is nearer', () => {
       for (const seed of SEEDS) {
         const map = drawn(seed, { at: at(-60, 90), radius: 10, cover: { radius: 150, past: [] }, ...sand }, { at: at(60, 90), radius: 10, cover: { radius: 150, past: [] }, ...wood });

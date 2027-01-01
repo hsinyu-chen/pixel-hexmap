@@ -104,7 +104,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
 
   const isLand = dryLand(stages, scaled, around, chance);
   const rough = chance.field(grid, 4, 0.5);
-  const holds = holdsOf(grid, grounds, uneven);
+  const holds = holdsOf(grid, isLand, grounds, uneven);
   const natures = naturesOf(grid, isLand, rough, grounds, climate, holds, chance);
   const { height } = natures;
   const laid = LAID[between];
