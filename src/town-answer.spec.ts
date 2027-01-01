@@ -124,6 +124,7 @@ describe('townFromAnswer', () => {
     const { rest, quarters, sites, grounds } = read({ ...all, rest: 'haunted' });
     expect(rest).toBeNull();
     expect(quarters[0]).toMatchObject({ side: null, out: null, by: 'none', kind: 'ordinary', kindFrom: 'guess' });
+    expect(read({ quarters: [{ ...ANSWER.quarters[0], kind_from: 'rumour' }] }).quarters[0]).toMatchObject({ kind: 'harbour', kindFrom: 'guess' });
     expect(sites[0]).toMatchObject({ large: false, crossing: null });
     expect(grounds[0]).toMatchObject({ cover: 'grass', size: 'medium' });
   });
