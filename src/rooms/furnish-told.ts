@@ -1,7 +1,7 @@
 import { Chance } from '../random/chance.js';
 import type { RoomKind } from '../room-kinds.js';
 import type { WantedThing } from '../room-things.js';
-import { Furnisher, isBeforeDoor, isStuck, type BareRoom } from './furnish.js';
+import { Furnisher, isBeforeDoor, isStuck, type BareRoom, type Way } from './furnish.js';
 import type { Family, Side, Spot } from './furnishings.js';
 import { FACE, STEP, WALL, type PlannedRoom, type RoomThing } from './house-plan.js';
 import { PIECES, isPieceName } from './pieces.js';
@@ -117,20 +117,26 @@ export function spaceFor(kind: RoomKind, wants: readonly Want[], family: Family,
   const at = ([, usual, most]: Space['across'], step: number) => Math.round(usual + (most * LARGER - usual) * step / TRIES);
   const drawn = wants.filter(want => groupOf(want, family, kind));
   const isTooMuch = drawn.reduce((sum, want) => sum + want.count, 0) > MOST;
-  const holds = (wide: number, far: number) => {
+  const missingAt = (wide: number, far: number, isStrict = true) => {
     const [width, height] = [at(across, wide) * STEP - WALL, at(deep, far) * STEP - WALL];
     const middle = Math.round(width / 2) - 11;
     const stairs = Array.from({ length: flights }, (_, i) => waysTo({ x: 4 + i * 30, y: FACE + 1 }, { x: 0, y: 0 })).flat();
     // Where its doors will be is not known yet.
-    return [[{ x: middle, y: height - 13, w: 22, h: 13, out: 'south' as const }, { x: 0, y: FACE + 12, w: 13, h: 16 }], [{ x: middle, y: FACE, w: 22, h: 13 }, { x: width - 13, y: height - 30, w: 13, h: 16 }]].every((ways, i) => {
-      const things = toldThings({ kind, width, height, ways: [...ways, ...stairs], outer: SIDES }, family, new Chance(`${kind} ${wide} ${far} ${i}`), drawn, null, true);
-      return missingIn({ wants: drawn, things }).length === 0;
-    });
+    const doors: readonly (readonly Way[])[] = [[{ x: middle, y: height - 13, w: 22, h: 13, out: 'south' as const }, { x: 0, y: FACE + 12, w: 13, h: 16 }], [{ x: middle, y: FACE, w: 22, h: 13 }, { x: width - 13, y: height - 30, w: 13, h: 16 }]];
+    return doors.reduce((sum, ways, i) => {
+      const things = toldThings({ kind, width, height, ways: [...ways, ...stairs], outer: SIDES }, family, new Chance(`${kind} ${wide} ${far} ${i}`), drawn, null, isStrict);
+      return sum + missingIn({ wants: drawn, things }).reduce((all, { count, seats }) => all + count + seats, 0);
+    }, 0);
   };
-  const both = isTooMuch ? TRIES : leastOf(TRIES, step => holds(step, step));
-  const far = isTooMuch ? both : leastOf(both, step => holds(both, step));
-  const wide = isTooMuch ? both : leastOf(both, step => holds(step, far));
   const from = (lengths: Space['across'], step: number) => [at(lengths, step), at(lengths, step) + 1, Math.max(at(lengths, step) + 2, lengths[2])] as const;
+  if (isTooMuch) return { across: from(across, TRIES), deep: from(deep, TRIES) };
+  const both = leastOf(TRIES, step => missingAt(step, step) === 0);
+  const isFull = both === TRIES;
+  // What is not where it goes best in the largest either is no reason for a side to be longer, if it has room elsewhere: with a step to spare, as its doors can take some.
+  const [misplaced, without] = isFull ? [missingAt(TRIES, TRIES), missingAt(TRIES, TRIES, false)] : [0, 0];
+  const isAsGood = (wide: number, far: number) => missingAt(wide, far) <= misplaced && (!isFull || missingAt(wide, far, false) <= without);
+  const far = Math.min(both, leastOf(both, step => isAsGood(both, step)) + Number(isFull));
+  const wide = leastOf(both, step => isAsGood(step, far));
   return { across: from(across, wide), deep: from(deep, far) };
 }
 

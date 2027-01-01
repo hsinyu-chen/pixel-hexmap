@@ -50,7 +50,7 @@ describe('rooms that are told to be joined', () => {
           for (const { to, by } of joins) {
             const doors = doorsIn(plan, id, to);
             expect(doors).toHaveLength(1);
-            expect([doors[0].isOpen, doors[0].look]).toEqual({ door: [false, undefined], heavy_door: [false, 'heavy'], arch: [true, undefined], open: [true, undefined], stairs: null }[by]);
+            expect([doors[0].isOpen, doors[0].by]).toEqual({ door: [false, undefined], heavy_door: [false, 'heavy_door'], arch: [true, undefined], open: [true, undefined], stairs: null }[by]);
           }
         }
       }
@@ -75,9 +75,9 @@ describe('rooms that are told to be joined', () => {
 
   it('are missing where another way is there than was told', () => {
     const plan = housePlan({ rooms: [{ id: 'hall', kind: 'hall' }, { id: 'vault', kind: 'vault', joins: [join('hall', 'heavy_door')] }], seed: 1 });
-    const withDoor = (change: (door: PlannedDoor) => PlannedDoor): HousePlan => ({ ...plan, floors: plan.floors.map(floor => ({ ...floor, doors: floor.doors.map(door => (door.look === 'heavy' ? change(door) : door)) })) });
+    const withDoor = (change: (door: PlannedDoor) => PlannedDoor): HousePlan => ({ ...plan, floors: plan.floors.map(floor => ({ ...floor, doors: floor.doors.map(door => (door.by === 'heavy_door' ? change(door) : door)) })) });
     const missing = [{ room: 'hall', to: 'vault', by: 'heavy_door' }];
-    expect([withDoor(door => door), withDoor(door => ({ ...door, look: undefined })), withDoor(door => ({ ...door, look: undefined, isOpen: true }))].map(missingWays)).toEqual([[], missing, missing]);
+    expect([withDoor(door => door), withDoor(door => ({ ...door, by: undefined })), withDoor(door => ({ ...door, by: undefined, isOpen: true }))].map(missingWays)).toEqual([[], missing, missing]);
   });
 
   it('have no wall between them where it is `open`, and an arch is narrower than that', () => {
@@ -157,7 +157,7 @@ describe('a house with joined rooms that changes', () => {
       const heavy = housePlan({ rooms: rooms([join('hall', 'heavy_door')]), before: plain });
       const open = housePlan({ rooms: rooms([join('hall', 'open')]), before: heavy });
       const again = housePlan({ rooms: rooms(undefined), before: open });
-      expect([heavy, open, again].map(plan => doorsIn(plan, 'hall', 'kitchen').map(({ isOpen, look }) => [isOpen, look]))).toEqual([[[false, 'heavy']], [[true, undefined]], doorsIn(plain, 'hall', 'kitchen').map(({ isOpen }) => [isOpen, undefined])]);
+      expect([heavy, open, again].map(plan => doorsIn(plan, 'hall', 'kitchen').map(({ isOpen, by }) => [isOpen, by]))).toEqual([[[false, 'heavy_door']], [[true, undefined]], doorsIn(plain, 'hall', 'kitchen').map(({ isOpen }) => [isOpen, undefined])]);
     }
   });
 

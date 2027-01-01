@@ -21,7 +21,7 @@ const SHIP: readonly HouseRoom[] = [{ id: 'control', kind: 'control' }, { id: 'a
 /** Each way out that is there, with the room that it is in. */
 function exitsIn({ floors }: HousePlan): readonly string[] {
   return floors.flatMap(({ rooms, doors }) => [
-    ...doors.flatMap(({ between: [a], exit, look }) => (exit === undefined ? [] : [`${rooms[a].id} ${look ?? 'door'} ${exit}`])),
+    ...doors.flatMap(({ between: [a], exit, by }) => (exit === undefined ? [] : [`${rooms[a].id} ${by ?? 'door'} ${exit}`])),
     ...rooms.flatMap(({ id, things }) => things.flatMap(({ name, exit }) => (exit === undefined ? [] : [`${id} ${name} ${exit}`]))),
   ]).sort();
 }
@@ -92,7 +92,7 @@ describe('the ways out of a house', () => {
         for (const door of floor.doors) {
           const { on, leaf, collar } = pointsOf(door, floor);
           const room = floor.rooms[door.between[0]].id;
-          for (const point of [on, ...(door.exit === undefined ? [] : [leaf, ...(door.look === 'dock' ? [collar] : [])])]) expect(exitAt(floor, point), `${door.exit}`).toEqual(door.exit === undefined ? null : { room, to: door.exit });
+          for (const point of [on, ...(door.exit === undefined ? [] : [leaf, ...(door.by === 'dock' ? [collar] : [])])]) expect(exitAt(floor, point), `${door.exit}`).toEqual(door.exit === undefined ? null : { room, to: door.exit });
         }
         for (const room of floor.rooms) {
           for (const { name, x, y, exit } of room.things) if (exit !== undefined) expect(exitAt(floor, { x: room.x + x + PIECES[name][0] / 2, y: room.y + y - 8 })).toEqual({ room: room.id, to: exit });

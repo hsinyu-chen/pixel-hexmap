@@ -73,5 +73,5 @@ export function readHousePlan(value: unknown): HousePlan | null {
 function isDoor({ between, ...door }: Record<string, unknown>, rooms: number): boolean {
   const isPlace = (i: unknown) => isWhole(i) && i >= 0 && i < rooms;
   return Array.isArray(between) && between.length === 2 && isPlace(between[0]) && (between[1] === null || isPlace(between[1]))
-    && typeof door['isAcross'] === 'boolean' && typeof door['isOpen'] === 'boolean' && [door['x'], door['y']].every(isNear) && isLong(door['length']) && ['look', 'exit'].every(key => door[key] === undefined || typeof door[key] === 'string');
+    && typeof door['isAcross'] === 'boolean' && typeof door['isOpen'] === 'boolean' && [door['x'], door['y']].every(isNear) && isLong(door['length']) && ['by', 'exit'].every(key => door[key] === undefined || typeof door[key] === 'string');
 }

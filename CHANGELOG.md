@@ -10,7 +10,8 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 - Around an upper floor the roofs of those under it are seen, where it was the ground before. `around` of `drawFloor` is for a house that is in a street, in water, among the stars, on grass or in the earth, whatever its style is.
 - `exits` of a room lead to other places: a door, an opening in the wall, a hole in the floor with a ladder, or a dock. `exitAt` tells which one is at a point of the plan. [More](docs/en/rooms.md#ways-out-of-the-house).
 - `housePrompt`, `houseFromAnswer` and `roomsFromTold` of `pixel-hexmap/prompt` have a language model read the rooms of a house from a text that tells of it, with what the text says of their furniture, size, place, joins and ways out. [More](docs/en/models.md#a-house).
-- `moveRoom` leaves no room without a way to it, which could happen on the floors above and with one that was dropped far from the house: that stays nearer now. Those `inside` a room go along with it.
+- `moveRoom` leaves no room without a way to it, which could happen on the floors above and with one that was dropped far from the house: that stays nearer now. Those `inside` a room go along with it, and a room that has to go out of the way stays as large as it is and has its things.
+- There are 13 pieces more, such as a corner sofa, a long table for many and stairs. In TypeScript a `Record` or a `switch` over `PieceName` that has to have every one needs these.
 - `readHousePlan` reads a plan that was kept, and gives null for what is none. [More](docs/en/rooms.md#a-house-that-grows).
 
 ## 1.19.0

@@ -146,6 +146,6 @@ The model writes down only what the text says: which rooms there are, on which f
 - `floor` of a told room counts as people do: 1 is at the height of the street, 2 above it, -1 under it. `roomsFromTold` makes of that the floors of the plan, where the ground is 0. An `attic` comes above all numbered floors, what is on the `roof` above that, and a `yard` on the ground.
 - The ids of the rooms are their names, with a number for the second of a name. For ids of your own, give `roomsFromTold(inn, ids)` one for each room, in the order of `inn.rooms`.
 - What has no place in the house is in [`missingIn`](rooms.md#what-stands-in-a-room) and [`missingWays`](rooms.md#ways-between-rooms).
-- At most 40 rooms are read, with 14 things, 4 joins and 4 ways out each. A `size` in square feet, ping or tatami comes out in square metres.
+- At most 40 rooms are read, with 14 things, 4 joins and 4 ways out each. A `size` in square feet, ping or tatami comes out in square metres. That of the whole house is for you to know: a plan goes by its rooms.
 
 Ask once and keep the plan, or the rooms: another answer can have other names and other kinds. `THING_SUBJECTS` says of each thing that can be told what it is, as `ROOM_SUBJECTS` does of the rooms.

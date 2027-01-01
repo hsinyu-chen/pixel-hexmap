@@ -13,6 +13,8 @@ export const ROOM_LEVELS = {
   yard: 'on the ground outside of its walls: a yard, a garden, a shed',
 } as const;
 
+export type RoomLevel = keyof typeof ROOM_LEVELS;
+
 /** What is between two rooms, in the words of a model. */
 export const ROOM_JOINS: Readonly<Record<JoinName, string>> = {
   door: 'a door of any sort',

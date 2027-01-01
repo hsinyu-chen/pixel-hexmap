@@ -21,7 +21,14 @@ export interface Draft {
   readonly floor: number;
   readonly placed: readonly PlacedRoom[];
   readonly doors: readonly PlannedDoor[];
-  readonly wanted: readonly (WantedRoom & { readonly size?: number })[];
+  readonly wanted: readonly UnplacedRoom[];
+}
+
+/** A room that is to get a place. */
+export interface UnplacedRoom extends WantedRoom {
+  readonly size?: number;
+  /** What it was where another one is now: it stays as large, and has its things. */
+  readonly was?: PlacedRoom;
 }
 
 /** What was told of a room that its place, its doors and its things go by. */
@@ -32,7 +39,8 @@ export interface ToldRoom extends TiedRoom, Wish {
 /** A floor with its rooms and its doors, before anything stands in it. */
 interface LaidFloor {
   readonly floor: number;
-  readonly placed: readonly PlacedRoom[];
+  /** The rooms as they were, by their place among the `blocks`. */
+  readonly before: readonly (PlacedRoom | undefined)[];
   readonly blocks: readonly Block[];
   readonly rooms: readonly BareSpace[];
   readonly doors: readonly PlannedDoor[];
@@ -108,7 +116,8 @@ function laidFrom(drafts: readonly Draft[], { style, seed, ties, told, flights }
     const blocks = laidOut({ isGround, ties, wishes, placed: placed.map(blockOf), wanted: sized, stairs, free: kept.flatMap(door => (door.between[1] === null ? [groundBefore(door, blockOf(placed[door.between[0]]))] : [])), canOpen, under, doorsToOpen: new Map([...told.keys()].map(id => [id, ties.exitsOf(id).filter(exit => isByDoor(exit) && !kept.some(door => door.exit === exit.to && placed[door.between[0]].id === id)).length])) }, chance);
     for (const block of blocks) if (block.id !== null) boxes.set(block.id, block);
     const rooms = blocks.map(roomOf);
-    floors.push({ floor, placed, blocks, rooms, doors: doorsOf(blocks, kept, isGround, ties, chance, door => door.between.every(i => i === null || isClear(door, rooms[i]))) });
+    const before = blocks.map(({ id }, i) => placed[i] ?? (id === null ? undefined : wanted.find(room => room.id === id)?.was));
+    floors.push({ floor, before, blocks, rooms, doors: doorsOf(blocks, kept, isGround, ties, chance, door => door.between.every(i => i === null || isClear(door, rooms[i]))) });
     const own: Block | undefined = stairs ? blocks.find(({ kind }) => kind === 'stairs') : undefined;
     if (own) well = { x: own.x, y: own.y, w: own.w, h: own.h };
     under ??= around(blocks);
@@ -157,17 +166,17 @@ function placedFlights(flights: readonly Flight[], floors: readonly LaidFloor[],
 }
 
 /** The floor with all that stands in its rooms. */
-function furnishedFloor({ floor, placed, blocks, rooms, doors }: LaidFloor, flights: readonly PlacedFlight[], { style, seed, ties, told }: Pick<House, 'style' | 'seed' | 'ties' | 'told'>): FloorPlan {
+function furnishedFloor({ floor, before, blocks, rooms, doors }: LaidFloor, flights: readonly PlacedFlight[], { style, seed, ties, told }: Pick<House, 'style' | 'seed' | 'ties' | 'told'>): FloorPlan {
   const family = ROOM_FAMILIES[style];
   return {
     floor,
     rooms: rooms.map((room, i): PlannedRoom => {
       const own = flights.flatMap(({ lower, upper, at }) => (at && (room.id === lower || room.id === upper) ? [{ at, isUp: room.id === lower, to: room.id === lower ? upper : lower }] : []));
       const ways = [...waysIn(room, i, doors), ...own.flatMap(({ at }) => waysTo(at, room))];
-      const holes = holesIn(room, ties.exitsOf(room.id), ways, placed[i]?.things ?? []);
+      const holes = holesIn(room, ties.exitsOf(room.id), ways, before[i]?.things ?? []);
       const bare = { ...room, ways: [...ways, ...holes.ways], outer: outerSides(blocks, i) };
       const chance = new Chance(`${seed} ${floor} ${room.id ?? `${room.kind} ${blocks[i].x} ${blocks[i].y}`}`);
-      const { things: all = null, wants: were } = placed[i] ?? {};
+      const { things: all = null, wants: were } = before[i] ?? {};
       const things = all && all.filter(thing => !isFlight(thing) && !isHole(thing));
       const { wants, joins, inside, exits } = (room.id === null ? undefined : told.get(room.id)) ?? {};
       return {
@@ -188,7 +197,12 @@ function clearedFor(stairs: Box | boolean, draft: Draft): Draft {
   const { placed, doors, wanted } = draft;
   if (typeof stairs !== 'object' || placed.some(({ kind }) => kind === 'stairs')) return draft;
   const [gone, left] = [true, false].map(isIn => placed.filter(room => overlap(blockOf(room), stairs) === isIn));
-  return gone.length === 0 ? draft : { ...draft, placed: left, doors: keptDoors({ rooms: placed, doors }, room => left.indexOf(room)), wanted: [...wanted, ...gone] };
+  return gone.length === 0 ? draft : { ...draft, placed: left, doors: keptDoors({ rooms: placed, doors }, room => left.indexOf(room)), wanted: [...wanted, ...gone.map(unplaced)] };
+}
+
+/** A room that has to go out of the way of another. A corridor that nobody told of is made anew. */
+export function unplaced(room: PlacedRoom): UnplacedRoom {
+  return { id: room.id, kind: room.kind, ...(room.id !== null && { was: room }) };
 }
 
 /** The doors of a floor between rooms that stay, by their new places. */
@@ -199,8 +213,12 @@ export function keptDoors<T>({ rooms, doors }: { readonly rooms: readonly T[]; r
   });
 }
 
-/** How large a room is to be: as it was told, or for what it was told to have and for its stairs and the like. With these it is one of the largest of its kind. */
-function sizeOf({ kind, size }: WantedRoom & { readonly size?: number }, wants: readonly Want[] | undefined, family: Family, flights: number): Pick<WantedRoom, 'space' | 'isSized'> {
+/** How large a room is to be: as it was where it had a place, as it was told, or for what it was told to have and for its stairs and the like. With these it is one of the largest of its kind. */
+function sizeOf({ kind, size, was }: UnplacedRoom, wants: readonly Want[] | undefined, family: Family, flights: number): Pick<WantedRoom, 'space' | 'isSized'> {
+  if (was) {
+    const { w, h } = blockOf(was);
+    return { space: { across: [w, w, w], deep: [h, h, h] }, isSized: true };
+  }
   if (size !== undefined) return { space: sizedSpace(kind, size, flights > 0 ? [FLIGHT[0] * flights, FLIGHT[1]] : [0, 0]), isSized: true };
   if (wants) return { space: spaceFor(kind, wants, family, flights) };
   const larger = ([, usual, most]: Lengths, least: number) => [Math.max(usual, least), Math.max(most, least), Math.max(most, least)] as const;

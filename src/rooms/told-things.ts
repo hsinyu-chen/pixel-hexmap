@@ -112,5 +112,6 @@ export function spotsOf({ what, at }: WantedThing): { readonly best: readonly Sp
   const isAtWall = own === 'wall' || own === 'end' || own === 'middle';
   const told: Readonly<Record<ThingSpot, Spot>> = { window: isAtWall ? 'wall' : 'window', wall: 'wall', corner: isAtWall ? 'end' : 'corner', middle: 'centre' };
   const best = [...new Set<Spot>([at && Object.hasOwn(told, at) ? told[at] : own, ...(isAtWall ? ['wall', 'end'] as const : [])])];
-  return { best, other: (['free', 'corner'] as const).filter(spot => !best.includes(spot)) };
+  const other = isAtWall ? ['corner', 'free'] as const : ['free', 'corner'] as const;
+  return { best, other: other.filter(spot => !best.includes(spot)) };
 }

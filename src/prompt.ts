@@ -2,7 +2,7 @@
 export { lookFromAnswer, type PlannedLook } from './look-answer.js';
 export { EDGE_RULE, LOOK_PROMPTS, lookQuestion, type LookWay } from './look-prompts.js';
 export { houseFromAnswer, type ToldHouse, type ToldRoom, type ToldRoomThing } from './house-answer.js';
-export { housePrompt } from './house-prompts.js';
+export { housePrompt, type RoomLevel } from './house-prompts.js';
 export type { HouseRoom } from './house-room.js';
 export { roomsFromTold } from './house-told.js';
 export { mapFromAnswer, type PlannedMap, type PlannedThing } from './map-answer.js';
@@ -13,7 +13,7 @@ export { QUARTER_KINDS, QUARTER_ZONES, isQuarterKind, isQuarterZone, type Quarte
 export { ROOM_KINDS, isRoomKind, type RoomKind } from './room-kinds.js';
 export { ROOM_SUBJECTS } from './room-subjects.js';
 export { SEAT_NAMES, THING_NAMES, THING_SPOTS, isThingName, type SeatName, type ThingName, type ThingSpot, type WantedThing } from './room-things.js';
-export type { ExitName, JoinName, RoomExit, RoomJoin, RoomSide } from './room-ways.js';
+export { EXIT_NAMES, JOIN_NAMES, ROOM_SIDES, type ExitName, type JoinName, type RoomExit, type RoomJoin, type RoomSide } from './room-ways.js';
 export { THING_SUBJECTS } from './thing-subjects.js';
 export { CROSSINGS, GROUND_SIZES, OUTS, QUARTER_SUBJECTS, REST_KINDS, TOWN_COVERS, townPrompt } from './town-prompts.js';
 export { fittedScope, isTownOfMore, landRadius, scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type Located, type PlannedPlace, type PlannedScope, type PlannedWorld, type ToldLake, type ToldLand, type ToldPlace, type ToldRiver, type ToldWorld } from './world-answer.js';

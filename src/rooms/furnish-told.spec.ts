@@ -115,6 +115,17 @@ describe('a room that was told what it has', () => {
 });
 
 describe('a list that changes', () => {
+  it('makes a room longer where it all goes by the wall, and not deeper', () => {
+    for (const things of [[many('bunk', 3), many('locker', 3)], [many('computer', 2), many('bookcase', 3)]]) {
+      for (const seed of SEEDS) {
+        const plan = housePlan({ rooms: houseWith(things, [{ id: 'hall', kind: 'hall' }], 'bedroom'), seed, style: 'space' });
+        const room = roomOf(plan, 'it');
+        expect(missingIn(room)).toEqual([]);
+        expect(room.height).toBeLessThan(120);
+      }
+    }
+  });
+
   it('stands in a yard that is all there is, which has no door', () => {
     for (const seed of SEEDS) expect(missingIn(roomOf(housePlan({ rooms: houseWith([many('tank', 5)], [], 'courtyard'), seed }), 'it'))).toEqual([]);
   });

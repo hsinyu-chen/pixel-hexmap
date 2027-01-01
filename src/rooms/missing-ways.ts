@@ -46,6 +46,6 @@ function isBetween({ between: [a, b] }: PlannedDoor, one: number, other: number)
 }
 
 /** Between two rooms of one floor there are no stairs but a door. */
-function isLike({ isOpen, look }: PlannedDoor, by: JoinName): boolean {
-  return by === 'arch' || by === 'open' ? isOpen : !isOpen && look === (by === 'heavy_door' ? 'heavy' : undefined);
+function isLike({ isOpen, by }: PlannedDoor, told: JoinName): boolean {
+  return told === 'arch' || told === 'open' ? isOpen : !isOpen && by === (told === 'heavy_door' ? told : undefined);
 }

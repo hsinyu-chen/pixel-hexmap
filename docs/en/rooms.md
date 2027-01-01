@@ -233,7 +233,7 @@ const moved = moveRoom(larger, 'Pantry', { x: pantry.x + 160, y: pantry.y });
 ```
 
 - It lies within two metres of `to`, against another room if one is that near, and stays there when the house grows. One that is dropped more than 20 metres from the house comes to lie that far from it.
-- Rooms that it is dropped on go elsewhere, and those `inside` it go with it. Others stay, with a short corridor where there would be no way. Where even that is not enough, the room stays nearer to where it was: one gets to every room after each move.
+- Rooms that it is dropped on go elsewhere, as large as they are and with their things, and those `inside` it go with it. Others stay, with a short corridor where there would be no way. Where even that is not enough, the room stays nearer to where it was: one gets to every room after each move.
 - A room with [stairs](#ways-between-rooms) goes as near to `to` as it can without losing them: a part of it is always over the room that they lead to. One that is moved away from a room that it was joined to has no door to that any more, and `missingWays` says so.
 - The stairwell stays where it is when a room is dropped on it. It can be moved as well, which moves it on every floor.
 

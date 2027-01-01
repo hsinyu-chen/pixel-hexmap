@@ -146,6 +146,6 @@ const lantern = rooms && housePlan({ rooms, style: 'medieval' });
 - 讀回來的 `floor` 照一般人的算法:街道的高度是 1,上面是 2,地下是 -1。`roomsFromTold` 換成平面圖的樓層,地面是 0。閣樓(`attic`)排在所有有號碼的樓層上面,屋頂上的(`roof`)再上面一層,院子(`yard`)在地面。
 - 房間的 `id` 就是名稱,同名的從第二間起加上數字。想用自己的 `id`,就寫 `roomsFromTold(inn, ids)`,照 `inn.rooms` 的順序每間給一個。
 - 房子裡放不下的,在 [`missingIn`](rooms.md#房間裡有什麼) 和 [`missingWays`](rooms.md#房間怎麼相連)。
-- 最多讀 40 間,每間 14 種東西、4 處相連、4 個出口。平方英尺、坪和疊的 `size` 會換成平方公尺。
+- 最多讀 40 間,每間 14 種東西、4 處相連、4 個出口。平方英尺、坪和疊的 `size` 會換成平方公尺。整棟的 `size` 只供參考,平面圖照各間房間來排。
 
 問一次就把平面圖或房間存起來:再問一次,名稱和種類可能不同。`THING_SUBJECTS` 說明每一種能指定的東西是什麼,就像 `ROOM_SUBJECTS` 說明房間。

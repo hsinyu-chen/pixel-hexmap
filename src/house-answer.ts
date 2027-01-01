@@ -1,5 +1,5 @@
 import { isKeyOf, isOneOf, listOf, textOf } from './answer-values.js';
-import { AREAS, FARTHEST_FLOOR, MOST_IN_HOUSE, ROOM_LEVELS } from './house-prompts.js';
+import { AREAS, FARTHEST_FLOOR, MOST_IN_HOUSE, ROOM_LEVELS, type RoomLevel } from './house-prompts.js';
 import { isRoomKind, type RoomKind } from './room-kinds.js';
 import { SEAT_NAMES, THING_SPOTS, type SeatName, type ThingName, type ThingSpot } from './room-things.js';
 import { isExitName, isJoinName, isRoomSide, type JoinName, type RoomExit, type RoomSide } from './room-ways.js';
@@ -22,7 +22,7 @@ export interface ToldRoom {
   readonly name: string;
   /** Whether the text has the name, whatever its spaces and its capitals are. */
   readonly isCopied: boolean;
-  readonly level: keyof typeof ROOM_LEVELS;
+  readonly level: RoomLevel;
   /** 1 at the height of the street, 2 above it and -1 under it; there is no 0. */
   readonly floor: number;
   readonly kind: RoomKind;
@@ -67,7 +67,8 @@ const nameOf = (value: unknown) => (/^(none|unsaid)$/i.test(textOf(value)) ? '' 
 /** What the `answer` of a model to `housePrompt` says of the house that `text` tells of: null where it has no rooms at all. What is wrong with a room or a thing is left out and named in `problems`. */
 export function houseFromAnswer(answer: unknown, text: string): ToldHouse | null {
   if (!isRecord(answer)) return null;
-  const listed = listOf(answer['rooms'], MOST_IN_HOUSE.rooms).filter(({ name }) => textOf(name) !== '');
+  const all = listOf(answer['rooms'], Infinity).filter(({ name }) => textOf(name) !== '');
+  const listed = all.slice(0, MOST_IN_HOUSE.rooms);
   if (listed.length === 0) return null;
   // What the text has several of by one name is as many rooms, as far as there is place for them beside the others.
   let spare = MOST_IN_HOUSE.rooms - listed.length;
@@ -77,7 +78,7 @@ export function houseFromAnswer(answer: unknown, text: string): ToldHouse | null
     return Array.from({ length: 1 + more }, () => room);
   });
   const reader = new HouseReader(rooms, bare(text));
-  return { rooms: rooms.map((_, i) => reader.roomAt(i)), size: areaOf(answer), problems: [...reader.problems] };
+  return { rooms: rooms.map((_, i) => reader.roomAt(i)), size: areaOf(answer), problems: [...reader.problems, ...(all.length > listed.length ? [`\`rooms\` are ${all.length}; ${listed.length} are read.`] : [])] };
 }
 
 class HouseReader {

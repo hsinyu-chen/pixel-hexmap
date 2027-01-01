@@ -7,6 +7,7 @@ import type { HouseRoom } from '../house-room.js';
 import { housePlan } from './house.js';
 import { WALL, type HousePlan, type PlannedRoom } from './house-plan.js';
 import { missingWays } from './missing-ways.js';
+import { moveRoom } from './move-room.js';
 import { cutOff } from './reach.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -61,6 +62,10 @@ describe('where a room is told to be', () => {
         expect(missingWays(housePlan({ rooms: [...upstairs, { id: 'bed', kind: 'bedroom', floor: 1, joins: [{ to: 'hall', by: 'stairs' }], beside: 'study', side }], seed })), `${side} ${seed}`).toEqual([]);
         expect(missingWays(housePlan({ rooms: withRoom('bath', { joins: [{ to: 'hall', by: 'arch' }], beside: 'store', side }), seed })), `${side} ${seed}`).toEqual([]);
         expect(missingWays(housePlan({ rooms: withRoom('bath', { inside: 'bed', beside: 'store', side }), seed })), `${side} ${seed}`).toEqual([]);
+        for (const beside of [undefined, 'bed', 'store']) {
+          const rooms = withRoom('bath', { joins: [{ to: 'hall', by: 'arch' }, { to: 'bed', by: 'door' }], ...(beside && { beside, side }) });
+          expect(missingWays(housePlan({ rooms, seed })), `${beside} ${side} ${seed}`).toEqual([]);
+        }
       }
       const office = housePlan({ rooms: [{ id: 'hall', kind: 'hall' }, { id: 'office', kind: 'office', beside: 'bed' }, { id: 'bed', kind: 'bedroom', inside: 'office' }], seed });
       expect(office.floors[0].rooms).toHaveLength(3);
@@ -98,12 +103,33 @@ describe('how large a room is told to be', () => {
     expect([least.width, least.height, most.width, most.height]).toEqual([66, 74, 202, 202]);
   });
 
+  it('is larger for more holes than there is room for in one of its kind, and lies on no other', () => {
+    for (const kind of ['vault', 'cell', 'bathroom', 'storage'] as const) {
+      const exits = ['a', 'b', 'c', 'd', 'e'].map(to => ({ to, by: 'stairs' }) as const);
+      const plan = housePlan({ rooms: [{ id: 'hall', kind: 'hall' }, { id: 'it', kind, size: 12, exits }], seed: 1 });
+      const [it, hall] = [roomIn(plan, 'it'), roomIn(plan, 'hall')];
+      expect(it.x >= hall.x + hall.width || hall.x >= it.x + it.width || it.y >= hall.y + hall.height || hall.y >= it.y + it.height, kind).toBe(true);
+      expect(missingWays(plan)).toEqual([]);
+    }
+  });
+
   it('is how long a corridor is, however many rooms are at it', () => {
     const rooms: readonly HouseRoom[] = [{ id: 'way', kind: 'corridor', size: 20 }, ...Array.from({ length: 8 }, (_, i): HouseRoom => ({ id: `${i}`, kind: 'bedroom' }))];
     for (const seed of SEEDS) {
       const plan = housePlan({ rooms, seed });
       expect(metresOf(roomIn(plan, 'way'))).toBeLessThan(24);
       expect(cutOff(plan)).toEqual([]);
+    }
+  });
+
+  it('stays as it is, with the things, when the room has to go out of the way of another', () => {
+    const before = housePlan({ rooms: [...withRoom('hall', { size: 140 }), { id: 'den', kind: 'living', size: 90, things: [{ what: 'sofa' }, { what: 'table', count: 2 }] }], seed: 3 });
+    for (const id of ['hall', 'den']) {
+      const was = roomIn(before, id);
+      const now = roomIn(moveRoom(before, 'kitchen', { x: was.x + 30, y: was.y + 20 }), id);
+      expect([now.x === was.x && now.y === was.y, now.width, now.height]).toEqual([false, was.width, was.height]);
+      const namesIn = ({ things }: PlannedRoom) => things.map(({ name, look }) => `${name} ${look}`).sort();
+      expect(namesIn(now).filter(name => namesIn(was).includes(name)).length).toBeGreaterThan(namesIn(was).length * 0.7);
     }
   });
 

@@ -125,7 +125,7 @@ export function doorsOf(blocks: readonly Block[], kept: readonly PlannedDoor[], 
       if (width === undefined || doors.some(({ between: [a], exit }) => a === i && exit === to)) continue;
       const taken = [...blocks, ...groundsOf(doors)];
       const door = outerDoor(block, i, width, ground => !taken.some(box => overlap(box, ground)), isClear);
-      if (door) doors.push({ ...door, exit: to, ...(by === 'dock' && { look: 'dock' as const }) });
+      if (door) doors.push({ ...door, exit: to, ...(by === 'dock' && { by: 'dock' as const }) });
     }
   });
   return [...kept.filter(door => doors.includes(door)), ...doors.filter(door => !kept.includes(door))];
@@ -138,20 +138,20 @@ const usualBetween = (a: Block, b: Block): Between => (opens(a.kind, b.kind) ? '
 
 /** Whether a door is what is to be between its rooms, or still leads to the outside. */
 function isFitting(blocks: readonly Block[], door: PlannedDoor, isGround: boolean, ties: Ties): boolean {
-  const { between: [a, b], isOpen, length, look, exit } = door;
+  const { between: [a, b], isOpen, length, by, exit } = door;
   if (b !== null) {
     const [one, other] = [blocks[a], blocks[b]];
     const told = ties.between(one.id, other.id);
     const wall = told && sharedWall(one, other);
-    if (!wall) return isOpen === opens(one.kind, other.kind) && !look;
+    if (!wall) return isOpen === opens(one.kind, other.kind) && !by;
     const to = inWall(wall, [one, other], told, 0);
-    return isOpen === to.isOpen && length === to.length && look === to.look;
+    return isOpen === to.isOpen && length === to.length && by === to.by;
   }
   const told = exit === undefined ? undefined : ties.exitsOf(blocks[a].id).find(({ to }) => to === exit);
   const ground = groundBefore(door, blocks[a]);
   if (exit === undefined) return isGround && length === outerWidth(blocks[a].kind) && isFree(blocks, a, ground);
   // One that leads to another place does not lead to the yard of the house.
-  return !!told && length === EXITS[told.by] && look === (told.by === 'dock' ? 'dock' : undefined) && !blocks.some(block => overlap(block, ground));
+  return !!told && length === EXITS[told.by] && by === (told.by === 'dock' ? 'dock' : undefined) && !blocks.some(block => overlap(block, ground));
 }
 
 /** Whether no room of the house is where one comes out of the room `i`. */
@@ -202,7 +202,7 @@ export function doorsAlong(wall: SharedWall, room: Block): readonly Omit<Planned
 function inWall({ isAcross, x, y, length }: SharedWall, rooms: readonly [Block, Block], by: Between, roll: number): Omit<PlannedDoor, 'between'> {
   const isOpen = by === 'opening' || by === 'arch' || by === 'open';
   const { from, room } = stretchOf({ isAcross, x, y, length });
-  const at = (off: number, long: number) => ({ isAcross, x: isAcross ? from + off : x * STEP - HALF_WALL, y: isAcross ? y * STEP - HALF_WALL : from + off, length: long, isOpen, ...(by === 'heavy_door' && { look: 'heavy' as const }) });
+  const at = (off: number, long: number) => ({ isAcross, x: isAcross ? from + off : x * STEP - HALF_WALL, y: isAcross ? y * STEP - HALF_WALL : from + off, length: long, isOpen, ...(by === 'heavy_door' && { by }) });
   const south = rooms.find(block => block.y === y) ?? rooms[0];
   const [west, east] = [x - south.x, south.x + south.w - x - length];
   const isWest = west === east ? roll < 0.5 : west < east;

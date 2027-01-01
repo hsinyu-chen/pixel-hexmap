@@ -105,7 +105,8 @@ describe('houseFromAnswer', () => {
     expect(read([{ ...ROOMS[4], count: 500 }]).rooms).toHaveLength(40);
     const crowded = read([{ ...ROOM, name: 'cell', count: 50 }, { ...ROOM, name: 'kitchen' }, { ...ROOM, name: 'bath', count: 3 }]);
     expect([crowded.rooms.length, crowded.rooms.filter(({ name }) => name === 'cell').length, crowded.problems]).toEqual([40, 38, ['"cell": `count` is 50.', '"bath": `count` is 3.']]);
-    expect(read(Array.from({ length: 60 }, (_, i) => ({ ...ROOM, name: `Room ${i}` }))).rooms).toHaveLength(40);
+    const many = read(Array.from({ length: 60 }, (_, i) => ({ ...ROOM, name: `Room ${i}` })));
+    expect([many.rooms.length, many.problems]).toEqual([40, ['`rooms` are 60; 40 are read.']]);
     expect(JSON.stringify(housePrompt('The Lantern').schema)).toContain('"seats":{"type":"integer","minimum":0,"maximum":999999999}');
   });
 

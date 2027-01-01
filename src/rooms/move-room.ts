@@ -1,6 +1,6 @@
 import { clamp } from '../tile-values.js';
 import { around, canJoin, doorIn, isOver, overlap, type Block, type Box } from './blocks.js';
-import { blockOf, builtFrom, keptDoors, type Draft } from './built.js';
+import { blockOf, builtFrom, keptDoors, unplaced, type Draft } from './built.js';
 import { wantOf } from './furnish-told.js';
 import { STEP, WALL, type FloorPlan, type HousePlan, type PlanPoint, type PlannedRoom } from './house-plan.js';
 import { cutOff } from './reach.js';
@@ -15,7 +15,7 @@ const BEYOND = 40;
 const [TRIES, APART] = [6, 2];
 
 /**
- * The plan with a room where it was dropped, its corner at `to`, or less than two metres from there where it lies against another room, and no more than 20 metres from the house. Those that it lies on go elsewhere, and a short corridor is where there would be no way.
+ * The plan with a room where it was dropped, its corner at `to`, or less than two metres from there where it lies against another room, and no more than 20 metres from the house. Those that it lies on go elsewhere, as large as they are and with their things, and a short corridor is where there would be no way.
  * A room that one gets into from it alone goes with it. One with stairs stays over the room that they lead to, as near to `to` as that lets it. Where there would be no way to it or to another, it stays nearer to where it was.
  * The stairwell of a house of several floors stays, and a room that is dropped on it goes beside it. Dropped itself, it goes there on every floor.
  */
@@ -78,7 +78,7 @@ function draftsOf(plan: HousePlan, { from, room, box, ties, lost }: Move): reado
     const there = floor.rooms.filter(one => one === moved || !isDeadEnd(floor, one, moved));
     const stay = there.filter(one => one === moved || !overlap(blockOf(one), box) && !(floor === from && (lost.has(one.id) || goesAlong(one))));
     const placed = stay.map(one => (one === moved ? { ...one, x: box.x * STEP + WALL / 2, y: box.y * STEP + WALL / 2 } : one));
-    return { floor: floor.floor, placed, doors: keptDoors(floor, one => (one === moved ? -1 : stay.indexOf(one))), wanted: there.filter(one => !stay.includes(one)) };
+    return { floor: floor.floor, placed, doors: keptDoors(floor, one => (one === moved ? -1 : stay.indexOf(one))), wanted: there.filter(one => !stay.includes(one)).map(unplaced) };
   });
 }
 

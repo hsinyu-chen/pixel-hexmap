@@ -80,7 +80,7 @@ export interface PlannedDoor {
   /** An opening has no door in it. */
   readonly isOpen: boolean;
   /** What a door is that is none as usual: one of iron, or the lock that a craft is made fast to. */
-  readonly look?: 'heavy' | 'dock';
+  readonly by?: 'heavy_door' | 'dock';
   /** Where one gets by it that is no part of the house, by the `to` of the room's `exits`. */
   readonly exit?: string;
 }
@@ -119,9 +119,9 @@ export function exitAt({ rooms, doors }: FloorPlan, { x, y }: PlanPoint): ExitFo
 type Edges = readonly [left: number, top: number, right: number, bottom: number];
 
 /** Where a door to the outside is seen: in a wall that goes across also under it, and a dock with its collar on the outside. A place outside has a gate with its posts. */
-function seenOf({ isAcross, x, y, length, look }: PlannedDoor, room: PlannedRoom): Edges {
+function seenOf({ isAcross, x, y, length, by }: PlannedDoor, room: PlannedRoom): Edges {
   if (SPACES[room.kind].isOutside) return isAcross ? [x - 2, y - 3, x + length + 2, y + 8] : [x, y - 2, x + WALL, y + length + 2];
-  const collar = look === 'dock' ? COLLAR : 0;
+  const collar = by === 'dock' ? COLLAR : 0;
   if (!isAcross) return [x < room.x ? x - collar : x, y, x + WALL + (x < room.x ? 0 : collar), y + length];
   return y < room.y ? [x, y - collar, x + length, y + WALL + FACE] : [x, y, x + length, y + WALL + OUTER_FACE + collar];
 }

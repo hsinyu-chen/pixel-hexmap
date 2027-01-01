@@ -280,7 +280,7 @@ export class FloorPainter {
     const both = b === null ? [rooms[a]] : [rooms[a], rooms[b]];
     if (both.every(({ kind }) => SPACES[kind].isOutside)) return;
     const { metal } = this.look.paint;
-    const form = both.some(({ kind }) => kind === 'cell') ? 'bars' : door.look ? 'iron' : null;
+    const form = both.some(({ kind }) => kind === 'cell') ? 'bars' : door.by ? 'iron' : null;
     const look: RoomLook = form ? { ...this.look, door: { ...this.look.door, form, color: metal } } : this.look;
     const south = both.find(room => room.y === y + WALL);
     const isOuter = isAcross && (!south || !!SPACES[south.kind].isOutside);
@@ -291,7 +291,7 @@ export class FloorPainter {
       opening(canvas, door, floor, isOuter, isLevel ? face : null);
     } else if (isAcross) doorAcross(canvas, x, y, length, isOuter, look);
     else doorDown(canvas, x, y, length, floor, look);
-    if (door.look === 'dock') collar(canvas, door, isAcross ? y < rooms[a].y ? 'north' : 'south' : x < rooms[a].x ? 'west' : 'east', look);
+    if (door.by === 'dock') collar(canvas, door, isAcross ? y < rooms[a].y ? 'north' : 'south' : x < rooms[a].x ? 'west' : 'east', look);
   }
 
   private paintStairs({ x, y, width }: PlannedRoom): void {
@@ -305,7 +305,7 @@ export class FloorPainter {
     const things = this.rooms.flatMap(room => room.things.flatMap(({ name, x, y, look }) => (isPieceName(name) ? [{ name, look, x: room.x + x, y: room.y + y, isFlat: PIECES[name][2] === 0 }] : [])));
     for (const { name, x, y, look } of things.sort((a, b) => Number(b.isFlat) - Number(a.isFlat) || a.y - b.y)) PICTURES[name](canvas, x, y, paint, look);
     this.rooms.forEach((room, i) => this.isOutside(i) && this.paintRail(room));
-    for (const door of this.doors) if (door.exit !== undefined && this.isOutside(door.between[0])) gate(canvas, door, door.look === 'dock' ? paint.metal : paint.wood);
+    for (const door of this.doors) if (door.exit !== undefined && this.isOutside(door.between[0])) gate(canvas, door, door.by === 'dock' ? paint.metal : paint.wood);
   }
 
   /** What is around a place outside, where it has no wall of the house. */
