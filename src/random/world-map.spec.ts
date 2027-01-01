@@ -465,12 +465,18 @@ describe('worldMap', () => {
 
     it('and not over to an island, which is none of it to its shore, nor from one', () => {
       const isle = { at: at(-170, 0), radius: 60, island: true, ...wood };
-      const grounds = [isle, { at: at(-60, 0), radius: 10, cover: { radius: 200, past: [] }, ...sand }, { at: at(-170, 25), radius: 10, cover: { radius: 150, past: [] }, ...wood }];
+      const grounds = [isle, { at: at(-60, 0), radius: 10, cover: { radius: 200, past: [] }, ...sand }, { at: at(-170, 25), radius: 10, cover: { radius: 150, past: [] }, moisture: 0.5, temperature: 0.04, height: 0.3 }];
       for (const seed of SEEDS) {
         const map = of({ ways: 'none', width: 600, height: 400, places: [{ name: 'Harrowgate', at: at(40, 0), kind: 'town' }], grounds }, { cellSize: 5, seed, villages: 0, streams: 0 });
         const island = landOf(map.map, map.grounds[0]);
         expect(island.has(map.grounds[1]), `seed ${seed}`).toBe(false);
         expect([...island].filter(cell => lookAt(map, cell) === 'desert'), `seed ${seed}`).toEqual([]);
+        const looks = map.map.cells.map((_, cell) => lookAt(map, cell));
+        expect(looks.filter(look => look === 'snow').length, `seed ${seed}`).toBeGreaterThan(20);
+        expect(looks.filter((look, cell) => look === 'snow' && !island.has(cell)), `seed ${seed}`).toEqual([]);
+        // The land nearest to a middle off the map can be an island.
+        const cut = of({ ways: 'none', places: [{ name: 'Harrowgate', at: at(40, 0), kind: 'town' }], grounds: [{ ...isle, at: at(-180, 0), radius: 25 }, { ...grounds[1], at: at(-300, 0), cover: { radius: 400, past: [] } }] }, { cellSize: 5, seed, villages: 0, streams: 0, frame: { left: -220, right: 300, top: -200, bottom: 200 } });
+        expect(share(looksAround(cut, cut.places[0], 6), 'desert'), `seed ${seed}`).toBeGreaterThan(0.3);
         // Its middle is less than one and a half times as far from that of the island as this goes.
         expect(share(looksAround(map, map.grounds[1], 3), 'desert'), `seed ${seed}`).toBeGreaterThan(0.8);
       }

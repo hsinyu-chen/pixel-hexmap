@@ -117,9 +117,14 @@ export function holdsOf(grid: Grid, isLand: Uint8Array, grounds: readonly WorldG
   const isDry = (cell: number) => isLand[cell] === 1;
   // By cell the island that it is on: 0 for all other land.
   const isleOf = new Uint16Array(grid.count);
-  grounds.filter(({ island }) => island).forEach(({ at }, i) => {
-    const middle = nearestTo(grid, at, isDry);
-    if (isleOf[middle] === 0) for (const cell of reach(grid, [middle], (far, next) => (isDry(next) ? far + 1 : Infinity)).order) isleOf[cell] = i + 1;
+  // The land nearest to a middle that is off the map, or under water, can be another.
+  const middleOf = ({ at }: WorldGround) => {
+    const cell = nearestTo(grid, at, isDry);
+    return farFrom(grid.centres[cell], at) <= NEAR ? cell : null;
+  };
+  grounds.filter(({ island }) => island).forEach((island, i) => {
+    const middle = middleOf(island);
+    if (middle !== null && isleOf[middle] === 0) for (const cell of reach(grid, [middle], (far, next) => (isDry(next) ? far + 1 : Infinity)).order) isleOf[cell] = i + 1;
   });
   const nearest = new Map<string, number>();
   const cellAt = (point: MapPoint) => {
@@ -127,9 +132,11 @@ export function holdsOf(grid: Grid, isLand: Uint8Array, grounds: readonly WorldG
     if (!nearest.has(key)) nearest.set(key, nearestTo(grid, point, () => true));
     return nearest.get(key)!;
   };
-  const shares = grounds.map(({ at, radius: least, island, cover: { radius, past } = { radius: least, past: [] } }) => {
+  const shares = grounds.map(ground => {
+    const { at, island, cover: { radius, past } = { radius: ground.radius, past: [] } } = ground;
     const [isOn, far] = [around(at, radius, EDGE), off(at, radius * EDGE)];
-    const own = isleOf[nearestTo(grid, at, isDry)];
+    const middle = middleOf(ground);
+    const own = middle === null ? 0 : isleOf[middle];
     const most = island ? isOn : (cell: number) => inside(far(cell), radius, Math.max(BORDER.wide, radius * BORDER.fade));
     const share = Float32Array.from({ length: grid.count }, (_, cell) => (isleOf[cell] === own ? most(cell) : 0));
     // Nothing that is at its very middle is outside of it.
