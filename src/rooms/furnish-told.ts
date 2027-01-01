@@ -39,10 +39,17 @@ export function wantOf({ what, count = 1, seats, at }: WantedThing): Want {
 /** How many of the things that a room is told to have are put in, a table with its seats as one: more would take long, and hardly any room has place for them. */
 const MOST = 200;
 
-/** What is wanted of each group of things, by its number. */
-function groupsOf(wants: readonly Want[]): readonly Want[] {
-  const groups: Want[] = [];
-  for (const want of wants) for (let i = 0; i < want.count && groups.length < MOST; i++) groups.push(want);
+/** What is wanted of each group of things, by its number among them all. What cannot be drawn takes no place of the {@link MOST} from what can. */
+function groupsOf(wants: readonly Want[], family: Family, kind: RoomKind): ReadonlyMap<number, Want> {
+  const groups = new Map<number, Want>();
+  let [first, left] = [0, MOST];
+  for (const want of wants) {
+    const isDrawn = groupOf(want, family, kind) !== null;
+    const many = Math.min(want.count, isDrawn ? left : MOST);
+    for (let i = 0; i < many; i++) groups.set(first + i, want);
+    if (isDrawn) left -= many;
+    first += want.count;
+  }
   return groups;
 }
 const isLike = (a: Want, b: Want) => a.what === b.what && a.at === b.at && a.seats?.what === b.seats?.what && a.seats?.count === b.seats?.count;
@@ -52,23 +59,23 @@ const isLike = (a: Want, b: Want) => a.what === b.what && a.at === b.at && a.sea
  * @param isStrict Stops at the first that has no room where it goes best, for a room that can still get larger.
  */
 export function toldThings(room: BareRoom, family: Family, chance: Chance, wants: readonly Want[], before: { readonly things: readonly RoomThing[]; readonly wants?: readonly WantedThing[] } | null, isStrict = false): readonly RoomThing[] {
-  const groups = groupsOf(wants);
-  const there = new Map(groupsOf((before?.wants ?? []).map(wantOf)).map((want, of): [number, Group] => [of, { want, things: before!.things.filter(thing => thing.of === of) }]).filter(([, { things }]) => things.length > 0));
+  const groups = groupsOf(wants, family, room.kind);
+  const there = new Map([...groupsOf((before?.wants ?? []).map(wantOf), family, room.kind)].map(([of, want]): [number, Group] => [of, { want, things: before!.things.filter(thing => thing.of === of) }]).filter(([, { things }]) => things.length > 0));
   const was = new Map<number, Group>();
   for (const isFit of [isLike, (a: Want, b: Want) => a.what === b.what]) {
-    groups.forEach((want, of) => {
+    for (const [of, want] of groups) {
       const found = was.has(of) ? undefined : [...there].find(([, group]) => isFit(group.want, want));
-      if (!found) return;
+      if (!found) continue;
       was.set(of, found[1]);
       there.delete(found[0]);
-    });
+    }
   }
   const canStay = (thing: RoomThing) => !isBeforeDoor(thing, room) && !isStuck(thing, room);
-  const kept = new Map([...was].filter(([of, { want, things }]) => isLike(want, groups[of]) && things.every(canStay)));
+  const kept = new Map([...was].filter(([of, { want, things }]) => isLike(want, groups.get(of)!) && things.every(canStay)));
   const stays = [...kept].flatMap(([of, { things }]) => things.map(thing => ({ ...thing, of })));
   const furnisher = new Furnisher(room, family, chance, stays.filter(({ name }) => isPieceName(name)));
 
-  const missing = groups.flatMap((want, of) => {
+  const missing = [...groups].flatMap(([of, want]) => {
     const made = kept.has(of) ? null : groupOf(want, family, room.kind);
     if (!made) return [];
     const { best, other } = spotsOf(want);
@@ -79,7 +86,7 @@ export function toldThings(room: BareRoom, family: Family, chance: Chance, wants
   for (const { want, of, piece, with: companions, spots } of missing.sort((a, b) => a.rank - b.rank || b.size - a.size || a.of - b.of)) {
     const { want: old, things: [first] = [] } = was.get(of) ?? {};
     // What was told to be elsewhere goes there, and what one drives before the gate, which may be a new one.
-    const near = old?.at === want.at && spots[0] !== 'gate' ? first : undefined;
+    const near = old && spotsOf(old).best[0] === spots[0] && spots[0] !== 'gate' ? first : undefined;
     if (full.has(want) || furnisher.put(piece, companions, spots, of, { near, look: first?.look })) continue;
     if (isStrict) break;
     full.add(want);
@@ -90,13 +97,13 @@ export function toldThings(room: BareRoom, family: Family, chance: Chance, wants
 
 /** What a room was told to have and does not show: what it has no room for, and what cannot be drawn. Empty for one that was told nothing. */
 export function missingIn({ wants = [], things }: Pick<PlannedRoom, 'things' | 'wants'>): readonly MissingThing[] {
-  /** How many pieces there are of each group. */
+  /** How many pieces there are of each group, the first of which is what has the others as its seats. */
   const there = new Map<number, number>();
-  for (const { name, of } of things) if (of !== undefined && isPieceName(name)) there.set(of, (there.get(of) ?? 0) + 1);
+  for (const { name, of } of things) if (of !== undefined) there.set(of, isPieceName(name) && there.get(of) !== 0 ? (there.get(of) ?? 0) + 1 : there.get(of) ?? 0);
   let first = 0;
   return wants.flatMap(want => {
     const all = wantOf(want).count;
-    const own = [...there].filter(([of]) => of >= first && of < first + all);
+    const own = [...there].filter(([of, many]) => many > 0 && of >= first && of < first + all);
     first += all;
     const [count, seats] = [all - own.length, own.reduce((sum, [, many]) => sum + Math.max(0, (want.seats?.count ?? 0) - many + 1), 0)];
     return count + seats > 0 ? [{ want, count, seats }] : [];
@@ -108,6 +115,7 @@ export function spaceFor(kind: RoomKind, wants: readonly Want[], family: Family)
   const { across, deep } = SPACES[kind];
   const at = ([, usual, most]: Space['across'], step: number) => Math.round(usual + (most * LARGER - usual) * step / TRIES);
   const drawn = wants.filter(want => groupOf(want, family, kind));
+  const isTooMuch = drawn.reduce((sum, want) => sum + want.count, 0) > MOST;
   const holds = (wide: number, far: number) => {
     const [width, height] = [at(across, wide) * STEP - WALL, at(deep, far) * STEP - WALL];
     const middle = Math.round(width / 2) - 11;
@@ -117,9 +125,9 @@ export function spaceFor(kind: RoomKind, wants: readonly Want[], family: Family)
       return missingIn({ wants: drawn, things }).length === 0;
     });
   };
-  const both = leastOf(TRIES, step => holds(step, step));
-  const far = leastOf(both, step => holds(both, step));
-  const wide = leastOf(both, step => holds(step, far));
+  const both = isTooMuch ? TRIES : leastOf(TRIES, step => holds(step, step));
+  const far = isTooMuch ? both : leastOf(both, step => holds(both, step));
+  const wide = isTooMuch ? both : leastOf(both, step => holds(step, far));
   const from = (lengths: Space['across'], step: number) => [at(lengths, step), at(lengths, step) + 1, Math.max(at(lengths, step) + 2, lengths[2])] as const;
   return { across: from(across, wide), deep: from(deep, far) };
 }

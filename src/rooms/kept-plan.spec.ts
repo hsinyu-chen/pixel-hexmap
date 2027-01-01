@@ -79,5 +79,5 @@ it('is null for what only is wrong as a whole', () => {
   expect(changed(floors => { floors[0].doors[0].between = [0, 99]; })).toBe(null);
   expect(changed(floors => { floors[0].rooms[0].x = 1e6; })).toBe(null);
   expect(changed(floors => { floors[0].rooms[0].width = 1e6; })).toBe(null);
-  expect(changed(floors => { Object.assign(floors[0].rooms[0], { x: 9000, y: 9000 }); })).toBe(null);
+  expect(changed(floors => { Object.assign(floors[0].rooms[0], { x: 5700, y: 5700 }); })).toBe(null);
 });

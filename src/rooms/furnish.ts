@@ -158,7 +158,8 @@ export class Furnisher {
   private last: Bare | null = null;
   private aisle: number = AISLE;
   private known: readonly Standing[] = [];
-  private readonly clearances = new Map<PieceName, { count: number; readonly least: Float64Array }>();
+  private floor: { readonly count: number; readonly taken: Uint8Array; readonly way: Uint8Array | null } | null = null;
+  private readonly clearances = new Map<string, { count: number; readonly least: Float64Array }>();
 
   /** @param kept What stands in the room already. */
   constructor(private readonly room: BareRoom, private readonly family: Family, chance: Chance, kept: readonly RoomThing[] = []) {
@@ -237,7 +238,12 @@ export class Furnisher {
     const span = (from: number, to: number, step: number) => Array.from({ length: Math.max(0, Math.floor((to - from) / step) + 1) }, (_, i) => from + i * step);
     const columns = span(EDGE + 1, width - w - EDGE - 1, 2);
     const middle = (width - w) / 2;
-    const onFloor = (from: number, costAt: (x: number, y: number) => number) => columns.flatMap(x => span(this.north + deep + from, height - EDGE - 1, 3).map(y => ({ x, y, cost: costAt(x, y) })));
+    // Where something stands already is no place, which is found out for all of them at once.
+    const onFloor = (from: number, step: number, costAt: (x: number, y: number) => number) => {
+      const rows = span(this.north + deep + from, height - EDGE - 1, step);
+      const clear = isFlat(name) ? null : this.clearancesOf(name, columns, rows);
+      return columns.flatMap((x, i) => rows.flatMap((y, j) => (clear && clear[i * rows.length + j] < 0 ? [] : [{ x, y, cost: costAt(x, y) }])));
+    };
     const places = (): readonly RankedPlace[] => {
       switch (at) {
         case 'end': return columns.map(x => ({ x, y: atWall, cost: Math.min(x + (roll < 0.5 ? 0 : 7), width - w - x + (roll < 0.5 ? 7 : 0)) }));
@@ -250,7 +256,7 @@ export class Furnisher {
         }
         case 'gate': {
           const gate = gateOf(this.room);
-          return columns.flatMap(x => span(this.north + deep + 2, height - EDGE - 1, 2).map(y => ({ x, y, cost: (gate ? offLine({ x, y: y - deep, w, h: deep }, gate) * 4 : 0) + Math.abs(x - middle) + Math.abs(y - (height + this.north + deep) / 2) })));
+          return onFloor(2, 2, (x, y) => (gate ? offLine({ x, y: y - deep, w, h: deep }, gate) * 4 : 0) + Math.abs(x - middle) + Math.abs(y - (height + this.north + deep) / 2));
         }
         case 'rows': {
           const [across, down] = [w + 12, deep + above + (name === 'schoolDesk' ? 10 : 14)];
@@ -258,8 +264,8 @@ export class Furnisher {
           const from = Math.round((width - count * across + 12) / 2);
           return span(0, count - 1, 1).flatMap(i => span(this.north + deep + above + 11, height - 12, down).map(y => ({ x: from + i * across, y, cost: y * 1000 + i })));
         }
-        case 'corner': return onFloor(8, (x, y) => Math.min(x + (isWest ? 0 : 9), width - w - x + (isWest ? 9 : 0)) * 1.6 + (height - y));
-        case 'centre': return onFloor(10, (x, y) => Math.abs(x - middle) + Math.abs(y - (height + this.north + deep) / 2));
+        case 'corner': return onFloor(8, 3, (x, y) => Math.min(x + (isWest ? 0 : 9), width - w - x + (isWest ? 9 : 0)) * 1.6 + (height - y));
+        case 'centre': return onFloor(10, 3, (x, y) => Math.abs(x - middle) + Math.abs(y - (height + this.north + deep) / 2));
         case 'window': {
           // With what goes with it: that is to have room between it and the wall.
           const all = [[0, 0, w, deep], ...companions.map(([other, left, foot]) => [left, foot, ...PIECES[this.named(other) ?? name]])];
@@ -267,7 +273,7 @@ export class Furnisher {
           const far = { north: (_: number, y: number) => y - deep - this.north, west: (x: number) => x + west, east: (x: number) => width - x - east, south: (_: number, y: number) => height - y - south };
           const sides = this.room.outer.filter(side => side !== 'north');
           const fromWall = (x: number, y: number) => Math.min(...(sides.length > 0 ? sides : ['north'] as const).map(side => Math.abs(far[side](x, y) - EDGE)));
-          return onFloor(10, (x, y) => fromWall(x, y) * 3 + Math.abs(x - middle) * 0.2);
+          return onFloor(10, 3, (x, y) => fromWall(x, y) * 3 + Math.abs(x - middle) * 0.2);
         }
         case 'free': {
           const isLow = isFlat(name);
@@ -288,7 +294,8 @@ export class Furnisher {
       const thing = { name, x, y };
       if (!(isTold ? this.hasPlace(thing, [], at) : this.canStand(thing, [], at))) continue;
       const group = this.companionsOf(thing, at, companions, isTold);
-      if (isTold && !this.canWalk([...this.things, ...group])) continue;
+      // Where there is no way through even without it, as after a new door, it cannot block one.
+      if (isTold && this.ground.way && !this.canWalk(group)) continue;
       const count = group.reduce((sum, one) => sum + widthOf(one.name) * (overlap(this.nameRoom(), bodyOf(one)) ? 0.7 : 1), 0);
       if (count > most) [best, most] = [group, count];
       if (most === all || ++found === PLACES) break;
@@ -311,8 +318,9 @@ export class Furnisher {
 
   /** The {@link clearance} of a piece at each place of some columns and rows. Each thing in the room is reckoned with once, however many of the piece are put in after each other. */
   private clearancesOf(name: PieceName, columns: readonly number[], rows: readonly number[]): Float64Array {
-    const own = this.clearances.get(name) ?? { count: 0, least: Float64Array.from(columns.flatMap(x => rows.map(y => this.clearanceFrom([], standingOf({ name, x, y }))))) };
-    this.clearances.set(name, own);
+    const places = `${name} ${rows[0]} ${rows.length}`;
+    const own = this.clearances.get(places) ?? { count: 0, least: Float64Array.from(columns.flatMap(x => rows.map(y => this.clearanceFrom([], standingOf({ name, x, y }))))) };
+    this.clearances.set(places, own);
     const added = this.standing.slice(own.count);
     own.count = this.things.length;
     if (added.length > 0) columns.forEach((x, i) => rows.forEach((y, j) => (own.least[i * rows.length + j] = Math.min(own.least[i * rows.length + j], this.clearanceFrom(added, standingOf({ name, x, y }))))));
@@ -331,7 +339,7 @@ export class Furnisher {
   }
 
   private canStand(thing: Bare, group: readonly Bare[], at: Spot): boolean {
-    return this.hasPlace(thing, group, at) && (isFlat(thing.name) || this.canWalk([...this.things, ...group, thing]));
+    return this.hasPlace(thing, group, at) && (isFlat(thing.name) || this.canWalk([...group, thing]));
   }
 
   /** @param group What it goes with: the first of these it may touch. */
@@ -359,32 +367,63 @@ export class Furnisher {
     return { x: Math.round((width - w) / 2), y: height - NAME_ROOM.height, w, h: NAME_ROOM.height };
   }
 
-  /** Whether one can walk from every door of the room to every other. */
-  private canWalk(things: readonly Bare[]): boolean {
-    const { width, height, ways } = this.room;
-    if (ways.length < 2) return true;
-    const [cols, rows] = [Math.floor(width / SQUARE), Math.floor((height - this.north) / SQUARE)];
-    const taken = new Uint8Array(cols * rows);
-    const cellsOf = ({ x, y, w, h }: Box, grown: number) => {
-      const cells: number[] = [];
-      for (let row = Math.max(0, Math.floor((y - grown - this.north) / SQUARE)); row < Math.min(rows, Math.ceil((y + h + grown - this.north) / SQUARE)); row++) {
-        for (let col = Math.max(0, Math.floor((x - grown) / SQUARE)); col < Math.min(cols, Math.ceil((x + w + grown) / SQUARE)); col++) cells.push(row * cols + col);
-      }
-      return cells;
-    };
-    for (const thing of things) if (!isFlat(thing.name)) for (const cell of cellsOf(footOf(thing), BODY)) taken[cell] = 1;
-    const doors = ways.map(way => cellsOf(way, 0));
+  /** Whether one can walk from every door of the room to every other with more things in it. */
+  private canWalk(more: readonly Bare[]): boolean {
+    if (this.room.ways.length < 2) return true;
+    const { taken, way } = this.ground;
+    if (!way) return false;
+    const cells = more.flatMap(thing => (isFlat(thing.name) ? [] : this.squaresOf(footOf(thing), BODY)));
+    if (!cells.some(cell => way[cell])) return true;
+    const now = taken.slice();
+    for (const cell of cells) now[cell] = 1;
+    return this.wayIn(now) !== null;
+  }
+
+  /** The squares of the floor that something stands on, and a way from door to door, which there may not be. */
+  private get ground(): { readonly taken: Uint8Array; readonly way: Uint8Array | null } {
+    if (this.floor?.count !== this.things.length) {
+      const taken = new Uint8Array(this.squares.cols * this.squares.rows);
+      for (const thing of this.things) if (isPieceName(thing.name) && !isFlat(thing.name)) for (const cell of this.squaresOf(footOf(thing), BODY)) taken[cell] = 1;
+      this.floor = { count: this.things.length, taken, way: this.wayIn(taken.slice()) };
+    }
+    return this.floor;
+  }
+
+  private get squares(): { readonly cols: number; readonly rows: number } {
+    return { cols: Math.floor(this.room.width / SQUARE), rows: Math.floor((this.room.height - this.north) / SQUARE) };
+  }
+
+  private squaresOf({ x, y, w, h }: Box, grown: number): readonly number[] {
+    const { cols, rows } = this.squares;
+    const cells: number[] = [];
+    for (let row = Math.max(0, Math.floor((y - grown - this.north) / SQUARE)); row < Math.min(rows, Math.ceil((y + h + grown - this.north) / SQUARE)); row++) {
+      for (let col = Math.max(0, Math.floor((x - grown) / SQUARE)); col < Math.min(cols, Math.ceil((x + w + grown) / SQUARE)); col++) cells.push(row * cols + col);
+    }
+    return cells;
+  }
+
+  /** The squares of a way between all doors over those that are not `taken`, which is changed, or null where there is none. Before a door the floor is free. */
+  private wayIn(taken: Uint8Array): Uint8Array | null {
+    const { cols } = this.squares;
+    const doors = this.room.ways.map(way => this.squaresOf(way, 0));
     for (const cell of doors.flat()) taken[cell] = 0;
+    const from = new Int32Array(taken.length).fill(-1);
     const open = [...doors[0]];
-    for (const cell of open) taken[cell] = 2;
+    for (const cell of open) from[cell] = cell;
     for (const cell of open) {
       const col = cell % cols;
       for (const next of [col > 0 ? cell - 1 : -1, col < cols - 1 ? cell + 1 : -1, cell - cols, cell + cols]) {
-        if (next < 0 || next >= taken.length || taken[next] !== 0) continue;
-        taken[next] = 2;
+        if (next < 0 || next >= taken.length || taken[next] !== 0 || from[next] >= 0) continue;
+        from[next] = cell;
         open.push(next);
       }
     }
-    return doors.every(cells => cells.some(cell => taken[cell] === 2));
+    const way = new Uint8Array(taken.length);
+    for (const cells of doors) {
+      let cell = cells.find(one => from[one] >= 0);
+      if (cell === undefined) return null;
+      for (; !way[cell]; cell = from[cell]) way[cell] = 1;
+    }
+    return way;
   }
 }

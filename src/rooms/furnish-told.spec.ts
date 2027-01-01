@@ -95,12 +95,15 @@ describe('a room that was told what it has', () => {
   });
 
   it('has 200 things at most, however many are told, and the rest is missing', () => {
-    const wants = [many('stool', 150), many('barrel', 1000), many('bed')];
-    const room = roomOf(housePlan({ rooms: houseWith(wants, [], 'cell') }), 'it');
-    const missing = wants.map(want => missingIn(room).find(one => one.want.what === want.what)?.count ?? 0);
-    expect(missing[1]).toBeGreaterThanOrEqual(950);
-    expect(missing[2]).toBe(1);
-    expect((['stool', 'barrel', 'bed'] as const).map((name, i) => count(room, name) + missing[i])).toEqual([150, 1000, 1]);
+    const wants = [many('stool', 150), many('chair', 1000), many('bed')];
+    const room = roomOf(housePlan({ rooms: houseWith(wants) }), 'it');
+    expect([count(room, 'stool'), room.things.length]).toEqual([150, 200]);
+    expect(missingIn(room).map(({ want, count: many }) => [want.what, many])).toEqual([['chair', 950], ['bed', 1]]);
+  });
+
+  it('loses nothing to what cannot be drawn', () => {
+    const room = roomOf(housePlan({ rooms: houseWith([many('other', 1000), many('table'), many('other', 200), many('bed')]) }), 'it');
+    expect(missingIn(room).map(({ want, count: many }) => [want.what, many])).toEqual([['other', 1000], ['other', 200]]);
   });
 
   it('has usual seats where none are told, and none for a count of 0', () => {
@@ -132,9 +135,13 @@ describe('a list that changes', () => {
 
   it('puts a table with other seats near to where it was', () => {
     for (const seed of SEEDS) {
-      const [was, now] = grown([many('table', 1, { seats: { what: 'stool', count: 2 } }), many('bookcase')], [many('table', 1, { seats: { what: 'stool', count: 4 } }), many('bookcase')], seed);
-      const [from, to] = [was, now].map(room => room.things.find(({ name }) => name === 'roundTable')!);
-      expect(Math.abs(from.x - to.x) + Math.abs(from.y - to.y)).toBeLessThanOrEqual(6);
+      const seats = (many: number) => ({ seats: { what: 'stool', count: many } as const });
+      const plan = housePlan({ rooms: houseWith([many('table', 1, seats(2)), many('bookcase')], [KITCHEN]), style: 'medieval', seed });
+      // Beside a wall, where it would not go by itself.
+      const aside = JSON.parse(JSON.stringify(plan), (key, value: unknown) => (key === 'things' ? (value as { name: string; x: number }[]).map(thing => (thing.name === 'bookcase' ? thing : { ...thing, x: thing.x - Math.min(...(value as { name: string; x: number }[]).filter(({ name }) => name !== 'bookcase').map(({ x }) => x)) + 4 })) : value)) as HousePlan;
+      const now = roomOf(housePlan({ rooms: houseWith([many('table', 1, seats(4)), many('bookcase')], [KITCHEN]), before: aside }), 'it');
+      const [from, to] = [roomOf(aside, 'it'), now].map(room => room.things.find(({ name }) => name === 'roundTable')!);
+      expect(Math.abs(from.x - to.x) + Math.abs(from.y - to.y)).toBeLessThanOrEqual(16);
       expect(count(now, 'stool')).toBe(4);
     }
   });
@@ -149,13 +156,23 @@ describe('a list that changes', () => {
   });
 
   it('has a car before the gate where that is another one, in the color that it had', () => {
-    const garage = (id: string): HouseRoom => ({ id, kind: 'garage', things: [many('barrel'), many('vehicle')] });
+    const garage = (things: readonly WantedThing[]): HouseRoom => ({ id: 'it', kind: 'garage', things });
+    const carIn = (plan: HousePlan) => {
+      const room = roomOf(plan, 'it');
+      const car = room.things.find(({ name }) => name.startsWith('car'))!;
+      const { floors: [{ rooms, doors }] } = plan;
+      const gate = doors.find(({ between: [a, b] }) => b === null && rooms[a] === room)!;
+      const [w, h] = PIECES[car.name as PieceName];
+      return { ...car, off: gate.isAcross ? Math.abs(room.x + car.x + w / 2 - gate.x - gate.length / 2) : Math.abs(room.y + car.y - h / 2 - gate.y - gate.length / 2) };
+    };
     let turned = 0;
     for (let seed = 0; seed < 8; seed++) {
-      const before = housePlan({ rooms: [garage('it'), KITCHEN], style: 'modern', seed });
-      const after = moveRoom(before, 'kitchen', { x: roomOf(before, 'it').x, y: roomOf(before, 'it').y + roomOf(before, 'it').height + 6 });
-      const [was, now] = [before, after].map(plan => roomOf(plan, 'it').things.find(({ name }) => name.startsWith('car'))!);
+      const before = housePlan({ rooms: [garage([many('vehicle')]), KITCHEN], style: 'modern', seed });
+      const told = housePlan({ rooms: [garage([many('barrel'), many('vehicle')]), KITCHEN], before });
+      const after = moveRoom(told, 'kitchen', { x: roomOf(before, 'it').x, y: roomOf(before, 'it').y + roomOf(before, 'it').height + 6 });
+      const [was, now] = [before, after].map(carIn);
       expect(now.look).toBe(was.look);
+      expect(now.off).toBeLessThanOrEqual(6);
       if (now.name !== was.name) turned++;
     }
     expect(turned).toBeGreaterThan(0);
@@ -180,10 +197,24 @@ describe('a list that changes', () => {
       expect(now.width).toBe(was.width);
       const tables = now.things.filter(({ name }) => name === 'roundTable').map(({ of }) => of);
       for (const { name, of } of now.things) if (name !== 'roundTable') expect(tables).toContain(of);
-      expect(missingIn(now).reduce((sum, { seats }) => sum + seats, 0), `seats with seed ${seed}`).toBe(0);
+      expect(missingIn(now), `seed ${seed}`).toEqual([]);
       if (now.things.some(thing => !was.things.some(other => placeOf(other) === placeOf(thing)))) moved++;
     }
     expect(moved).toBeGreaterThan(0);
+  });
+
+  it('has all of it where a new door leads to a floor that is so full that there is no way through', () => {
+    const full = houseWith([many('table', 12, { at: 'corner', seats: { what: 'chair', count: 4 } })]);
+    const before = housePlan({ rooms: full, seed: 0 });
+    const after = housePlan({ rooms: [...full, KITCHEN, { id: 'store', kind: 'storage' }, { id: 'bar', kind: 'bar' }], before });
+    expect([before, after].map(plan => missingIn(roomOf(plan, 'it')))).toEqual([[], []]);
+  });
+
+  it('leaves what is told to be where it goes anyway', () => {
+    for (const seed of SEEDS) {
+      const [was, now] = grown([many('chest'), many('barrel')], [many('chest', 1, { at: 'corner' }), many('barrel')], seed);
+      expect(now.things.map(placeOf).sort()).toEqual(was.things.map(placeOf).sort());
+    }
   });
 
   it('keeps the list when a room is moved, and when the style is another', () => {
@@ -207,6 +238,8 @@ describe('what has no place', () => {
     expect(beds.want.what).toBe('wide_bed');
     expect(beds.count).toBe(30 - count(room, 'wideBed'));
     expect(missingIn({ wants: [many('table', 2, { seats: { what: 'chair', count: 4 } })], things: [0, 1, 2].map(x => ({ name: 'chair' as const, x, y: 0, look: 0, of: 0 })) })).toEqual([{ want: many('table', 2, { seats: { what: 'chair', count: 4 } }), count: 1, seats: 2 }]);
+    const unknown = [{ name: 'hexTable', x: 0, y: 0, look: 0, of: 0 }, { name: 'chair', x: 0, y: 0, look: 0, of: 0 }] as unknown as PlannedRoom['things'];
+    expect(missingIn({ wants: [many('table', 1, { seats: { what: 'chair', count: 1 } })], things: unknown })).toMatchObject([{ count: 1, seats: 0 }]);
     expect(missingIn({ things: [] })).toEqual([]);
   });
 
