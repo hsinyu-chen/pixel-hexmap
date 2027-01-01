@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.13.0
 
 - `townPrompt` asks what kind each quarter of a town is, one of the 17 `QUARTER_KINDS`, and `townFromAnswer` has it as `kind`, with `kindFrom`, which is `setting` where that says what is there and `guess` where the model picked the likeliest. It has no `look` any more, and `QUARTER_SUBJECTS` and `REST_KINDS` are there in place of `QUARTER_LOOKS`. `rest` is null where the setting does not say. [More](docs/en/models.md#a-world).
 
