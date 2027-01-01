@@ -1,4 +1,4 @@
-import { JSON_ONLY, allOf, amount, oneOf, text, whole, yesOrNo } from './answer-schema.js';
+import { JSON_ONLY, allOf, amount, oneOf, text, wholeFrom, yesOrNo } from './answer-schema.js';
 import { STYLE_SUBJECTS } from './map-prompts.js';
 import { CLIMATES, type ClimateName } from './random/biomes.js';
 import { DIRECTIONS, type Between, type Ways, type WorldGround, type WorldPlace } from './random/world.js';
@@ -228,9 +228,9 @@ ${sites[0]} is where the others are counted from: its where is its own name, no 
 outside: ${named(outside)}. Each has the direction in which one leaves the map for it, or unsaid.
 ${JSON_ONLY}`,
     schema: allOf({
-      lands: each(lands, { land: text(100), where, island: yesOrNo, radius: whole(1, 2000), height: oneOf(Object.keys(HEIGHTS)), cover: oneOf(coversOf(between)) }),
+      lands: each(lands, { land: text(100), where, island: yesOrNo, radius: wholeFrom(1), height: oneOf(Object.keys(HEIGHTS)), cover: oneOf(coversOf(between)) }),
       places: each(sites, { kind: oneOf(Object.keys(SITES)), about: text(160), where, by: oneOf(WATERS) }),
-      lakes: each(lakes, { where, radius: whole(1, 500) }),
+      lakes: each(lakes, { where, radius: wholeFrom(1) }),
       rivers: each(rivers, { through: upTo(MOST.through, oneOf(solid), 1), into: oneOf([...new Set([...lakes, ...rivers, 'sea', 'edge'])]) }),
       outside: each(outside, { direction: oneOf([...SIDES, 'unsaid']) }),
     }),

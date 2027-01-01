@@ -1,4 +1,4 @@
-import { JSON_ONLY, allOf, amount, oneOf, text, whole, yesOrNo } from './answer-schema.js';
+import { JSON_ONLY, allOf, amount, oneOf, text, wholeFrom, yesOrNo } from './answer-schema.js';
 import { QUARTER_KINDS, type QuarterKind } from './quarter-kinds.js';
 import { DIRECTIONS } from './random/world.js';
 import { LENGTHS, WATERS } from './world-prompts.js';
@@ -116,7 +116,7 @@ ${JSON_ONLY}`,
     schema: allOf({
       rest: oneOf([...REST_KINDS, 'unsaid']),
       bridges_said: text(80),
-      bridges: whole(0, MOST_IN_TOWN.bridges),
+      bridges: wholeFrom(0),
       quarters: upTo(MOST_IN_TOWN.quarters, allOf({ ...thing, kind: oneOf(QUARTER_KINDS), kind_from: oneOf(KIND_SOURCES) })),
       sites: upTo(MOST_IN_TOWN.sites, allOf({ ...thing, in: text(60), large: yesOrNo, crossing: oneOf(Object.keys(CROSSINGS)) })),
       grounds: upTo(MOST_IN_TOWN.grounds, allOf({ ...thing, cover: oneOf(Object.keys(TOWN_COVERS)), size: oneOf(Object.keys(GROUND_SIZES)) })),

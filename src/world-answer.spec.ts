@@ -498,6 +498,14 @@ describe('worldFromAnswer', () => {
     const radiusOf = (...args: Parameters<typeof landOf>) => landOf(...args).radius;
     const place = (name: string, from: string, direction: string, distance: number, more = {}) => ({ name, kind: 'village', where: [{ ...where(from, direction, distance)[0], ...more }] });
 
+    it('no farther than half of the map, however far is written, which the schema leaves room for', () => {
+      const { lands, lakes } = (worldPrompt(scope).schema as { properties: Record<'lands' | 'lakes', { items: { properties: object } }> }).properties;
+      for (const { items } of [lands, lakes]) expect(items.properties).toMatchObject({ radius: { type: 'integer', minimum: 1, maximum: 999_999_999 } });
+      const [land, lake] = [120_000, 999_999_999].map(radius => ({ name: `Vast ${radius}`, where: where('Harrowgate', 'south', 100), radius, height: 'flat', cover: 'grass' }));
+      const told = toldFromAnswer({ places: [harrowgate], lands: [land], lakes: [lake] }, scope)!;
+      expect([...told.lands, ...told.lakes].map(({ radius }) => radius)).toEqual([scope.across / 2, scope.across / 2]);
+    });
+
     it('with what it is like as far as it is said to, past the places that are not in it, and over all that are', () => {
       expect(landOf(120, []).cover).toEqual({ radius: 120, past: [{ x: 0, y: 0 }] });
       expect(landOf(20, [place('Saltmouth', 'The Downs', 'east', 41)]).cover).toEqual({ radius: 20, past: [] });

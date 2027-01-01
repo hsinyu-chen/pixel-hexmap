@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- The schemas of `worldPrompt` and `townPrompt` have room for any size of a land or a lake and any number of bridges. A model that is held to the schema by a grammar cannot go past its `maximum`, so a size of 12000 was written as 1200. What reads the answer brings them down to the most there is; more than 50 bridges are 50 and no longer none at all.
+
 ## 1.17.0
 
 - The lanes of a `city` are paved, in each style in its own way, such as cobbles, flagstones or asphalt with a kerb, and no longer look like the ground that the houses stand on. `lanes` of the `buildings` of a recipe does it for a city of your own. [More](docs/en/own-looks.md#a-look-of-your-own).

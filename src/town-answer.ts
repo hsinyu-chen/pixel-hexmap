@@ -57,7 +57,7 @@ export interface ToldGround extends ToldTownThing {
 export interface ToldTown {
   /** What the houses are like that are in none of the quarters; null where the setting does not say. */
   readonly rest: typeof REST_KINDS[number] | null;
-  /** How many bridges the setting says there are, whether or not it counts those among the `sites`, and its words for that; null where it does not say. */
+  /** How many bridges the setting says there are, 50 at most, whether or not it counts those among the `sites`, and its words for that; null where it does not say. */
   readonly bridges: { readonly count: number; readonly words: string } | null;
   readonly quarters: readonly ToldQuarter[];
   readonly sites: readonly ToldSite[];
@@ -88,7 +88,7 @@ export function townFromAnswer(answer: unknown, name: string): ToldTown | null {
   const crossingOf = (crossing: unknown) => (isKeyOf(CROSSINGS, crossing) && crossing !== 'none' ? crossing : null);
   return {
     rest: isOneOf(REST_KINDS)(answer['rest']) ? answer['rest'] : null,
-    bridges: said !== '' && Number.isInteger(bridges) && (bridges as number) >= 0 && (bridges as number) <= MOST_IN_TOWN.bridges ? { count: bridges as number, words: said } : null,
+    bridges: said !== '' && Number.isInteger(bridges) && (bridges as number) >= 0 ? { count: Math.min(bridges as number, MOST_IN_TOWN.bridges), words: said } : null,
     quarters: quarters.map(({ kind, kind_from: from, ...quarter }) => ({ ...thingOf(quarter), ...(isQuarterKind(kind) ? { kind, kindFrom: from === 'setting' ? from : 'guess' } : { kind: 'ordinary', kindFrom: 'guess' }) })),
     sites: sites.map(site => ({ ...thingOf(site), in: inTown.has(textOf(site['in'])) ? textOf(site['in']) : null, large: site['large'] === true, crossing: crossingOf(site['crossing']) })),
     grounds: grounds.map(ground => ({ ...thingOf(ground), cover: isKeyOf(TOWN_COVERS, ground['cover']) ? ground['cover'] : 'grass', size: isKeyOf(GROUND_SIZES, ground['size']) ? ground['size'] : 'medium' })),

@@ -78,7 +78,12 @@ describe('townFromAnswer', () => {
     expect(read({ bridges: 0, bridges_said: 'none' }).bridges).toEqual({ count: 0, words: 'none' });
     for (const words of ['', 'unsaid']) expect(read({ bridges: 0, bridges_said: words }).bridges).toBeNull();
     expect(read({ bridges: 'two' }).bridges).toBeNull();
-    for (const bridges of [-1, 2.5, MOST_IN_TOWN.bridges + 1]) expect(read({ bridges }).bridges).toBeNull();
+    for (const bridges of [-1, 2.5]) expect(read({ bridges }).bridges).toBeNull();
+  });
+
+  it('has no more bridges than there is place for, however many are written, which its schema leaves room for', () => {
+    for (const bridges of [MOST_IN_TOWN.bridges, 51, 300]) expect(read({ bridges }).bridges).toMatchObject({ count: 50 });
+    expect((townPrompt('Harrowgate').schema as { properties: object }).properties).toMatchObject({ bridges: { type: 'integer', minimum: 0, maximum: 999_999_999 } });
   });
 
   it('has everything once, and nothing without a name or by that of the town', () => {
