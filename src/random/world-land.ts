@@ -49,7 +49,7 @@ const EDGE = 0.45;
 const FADES = 1.45;
 /** How far from a place that is not in it a ground ends, in cells. */
 const PAST = 2.5;
-/** How many cells there are between all of one ground and all of the next, how wide the edge of one is by how far it goes, where that is more, and how much nearer a smaller one counts, by how much less far it goes: one in the middle of a larger one is seen. It bends by a part of how far it is to the nearest other middle. */
+/** How many cells there are between all of one ground and all of the next, how wide the edge of one is by how far it goes, where that is more, and how much nearer a smaller one counts, by how much less far it goes: one in the middle of a larger one is seen. It bends by a part of how far it is from the one middle to the other, or of how far the smaller one goes where that is the same. */
 const BORDER = { wide: 4, smaller: 0.1, fade: 0.25, bent: 0.3 } as const;
 
 /** How large the smaller of two grounds is at least, by the larger one, where neither is one within the other. */
@@ -110,10 +110,9 @@ export interface Holds {
 export const togetherIn = ({ each, areApart }: Holds, cell: number, partOf: (ground: number) => number) =>
   each.reduce((so, one, i) => (areApart ? so + one(cell) * partOf(i) : Math.max(so, one(cell) * partOf(i))), 0);
 
-/** The {@link Holds} of `grounds`: where one of them says how far it covers the land, each goes up to the next, around what is not in it, and not over to an island. */
+/** The {@link Holds} of `grounds`: where one of them says how far it covers the land, each goes up to the next, around what is not in it. */
 export function holdsOf(grid: Grid, grounds: readonly WorldGround[], { around, off }: ReturnType<typeof aroundIn>): Holds {
   if (!grounds.some(({ cover }) => cover)) return { each: grounds.map(({ at, radius }) => around(at, radius, EDGE)), areApart: false };
-  const islands = grounds.filter(({ island }) => island);
   const nearest = new Map<string, number>();
   const cellAt = (point: MapPoint) => {
     const key = `${point.x},${point.y}`;
@@ -123,8 +122,7 @@ export function holdsOf(grid: Grid, grounds: readonly WorldGround[], { around, o
   const shares = grounds.map(({ at, radius: least, island, cover: { radius, past } = { radius: least, past: [] } }) => {
     const [isOn, far] = [around(at, radius, EDGE), off(at, radius * EDGE)];
     if (island) return Float32Array.from({ length: grid.count }, (_, cell) => isOn(cell));
-    const ashore = (cell: number) => islands.reduce((so, isle) => so * (1 - inside(farFrom(grid.centres[cell], isle.at), isle.radius * ISLAND.most, BORDER.wide)), 1);
-    const share = Float32Array.from({ length: grid.count }, (_, cell) => inside(far(cell), radius, Math.max(BORDER.wide, radius * BORDER.fade)) * ashore(cell));
+    const share = Float32Array.from({ length: grid.count }, (_, cell) => inside(far(cell), radius, Math.max(BORDER.wide, radius * BORDER.fade)));
     // Nothing that is at its very middle is outside of it.
     for (const point of past.filter(point => farFrom(point, at) > PAST * 2)) {
       const isPast = around(point, PAST, 0);
@@ -148,7 +146,7 @@ const inside = (far: number, radius: number, fade: number) => smooth(0.5 + (radi
 
 /** For two of `rounds` how much a cell is on the side of the first, from 0 to 1. It goes by these two alone, so that a border stays when there is another one elsewhere. */
 function sidesOf(rounds: readonly Round[], off: Off): (one: number, other: number) => OfCell {
-  const areOneMiddle = (i: number, k: number) => farFrom(rounds[i].at, rounds[k].at) < 1;
+  const areOneMiddle = (i: number, k: number) => farFrom(rounds[i].at, rounds[k].at) < BORDER.wide / 2;
   const areAlike = (i: number, k: number) => Math.min(rounds[i].radius, rounds[k].radius) > Math.max(rounds[i].radius, rounds[k].radius) * ALIKE;
   // Of those in one place and of about one size each has the side that it is put to.
   const middles = rounds.map(({ at }, i) => {

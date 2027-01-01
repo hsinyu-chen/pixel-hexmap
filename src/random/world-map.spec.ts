@@ -807,6 +807,7 @@ describe('worldMap', () => {
     expect(wrong({ places: [{ ...city, kind: 'metropolis' as 'city' }] })).toThrow('`places[0].kind` is "metropolis"; it takes one of city, town');
     expect(wrong({ grounds: [{ at: at(0, 0), radius: 5, height: 2 }] })).toThrow('`grounds[0].height` is 2; it takes a number from 0 to 1.');
     expect(wrong({ grounds: [{ at: at(0, 0), radius: 5, cover: { radius: 0, past: [] } }] })).toThrow('`grounds[0].cover.radius` is 0; it takes a number over 0.');
+    expect(wrong({ grounds: [{ at: at(0, 0), radius: 5, island: true, cover: { radius: 5, past: [] } }] })).toThrow('it takes none where it is an island');
     expect(wrong({ grounds: [{ at: at(0, 0), radius: 5, cover: { radius: 5 } as never }] })).toThrow('`grounds[0].cover.past` is undefined; it takes a list of points.');
     expect(wrong({ grounds: [{ at: at(0, 0), radius: 5, cover: { radius: 5, past: [at(0, NaN)] } }] })).toThrow('`grounds[0].cover.past[0]`');
     expect(wrong({ lakes: [{ name: 'a', at: at(0, 0), radius: 0 }] })).toThrow('`lakes[0].radius`');
