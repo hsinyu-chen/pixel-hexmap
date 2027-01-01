@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.15.0
 
 - A land of a told world is as large as the setting says however many places there are, or larger where a place that is in it is farther out. It leaves out a patch around each place that is not in it, for which it was smaller before, down to a twentieth of the map, and two lands that meet divide what is between them. `worldFromTold` has it as the new `cover` of a ground, which a world of your own can have too. The sea and the size of a map stay as they were, and so does a world without a `cover`.
 
