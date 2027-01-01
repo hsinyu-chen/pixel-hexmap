@@ -20,7 +20,7 @@ const RANDOM_BASE = ['quarter-kinds', 'bridge-ground', 'hex-layout', 'hex-map', 
 /** What else is behind `src/prompt.ts` for a map: it loads neither the ready-made pictures nor what draws. */
 const MAP_FILES = ['answer-schema', 'answer-values', 'map-answer', 'map-prompts', 'map-steps', 'town-answer', 'town-prompts', 'world-answer', 'world-prompts', 'world-said', 'world-where'];
 /** The files in `src/rooms` that a plan is made with, which is the same in every browser. */
-const PLAN_FILES = ['blocks', 'built', 'doors', 'furnish', 'furnishings', 'furnish-told', 'house', 'house-plan', 'kept-plan', 'layout', 'move-room', 'pieces', 'room-families', 'spaces', 'stairs', 'ties', 'told-things'];
+const PLAN_FILES = ['blocks', 'built', 'doors', 'furnish', 'furnishings', 'furnish-told', 'holes', 'house', 'house-plan', 'kept-plan', 'layout', 'move-room', 'pieces', 'reach', 'room-families', 'spaces', 'stairs', 'ties', 'told-things'];
 /** What `src/rooms` is made on: neither the built-in looks nor what draws maps. */
 const ROOMS_BASE = ['canvases', 'hdr-lights', 'random/chance', 'room-kinds', 'room-things', 'room-ways', 'styles', 'tile-noise', 'tile-pixels', 'tile-values'];
 /** The functions of `Math` whose last digit is not the same in every browser, and the one that is never the same. */

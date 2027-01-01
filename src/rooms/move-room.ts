@@ -3,6 +3,7 @@ import { around, canJoin, doorIn, isOver, overlap, type Block, type Box } from '
 import { blockOf, builtFrom, keptDoors, type Draft } from './built.js';
 import { wantOf } from './furnish-told.js';
 import { STEP, WALL, type FloorPlan, type HousePlan, type PlanPoint, type PlannedRoom } from './house-plan.js';
+import { cutOff } from './reach.js';
 import { flightsOf, isFlight } from './stairs.js';
 import { Ties } from './ties.js';
 
@@ -10,12 +11,12 @@ import { Ties } from './ties.js';
 const [NEAR, FAR] = [3, 24];
 /** How far from the house a room can be dropped, in steps. */
 const BEYOND = 40;
-/** In how many places a room with stairs is tried, and how many steps apart these are, until its stairs have room clear of the doors. */
+/** In how many places a room is tried, each nearer to where it was, and how many steps apart these are, until its stairs have room and one can get everywhere. */
 const [TRIES, APART] = [6, 2];
 
 /**
  * The plan with a room where it was dropped, its corner at `to`, or less than two metres from there where it lies against another room, and no more than 20 metres from the house. Those that it lies on go elsewhere, and a short corridor is where there would be no way.
- * A room that one gets into from it alone goes with it. One with stairs stays over the room that they lead to, as near to `to` as that lets it.
+ * A room that one gets into from it alone goes with it. One with stairs stays over the room that they lead to, as near to `to` as that lets it. Where there would be no way to it or to another, it stays nearer to where it was.
  * The stairwell of a house of several floors stays, and a room that is dropped on it goes beside it. Dropped itself, it goes there on every floor.
  */
 export function moveRoom(plan: HousePlan, id: string, to: PlanPoint): HousePlan {
@@ -32,22 +33,25 @@ export function moveRoom(plan: HousePlan, id: string, to: PlanPoint): HousePlan 
     .flatMap(({ lower, upper }) => all.filter(one => (lower === id ? one.id === upper : upper === id && one.id === lower) && one.things.some(({ to: other }) => other === id))).map(blockOf);
   const isFree = room.kind === 'stairs' || plan.floors.length < 2;
   const others = from.rooms.filter(one => one !== room).map(blockOf);
-  const told = all.map(({ id: one, wants, joins, inside }) => ({ id: one, joins, inside, wants: wants?.map(wantOf) }));
+  const told = all.map(({ id: one, wants, joins, inside, exits }) => ({ id: one, joins, inside, exits, wants: wants?.map(wantOf) }));
   const built = (box: Block, lost: ReadonlySet<string | null>) => builtFrom(draftsOf(plan, { from, room, box, ties, lost }), plan.style, plan.seed, told);
 
-  let best: HousePlan | null = null;
+  const back = blockOf(room);
+  let [best, least]: [HousePlan | null, number] = [null, Infinity];
   const tried: Block[] = [];
-  while (tried.length < (over.length > 0 ? TRIES : 1)) {
-    const box = dropped(there, others, { isFree, ties, over, tried });
+  for (let n = 0; n < TRIES; n++) {
+    const near = (at: 'x' | 'y') => Math.round(there[at] + (back[at] - there[at]) * n / (TRIES - 1));
+    const box = dropped({ ...there, x: near('x'), y: near('y') }, others, { isFree, ties, over, tried });
     if (!box) break;
     tried.push(box);
     let moved = built(box, new Set());
     // Those that no way can be laid to go elsewhere as well.
-    const lost = lostIn(moved.floors.find(({ floor }) => floor === from.floor)!, id);
+    const lost = new Set(cutOff(moved).flatMap(one => (one.id !== id && others.some(other => other.id === one.id) ? [one.id] : [])));
     if (lost.size > 0) moved = built(box, lost);
-    best ??= moved;
     const climbs = moved.floors.flatMap(({ rooms }) => rooms).find(one => one.id === id)!.things.filter(isFlight).length;
-    if (climbs >= over.length) return moved;
+    const wrong = cutOff(moved).filter(one => one.id !== null).length + Math.max(0, over.length - climbs);
+    if (wrong < least) [best, least] = [moved, wrong];
+    if (wrong === 0) break;
   }
   return best ?? built(there, new Set());
 }
@@ -76,13 +80,6 @@ function draftsOf(plan: HousePlan, { from, room, box, ties, lost }: Move): reado
     const placed = stay.map(one => (one === moved ? { ...one, x: box.x * STEP + WALL / 2, y: box.y * STEP + WALL / 2 } : one));
     return { floor: floor.floor, placed, doors: keptDoors(floor, one => (one === moved ? -1 : stay.indexOf(one))), wanted: there.filter(one => !stay.includes(one)) };
   });
-}
-
-/** The rooms of a floor that one cannot get to: neither from a room of it, nor from outside, nor by stairs. */
-function lostIn({ rooms, doors }: FloorPlan, from: string): ReadonlySet<string | null> {
-  const found = new Set(rooms.flatMap((room, i) => (room.id === from || room.kind === 'stairs' || room.things.some(isFlight) || doors.some(({ between: [a, b] }) => a === i && b === null) ? [i] : [])));
-  for (const at of found) for (const { between: [a, b] } of doors) if (b !== null && (a === at || b === at)) found.add(a).add(b);
-  return new Set(rooms.flatMap(({ id }, i) => (found.has(i) || id === null ? [] : [id])));
 }
 
 /** Whether a corridor that nobody told of leads nowhere without the room that is moved. */

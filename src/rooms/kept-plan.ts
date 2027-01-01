@@ -29,12 +29,13 @@ export function problemIn(plan: unknown): string | null {
     if (twice !== undefined) return `"${String(twice)}": \`before\` has two rooms with this id on floor ${String(floor)}.`;
     const lost = rooms.find(room => !areWhole(room, ['x', 'y', 'width', 'height']));
     if (lost) return `"${String(lost['id'])}": \`before\` does not say where this room is, in whole pixels.`;
-    const bare = rooms.find(({ things }) => !recordsIn(things)?.every(thing => typeof thing['name'] === 'string' && areWhole(thing, ['x', 'y', 'look']) && (thing['of'] === undefined || isWhole(thing['of'])) && (thing['to'] === undefined || typeof thing['to'] === 'string')));
+    const bare = rooms.find(({ things }) => !recordsIn(things)?.every(thing => typeof thing['name'] === 'string' && areWhole(thing, ['x', 'y', 'look']) && (thing['of'] === undefined || isWhole(thing['of'])) && ['to', 'exit'].every(key => thing[key] === undefined || typeof thing[key] === 'string')));
     if (bare) return `"${String(bare['id'])}": \`before\` does not say of all things in this room where they are and which \`look\` they have.`;
     const vague = rooms.find(({ wants }) => wants !== undefined && !recordsIn(wants)?.every(isWant));
     if (vague) return `"${String(vague['id'])}": \`before\` does not say what this room was told to have, and how many.`;
-    const loose = rooms.find(({ joins, inside }) => joins !== undefined && !recordsIn(joins)?.every(({ to, by }) => typeof to === 'string' && typeof by === 'string') || inside !== undefined && typeof inside !== 'string');
-    if (loose) return `"${String(loose['id'])}": \`before\` does not say which rooms this one was told to be joined to, and by what.`;
+    const areWays = (ways: unknown) => ways === undefined || !!recordsIn(ways)?.every(({ to, by }) => typeof to === 'string' && typeof by === 'string');
+    const loose = rooms.find(({ joins, inside, exits }) => !areWays(joins) || !areWays(exits) || inside !== undefined && typeof inside !== 'string');
+    if (loose) return `"${String(loose['id'])}": \`before\` does not say where this room was told to lead, and by what.`;
   }
   return null;
 }
@@ -72,5 +73,5 @@ export function readHousePlan(value: unknown): HousePlan | null {
 function isDoor({ between, ...door }: Record<string, unknown>, rooms: number): boolean {
   const isPlace = (i: unknown) => isWhole(i) && i >= 0 && i < rooms;
   return Array.isArray(between) && between.length === 2 && isPlace(between[0]) && (between[1] === null || isPlace(between[1]))
-    && typeof door['isAcross'] === 'boolean' && typeof door['isOpen'] === 'boolean' && [door['x'], door['y']].every(isNear) && isLong(door['length']) && (door['look'] === undefined || typeof door['look'] === 'string');
+    && typeof door['isAcross'] === 'boolean' && typeof door['isOpen'] === 'boolean' && [door['x'], door['y']].every(isNear) && isLong(door['length']) && ['look', 'exit'].every(key => door[key] === undefined || typeof door[key] === 'string');
 }

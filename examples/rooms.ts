@@ -62,6 +62,20 @@ const lair = housePlan({
 const apart = missingWays(lair);   // empty: each pair has its way
 // #endregion
 
+// #region exits
+import { exitAt } from 'pixel-hexmap/rooms';
+
+const tavern = housePlan({
+  rooms: [
+    { id: 'Taproom', kind: 'bar' },
+    { id: 'Kitchen', kind: 'kitchen', exits: [{ to: 'alley', by: 'door' }] },
+    { id: 'Cellar', kind: 'storage', floor: -1, joins: [{ to: 'Kitchen', by: 'stairs' }], exits: [{ to: 'old mill', by: 'tunnel' }, { to: 'sewers', by: 'stairs' }] },
+  ],
+  seed: 3,
+});
+const leadsTo = (x: number, y: number) => exitAt(tavern.floors[0], { x, y });   // 'old mill' on the hole in the wall, null on no way out
+// #endregion
+
 // #region kept
 import { readHousePlan } from 'pixel-hexmap/rooms';
 
@@ -69,4 +83,4 @@ const kept = JSON.stringify(larger);
 const again = readHousePlan(JSON.parse(kept));   // null where it is no plan
 // #endregion
 
-export { again, apart, diner, inn, lair, larger, missing, moved, pixels };
+export { again, apart, diner, inn, lair, larger, leadsTo, missing, moved, pixels, tavern };

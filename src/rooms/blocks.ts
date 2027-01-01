@@ -23,7 +23,7 @@ export interface SharedWall {
 /** How long a wall across the plan has to be for a door, and how far down one that goes down the plan: its door is under what is seen of the walls in the north. */
 const [ACROSS, DOWN] = [4, 7];
 /** How many steps across and down stairs take with the walls of a room. */
-const FLIGHT = [6, 7] as const;
+export const FLIGHT = [6, 7] as const;
 
 export function overlap(a: Box, b: Box): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

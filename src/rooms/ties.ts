@@ -1,4 +1,4 @@
-import type { JoinName, RoomJoin } from '../room-ways.js';
+import { isExitName, type JoinName, type RoomExit, type RoomJoin } from '../room-ways.js';
 import { doorIn, type Block } from './blocks.js';
 
 /** A room with what was told of its ways to others. */
@@ -7,17 +7,25 @@ export interface TiedRoom {
   readonly joins?: readonly RoomJoin[];
   /** The one room that one gets into it from. */
   readonly inside?: string;
+  readonly exits?: readonly RoomExit[];
 }
 
-/** Which rooms of a house were told to be joined, and by what. */
+/** Whether one leaves the house by a door in an outer wall, and not by a hole in the floor or in the wall in the back. */
+export function isByDoor({ by }: RoomExit): boolean {
+  return by === 'door' || by === 'dock';
+}
+
+/** Which rooms of a house were told to be joined, and by what, and where they lead out of it. */
 export class Ties {
   private readonly joined = new Map<string, Map<string, JoinName>>();
   private readonly outer = new Map<string, string>();
+  private readonly exits = new Map<string, readonly RoomExit[]>();
 
   /** What was told first of two rooms counts. */
   constructor(rooms: readonly TiedRoom[]) {
-    for (const { id, joins = [], inside } of rooms) {
+    for (const { id, joins = [], inside, exits = [] } of rooms) {
       if (id === null) continue;
+      this.exits.set(id, exits.filter(({ to, by }, i) => isExitName(by) && exits.findIndex(other => other.to === to) === i));
       if (inside !== undefined && !this.isWithin(inside, id)) this.outer.set(id, inside);
       for (const { to, by } of joins) if (to !== id) this.join(id, to, by);
     }
@@ -41,6 +49,11 @@ export class Ties {
   /** What was told to be between two rooms, or null. */
   between(a: string | null, b: string | null): JoinName | null {
     return a === null || b === null ? null : this.joined.get(a)?.get(b) ?? null;
+  }
+
+  /** The ways out of a room, one to each place. */
+  exitsOf(id: string | null): readonly RoomExit[] {
+    return (id === null ? undefined : this.exits.get(id)) ?? [];
   }
 
   /** The room that one gets into another from, or null for one that has no such. */

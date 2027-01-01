@@ -122,10 +122,45 @@ const apart = missingWays(lair);   // empty: each pair has its way
 | `stairs` | Stairs, for two rooms of floors next to each other |
 
 - Tell it in one of the two rooms; what comes first counts. Between rooms of two floors there are stairs whatever you write, and between two of the same floor `stairs` is a door.
-- A room that is `inside` another has no other door, but for those that are told, and nobody comes into the house by it. A garage has its gate and an airlock its hatch all the same.
+- A room that is `inside` another has no other door, but for those that are told, and nobody comes into the house by it. It gets one more only where a room could not be reached without. A garage has its gate and an airlock its hatch all the same.
+- To be `inside` a room of another floor is to have stairs to that. It bars no doors on its own floor.
 - The stairs are in both rooms, at the same place of the two floors. A floor that stairs lead to needs no stairwell.
 - Not all can be had: three rooms of a floor that are all joined seldom lie beside each other, and one room has walls for five or six others at most. `missingWays` says which are not there. One gets to every room all the same.
-- With `before`, two rooms that are joined later get their door if they lie beside each other, and stairs if they lie over each other. Nothing is moved for that.
+- With `before`, two rooms that are joined later get their door if they lie beside each other, and stairs if they lie over each other. Nothing is moved for that, and a new door goes beside the stairs that there are.
+
+## Ways out of the house
+
+What leads to another place is told with `exits`: `to` is your own id for that place, and the way is drawn in the room. The front door is none of these; the house has one by itself.
+
+<!-- examples/rooms.ts#exits -->
+```ts
+import { exitAt } from 'pixel-hexmap/rooms';
+
+const tavern = housePlan({
+  rooms: [
+    { id: 'Taproom', kind: 'bar' },
+    { id: 'Kitchen', kind: 'kitchen', exits: [{ to: 'alley', by: 'door' }] },
+    { id: 'Cellar', kind: 'storage', floor: -1, joins: [{ to: 'Kitchen', by: 'stairs' }], exits: [{ to: 'old mill', by: 'tunnel' }, { to: 'sewers', by: 'stairs' }] },
+  ],
+  seed: 3,
+});
+const leadsTo = (x: number, y: number) => exitAt(tavern.floors[0], { x, y });   // 'old mill' on the hole in the wall, null on no way out
+```
+
+<img src="../ways-out.png" width="702" alt="On the ground the kitchen of the tavern has a door of its own to the outside. The cellar has a dark opening in the wall in the back and a hole in the floor with a ladder. The hold of a ship has two docks with a collar around them.">
+
+| `by` | What there is |
+|---|---|
+| `door` | A door in an outer wall, or a gate in the fence of a courtyard |
+| `tunnel` | An opening in the wall in the back |
+| `stairs` | A hole in the floor with a ladder in it |
+| `dock` | An iron door in an outer wall, with what a craft is made fast to |
+
+- A room can have several, and a room on any floor can. Each place is told once for a room.
+- `exitAt` tells which way out a point of the plan is on. It does not know what is [hidden](#on-a-page): ask `roomAt` first where a room is not to give away its ways out.
+- A place outside has no wall in the back, so a `tunnel` is a hole in the floor there.
+- A room with others on all sides has no outer wall for a door. `missingWays` has such a way out with `isExit: true`.
+- They do not count as a way into the house, and a door never leads to the courtyard of the house itself.
 
 ## A house that grows
 
@@ -164,7 +199,7 @@ const moved = moveRoom(larger, 'Pantry', { x: pantry.x + 160, y: pantry.y });
 ```
 
 - It lies within two metres of `to`, against another room if one is that near, and stays there when the house grows. One that is dropped more than 20 metres from the house comes to lie that far from it.
-- Rooms that it is dropped on go elsewhere, and those `inside` it go with it. Others stay, with a short corridor where there would be no way.
+- Rooms that it is dropped on go elsewhere, and those `inside` it go with it. Others stay, with a short corridor where there would be no way. Where even that is not enough, the room stays nearer to where it was: one gets to every room after each move.
 - A room with [stairs](#ways-between-rooms) goes as near to `to` as it can without losing them: a part of it is always over the room that they lead to. One that is moved away from a room that it was joined to has no door to that any more, and `missingWays` says so.
 - The stairwell stays where it is when a room is dropped on it. It can be moved as well, which moves it on every floor.
 

@@ -1,6 +1,7 @@
 import type { Pixels } from '../tile-pixels.js';
 import { FloorPainter, type FloorMarks } from './floor-painter.js';
 import type { HousePlan } from './house-plan.js';
+import { floorByWell } from './reach.js';
 import { ROOM_LOOKS } from './room-looks.js';
 import { JOKES } from './wall-jokes.js';
 
@@ -18,7 +19,6 @@ export function drawFloor(plan: HousePlan, floor: number, marks: FloorMarks = {}
   const levels = plan.floors.map(one => one.floor);
   const found = plan.floors.find(one => one.floor === floor);
   if (!found) throw new Error(`${String(floor)}: The house has no such floor; there are ${levels.join(', ')}.`);
-  const wells = plan.floors.filter(({ rooms }) => rooms.some(({ kind }) => kind === 'stairs')).map(one => one.floor);
-  const { pixels, lights, west, north } = new FloorPainter(found, ROOM_LOOKS[plan.style], JOKES[plan.style], `${plan.seed} jokes ${floor}`, { isUnder: floor < 0, isUp: wells.some(well => well > floor), isDown: wells.some(well => well < floor) }).painted(marks);
+  const { pixels, lights, west, north } = new FloorPainter(found, ROOM_LOOKS[plan.style], JOKES[plan.style], `${plan.seed} jokes ${floor}`, { isUnder: floor < 0, isUp: !!floorByWell(plan.floors, floor, 'above'), isDown: !!floorByWell(plan.floors, floor, 'under') }).painted(marks);
   return { pixels, lights, west, north };
 }

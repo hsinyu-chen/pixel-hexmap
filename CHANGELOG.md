@@ -6,7 +6,8 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 
 - A room of `housePlan` can be told what stands in it: `things`, such as four tables with four chairs each, a hearth and a counter. It has just those, in the look of its style, and is as large as they need. `missingIn` says what has no place. With `before`, a changed list moves nothing that is still in it. [More](docs/en/rooms.md#what-stands-in-a-room).
 - Rooms can be told how they are joined: `joins` puts a door, one of iron, an arch, no wall at all or stairs between two of them, and `inside` is the one room that one gets into another from. Stairs stand in the two rooms that they lead to, and a floor that has them needs no stairwell. `missingWays` says what could not be had. [More](docs/en/rooms.md#ways-between-rooms).
-- `moveRoom` takes those `inside` a room along with it, and leaves no room upstairs without a way to it.
+- `exits` of a room lead to other places: a door, an opening in the wall, a hole in the floor with a ladder, or a dock. `exitAt` tells which one a point of the plan is on. [More](docs/en/rooms.md#ways-out-of-the-house).
+- `moveRoom` leaves no room without a way to it, which could happen on the floors above and with one that was dropped far from the house: that stays nearer now. Those `inside` a room go along with it.
 - `readHousePlan` reads a plan that was kept, and gives null for what is none. [More](docs/en/rooms.md#a-house-that-grows).
 
 ## 1.19.0

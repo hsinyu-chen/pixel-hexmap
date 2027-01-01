@@ -3,11 +3,11 @@ import { writeFileSync } from 'node:fs';
 import { BUILDING_KINDS, CELL_SIDE, DEFAULT_STYLE, FILTERS, PLACE_KINDS, QUARTER_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centerOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type QuarterKind, type StyleId, type TerrainKind, type TileParamValues } from 'pixel-hexmap';
 import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
 import { CLIMATES, closerCells, closerTown, closerWorld, randomMap, worldMap, type ClimateName, type TownLife } from 'pixel-hexmap/random';
-import { ROOM_KINDS, drawFloor, housePlan, type RoomKind } from 'pixel-hexmap/rooms';
+import { ROOM_KINDS, drawFloor, housePlan, type HousePlan, type RoomKind } from 'pixel-hexmap/rooms';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
 import { city, realm, world } from '../examples/random.ts';
-import { diner, lair } from '../examples/rooms.ts';
+import { diner, lair, tavern } from '../examples/rooms.ts';
 import { scene as paperScene } from '../examples/style.ts';
 import { hero } from './hero.ts';
 import { LETTER_HEIGHT, Sheet, labelDots, labelWidth } from './sheet.ts';
@@ -439,11 +439,21 @@ function toldRooms(): void {
 
 /** Both floors of a house whose rooms were told to be joined. */
 function joinedRooms(): void {
-  const items = [0, -1].map(floor => ({ floor, pixels: drawFloor(lair, floor).pixels }));
-  const [width, height] = [Math.max(...items.map(({ pixels }) => pixels.width)), Math.max(...items.map(({ pixels }) => pixels.height))];
-  gallery('docs/joined-rooms.png', items, 2, { width, height }, ({ floor }) => [floor === 0 ? 'on the ground' : 'under it'], (sheet, { pixels }, left, top) => sheet.lay(pixels, left + Math.round((width - pixels.width) / 2), top + height - pixels.height));
+  floorsBeside('docs/joined-rooms.png', [[lair, 0, 'on the ground'], [lair, -1, 'under it']]);
 }
 
-const PICTURES = [logo, hero, looks, styles, cities, villas, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, lives, homes, quarters, fog, filters, houses, roomKinds, toldRooms, joinedRooms];
+/** A tavern and a ship, each room with a way out of them. */
+function waysOut(): void {
+  const ship = housePlan({ rooms: [{ id: 'Control', kind: 'control' }, { id: 'Hold', kind: 'storage', exits: [{ to: 'shuttle', by: 'dock' }, { to: 'station', by: 'dock' }] }], style: 'space', seed: 4 });
+  floorsBeside('docs/ways-out.png', [[tavern, 0, 'door'], [tavern, -1, 'tunnel, stairs'], [ship, 0, 'dock']]);
+}
+
+function floorsBeside(file: string, floors: readonly (readonly [HousePlan, number, string])[]): void {
+  const items = floors.map(([plan, floor, line]) => ({ line, pixels: drawFloor(plan, floor).pixels }));
+  const [width, height] = [Math.max(...items.map(({ pixels }) => pixels.width)), Math.max(...items.map(({ pixels }) => pixels.height))];
+  gallery(file, items, items.length, { width, height }, ({ line }) => [line], (sheet, { pixels }, left, top) => sheet.lay(pixels, left + Math.round((width - pixels.width) / 2), top + height - pixels.height));
+}
+
+const PICTURES = [logo, hero, looks, styles, cities, villas, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, lives, homes, quarters, fog, filters, houses, roomKinds, toldRooms, joinedRooms, waysOut];
 const wanted = process.argv.slice(2);
 for (const draw of PICTURES) if (wanted.length === 0 || wanted.includes(draw.name)) draw();

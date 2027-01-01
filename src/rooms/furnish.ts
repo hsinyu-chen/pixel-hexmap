@@ -11,8 +11,8 @@ import { SPACES } from './spaces.js';
 export interface Way extends Box {
   /** The side of the room that the outside is on, for a door to it. */
   readonly out?: Side;
-  /** Whether there are stairs, which nothing may hide and no rug lies on. */
-  readonly isStairs?: boolean;
+  /** Whether it is the way itself, such as stairs or a hole in the floor, which nothing may hide and no rug lies on. */
+  readonly isHole?: boolean;
 }
 
 export interface BareRoom {
@@ -75,7 +75,7 @@ export function isBeforeDoor(thing: Bare, { ways }: BareRoom): boolean {
 }
 
 function isInWay(way: Way, { foot, body, isLow }: Standing): boolean {
-  return way.isStairs ? overlap(way, foot) || overlap(way, body) : !isLow && overlap(way, foot);
+  return way.isHole ? overlap(way, foot) || overlap(way, body) : !isLow && overlap(way, foot);
 }
 
 function gateOf({ ways }: BareRoom): Way | undefined {
@@ -380,7 +380,7 @@ export class Furnisher {
 
   /** Whether one can walk from every door of the room to every other with more things in it. */
   private canWalk(more: readonly Bare[]): boolean {
-    if (this.room.ways.length < 2) return true;
+    if (this.doorways.length < 2) return true;
     const { taken, way } = this.ground;
     if (!way) return false;
     const cells = more.flatMap(thing => (isFlat(thing.name) ? [] : this.squaresOf(footOf(thing), BODY)));
@@ -394,10 +394,16 @@ export class Furnisher {
   private get ground(): { readonly taken: Uint8Array; readonly way: Uint8Array | null } {
     if (this.floor?.count !== this.things.length) {
       const taken = new Uint8Array(this.squares.cols * this.squares.rows);
+      for (const way of this.room.ways) if (way.isHole) for (const cell of this.squaresOf(way, 0)) taken[cell] = 1;
       for (const thing of this.things) if (isPieceName(thing.name) && !isFlat(thing.name)) for (const cell of this.squaresOf(footOf(thing), BODY)) taken[cell] = 1;
       this.floor = { count: this.things.length, taken, way: this.wayIn(taken.slice()) };
     }
     return this.floor;
+  }
+
+  /** The floor before each door and before stairs, without these. */
+  private get doorways(): readonly Way[] {
+    return this.room.ways.filter(({ isHole }) => !isHole);
   }
 
   private get squares(): { readonly cols: number; readonly rows: number } {
@@ -416,7 +422,7 @@ export class Furnisher {
   /** The squares of a way between all doors over those that are not `taken`, which is changed, or null where there is none. Before a door the floor is free. */
   private wayIn(taken: Uint8Array): Uint8Array | null {
     const { cols } = this.squares;
-    const doors = this.room.ways.map(way => this.squaresOf(way, 0));
+    const doors = this.doorways.map(way => this.squaresOf(way, 0));
     for (const cell of doors.flat()) taken[cell] = 0;
     const from = new Int32Array(taken.length).fill(-1);
     const open = [...doors[0]];

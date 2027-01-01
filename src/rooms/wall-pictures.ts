@@ -1,7 +1,8 @@
 import { hash } from '../tile-noise.js';
+import type { Side } from './furnishings.js';
 import { FACE, WALL } from './house-plan.js';
 import { TREAD, treads } from './pictures-to-climb.js';
-import { lit, toned, type RoomCanvas, type Texture } from './room-canvas.js';
+import { lit, toned, type Color, type RoomCanvas, type Texture } from './room-canvas.js';
 import type { RoomLook } from './room-looks.js';
 
 /** How much of the south wall of a house is seen from outside. */
@@ -69,6 +70,24 @@ export function doorDown(canvas: RoomCanvas, x: number, y: number, length: numbe
   canvas.rect(x + WALL - 2, y + 1, 1, length - 2, toned(color, 0.65));
   for (const row of [y - 1, y + length - 1]) canvas.rect(x, row, WALL, 2, canvas.ink);
   canvas.rect(x + 2, y + length - 5, 2, 1, trim);
+}
+
+/** What a craft is made fast to, outside of a door in an outer wall; `side` is where the outside is. */
+export function collar(canvas: RoomCanvas, { x, y, length }: { readonly x: number; readonly y: number; readonly length: number }, side: Side, { paint: { metal }, door: { trim } }: RoomLook): void {
+  const deep = 8;
+  const isAcross = side === 'north' || side === 'south';
+  const [left, top] = isAcross ? [x - 4, side === 'north' ? y - deep : y + WALL + OUTER_FACE] : [side === 'west' ? x - deep : x + WALL, y - 4];
+  const [width, height] = isAcross ? [length + 8, deep] : [deep, length + 8];
+  canvas.shade(left + 2, top + 2, width, height, 0.3);
+  canvas.plate(left, top, width, height, toned(metal, 0.95));
+  for (let at = 3; at < length + 6; at += 6) canvas.rect(isAcross ? left + at : left + 2, isAcross ? top + 2 : top + at, isAcross ? 3 : 4, isAcross ? 4 : 3, trim);
+}
+
+/** A gate in what is around a place outside. */
+export function gate(canvas: RoomCanvas, { x, y, length, isAcross }: { readonly x: number; readonly y: number; readonly length: number; readonly isAcross: boolean }, color: Color): void {
+  if (isAcross) canvas.plate(x, y + 1, length, 5, color);
+  else canvas.plate(x + 1, y, 4, length, color);
+  for (const at of [-2, length - 2]) canvas.plate(isAcross ? x + at : x, isAcross ? y - 3 : y + at, isAcross ? 4 : 6, isAcross ? 11 : 4, toned(color, 1.2));
 }
 
 /** An opening in a wall: what is under foot goes on through it. `face` is for one that goes down the plan between two rooms of one height, whose walls in the north go on too. */

@@ -1,5 +1,5 @@
 import { ROOM_KINDS, isRoomKind, type RoomKind } from '../room-kinds.js';
-import { JOIN_NAMES, isJoinName, type RoomJoin } from '../room-ways.js';
+import { EXIT_NAMES, JOIN_NAMES, isExitName, isJoinName, type RoomExit, type RoomJoin } from '../room-ways.js';
 import { SEAT_NAMES, THING_NAMES, THING_SPOTS, isThingName, type WantedThing } from '../room-things.js';
 import { DEFAULT_STYLE, STYLE_IDS, isStyleId, type StyleId } from '../styles.js';
 import { builtFrom, keptDoors, type Draft, type PlacedRoom } from './built.js';
@@ -19,6 +19,8 @@ export interface HouseRoom {
   readonly joins?: readonly RoomJoin[];
   /** The `id` of the one room that one gets into it from: it has no door to any other, but for those that are told. */
   readonly inside?: string;
+  /** Where it leads to that is no part of the house. The front door is none of these, which the house has by itself. */
+  readonly exits?: readonly RoomExit[];
 }
 
 export interface HouseSettings {
@@ -44,7 +46,7 @@ export function housePlan({ rooms, style, seed, before }: HouseSettings): HouseP
   if (!isStyleId(own)) throw new Error(`"${String(own)}": No style has this name; there are ${STYLE_IDS.join(', ')}.`);
   const isLike = !before || style === undefined || style === before.style;
   const drafts = [...new Set(rooms.map(({ floor = 0 }) => floor))].map(floor => draftOf(rooms.filter(room => (room.floor ?? 0) === floor), floor, isLike, before?.floors.find(one => one.floor === floor)));
-  return builtFrom(drafts, own, seed ?? before?.seed ?? 0, rooms.map(({ id, things, joins, inside }) => ({ id, joins, inside, wants: things?.map(wantOf) })));
+  return builtFrom(drafts, own, seed ?? before?.seed ?? 0, rooms.map(({ id, things, joins, inside, exits }) => ({ id, joins, inside, exits, wants: things?.map(wantOf) })));
 }
 
 function draftOf(rooms: readonly HouseRoom[], floor: number, isLike: boolean, before?: FloorPlan): Draft {
@@ -83,12 +85,16 @@ function assertRooms(rooms: readonly HouseRoom[]): void {
     }
     ids.add(id);
   }
-  for (const { id, joins = [], inside } of rooms) {
+  for (const { id, joins = [], inside, exits = [] } of rooms) {
     for (const { to, by } of joins) {
       assertOther(ids, id, to, 'joins');
       if (!isJoinName(by)) throw new Error(`"${id}": "${String(by)}" is nothing that can be between it and "${to}"; there are ${JOIN_NAMES.join(', ')}.`);
     }
     if (inside !== undefined) assertOther(ids, id, inside, 'inside');
+    for (const { to, by } of exits) {
+      if (typeof to !== 'string') throw new Error(`"${id}": \`exits\` names "${String(to)}"; the id of a place is a string.`);
+      if (!isExitName(by)) throw new Error(`"${id}": "${String(by)}" is no way out to "${to}"; there are ${EXIT_NAMES.join(', ')}.`);
+    }
   }
   const outer = new Map(rooms.flatMap(({ id, inside }) => (inside === undefined ? [] : [[id, inside] as const])));
   for (const id of outer.keys()) {

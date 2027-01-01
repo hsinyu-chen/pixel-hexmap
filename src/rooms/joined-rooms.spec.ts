@@ -6,6 +6,7 @@ import { moveRoom } from './move-room.js';
 import { WALL, type FloorPlan, type HousePlan, type PlannedDoor } from './house-plan.js';
 import { readHousePlan } from './kept-plan.js';
 import { missingWays } from './missing-ways.js';
+import { cutOff } from './reach.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
 const join = (to: string, by: JoinName = 'door') => ({ to, by });
@@ -36,11 +37,6 @@ const nextTo = ({ floors }: HousePlan, id: string) => floors.flatMap(floor => {
   const own = roomIn(floor, id);
   return floor.doors.flatMap(({ between: [a, b] }) => (a === own ? [b === null ? null : floor.rooms[b].id] : b === own ? [floor.rooms[a].id] : []));
 });
-const isAllReached = ({ rooms, doors }: FloorPlan) => {
-  const found = new Set([0]);
-  for (const at of found) for (const { between: [a, b] } of doors) if (b !== null && (a === at || b === at)) found.add(a).add(b);
-  return found.size === rooms.length;
-};
 
 describe('rooms that are told to be joined', () => {
   it('are, each pair by one door of what was told, and one gets to every room', () => {
@@ -48,7 +44,7 @@ describe('rooms that are told to be joined', () => {
       for (const seed of SEEDS) {
         const plan = housePlan({ rooms, seed });
         expect(missingWays(plan), `${name} ${seed}`).toEqual([]);
-        expect(plan.floors.every(isAllReached), `${name} ${seed}`).toBe(true);
+        expect(cutOff(plan), `${name} ${seed}`).toEqual([]);
         for (const { id, joins = [] } of rooms) {
           for (const { to, by } of joins) {
             const doors = doorsIn(plan, id, to);
@@ -65,6 +61,22 @@ describe('rooms that are told to be joined', () => {
     const placesOf = ({ floors: [{ rooms, doors }] }: HousePlan) => [rooms.map(({ id, x, y, width, height, things }) => ({ id, x, y, width, height, things })), doors];
     expect(placesOf(told(['hall', 'kitchen', 'arch']))).toEqual(placesOf(told(['kitchen', 'hall', 'arch'])));
     expect(placesOf(told(['hall', 'kitchen', 'arch'], ['kitchen', 'hall', 'open']))).toEqual(placesOf(told(['hall', 'kitchen', 'arch'])));
+  });
+
+  it('are by what was told first after a room is moved as well, whatever the order of the rooms is then', () => {
+    const rooms: readonly HouseRoom[] = [{ id: 'office', kind: 'office', joins: [join('hall', 'arch')] }, { id: 'hall', kind: 'hall', joins: [join('office')] }, { id: 'room', kind: 'room' }];
+    for (const seed of SEEDS) {
+      const plan = housePlan({ rooms, seed });
+      const room = plan.floors[0].rooms.find(({ id }) => id === 'room')!;
+      for (const one of [plan, moveRoom(plan, 'room', { x: room.x + 200, y: room.y })]) expect([missingWays(one), doorsIn(one, 'hall', 'office').map(({ isOpen }) => isOpen)]).toEqual([[], [true]]);
+    }
+  });
+
+  it('are missing where another way is there than was told', () => {
+    const plan = housePlan({ rooms: [{ id: 'hall', kind: 'hall' }, { id: 'vault', kind: 'vault', joins: [join('hall', 'heavy_door')] }], seed: 1 });
+    const withDoor = (change: (door: PlannedDoor) => PlannedDoor): HousePlan => ({ ...plan, floors: plan.floors.map(floor => ({ ...floor, doors: floor.doors.map(door => (door.look === 'heavy' ? change(door) : door)) })) });
+    const missing = [{ room: 'hall', to: 'vault', by: 'heavy_door' }];
+    expect([withDoor(door => door), withDoor(door => ({ ...door, look: undefined })), withDoor(door => ({ ...door, look: undefined, isOpen: true }))].map(missingWays)).toEqual([[], missing, missing]);
   });
 
   it('have no wall between them where it is `open`, and an arch is narrower than that', () => {
@@ -88,7 +100,7 @@ describe('rooms that are told to be joined', () => {
       const missing = missingWays(plan);
       expect(missing.length).toBeGreaterThan(0);
       for (const { room, to, by } of missing) expect([room, by, doorsIn(plan, room, to).length]).toEqual(['kitchen', 'door', 0]);
-      expect(plan.floors.every(isAllReached)).toBe(true);
+      expect(cutOff(plan)).toEqual([]);
     }
   });
 });
@@ -112,6 +124,10 @@ describe('a room inside another', () => {
     for (const seed of SEEDS) {
       const hall = housePlan({ rooms: [{ id: 'hall', kind: 'hall', inside: 'study' }, { id: 'study', kind: 'study' }], seed });
       expect([nextTo(hall, 'hall'), nextTo(hall, 'study')]).toEqual([['study'], expect.arrayContaining([null, 'hall'])]);
+      // The same goes for a house that had its door there.
+      const before = housePlan({ rooms: [{ id: 'hall', kind: 'hall' }, { id: 'study', kind: 'study' }], seed });
+      const later = housePlan({ rooms: [{ id: 'hall', kind: 'hall', inside: 'study' }, { id: 'study', kind: 'study' }], before });
+      expect([nextTo(before, 'hall').includes(null), nextTo(later, 'hall').includes(null), nextTo(later, 'study').includes(null)]).toEqual([true, false, true]);
       const garage = housePlan({ rooms: [{ id: 'garage', kind: 'garage', inside: 'hall' }, { id: 'hall', kind: 'hall' }], seed });
       expect(nextTo(garage, 'garage')).toEqual(expect.arrayContaining([null, 'hall']));
     }
@@ -151,7 +167,7 @@ describe('a house with joined rooms that changes', () => {
       for (const to of [{ x: house.x + house.w + WALL, y: house.y }, { x: house.x, y: house.y + house.h + WALL }]) {
         const moved = moveRoom(plan, 'bedroom', to);
         expect(nextTo(moved, 'bath'), `${seed}`).toEqual(['bedroom']);
-        expect(moved.floors.every(isAllReached)).toBe(true);
+        expect(cutOff(moved)).toEqual([]);
       }
     }
   });
@@ -177,7 +193,7 @@ describe('what cannot be', () => {
     };
     const loop = changed(rooms => { Object.assign(rooms[0], { inside: 'b' }); Object.assign(rooms[1], { inside: 'a', joins: [{ to: 'gone', by: 'door' }, { to: 'a', by: 'curtain' }] }); });
     expect(loop).not.toBe(null);
-    expect(moveRoom(loop!, 'b', { x: 400, y: 0 }).floors.every(isAllReached)).toBe(true);
+    expect(cutOff(moveRoom(loop!, 'b', { x: 400, y: 0 }))).toEqual([]);
     expect(changed(rooms => { rooms[0]['joins'] = [{ to: 3, by: 'door' }]; })).toBe(null);
     expect(changed(rooms => { rooms[0]['inside'] = 3; })).toBe(null);
   });

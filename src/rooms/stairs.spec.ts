@@ -8,6 +8,7 @@ import { readHousePlan } from './kept-plan.js';
 import { missingWays } from './missing-ways.js';
 import { moveRoom } from './move-room.js';
 import { PIECES, type PieceName } from './pieces.js';
+import { cutOff } from './reach.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
 const stairs = (to: string) => ({ to, by: 'stairs' }) as const;
@@ -58,12 +59,30 @@ describe('rooms of two floors that are told to be joined', () => {
     expect([missingWays(plan), roomsIn(plan).flatMap(flightsIn), plan.floors[0].doors.filter(({ between: [, b] }) => b !== null).length]).toEqual([[], [], 1]);
   });
 
+  it('need no other room there before them, and are left out where a room cannot be over all', () => {
+    const house = (...more: readonly HouseRoom[]): readonly HouseRoom[] => [{ id: 'hall', kind: 'hall' }, { id: 'bath', kind: 'bathroom' }, { id: 'kitchen', kind: 'kitchen' }, { id: 'office', kind: 'office' }, ...more];
+    for (const seed of SEEDS) {
+      const passage = housePlan({ rooms: house({ id: 'passage', kind: 'corridor', floor: 1, joins: [stairs('hall'), stairs('kitchen'), stairs('office')] }), seed });
+      const [balcony, later] = [undefined, housePlan({ rooms: [...house(), { id: 'balcony', kind: 'balcony' }], seed })].map(before => housePlan({ rooms: [...house(), { id: 'balcony', kind: 'balcony', joins: [stairs('cellar')] }, { id: 'cellar', kind: 'storage', floor: -1 }], seed, before }));
+      for (const plan of [passage, balcony, later]) expect(cutOff(plan)).toEqual([]);
+      expect(missingWays(passage).length).toBeLessThan(3);
+      expect(missingWays(balcony)).toEqual([]);
+    }
+  });
+
   it('have nothing standing or lying on them', () => {
     for (const rooms of [INN, TOWER, TWO]) {
       for (const seed of SEEDS) {
         for (const room of roomsIn(housePlan({ rooms, seed }))) {
           const climbs = room.things.filter(({ to }) => to !== undefined);
-          for (const one of climbs) for (const thing of room.things) if (thing !== one) expect(overlap(footOf(one), footOf(thing)), `${thing.name} in ${room.id} ${seed}`).toBe(false);
+          for (const one of climbs) {
+            const { x, y, w, h } = footOf(one);
+            for (const thing of room.things) {
+              if (thing === one) continue;
+              expect(overlap({ x, y, w, h }, footOf(thing)), `${thing.name} on stairs in ${room.id} ${seed}`).toBe(false);
+              if (PIECES[thing.name][2] > 0) expect(overlap({ x, y: y + h, w, h: 7 }, footOf(thing)), `${thing.name} before stairs in ${room.id} ${seed}`).toBe(false);
+            }
+          }
         }
       }
     }
@@ -77,6 +96,23 @@ describe('rooms of two floors that are told to be joined', () => {
       expect(missingIn(roomIn(plan, 'hall'))).toEqual([]);
     }
   });
+});
+
+it('leaves the floor before a door free of stairs', () => {
+  for (const rooms of [INN, TOWER, TWO]) {
+    for (const seed of SEEDS) {
+      for (const { rooms: all, doors } of housePlan({ rooms, seed }).floors) {
+        for (const { between, isAcross, x, y, length } of doors) {
+          for (const i of between) {
+            if (i === null) continue;
+            const room = all[i];
+            const [left, top] = isAcross ? [x, y < room.y ? room.y + FACE : room.y + room.height - 8] : [x < room.x ? room.x : room.x + room.width - 8, y];
+            for (const { name, x: at, y: foot } of flightsIn(room)) expect(overlap({ x: left, y: top, w: isAcross ? length : 8, h: isAcross ? 8 : length }, footOf({ name, x: at, y: foot })), `${room.id} ${seed}`).toBe(false);
+          }
+        }
+      }
+    }
+  }
 });
 
 describe('the stairwell', () => {
@@ -100,6 +136,14 @@ describe('the stairwell', () => {
     const all = { ...plan, floors: plan.floors.map(floor => ({ ...floor, rooms: floor.rooms.map(room => ({ ...room, things: [] })) })) };
     const upper = { ...all, floors: all.floors.filter(({ floor }) => floor >= 0) };
     expect(drawFloor(all, 0).pixels.data).toEqual(drawFloor(upper, 0).pixels.data);
+  });
+
+  it('goes up only to the floor above, where that has it as well', () => {
+    const floors = [...on(0, 'a'), ...on(1, 'b'), ...on(2, 'c'), ...on(3, 'd'), ...on(4, 'e')];
+    const plan = housePlan({ rooms: floors.map(room => (room.id === 'b' ? { ...room, joins: [stairs('c')] } : room.id === 'c' ? { ...room, joins: [stairs('d')] } : room)), seed: 1 });
+    expect(wellsIn(plan)).toEqual([0, 1, 3, 4]);
+    const lower = { ...plan, floors: plan.floors.filter(({ floor }) => floor < 3) };
+    expect(drawFloor(plan, 1).pixels.data).toEqual(drawFloor(lower, 1).pixels.data);
   });
 
   it('comes where told stairs have no room, and these are told of', () => {
@@ -130,6 +174,25 @@ describe('a house with stairs that changes', () => {
     }
   });
 
+  it('keeps its stairs when rooms are joined to theirs, whose doors go beside them', () => {
+    const rooms: readonly HouseRoom[] = [{ id: 'entrance', kind: 'entrance' }, { id: 'cellar', kind: 'storage', floor: -1, inside: 'entrance' }, { id: 'cell', kind: 'cell' }];
+    const more: readonly HouseRoom[] = (['bedroom', 'study', 'kitchen'] as const).map(kind => ({ id: kind, kind, joins: [{ to: 'entrance', by: 'door' }] }));
+    for (const seed of SEEDS) {
+      const before = housePlan({ rooms, seed });
+      const after = more.reduce((plan, _, i) => housePlan({ rooms: [...rooms, ...more.slice(0, i + 1)], before: plan }), before);
+      expect(placesOf(after)).toEqual(expect.arrayContaining(placesOf(before)));
+      expect(flightsIn(roomIn(after, 'entrance'))).toEqual(flightsIn(roomIn(before, 'entrance')));
+      expect(cutOff(after)).toEqual([]);
+    }
+  });
+
+  it('has its stairs where they were, not where they would be in a new one', () => {
+    const plan = housePlan({ rooms: TOWER, seed: 1 });
+    const [{ x, y }] = flightsIn(roomIn(plan, 'shop'));
+    const aside = { ...plan, floors: plan.floors.map(floor => ({ ...floor, rooms: floor.rooms.map(room => ({ ...room, things: room.things.filter(({ to }) => to !== undefined).map(thing => (room.x + thing.x === x && room.y + thing.y === y ? { ...thing, y: thing.y + 9 } : thing)) })) })) };
+    expect(flightsIn(roomIn(housePlan({ rooms: TOWER, before: aside }), 'shop'))).toEqual([expect.objectContaining({ x, y: y + 9 })]);
+  });
+
   it('gets stairs and a new floor for them, room by room', () => {
     for (const rooms of [INN, TOWER]) {
       for (const seed of SEEDS) {
@@ -148,6 +211,17 @@ describe('a house with stairs that changes', () => {
     const before = housePlan({ rooms: plain, seed: 2 });
     expect(wellsIn(before)).toEqual([-1, 0, 1]);
     expect(wellsIn(housePlan({ rooms: INN, before }))).toEqual([-1, 0, 1]);
+  });
+
+  it('has no room that one cannot get to after one is moved, which stays nearer for that', () => {
+    const joined: readonly HouseRoom[] = [{ id: 'hall', kind: 'hall' }, { id: 'passage', kind: 'corridor', floor: 1, joins: [stairs('hall')] }, { id: 'a', kind: 'bedroom', floor: 1 }, { id: 'b', kind: 'bedroom', floor: 1 }];
+    for (const rooms of [joined, joined.map(({ id, kind, floor }) => ({ id, kind, floor }))]) {
+      for (const seed of SEEDS) {
+        const plan = housePlan({ rooms, seed });
+        const { x, y } = roomIn(plan, 'a');
+        for (const [dx, dy] of [[250, 0], [-350, 0], [0, 300], [0, -250]]) expect(cutOff(moveRoom(plan, 'a', { x: x + dx, y: y + dy }))).toEqual([]);
+      }
+    }
   });
 
   it('has a room with stairs go only where it still is over the other, as near as it can', () => {

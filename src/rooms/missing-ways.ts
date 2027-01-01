@@ -1,26 +1,45 @@
-import type { JoinName } from '../room-ways.js';
-import type { HousePlan, PlannedDoor } from './house-plan.js';
+import type { ExitName, JoinName } from '../room-ways.js';
+import type { FloorPlan, HousePlan, PlannedDoor, PlannedRoom } from './house-plan.js';
 import { Ties } from './ties.js';
 
-/** A way between two rooms that was told and that the house does not have. */
-export interface MissingWay {
-  /** The `id` of the one room, and of the other. */
+/** A way that was told and that the house does not have. */
+export type MissingWay = MissingJoin | MissingExit;
+
+/** Between two rooms, by the `id` of each. */
+export interface MissingJoin {
   readonly room: string;
   readonly to: string;
   readonly by: JoinName;
+  readonly isExit?: false;
 }
 
-/** What was told of the ways between rooms and is not there, as rooms that are not beside each other have no door, and no stairs where none of the one is over the other: three that are all to be joined, or one that is to be joined to many. One can walk to every room all the same. */
+/** Out of the house, from a room to one of its `exits`. */
+export interface MissingExit {
+  readonly room: string;
+  readonly to: string;
+  readonly by: ExitName;
+  readonly isExit: true;
+}
+
+/** What was told of the ways of the rooms and is not there, as rooms that are not beside each other have no door, and no stairs where none of the one is over the other: three that are all to be joined, or one that is to be joined to many. A room with others on all sides has no door that leads out. One can walk to every room all the same. */
 export function missingWays({ floors }: HousePlan): readonly MissingWay[] {
   const rooms = floors.flatMap(floor => floor.rooms.map(room => ({ ...room, floor })));
   const ties = new Ties(rooms);
-  return rooms.flatMap((room, i) => rooms.slice(i + 1).flatMap((other): readonly MissingWay[] => {
-    const by = ties.between(room.id, other.id);
-    if (by === null || room.id === null || other.id === null) return [];
-    const isThere = room.floor !== other.floor ? room.things.some(({ to }) => to === other.id) : room.floor.doors.some(door => isBetween(door, room.floor.rooms.findIndex(({ id }) => id === room.id), room.floor.rooms.findIndex(({ id }) => id === other.id)) && isLike(door, by));
-    return isThere ? [] : [{ room: room.id, to: other.id, by }];
-  }));
+  return rooms.flatMap((room, i): readonly MissingWay[] => {
+    const { id, floor } = room;
+    if (id === null) return [];
+    const joins = rooms.slice(i + 1).flatMap((other): readonly MissingJoin[] => {
+      const by = ties.between(id, other.id);
+      if (by === null || other.id === null) return [];
+      const isThere = floor !== other.floor ? room.things.some(({ to }) => to === other.id) : floor.doors.some(door => isBetween(door, placeOf(floor, room), placeOf(floor, other)) && isLike(door, by));
+      return isThere ? [] : [{ room: id, to: other.id, by }];
+    });
+    const exits = ties.exitsOf(id).filter(({ to }) => !room.things.some(({ exit }) => exit === to) && !floor.doors.some(({ between: [from], exit }) => exit === to && from === placeOf(floor, room)));
+    return [...joins, ...exits.map(({ to, by }) => ({ room: id, to, by, isExit: true as const }))];
+  });
 }
+
+const placeOf = ({ rooms }: FloorPlan, room: Pick<PlannedRoom, 'id'>) => rooms.findIndex(({ id }) => id === room.id);
 
 function isBetween({ between: [a, b] }: PlannedDoor, one: number, other: number): boolean {
   return a === one && b === other || a === other && b === one;

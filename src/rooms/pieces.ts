@@ -18,6 +18,8 @@ export const PIECES = {
   rug: [48, 26, 0], runner: [72, 16, 0], plant: [15, 5, 19], vase: [9, 6, 14], screen: [36, 3, 21], altar: [36, 11, 14], statue: [15, 9, 28], candles: [11, 5, 14], burner: [15, 9, 12], lamp: [9, 6, 21],
   // To climb: from the one into the other, and so both at the same place of their floors.
   stairsUp: [26, 18, 14], stairsDown: [26, 18, 0],
+  // To get out of the house by.
+  hatch: [26, 18, 0], tunnel: [24, 1, 20],
   // Outside, and what one drives.
   well: [25, 15, 20], tree: [13, 8, 38], planter: [30, 6, 8], laundry: [35, 3, 21], stoneLamp: [11, 7, 15], cart: [34, 20, 6], cartAlong: [25, 36, 5],
   car: [34, 44, 6], carBack: [34, 44, 6], carEast: [52, 22, 13], carWest: [52, 22, 13], rover: [36, 30, 6], roverBack: [36, 30, 6], roverEast: [42, 22, 11], roverWest: [42, 22, 11],

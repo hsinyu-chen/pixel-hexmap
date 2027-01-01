@@ -1,8 +1,8 @@
 import type { RoomKind } from '../room-kinds.js';
 import type { WantedThing } from '../room-things.js';
-import type { RoomJoin } from '../room-ways.js';
+import type { RoomExit, RoomJoin } from '../room-ways.js';
 import type { StyleId } from '../styles.js';
-import type { PieceName } from './pieces.js';
+import { PIECES, isPieceName, type PieceName } from './pieces.js';
 
 /** How many pixels of a plan make a step of its rooms, half a metre. */
 export const STEP = 8;
@@ -41,6 +41,7 @@ export interface PlannedRoom {
   /** What was told of its ways to other rooms, which its doors go by. */
   readonly joins?: readonly RoomJoin[];
   readonly inside?: string;
+  readonly exits?: readonly RoomExit[];
 }
 
 /** A point of a plan, in its pixels. */
@@ -60,6 +61,8 @@ export interface RoomThing {
   readonly of?: number;
   /** The `id` of the room that stairs lead to. */
   readonly to?: string;
+  /** Where one gets by a hole in the floor or in a wall that is no part of the house. */
+  readonly exit?: string;
 }
 
 export interface PlannedDoor {
@@ -73,11 +76,31 @@ export interface PlannedDoor {
   readonly length: number;
   /** An opening has no door in it. */
   readonly isOpen: boolean;
-  /** What a door is that is none as usual: one of iron. */
-  readonly look?: 'heavy';
+  /** What a door is that is none as usual: one of iron, or the lock that a craft is made fast to. */
+  readonly look?: 'heavy' | 'dock';
+  /** Where one gets by it that is no part of the house, by the `to` of the room's `exits`. */
+  readonly exit?: string;
 }
 
 /** The room with a point of the plan in it; null on a wall and outside. */
 export function roomAt({ rooms }: FloorPlan, { x, y }: PlanPoint): PlannedRoom | null {
   return rooms.find(room => x >= room.x && y >= room.y && x < room.x + room.width && y < room.y + room.height) ?? null;
+}
+
+/** How far beside a way out a point still is on it, in pixels: a door is no more than its wall is thick. */
+const BESIDE = 5;
+
+/** Where the way out leads that is at a point of the plan, by the `to` of the room's `exits`; null where there is none. */
+export function exitAt({ rooms, doors }: FloorPlan, { x, y }: PlanPoint): string | null {
+  const isAt = (left: number, top: number, width: number, height: number) => x >= left - BESIDE && y >= top - BESIDE && x < left + width + BESIDE && y < top + height + BESIDE;
+  const door = doors.find(one => one.exit !== undefined && isAt(one.x, one.y, one.isAcross ? one.length : WALL, one.isAcross ? WALL : one.length));
+  if (door) return door.exit!;
+  for (const room of rooms) {
+    for (const { name, x: left, y: foot, exit } of room.things) {
+      if (exit === undefined || !isPieceName(name)) continue;
+      const [wide, deep, above] = PIECES[name];
+      if (isAt(room.x + left, room.y + foot - deep - above, wide, deep + above)) return exit;
+    }
+  }
+  return null;
 }
