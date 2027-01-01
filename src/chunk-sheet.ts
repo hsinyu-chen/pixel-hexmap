@@ -1,8 +1,9 @@
+import { emptyLike, putPiece, type PictureSize } from './canvases.js';
 import { WAVES, type ChunkPart } from './chunk-painter.js';
 import { layFilters, layLights, layersOf, type FilterLayer } from './filter-layers.js';
 import type { LitPicture } from './hdr-lights.js';
 import type { PixelBox } from './hex-scene.js';
-import { MapCanvases, emptyLike, putPiece, type PictureSize } from './map-canvases.js';
+import { MapCanvases } from './map-canvases.js';
 import type { MapFilter, PartFilter } from './map-filter.js';
 import { chunksIn, type ChunkSpot, type ViewLevels } from './view-levels.js';
 

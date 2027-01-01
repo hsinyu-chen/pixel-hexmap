@@ -1,7 +1,7 @@
+import type { PictureSize } from './canvases.js';
 import { FAR_VIEWS, type FarView } from './far-view.js';
 import { PAD, mapSpan, type CellRect, type GridSize } from './hex-layout.js';
 import type { PixelBox } from './hex-scene.js';
-import type { PictureSize } from './map-canvases.js';
 import type { Box } from './tile-box.js';
 import { CELL_SIDE } from './tile-recipe.js';
 

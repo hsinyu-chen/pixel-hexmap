@@ -1,0 +1,52 @@
+:host {
+  display: grid;
+  gap: 1rem;
+}
+
+section {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+label span {
+  color: var(--faint-ink);
+}
+
+.toggle input {
+  width: 1.15em;
+  height: 1.15em;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.main, .ready [aria-pressed=true] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper-light);
+  font-weight: 600;
+}
+
+.main:hover:not(:disabled), .ready [aria-pressed=true]:hover {
+  background: #8a3420;
+}
+
+.remove {
+  border-color: var(--accent);
+  color: var(--accent);
+}

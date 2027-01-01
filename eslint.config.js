@@ -4,10 +4,10 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 /** The files behind the light entry, `src/index.ts`. */
-const LIGHT_FILES = ['cell-source', 'farther-source', 'hex-layout', 'hex-map', 'looks', 'map-filter', 'place-kinds', 'quarter-kinds', 'styles', 'tile-fields', 'tile-pieces', 'tile-recipe', 'tile-terms', 'tile-values'];
+const LIGHT_FILES = ['cell-source', 'farther-source', 'hex-layout', 'hex-map', 'looks', 'map-filter', 'place-kinds', 'quarter-kinds', 'room-kinds', 'styles', 'tile-fields', 'tile-pieces', 'tile-recipe', 'tile-terms', 'tile-values'];
 
 /** What else is behind `src/prompt.ts` for a look, of whose answer it draws single things, and for places. */
-const PROMPT_FILES = ['look-answer', 'look-prompts', 'place-subjects', 'tile-mound', 'tile-lights', 'tile-noise', 'tile-peak', 'tile-pixels', 'tile-rises', 'tile-sprite', 'tile-summits'];
+const PROMPT_FILES = ['look-answer', 'look-prompts', 'place-subjects', 'room-subjects', 'tile-mound', 'tile-lights', 'tile-noise', 'tile-peak', 'tile-pixels', 'tile-rises', 'tile-sprite', 'tile-summits'];
 
 /** Bars every import but those `allowed`, a regular expression of how they start. */
 const only = allowed => ({
@@ -19,6 +19,10 @@ const only = allowed => ({
 const RANDOM_BASE = ['quarter-kinds', 'bridge-ground', 'hex-layout', 'hex-map', 'tile-ground', 'tile-noise', 'tile-values'];
 /** What else is behind `src/prompt.ts` for a map: it loads neither the ready-made pictures nor what draws. */
 const MAP_FILES = ['answer-schema', 'answer-values', 'map-answer', 'map-prompts', 'map-steps', 'town-answer', 'town-prompts', 'world-answer', 'world-prompts', 'world-said', 'world-where'];
+/** The files in `src/rooms` that a plan is made with, which is the same in every browser. */
+const PLAN_FILES = ['blocks', 'doors', 'furnish', 'furnishings', 'house', 'house-plan', 'layout', 'pieces', 'room-families', 'spaces'];
+/** What `src/rooms` is made on: neither the built-in looks nor what draws maps. */
+const ROOMS_BASE = ['canvases', 'hdr-lights', 'random/chance', 'room-kinds', 'styles', 'tile-noise', 'tile-pixels', 'tile-values'];
 /** The functions of `Math` whose last digit is not the same in every browser, and the one that is never the same. */
 const VARYING_MATH = [
   'acos', 'acosh', 'asin', 'asinh', 'atan', 'atan2', 'atanh', 'cbrt', 'cos', 'cosh', 'exp', 'expm1', 'hypot', 'log', 'log10', 'log1p', 'log2', 'pow', 'random', 'sin', 'sinh', 'tan', 'tanh',
@@ -63,7 +67,24 @@ export default defineConfig([
     }),
   })),
   {
-    files: ['src/random/*.ts', ...[...RANDOM_BASE, ...MAP_FILES].map(name => `src/${name}.ts`)],
+    files: ['src/rooms/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: imports(only('\\.{1,2}/(?!\\.\\.)'), {
+      regex: `^\\.\\./(?!(${ROOMS_BASE.join('|')})\\.js$)`,
+      allowTypeImports: true,
+      message: 'Rooms load only `ROOMS_BASE`: not the built-in looks, which are large. Use `import type`, or add the file there.',
+    }),
+  },
+  {
+    files: PLAN_FILES.map(name => `src/rooms/${name}.ts`),
+    rules: imports(only('\\.{1,2}/(?!\\.\\.)'), {
+      regex: `^(\\.\\./(?!(${ROOMS_BASE.join('|')})\\.js$)|\\./(?!(${PLAN_FILES.join('|')})\\.js$))`,
+      allowTypeImports: true,
+      message: 'A plan is made without what draws it, so that it can be made where nothing is drawn. Use `import type`, or add the file to `PLAN_FILES`.',
+    }),
+  },
+  {
+    files: ['src/random/*.ts', ...PLAN_FILES.map(name => `src/rooms/${name}.ts`), ...[...RANDOM_BASE, ...MAP_FILES].map(name => `src/${name}.ts`)],
     rules: {
       'no-restricted-properties': ['error', ...VARYING_MATH.map(property => ({ object: 'Math', property, message: 'Browsers differ in its last digit, and a map is to be the same in all of them.' }))],
       'no-restricted-syntax': ['error', ...['BinaryExpression[operator="**"]', 'AssignmentExpression[operator="**="]'].map(selector => ({ selector, message: 'Browsers differ in the last digit of a power; multiply.' }))],

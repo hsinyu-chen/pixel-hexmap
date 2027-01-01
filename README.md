@@ -36,6 +36,7 @@ The package is ESM with types, for any current browser and Node 24 or later.
 | `pixel-hexmap/gestures` | Tells of [dragging and zooming](docs/en/on-a-page.md#dragging-and-zooming) with the wheel, a mouse, a pen and fingers. Tiny, and draws nothing. |
 | `pixel-hexmap/worker` | What a worker of [`HexView`](docs/en/on-a-page.md#large-maps) runs. Most bundlers find it by themselves. |
 | `pixel-hexmap/random` | Makes [random maps](docs/en/random-maps.md) from a seed, and the map of [a world that is known already](docs/en/random-maps.md#a-world-that-is-known-already). Small as well. |
+| `pixel-hexmap/rooms` | Lays out, furnishes and draws [the rooms inside houses](docs/en/rooms.md). |
 | `pixel-hexmap/testing` | Helps to test a page that draws maps. Needs `vitest`. |
 
 ## A map in the browser
@@ -114,6 +115,7 @@ All else is in the [guides](docs/en/README.md), one topic a page, with the [limi
 | [Random maps](docs/en/random-maps.md) | Maps from a seed, the map of a world that is written down, and maps that grow |
 | [The land from close up](docs/en/closer.md) | Streets, quarters and buildings of the towns of a map, at 150 metres a cell |
 | [Cities](docs/en/cities.md) | What a city is like where: rich or poor, lively or quiet, and what its quarters are for |
+| [Rooms inside houses](docs/en/rooms.md) | The floors of an inn, a home or a ship, laid out and furnished, that can grow |
 | [Day, night, fog and water](docs/en/light-and-water.md) | Filters for the time of day and for fog, lights, HDR, and water that moves |
 | [Places](docs/en/places.md) | Small pictures of towns, lighthouses, ruins and other places |
 | [Maps on a page](docs/en/on-a-page.md) | Clicks, changes, dragging and zooming, and maps of any size |

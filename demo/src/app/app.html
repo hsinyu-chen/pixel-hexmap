@@ -1,9 +1,11 @@
 <header class="top">
   <h1><img src="logo.svg" alt="pixel-hexmap" width="284" height="32"></h1>
-  <p>{{ words().intro }} @if (!state.near()) { {{ words().introPaint }} }</p>
+  <p>{{ words().intro }} @if (!state.near() && !isInside()) { {{ words().introPaint }} }</p>
   <nav [attr.aria-label]="words().map">
     <button type="button" (click)="save()">{{ words().savePicture }}</button>
-    <button type="button" class="main" (click)="share()">{{ words().copyLink }}</button>
+    @if (!isInside()) {
+      <button type="button" class="main" (click)="share()">{{ words().copyLink }}</button>
+    }
     @for (other of otherLanguages(); track $index) {
       <button type="button" [lang]="other.id" (click)="language.choose(other.id)">{{ other.name }}</button>
     }
@@ -14,7 +16,10 @@
 </header>
 
 <main #main>
-  <app-map-stage />
+  @if (isInside()) {
+    @defer (on immediate) { <app-house-stage #house class="inside" /> }
+  }
+  <app-map-stage [inert]="isInside()" />
 
   @if (state.near()) {
     <p class="data">{{ nearMaps.hasFailed() ? words().onlyFromFar : words().toLookAt }}</p>
@@ -23,16 +28,10 @@
     <p class="data">{{ words().dataOf(owners) }} <button type="button" class="plain" (click)="goToTab('ready')">{{ words().inFull }}</button></p>
   }
 
-  <div class="bar" role="group" [attr.aria-label]="words().view">
+  <div class="bar" role="group" [inert]="isInside()" [attr.aria-label]="words().view">
     <label class="toggle"><input type="checkbox" [disabled]="state.near() !== null" [checked]="state.fog()" (change)="state.fog.set(!state.fog())"> {{ words().fog }}</label>
     <app-choice [label]="words().timeOfDay" [options]="times" [names]="words().times" [value]="day.time()" (valueChange)="day.choose($event)" />
-    @if (hdr.isOffered()) {
-      <label class="toggle"><input type="checkbox" aria-describedby="hdr-warning" [checked]="hdr.isOn()" (change)="hdr.turn(!hdr.isOn())"> {{ words().hdrLights }}</label>
-      <p id="hdr-warning" class="warning" [hidden]="!hdr.isOn()">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1ZM8 6.5v3.5M8 11.4v1.2" /></svg>
-        {{ words().hdrWarning }}
-      </p>
-    }
+    <app-hdr-switch />
     <label class="toggle">
       <input type="checkbox" [disabled]="state.lessMotion()" [checked]="state.waterMoves() && !state.lessMotion()" (change)="state.waterMoves.set(!state.waterMoves())">
       {{ words().movingWater }}{{ state.lessMotion() ? words().lessMotion : '' }}
@@ -64,6 +63,9 @@
       @case ('ready') { <app-map-shelf (chosen)="openReady($event)" /> }
       @case ('style') { <app-style-picker /> }
       @case ('recipe') { <app-recipe-editor /> }
+      @case ('house') {
+        @defer (on immediate) { <app-house-maker /> } @error { <p role="alert">{{ words().failures('').notLoaded }}</p> }
+      }
     }
   </div>
 </aside>

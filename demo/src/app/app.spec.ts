@@ -86,8 +86,8 @@ describe('App', () => {
   const status = () => host.querySelector('[role=status]')!.textContent;
 
   it.each([
-    ['English', 'Paint'], ['English', 'Map'], ['English', 'Gallery'], ['English', 'Style'], ['English', 'Recipe'],
-    ['中文', '畫地圖'], ['中文', '新地圖'], ['中文', '現成地圖'], ['中文', '風格'], ['中文', '配方'],
+    ['English', 'Paint'], ['English', 'Map'], ['English', 'Gallery'], ['English', 'Style'], ['English', 'Recipe'], ['English', 'Inside'],
+    ['中文', '畫地圖'], ['中文', '新地圖'], ['中文', '現成地圖'], ['中文', '風格'], ['中文', '配方'], ['中文', '室內'],
   ])('has nothing axe finds in %s, with %s open', async (language, tab) => {
     if (language === '中文') await click('nav button', language);
     state.copy();
@@ -100,7 +100,7 @@ describe('App', () => {
   });
 
   it('offers HDR lights where they work, with a warning beside them for as long as they are on', async () => {
-    const box = () => host.querySelector<HTMLInputElement>('[aria-describedby=hdr-warning]');
+    const box = () => host.querySelector<HTMLInputElement>('app-hdr-switch input');
     expect(box()).toBeNull();
     const hdrScreen = Object.assign(new EventTarget(), { matches: true });
     const { matchMedia } = window;
@@ -117,7 +117,7 @@ describe('App', () => {
     expect(box()).toBeNull();
     lit.mockResolvedValue(true);
     await again();
-    const warning = () => host.querySelector<HTMLElement>('#hdr-warning')!;
+    const warning = () => host.querySelector<HTMLElement>('app-hdr-switch p')!;
     expect([box()!.checked, warning().hidden, warning().textContent.includes('OLED')]).toEqual([true, false, true]);
     const { violations } = await axe.run(host, { rules: { 'color-contrast': { enabled: false } } });
     expect(violations.map(({ id }) => id)).toEqual([]);
@@ -407,11 +407,11 @@ describe('App', () => {
   });
 
   it('moves between the tabs with the arrow keys', async () => {
-    expect(all('[role=tab]').map(({ textContent }) => textContent)).toEqual(['Paint', 'Map', 'Gallery', 'Style', 'Recipe']);
+    expect(all('[role=tab]').map(({ textContent }) => textContent)).toEqual(['Paint', 'Map', 'Gallery', 'Style', 'Recipe', 'Inside']);
     await click('[role=tab]', 'Paint');
     all('[role=tab]', 'Paint')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     await fixture.whenStable();
-    expect(selected()).toBe('Recipe');
+    expect(selected()).toBe('Inside');
   });
 
   it('tells what is wrong in the recipe', async () => {

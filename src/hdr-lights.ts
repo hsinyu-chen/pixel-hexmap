@@ -1,6 +1,6 @@
+import { resized, type PictureSize } from './canvases.js';
 import type { LightPainter } from './gpu-lights.js';
 import type { PixelBox } from './hex-scene.js';
-import { resized, type PictureSize } from './map-canvases.js';
 
 /** Matches while the window is on a screen with HDR turned on. */
 const HDR_SCREEN = '(dynamic-range: high)';

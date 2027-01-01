@@ -1,0 +1,249 @@
+import type { Chance } from '../random/chance.js';
+import type { RoomKind } from '../room-kinds.js';
+import { clamp } from '../tile-values.js';
+import { around, canJoin, hasRoomForDoor, overlap, sharedWall, type Block, type Box } from './blocks.js';
+import { MAIN_KINDS, SPACES } from './spaces.js';
+
+export interface WantedRoom {
+  /** null for a corridor that nobody told of and that lost its place. */
+  readonly id: string | null;
+  readonly kind: RoomKind;
+}
+
+export interface WantedFloor {
+  readonly isGround: boolean;
+  /** What has its place already. */
+  readonly placed: readonly Block[];
+  readonly wanted: readonly WantedRoom[];
+  /** Where the stairwell is on the other floors, or whether there is one at all. */
+  readonly stairs: Box | boolean;
+  /** What has to stay free, such as the ground before a door to the outside. */
+  readonly free: readonly Box[];
+  /** What the other floors cover, which this one does not go far past. */
+  readonly under: Box | null;
+}
+
+/** How many doors a room can have besides its own, for those that lead on. */
+const DOORS: Partial<Record<RoomKind, number>> = { corridor: 99, courtyard: 7, hall: 5, living: 4, shop: 3, bar: 3, entrance: 2, stairs: 2, dining: 1 };
+/** From how many rooms on a floor has a corridor besides its main room. */
+const MANY = 5;
+/** How long the stretch is by which a corridor grows. */
+const STRETCH = 12;
+/** What a place costs, in steps of the outside of the house: for each step that the house gets wider or deeper, that the room is not as large as usual, and that is left to chance; for a gap too narrow for anything; for a wall that is nearly in line with another; for a balcony behind the house, where nothing of its rail is seen, and an entrance there; and for a door to what it is not best beside. A place between parts of the floor that have no way to each other, as after a room was dropped somewhere, is worth a long way. */
+const COST = { wider: 0.7, size: 0.55, chance: 2.5, gap: 9, uneven: 2.2, other: 5, down: 1.5, behind: 8, between: 40 } as const;
+const NARROW = 4;
+/** How wide and how deep a corridor is at least that is only a way between two parts of a floor, and how long it can be. */
+const [WAY_ACROSS, WAY_DEEP, WAY_LONG] = [5, 7, 30];
+
+/** Finds a place for all rooms of a floor, each beside one that it can have its door to. What has its place keeps it. */
+export function laidOut(floor: WantedFloor, chance: Chance): readonly Block[] {
+  return new Layout(floor, chance).blocks;
+}
+
+class Layout {
+  readonly blocks: Block[];
+  private readonly rollAt;
+  private readonly free: Box[];
+  /** Where the walls are that go down the plan, and those that go across it. */
+  private lefts: ReadonlySet<number> = new Set();
+  private tops: ReadonlySet<number> = new Set();
+  private parts: readonly (readonly Block[])[] = [];
+
+  constructor(private readonly floor: WantedFloor, chance: Chance) {
+    this.rollAt = chance.rollsAt();
+    this.blocks = [...floor.placed];
+    this.free = [...floor.free];
+    const wanted = [...floor.wanted].sort((a, b) => SPACES[a.kind].rank - SPACES[b.kind].rank);
+    this.begin(wanted);
+    this.addStairs();
+    if (!this.has('corridor') && !wanted.some(({ kind }) => kind === 'corridor') && this.isLarge()) this.addCorridor();
+    for (const room of wanted) this.add(room);
+    for (let way = this.wayBetween(); way; way = this.wayBetween()) this.blocks.push(way);
+  }
+
+  private has(kind: RoomKind): boolean {
+    return this.blocks.some(block => block.kind === kind);
+  }
+
+  private isLarge(): boolean {
+    return [...this.blocks, ...this.floor.wanted].filter(({ kind }) => !MAIN_KINDS.some(main => main === kind) && kind !== 'stairs').length >= MANY;
+  }
+
+  /** The first room of a floor that has none yet: takes it out of `wanted`. */
+  private begin(wanted: WantedRoom[]): void {
+    const { stairs, isGround } = this.floor;
+    if (typeof stairs === 'object' && !this.has('stairs')) this.blocks.push({ id: null, kind: 'stairs', ...stairs });
+    if (wanted.length === 0 || this.blocks.some(({ kind }) => kind !== 'stairs')) return;
+    const main = wanted.findIndex(({ kind }) => (isGround ? MAIN_KINDS.some(one => one === kind) : false) || kind === 'corridor');
+    const first = main >= 0 ? wanted.splice(main, 1)[0] : wanted.length === 1 && !stairs ? wanted.splice(0, 1)[0] : { id: null, kind: 'corridor' as const };
+    if (this.blocks.length > 0) {
+      this.place(first);
+      if (first.kind !== 'entrance') this.keepFront(this.blocks[this.blocks.length - 1]);
+      return;
+    }
+    const { across: [, w], deep: [, h] } = SPACES[first.kind];
+    this.blocks.push({ ...first, x: 0, y: 0, w: first.kind === 'corridor' ? this.corridorLength() : w, h });
+    this.keepFront(this.blocks[0]);
+  }
+
+  private addStairs(): void {
+    if (this.floor.stairs === true && !this.has('stairs')) this.place({ id: null, kind: 'stairs' });
+  }
+
+  private add(room: WantedRoom): void {
+    const own = room.id === null ? -1 : this.blocks.findIndex(({ id, kind }) => id === null && kind === room.kind);
+    if (own >= 0) this.blocks[own] = { ...this.blocks[own], id: room.id };
+    else this.place(room);
+  }
+
+  /** As long as half of the rooms that are to lie along it, of which there are some on both sides. */
+  private corridorLength(): number {
+    const along = this.floor.wanted.filter(({ kind }) => !SPACES[kind].leadsOn).reduce((sum, { kind }) => sum + SPACES[kind].across[1], 0);
+    const [least, , most] = SPACES.corridor.across;
+    return clamp(Math.ceil(along / 2) + 2, least, most);
+  }
+
+  private addCorridor(): void {
+    const ends = this.blocks.filter(({ kind }) => kind === 'corridor').flatMap(({ x, y, w, h }) => [x + w, x - STRETCH].map(at => ({ id: null, kind: 'corridor' as const, x: at, y, w: STRETCH, h })));
+    const end = ends.find(block => this.isFree(block));
+    if (end) this.blocks.push(end);
+    else this.place({ id: null, kind: 'corridor' });
+  }
+
+  private place(room: Pick<Block, 'id' | 'kind'>): void {
+    let best = this.bestFor(room, true);
+    if (!best && room.kind !== 'corridor' && room.kind !== 'stairs') {
+      this.addCorridor();
+      best = this.bestFor(room, true);
+    }
+    best ??= this.bestFor(room, false)!;
+    this.blocks.push(best);
+    if (room.kind === 'entrance' || room.kind === 'airlock') this.keepFront(best);
+  }
+
+  /** Keeps the ground before the south wall of a room free, where the door to the outside is. */
+  private keepFront({ kind, x, y, w, h }: Block): void {
+    if (!this.floor.isGround) return;
+    if (kind === 'entrance') this.free.length = this.floor.free.length;
+    this.free.push({ x: x + Math.floor(w / 2) - 2, y: y + h, w: 4, h: 4 });
+  }
+
+  private isFree(box: Box): boolean {
+    return !this.blocks.some(block => overlap(block, box)) && !this.free.some(free => overlap(free, box));
+  }
+
+  /** Finds the lines of the walls and the parts of the floor that there are now. */
+  private look(): void {
+    this.lefts = new Set(this.blocks.flatMap(({ x, w }) => [x, x + w]));
+    this.tops = new Set(this.blocks.flatMap(({ y, h }) => [y, y + h]));
+    this.parts = partsOf(this.blocks);
+  }
+
+  /** To how many parts of the floor a room can have a door. */
+  private partsAt(box: Box): number {
+    return this.parts.filter(part => part.some(other => doorIn(other, box))).length;
+  }
+
+  /** The smallest corridor between parts of the floor that have no way to each other, or null. */
+  private wayBetween(): Block | null {
+    this.look();
+    if (this.parts.length < 2) return null;
+    const rows = stretches(this.tops, WAY_DEEP);
+    let best: Block | null = null;
+    for (const [x, w] of stretches(this.lefts, WAY_ACROSS)) {
+      for (const [y, h] of rows) {
+        if (best && w * h >= best.w * best.h) continue;
+        const block = { id: null, kind: 'corridor' as const, x, y, w, h };
+        if (this.isFree(block) && this.partsAt(block) > 1) best = block;
+      }
+    }
+    return best;
+  }
+
+  /** The best place for a room, beside one that it can have its door to or beside any. */
+  private bestFor(room: Pick<Block, 'id' | 'kind'>, hasHost: boolean): Block | null {
+    const { across, deep } = SPACES[room.kind];
+    const widths = room.kind === 'corridor' ? [this.corridorLength()] : span(across);
+    const hosts = hasHost ? this.blocks.filter(({ kind }) => this.canHost(kind, room.kind)).filter(block => this.doorsOf(block) < (DOORS[block.kind] ?? 1)) : this.blocks;
+    this.look();
+    let best: Block | null = null;
+    let least = Infinity;
+    for (const host of hosts) {
+      for (const w of widths) {
+        for (const h of span(deep)) {
+          const columns = [...this.lefts].flatMap(x => [x, x - w]);
+          const rows = [...this.tops].flatMap(y => [y, y - h]);
+          const places = [
+            ...columns.flatMap(x => [host.y - h, host.y + host.h].map(y => ({ x, y }))),
+            ...rows.flatMap(y => [host.x - w, host.x + host.w].map(x => ({ x, y }))),
+          ];
+          for (const at of places) {
+            const block = { ...room, ...at, w, h };
+            const wall = sharedWall(block, host);
+            if (!wall || hasHost && !hasRoomForDoor(wall) || !this.isFree(block)) continue;
+            const cost = this.costOf(block, host.kind, wall.isAcross);
+            if (cost < least) [best, least] = [block, cost];
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  private canHost(host: RoomKind, kind: RoomKind): boolean {
+    return canJoin(host, kind) && (!!SPACES[host].leadsOn || !!SPACES[kind].beside?.includes(host));
+  }
+
+  private doorsOf(block: Block): number {
+    return this.blocks.filter(other => other !== block && !(SPACES[other.kind].rank < SPACES[block.kind].rank) && canJoin(other.kind, block.kind) && doorIn(other, block)).length;
+  }
+
+  private costOf(block: Block, host: RoomKind, isAcross: boolean): number {
+    const { across, deep, beside } = SPACES[block.kind];
+    const touching = this.blocks.reduce((sum, other) => sum + (sharedWall(block, other)?.length ?? 0), 0);
+    const before = around([...this.blocks, ...(this.floor.under ? [this.floor.under] : [])]);
+    const after = around([before, block]);
+    const gaps = this.blocks.filter(other => isNarrowGap(block, other)).length;
+    const uneven = [[block.x, this.lefts], [block.x + block.w, this.lefts], [block.y, this.tops], [block.y + block.h, this.tops]] as const;
+    const isBehind = (block.kind === 'balcony' || block.kind === 'entrance') && this.blocks.some(other => other.y === block.y + block.h && sharedWall(block, other));
+    const pick = beside ? beside.indexOf(host) : 0;
+    return 2 * (block.w + block.h - touching) + COST.wider * (after.w - before.w + after.h - before.h) + COST.size * (Math.abs(block.w - across[1]) + Math.abs(block.h - deep[1]))
+      + COST.gap * gaps + COST.uneven * uneven.filter(([at, lines]) => isNearlyIn(at, lines)).length + COST.other * (pick < 0 ? 1 : pick * 0.2) + (isAcross ? 0 : COST.down) + (isBehind ? COST.behind : 0) - COST.between * Math.max(0, this.partsAt(block) - 1) + COST.chance * this.rollAt(block.x * 64 + block.w, block.y * 64 + block.h);
+  }
+}
+
+function doorIn(a: Box, b: Box): boolean {
+  const wall = sharedWall(a, b);
+  return !!wall && hasRoomForDoor(wall);
+}
+
+/** The blocks by where one can walk to from each. */
+function partsOf(blocks: readonly Block[]): readonly (readonly Block[])[] {
+  let parts: readonly (readonly Block[])[] = [];
+  for (const block of blocks) {
+    const near = parts.filter(part => part.some(other => doorIn(other, block)));
+    parts = [...parts.filter(part => !near.includes(part)), [block, ...near.flat()]];
+  }
+  return parts;
+}
+
+/** From where to where something can go along a way: from one line to another, or as short as it can be to one side of a line. */
+function stretches(lines: ReadonlySet<number>, least: number): readonly (readonly [from: number, length: number])[] {
+  const all = [...lines];
+  return all.flatMap(from => [[from, least], [from - least, least], ...all.filter(to => to - from > least && to - from <= WAY_LONG).map(to => [from, to - from] as const)] as const);
+}
+
+function span([least, , most]: readonly [number, number, number]): number[] {
+  return Array.from({ length: most - least + 1 }, (_, i) => least + i);
+}
+
+/** Whether there is no wall at `at`, but one just beside that. */
+function isNearlyIn(at: number, walls: ReadonlySet<number>): boolean {
+  return !walls.has(at) && [-2, -1, 1, 2].some(off => walls.has(at + off));
+}
+
+/** Whether there is a gap between two blocks that nothing fits in. */
+function isNarrowGap(a: Box, b: Box): boolean {
+  const [across, down] = [Math.max(a.x - b.x - b.w, b.x - a.x - a.w), Math.max(a.y - b.y - b.h, b.y - a.y - a.h)];
+  return across > 0 && across < NARROW && down < 0 || down > 0 && down < NARROW && across < 0;
+}

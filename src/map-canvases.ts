@@ -1,15 +1,9 @@
+import { emptyLike, putPiece, putPixels, resized, type PictureSize } from './canvases.js';
 import type { PixelBox } from './hex-scene.js';
 import { FIRST_PIECE_PIXELS, type Pace } from './page-turn.js';
 import type { FilterGuides } from './tile-filter.js';
 import type { Land } from './tile-land.js';
 import { landPainter, mapPainter } from './tile-paint.js';
-import { letGo, type Pixels } from './tile-pixels.js';
-
-/** The size of a picture in pixels. */
-export interface PictureSize {
-  readonly width: number;
-  readonly height: number;
-}
 
 /** The picture of a map with what the filters over it need, as `snapshot` of {@link HexCanvas} gives it, to be put back with `restore`. */
 export interface MapSnapshot {
@@ -17,36 +11,6 @@ export interface MapSnapshot {
   readonly pixelCount: number;
   /** Gives the memory back at once, which Safari does not do by itself. It cannot be restored any more. */
   dispose(): void;
-}
-
-/** Puts `pixels` on `canvas` with their top left corner at `left`, `top`; nothing on a canvas that gives no 2D context. */
-export function putPixels(canvas: HTMLCanvasElement, { width, height, data }: Pixels, left: number, top: number): void {
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  const image = context.createImageData(width, height);
-  image.data.set(data);
-  context.putImageData(image, left, top);
-  letGo(image);
-}
-
-/** Puts `pixels` on `canvas` in their place `piece`, or empties it for null. */
-export function putPiece(canvas: HTMLCanvasElement, pixels: Pixels | null, { left, top, right, bottom }: PixelBox): void {
-  if (pixels) putPixels(canvas, pixels, left, top);
-  else canvas.getContext('2d')?.clearRect(left, top, right - left, bottom - top);
-}
-
-/** Gives `canvas` a size, which empties it, unless it has that already; returns whether it had not. */
-export function resized(canvas: HTMLCanvasElement, { width, height }: PictureSize): boolean {
-  if (canvas.width === width && canvas.height === height) return false;
-  [canvas.width, canvas.height] = [width, height];
-  return true;
-}
-
-/** An empty canvas as large as `picture`. */
-export function emptyLike(picture: HTMLCanvasElement): HTMLCanvasElement {
-  const canvas = picture.ownerDocument.createElement('canvas');
-  resized(canvas, picture);
-  return canvas;
 }
 
 /** Larger than every picture: the part left of something that nothing is painted of. */

@@ -1,0 +1,24 @@
+<div #view class="view">
+  <div class="floor" role="group" [attr.aria-label]="words().floorNames(houses.floor())" [style.width.px]="size().width" [style.height.px]="size().height">
+    <canvas #canvas aria-hidden="true"></canvas>
+    @if (hdr.isAsked()) {
+      <canvas #glow class="glow" aria-hidden="true"></canvas>
+    }
+    @for (room of rooms(); track room.id) {
+      <button type="button" class="room" [class.dragged]="room.isDragged" [attr.aria-pressed]="room.id === houses.chosen()" [attr.aria-label]="room.name" aria-describedby="house-keys"
+        [style.left.px]="room.left" [style.top.px]="room.top" [style.width.px]="room.across" [style.height.px]="room.deep"
+        (click)="pick(room.id)" (pointerdown)="hold($event, room.id)" (pointermove)="pull($event)" (pointerup)="drop(room)" (pointercancel)="letGo()" (keydown)="push($event, room)">
+        @if (!room.isHidden) { <span>{{ room.name }}</span> }
+      </button>
+    }
+  </div>
+</div>
+<p id="house-keys" class="visually-hidden">{{ words().roomKeys }}</p>
+<div class="bar">
+  <div class="floors" role="group" [attr.aria-label]="words().floors">
+    @for (floor of houses.plan().floors; track floor.floor) {
+      <button type="button" [attr.aria-pressed]="floor.floor === houses.floor()" (click)="houses.goTo(floor.floor)">{{ words().floorNames(floor.floor) }}</button>
+    }
+  </div>
+  <app-hdr-switch />
+</div>

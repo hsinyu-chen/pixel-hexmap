@@ -7,7 +7,9 @@ import { Choice } from './choice/choice';
 import { Day, MAP_TIMES } from './day';
 import { DescribedMap } from './described-map/described-map';
 import { MapMaking } from './described-map/map-making';
-import { Hdr } from './hdr';
+import { HdrSwitch } from './hdr-switch/hdr-switch';
+import { HouseMaker } from './house/house-maker';
+import { HouseStage } from './house/house-stage';
 import { LANGUAGES, Language, type LanguageId } from './language';
 import { MapMaker } from './map-maker/map-maker';
 import { MapShelf } from './map-shelf/map-shelf';
@@ -19,7 +21,7 @@ import { RecipeEditor } from './recipe-editor/recipe-editor';
 import { packed, unpacked } from './share';
 import { StylePicker } from './style-picker/style-picker';
 
-const TABS = ['paint', 'map', 'ready', 'style', 'recipe'] as const;
+const TABS = ['paint', 'map', 'ready', 'style', 'recipe', 'house'] as const;
 type Tab = typeof TABS[number];
 
 const TOOLS: readonly Tool[] = ['explore', 'paint'];
@@ -29,7 +31,7 @@ const TOLD_MS = 6000;
 
 @Component({
   selector: 'app-root',
-  imports: [BlockMaker, BlockPicker, Choice, DescribedMap, MapMaker, MapShelf, MapStage, RecipeEditor, StylePicker],
+  imports: [BlockMaker, BlockPicker, Choice, DescribedMap, HdrSwitch, HouseMaker, HouseStage, MapMaker, MapShelf, MapStage, RecipeEditor, StylePicker],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '(window:hashchange)': 'openLink()', '(window:keydown.control.z)': 'undo($event)', '(window:keydown.meta.z)': 'undo($event)' },
@@ -37,13 +39,14 @@ const TOLD_MS = 6000;
 export class App {
   protected readonly state = inject(MapState);
   protected readonly day = inject(Day);
-  protected readonly hdr = inject(Hdr);
   protected readonly nearMaps = inject(NearMaps);
   protected readonly language = inject(Language);
   protected readonly words = this.language.words;
   private readonly makings = [inject(BlockMaking), inject(MapMaking)];
   private readonly document = inject(DOCUMENT);
   private readonly stage = viewChild.required(MapStage);
+  /** Covers the map while the tab with the houses is open. By its name, since the class would be loaded with the page. */
+  private readonly house = viewChild<HouseStage>('house');
   private readonly linkBox = viewChild.required<ElementRef<HTMLDialogElement>>('linkBox');
   private readonly linkField = viewChild.required<ElementRef<HTMLInputElement>>('linkField');
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
@@ -57,6 +60,7 @@ export class App {
   protected readonly otherLanguages = computed(() => (Object.keys(LANGUAGES) as LanguageId[]).filter(id => id !== this.language.id()).map(id => ({ id, name: LANGUAGES[id].name })));
   protected readonly tabs = TABS;
   protected readonly tab = signal<Tab>('map');
+  protected readonly isInside = computed(() => this.tab() === 'house');
   protected readonly tools = TOOLS;
   protected readonly times = MAP_TIMES;
   protected readonly told = signal('');
@@ -83,8 +87,8 @@ export class App {
   }
 
   protected undo(event: Event): void {
-    // What lies behind a dialog is not to change unseen.
-    if (this.document.querySelector('dialog[open]')) return;
+    // What lies behind a house or a dialog is not to change unseen.
+    if (this.isInside() || this.document.querySelector('dialog[open]')) return;
     // A field has an undo of its own.
     if (event.target instanceof Element && event.target.matches('textarea, input:not([type=radio], [type=checkbox], [type=range])')) return;
     event.preventDefault();
@@ -102,7 +106,8 @@ export class App {
   }
 
   protected async save(): Promise<void> {
-    const png = await this.stage().png().catch((e: unknown) => {
+    const house = this.house();
+    const png = await (house ?? this.stage()).png().catch((e: unknown) => {
       console.error('The picture could not be made.', e);
       return null;
     });
@@ -110,7 +115,7 @@ export class App {
     const url = URL.createObjectURL(png);
     const link = this.document.createElement('a');
     link.href = url;
-    link.download = 'hexmap.png';
+    link.download = house ? 'house.png' : 'hexmap.png';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }

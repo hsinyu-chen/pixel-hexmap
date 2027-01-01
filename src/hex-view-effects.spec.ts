@@ -4,7 +4,7 @@ import { layLights, layersOf } from './filter-layers.js';
 import type { HexMap } from './hex-map.js';
 import { litScene, wholeBox } from './hex-scene.js';
 import { FILTERS, areLitBy } from './map-filter.js';
-import { emptyLike } from './map-canvases.js';
+import { emptyLike } from './canvases.js';
 import { FakeGpu } from './testing/fake-gpu.js';
 import { joinedPicture } from './testing/picture-compare.js';
 import { SEA, SMALL, ViewBench, changedAt, eventually, seenAt, veil } from './testing/view-bench.js';

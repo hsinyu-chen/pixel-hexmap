@@ -1,8 +1,9 @@
-// Draws the pictures of the documentation and the logo and icon of the demo page, with the built package: `npm run pictures`.
+// Draws the pictures of the documentation and the logo and icon of the demo page, with the built package: `npm run pictures`, or only some of them, by the names of their functions: `npm run pictures houses roomKinds`.
 import { writeFileSync } from 'node:fs';
 import { BUILDING_KINDS, CELL_SIDE, DEFAULT_STYLE, FILTERS, PLACE_KINDS, QUARTER_KINDS, STYLE_IDS, TERRAIN_KINDS, TILE_PARAMS, TILE_PIECES, UNSEEN, centerOf, daylight, halfHeightAt, type HexMap, type KindLook, type LookKind, type MapFilter, type PlaceKind, type QuarterKind, type StyleId, type TerrainKind, type TileParamValues } from 'pixel-hexmap';
 import { drawPlace, drawSprite, hexScene, outlined, paintMap, recipeOf, rgbOf, ruinOf, silhouetteOf, type Pixels, type Sprite } from 'pixel-hexmap/draw';
 import { CLIMATES, closerCells, closerTown, closerWorld, randomMap, worldMap, type ClimateName, type TownLife } from 'pixel-hexmap/random';
+import { ROOM_KINDS, drawFloor, housePlan, type RoomKind } from 'pixel-hexmap/rooms';
 import { vineyard } from '../examples/looks.ts';
 import { ISLAND, VILLAGE, lettered } from '../examples/maps.ts';
 import { city, realm, world } from '../examples/random.ts';
@@ -405,4 +406,28 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, villas, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, lives, homes, quarters, fog, filters]) draw();
+/** An inn in each style. */
+function houses(): void {
+  const rooms = (['hall', 'bar', 'kitchen', 'storage'] as const).map(kind => ({ id: kind, kind }));
+  const drawn = (style: StyleId) => drawFloor(housePlan({ rooms, style, seed: 1 }), 0).pixels;
+  const { width, height } = drawn(DEFAULT_STYLE);
+  gallery('docs/rooms.png', STYLE_IDS, 3, { width, height }, style => [style], (sheet, style, left, top) => sheet.lay(drawn(style), left, top));
+}
+
+/** A room of each kind, in a style that it is often in. */
+function roomKinds(): void {
+  const IN: Readonly<Partial<Record<StyleId, readonly RoomKind[]>>> = {
+    space: ['machines', 'control', 'airlock', 'dormitory'], eastern: ['shrine', 'courtyard', 'study'], gothic: ['library', 'cell', 'armoury'], western: ['shop', 'bar'],
+    modern: ['living', 'kitchen', 'bathroom', 'office', 'classroom', 'infirmary', 'laboratory', 'garage', 'balcony'],
+  };
+  const items = ROOM_KINDS.map(kind => {
+    const style = STYLE_IDS.find(id => IN[id]?.includes(kind)) ?? DEFAULT_STYLE;
+    return { kind, pixels: drawFloor(housePlan({ rooms: [{ id: kind, kind }], style, seed: kind }), 0).pixels };
+  });
+  const [width, height] = [Math.max(...items.map(({ pixels }) => pixels.width)), Math.max(...items.map(({ pixels }) => pixels.height))];
+  gallery('docs/room-kinds.png', items, 4, { width, height }, ({ kind }) => [kind], (sheet, { pixels }, left, top) => sheet.lay(pixels, left + Math.round((width - pixels.width) / 2), top + height - pixels.height));
+}
+
+const PICTURES = [logo, hero, looks, styles, cities, villas, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, lives, homes, quarters, fog, filters, houses, roomKinds];
+const wanted = process.argv.slice(2);
+for (const draw of PICTURES) if (wanted.length === 0 || wanted.includes(draw.name)) draw();

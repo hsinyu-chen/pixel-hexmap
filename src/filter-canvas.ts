@@ -1,7 +1,8 @@
+import { emptyLike, putPiece, resized, type PictureSize } from './canvases.js';
 import { layFilters, layLights, layersOf, type FilterLayer } from './filter-layers.js';
 import { joinedBox, type HexScene, type PixelBox } from './hex-scene.js';
 import { areLitBy, type MapFilter } from './map-filter.js';
-import { ALL, FilterPart, emptyLike, putPiece, resized, type MapCanvases, type PictureSize, type PiecePainter } from './map-canvases.js';
+import { ALL, FilterPart, type MapCanvases, type PiecePainter } from './map-canvases.js';
 import { regionPainter } from './tile-filter.js';
 import type { Land } from './tile-land.js';
 

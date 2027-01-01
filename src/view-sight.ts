@@ -1,4 +1,4 @@
-import type { PictureSize } from './map-canvases.js';
+import type { PictureSize } from './canvases.js';
 import type { Box } from './tile-box.js';
 
 /** What of an element is in sight, as shares of its width and height, null for nothing; its size as it is laid out, and how many pixels of the screen that is wide. */

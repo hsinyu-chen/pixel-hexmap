@@ -1,6 +1,6 @@
 {
   "name": "pixel-hexmap",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "description": "LLM-first pixel art hex map generator: draws hexagon maps and tiles from plain data that a language model can write. No image files, no dependencies, in the browser and in Node.",
   "keywords": [
     "llm",
@@ -40,6 +40,7 @@
     "./prompt": "./dist/prompt.js",
     "./gestures": "./dist/gestures.js",
     "./random": "./dist/random/index.js",
+    "./rooms": "./dist/rooms/index.js",
     "./testing": "./dist/testing/index.js",
     "./worker": "./dist/worker.js",
     "./package.json": "./package.json",

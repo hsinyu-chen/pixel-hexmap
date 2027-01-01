@@ -1,8 +1,10 @@
 import type { TileParam, TileParamValues } from 'pixel-hexmap';
 import type { Land } from 'pixel-hexmap/random';
 import type { LookWay } from 'pixel-hexmap/prompt';
+import type { RoomKind } from 'pixel-hexmap/rooms';
 import type { Origin } from '../blocks';
 import type { MapTime } from '../day';
+import type { ReadyHouseId } from '../house/ready-houses';
 import type { SliderKey } from '../map-maker/map-maker';
 import type { PageStyleId, Tool } from '../map-state';
 import type { DownloadFailure } from '../models/built-in';
@@ -53,7 +55,7 @@ export const EN = {
   notPainted: 'This browser could not paint the map.',
 
   sidebar: 'Blocks, map and style',
-  tabs: { paint: 'Paint', map: 'Map', ready: 'Gallery', style: 'Style', recipe: 'Recipe' },
+  tabs: { paint: 'Paint', map: 'Map', ready: 'Gallery', style: 'Style', recipe: 'Recipe', house: 'Inside' },
 
   kinds: {
     grass: 'Grass', farmland: 'Farmland', garden: 'Garden', forest: 'Forest', hills: 'Hills', mountain: 'Mountain', road: 'Road', track: 'Track', bridge: 'Bridge', ferry: 'Ferry', square: 'Square',
@@ -230,6 +232,33 @@ export const EN = {
     cyberpunk: 'Cyberpunk', space: 'Space', colony: 'Colony', wasteland: 'Wasteland', gothic: 'Gothic', infernal: 'Infernal', ironfaith: 'Iron faith', parchment: 'Parchment',
   } satisfies NamesOf<PageStyleId>,
   parchmentNote: '“Parchment” does not come with the package: it is the example in the guides of a style that you write yourself.',
+
+  houseHelp: 'What is inside a house: you tell which rooms there are, and where they lie, their doors and their things are made up.',
+  readyHouses: 'Houses',
+  houses: {
+    inn: 'Inn', manor: 'Manor', temple: 'Temple', smithy: 'Smithy', works: 'Works', home: 'Home', school: 'School', clinic: 'Clinic', garage: 'Garage', station: 'Space station', ship: 'Spaceship', habitat: 'Habitat',
+  } satisfies NamesOf<ReadyHouseId>,
+  anotherLayout: 'Another layout',
+  floors: 'Floor',
+  floorNames: (floor: number) => (floor === 0 ? 'Ground floor' : floor > 0 ? `Floor ${floor + 1}` : `Cellar ${-floor}`),
+  addRoom: 'Add a room',
+  roomKind: 'Room',
+  add: 'Add it',
+  addHelp: 'The rooms that are there stay where they are.',
+  chosenRoom: 'A room',
+  chooseRoom: 'Click a room on the plan to pick it, or drag it somewhere else: the others make way.',
+  roomKeys: 'Enter picks this room, and the arrow keys move it by a metre.',
+  inThisRoom: 'Somebody is here',
+  hideRoom: 'Hidden',
+  jokes: 'Jokes on the walls',
+  removeRoom: 'Remove room',
+  rooms: {
+    hall: 'Hall', corridor: 'Corridor', entrance: 'Entrance', living: 'Living room', dining: 'Dining room', kitchen: 'Kitchen', bar: 'Bar', bedroom: 'Bedroom', dormitory: 'Dormitory', bathroom: 'Bathroom',
+    storage: 'Storeroom', study: 'Study', library: 'Library', shop: 'Shop', workshop: 'Workshop', office: 'Office', meeting: 'Meeting room', classroom: 'Classroom', infirmary: 'Infirmary', laboratory: 'Laboratory',
+    machines: 'Engine room', control: 'Control room', airlock: 'Airlock', cell: 'Cell', armoury: 'Armoury', shrine: 'Shrine', vault: 'Vault', garage: 'Garage', stairs: 'Stairs', balcony: 'Balcony', courtyard: 'Courtyard', room: 'Room',
+  } satisfies NamesOf<RoomKind>,
+  /** Those that are called otherwise where there are no cars yet. */
+  oldRooms: { garage: 'Cart shed', laboratory: 'Alchemist’s room' } as Partial<NamesOf<RoomKind>>,
 
   recipeOf: (block: string) => `Recipe of “${block}”`,
   recipeHelp: 'A recipe is JSON that says how a block looks: its ground, and up to three things that stand on it. The map follows as you type. To edit another block, choose it under Paint.',

@@ -40,7 +40,7 @@ export const ZH_TW: Words = {
   notPainted: '這個瀏覽器畫不出地圖。',
 
   sidebar: '圖塊、地圖與風格',
-  tabs: { paint: '畫地圖', map: '新地圖', ready: '現成地圖', style: '風格', recipe: '配方' },
+  tabs: { paint: '畫地圖', map: '新地圖', ready: '現成地圖', style: '風格', recipe: '配方', house: '室內' },
 
   kinds: {
     grass: '草地', farmland: '耕地', garden: '菜園', forest: '森林', hills: '丘陵', mountain: '山', road: '路', track: '土路', bridge: '橋', ferry: '渡口', square: '廣場',
@@ -214,6 +214,32 @@ export const ZH_TW: Words = {
     cyberpunk: '賽博龐克', space: '科幻太空', colony: '殖民星球', wasteland: '末日廢土', gothic: '哥德暗黑', infernal: '魔界', ironfaith: '鋼鐵信仰', parchment: '羊皮紙',
   },
   parchmentNote: '「羊皮紙」不是內建的，是說明文件裡自己寫一套風格的範例。',
+
+  houseHelp: '畫出房子裡面：你說有哪些房間，房間的位置、門窗和家具會自動安排。',
+  readyHouses: '房子',
+  houses: {
+    inn: '旅店', manor: '莊園', temple: '寺院', smithy: '鐵匠鋪', works: '工廠', home: '住家', school: '學校', clinic: '診所', garage: '修車廠', station: '太空站', ship: '太空船', habitat: '居住艙',
+  },
+  anotherLayout: '換一種排法',
+  floors: '樓層',
+  floorNames: floor => (floor >= 0 ? `${floor + 1} 樓` : `地下 ${-floor} 樓`),
+  addRoom: '加一間房',
+  roomKind: '房間',
+  add: '加進來',
+  addHelp: '原本的房間都留在原位。',
+  chosenRoom: '一間房',
+  chooseRoom: '在圖上點一間房就選中它。也可以把它拖到別的地方，其他房間會讓開。',
+  roomKeys: '按 Enter 選這間房，方向鍵把它移動一公尺。',
+  inThisRoom: '有人在這裡',
+  hideRoom: '不顯示',
+  jokes: '牆上可以掛梗',
+  removeRoom: '拿掉這間',
+  rooms: {
+    hall: '大廳', corridor: '走廊', entrance: '玄關', living: '客廳', dining: '飯廳', kitchen: '廚房', bar: '吧台', bedroom: '臥室', dormitory: '寢室', bathroom: '浴室',
+    storage: '儲藏室', study: '書房', library: '圖書室', shop: '店面', workshop: '工坊', office: '辦公室', meeting: '會議室', classroom: '教室', infirmary: '醫務室', laboratory: '實驗室',
+    machines: '機房', control: '控制室', airlock: '氣閘', cell: '牢房', armoury: '武器庫', shrine: '神龕', vault: '金庫', garage: '車庫', stairs: '樓梯間', balcony: '陽台', courtyard: '中庭', room: '房間',
+  },
+  oldRooms: { garage: '馬車棚', laboratory: '煉金室' },
 
   recipeOf: block => `「${block}」的配方`,
   recipeHelp: '配方是一份 JSON，寫圖塊長什麼樣子：地面，加上最多三種站在上面的東西。一邊改，地圖就一邊跟著變。要改別塊，先到「畫地圖」選它。',

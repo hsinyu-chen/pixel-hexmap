@@ -1,5 +1,6 @@
+import { resized } from './canvases.js';
 import type { PixelBox } from './hex-scene.js';
-import { resized, type GuideCanvases, type MapCanvases } from './map-canvases.js';
+import type { GuideCanvases, MapCanvases } from './map-canvases.js';
 import type { MapFilter, PartFilter } from './map-filter.js';
 import { LIGHT_CLEARS } from './tile-lights.js';
 

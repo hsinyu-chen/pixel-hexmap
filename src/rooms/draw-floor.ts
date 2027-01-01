@@ -1,0 +1,23 @@
+import type { Pixels } from '../tile-pixels.js';
+import { FloorPainter, type FloorMarks } from './floor-painter.js';
+import type { HousePlan } from './house-plan.js';
+import { ROOM_LOOKS } from './room-looks.js';
+import { JOKES } from './wall-jokes.js';
+
+export interface FloorPicture {
+  readonly pixels: Pixels;
+  /** What shines of it, in its own colours, and nothing elsewhere: for {@link FloorLights}. */
+  readonly lights: Pixels;
+  /** Where the upper left corner of the picture is in the plan. */
+  readonly west: number;
+  readonly north: number;
+}
+
+/** Draws a floor of a house with some ground around it, a pixel for each of its plan: enlarge it by whole numbers and without smoothing. */
+export function drawFloor(plan: HousePlan, floor: number, marks: FloorMarks = {}): FloorPicture {
+  const levels = plan.floors.map(one => one.floor);
+  const found = plan.floors.find(one => one.floor === floor);
+  if (!found) throw new Error(`${String(floor)}: The house has no such floor; there are ${levels.join(', ')}.`);
+  const { pixels, lights, west, north } = new FloorPainter(found, ROOM_LOOKS[plan.style], JOKES[plan.style], `${plan.seed} jokes ${floor}`, { isUnder: floor < 0, isUp: floor < Math.max(...levels), isDown: floor > Math.min(...levels) }).painted(marks);
+  return { pixels, lights, west, north };
+}

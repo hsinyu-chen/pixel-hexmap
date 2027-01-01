@@ -1,0 +1,104 @@
+:host {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  background: #17212b;
+}
+
+.view {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #5a7285 transparent;
+}
+
+.floor {
+  position: relative;
+  place-self: safe center;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.room {
+  position: absolute;
+  display: grid;
+  place-items: end center;
+  padding: 0 0 2px;
+  border: 0;
+  background: none;
+  cursor: grab;
+}
+
+.room:hover:not(:disabled) {
+  background: #ffffff1f;
+}
+
+.room[aria-pressed=true] {
+  touch-action: none;
+}
+
+.room.dragged {
+  z-index: 1;
+  outline: 2px dashed #fff;
+  background: #ffffff40;
+  cursor: grabbing;
+}
+
+.room span {
+  padding: 0 0.45em;
+  background: #120e0ad9;
+  color: #f8f0df;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.1rem;
+  align-items: center;
+  min-height: 3.25rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid #2c3b49;
+  background: #0f171f;
+  color: #f4ecdb;
+  font-size: 0.875rem;
+}
+
+.floors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.floors button {
+  border-color: #6f8496;
+  background: #22303d;
+  color: #f4ecdb;
+}
+
+.floors button:hover {
+  background: #33475a;
+}
+
+.floors button[aria-pressed=true] {
+  border-color: #e9b65c;
+  background: #e9b65c;
+  color: #1a120a;
+}

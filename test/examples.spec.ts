@@ -199,6 +199,37 @@ describe('the examples', () => {
     expect(option.hidden).toBe(true);
   });
 
+  it('rooms: has a house that grows, and a room of it somewhere else', async () => {
+    const { inn, larger, moved, pixels } = await import('../examples/rooms.ts');
+    expect(inn.floors.map(({ floor }) => floor)).toEqual([-1, 0, 1]);
+    expect(pixels.width).toBeGreaterThan(200);
+    const placesOf = (plan: typeof inn) => new Map(plan.floors.flatMap(({ floor, rooms }) => rooms.map(({ id, kind, x, y }) => [id ?? `${kind} ${floor}`, `${x} ${y}`])));
+    for (const [id, place] of placesOf(inn)) expect(placesOf(larger).get(id)).toBe(place);
+    expect(placesOf(moved).get('Pantry')).not.toBe(placesOf(larger).get('Pantry'));
+  });
+
+  it('rooms on a page: names the rooms that show, and picks the one that is clicked', async () => {
+    const { canvas, frame } = await import('../examples/rooms-page.ts');
+    const names = () => [...frame.querySelectorAll('span')].map(({ textContent }) => textContent);
+    expect(names().sort()).toEqual(['Counter', 'Taproom']);
+    const before = shownOn(canvas);
+    const [name] = frame.querySelectorAll('span');
+    const click = new MouseEvent('click');
+    Object.defineProperties(click, { offsetX: { value: parseFloat(name.style.left) }, offsetY: { value: parseFloat(name.style.top) - 60 } });
+    canvas.dispatchEvent(click);
+    expect(firstDifference(shownOn(canvas), before)).not.toBe(null);
+    expect(names()).toHaveLength(2);
+  });
+
+  it('rooms with HDR: has its canvas between the picture and the names', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue(Object.assign(new EventTarget(), { matches: true }) as unknown as MediaQueryList);
+    const { canvas, frame, glow, lights } = await import('../examples/rooms-hdr.ts');
+    expect([...frame.children].slice(0, 2)).toEqual([canvas, glow]);
+    expect([glow.width, glow.height]).toEqual([canvas.width, canvas.height]);
+    // There is no WebGPU here.
+    expect(await lights.setHdrLights(glow)).toBe(false);
+  });
+
   it('places: stands a picture on the cell of each place, inside the map', async () => {
     const { frame, map, places } = await import('../examples/places.ts');
     const [land, ...pictures] = [...frame.querySelectorAll('canvas')];

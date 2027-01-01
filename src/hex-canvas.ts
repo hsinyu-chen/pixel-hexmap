@@ -1,7 +1,8 @@
+import { putPixels } from './canvases.js';
 import { FilterCanvas } from './filter-canvas.js';
 import { HdrLights, assertBrightness } from './hdr-lights.js';
 import { insideOf, joinedBox, litScene, pictureSize, wholeBox, type HexScene, type PixelBox } from './hex-scene.js';
-import { MapCanvases, putPixels, type FilterPart, type MapSnapshot } from './map-canvases.js';
+import { MapCanvases, type FilterPart, type MapSnapshot } from './map-canvases.js';
 import { shownFilters, type MapFilter } from './map-filter.js';
 import { FIRST_PIECE_PIXELS, pacedPixels, pacedSteps, pageTurn, type Pace } from './page-turn.js';
 import { changedBox, movingBox } from './tile-change.js';

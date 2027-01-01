@@ -36,6 +36,7 @@ npm install pixel-hexmap
 | `pixel-hexmap/gestures` | 回報滾輪、滑鼠、觸控筆與手指的[拖曳與縮放](docs/zh-TW/on-a-page.md#拖曳與縮放)。非常小,不畫圖。 |
 | `pixel-hexmap/worker` | [`HexView`](docs/zh-TW/on-a-page.md#大地圖) 的 Worker 執行的程式,多數打包工具會自己找到。 |
 | `pixel-hexmap/random` | 用種子做出[隨機地圖](docs/zh-TW/random-maps.md),或畫出[已經有設定的世界](docs/zh-TW/random-maps.md#已經有設定的世界)。也很小。 |
+| `pixel-hexmap/rooms` | 安排、布置並畫出[房子裡的房間](docs/zh-TW/rooms.md)。 |
 | `pixel-hexmap/testing` | 幫忙測試會畫地圖的頁面,需要 `vitest`。 |
 
 ## 在瀏覽器畫一張地圖
@@ -114,6 +115,7 @@ writeFileSync('map.png', PNG.sync.write(png));
 | [隨機地圖](docs/zh-TW/random-maps.md) | 用種子做地圖、畫出已經有設定的世界、把地圖變大 |
 | [從近處看](docs/zh-TW/closer.md) | 地圖上的城從近處看:街道、城區和建築,一格 150 公尺 |
 | [城市](docs/zh-TW/cities.md) | 城裡哪裡是什麼樣子:富裕或貧窮、熱鬧或安靜,以及城區的用途與類型 |
+| [房子裡的房間](docs/zh-TW/rooms.md) | 旅店、住家、太空船的每一層,房間和家具自動安排,之後還能加房間 |
 | [日夜、迷霧與水](docs/zh-TW/light-and-water.md) | 時刻與迷霧的濾鏡、燈光、HDR,還有會動的水 |
 | [地點](docs/zh-TW/places.md) | 城鎮、燈塔、遺跡等地點的小圖 |
 | [放在網頁上](docs/zh-TW/on-a-page.md) | 點選、修改、拖曳與縮放,以及任何大小的地圖 |

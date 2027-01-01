@@ -1,0 +1,59 @@
+<p class="note">{{ words().houseHelp }}</p>
+
+<section aria-labelledby="ready-houses">
+  <h2 id="ready-houses">{{ words().readyHouses }}</h2>
+  <div class="row">
+    <label>
+      <span>{{ words().settings.style }}</span>
+      <select #style (change)="setStyle(style.value)">
+        @for (id of styles; track id) {
+          <option [value]="id" [selected]="id === houses.plan().style">{{ words().styles[id] }}</option>
+        }
+      </select>
+    </label>
+    <button type="button" (click)="houses.another()">{{ words().anotherLayout }}</button>
+  </div>
+  <div class="row ready">
+    @for (id of houses.ready(); track id) {
+      <button type="button" [attr.aria-pressed]="id === houses.house()" (click)="houses.open(id)">{{ words().houses[id] }}</button>
+    }
+  </div>
+</section>
+
+<section aria-labelledby="add-room">
+  <h2 id="add-room">{{ words().addRoom }}</h2>
+  <div class="row">
+    <label>
+      <span>{{ words().roomKind }}</span>
+      <select #kind>
+        @for (one of kinds(); track one) {
+          <option [value]="one" [selected]="one === 'bedroom'">{{ names.ofKind(one) }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      <span>{{ words().floors }}</span>
+      <select #floor>
+        @for (one of houses.floorsToBuild(); track one) {
+          <option [value]="one" [selected]="one === houses.floor()">{{ words().floorNames(one) }}</option>
+        }
+      </select>
+    </label>
+    <button type="button" class="main" (click)="add(kind.value, floor.value)">{{ words().add }}</button>
+  </div>
+  <p class="note">{{ words().addHelp }}</p>
+</section>
+
+<section aria-labelledby="chosen-room">
+  <h2 id="chosen-room">{{ chosen() ? names.of(chosen()!.id!, chosen()!.kind) : words().chosenRoom }}</h2>
+  @if (chosen(); as room) {
+    <div class="row">
+      <label class="toggle"><input type="checkbox" [checked]="houses.here() === room.id" (change)="houses.here.set(houses.here() === room.id ? null : room.id)"> {{ words().inThisRoom }}</label>
+      <label class="toggle"><input #hidden type="checkbox" [checked]="houses.hidden().includes(room.id!)" (change)="houses.hide(room.id!, hidden.checked)"> {{ words().hideRoom }}</label>
+      <label class="toggle"><input #jokes type="checkbox" [checked]="!houses.noJokes().includes(room.id!)" (change)="houses.setJokes(room.id!, jokes.checked)"> {{ words().jokes }}</label>
+      <button type="button" class="remove" [disabled]="!houses.canRemove()" (click)="houses.remove(room.id!)">{{ words().removeRoom }}</button>
+    </div>
+  } @else {
+    <p class="note">{{ words().chooseRoom }}</p>
+  }
+</section>

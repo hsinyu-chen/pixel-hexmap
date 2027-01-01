@@ -2,8 +2,12 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.18.0
 
+- `pixel-hexmap/rooms`, a new entry, draws the inside of houses, floor by floor, in all 14 styles. `housePlan` lays out the rooms that you tell of, of 32 kinds, with their doors and furniture, and `drawFloor` draws a floor and marks the room that somebody is in and the one that is picked, and hides those that are not to show. Furniture and cars come in several looks, jokes hang on some walls, and `noJokes` leaves those out. [More](docs/en/rooms.md).
+- `FloorLights` of `pixel-hexmap/rooms` makes lamps, fires, screens and neon inside a house brighter than white on a screen with HDR, as `setHdrLights` does on a map. [More](docs/en/rooms.md#lights-brighter-than-white).
+- A house can grow: with the plan that there was as `before`, each of its rooms stays where it is, as large as it is and with its things. `moveRoom` puts a room somewhere else, and others out of its way. [More](docs/en/rooms.md#a-house-that-grows).
+- `ROOM_SUBJECTS` of `pixel-hexmap/prompt` has what a model is told of each kind of room.
 - The schemas of `worldPrompt` and `townPrompt` have room for any size of a land or a lake and any number of bridges. A model that is held to the schema by a grammar cannot go past its `maximum`, so a size of 12000 was written as 1200. What reads the answer brings them down to the most there is; more than 50 bridges are 50 and no longer none at all.
 
 ## 1.17.0

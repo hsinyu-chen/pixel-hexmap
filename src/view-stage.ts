@@ -1,7 +1,7 @@
+import type { PictureSize } from './canvases.js';
 import { ChunkSheet, type ShownChunk } from './chunk-sheet.js';
 import { HdrLights, type LitPicture } from './hdr-lights.js';
 import type { PixelBox } from './hex-scene.js';
-import type { PictureSize } from './map-canvases.js';
 import type { MapFilter, PartFilter } from './map-filter.js';
 import type { Box } from './tile-box.js';
 import type { ChunkSpot, ViewLevels } from './view-levels.js';

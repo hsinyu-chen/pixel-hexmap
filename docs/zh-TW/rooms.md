@@ -1,0 +1,154 @@
+# 房子裡的房間
+
+[English](../en/rooms.md) | 繁體中文 | [所有文件](README.md)
+
+`pixel-hexmap/rooms` 從上往下畫出房子裡面,一層一張:旅店、住家、學校、太空船都可以。你只說有哪些房間,房間的位置、門窗和家具由它安排;之後再多說幾間,原本的都留在原位。
+
+<img src="../rooms.png" width="846" alt="同一間旅店的 14 種風格:有桌子的大廳、吧台、廚房和儲藏室,以及門窗和家具。">
+
+## 一棟房子
+
+每間房有 `id`,是你自己給它的名字,還有 `kind`,是哪一種房間。`floor` 是樓層:0 是地面,1 是樓上,-1 是地下。
+
+<!-- examples/rooms.ts#house -->
+```ts
+import { drawFloor, housePlan, type HouseRoom } from 'pixel-hexmap/rooms';
+
+const rooms: readonly HouseRoom[] = [
+  { id: 'Taproom', kind: 'hall' },
+  { id: 'Counter', kind: 'bar' },
+  { id: 'Kitchen', kind: 'kitchen' },
+  { id: 'Blue room', kind: 'bedroom', floor: 1 },
+  { id: 'Red room', kind: 'bedroom', floor: 1 },
+  { id: 'Cellar', kind: 'storage', floor: -1 },
+];
+const inn = housePlan({ rooms, style: 'medieval', seed: 5 });
+const { pixels } = drawFloor(inn, 0);
+```
+
+`housePlan` 安排房間,`drawFloor` 畫出其中一層。圖上 16 個像素是一公尺,請放大整數倍(2 或 3 倍),並關掉平滑。
+
+| 設定 | 作用 | 沒寫的時候 |
+|---|---|---|
+| `rooms` | 房子裡的房間 | |
+| `style` | 地圖的[風格](terrain.md#風格)之一,牆、地板和家具會跟著換 | 跟 `before` 一樣,或 `medieval` |
+| `seed` | 房間相同的兩棟房子,靠它長得不同 | 跟 `before` 一樣,或 0 |
+| `before` | 先前的平面圖,用在[會長大的房子](#會長大的房子) | |
+
+- 房間多的樓層會有走廊。有好幾層的房子會有樓梯間,每一層都在同一個位置。兩者在平面圖裡都是 `id: null`;你自己說有一條,它就用你給的 `id`。
+- 大門在地面那一層:開在 `entrance`,沒有的話開在大廳、客廳、店面或吧台。有 `airlock` 的房子從那裡進出;以 `courtyard` 為主的房子從中庭進出,不另開大門。
+- 設定相同,平面圖就相同,每一種瀏覽器都是。
+- 每棟房子的東西都不太一樣:床、地毯和沙發有不同的顏色和花樣,桌上擺的東西不同,車子也有好幾種。車庫的大門開在有空地的那一面,裡面的車對著它。
+- 每種風格的牆上都藏了幾個梗,用 `noJokes` [可以拿掉](#放在網頁上)。
+
+## 房間的種類
+
+共 32 種,名稱在 `ROOM_KINDS`,`isRoomKind` 判斷一個字是不是其中之一。都不是的時候用 `room`。
+
+<img src="../room-kinds.png" width="868" alt="32 種房間各一張和名稱,用它常見的風格畫:大廳、臥室、店面、鍛造間、實驗室、神龕、牢房、中庭等。">
+
+`pixel-hexmap/prompt` 的 `ROOM_SUBJECTS` 說明每一種是什麼,給要挑種類的語言模型看。
+
+## 會長大的房子
+
+把平面圖留著,例如存成 JSON,下次當作 `before` 交回來。兩邊都有的房間,位置、大小和家具都不變,新的房間繞著它們放。
+
+<!-- examples/rooms.ts#grows -->
+```ts
+const larger = housePlan({ rooms: [...rooms, { id: 'Pantry', kind: 'storage' }], before: inn });
+```
+
+- 新開的門可能會佔掉原本擺著東西的地方。如果佔掉的是那間房最主要的東西,例如臥室的床,那間就重新布置。
+- `rooms` 裡沒寫到的房間就沒有了,位置也不保留。
+- 換了 `kind` 的房間,或換了 `style` 的整棟房子,位置不變,家具重新布置。只有變成樓梯間、原本是樓梯間,或剛好在樓梯間要放的位置的房間,可能會換位置。
+
+## 搬動房間
+
+`moveRoom` 給出某間房換了位置的平面圖,用在玩家拖曳房間的時候。`to` 是它的左上角要到哪裡,單位是平面圖的像素。
+
+<!-- examples/rooms.ts#moves -->
+```ts
+import { moveRoom } from 'pixel-hexmap/rooms';
+
+const pantry = larger.floors.flatMap(floor => floor.rooms).find(({ id }) => id === 'Pantry')!;
+const moved = moveRoom(larger, 'Pantry', { x: pantry.x + 160, y: pantry.y });
+```
+
+- 它會落在離 `to` 兩公尺以內的地方,附近有別的房間就靠上去;之後房子長大,它也留在那裡。放到離房子 20 公尺以外的,就停在 20 公尺的地方。
+- 被它壓到的房間會移到別處。其他的不動,走不通的地方會補一小段走廊。
+- 把房間放到樓梯間上面,樓梯間不動。樓梯間自己也可以搬,每一層會一起搬。
+
+## 放在網頁上
+
+圖裡沒有名字,要自己寫上去。每間房底部的中間會盡量留空給名字,放大前是寬 44、高 14 個像素。
+
+<!-- examples/rooms-page.ts#page -->
+```ts
+import { putPixels } from 'pixel-hexmap/draw';
+import { drawFloor, roomAt } from 'pixel-hexmap/rooms';
+
+const SCALE = 3;
+const hidden = ['Kitchen'];   // say, since nobody has been there yet
+const ground = plan.floors.find(({ floor }) => floor === 0)!;
+const frame = document.createElement('div');
+frame.style.cssText = 'position: relative; width: max-content';
+const canvas = document.createElement('canvas');
+canvas.style.cssText = 'display: block; image-rendering: pixelated';
+frame.append(canvas);
+document.body.append(frame);
+
+function show(chosen?: string): void {
+  const { pixels, west, north } = drawFloor(plan, 0, { here: 'Taproom', hidden, chosen });
+  [canvas.width, canvas.height] = [pixels.width, pixels.height];
+  canvas.style.width = `${pixels.width * SCALE}px`;
+  putPixels(canvas, pixels, 0, 0);
+  canvas.onclick = ({ offsetX, offsetY }) => show(roomAt(ground, { x: west + offsetX / SCALE, y: north + offsetY / SCALE })?.id ?? undefined);
+
+  for (const name of frame.querySelectorAll('span')) name.remove();
+  for (const { id, x, y, width, height } of ground.rooms) {
+    if (id === null || hidden.includes(id)) continue;   // null is a corridor or a stairwell that you did not name
+    const name = document.createElement('span');
+    name.textContent = id;
+    name.style.cssText = `position: absolute; left: ${(x - west + width / 2) * SCALE}px; top: ${(y - north + height - 2) * SCALE}px;
+      transform: translate(-50%, -100%); padding: 0 6px; background: #1a1410d9; color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none`;
+    frame.append(name);
+  }
+}
+show();
+```
+
+圖的 `west` 和 `north` 是它的左上角在平面圖的哪裡。`roomAt` 告訴你一個點在哪一間房。
+
+| 標示 | 看起來 |
+|---|---|
+| `here` | 有人在的那一間:整間亮起來,加金色的框 |
+| `hidden` | 不顯示的房間:整間全黑。名字也不要寫上去 |
+| `chosen` | 選中的那一間:加白色的框 |
+| `noJokes` | 牆上不掛梗的房間,`true` 是全部:給不適合開玩笑的房間用 |
+
+## 比白色更亮的燈光
+
+在開了 HDR 的螢幕上,燈、火、螢幕、霓虹和岩漿會比網頁的白色更亮。`FloorLights` 把它們畫在多出來的一張畫布上,就疊在圖的正上方,一樣大:
+
+<!-- examples/rooms-hdr.ts#hdr -->
+```ts
+import { FloorLights, drawFloor } from 'pixel-hexmap/rooms';
+
+const glow = document.createElement('canvas');
+glow.style.cssText = 'position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none';
+canvas.after(glow);   // over the picture, under the names
+
+const lights = new FloorLights();
+lights.show(drawFloor(plan, 0, { here: 'Taproom', hidden: ['Kitchen'] }));   // again with each picture that you show
+await lights.setHdrLights(glow);
+```
+
+- `setHdrLights` 和地圖的那一個相同。哪些螢幕和瀏覽器看得到、為什麼要讓人關得掉,寫在[光線的說明](light-and-water.md#比白色更亮的燈光)。
+- 圖的 `lights` 是其中發光的部分,用它本來的顏色,網頁想拿來做別的事也可以。
+
+## 限制
+
+- 房間都是長方形,沒有圓塔、洞穴和船身的形狀。
+- 家具不能一件一件指定,由房間的種類和風格決定。
+- 放得離其他房間很遠的那一間,就是單獨的一棟,有自己的門;在樓上的話沒有門。
+- 平面圖裡有家具的名稱、位置和花色,以後的版本也會照樣畫出來。

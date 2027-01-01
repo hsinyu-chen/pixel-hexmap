@@ -1,0 +1,7 @@
+@if (hdr.isOffered()) {
+  <label><input type="checkbox" [attr.aria-describedby]="warning" [checked]="hdr.isOn()" (change)="hdr.turn(!hdr.isOn())"> {{ words().hdrLights }}</label>
+  <p [id]="warning" [hidden]="!hdr.isOn()">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1ZM8 6.5v3.5M8 11.4v1.2" /></svg>
+    {{ words().hdrWarning }}
+  </p>
+}
