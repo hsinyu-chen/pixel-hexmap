@@ -11,7 +11,7 @@ import { LAID, LAID_KINDS, levelled, nearIn } from './laid.js';
 import { assertBiomes, assertSeed } from './settings.js';
 import { frameIn, framesIn, sizesOf, stagesOf, type Stage } from './stages.js';
 import { townsOf } from './towns.js';
-import { NEAR, aroundIn, dryLand, frameOf, holdsOf, naturesOf, type OfCell } from './world-land.js';
+import { NEAR, aroundIn, dryLand, frameOf, holdsOf, naturesOf, togetherIn, type Holds } from './world-land.js';
 import type { MapProblem } from './world-problem.js';
 import { lieOf, worldWaters } from './world-rivers.js';
 import { worldRoads } from './world-roads.js';
@@ -179,9 +179,9 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
 }
 
 /** The cells that are farmland by what `grounds` say, `patches` being how uneven that is. */
-function tilledIn(grid: Grid, grounds: readonly WorldGround[], holdsOfAll: readonly OfCell[], patches: Float64Array): number[] {
-  const tilled = grounds.flatMap(({ fields = 0 }, i) => (fields > 0 ? [{ holds: holdsOfAll[i], fields }] : []));
-  return cellsWhere(grid, cell => tilled.some(({ holds, fields }) => holds(cell) * fields + patches[cell] * 0.35 > 0.42));
+function tilledIn(grid: Grid, grounds: readonly WorldGround[], holds: Holds, patches: Float64Array): number[] {
+  if (!grounds.some(({ fields = 0 }) => fields > 0)) return [];
+  return cellsWhere(grid, cell => togetherIn(holds, cell, i => grounds[i].fields ?? 0) + patches[cell] * 0.35 > 0.42);
 }
 
 /** `world` with its points and lengths in cells, from the corner of the frame on. */

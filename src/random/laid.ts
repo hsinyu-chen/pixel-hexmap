@@ -3,7 +3,7 @@ import type { MapScale, TerrainKind } from '../styles.js';
 import type { Chance } from './chance.js';
 import type { Natures } from './countryside.js';
 import { cellsWhere, lastingNumber, numberIn, stepsFrom, type Grid } from './grid.js';
-import type { OfCell } from './world-land.js';
+import { togetherIn, type Holds } from './world-land.js';
 import type { Between, World, WorldGround, WorldPlaceKind } from './world.js';
 
 /** What a map has where people made all of the land, by what that has between its places. */
@@ -90,14 +90,11 @@ export interface LaidLand {
   readonly built: readonly number[];
 }
 
-export function levelled(grid: Grid, { grounds = [] }: World, natures: Natures, holds: readonly OfCell[]): LaidLand {
-  const lands = grounds.map((ground, i) => ({ ...ground, holds: holds[i] }));
+export function levelled(grid: Grid, { grounds = [] }: World, natures: Natures, holds: Holds): LaidLand {
   const [isBase, isBuilt] = [new Uint8Array(grid.count), new Uint8Array(grid.count)];
   for (let cell = 0; cell < grid.count; cell++) {
-    const on = lands.reduce<{ readonly land: WorldGround; readonly holds: number } | null>((best, { holds, ...land }) => {
-      const share = holds(cell);
-      return share > (best?.holds ?? 0.5) ? { land, holds: share } : best;
-    }, null)?.land;
+    const shares = holds.each.map(one => one(cell));
+    const on = togetherIn(holds, cell, () => 1) > 0.5 ? grounds[shares.indexOf(Math.max(...shares))] : undefined;
     const { height = LEVEL, moisture = 0.45, temperature = 0.5 } = on ?? {};
     [natures.height[cell], natures.moisture[cell], natures.temperature[cell]] = [height, moisture, temperature];
     const rises = height >= RISES;

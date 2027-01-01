@@ -454,6 +454,15 @@ describe('worldMap', () => {
       }
     });
 
+    it('and around it over to another of its kind without a gap', () => {
+      const ice = { moisture: 0.5, temperature: 0.04, height: 0.3 }, cover = { radius: 100, past: [] };
+      for (const seed of SEEDS) {
+        const map = drawn(seed, { at: at(-50, 0), radius: 10, cover, ...ice }, { at: at(50, 0), radius: 10, cover, ...ice });
+        // Harrowgate is on the border, with its houses and its fields.
+        expect(share(looksAround(map, map.places[0], 5), 'town', 'farmland', 'snow'), `seed ${seed}`).toBeGreaterThan(0.95);
+      }
+    });
+
     it('up to where the middle of another is nearer', () => {
       for (const seed of SEEDS) {
         const map = drawn(seed, { at: at(-60, 90), radius: 10, cover: { radius: 150, past: [] }, ...sand }, { at: at(60, 90), radius: 10, cover: { radius: 150, past: [] }, ...wood });
@@ -470,8 +479,23 @@ describe('worldMap', () => {
         for (const look of ['desert', 'forest']) expect(share(near, look), `${look}, seed ${seed}`).toBeGreaterThan(0.3);
         const inner = drawn(seed, { at: at(0, 90), radius: 10, cover: { radius: 30, past: [] }, ...sand }, { at: at(0, 90), radius: 10, cover, ...wood });
         expect(share(looksAround(inner, inner.grounds[0], 3), 'desert'), `seed ${seed}`).toBeGreaterThan(0.8);
+        // However small they are, and however little one is smaller.
+        const few = drawn(seed, { at: at(0, 90), radius: 10, cover: { radius: 40, past: [] }, ...sand }, { at: at(0, 90), radius: 10, cover: { radius: 40, past: [] }, ...wood });
+        for (const look of ['desert', 'forest']) expect(share(looksAround(few, few.grounds[0], 6), look), `${look}, seed ${seed}`).toBeGreaterThan(0.2);
+        const nearly = drawn(seed, { at: at(0, 90), radius: 10, cover: { radius: 40, past: [] }, ...sand }, { at: at(0, 90), radius: 10, cover: { radius: 60, past: [] }, ...wood });
+        expect(share(looksAround(nearly, nearly.grounds[0], 4), 'desert'), `seed ${seed}`).toBeGreaterThan(0.8);
       }
     });
+  });
+
+  it('keeps the border of two grounds where another one comes up elsewhere', () => {
+    const cover = { radius: 90, past: [] };
+    const grounds: World['grounds'] = [{ at: at(-60, 0), radius: 10, cover, moisture: 0.05, temperature: 0.9, height: 0.3 }, { at: at(60, 0), radius: 10, cover, moisture: 0.5, temperature: 0.04, height: 0.3 }];
+    const settings = { cellSize: 5, seed: 3, villages: 0, streams: 0 }, realm: World = { ways: 'none', width: 600, height: 400, places: [{ name: 'Harrowgate', at: at(0, 150), kind: 'town' }], grounds };
+    const before = of(realm, settings);
+    const after = of({ ...realm, grounds: [...grounds, { at: at(-60, -150), radius: 10, cover: { radius: 40, past: [] }, moisture: 0.75, temperature: 0.5, height: 0.3 }] }, { ...settings, frame: before.frame });
+    const border = around(before, before.grounds[0], 30).filter(cell => centerOf(before.map, cell).y > centerOf(before.map, before.grounds[0]).y);
+    expect(border.filter(cell => lookAt(before, cell) !== lookAt(after, cell))).toEqual([]);
   });
 
   it('tells where the middle of each ground is', () => {
@@ -782,6 +806,9 @@ describe('worldMap', () => {
     expect(wrong({ places: [city, { ...city, at: at(NaN, 0) }] })).toThrow('`places[1].at`');
     expect(wrong({ places: [{ ...city, kind: 'metropolis' as 'city' }] })).toThrow('`places[0].kind` is "metropolis"; it takes one of city, town');
     expect(wrong({ grounds: [{ at: at(0, 0), radius: 5, height: 2 }] })).toThrow('`grounds[0].height` is 2; it takes a number from 0 to 1.');
+    expect(wrong({ grounds: [{ at: at(0, 0), radius: 5, cover: { radius: 0, past: [] } }] })).toThrow('`grounds[0].cover.radius` is 0; it takes a number over 0.');
+    expect(wrong({ grounds: [{ at: at(0, 0), radius: 5, cover: { radius: 5 } as never }] })).toThrow('`grounds[0].cover.past` is undefined; it takes a list of points.');
+    expect(wrong({ grounds: [{ at: at(0, 0), radius: 5, cover: { radius: 5, past: [at(0, NaN)] } }] })).toThrow('`grounds[0].cover.past[0]`');
     expect(wrong({ lakes: [{ name: 'a', at: at(0, 0), radius: 0 }] })).toThrow('`lakes[0].radius`');
     expect(wrong({ rivers: [{ name: 'a', through: [] }] })).toThrow('`rivers[0].through`');
     expect(wrong({ sea: ['up' as 'north'] })).toThrow('`sea[0]`');

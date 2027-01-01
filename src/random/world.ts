@@ -33,7 +33,7 @@ export interface WorldGround extends Partial<Readonly<Record<typeof NATURES[numb
   readonly radius: number;
   /**
    * How far what it is like goes, where that is not `radius`, which then says no more than where it is land whatever the sea does. It goes around the places at
-   * `past`, which are not in it, and ends where the middle of another ground is nearer.
+   * `past`, which are not in it, but for one right at its middle, and ends where it meets another ground, about halfway between the two middles. An island has none.
    */
   readonly cover?: { readonly radius: number; readonly past: readonly MapPoint[] };
   /** How much of it is farmland, from 0 to 1. */
@@ -114,6 +114,12 @@ export function assertWorld({ places, grounds = [], lakes = [], rivers = [], sea
   });
   grounds.forEach((ground, i) => {
     assertRound(`grounds[${i}]`, ground);
+    const { cover } = ground;
+    if (cover) {
+      assert(cover.radius > 0 && cover.radius < Infinity, `grounds[${i}].cover.radius`, cover.radius, 'a number over 0');
+      assert(Array.isArray(cover.past), `grounds[${i}].cover.past`, cover.past, 'a list of points');
+      cover.past.forEach((at, k) => assertPoint(`grounds[${i}].cover.past[${k}]`, at));
+    }
     for (const key of [...NATURES, 'fields' as const]) {
       const value = ground[key];
       if (value !== undefined) assert(value >= 0 && value <= 1, `grounds[${i}].${key}`, value, 'a number from 0 to 1');

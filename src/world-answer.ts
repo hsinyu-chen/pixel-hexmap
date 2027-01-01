@@ -399,7 +399,7 @@ const OTHER_SIZE = 'medium';
 /** What a cover is taken for that the map cannot have, as in a table whose `between` was changed. */
 const OTHER_COVER = 'grass';
 
-/** The `radius` of a land in a `ToldWorld` as a number, in the unit of `across`, which is how far the map goes from one side to the other. `worldFromTold` starts from the same; there a land can end earlier, before a place that is not in it, and an island before the next one or the land that it is off. */
+/** The `radius` of a land in a `ToldWorld` as a number, in the unit of `across`, which is how far the map goes from one side to the other. `worldFromTold` starts from the same; there a land goes around the places that are not in it and farther where one that is in it is, and an island before the next one or the land that it is off. */
 export function landRadius(radius: ToldLand['radius'], across: number): number {
   return typeof radius === 'number' ? radius : SIZES[isKeyOf(SIZES, radius) ? radius : OTHER_SIZE] * across;
 }
