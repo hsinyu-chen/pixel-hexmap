@@ -5,7 +5,7 @@ import type { FloorUse } from './spaces.js';
 import { banded, boards, carpet, cracked, grating, ground, panelled, panels, planks, plaster, plates, sheets, slabs, stars, stones, tiles } from './textures.js';
 
 export interface DoorLook {
-  readonly form: 'planks' | 'panel' | 'lattice' | 'slide' | 'bars';
+  readonly form: 'planks' | 'panel' | 'lattice' | 'slide' | 'bars' | 'iron';
   readonly color: string;
   readonly trim: string;
 }

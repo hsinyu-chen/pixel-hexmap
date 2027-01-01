@@ -22,6 +22,8 @@ export interface SharedWall {
 
 /** How long a wall across the plan has to be for a door, and how far down one that goes down the plan: its door is under what is seen of the walls in the north. */
 const [ACROSS, DOWN] = [4, 7];
+/** How many steps across and down stairs take with the walls of a room. */
+const FLIGHT = [6, 7] as const;
 
 export function overlap(a: Box, b: Box): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -36,6 +38,17 @@ export function sharedWall(a: Box, b: Box): SharedWall | null {
 
 export function hasRoomForDoor({ isAcross, length }: SharedWall): boolean {
   return length >= (isAcross ? ACROSS : DOWN);
+}
+
+/** Whether two blocks share a wall with room for a door. */
+export function doorIn(a: Box, b: Box): boolean {
+  const wall = sharedWall(a, b);
+  return !!wall && hasRoomForDoor(wall);
+}
+
+/** Whether stairs have room in both of two blocks of different floors, which lie over each other far enough for that. */
+export function isOver(a: Box, b: Box): boolean {
+  return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) >= FLIGHT[0] && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) >= FLIGHT[1];
 }
 
 /** Whether there is a door between the two: one of them leads on, or is what the other is best beside. */

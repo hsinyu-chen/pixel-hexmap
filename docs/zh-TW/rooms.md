@@ -89,6 +89,44 @@ const missing = diner.floors[0].rooms.flatMap(missingIn);   // empty: there is r
 - 房間最多放大到同種房間的兩倍寬、兩倍深。還是放不下的由 `missingIn` 告訴你,`other` 和桌邊坐不下的位子也算在內。一間最多畫 200 件,一張桌子連同座位算一件。
 - 清單是空的,房間就是空的。樓梯間只放得下樓梯。
 
+## 房間怎麼相連
+
+沒寫的時候,門開在該開的地方,每間都走得到。兩間之間是什麼用 `joins` 寫,從哪一間進去用 `inside` 寫。
+
+<!-- examples/rooms.ts#joins -->
+```ts
+import { missingWays } from 'pixel-hexmap/rooms';
+
+const lair = housePlan({
+  rooms: [
+    { id: 'Shop', kind: 'shop' },
+    { id: 'Workshop', kind: 'workshop', joins: [{ to: 'Shop', by: 'arch' }] },
+    { id: 'Office', kind: 'office', joins: [{ to: 'Shop', by: 'door' }, { to: 'Hideout', by: 'stairs' }] },
+    { id: 'Bedroom', kind: 'bedroom', inside: 'Office' },
+    { id: 'Hideout', kind: 'meeting', floor: -1 },
+    { id: 'Strongroom', kind: 'vault', floor: -1, joins: [{ to: 'Hideout', by: 'heavy_door' }] },
+  ],
+  seed: 2,
+});
+const apart = missingWays(lair);   // empty: each pair has its way
+```
+
+<img src="../joined-rooms.png" width="568" alt="範例裡的房子:地面層的工坊和店面相通,臥室只有一扇門通辦公室,辦公室裡有往下的樓梯。地下的保險庫用鐵門和密室相連,樓梯從密室上來。">
+
+| `by` | 是什麼 |
+|---|---|
+| `door` | 一扇門 |
+| `heavy_door` | 鐵門,例如保險庫或牢房的門 |
+| `arch` | 沒有門的開口,旁邊還留著一段牆 |
+| `open` | 整面牆都沒有,兩間其實是一大間的兩部分 |
+| `stairs` | 樓梯,連接上下相鄰的兩層 |
+
+- 寫在其中一間就好;兩邊寫得不一樣時,先寫的算。不同樓層的兩間不管寫什麼都是樓梯,同一層寫 `stairs` 就是一扇門。
+- 寫了 `inside` 的房間只有那一扇門,除非另外指定;大門也不會開在它那裡。車庫和氣閘照樣有自己對外的門。
+- 樓梯在兩間房裡,上下兩層的同一個位置。有樓梯通到的樓層不需要樓梯間。
+- 不是每一種都排得出來:同一層的三間很少能兩兩相鄰,一間旁邊最多接得下五六間。沒排成的由 `missingWays` 告訴你,每間房還是都走得到。
+- 有 `before` 的時候,後來才說要相連的兩間,相鄰就開門,上下重疊就有樓梯,不會為此搬動任何東西。
+
 ## 會長大的房子
 
 把平面圖留著,例如存成 JSON,下次當作 `before` 交回來。兩邊都有的房間,位置、大小和家具都不變,新的房間繞著它們放。

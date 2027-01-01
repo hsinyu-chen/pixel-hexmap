@@ -11,6 +11,8 @@ import { SPACES } from './spaces.js';
 export interface Way extends Box {
   /** The side of the room that the outside is on, for a door to it. */
   readonly out?: Side;
+  /** Whether there are stairs, which nothing may hide and no rug lies on. */
+  readonly isStairs?: boolean;
 }
 
 export interface BareRoom {
@@ -49,6 +51,11 @@ const MOST_OFF = 6;
 /** How many pixels from the north the floor of a place outside is hidden by the house. */
 export const EAVES = 12;
 
+/** How much of a room in the north is its wall, or hidden by the house. */
+export function northOf(kind: RoomKind): number {
+  return SPACES[kind].isOutside ? EAVES : FACE;
+}
+
 /** Puts things in a room. Those that it has already stay, but for what stands before a door or what one drives that cannot get out, and unless it would lose what tells what it is for, such as its bed. */
 export function furnished(room: BareRoom, family: Family, chance: Chance, things: readonly RoomThing[] | null): readonly RoomThing[] {
   if (things) {
@@ -64,7 +71,11 @@ export function furnished(room: BareRoom, family: Family, chance: Chance, things
 
 /** Never so for one that is not known, from a later version: it is not drawn. */
 export function isBeforeDoor(thing: Bare, { ways }: BareRoom): boolean {
-  return isPieceName(thing.name) && !isFlat(thing.name) && ways.some(way => overlap(way, footOf(thing)));
+  return isPieceName(thing.name) && ways.some(way => isInWay(way, standingOf(thing)));
+}
+
+function isInWay(way: Way, { foot, body, isLow }: Standing): boolean {
+  return way.isStairs ? overlap(way, foot) || overlap(way, body) : !isLow && overlap(way, foot);
 }
 
 function gateOf({ ways }: BareRoom): Way | undefined {
@@ -168,7 +179,7 @@ export class Furnisher {
     let rolls = 0;
     this.roll = () => rollAt(rolls++, 0);
     this.lookOf = chance.rollsAt();
-    this.north = SPACES[room.kind].isOutside ? EAVES : FACE;
+    this.north = northOf(room.kind);
   }
 
   add({ piece, at, times = 1, each, with: companions = [] }: Furnishing): void {
@@ -351,14 +362,14 @@ export class Furnisher {
     const isAlone = group.length === 0;
     if (!isLow && isAlone && at === 'free' && this.clearance(own) < this.aisle) return false;
     // What is low can lie under what is not, where there is no floor without anything on it.
-    const isInWay = (other: Standing) => (isLow ? isAlone && this.aisle === AISLE || other.isLow : isAlone && at === 'corner' || !other.isLow) && (overlap(other.foot, foot) || !isLow && overlap(other.body, body));
+    const isBlocked = (other: Standing) => (isLow ? isAlone && this.aisle === AISLE || other.isLow : isAlone && at === 'corner' || !other.isLow) && (overlap(other.foot, foot) || !isLow && overlap(other.body, body));
     const isBefore = ({ front }: Standing) => !isLow && front !== null && overlap(front, foot);
-    for (const other of this.standing) if (isInWay(other) || isBefore(other)) return false;
+    for (const other of this.standing) if (isBlocked(other) || isBefore(other)) return false;
     for (const [i, one] of group.entries()) {
       const other = standingOf(one);
-      if (i > 0 && isInWay(other) || isBefore(other)) return false;
+      if (i > 0 && isBlocked(other) || isBefore(other)) return false;
     }
-    return isLow || !ways.some(way => overlap(way, foot)) && !(isAlone && overlap(this.nameRoom(), body));
+    return !ways.some(way => isInWay(way, own)) && (isLow || !(isAlone && overlap(this.nameRoom(), body)));
   }
 
   private nameRoom(): Box {

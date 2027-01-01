@@ -35,7 +35,7 @@ const { pixels } = drawFloor(inn, 0);
 | `seed` | Houses with the same rooms differ by it | that of `before`, or 0 |
 | `before` | The plan that there was, for [a house that grows](#a-house-that-grows) | |
 
-- A floor with many rooms gets a corridor. A house with several floors gets a stairwell, at the same place on each. Both are in the plan with `id: null`; tell of one yourself, and it has your `id`.
+- A floor with many rooms gets a corridor. A house with several floors gets a stairwell, at the same place on each that [no stairs](#ways-between-rooms) are told to. Both are in the plan with `id: null`; tell of one yourself, and it has your `id`.
 - The way in is on the ground floor: by the `entrance`, or else the hall, the living room, the shop or the bar. A house with an `airlock` has it there, and one that begins with a `courtyard` is entered through that.
 - The same settings give the same plan, in every browser.
 - Things differ from house to house: beds, rugs and sofas in their colours and patterns, tables in what is on them, cars in what they are. A garage has its gate where there is room for it, and what stands in it faces that.
@@ -89,6 +89,44 @@ const missing = diner.floors[0].rooms.flatMap(missingIn);   // empty: there is r
 - A room gets up to twice as wide and as deep as others of its kind. `missingIn` says what still has no place in it: that and `other`, and seats that no table is long enough for. 200 things are the most that a room shows, a table with its seats being one.
 - An empty list is an empty room. In a stairwell there is room for the stairs alone.
 
+## Ways between rooms
+
+Where you say nothing, the doors are where they have to be to get everywhere. Say what is between two rooms with `joins`, and which room one gets in from with `inside`.
+
+<!-- examples/rooms.ts#joins -->
+```ts
+import { missingWays } from 'pixel-hexmap/rooms';
+
+const lair = housePlan({
+  rooms: [
+    { id: 'Shop', kind: 'shop' },
+    { id: 'Workshop', kind: 'workshop', joins: [{ to: 'Shop', by: 'arch' }] },
+    { id: 'Office', kind: 'office', joins: [{ to: 'Shop', by: 'door' }, { to: 'Hideout', by: 'stairs' }] },
+    { id: 'Bedroom', kind: 'bedroom', inside: 'Office' },
+    { id: 'Hideout', kind: 'meeting', floor: -1 },
+    { id: 'Strongroom', kind: 'vault', floor: -1, joins: [{ to: 'Hideout', by: 'heavy_door' }] },
+  ],
+  seed: 2,
+});
+const apart = missingWays(lair);   // empty: each pair has its way
+```
+
+<img src="../joined-rooms.png" width="568" alt="The house of the example: on the ground the workshop is open to the shop, and the bedroom has its only door to the office, where steps go down. Under it the strongroom has an iron door to the hideout, where the steps come up.">
+
+| `by` | What there is |
+|---|---|
+| `door` | A door |
+| `heavy_door` | One of iron, such as of a vault or a cell |
+| `arch` | An opening without a door, with some wall left |
+| `open` | No wall at all: two parts of one large room |
+| `stairs` | Stairs, for two rooms of floors next to each other |
+
+- Tell it in one of the two rooms; what comes first counts. Between rooms of two floors there are stairs whatever you write, and between two of the same floor `stairs` is a door.
+- A room that is `inside` another has no other door, but for those that are told, and nobody comes into the house by it. A garage has its gate and an airlock its hatch all the same.
+- The stairs are in both rooms, at the same place of the two floors. A floor that stairs lead to needs no stairwell.
+- Not all can be had: three rooms of a floor that are all joined seldom lie beside each other, and one room has walls for five or six others at most. `missingWays` says which are not there. One gets to every room all the same.
+- With `before`, two rooms that are joined later get their door if they lie beside each other, and stairs if they lie over each other. Nothing is moved for that.
+
 ## A house that grows
 
 Keep the plan, as JSON for example, and give it back as `before`. Every room that is in both stays where it is, as large as it is and with its things. New ones are put around them.
@@ -126,7 +164,8 @@ const moved = moveRoom(larger, 'Pantry', { x: pantry.x + 160, y: pantry.y });
 ```
 
 - It lies within two metres of `to`, against another room if one is that near, and stays there when the house grows. One that is dropped more than 20 metres from the house comes to lie that far from it.
-- Rooms that it is dropped on go elsewhere. Others stay, with a short corridor where there would be no way.
+- Rooms that it is dropped on go elsewhere, and those `inside` it go with it. Others stay, with a short corridor where there would be no way.
+- A room with [stairs](#ways-between-rooms) goes as near to `to` as it can without losing them: a part of it is always over the room that they lead to. One that is moved away from a room that it was joined to has no door to that any more, and `missingWays` says so.
 - The stairwell stays where it is when a room is dropped on it. It can be moved as well, which moves it on every floor.
 
 ## On a page

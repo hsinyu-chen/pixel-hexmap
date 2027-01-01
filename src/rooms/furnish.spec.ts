@@ -4,7 +4,8 @@ import type { StyleId } from '../styles.js';
 import { overlap, type Box } from './blocks.js';
 import { NAME_ROOM } from './furnish.js';
 import { FURNISHINGS, TURNED, type Family, type Pick } from './furnishings.js';
-import { housePlan, moveRoom } from './house.js';
+import { housePlan } from './house.js';
+import { moveRoom } from './move-room.js';
 import { FACE, type HousePlan, type PlannedDoor, type PlannedRoom } from './house-plan.js';
 import { LOOKS, PIECES, isPieceName, type PieceName } from './pieces.js';
 import { ROOM_FAMILIES } from './room-families.js';
@@ -86,7 +87,7 @@ it('has no piece that no room has', () => {
   const all = Object.values(FURNISHINGS).flat().flatMap(({ piece, with: companions = [] }) => [piece, ...companions.map(([other]) => other)]);
   const told = Object.values(THINGS).flatMap(({ pieces, outside, inMiddle }) => [...pieces, ...(outside ? [outside] : []), ...(inMiddle ? [inMiddle] : [])]);
   const seats = Object.values(SEATS).flatMap(({ north, south, ends = [] }) => [north, south, ...ends]);
-  expect(new Set([...all, ...told, ...seats].flatMap(piece => (Object.keys(STYLES) as Family[]).map(family => named(piece, family))).filter(name => name !== null).flatMap(turnsOf))).toEqual(new Set(Object.keys(PIECES)));
+  expect(new Set([...all, ...told, ...seats].flatMap(piece => (Object.keys(STYLES) as Family[]).map(family => named(piece, family))).filter(name => name !== null).flatMap(turnsOf).concat('stairsUp', 'stairsDown'))).toEqual(new Set(Object.keys(PIECES)));
   expect(['bed', 'toString'].map(isPieceName)).toEqual([true, false]);
   expect(new Set(Object.values(ROOM_FAMILIES))).toEqual(new Set(Object.keys(STYLES)));
 });

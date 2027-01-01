@@ -6,6 +6,7 @@ import type { Family, Side, Spot } from './furnishings.js';
 import { FACE, STEP, WALL, type PlannedRoom, type RoomThing } from './house-plan.js';
 import { PIECES, isPieceName } from './pieces.js';
 import { SPACES, type Space } from './spaces.js';
+import { waysTo } from './stairs.js';
 import { groupOf, spotsOf } from './told-things.js';
 
 /** What a room was told to have, with how many of it. */
@@ -110,8 +111,8 @@ export function missingIn({ wants = [], things }: Pick<PlannedRoom, 'things' | '
   });
 }
 
-/** How large a room has to be for what it was told to have: as any of its kind, or larger where not all of it would stand in one. */
-export function spaceFor(kind: RoomKind, wants: readonly Want[], family: Family): Pick<Space, 'across' | 'deep'> {
+/** How large a room has to be for what it was told to have and for as many stairs as `flights`: as any of its kind, or larger where not all of it would stand in one. */
+export function spaceFor(kind: RoomKind, wants: readonly Want[], family: Family, flights = 0): Pick<Space, 'across' | 'deep'> {
   const { across, deep } = SPACES[kind];
   const at = ([, usual, most]: Space['across'], step: number) => Math.round(usual + (most * LARGER - usual) * step / TRIES);
   const drawn = wants.filter(want => groupOf(want, family, kind));
@@ -119,9 +120,10 @@ export function spaceFor(kind: RoomKind, wants: readonly Want[], family: Family)
   const holds = (wide: number, far: number) => {
     const [width, height] = [at(across, wide) * STEP - WALL, at(deep, far) * STEP - WALL];
     const middle = Math.round(width / 2) - 11;
+    const stairs = Array.from({ length: flights }, (_, i) => waysTo({ x: 4 + i * 30, y: FACE + 1 }, { x: 0, y: 0 })).flat();
     // Where its doors will be is not known yet.
     return [[{ x: middle, y: height - 13, w: 22, h: 13, out: 'south' as const }, { x: 0, y: FACE + 12, w: 13, h: 16 }], [{ x: middle, y: FACE, w: 22, h: 13 }, { x: width - 13, y: height - 30, w: 13, h: 16 }]].every((ways, i) => {
-      const things = toldThings({ kind, width, height, ways, outer: SIDES }, family, new Chance(`${kind} ${wide} ${far} ${i}`), drawn, null, true);
+      const things = toldThings({ kind, width, height, ways: [...ways, ...stairs], outer: SIDES }, family, new Chance(`${kind} ${wide} ${far} ${i}`), drawn, null, true);
       return missingIn({ wants: drawn, things }).length === 0;
     });
   };

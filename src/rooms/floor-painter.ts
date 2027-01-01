@@ -242,7 +242,9 @@ export class FloorPainter {
     const { between: [a, b], isAcross, x, y, length, isOpen } = door;
     const both = b === null ? [rooms[a]] : [rooms[a], rooms[b]];
     if (both.every(({ kind }) => SPACES[kind].isOutside)) return;
-    const look = both.some(({ kind }) => kind === 'cell') ? { ...this.look, door: { ...this.look.door, form: 'bars' as const, color: this.look.paint.metal } } : this.look;
+    const { metal } = this.look.paint;
+    const form = both.some(({ kind }) => kind === 'cell') ? 'bars' : door.look === 'heavy' ? 'iron' : null;
+    const look: RoomLook = form ? { ...this.look, door: { ...this.look.door, form, color: metal } } : this.look;
     const south = both.find(room => room.y === y + WALL);
     const isOuter = isAcross && (!south || !!SPACES[south.kind].isOutside);
     const floor = this.floorOf(rooms[a]);

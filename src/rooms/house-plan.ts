@@ -1,5 +1,6 @@
 import type { RoomKind } from '../room-kinds.js';
 import type { WantedThing } from '../room-things.js';
+import type { RoomJoin } from '../room-ways.js';
 import type { StyleId } from '../styles.js';
 import type { PieceName } from './pieces.js';
 
@@ -37,6 +38,9 @@ export interface PlannedRoom {
   readonly things: readonly RoomThing[];
   /** What it was told to have, which its things go by; not there for a room that was told nothing. */
   readonly wants?: readonly WantedThing[];
+  /** What was told of its ways to other rooms, which its doors go by. */
+  readonly joins?: readonly RoomJoin[];
+  readonly inside?: string;
 }
 
 /** A point of a plan, in its pixels. */
@@ -54,6 +58,8 @@ export interface RoomThing {
   readonly look: number;
   /** In a room that was told what it has, which of that it is: a table and its seats have the same number, counted through all that is wanted there. */
   readonly of?: number;
+  /** The `id` of the room that stairs lead to. */
+  readonly to?: string;
 }
 
 export interface PlannedDoor {
@@ -67,6 +73,8 @@ export interface PlannedDoor {
   readonly length: number;
   /** An opening has no door in it. */
   readonly isOpen: boolean;
+  /** What a door is that is none as usual: one of iron. */
+  readonly look?: 'heavy';
 }
 
 /** The room with a point of the plan in it; null on a wall and outside. */

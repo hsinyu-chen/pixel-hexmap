@@ -1,5 +1,6 @@
 import { hash } from '../tile-noise.js';
 import { FACE, WALL } from './house-plan.js';
+import { TREAD, treads } from './pictures-to-climb.js';
 import { lit, toned, type RoomCanvas, type Texture } from './room-canvas.js';
 import type { RoomLook } from './room-looks.js';
 
@@ -37,6 +38,13 @@ function leaf(canvas: RoomCanvas, x: number, y: number, width: number, high: num
     for (let at = 1; at < width; at += 3) canvas.rect(x + at, y, 1, high, toned(color, 1.2));
     for (const row of [0, Math.floor(high / 2), high - 1]) canvas.rect(x, y + row, width, 1, color);
     canvas.rect(x + width - 4, middle, 3, 3, trim);
+  } else if (form === 'iron') {
+    canvas.rect(x, y, width, high, toned(color, 0.78));
+    for (const row of [2, Math.floor(high / 2), high - 4]) {
+      canvas.rect(x, y + row, width, 2, toned(color, 0.7));
+      for (const at of [1, half, width - 2]) canvas.dot(x + at, y + row, toned(color, 1.6));
+    }
+    canvas.plate(x + width - 5, middle - 1, 3, 4, trim);
   } else {
     canvas.rect(x + half, y, 1, high, canvas.ink);
     for (let at = 0; at < width; at++) canvas.rect(x + at, y + high - 4, 1, 2, at >> 1 & 1 ? trim : '#2c333a');
@@ -113,20 +121,13 @@ export function windowAside(canvas: RoomCanvas, x: number, y: number, length: nu
   canvas.plate(x + 1, y, WALL - 2, length, glass);
 }
 
-/** The flight up goes away from who looks and gets lighter; the one down gets darker. */
-export function flight(canvas: RoomCanvas, x: number, y: number, isUp: boolean, { paint: { wood } }: RoomLook): void {
-  const [width, steps] = [20, 8];
-  canvas.rect(x - 1, y, width + 2, steps * 5 + 1, toned(wood, 0.3));
-  for (let step = 0; step < steps; step++) {
-    const light = isUp ? 1.28 - step * 0.05 : 0.38 + step * 0.085;
-    const row = y + step * 5;
-    canvas.rect(x, row, width, 3, toned(wood, light));
-    canvas.rect(x, row, width, 1, toned(wood, light * 1.18));
-    canvas.rect(x, row + 3, width, 2, toned(wood, light * 0.6));
-  }
+/** The stairs of a stairwell. */
+export function flight(canvas: RoomCanvas, x: number, y: number, isUp: boolean, { paint }: RoomLook): void {
+  const [width, steps, { wood }] = [20, 8, paint];
+  treads(canvas, x, y, width, steps, isUp, paint);
   for (const at of [x - 3, x + width]) {
-    canvas.plate(at, y - 2, 3, steps * 5 + 5, toned(wood, 1.05));
-    canvas.plate(at, y + steps * 5 - 4, 3, 9, toned(wood, 1.25));
+    canvas.plate(at, y - 2, 3, steps * TREAD + 5, toned(wood, 1.05));
+    canvas.plate(at, y + steps * TREAD - 4, 3, 9, toned(wood, 1.25));
   }
   if (!isUp) canvas.plate(x - 3, y - 3, width + 6, 3, toned(wood, 1.05));
 }

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { drawFloor } from './draw-floor.js';
-import { housePlan, moveRoom } from './house.js';
+import { housePlan } from './house.js';
+import { moveRoom } from './move-room.js';
 import type { HousePlan } from './house-plan.js';
 import { readHousePlan } from './kept-plan.js';
 

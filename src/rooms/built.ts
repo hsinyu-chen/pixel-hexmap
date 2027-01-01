@@ -1,0 +1,197 @@
+import { Chance } from '../random/chance.js';
+import type { StyleId } from '../styles.js';
+import { around, overlap, sharedWall, type Block, type Box } from './blocks.js';
+import { doorsOf, groundBefore } from './doors.js';
+import { EAVES, furnished, type Way } from './furnish.js';
+import { spaceFor, toldThings, type Want } from './furnish-told.js';
+import type { Family, Side } from './furnishings.js';
+import { FACE, STEP, WALL, type FloorPlan, type HousePlan, type PlanPoint, type PlannedDoor, type PlannedRoom, type RoomThing } from './house-plan.js';
+import { laidOut, type WantedRoom } from './layout.js';
+import { ROOM_FAMILIES } from './room-families.js';
+import { SPACES, type Lengths } from './spaces.js';
+import { flightBefore, flightIn, flightsOf, isFlight, placeOfFlight, waysTo, type BareSpace, type Flight } from './stairs.js';
+import { Ties, type TiedRoom } from './ties.js';
+
+/** A room that has its place; without things it is furnished anew. */
+export type PlacedRoom = Omit<PlannedRoom, 'things'> & { readonly things: readonly RoomThing[] | null };
+
+/** What is known of a floor before its rooms are laid out. */
+export interface Draft {
+  readonly floor: number;
+  readonly placed: readonly PlacedRoom[];
+  readonly doors: readonly PlannedDoor[];
+  readonly wanted: readonly WantedRoom[];
+}
+
+/** What was told of a room that its place, its doors and its things go by. */
+export interface ToldRoom extends TiedRoom {
+  readonly wants?: readonly Want[];
+}
+
+/** A floor with its rooms and its doors, before anything stands in it. */
+interface LaidFloor {
+  readonly floor: number;
+  readonly placed: readonly PlacedRoom[];
+  readonly blocks: readonly Block[];
+  readonly rooms: readonly BareSpace[];
+  readonly doors: readonly PlannedDoor[];
+}
+
+/** Stairs with their place in the plan, null where they have none. */
+type PlacedFlight = Flight & { readonly at: PlanPoint | null };
+
+/** How deep the floor is that stays free before a door, and before an opening. */
+const [BEFORE_DOOR, BEFORE_OPENING] = [13, 8];
+/** How often new floors are laid out anew for stairs that have no room. */
+const TURNS = 3;
+
+/** The house of some floors: first the rooms and the doors of each, then the stairs that were told, and then what stands in the rooms. A floor that these do not lead to has the stairwell. */
+export function builtFrom(drafts: readonly Draft[], style: StyleId, seed: string | number, toldRooms: readonly ToldRoom[]): HousePlan {
+  const ties = new Ties(toldRooms);
+  const told = new Map(toldRooms.flatMap(room => (room.id === null ? [] : [[room.id, room] as const])));
+  let flights = flightsOf(drafts.map(({ floor, placed, wanted }) => ({ floor, ids: [...placed, ...wanted].map(({ id }) => id) })), ties);
+  for (let turn = 0; ; turn++) {
+    const floors = laidFrom(drafts, { style, seed, ties, told, flights, turn });
+    const placed = placedFlights(flights, floors, drafts);
+    const fine = placed.filter(({ at }) => at);
+    if (fine.length === placed.length) return { style, seed, floors: floors.map(floor => furnishedFloor(floor, placed, { style, seed, told })) };
+    if (turn < TURNS && drafts.some(({ placed: rooms }) => rooms.length === 0)) continue;
+    // What has no room is left out, and the floor may need the stairwell for that.
+    flights = fine;
+  }
+}
+
+/** What all floors of a house have in common. */
+interface House {
+  readonly style: StyleId;
+  readonly seed: string | number;
+  readonly ties: Ties;
+  readonly told: ReadonlyMap<string, ToldRoom>;
+  readonly flights: readonly Flight[];
+  /** How often it was laid out before, without room for all of its stairs: a floor that is all new is another one then. */
+  readonly turn: number;
+}
+
+/** The floors, from the lowest to the highest. */
+function laidFrom(drafts: readonly Draft[], { style, seed, ties, told, flights, turn }: House): readonly LaidFloor[] {
+  const ground = drafts.reduce((near, { floor }) => (Math.abs(floor) < Math.abs(near) || floor === -near && floor > near ? floor : near), Infinity);
+  const levels = drafts.map(({ floor }) => floor).sort((a, b) => a - b);
+  /** The floors that the stairwell leads to. */
+  const wells = new Set(levels.slice(1).flatMap((above, i) => (flights.some(({ floor }) => floor === levels[i]) ? [] : [levels[i], above])));
+  const boxes = new Map(drafts.flatMap(({ placed }) => placed.flatMap(room => (room.id === null ? [] : [[room.id, blockOf(room)] as const]))));
+  let well: Box | null = null;
+  let under: Box | null = null;
+  const floors: LaidFloor[] = [];
+  // What is there counts for the others: first the floors with a stairwell, then any with rooms, then the one on the ground.
+  const order = [...drafts].sort((a, b) => rankOf(b) - rankOf(a) || Math.abs(a.floor - ground) - Math.abs(b.floor - ground) || a.floor - b.floor);
+  for (const draft of order) {
+    const stairs: Box | boolean = wells.has(draft.floor) && (well ?? true);
+    const { floor, placed, doors: kept, wanted } = clearedFor(stairs, draft);
+    for (const { id } of wanted) if (id !== null) boxes.delete(id);
+    const isGround = floor === ground;
+    const chance = new Chance(`${seed} floor ${floor}${turn > 0 && draft.placed.length === 0 ? ` ${turn}` : ''}`);
+    const sized = wanted.map(room => {
+      const over = flights.flatMap(({ lower, upper }) => (room.id === lower ? [boxes.get(upper)] : room.id === upper ? [boxes.get(lower)] : [])).filter(box => box !== undefined);
+      const many = flights.filter(({ lower, upper }) => room.id === lower || room.id === upper).length;
+      return { id: room.id, kind: room.kind, ...sizeOf(room, room.id === null ? undefined : told.get(room.id)?.wants, ROOM_FAMILIES[style], many), ...(over.length > 0 && { over }) };
+    });
+    const blocks = laidOut({ isGround, ties, placed: placed.map(blockOf), wanted: sized, stairs, free: kept.flatMap(door => (door.between[1] === null ? [groundBefore(door, blockOf(placed[door.between[0]]))] : [])), under }, chance);
+    for (const block of blocks) if (block.id !== null) boxes.set(block.id, block);
+    const rooms = blocks.map((block): BareSpace => ({ id: block.id, kind: block.kind, x: block.x * STEP + WALL / 2, y: block.y * STEP + WALL / 2, width: block.w * STEP - WALL, height: block.h * STEP - WALL }));
+    floors.push({ floor, placed, blocks, rooms, doors: doorsOf(blocks, kept, isGround, ties, chance) });
+    const own: Block | undefined = stairs ? blocks.find(({ kind }) => kind === 'stairs') : undefined;
+    if (own) well = { x: own.x, y: own.y, w: own.w, h: own.h };
+    under ??= around(blocks);
+  }
+  return floors.sort((a, b) => a.floor - b.floor);
+}
+
+/** The stairs that were told, each in both of its rooms, clear of the doors and of each other. */
+function placedFlights(flights: readonly Flight[], floors: readonly LaidFloor[], drafts: readonly Draft[]): readonly PlacedFlight[] {
+  const placed: PlacedFlight[] = [];
+  const spaceOf = (id: string) => floors.flatMap(({ rooms, doors }) => rooms.flatMap((room, i) => (room.id === id ? [{ room, ways: waysIn(room, i, doors) }] : [])))[0];
+  for (const flight of flights) {
+    const both = [spaceOf(flight.lower), spaceOf(flight.upper)] as const;
+    const beside = placed.filter(({ lower, upper }) => [lower, upper].some(id => id === flight.lower || id === flight.upper));
+    const taken = [...both.flatMap(({ room, ways }) => ways.map(way => ({ ...way, x: room.x + way.x, y: room.y + way.y }))), ...beside.flatMap(({ at }) => (at ? waysTo(at, { x: 0, y: 0 }) : []))];
+    const before = drafts.map(draft => flightBefore({ rooms: draft.placed.map(room => ({ ...room, things: room.things ?? [] })) }, flight.lower, flight.upper)).find(at => at) ?? null;
+    placed.push({ ...flight, at: placeOfFlight([both[0].room, both[1].room], taken, before) });
+  }
+  return placed;
+}
+
+/** The floor with all that stands in its rooms. */
+function furnishedFloor({ floor, placed, blocks, rooms, doors }: LaidFloor, flights: readonly PlacedFlight[], { style, seed, told }: Pick<House, 'style' | 'seed' | 'told'>): FloorPlan {
+  const family = ROOM_FAMILIES[style];
+  return {
+    floor,
+    rooms: rooms.map((room, i): PlannedRoom => {
+      const own = flights.flatMap(({ lower, upper, at }) => (at && (room.id === lower || room.id === upper) ? [{ at, isUp: room.id === lower, to: room.id === lower ? upper : lower }] : []));
+      const bare = { ...room, ways: [...waysIn(room, i, doors), ...own.flatMap(({ at }) => waysTo(at, room))], outer: outerSides(blocks, i) };
+      const chance = new Chance(`${seed} ${floor} ${room.id ?? `${room.kind} ${blocks[i].x} ${blocks[i].y}`}`);
+      const { things: all = null, wants: were } = placed[i] ?? {};
+      const things = all && all.filter(thing => !isFlight(thing));
+      const { wants, joins, inside } = (room.id === null ? undefined : told.get(room.id)) ?? {};
+      return {
+        ...room, things: [...(wants ? toldThings(bare, family, chance, wants, things && { things, wants: were }) : furnished(bare, family, chance, were ? null : things)), ...own.map(({ at, isUp, to }) => flightIn(isUp, at, room, to))],
+        ...(wants && { wants }), ...(joins && joins.length > 0 && { joins: joins.map(({ to, by }) => ({ to, by })) }), ...(inside !== undefined && { inside }),
+      };
+    }),
+    doors,
+  };
+}
+
+function waysIn(room: BareSpace, i: number, doors: readonly PlannedDoor[]): readonly Way[] {
+  return doors.filter(({ between }) => between.includes(i)).map(door => wayBefore(door, room));
+}
+
+/** A floor without the rooms that lie where the stairwell is on the others: they are to get another place. */
+function clearedFor(stairs: Box | boolean, draft: Draft): Draft {
+  const { placed, doors, wanted } = draft;
+  if (typeof stairs !== 'object' || placed.some(({ kind }) => kind === 'stairs')) return draft;
+  const [gone, left] = [true, false].map(isIn => placed.filter(room => overlap(blockOf(room), stairs) === isIn));
+  return gone.length === 0 ? draft : { ...draft, placed: left, doors: keptDoors({ rooms: placed, doors }, room => left.indexOf(room)), wanted: [...wanted, ...gone] };
+}
+
+/** The doors of a floor between rooms that stay, by their new places. */
+export function keptDoors<T>({ rooms, doors }: { readonly rooms: readonly T[]; readonly doors: readonly PlannedDoor[] }, placeOf: (room: T) => number): readonly PlannedDoor[] {
+  return doors.flatMap(door => {
+    const [a, b] = [placeOf(rooms[door.between[0]]), door.between[1] === null ? null : placeOf(rooms[door.between[1]])];
+    return a < 0 || b !== null && b < 0 ? [] : [{ ...door, between: [a, b] as const }];
+  });
+}
+
+/** How large a room is to be for what it was told to have, and for its stairs: with these it is one of the largest of its kind. */
+function sizeOf({ kind }: WantedRoom, wants: readonly Want[] | undefined, family: Family, flights: number): Pick<WantedRoom, 'space'> {
+  if (wants) return { space: spaceFor(kind, wants, family, flights) };
+  const larger = ([, usual, most]: Lengths) => [usual, most, most] as const;
+  return flights > 0 ? { space: { across: larger(SPACES[kind].across), deep: larger(SPACES[kind].deep) } } : {};
+}
+
+/** The sides of a room that have no other room behind half of them. */
+function outerSides(blocks: readonly Block[], i: number): readonly Side[] {
+  const own = blocks[i];
+  const walls = blocks.flatMap((other, j) => (j === i || SPACES[other.kind].isOutside ? [] : [sharedWall(own, other)].filter(wall => wall !== null)));
+  const behind = (isAcross: boolean, at: number) => walls.filter(wall => wall.isAcross === isAcross && (isAcross ? wall.y : wall.x) === at).reduce((sum, { length }) => sum + length, 0);
+  const sides = [['north', true, own.y, own.w], ['east', false, own.x + own.w, own.h], ['south', true, own.y + own.h, own.w], ['west', false, own.x, own.h]] as const;
+  return sides.filter(([, isAcross, at, long]) => behind(isAcross, at) < long / 2).map(([side]) => side);
+}
+
+function rankOf({ placed }: Draft): number {
+  return placed.some(({ kind }) => kind === 'stairs') ? 2 : placed.length > 0 ? 1 : 0;
+}
+
+/** A room in steps, its corner at the nearest one. */
+export function blockOf(room: BareSpace): Block {
+  return { id: room.id, kind: room.kind, x: Math.round((room.x - WALL / 2) / STEP), y: Math.round((room.y - WALL / 2) / STEP), w: Math.round((room.width + WALL) / STEP), h: Math.round((room.height + WALL) / STEP) };
+}
+
+function wayBefore({ between: [, other], isAcross, isOpen, x, y, length }: PlannedDoor, room: Pick<PlannedRoom, 'x' | 'y' | 'width' | 'height' | 'kind'>): Way {
+  const deep = isOpen ? BEFORE_OPENING : BEFORE_DOOR;
+  const [left, top] = [x - room.x, y - room.y];
+  const side = isAcross ? top < 0 ? 'north' : 'south' : left < 0 ? 'west' : 'east';
+  const out = other === null ? { out: side } as const : {};
+  if (!isAcross) return { x: left < 0 ? 0 : room.width - deep, y: top, w: deep, h: length, ...out };
+  const [from, high] = SPACES[room.kind].isOutside ? [0, EAVES + deep] : [FACE, deep];
+  return top < 0 ? { x: left - 1, y: from, w: length + 2, h: high, ...out } : { x: left - 1, y: room.height - deep, w: length + 2, h: deep, ...out };
+}

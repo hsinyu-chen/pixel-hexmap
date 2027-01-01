@@ -18,6 +18,7 @@ export function drawFloor(plan: HousePlan, floor: number, marks: FloorMarks = {}
   const levels = plan.floors.map(one => one.floor);
   const found = plan.floors.find(one => one.floor === floor);
   if (!found) throw new Error(`${String(floor)}: The house has no such floor; there are ${levels.join(', ')}.`);
-  const { pixels, lights, west, north } = new FloorPainter(found, ROOM_LOOKS[plan.style], JOKES[plan.style], `${plan.seed} jokes ${floor}`, { isUnder: floor < 0, isUp: floor < Math.max(...levels), isDown: floor > Math.min(...levels) }).painted(marks);
+  const wells = plan.floors.filter(({ rooms }) => rooms.some(({ kind }) => kind === 'stairs')).map(one => one.floor);
+  const { pixels, lights, west, north } = new FloorPainter(found, ROOM_LOOKS[plan.style], JOKES[plan.style], `${plan.seed} jokes ${floor}`, { isUnder: floor < 0, isUp: wells.some(well => well > floor), isDown: wells.some(well => well < floor) }).painted(marks);
   return { pixels, lights, west, north };
 }
