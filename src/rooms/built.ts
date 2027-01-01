@@ -26,13 +26,14 @@ export interface Draft {
 
 /** A room that is to get a place. */
 export interface UnplacedRoom extends WantedRoom {
-  readonly size?: number;
   /** What it was where another one is now: it stays as large, and has its things. */
   readonly was?: PlacedRoom;
 }
 
 /** What was told of a room that its place, its doors and its things go by. */
 export interface ToldRoom extends TiedRoom, Wish {
+  /** In square metres. */
+  readonly size?: number;
   readonly wants?: readonly Want[];
 }
 
@@ -107,7 +108,7 @@ function laidFrom(drafts: readonly Draft[], { style, seed, ties, told, flights }
     const sized = wanted.map(room => {
       const over = flights.flatMap(({ lower, upper }) => (room.id === lower ? [boxes.get(upper)] : room.id === upper ? [boxes.get(lower)] : [])).filter(box => box !== undefined);
       const many = flights.filter(({ lower, upper }) => room.id === lower || room.id === upper).length + ties.exitsOf(room.id).filter(exit => !isByDoor(exit)).length;
-      return { id: room.id, kind: room.kind, ...sizeOf(room, room.id === null ? undefined : told.get(room.id)?.wants, ROOM_FAMILIES[style], many), ...(over.length > 0 && { over }) };
+      return { id: room.id, kind: room.kind, ...sizeOf(room, (room.id === null ? undefined : told.get(room.id)) ?? {}, ROOM_FAMILIES[style], many), ...(over.length > 0 && { over }) };
     });
     const wishes = new Map(wanted.flatMap(({ id }): readonly (readonly [string, Wish])[] => {
       const { beside, side } = (id === null ? undefined : told.get(id)) ?? {};
@@ -214,7 +215,7 @@ export function keptDoors<T>({ rooms, doors }: { readonly rooms: readonly T[]; r
 }
 
 /** How large a room is to be: as it was where it had a place, as it was told, or for what it was told to have and for its stairs and the like. With these it is one of the largest of its kind. */
-function sizeOf({ kind, size, was }: UnplacedRoom, wants: readonly Want[] | undefined, family: Family, flights: number): Pick<WantedRoom, 'space' | 'isSized'> {
+function sizeOf({ kind, was }: UnplacedRoom, { size, wants }: Pick<ToldRoom, 'size' | 'wants'>, family: Family, flights: number): Pick<WantedRoom, 'space' | 'isSized'> {
   if (was) {
     const { w, h } = blockOf(was);
     return { space: { across: [w, w, w], deep: [h, h, h] }, isSized: true };

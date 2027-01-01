@@ -201,6 +201,8 @@ describe('housePlan', () => {
       }
       const [living] = roomsOf(housePlan({ rooms: other('0 stairs 3', 'living'), before })).filter(({ id }) => id === '0 stairs 3');
       expect(living.width * living.height).toBeGreaterThan(9_000);
+      const [large] = roomsOf(housePlan({ rooms: other('0 stairs 3', 'living').map(room => (room.id === '0 stairs 3' ? { ...room, size: 90 } : room)), before })).filter(({ id }) => id === '0 stairs 3');
+      expect(large.width * large.height / 256).toBeGreaterThan(75);
       const plain = housePlan({ rooms: INN, seed });
       const told = housePlan({ rooms: INN.map(room => (room.id === '1 bedroom 0' ? { ...room, kind: 'stairs' as const } : room)), before: plain });
       expectSound(told);

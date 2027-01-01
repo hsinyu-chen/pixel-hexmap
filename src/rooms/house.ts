@@ -31,7 +31,7 @@ export function housePlan({ rooms, style, seed, before }: HouseSettings): HouseP
   if (!isStyleId(own)) throw new Error(`"${String(own)}": No style has this name; there are ${STYLE_IDS.join(', ')}.`);
   const isLike = !before || style === undefined || style === before.style;
   const drafts = [...new Set(rooms.map(({ floor = 0 }) => floor))].map(floor => draftOf(rooms.filter(room => (room.floor ?? 0) === floor), floor, isLike, before?.floors.find(one => one.floor === floor)));
-  return builtFrom(drafts, own, seed ?? before?.seed ?? 0, rooms.map(({ id, things, joins, inside, exits, beside, side }) => ({ id, joins, inside, exits, beside, side, wants: things?.map(wantOf) })));
+  return builtFrom(drafts, own, seed ?? before?.seed ?? 0, rooms.map(({ id, things, joins, inside, exits, size, beside, side }) => ({ id, joins, inside, exits, size, beside, side, wants: things?.map(wantOf) })));
 }
 
 function draftOf(rooms: readonly HouseRoom[], floor: number, isLike: boolean, before?: FloorPlan): Draft {
