@@ -10,7 +10,7 @@ Give it a hexagon map, one kind of terrain for each cell, and it draws the map a
 
 **[Try it in the browser](https://hsinyu-chen.github.io/pixel-hexmap/)**: paint a map, change its style, make tiles of your own.
 
-- 30 kinds of terrain in 14 styles, each with up to ten settings, for maps of a region and maps of a village.
+- 31 kinds of terrain in 14 styles, each with up to ten settings, for maps of a region and maps of a village.
 - Small pictures for 42 kinds of place, from a lighthouse to a spaceport; a town, an inn or ruins look like the buildings of the map's style.
 - Looks and whole styles of your own are plain data, with 47 ready-made small pictures to build them from.
 - Random maps from a seed, with climates and biomes of your own.
@@ -108,7 +108,7 @@ All else is in the [guides](docs/en/README.md), one topic a page, with the [limi
 
 | Guide | What is in it |
 |---|---|
-| [Terrain, styles and settings](docs/en/terrain.md) | All kinds of terrain, bridges, ferries, the styles, maps of a village, and the settings of a look |
+| [Terrain, styles and settings](docs/en/terrain.md) | All kinds of terrain, villas, bridges, ferries, the styles, maps of a village, and the settings of a look |
 | [Looks and styles of your own](docs/en/own-looks.md) | Terrain, bridges, ferries and whole styles that you write yourself |
 | [Let a model write looks and maps](docs/en/models.md) | How a language model writes a look, a map, or the world of a setting |
 | [Random maps](docs/en/random-maps.md) | Maps from a seed, the map of a world that is written down, and maps that grow |

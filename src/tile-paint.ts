@@ -137,7 +137,7 @@ export function paintSample(look: TileRecipe): Pixels {
   const count = SAMPLE_CELLS * SAMPLE_CELLS;
   const land = sampleLand([recipe], side, { cols: SAMPLE_CELLS, terrain: new Int16Array(count) });
   const standing = Array.from({ length: count }, (_, cell) => [
-    ...land.propsOf(cell).map(({ prop: { width, height }, x, foot }) => ({ width, height, x, y: foot - height / 2 })),
+    ...[...land.propsOf(cell), ...(land.plots?.lyingIn(cell) ?? [])].map(({ prop: { width, height }, x, foot }) => ({ width, height, x, y: foot - height / 2 })),
     ...(land.relief?.standingOn(cell) ?? []).map(({ prop, x, foot, height: tall }) => {
       const height = tall / CELL_SIDE;
       return { width: height * prop.width / prop.height, height, x, y: foot - height / 2 };
@@ -422,6 +422,8 @@ class Painter {
       });
       if (terrain[cell] === UNSEEN) continue;
       stand(land.propsOf(cell), prop => this.prop(prop, lands[cell]));
+      // A plot lies on the ground, so all with its foot on it is in front.
+      for (const plot of land.plots?.lyingIn(cell) ?? []) standing.push({ order: plot.foot - plot.prop.height, isFlat: true, draw: () => this.prop(plot, lands[cell]) });
       for (const grown of relief?.reachingInto(cell, part) ?? []) standing.push({ order: grown.order, draw: () => this.grown(grown, lands[cell]) });
       for (const piece of climbs?.piecesIn(cell, box) ?? []) standing.push({ order: piece.order, isFlat: true, draw: () => this.climbing(piece, frame) });
       stand(land.wallsOf(cell), piece => this.stamp(piece, piece, WALL));

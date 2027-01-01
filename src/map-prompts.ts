@@ -3,8 +3,8 @@ import type { GridSize } from './hex-layout.js';
 import type { RegionKind, StyleId } from './styles.js';
 import { assertWhole } from './tile-values.js';
 
-/** The kinds of terrain a model lays a map out of: all of a region but the track, which `road` stands for, and the bridge, the ferry, the city and the manor, of which models are not told. */
-export type MapKind = Exclude<RegionKind, 'track' | 'bridge' | 'ferry' | 'city' | 'manor'>;
+/** The kinds of terrain a model lays a map out of: all of a region but the track, which `road` stands for, and the bridge, the ferry, the city, the villas and the manor, of which models are not told. */
+export type MapKind = Exclude<RegionKind, 'track' | 'bridge' | 'ferry' | 'city' | 'villas' | 'manor'>;
 
 /** What a model calls a kind of terrain. It would put mere `snow` wherever there are mountains with snow on them, so that goes by a name without the word. */
 type KindName = Exclude<MapKind, 'snow'> | 'tundra';

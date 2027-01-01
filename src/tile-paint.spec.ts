@@ -699,6 +699,13 @@ describe('paintSample', () => {
     expect(blue - red).toBeGreaterThan(80);
   });
 
+  it.each(STYLE_IDS)('has one of the villas of the %s style, as good as whole', style => {
+    const recipe = recipeIn({ style }, 'villas');
+    const [own, bare] = [recipe, { ...recipe, plots: undefined, props: [] }].map(paintSample);
+    const others = Array.from({ length: CELL_SIDE * CELL_SIDE }, (_, i) => [0, 1, 2].some(at => own.data[i * 4 + at] !== bare.data[i * 4 + at])).filter(Boolean);
+    expect(others.length).toBeGreaterThan(CELL_SIDE * CELL_SIDE / 2);
+  });
+
   it.each(STYLE_IDS)('has the boat of a ferry of the %s style, whole and well to be seen', style => {
     const recipe = recipeIn({ style }, 'ferry');
     const [own, other] = [recipe, { ...recipe, ferry: { ...recipe.ferry!, color: '#ff00ff', trim: '#ff00ff', roof: '#ff00ff', sail: '#ff00ff', lamp: undefined, glass: undefined } }].map(paintSample);

@@ -22,8 +22,8 @@ describe('the styles', () => {
     for (const scale of MAP_SCALES) for (const id of TERRAIN_KINDS) expect(recipeIn({ style, scale }, id), `${scale} ${id}`).toBeDefined();
   });
 
-  it('have each a look of its own for a settlement, a city, a road, cropland, a large building, a manor, a wall, works and ruins', () => {
-    for (const id of ['town', 'city', 'road', 'farmland', 'structure', 'manor', 'wall', 'gate', 'industry', 'ruins'] as const) expect(new Set(STYLE_IDS.map(style => regionTile(style, id))).size, id).toBe(STYLE_IDS.length);
+  it('have each a look of its own for a settlement, a city, villas, a road, cropland, a large building, a manor, a wall, works and ruins', () => {
+    for (const id of ['town', 'city', 'villas', 'road', 'farmland', 'structure', 'manor', 'wall', 'gate', 'industry', 'ruins'] as const) expect(new Set(STYLE_IDS.map(style => regionTile(style, id))).size, id).toBe(STYLE_IDS.length);
   });
 
   it('take a track, and every other road of earth, over water on planks', () => {

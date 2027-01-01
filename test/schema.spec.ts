@@ -33,6 +33,7 @@ const RECIPES: readonly Fields[] = [
   { ground: { base: COLOR }, strip: { width: 2, wall: { rises: 8, fence: { posts: 6, rails: 2 } } }, material: 'hedge' },
   { ground: { base: COLOR }, gate: { across: { ...picture, width: 32 }, down: picture, slanted: picture } },
   { ground: { base: COLOR }, buildings: { form: 'gabled', walls: [COLOR], roofs: [COLOR], beams: COLOR, panels: COLOR, windows: [COLOR], shines: [COLOR], signs: [COLOR], shops: [COLOR], storeys: 2, width: 9 }, props: [{ name: 'tree', amount: 2, width: 8, height: 8, grows: false, shapes: shapes.slice(2, 3) }] },
+  { ground: { base: COLOR }, plots: [{ name: 'home', amount: 5, width: 24, height: 24, shapes: shapes.slice(0, 2) }, picture], props: [{ name: 'tree', amount: 2, width: 8, height: 8, grows: false, shapes: shapes.slice(2, 3) }] },
   { ground: { base: COLOR }, bridge: { small: { form: 'boats', color: COLOR, trim: COLOR, planks: COLOR }, normal: { form: 'beams', color: COLOR }, large: { form: 'arches', color: COLOR, trim: COLOR, planks: COLOR, roof: COLOR, lamp: COLOR, inlay: COLOR, ends: 'domes', middle: 'kiosk', piers: 'statues' } }, size: 'large' },
   { ground: { base: COLOR }, bridge: { large: { form: 'cables', color: COLOR, shines: COLOR, middle: 'signs' } } },
   { ground: { base: COLOR }, bridge: { form: 'rope', color: COLOR, trim: COLOR } },
@@ -40,7 +41,7 @@ const RECIPES: readonly Fields[] = [
 
 /** Numbers around the ends of every range, and how long lists are that are just full or one over. */
 const NUMBERS = [-33, -32, -25, -24, -1, 0, 1, 2, 3, 4, 9, 10, 12, 13, 16, 17, 24, 25, 32, 33, 1000];
-const LENGTHS = [1, 3, 4, 6, 7, 12, 13, 24, 25, 32, 33];
+const LENGTHS = [1, 3, 4, 6, 7, 12, 13, 16, 17, 24, 25, 32, 33];
 
 /** `value` with each value in it, one at a time, changed: to either side of the ends of any range, to another type, left out, or beside a key that does not exist. */
 function* changed(value: Json): Generator<Json> {

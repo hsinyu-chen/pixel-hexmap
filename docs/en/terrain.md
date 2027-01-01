@@ -4,13 +4,26 @@ English | [繁體中文](../zh-TW/terrain.md) | [All guides](README.md)
 
 ## Kinds of terrain
 
-<img src="../looks.png" width="876" alt="A sample of each of the 30 kinds of terrain, with its name.">
+<img src="../looks.png" width="876" alt="A sample of each of the 31 kinds of terrain, with its name.">
 
-`road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road goes over water just above it, and a track one cell wide goes over it on planks. A [`bridge`](#bridges) carries a road over water in one of three sizes, and at a [`ferry`](#ferries) a boat waits at the shore. A `gate` goes between two cells of a wall. A `town`, a `structure` and a `manor` (the house of a rich household) stand on the land around them; `land: 'own'` puts a manor in a garden of its own. A `city` fills all of its cells with houses and the lanes between them, and leaves room for what stands in it, for a road, a wall and a fence; a map of a village draws a `town` for it. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
+`road`, `track`, `river`, `wall` and `fence` run from cell to cell and join where they touch; a road goes over water just above it, and a track one cell wide goes over it on planks. A [`bridge`](#bridges) carries a road over water in one of three sizes, and at a [`ferry`](#ferries) a boat waits at the shore. A `gate` goes between two cells of a wall. A `town`, a `structure` and a `manor` (the house of a rich household) stand on the land around them; `land: 'own'` puts a manor in a garden of its own. A `city` fills all of its cells with houses and the lanes between them, and leaves room for what stands in it, for a road, a wall and a fence; a map of a village draws a `town` for it. [`villas`](#villas) are the homes of the rich, each with a garden around it. `garden`, `square`, `fence` and `graveyard` are for [maps of a village](#maps-of-a-village), as here; other maps draw `farmland`, `town`, `wall` and `ruins` for them. `plain`, or `null`, is a single colour, one of twelve by its place in `looks`.
 
 <img src="../cities.png" width="948" alt="A walled city with its gate, a road and a large building, in each of the 14 styles, with their names.">
 
 A `city`, a `wall` with its `gate`, a `road` and a `structure`, in every style. The houses of a city of your own go by its [`buildings`](own-looks.md#a-look-of-your-own).
+
+### Villas
+
+<img src="../villas.png" width="984" alt="Rows of large houses in gardens of their own on both sides of a road, in each of the 14 styles, with their names.">
+
+`villas` is a quarter with few houses and much room: each home has a plot of its own within a wall, a hedge or a fence, with a yard before the house and one behind, and the plots lie in rows along lanes. What is in the yards goes by the style: a driveway and a pool today, kitchen beds and fruit trees among knights, courts with a garden in the middle in the east.
+
+- A plot is as large as a cell and is drawn whole or not at all. Where there is no room for one, beside a road, a river or other land, the gardens go on with their trees.
+- A piece of land too small for the rows has one plot all the same, unless that would lie in water or on a road.
+- The houses of a `city` beside them step aside, and plots do so for a cell in `keepClear`.
+- On a map of a village that is about one home to a cell.
+- `density` is how many of the plots are built on, `size` how large they are, trees and all. `land: 'around'` puts them on the land around them, without a garden between them. `layout` makes no difference: they are always in rows.
+- `randomMap`, `worldMap` and the maps of a model have none. [`closerWorld`](closer.md) has homes all over the cells that they are in on the map, as it does with a land, and [`fartherSource`](on-a-page.md#large-maps) counts them with the houses.
 
 ### Large buildings
 

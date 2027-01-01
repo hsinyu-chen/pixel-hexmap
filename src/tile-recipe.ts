@@ -93,6 +93,14 @@ export interface PieceProp extends Pick<TileProp, 'name' | 'amount'> {
   readonly color?: string;
 }
 
+/** A plot with a home on it, seen from above: what is around it, the yards with what is in them, the house, and its piece of the lane along the bottom. */
+export interface TilePlot extends TilePicture {
+  /** For whoever reads the look. */
+  readonly name: string;
+  /** How common it is among the plots, from 1 to 9. */
+  readonly amount: number;
+}
+
 /** How a strip stands up as a wall, with its ground on top. */
 export interface TileWall {
   /** Its front; the ground, darker, without it. */
@@ -253,7 +261,12 @@ export interface WrittenRecipe extends Omit<TileParams, 'above'> {
   readonly gate?: TileGate;
   /** The buildings of a city, whose props take the place of one now and then. Not for a liquid, a strip or a gate, nor with props that grow. */
   readonly buildings?: TileBuildings;
-  /** It is a bridge: what is around its cells, water most of all, goes on under it. One that says how it is built and not for which `size` is a normal one. Not for a liquid, a strip, a gate or a city. */
+  /**
+   * The plots of a quarter of homes, side by side in rows, each row half a plot off the next, as they are drawn or turned left to right. One fills a cell with a canvas of 24 × 24 pixels, the most it can have.
+   * Each lies on the map whole or not at all; the `props` stand along their edges, and more of them where none lies. Not for a liquid, a strip, a gate or a city, nor with props that grow.
+   */
+  readonly plots?: readonly TilePlot[];
+  /** It is a bridge: what is around its cells, water most of all, goes on under it. One that says how it is built and not for which `size` is a normal one. Not for a liquid, a strip, a gate, a city or plots. */
   readonly bridge?: TileBridge | BridgeBuild;
   /** It is a ferry: a cell of the water beside it, with a jetty at each shore there and a boat. Only for a liquid, whose own ground shows where there is no water beside it. */
   readonly ferry?: TileFerry;
@@ -393,6 +406,8 @@ const PROP: Field<TileProp | PieceProp> = {
   },
 };
 
+const PLOT = mapping<TilePlot>('A plot', { ...NAME_AND_AMOUNT, ...canvas('plot', TILE_LIMITS.side, named('shape', SHAPE)) });
+
 const FENCE = mapping<TileFence>('`fence`', { posts: whole(2, MAX_LEVEL, 6), rails: whole(0, 4, 2) });
 const WALL = mapping<TileWall>('`wall`', { face: optional(color()), edge: optional(color()), tower: optional(TOWER), rises: whole(3, 12, 8), teeth: whole(0, MAX_LEVEL, 0), fence: optional(FENCE) });
 
@@ -509,6 +524,7 @@ const RECIPE = mapping<WrittenRecipe>('A tile recipe', {
   strip: optional(STRIP),
   gate: optional(GATE),
   buildings: optional(BUILDINGS),
+  plots: optional(someOf(PLOT, TILE_LIMITS.plots, '`plots` has none, so it is left out.')),
   bridge: optional(BRIDGE),
   ferry: optional(FERRY),
   props: list(PROP, TILE_LIMITS.props),
@@ -525,20 +541,23 @@ export function readTileRecipe(raw: unknown): { readonly recipe: WrittenRecipe |
   const report = (path: TileProblem['path'], message: string) => void problems.push({ path, message });
   const read = RECIPE.read(raw, [], report);
   if (!read) return { recipe: null, problems };
-  const { strip, gate, buildings, bridge, ferry, props, ...rest } = read;
+  const { strip, gate, buildings, plots, bridge, ferry, props, ...rest } = read;
   const runs = strip && !rest.liquid ? strip : null;
   const opens = gate && !rest.liquid && !runs ? gate : null;
   if (strip && !runs) report(['strip'], 'A liquid cannot run as a strip, so `strip` is left out.');
   if (gate && !opens) report(['gate'], 'Neither a liquid nor a strip can be a gate, so `gate` is left out.');
-  const isCity = buildings && !rest.liquid && !runs && !opens && !props.some(prop => 'grows' in prop && prop.grows);
+  const isLevel = !rest.liquid && !runs && !opens && !props.some(prop => 'grows' in prop && prop.grows);
+  const isCity = buildings && isLevel;
   if (buildings && !isCity) report(['buildings'], 'Buildings stand neither in a liquid, on a strip, in a gate nor among props that grow, so `buildings` is left out.');
-  const spans = bridge && !rest.liquid && !runs && !opens && !isCity ? bySize(bridge) : null;
-  if (bridge && !spans) report(['bridge'], 'Neither a liquid, a strip, a gate nor a city can be a bridge, so `bridge` is left out.');
+  const isParted = plots && isLevel && !isCity;
+  if (plots && !isParted) report(['plots'], 'Plots lie neither in a liquid, on a strip, in a gate, in a city nor among props that grow, so `plots` is left out.');
+  const spans = bridge && !rest.liquid && !runs && !opens && !isCity && !isParted ? bySize(bridge) : null;
+  if (bridge && !spans) report(['bridge'], 'Neither a liquid, a strip, a gate, a city nor plots can be a bridge, so `bridge` is left out.');
   const sails = ferry && rest.liquid ? ferry : null;
   if (ferry && !sails) report(['ferry'], 'Only a liquid can be a ferry, so `ferry` is left out.');
   const bare = opens ? 'in a gate but its own pictures' : runs?.wall ? 'on a wall but its tower' : spans ? 'on a bridge' : sails && 'in the water of a ferry';
   if (bare && props.length > 0) report(['props'], `Nothing stands ${bare}, so \`props\` is left out.`);
-  return { recipe: { ...rest, props: bare ? [] : props, ...(runs && { strip: runs }), ...(opens && { gate: opens }), ...(isCity && { buildings }), ...(spans && { bridge: spans }), ...(sails && { ferry: sails }) }, problems };
+  return { recipe: { ...rest, props: bare ? [] : props, ...(runs && { strip: runs }), ...(opens && { gate: opens }), ...(isCity && { buildings }), ...(isParted && { plots }), ...(spans && { bridge: spans }), ...(sails && { ferry: sails }) }, problems };
 }
 
 /** What `recipe.schema.json` holds a recipe to; `npm run schema` writes it, with what the types here say of each field. */
@@ -551,9 +570,10 @@ export const RECIPE_SCHEMA = {
     { if: { required: ['liquid'], properties: { liquid: { const: true } } }, then: { properties: { strip: false, gate: false } } },
     { if: { required: ['strip'] }, then: { properties: { gate: false } } },
     { if: { anyOf: [{ required: ['gate'] }, { required: ['strip'], properties: { strip: { required: ['wall'] } } }] }, then: { properties: { props: { maxItems: 0 } } } },
-    { if: { required: ['bridge'] }, then: { properties: { liquid: { const: false }, strip: false, gate: false, buildings: false, props: { maxItems: 0 } } } },
+    { if: { required: ['bridge'] }, then: { properties: { liquid: { const: false }, strip: false, gate: false, buildings: false, plots: false, props: { maxItems: 0 } } } },
     { if: { required: ['ferry'] }, then: { properties: { liquid: { const: true }, props: { maxItems: 0 } } } },
     { if: { required: ['buildings'] }, then: { properties: { liquid: { const: false }, strip: false, gate: false, props: { items: { properties: { grows: { const: false } } } } } } },
+    { if: { required: ['plots'] }, then: { properties: { liquid: { const: false }, strip: false, gate: false, buildings: false, props: { items: { properties: { grows: { const: false } } } } } } },
   ],
   $defs: { color: COLOR_SCHEMA, shape: SHAPE.schema, wall: WALL.schema, gatePicture: GATE_PICTURE.schema, bridgeBuild: BUILD.schema },
 };

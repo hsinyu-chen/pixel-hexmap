@@ -16,7 +16,7 @@ const GROUP = { land: 0, river: 1, road: 2, wall: 3, gate: 4, houses: 5, ferry: 
 const GROUP_NAMES = Object.keys(GROUP);
 const GROUP_OF: Readonly<Partial<Record<TerrainKind, keyof typeof GROUP>>> = {
   river: 'river', road: 'road', track: 'road', bridge: 'road', wall: 'wall', fence: 'wall', gate: 'gate', ferry: 'ferry',
-  town: 'houses', city: 'houses', structure: 'houses', manor: 'houses', square: 'houses', industry: 'houses', ruins: 'houses',
+  town: 'houses', city: 'houses', villas: 'houses', structure: 'houses', manor: 'houses', square: 'houses', industry: 'houses', ruins: 'houses',
 };
 /** A small ferry is a jetty in a harbour and no way across. */
 const groupOf = (look: TerrainLook): number => {

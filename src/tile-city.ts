@@ -9,6 +9,7 @@ import type { CityLook, LookProp } from './tile-look.js';
 import type { LanePlan } from './tile-lanes.js';
 import { hash, noise } from './tile-noise.js';
 import type { Pixels } from './tile-pixels.js';
+import { plotsReach } from './tile-plots.js';
 import { CELL_SIDE } from './tile-recipe.js';
 import { lightReach, shrunk } from './tile-sprite.js';
 import { chosen, recalled } from './tile-values.js';
@@ -132,7 +133,7 @@ export class City {
     const strays = FARTHEST_OFF * (this.span - 1) / CELL_SIDE;
     this.reach = { side: (widest / 2 + 2) / this.unit + strays + this.glow, up: (TALLEST_BUILDING + 2) / this.unit + strays + this.glow, down: 3 / this.unit + strays + this.glow };
     this.influence = Math.ceil(Math.max(TALLEST_BUILDING, ...looks.map(({ fringe }) => RAGGED.least + fringe)) / this.unit + GROUND_REACH);
-    this.room = farthestAlong(this.reach) + this.span + Math.max(...looks.map(({ plan }) => plan.widest)) / this.unit + DEPTH_ROOM;
+    this.room = farthestAlong(this.reach) + this.span + Math.max(...looks.map(({ plan }) => plan.widest)) / this.unit + DEPTH_ROOM + plotsReach(scene.looks);
   }
 
   /** Takes over what `before` has found where it would find the same: it is the one of a map that shows other terrains only in the box `ground`, and other things, but for houses, only in `changed` around that. */
@@ -468,7 +469,7 @@ export class City {
         const { x, y } = centerIn(land.part, cell);
         keep({ x: Math.round(x * unit) - MARKER, y: Math.round(y * unit) - MARKER }, 2 * MARKER, 2 * MARKER, () => true);
       }
-      for (const standing of [...land.propsOf(cell), ...land.towersOf(cell)]) keepPicture(standing.prop.sprite.pixels, cornerOf(standing, side));
+      for (const standing of [...land.propsOf(cell), ...land.towersOf(cell), ...land.plots?.lyingIn(cell) ?? []]) keepPicture(standing.prop.sprite.pixels, cornerOf(standing, side));
     }
     const square = { left: left * scale, top: top * scale, right: (left + CELL_SIDE) * scale, bottom: (top + CELL_SIDE) * scale };
     for (const piece of land.bridges?.piecesIn(square) ?? []) keepPicture(piece.pixels, piece);

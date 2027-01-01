@@ -29,6 +29,7 @@ import { WESTERN_VILLAGE } from './library/western-village.js';
 import { XIANXIA_TILES } from './library/xianxia-tiles.js';
 import { XIANXIA_VILLAGE } from './library/xianxia-village.js';
 import type { Village } from './library/village-parts.js';
+import { VILLAS } from './library/villas.js';
 import { withPictures } from './library/piece-pictures.js';
 import { isBuiltinLook, type BuiltinLook, type TerrainLook } from './looks.js';
 import type { BuildingKind } from './place-kinds.js';
@@ -64,7 +65,7 @@ const STYLES = Object.fromEntries(Object.entries({
   ironfaith: IRONFAITH_TILES,
 } satisfies Record<StyleId, Style & { readonly road: TileRecipe }>).map(([id, style]: [string, Style & { readonly road: TileRecipe }]): [string, Style] => {
   const bridge = bridgeOf(id as StyleId, style.road);
-  return [id, { ...withKindParams(style), bridge, ferry: ferryOf(id as StyleId, style.lake ?? MEDIEVAL_TILES.lake, bridge) }];
+  return [id, { ...withKindParams(style), villas: VILLAS[id as StyleId], bridge, ferry: ferryOf(id as StyleId, style.lake ?? MEDIEVAL_TILES.lake, bridge) }];
 })) as Readonly<Record<StyleId, Style>>;
 
 function withKindParams<S extends Style | Village>(style: S): S {

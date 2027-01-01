@@ -87,6 +87,21 @@ function cities(): void {
   gallery('docs/cities.png', STYLE_IDS, 2, { width: width * 2, height: height * 2 }, style => [style], (sheet, style, left, top) => sheet.lay(picture({ ...CITY, style }), left, top, 2));
 }
 
+/** The homes of the rich on both sides of a road. */
+const RICH = lettered([
+  'fvvvvv',
+  'vvvvvv',
+  'vvvvvv',
+  '======',
+  'vvvvvf',
+  '.vvvvf',
+]);
+
+function villas(): void {
+  const { width, height } = picture(RICH);
+  gallery('docs/villas.png', STYLE_IDS, 3, { width: width * 2, height: height * 2 }, style => [style], (sheet, style, left, top) => sheet.lay(picture({ ...RICH, style }), left, top, 2));
+}
+
 /** A road over a river, and one over a strait on a bridge that turns. */
 const CROSSING = [
   'T..rrrr.f',
@@ -371,4 +386,4 @@ function logo(): void {
   icon.save('demo/public/favicon.png');
 }
 
-for (const draw of [logo, hero, looks, styles, cities, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, lives, quarters, fog, filters]) draw();
+for (const draw of [logo, hero, looks, styles, cities, villas, bridges, ferries, buildings, settings, pieces, places, villages, hamlets, own, climates, known, closer, lives, quarters, fog, filters]) draw();

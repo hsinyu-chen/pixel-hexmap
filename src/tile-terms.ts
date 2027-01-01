@@ -36,7 +36,7 @@ export const FERRY_FORMS = ['sail', 'lateen', 'canopy', 'pavilion', 'steam', 'ra
 export type FerryForm = typeof FERRY_FORMS[number];
 
 /** The most of each part a recipe keeps; what is over is left out. */
-export const TILE_LIMITS = { layers: 6, props: 3, shapes: 12, side: CELL_SIDE, gateSide: 32, colors: 12 } as const;
+export const TILE_LIMITS = { layers: 6, props: 3, plots: 16, shapes: 12, side: CELL_SIDE, gateSide: 32, colors: 12 } as const;
 
 export const MAX_LEVEL = 9;
 /** The least width of a strip that lies flat, in tenths of a cell: of a narrower one hardly any ground would show. */
@@ -44,9 +44,9 @@ export const MIN_STRIP = 2;
 
 /** What can be changed of any look with a word. */
 export const TILE_PARAMS = {
-  /** How many props stand on it, and how narrow the lanes of a city are. */
+  /** How many props stand on it, how narrow the lanes of a city are, and how many of its plots are taken. */
   density: ['sparse', 'normal', 'dense'],
-  /** How large its props, its buildings and its bridge are. */
+  /** How large its props, its buildings, its plots and its bridge are. */
   size: ['small', 'normal', 'large'],
   /** Whether its props and its buildings are scattered, in rows or one to a cell. */
   layout: ['scattered', 'rows', 'each'],

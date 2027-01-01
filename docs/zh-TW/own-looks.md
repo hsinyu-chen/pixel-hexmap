@@ -65,6 +65,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `height` | 0–9;兩種地形相接時,高的蓋在低的上面,但會漫出的蓋在所有不會漫出的上面 |
 | `liquid` | 和陸地相接處有岸與泡沫;它的 `waves` 會動 |
 | `props` | 最多 3 種東西:`part` 加 `color`,或 `width`、`height` 加 `shapes`;`amount` 1–9;用 `shapes` 畫的寫了 `grows` 就像山一樣,越往裡面越高,但不能有 `pixels`;形狀裡的 `peak` 長成山,`top` 可以給山頂另一種顏色,`mound` 長成又圓又低的丘陵,只畫在自己那片地上 |
+| `plots` | 最多 16 張圖,每張是一戶人家連同他們的整塊地,最寬、最高 24 像素:和 [`villas`](terrain.md#別墅區) 一樣成列排在一起,也會左右翻過來用;`amount` 1–9 是每張多常見,`props` 站在地的邊緣 |
 | `strip` | 像路一樣一格一格連過去:`width` 是格寬的幾成,2–9,牆可以到 1、`line` 是標線(`markings`)的顏色,在牆上是正面那條線的顏色、`planks` 是跨過水面時所鋪板子的顏色,要立起來成為牆就寫 `wall`:`rises` 是高度 3–12、`face` 與 `edge` 是正面與頂端邊緣的顏色、`teeth` 是城垛、`tower` 是塔樓;寫 `fence` 就是籬笆,`posts` 是每隔 2–9 個像素一根柱子,`rails` 是 0–4 條橫桿,在地上只有一條線 |
 | `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted`;比 24 像素窄的門,底下看得到穿過去的路 |
 | `bridge` | 這是一座橋,走的是 `ground` 那個地面;`small`、`normal`、`large` 各寫[怎麼蓋](#自己的橋) |

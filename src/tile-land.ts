@@ -5,15 +5,16 @@ import { WAYS_ROOM } from './climb-ways.js';
 import { SIDES, besideIn, cellIn, cellsIn, centerAt, centerIn, colIn, hexDistance, numberIn, pastSide, placeOf, rowIn, type MapPart, type MapPoint } from './hex-layout.js';
 import { UNSEEN } from './hex-map.js';
 import { REACH, pointsAround } from './tile-around.js';
-import { farthest, farthestAlong, type Box, type Reach } from './tile-box.js';
+import { boxOfStanding, farthest, farthestAlong, type Box, type Reach } from './tile-box.js';
 import { BAND_REACH, Bands, RUNS_OUT, outsideOf, spotAmong, type Band, type Course } from './tile-bands.js';
 import { BRIDGE_REACH, Bridges } from './tile-bridge.js';
 import { City } from './tile-city.js';
 import { Climbs } from './tile-climb.js';
-import { isCrossing, type GateLook, type LookProp } from './tile-look.js';
+import { isCrossing, type GateLook, type LookProp, type TileLook } from './tile-look.js';
 import { hash, noise } from './tile-noise.js';
 import { alongPlanks, deckOf, offDeck, type Deck } from './tile-planks.js';
 import { CELL_SIDE } from './tile-recipe.js';
+import { Plots, plotsReach } from './tile-plots.js';
 import { MARKER_ROOM, Relief } from './tile-relief.js';
 import { wholeBox, type HexScene } from './hex-scene.js';
 import { skyOf, type Sky } from './tile-sky.js';
@@ -226,10 +227,6 @@ function middleFoot(prop: PropSprite, y: number): number {
   return y + Math.min(LOWEST_FOOT, prop.height / 2);
 }
 
-function boxOfStanding({ prop: { width, height }, x, foot }: Standing): Box {
-  return { left: x - width / 2, top: foot - height, right: x + width / 2, bottom: foot };
-}
-
 /** What still stands in a cell beside the ways that climb and the bridges, and where that is nothing, what can stay in the way of a bridge; null for nothing. */
 interface Left {
   readonly standing: readonly Standing[];
@@ -243,7 +240,9 @@ export interface Tower extends Standing {
 
 /** How far the evenly spread props and the walls of `scene` are drawn past {@link CELL_REACH} of the cell they stand in, and how far off a changed piece of ground they are drawn that change with it. */
 function propReaches({ looks, side, view, marked }: HexScene): { readonly drawn: Reach; readonly changed: Reach } {
-  const props = looks.flatMap(look => [...look.props, ...(look.gate ? Object.values(look.gate) : [])]);
+  const props = looks.flatMap(({ props, gate, plots }) => [...props, ...(gate ? Object.values(gate) : []), ...(plots?.pictures ?? [])]);
+  // What stands along plots can stand in a cell beside its own.
+  const beside = looks.some(({ plots }) => plots) ? 1 : 0;
   const towers = looks.flatMap(({ band }) => band?.wall?.tower ?? []);
   const width = Math.max(0, ...props.map(prop => prop.width));
   const height = Math.max(0, ...props.map(prop => prop.height));
@@ -253,13 +252,13 @@ function propReaches({ looks, side, view, marked }: HexScene): { readonly drawn:
   const top = height + (marked.size > 0 || looks.some(({ layout, gate }) => layout === 'each' || gate) ? OVER_MARKER : -Math.min(LOWEST_FOOT, height / 2));
   const walls = wallReach(looks);
   /** How far off a cell can be that has what another would have to itself, see {@link Land.hasOwn}, and past that one that keeps something by a bridge where another is bare. */
-  const apart = (view.grows < LEAST_APART ? 0 : view.grows) + (props.length > 0 && looks.some(isCrossing) ? BARE_REACH : 0);
+  const apart = plotsReach(looks) + (view.grows < LEAST_APART ? 0 : view.grows) + (props.length > 0 && looks.some(isCrossing) ? BARE_REACH : 0);
   const withWalls = (reach: Reach): Reach => {
     const { side, up, down } = farthest([reach, walls]);
     return { side: side + room, up: up + room, down: down + room };
   };
   return {
-    drawn: withWalls({ side: width / 2, up: Math.max(height / 2, top - REACH.up), down: height / 2 }),
+    drawn: withWalls({ side: beside + width / 2, up: beside + Math.max(height / 2, top - REACH.up), down: beside + height / 2 }),
     // The ground under its foot and its middle decides whether a prop stands, and with it whether its cell has one put there.
     changed: withWalls({ side: width / 2 * FOOTING + REACH.aside + width / 2 + apart, up: height / 2 + REACH.up + top + apart, down: Math.max(height / 2, REACH.up + LOWEST_FOOT) + apart }),
   };
@@ -284,6 +283,8 @@ export class Land {
   readonly sky: Sky | null;
   /** The houses of the cities; null without any. */
   readonly city: City | null;
+  /** The plots of homes; null without any. */
+  readonly plots: Plots | null;
   /** The bridges; null without any. */
   readonly bridges: Bridges | null;
   private readonly table: HexTable;
@@ -328,6 +329,7 @@ export class Land {
     this.spills = scene.looks.map(({ spill }, terrain) => spill && new Spill(spill, scene, (x, y) => this.farFrom(terrain, x, y)));
     this.table = hexTable(scene.side);
     this.hasFence = scene.looks.some(({ band }) => band?.wall?.fence);
+    this.plots = Plots.of(this);
     this.city = City.of(this);
     this.bridges = Bridges.of(this);
   }
@@ -836,7 +838,8 @@ export class Land {
   /** The props of a cell by the ground there alone. */
   private standingByGround(cell: number): readonly Standing[] {
     const { looks, terrain } = this.risen;
-    const { props, layout } = looks[terrain[cell]];
+    const { props, layout, plots } = looks[terrain[cell]];
+    if (plots) return this.plots!.standingBy(cell);
     if (layout === 'each' && props.length > 0) return this.hasOwn(cell) ? [this.putAbove(cell)] : [];
     const spread = this.spreadOn(cell);
     if (spread.length > 0 || props.length === 0) return spread;
@@ -866,25 +869,30 @@ export class Land {
   }
 
   private spreadOn(cell: number): readonly Standing[] {
-    const { risen: { side, looks, terrain, marked } } = this;
-    const { spacing, props, layout } = looks[terrain[cell]];
+    const { looks, terrain, marked } = this.risen;
+    const spread = this.spreadIn(cell, looks[terrain[cell]]);
+    const fitting = spread.filter(prop => this.fits(prop, cell));
+    if (fitting.length > 0 || spread.length === 0 || marked.has(cell)) return fitting;
+    const { prop } = spread[0];
+    const centre = centerIn(this.part, cell);
+    return [{ prop, x: centre.x, foot: middleFoot(prop, centre.y) }].filter(prop => this.fits(prop, cell));
+  }
+
+  /** The evenly spread props of `look` whose middle is in `cell`, whatever is there. */
+  spreadIn(cell: number, { spacing, props, layout }: TileLook): readonly Standing[] {
+    const { side } = this.risen;
     const inRows = layout === 'rows';
     if (props.length === 0) return [];
-    const centre = centerIn(this.part, cell);
     const off = (chance: number) => (inRows ? 0 : (chance - 0.5) * JITTER);
-    const spread = pointsAround(centre, [spacing, spacing], (i, j) => ({
+    return pointsAround(centerIn(this.part, cell), [spacing, spacing], (i, j) => ({
       x: (i + (inRows ? 0 : (j & 1) / 2 + off(hash(i, j, SALT.jitterX)))) * spacing,
       y: (j + off(hash(i, j, SALT.jitterY))) * spacing,
       prop: propAt(props, i, j),
     })).filter(({ x, y }) => this.cellAt(Math.floor(x * side), Math.floor(y * side)) === cell).map(({ x, y, prop }): Standing => ({ prop, x, foot: y + prop.height / 2 }));
-    const fitting = spread.filter(prop => this.fits(prop, cell));
-    if (fitting.length > 0 || spread.length === 0 || marked.has(cell)) return fitting;
-    const { prop } = spread[0];
-    return [{ prop, x: centre.x, foot: middleFoot(prop, centre.y) }].filter(prop => this.fits(prop, cell));
   }
 
   /** Whether the foot and the middle of a prop of `cell` are on the ground the cell shows, away from the markers. */
-  private fits(standing: Standing, cell: number): boolean {
+  fits(standing: Standing, cell: number): boolean {
     if (this.coversMarker(standing, cell)) return false;
     const { prop: { width, height }, x, foot } = standing;
     const { side, ground } = this.risen;

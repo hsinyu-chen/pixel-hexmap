@@ -51,6 +51,11 @@ export function boxOfCells({ west, north, east, south }: CellRect): Box {
   return { left: west + CELL_REACH.west, top: north + CELL_REACH.north, right: east + CELL_REACH.east, bottom: south + CELL_REACH.south };
 }
 
+/** What something lies in, in cells, with the middle of its foot at `x`, `foot`. */
+export function boxOfStanding({ prop: { width, height }, x, foot }: { readonly prop: { readonly width: number; readonly height: number }; readonly x: number; readonly foot: number }): Box {
+  return { left: x - width / 2, top: foot - height, right: x + width / 2, bottom: foot };
+}
+
 /** What the picture of `part` lies in, in cells. */
 export function boxOfPart(part: MapPart): Box {
   const { width, height } = mapSpan(part);

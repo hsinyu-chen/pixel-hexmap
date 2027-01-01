@@ -84,7 +84,7 @@ function patternOf(scene: HexScene, of: number, land: number, on: number): Patte
   const [look, below] = [scene.looks[of], scene.looks[on]];
   // Of a strip in the middle of a land of it nothing but its ground is left, and of a fence nothing.
   if (look.band || look.bridge) return groundOf(look.band?.covers === false ? below : look, scene.side);
-  if (look.props.length === 0 && look.growing.length === 0 && !look.city) return groundOf(below, scene.side);
+  if (look.props.length === 0 && look.growing.length === 0 && !look.city && !look.plots) return groundOf(below, scene.side);
   const known = LANDS.get(look) ?? new WeakMap<TileLook, Pattern>();
   LANDS.set(look, known);
   let pattern = known.get(below);

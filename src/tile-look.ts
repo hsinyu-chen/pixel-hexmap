@@ -5,7 +5,7 @@ import { planOf, type LanePlan, type LaneRule } from './tile-lanes.js';
 import { DENSITY_SCALES, SIZE_SCALES, bridgeBuildOf, hasStraightEdges, inkOf, isClimbing, paramsOf, spillOf, stripOf } from './tile-params.js';
 import { PATTERN_COVERS } from './tile-patterns.js';
 import { BLACK, emptyPixels, lightness, mixed, rgbOf, type Ink, type Pixels, type Rgb } from './tile-pixels.js';
-import { MAX_LEVEL, CELL_SIDE, type BoxShape, type LargeBridgeBuild, type RiseShape, type TileBuildings, type TileFence, type TileFerry, type TileGate, type TileParamValues, type TilePicture, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
+import { MAX_LEVEL, CELL_SIDE, type BoxShape, type LargeBridgeBuild, type RiseShape, type TileBuildings, type TileFence, type TileFerry, type TileGate, type TileParamValues, type TilePicture, type TilePlot, type TileProp, type TileRecipe, type TileStrip } from './tile-recipe.js';
 import { RISES, isRise } from './tile-rises.js';
 import type { SpillLook } from './tile-spill.js';
 import { drawScaled, drawSized, withGlow, type PropSprite, type Sprite } from './tile-sprite.js';
@@ -48,6 +48,8 @@ export interface TileLook {
   readonly ferry: FerryLook | null;
   /** The buildings that cover it, which its props stand among; null for a terrain that is no city. */
   readonly city: CityLook | null;
+  /** The plots that it is parted into, which its props stand along; null for a terrain without any. */
+  readonly plots: PlotsLook | null;
   /** The props that stand thicker and larger the further inside the terrain. */
   readonly growing: readonly GrowingProp[];
   /** What the ground of a terrain with {@link growing} props darkens to deep inside. */
@@ -91,6 +93,16 @@ export interface CityLook {
   /** What stands in place of a building, and how often. */
   readonly props: readonly LookProp[];
   readonly propShare: number;
+}
+
+/** How a terrain is parted into plots. */
+export interface PlotsLook {
+  /** What lies on one, each as it is drawn and turned left to right. */
+  readonly pictures: readonly LookProp[];
+  /** How wide and high one is, in cells. */
+  readonly span: number;
+  /** The share of them that is taken. */
+  readonly taken: number;
 }
 
 /** How a bridge is built in its size, its colours in ink; null for one that it does not have. */
@@ -210,6 +222,8 @@ const MIN_COVER = 0.05;
 /** The first of the layers' salts, and the step between two layers'. */
 const LAYER_SALT = 100;
 const DEEP: Rgb = [20, 22, 40];
+/** The share of the plots that is taken at a normal density. */
+const TAKEN = 0.9;
 /** About how many buildings a cell of a city has. */
 const BUILDINGS_PER_CELL = 6;
 /** The streets of a city in rows: how far apart they are down the map and across it, how wide the first are, and where in its strip a row has its foot. */
@@ -244,7 +258,7 @@ const STONE = { wall: rgbOf('#7f7a73'), foot: rgbOf('#4f4b48') };
 const THIN = 0.5;
 
 export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE): TileLook {
-  const { height, liquid, ground, props, gate, buildings, above } = recipe;
+  const { height, liquid, ground, props, gate, buildings, plots, above } = recipe;
   const { density, size, layout } = paramsOf(recipe);
   const isStraight = hasStraightEdges(recipe);
   const strip = stripOf(recipe);
@@ -299,11 +313,12 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
     shining: ground.shines ? () => 1 : shiningLanes(city, grows),
     props: city ? [] : placed,
     spacing: grows / Math.sqrt(total * Math.min(1, MOST_COVERED * grows * grows / covered) * crowding),
-    layout,
+    layout: plots ? 'scattered' : layout,
     gate: gate ? gateOf(gate, drawn => picture(drawn, SIZE_SCALES[size] * widens)) : null,
     bridge: bridgeOf(recipe, ink, side),
     ferry: recipe.ferry ? ferryOf(recipe.ferry, ink) : null,
     city,
+    plots: plots ? plotsOf(plots, prop => picture(prop, SIZE_SCALES[size] * grows), SIZE_SCALES[size] * grows, crowding) : null,
     growing: growingProps(props.filter(({ grows }) => grows), base, ink, side, SIZE_SCALES[size] * rises, crowding),
     deep: mixed(base, DEEP, 0.4),
     climbs: isClimbing(recipe) && side >= CLIMB_SIDE,
@@ -329,6 +344,11 @@ function ferryOf({ form, color, trim, roof, sail, lamp, glass, jetty = color }: 
   const body = ink(color);
   const band = inked(trim) ?? mixed(body, BLACK, 0.35);
   return { form, body, trim: band, roof: inked(roof) ?? band, sail: ink(sail ?? CANVAS), lamp: inked(lamp), glass: inked(glass), jetty: ink(jetty) };
+}
+
+function plotsOf(plots: readonly TilePlot[], picture: (drawn: TilePicture) => PropSprite, span: number, density: number): PlotsLook {
+  const pictures = plots.map(picture).flatMap(one => [one, mirrored(one)]);
+  return { pictures: shared(pictures, plots.flatMap(({ amount }) => [amount, amount])), span, taken: Math.min(1, TAKEN * density) };
 }
 
 /** `recipe` with the `lit` colours of its patterns for their colours. */

@@ -4,6 +4,8 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 
 ## Unreleased
 
+- `villas`, a 31st kind of terrain: the homes of the rich, each on a plot of its own with a yard before and behind the house, in every style. Maps without it look as before. In TypeScript a `Record` or a `switch` over `TerrainKind` that has to have every kind needs this one. [More](docs/en/terrain.md#villas).
+- `plots` in a recipe has pictures of whole plots that lie in rows beside each other. [More](docs/en/own-looks.md#a-look-of-your-own).
 - A city in `closerWorld` can have a `life`: levers for wealth, crowding, bustle, disorder and grime, each from -1 to 1, for the whole city or for a circle in it. What stands in each ward and what its houses are follows from these. [More](docs/en/cities.md#life).
 - A quarter can have a `zone` in place of a `kind`, one of the 10 `QUARTER_ZONES`, such as `homes`, `trade` or `industry`: what life is like there tells which kinds are in it. `isQuarterZone` says whether a word is one. [More](docs/en/cities.md#quarters).
 - A quarter with a `kind` or a `zone` can have a `size`, as far as it goes. What is past it is in no quarter: `quarters` of `closerCells` is -1 there, and `insideByQuarter` of `closerTown` leaves it out.

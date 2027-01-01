@@ -18,7 +18,7 @@ const sourceOf = (map: HexMap) => {
 };
 const mapOf = async (source: CellSource): Promise<HexMap> => ({ cols: source.cols, rows: source.rows, looks: source.looks, cells: await source.cellsIn(wholeOf(source)) });
 const kindsOf = (map: HexMap) => Array.from(map.cells, (_, cell) => kindIn(map, cell));
-const HOUSES = ['town', 'city', 'structure', 'manor', 'industry'];
+const HOUSES = ['town', 'city', 'villas', 'structure', 'manor', 'industry'];
 
 describe('fartherSource', () => {
   it('has the same cells on every part, and asks for parts of 256 cells that are all on the map', async () => {

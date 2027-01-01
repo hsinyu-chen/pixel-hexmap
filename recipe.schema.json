@@ -263,6 +263,55 @@
       },
       "description": "The buildings of a city, whose props take the place of one now and then. Not for a liquid, a strip or a gate, nor with props that grow."
     },
+    "plots": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "shapes"
+        ],
+        "properties": {
+          "name": {
+            "description": "For whoever reads the look."
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "default": 5,
+            "description": "How common it is among the plots, from 1 to 9."
+          },
+          "shapes": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/$defs/shape"
+            },
+            "minItems": 1,
+            "description": "Drawn one over the other, the first at the bottom."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 24,
+            "default": 24,
+            "description": "The width of its canvas in pixels; a cell is 24."
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 24,
+            "default": 24,
+            "description": "The height of its canvas in pixels."
+          }
+        },
+        "description": "A plot with a home on it, seen from above: what is around it, the yards with what is in them, the house, and its piece of the lane along the bottom."
+      },
+      "minItems": 1,
+      "description": "The plots of a quarter of homes, side by side in rows, each row half a plot off the next, as they are drawn or turned left to right. One fills a cell with a canvas of 24 × 24 pixels, the most it can have. Each lies on the map whole or not at all; the `props` stand along their edges, and more of them where none lies. Not for a liquid, a strip, a gate or a city, nor with props that grow."
+    },
     "bridge": {
       "anyOf": [
         {
@@ -367,7 +416,7 @@
           "$ref": "#/$defs/bridgeBuild"
         }
       ],
-      "description": "It is a bridge: what is around its cells, water most of all, goes on under it. One that says how it is built and not for which `size` is a normal one. Not for a liquid, a strip, a gate or a city."
+      "description": "It is a bridge: what is around its cells, water most of all, goes on under it. One that says how it is built and not for which `size` is a normal one. Not for a liquid, a strip, a gate, a city or plots."
     },
     "ferry": {
       "type": "object",
@@ -561,7 +610,7 @@
         "normal",
         "dense"
       ],
-      "description": "How many props stand on it, and how narrow the lanes of a city are."
+      "description": "How many props stand on it, how narrow the lanes of a city are, and how many of its plots are taken."
     },
     "size": {
       "enum": [
@@ -569,7 +618,7 @@
         "normal",
         "large"
       ],
-      "description": "How large its props, its buildings and its bridge are."
+      "description": "How large its props, its buildings, its plots and its bridge are."
     },
     "layout": {
       "enum": [
@@ -794,6 +843,7 @@
           "strip": false,
           "gate": false,
           "buildings": false,
+          "plots": false,
           "props": {
             "maxItems": 0
           }
@@ -830,6 +880,32 @@
           },
           "strip": false,
           "gate": false,
+          "props": {
+            "items": {
+              "properties": {
+                "grows": {
+                  "const": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "plots"
+        ]
+      },
+      "then": {
+        "properties": {
+          "liquid": {
+            "const": false
+          },
+          "strip": false,
+          "gate": false,
+          "buildings": false,
           "props": {
             "items": {
               "properties": {

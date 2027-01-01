@@ -343,10 +343,10 @@ describe('readTileRecipe', () => {
       expect(problemsOf({ form: 'beams', inlay: COLOR, ends: 'clocks' })).toEqual([]);
     });
 
-    it('is left out of a liquid, a strip, a gate and a city, with a warning', () => {
+    it('is left out of a liquid, a strip, a gate, a city and plots, with a warning', () => {
       const picture = { width: 8, height: 8, shapes: [BOX] };
       const props = [{ name: '', amount: 5, width: 12, height: 14, grows: false, shapes: [{ ...BOX, glow: false }] }];
-      for (const other of [{ liquid: true }, { strip: { width: 6 } }, { gate: { across: picture } }, { buildings: { form: 'flat', walls: [COLOR], roofs: [COLOR] }, props }]) {
+      for (const other of [{ liquid: true }, { strip: { width: 6 } }, { gate: { across: picture } }, { buildings: { form: 'flat', walls: [COLOR], roofs: [COLOR] }, props }, { plots: [{ ...picture, name: 'home' }] }]) {
         const { bridge, problems } = readBridge(SMALL, other);
         expect([bridge, problems.filter(problem => problem.startsWith('bridge:')).length], JSON.stringify(other)).toEqual([undefined, 1]);
       }
@@ -354,6 +354,32 @@ describe('readTileRecipe', () => {
 
     it('has nothing standing on it, with a warning', () => {
       expect(readBridge(SMALL, { props: [{ shapes: [BOX] }] })).toEqual({ bridge: { normal: SMALL }, props: [], problems: ['props: Nothing stands on a bridge, so `props` is left out.'] });
+    });
+  });
+
+  describe('plots', () => {
+    const PLOT = { name: 'home', amount: 5, width: 24, height: 24, shapes: [{ ...BOX, glow: false }] };
+    const readPlots = (plots: unknown, more: object = {}) => {
+      const { recipe, problems } = read({ ground: GROUND, plots, ...more });
+      return { plots: recipe.plots, problems };
+    };
+
+    it('are read as written, and are as common as each other where that is left out', () => {
+      expect(readPlots([PLOT])).toEqual({ plots: [PLOT], problems: [] });
+      expect(readPlots([{ shapes: [BOX] }]).plots).toEqual([expect.objectContaining({ amount: 5 })]);
+    });
+
+    it('are left out where there are none, with a warning', () => {
+      expect(readPlots([])).toEqual({ plots: undefined, problems: ['plots: `plots` has none, so it is left out.'] });
+    });
+
+    it('are left out of a liquid, a strip, a gate, a city and among props that grow, with a warning', () => {
+      const picture = { width: 8, height: 8, shapes: [BOX] };
+      const city = { buildings: { form: 'flat', walls: ['#808080'], roofs: ['#808080'] } };
+      for (const other of [{ liquid: true }, { strip: { width: 6 } }, { gate: { across: picture } }, city, { props: [{ ...picture, grows: true }] }]) {
+        const { plots, problems } = readPlots([PLOT], other);
+        expect([plots, problems.filter(problem => problem.startsWith('plots:')).length], JSON.stringify(other)).toEqual([undefined, 1]);
+      }
     });
   });
 

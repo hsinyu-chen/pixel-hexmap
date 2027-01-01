@@ -255,13 +255,13 @@ function hasPaletteColor(look: TerrainLook): boolean {
   return !look || (!isOwnLook(look) && !isBuiltinLook(look));
 }
 
-/** All that shows of `recipe` but for what stands on it. Of that only whether any grows, which the ground darkens under, of a bridge how it is built, and of a city everything: the houses of two never mix. */
+/** All that shows of `recipe` but for what stands on it. Of that only whether any grows, which the ground darkens under, of a bridge how it is built, of plots how large they are, and of a city everything: the houses of two never mix. */
 function groundKey(recipe: TileRecipe): string {
-  const { ground, props, buildings } = recipe;
+  const { ground, props, buildings, plots } = recipe;
   const { density, size, layout } = paramsOf(recipe);
   const ink = inkOf(recipe);
   const bridge = bridgeBuildOf(recipe);
-  const parts = { ground, strip: stripOf(recipe), height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), spill: spillOf(recipe), grows: props.some(({ grows }) => grows), ...(bridge && { bridge: { size, build: bridge } }), ...(buildings && { city: { buildings, props, density, size, layout } }) };
+  const parts = { ground, strip: stripOf(recipe), height: recipe.height, liquid: recipe.liquid, isStraight: hasStraightEdges(recipe), spill: spillOf(recipe), grows: props.some(({ grows }) => grows), ...(bridge && { bridge: { size, build: bridge } }), ...(plots && { plots: size }), ...(buildings && { city: { buildings, props, density, size, layout } }) };
   return JSON.stringify(parts, (key, value: unknown) => {
     // A row of pixels can read like a colour; of what is left, only a colour begins with `#`.
     if (key === 'rows') return JSON.stringify(value);

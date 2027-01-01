@@ -6,7 +6,7 @@ The [introduction](../../README.md) has how to install the package and a first m
 
 | Guide | What is in it |
 |---|---|
-| [Terrain, styles and settings](terrain.md) | All kinds of terrain, bridges, ferries, the styles, maps of a village, and the settings of a look |
+| [Terrain, styles and settings](terrain.md) | All kinds of terrain, villas, bridges, ferries, the styles, maps of a village, and the settings of a look |
 | [Looks and styles of your own](own-looks.md) | Terrain, bridges, ferries and whole styles that you write yourself |
 | [Let a model write looks and maps](models.md) | How a language model writes a look, a map, or the world of a setting |
 | [Random maps](random-maps.md) | Maps from a seed, the map of a world that is written down, and maps that grow |
