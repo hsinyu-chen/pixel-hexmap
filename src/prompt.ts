@@ -12,7 +12,8 @@ export { townFromAnswer, type ToldGround, type ToldQuarter, type ToldSite, type 
 export { QUARTER_KINDS, QUARTER_ZONES, isQuarterKind, isQuarterZone, type QuarterKind, type QuarterZone } from './quarter-kinds.js';
 export { ROOM_KINDS, isRoomKind, type RoomKind } from './room-kinds.js';
 export { ROOM_SUBJECTS } from './room-subjects.js';
-export { SEAT_NAMES, THING_NAMES, THING_SPOTS, isThingName, type SeatName, type ThingName, type ThingSpot } from './room-things.js';
+export { SEAT_NAMES, THING_NAMES, THING_SPOTS, isThingName, type SeatName, type ThingName, type ThingSpot, type WantedThing } from './room-things.js';
+export type { ExitName, JoinName, RoomExit, RoomJoin, RoomSide } from './room-ways.js';
 export { THING_SUBJECTS } from './thing-subjects.js';
 export { CROSSINGS, GROUND_SIZES, OUTS, QUARTER_SUBJECTS, REST_KINDS, TOWN_COVERS, townPrompt } from './town-prompts.js';
 export { fittedScope, isTownOfMore, landRadius, scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type Located, type PlannedPlace, type PlannedScope, type PlannedWorld, type ToldLake, type ToldLand, type ToldPlace, type ToldRiver, type ToldWorld } from './world-answer.js';

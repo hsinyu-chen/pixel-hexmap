@@ -20,7 +20,7 @@ export interface ToldRoomThing {
 /** A room that a text tells of. Where it names another room, that is the place of this among the `rooms`. */
 export interface ToldRoom {
   readonly name: string;
-  /** Whether the text has the name letter by letter, but for spaces. */
+  /** Whether the text has the name, whatever its spaces and its capitals are. */
   readonly isCopied: boolean;
   readonly level: keyof typeof ROOM_LEVELS;
   /** 1 at the height of the street, 2 above it and -1 under it; there is no 0. */
@@ -59,18 +59,23 @@ const isSeat = isOneOf(SEAT_NAMES);
 const isSpot = isOneOf(THING_SPOTS);
 const countOf = (value: unknown, most: number): number | null => (Number.isInteger(value) && (value as number) > 0 ? Math.min(value as number, most) : null);
 const isFloor = (value: unknown): value is number => Number.isInteger(value) && value !== 0 && Math.abs(value as number) <= FARTHEST_FLOOR;
-/** Words as they are compared: a model copies them with other spaces. */
-const bare = (words: unknown) => textOf(words).replace(/\s+/g, '').toLowerCase();
+/** Words as they are compared: a model copies them with other spaces, and puts an article before the name of a room. */
+const bare = (words: unknown) => textOf(words).replace(/^(the|an?)\s+/i, '').replace(/\s+/g, '').toLowerCase();
 /** Some models write a word of the question where the text has no name. */
 const nameOf = (value: unknown) => (/^(none|unsaid)$/i.test(textOf(value)) ? '' : textOf(value));
 
 /** What the `answer` of a model to `housePrompt` says of the house that `text` tells of: null where it has no rooms at all. What is wrong with a room or a thing is left out and named in `problems`. */
 export function houseFromAnswer(answer: unknown, text: string): ToldHouse | null {
   if (!isRecord(answer)) return null;
-  // What the text has several of by one name is as many rooms.
-  const rooms = listOf(answer['rooms'], MOST_IN_HOUSE.rooms).filter(({ name }) => textOf(name) !== '')
-    .flatMap(room => Array.from({ length: countOf(room['count'], MOST_IN_HOUSE.rooms) ?? 1 }, () => room)).slice(0, MOST_IN_HOUSE.rooms);
-  if (rooms.length === 0) return null;
+  const listed = listOf(answer['rooms'], MOST_IN_HOUSE.rooms).filter(({ name }) => textOf(name) !== '');
+  if (listed.length === 0) return null;
+  // What the text has several of by one name is as many rooms, as far as there is place for them beside the others.
+  let spare = MOST_IN_HOUSE.rooms - listed.length;
+  const rooms = listed.flatMap(room => {
+    const more = Math.min((countOf(room['count'], MOST_IN_HOUSE.rooms) ?? 1) - 1, spare);
+    spare -= more;
+    return Array.from({ length: 1 + more }, () => room);
+  });
   const reader = new HouseReader(rooms, bare(text));
   return { rooms: rooms.map((_, i) => reader.roomAt(i)), size: areaOf(answer), problems: [...reader.problems] };
 }
@@ -87,7 +92,9 @@ class HouseReader {
 
   roomAt(i: number): ToldRoom {
     const room = this.rooms[i];
-    const { level, floor, kind, side } = room;
+    const { level, floor, kind, side, count } = room;
+    const beside = this.otherIn(i, 'beside');
+    if (Number.isInteger(count) && (count as number) > this.rooms.filter(other => other === room).length) this.misread(i, 'count', count);
     if (!isFloor(floor)) this.misread(i, 'floor', floor);
     if (!isRoomKind(kind)) this.misread(i, 'kind', kind);
     return {
@@ -97,28 +104,35 @@ class HouseReader {
       floor: isFloor(floor) ? floor : 1,
       kind: isRoomKind(kind) ? kind : 'room',
       about: textOf(room['about']),
-      partOf: this.otherIn(i, 'part_of'), through: this.otherIn(i, 'through'), beside: this.otherIn(i, 'beside'),
-      side: isRoomSide(side) ? side : null,
+      partOf: this.otherIn(i, 'part_of'), through: this.otherIn(i, 'through'), beside,
+      // A side of a room that is not known is none of the house.
+      side: isRoomSide(side) && (beside !== null || nameOf(room['beside']) === '') ? side : null,
       size: areaOf(room),
       ...this.waysOf(i),
       things: listOf(room['things'], MOST_IN_HOUSE.things).flatMap(thing => this.thingOf(i, thing)),
     };
   }
 
-  /** The ways to other rooms and out of the house. One to a room that the text names and that is none of the house is a way out. */
+  /** The ways to other rooms and out of the house, one to each, by where they lead: what the text names and the house has no room of is outside. */
   private waysOf(i: number): Pick<ToldRoom, 'joins' | 'exits'> {
-    const joins = listOf(this.rooms[i]['joins'], MOST_IN_HOUSE.joins).filter(({ to }) => nameOf(to) !== '');
-    const isOut = ({ to }: Record<string, unknown>) => this.placeOf(to, i) === null && this.text.includes(bare(to));
-    const exits = [...listOf(this.rooms[i]['exits'], MOST_IN_HOUSE.exits), ...joins.filter(isOut)].filter(({ to }, k, all) => nameOf(to) !== '' && all.findIndex(other => bare(other['to']) === bare(to)) === k);
+    const told = (field: 'joins' | 'exits') => listOf(this.rooms[i][field], MOST_IN_HOUSE[field]).filter(({ to }) => nameOf(to) !== '').map(({ to, by }) => ({ field, to, by, other: this.placeOf(to, i) }));
+    const [asJoins, asExits] = [told('joins'), told('exits')];
+    const joins = new Map<number, JoinName>();
+    for (const { field, to, by, other } of [...asJoins, ...asExits]) {
+      const join = field === 'exits' ? by === 'stairs' ? by : 'door' : by;
+      if (other !== null && isJoinName(join)) joins.set(other, joins.get(other) ?? join);
+      else if (other !== null || !this.isOutside(i, field, to)) this.misread(i, field, other === null ? to : by);
+    }
+    const exits = [...asExits, ...asJoins].filter(({ field, to, other }) => other === null && this.isOutside(i, field, to));
     return {
-      joins: joins.filter(join => !isOut(join)).flatMap(({ to, by }) => {
-        const other = this.placeOf(to, i);
-        if (other !== null && isJoinName(by)) return [{ to: other, by }];
-        this.misread(i, 'joins', other === null ? to : by);
-        return [];
-      }),
-      exits: exits.map(({ to, by }) => ({ to: textOf(to), by: isExitName(by) ? by : 'door' })),
+      joins: [...joins].map(([to, by]) => ({ to, by })),
+      exits: exits.filter(({ to }, k) => exits.findIndex(other => bare(other.to) === bare(to)) === k).map(({ to, by }) => ({ to: textOf(to), by: isExitName(by) ? by : 'door' })),
     };
+  }
+
+  /** Whether what is no other room is a place outside of the house, and not this room itself or a name that the model made up. */
+  private isOutside(i: number, field: 'joins' | 'exits', to: unknown): boolean {
+    return bare(to) !== this.names[i] && (field === 'exits' || this.text.includes(bare(to)));
   }
 
   private thingOf(i: number, { name, what, count, seat, seats, at }: Record<string, unknown>): readonly ToldRoomThing[] {
@@ -150,5 +164,6 @@ class HouseReader {
 }
 
 function areaOf({ size, size_unit: unit }: Record<string, unknown>): number | null {
-  return typeof size === 'number' && Number.isFinite(size) && size > 0 && isKeyOf(AREAS, unit) ? Math.round(size * AREAS[unit] * 10) / 10 : null;
+  const area = typeof size === 'number' && isKeyOf(AREAS, unit) ? Math.round(size * AREAS[unit] * 10) / 10 : 0;
+  return Number.isFinite(area) && area > 0 ? area : null;
 }

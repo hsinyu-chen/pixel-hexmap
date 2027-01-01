@@ -60,7 +60,7 @@ describe('houseFromAnswer', () => {
     expect(rooms[2]).toMatchObject({ beside: 0, side: 'east', size: null });
     expect(rooms[3].through).toBe(2);
     expect(rooms[6].exits).toEqual([{ to: 'the mill', by: 'tunnel' }]);
-    expect(problems).toEqual(['"taproom": `joins` is "the cellar".']);
+    expect(problems).toEqual([]);
   });
 
   it('takes what a room is joined to for a way out where the text names it and the house has no such room', () => {
@@ -69,6 +69,23 @@ describe('houseFromAnswer', () => {
     expect(problems).toEqual(['"taproom": `joins` is "attic".']);
     expect(roomWith({ joins: [{ to: 'the mill', by: 'heavy_door' }] }).rooms[0].exits).toEqual([{ to: 'the mill', by: 'door' }]);
     expect(roomWith({ joins: [{ to: 'the mill', by: 'stairs' }] }).rooms[0].exits).toEqual([{ to: 'the mill', by: 'stairs' }]);
+  });
+
+  it('takes what a room leads out to for a room of the house where it is one', () => {
+    expect(roomWith({ exits: [{ to: 'the cellar', by: 'stairs' }, { to: 'Office', by: 'dock' }, { to: 'vault', by: 'door' }], joins: [{ to: 'vault', by: 'heavy_door' }] }).rooms[0]).toMatchObject({ joins: [{ to: 3, by: 'heavy_door' }, { to: 6, by: 'stairs' }, { to: 2, by: 'door' }], exits: [] });
+    const { rooms, problems } = roomWith({ joins: [{ to: 'taproom', by: 'door' }], exits: [{ to: 'the taproom', by: 'door' }] });
+    expect(rooms[0]).toMatchObject({ joins: [], exits: [] });
+    expect(problems).toEqual(['"taproom": `joins` is "taproom".', '"taproom": `exits` is "the taproom".']);
+  });
+
+  it('has no side of the house for one of a room that it does not know', () => {
+    expect(roomWith({ beside: 'harbour', side: 'left' }).rooms[0]).toMatchObject({ beside: null, side: null });
+    expect(roomWith({ beside: 'unsaid', side: 'left' }).rooms[0]).toMatchObject({ beside: null, side: 'left' });
+    expect(roomWith({ beside: 'the office', side: 'left' }).rooms[0]).toMatchObject({ beside: 2, side: 'left' });
+  });
+
+  it('has a size only where something is left of it', () => {
+    expect([[0.5, 'square_feet'], [0.04, 'square_metres'], [1e308, 'square_metres'], [NaN, 'ping'], [0.1, 'square_metres'], [1e9, 'ping']].map(([size, unit]) => roomWith({ size, size_unit: unit }).rooms[0].size)).toEqual([null, null, null, null, 0.1, 3306000000]);
   });
 
   it('means the room on the same floor where several have the name', () => {
@@ -86,6 +103,8 @@ describe('houseFromAnswer', () => {
     const { rooms } = roomWith({ things: [{ ...THING, count: 120, seats: 300 }] });
     expect(rooms[0].things[0]).toMatchObject({ count: 99, seats: { what: 'chair', count: 20 } });
     expect(read([{ ...ROOMS[4], count: 500 }]).rooms).toHaveLength(40);
+    const crowded = read([{ ...ROOM, name: 'cell', count: 50 }, { ...ROOM, name: 'kitchen' }, { ...ROOM, name: 'bath', count: 3 }]);
+    expect([crowded.rooms.length, crowded.rooms.filter(({ name }) => name === 'cell').length, crowded.problems]).toEqual([40, 38, ['"cell": `count` is 50.', '"bath": `count` is 3.']]);
     expect(read(Array.from({ length: 60 }, (_, i) => ({ ...ROOM, name: `Room ${i}` }))).rooms).toHaveLength(40);
     expect(JSON.stringify(housePrompt('The Lantern').schema)).toContain('"seats":{"type":"integer","minimum":0,"maximum":999999999}');
   });
@@ -93,7 +112,7 @@ describe('houseFromAnswer', () => {
   it('leaves out what is wrong, and says what that was', () => {
     const { rooms, problems } = roomWith({ kind: 'taproom', floor: 0, level: 'sky', side: 'up', size: -3, beside: 'harbour', things: [{ ...THING, what: 'throne' }, { ...THING, count: 0, seat: 'throne', at: 'roof' }, 'a chair'], joins: [{ to: 'office', by: 'rope' }] });
     expect(rooms[0]).toMatchObject({ kind: 'room', floor: 1, level: 'floor', side: null, size: null, beside: null, joins: [], things: [{ what: 'table', count: 1, seats: null, at: null }] });
-    expect(problems).toEqual(['"taproom": `floor` is 0.', '"taproom": `kind` is "taproom".', '"taproom": `beside` is "harbour".', '"taproom": `joins` is "rope".', '"taproom": `things` is "throne".']);
+    expect(problems).toEqual(['"taproom": `beside` is "harbour".', '"taproom": `floor` is 0.', '"taproom": `kind` is "taproom".', '"taproom": `joins` is "rope".', '"taproom": `things` is "throne".']);
   });
 
   it.each([null, 'rooms', [], {}, { rooms: 'none' }, { rooms: [] }, { rooms: [{ ...ROOM }, null, 3] }])('is null without a room: %j', answer => {

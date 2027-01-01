@@ -32,7 +32,7 @@ The package is ESM with types, for any current browser and Node 24 or later.
 |---|---|
 | `pixel-hexmap` | The names of everything, the reading and checking of looks, where the hexagons are. Small: use it where maps are only read or written. |
 | `pixel-hexmap/draw` | What draws, with the built-in looks and the pictures of places. |
-| `pixel-hexmap/prompt` | What to ask a language model for a look or a whole map with, and the reading of its answer; what each kind of place is, in a few words. |
+| `pixel-hexmap/prompt` | What to ask a language model for a look, a whole map or the rooms of a house with, and the reading of its answer; what each kind of place is, in a few words. |
 | `pixel-hexmap/gestures` | Tells of [dragging and zooming](docs/en/on-a-page.md#dragging-and-zooming) with the wheel, a mouse, a pen and fingers. Tiny, and draws nothing. |
 | `pixel-hexmap/worker` | What a worker of [`HexView`](docs/en/on-a-page.md#large-maps) runs. Most bundlers find it by themselves. |
 | `pixel-hexmap/random` | Makes [random maps](docs/en/random-maps.md) from a seed, and the map of [a world that is known already](docs/en/random-maps.md#a-world-that-is-known-already). Small as well. |
@@ -111,7 +111,7 @@ All else is in the [guides](docs/en/README.md), one topic a page, with the [limi
 |---|---|
 | [Terrain, styles and settings](docs/en/terrain.md) | All kinds of terrain, villas, bridges, ferries, the styles, maps of a village, and the settings of a look |
 | [Looks and styles of your own](docs/en/own-looks.md) | Terrain, bridges, ferries and whole styles that you write yourself |
-| [Let a model write looks and maps](docs/en/models.md) | How a language model writes a look, a map, or the world of a setting |
+| [Let a model write looks and maps](docs/en/models.md) | How a language model writes a look, a map, the world of a setting, or the rooms of a house |
 | [Random maps](docs/en/random-maps.md) | Maps from a seed, the map of a world that is written down, and maps that grow |
 | [The land from close up](docs/en/closer.md) | Streets, quarters and buildings of the towns of a map, at 150 metres a cell |
 | [Cities](docs/en/cities.md) | What a city is like where: rich or poor, lively or quiet, and what its quarters are for |

@@ -32,7 +32,7 @@ npm install pixel-hexmap
 |---|---|
 | `pixel-hexmap` | 所有的名稱、圖樣的讀取與檢查、六角格的位置。很小,只讀寫地圖的地方用這個。 |
 | `pixel-hexmap/draw` | 負責畫圖,包含內建圖樣與地點的小圖。 |
-| `pixel-hexmap/prompt` | 請語言模型寫圖樣或排整張地圖用的提示,以及讀取它的回答;還有每種地點的一句說明。 |
+| `pixel-hexmap/prompt` | 請語言模型寫圖樣、排整張地圖或讀出房子房間用的提示,以及讀取它的回答;還有每種地點的一句說明。 |
 | `pixel-hexmap/gestures` | 回報滾輪、滑鼠、觸控筆與手指的[拖曳與縮放](docs/zh-TW/on-a-page.md#拖曳與縮放)。非常小,不畫圖。 |
 | `pixel-hexmap/worker` | [`HexView`](docs/zh-TW/on-a-page.md#大地圖) 的 Worker 執行的程式,多數打包工具會自己找到。 |
 | `pixel-hexmap/random` | 用種子做出[隨機地圖](docs/zh-TW/random-maps.md),或畫出[已經有設定的世界](docs/zh-TW/random-maps.md#已經有設定的世界)。也很小。 |
@@ -111,7 +111,7 @@ writeFileSync('map.png', PNG.sync.write(png));
 |---|---|
 | [地形、風格與設定](docs/zh-TW/terrain.md) | 所有的地形、別墅區、橋、渡口、風格、村子的地圖,以及圖樣的設定 |
 | [自己的圖樣與風格](docs/zh-TW/own-looks.md) | 自己寫地形、橋、渡口和整套風格 |
-| [讓模型寫圖樣與地圖](docs/zh-TW/models.md) | 讓語言模型寫圖樣、地圖,或照設定寫出世界 |
+| [讓模型寫圖樣與地圖](docs/zh-TW/models.md) | 讓語言模型寫圖樣、地圖,照設定寫出世界,或讀出房子的房間 |
 | [隨機地圖](docs/zh-TW/random-maps.md) | 用種子做地圖、畫出已經有設定的世界、把地圖變大 |
 | [從近處看](docs/zh-TW/closer.md) | 地圖上的城從近處看:街道、城區和建築,一格 150 公尺 |
 | [城市](docs/zh-TW/cities.md) | 城裡哪裡是什麼樣子:富裕或貧窮、熱鬧或安靜,以及城區的用途與類型 |

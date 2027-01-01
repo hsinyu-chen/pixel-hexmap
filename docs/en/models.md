@@ -142,7 +142,7 @@ const lantern = rooms && housePlan({ rooms, style: 'medieval' });
 The model writes down only what the text says: which rooms there are, on which floor, of which kind, and what of their furniture, size, place, joins and ways out is told. `housePlan` makes up the rest.
 
 - `houseFromAnswer` takes the text as well, to compare the names with it. `isCopied` of a room is false where the text does not have its name, so you can ask the player about that one. It gives null for an answer without a room.
-- `problems` says what in the answer could not be read and was left out, in English and with words of the text, so it is as private as the text.
+- `problems` says what was left out: a kind, a floor or a thing that there is none of, another room that the house does not have, more rooms than there is place for. It is in English and has words of the text in it, so it is as private as the text.
 - `floor` of a told room counts as people do: 1 is at the height of the street, 2 above it, -1 under it. `roomsFromTold` makes of that the floors of the plan, where the ground is 0. An `attic` comes above all numbered floors, what is on the `roof` above that, and a `yard` on the ground.
 - The ids of the rooms are their names, with a number for the second of a name. For ids of your own, give `roomsFromTold(inn, ids)` one for each room, in the order of `inn.rooms`.
 - What has no place in the house is in [`missingIn`](rooms.md#what-stands-in-a-room) and [`missingWays`](rooms.md#ways-between-rooms).

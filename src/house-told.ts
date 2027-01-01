@@ -45,12 +45,9 @@ function floorsOf(rooms: readonly ToldRoom[]): (room: ToldRoom) => number {
   return room => ({ floor: numbered(room), attic, roof, yard: 0 })[room.level];
 }
 
-/** The room that one goes through to get into another: null also where that would lead back to this one. */
+/** The room that one goes through to get into another: null also where that leads back to this one. */
 function outerOf(rooms: readonly ToldRoom[], i: number): number | null {
-  const way = new Set([i]);
-  for (let at = rooms[i].through; at !== null; at = rooms[at].through) {
-    if (way.has(at)) return null;
-    way.add(at);
-  }
-  return rooms[i].through;
+  const way = new Set<number>();
+  for (let at = rooms[i].through; at !== null && !way.has(at); at = rooms[at].through) way.add(at);
+  return way.has(i) ? null : rooms[i].through;
 }

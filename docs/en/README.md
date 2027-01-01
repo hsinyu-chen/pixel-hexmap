@@ -8,7 +8,7 @@ The [introduction](../../README.md) has how to install the package and a first m
 |---|---|
 | [Terrain, styles and settings](terrain.md) | All kinds of terrain, villas, bridges, ferries, the styles, maps of a village, and the settings of a look |
 | [Looks and styles of your own](own-looks.md) | Terrain, bridges, ferries and whole styles that you write yourself |
-| [Let a model write looks and maps](models.md) | How a language model writes a look, a map, or the world of a setting |
+| [Let a model write looks and maps](models.md) | How a language model writes a look, a map, the world of a setting, or the rooms of a house |
 | [Random maps](random-maps.md) | Maps from a seed, the map of a world that is written down, and maps that grow |
 | [The land from close up](closer.md) | Streets, quarters and buildings of the towns of a map, at 150 metres a cell |
 | [Cities](cities.md) | What a city is like where: rich or poor, lively or quiet, and what its quarters are for |

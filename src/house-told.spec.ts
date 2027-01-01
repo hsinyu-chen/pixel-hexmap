@@ -41,7 +41,7 @@ describe('roomsFromTold', () => {
   });
 
   it('has no rooms that one gets into from each other', () => {
-    expect(roomsFromTold(told({ name: 'a', through: 1 }, { name: 'b', through: 0 }, { name: 'c', through: 1 })).map(({ inside }) => inside)).toEqual([undefined, undefined, undefined]);
+    expect(roomsFromTold(told({ name: 'a', through: 1 }, { name: 'b', through: 0 }, { name: 'c', through: 1 })).map(({ inside }) => inside)).toEqual([undefined, undefined, 'b']);
     expect(roomsFromTold(told({ name: 'a' }, { name: 'b', through: 0 }, { name: 'c', through: 1 })).map(({ inside }) => inside)).toEqual([undefined, 'a', 'b']);
   });
 });

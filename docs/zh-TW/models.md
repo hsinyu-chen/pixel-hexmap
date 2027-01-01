@@ -142,7 +142,7 @@ const lantern = rooms && housePlan({ rooms, style: 'medieval' });
 模型只寫下文字裡說的:有哪些房間、在哪一層、是哪一種,以及文字提到的家具、大小、位置、相連和出口。其餘由 `housePlan` 補上。
 
 - `houseFromAnswer` 也要那段文字,用來比對名稱。房間的 `isCopied` 是 false,表示文字裡沒有這個名稱,可以問玩家。回答裡一間房都沒有時是 null。
-- `problems` 說明回答裡哪些讀不懂、沒有採用。內容是英文,會帶到那段文字裡的字,和那段文字一樣要保密。
+- `problems` 說明哪些沒有採用:不存在的種類、樓層或東西,房子裡沒有的另一間房,多到放不下的房間。內容是英文,會帶到那段文字裡的字,和那段文字一樣要保密。
 - 讀回來的 `floor` 照一般人的算法:街道的高度是 1,上面是 2,地下是 -1。`roomsFromTold` 換成平面圖的樓層,地面是 0。閣樓(`attic`)排在所有有號碼的樓層上面,屋頂上的(`roof`)再上面一層,院子(`yard`)在地面。
 - 房間的 `id` 就是名稱,同名的從第二間起加上數字。想用自己的 `id`,就寫 `roomsFromTold(inn, ids)`,照 `inn.rooms` 的順序每間給一個。
 - 房子裡放不下的,在 [`missingIn`](rooms.md#房間裡有什麼) 和 [`missingWays`](rooms.md#房間怎麼相連)。
