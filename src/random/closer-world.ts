@@ -92,7 +92,7 @@ export interface CloserTown {
    */
   readonly quarters?: readonly (TownPlace & QuarterOf)[];
   /**
-   * What life is like in a `city`, which its wards, its houses and the quarters with a `zone` go by: levers that add up, up to 1 and down to -1. With this, if only an empty list, or with a quarter that has a `zone` or a `size`, the whole city goes by it; without any
+   * What life is like in a `city`, which its wards, its houses and the quarters with a `zone` or a `kind` go by: levers that add up, up to 1 and down to -1. With this, if only an empty list, or with a quarter that has a `zone` or a `size`, the whole city goes by it; without any
    * its wards go by how far out they are.
    */
   readonly life?: readonly TownLife[];

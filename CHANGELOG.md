@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## 1.19.0
+
+- The levers in the `life` of a city change the houses in a quarter with a `kind` as well, which hardly changed before: more `disorder` brings shacks and ruins to a market or a harbour, and more `wealth` better homes. It stays of its kind, with its squares and its large buildings. [More](docs/en/cities.md#life). A city without levers has the same cells as before. All that [`closerCells`](docs/en/closer.md) made and you keep is made anew, as its jobs have another `version`.
+
 ## 1.18.0
 
 - `pixel-hexmap/rooms`, a new entry, draws the inside of houses, floor by floor, in all 14 styles. `housePlan` lays out the rooms that you tell of, of 32 kinds, with their doors and furniture, and `drawFloor` draws a floor and marks the room that somebody is in and the one that is picked, and hides those that are not to show. Furniture and cars come in several looks, jokes hang on some walls, and `noJokes` leaves those out. [More](docs/en/rooms.md).

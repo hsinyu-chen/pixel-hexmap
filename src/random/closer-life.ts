@@ -4,7 +4,7 @@ import { clamp, recalled } from '../tile-values.js';
 import { Chance } from './chance.js';
 import type { CloserJob, JobQuarter, Lever } from './closer-job.js';
 import type { Slot } from './closer-looks.js';
-import { QUARTER_PLANS, summed, type QuarterPlan } from './closer-quarters.js';
+import { QUARTER_PLANS, summed, type QuarterPlan, type Shares } from './closer-quarters.js';
 import { instead, thirdOf, type Makeup, type Ward } from './closer-wards.js';
 
 /** What life is like somewhere in a city, each from 0 to 1: what is there comes of these. */
@@ -91,12 +91,30 @@ const [SWING, PATCH] = [0.25, 10];
 
 /** How much of the whole range a lever at its end changes. */
 const MOST = 0.5;
+/** What a lever at its end brings to a quarter, where there is not as much, or as little, of that in one of its kind anyway, by the share of the houses: for wealth and crowding the houses of the quarter of homes that it would be, and for the others what is in place of some and what stands among them. */
+const HOMES = 0.52;
+const BROUGHT: Partial<Readonly<Record<typeof LIFE[number], Readonly<Record<'more' | 'less', { readonly houses: Shares; readonly among?: Shares }>>>>> = {
+  bustle: { more: { houses: { warm: 0.46 }, among: { shop: 0.11, market: 0.06, inn: 0.04 } }, less: { houses: { hamlets: 0.34, grass: 0.1, farmland: 0.1 } } },
+  disorder: { more: { houses: { shacks: 0.24, ruins: 0.18, barren: 0.12 } }, less: { houses: { blocks: 0.4, grass: 0.14 } } },
+  grime: { more: { houses: { works: 0.42, barren: 0.12 }, among: { factory: 0.02 } }, less: { houses: { loose: 0.26, grass: 0.15, forest: 0.13 } } },
+};
+/** What has lawns, fields or ruins in place of houses, which none give way to. */
+const WITHOUT_HOUSES: readonly QuarterKind[] = ['gardens', 'farms', 'ruined'];
+/** How far past what it is in one of the kind a value has to be for all of that, and the most of its houses that give way: it is of its kind still. */
+const [ENOUGH, MOST_BROUGHT] = [0.15, 0.65];
 /** How many kilometres around a quarter is felt, and how much it counts right there beside what life is like without it. */
 const [FELT, PULL] = [2.4, 2.5];
 /** How many kilometres it is at most to a ward beside another. */
 const BESIDE = 1.4;
 /** How many cells the largest stretches of more or less wealth, bustle, disorder and grime are across. */
 const MOODS = [30, 22, 26, 30] as const;
+
+/** What levers bring to a ward: `homes` is the share of the houses that are those of homes, then come other `houses`, and what stands `among` them. */
+interface Brought {
+  readonly homes: number;
+  readonly houses: QuarterPlan['between'];
+  readonly among: QuarterPlan['among'];
+}
 
 /** The wards of cities by what life is like there. That goes by the ward itself and what the first map has beside it, by the levers and by the quarters that the settings have: another ward changes nothing in it. */
 export class Lived implements Makeup {
@@ -106,6 +124,8 @@ export class Lived implements Makeup {
   private readonly seats;
   private readonly patches;
   private readonly sortsOf = recalled(Infinity, (ward: Ward) => recalled(Infinity, (kind: QuarterKind) => sortsIn(ward, kind, this.lifeOf(ward).wealth)));
+  private readonly broughtOf = recalled(Infinity, (ward: Ward) => recalled(Infinity, (kind: QuarterKind) => this.broughtTo(ward, kind, false)));
+  private readonly broughtHomeOf = recalled(Infinity, (ward: Ward) => recalled(Infinity, (kind: QuarterKind) => this.broughtTo(ward, kind, true)));
   private readonly ownKindOf = recalled(Infinity, (ward: Ward) => this.kindIn(ward));
   private readonly kindsInZones = new Map(QUARTER_ZONES.map(zone => [zone, recalled(Infinity, (ward: Ward) => this.kindAmong(ward, ZONES[zone]))]));
 
@@ -123,15 +143,21 @@ export class Lived implements Makeup {
     return (zone ? this.kindsInZones.get(zone)! : this.ownKindOf)(ward);
   }
 
-  slotOf(ward: Ward, kind: QuarterKind, at: MapPoint, roll: number): Slot {
+  slotOf(ward: Ward, kind: QuarterKind, at: MapPoint, roll: number, zone?: QuarterZone): Slot {
     const crowding = this.lifeOf(ward).crowding + this.patches(at) * SWING;
-    const { slot } = leastOf(this.sortsOf(ward)(kind), sort => sort.off + farFrom({ x: sort.wealth, y: crowding * 0.8 }, { x: 0, y: sort.crowding * 0.8 }));
-    return instead(BETWEEN[slot] ?? QUARTER_PLANS[kind].between, roll) ?? slot;
+    const housesOf = (one: QuarterKind) => leastOf(this.sortsOf(ward)(one), sort => sort.off + farFrom({ x: sort.wealth, y: crowding * 0.8 }, { x: 0, y: sort.crowding * 0.8 })).slot;
+    const slot = housesOf(kind);
+    const { homes, houses } = this.broughtIn(ward, kind, zone);
+    const brought = 1 - roll < homes ? housesOf(this.kindOf(ward, 'homes')) : instead(houses, 1 - roll - homes);
+    return instead(BETWEEN[slot] ?? QUARTER_PLANS[kind].between, roll) ?? brought ?? slot;
   }
 
   amongOf(ward: Ward, kind: QuarterKind, zone?: QuarterZone): QuarterPlan['among'] {
     const hasShops = ZONES.homes.includes(kind) && (zone ? zone === 'mixed' : this.lifeOf(ward).bustle > BUSY);
-    return hasShops ? SHOPS : QUARTER_PLANS[kind].among;
+    const own = hasShops ? SHOPS : QUARTER_PLANS[kind].among;
+    const { among } = this.broughtIn(ward, kind, zone);
+    const from = own.at(-1)?.upTo ?? 0;
+    return among.length === 0 ? own : [...own, ...among.map(({ slot, upTo }) => ({ slot, upTo: from + upTo }))];
   }
 
   /** What the settings have in a town of which it is said what it is. */
@@ -155,20 +181,55 @@ export class Lived implements Makeup {
   }
 
   private lifeIn(ward: Ward): Life {
+    const usual = this.usualIn(ward);
+    return lifeFrom(name => usual[name] + this.leversAt(ward, name) * MOST);
+  }
+
+  /** What the levers say of a value there, from -1 to 1. */
+  private leversAt({ middle, place: [town] }: Ward, name: typeof LIFE[number]): number {
+    return clamp((this.job.towns[town].life ?? []).reduce((sum, lever) => sum + (lever.by[name] ?? 0) * shareAt(lever, middle), 0), -1, 1);
+  }
+
+  /** What life is like with the quarters that the settings have. */
+  private usualIn(ward: Ward): Life {
     const { middle, place: [town] } = ward;
-    const { towns, cellSize } = this.job;
-    const levers = towns[town].life ?? [];
     const own = this.untouched(ward);
-    const changed = lifeFrom(name => own[name] + clamp(levers.reduce((sum, lever) => sum + (lever.by[name] ?? 0) * shareAt(lever, middle), 0), -1, 1) * MOST);
     const pulls = this.saidIn(town).map(({ kind, zone, middle: at }) => {
-      const near = Math.max(0, 1 - farFrom(at, middle) * cellSize / FELT);
+      const near = Math.max(0, 1 - farFrom(at, middle) * this.job.cellSize / FELT);
       const kinds = kind ? [kind] : ZONES[zone!];
       // A zone changes nothing that one of its kinds has as it is.
-      const to = lifeFrom(name => { const all = kinds.map(one => LIFE_OF[one][name]); return clamp(changed[name], Math.min(...all), Math.max(...all)); });
+      const to = lifeFrom(name => { const all = kinds.map(one => LIFE_OF[one][name]); return clamp(own[name], Math.min(...all), Math.max(...all)); });
       return { to, share: near * Math.sqrt(near) * PULL };
     });
     const all = pulls.reduce((sum, { share }) => sum + share, 1);
-    return lifeFrom(name => pulls.reduce((sum, { to, share }) => sum + to[name] * share, changed[name]) / all);
+    return lifeFrom(name => pulls.reduce((sum, { to, share }) => sum + to[name] * share, own[name]) / all);
+  }
+
+  private broughtIn(ward: Ward, kind: QuarterKind, zone?: QuarterZone): Brought {
+    return (zone === 'homes' ? this.broughtHomeOf : this.broughtOf)(ward)(kind);
+  }
+
+  /** What the levers bring to a ward in a quarter of a kind: to one that is meant for homes alone, `isForHomes`, neither works nor shops. */
+  private broughtTo(ward: Ward, kind: QuarterKind, isForHomes: boolean): Brought {
+    const levers = LIFE.map(name => {
+      const lever = this.leversAt(ward, name);
+      const past = Math.sign(lever) * (this.lifeOf(ward)[name] - LIFE_OF[kind][name]);
+      return { name, side: lever > 0 ? 'more' : 'less', much: WITHOUT_HOUSES.includes(kind) ? 0 : Math.abs(lever) * clamp(past / ENOUGH, 0, 1) } as const;
+    }).filter(({ much }) => much > 0);
+    const sharesOf = (part: 'houses' | 'among') => {
+      const shares: Partial<Record<Slot, number>> = {};
+      for (const { name, side, much } of levers) {
+        for (const [slot, share] of Object.entries(BROUGHT[name]?.[side][part] ?? {}) as [Slot, number][]) if (!isForHomes || slot !== 'works') shares[slot] = (shares[slot] ?? 0) + share * much;
+      }
+      return shares;
+    };
+    const houses = sharesOf('houses');
+    // Homes of its own kind are nothing that would take the place of what the other levers bring.
+    const homes = this.kindOf(ward, 'homes') === kind ? 0 : HOMES * Math.max(0, ...levers.filter(({ name }) => !BROUGHT[name]).map(({ much }) => much));
+    const less = Math.min(1, MOST_BROUGHT / Object.values(houses).reduce((sum, share) => sum + share, homes));
+    return {
+      homes: homes * less, houses: summed(Object.fromEntries(Object.entries(houses).map(([slot, share]) => [slot, share * less]))), among: isForHomes ? [] : summed(sharesOf('among')),
+    };
   }
 
   /** What life is like where nothing is said of it. */

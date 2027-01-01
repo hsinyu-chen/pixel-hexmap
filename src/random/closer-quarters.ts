@@ -32,7 +32,7 @@ export function counted<T extends string>(counts: Readonly<Partial<Record<T, num
 /** The kilometres that a square, a lawn or a yard goes from its middle: a small one, one as usual, a wide one. */
 const [SMALL, USUAL, WIDE] = [0.21, 0.28, 0.4];
 
-type Shares = Readonly<Partial<Record<Slot, number>>>;
+export type Shares = Readonly<Partial<Record<Slot, number>>>;
 /** The same for shares of all that there is. */
 export function summed(shares: Shares): QuarterPlan['between'] {
   let sum = 0;

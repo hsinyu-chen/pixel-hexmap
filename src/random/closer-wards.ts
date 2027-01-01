@@ -39,7 +39,7 @@ export interface Makeup {
   /** The kind of a ward, or of what is in it of a quarter that is meant for something. */
   kindOf(ward: Ward, zone?: QuarterZone): QuarterKind;
   /** What a house is in a quarter of a kind, or what is there in place of it, at a point of the closer map and by an even value from 0 to 1. */
-  slotOf(ward: Ward, kind: QuarterKind, at: MapPoint, roll: number): Slot;
+  slotOf(ward: Ward, kind: QuarterKind, at: MapPoint, roll: number, zone?: QuarterZone): Slot;
   /** What stands among them there. */
   amongOf(ward: Ward, kind: QuarterKind, zone?: QuarterZone): QuarterPlan['among'];
 }

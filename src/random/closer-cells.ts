@@ -284,7 +284,7 @@ export function laidOut(job: CloserJob): Laid {
         if (quarter.plain) cells[cell] += SLOT[wards.plainSlotOf(houseAt(cell, flatAt(cell)), quarter.plain)];
       } else {
         const kind = kindIn(quarter, cell);
-        const slot = kind ? makeupOf(builtAt(cell)).slotOf(wardAt(cell), kind, grid.centres[cell], rollAt(cell)) : housesAt(cell) && wards.townSlotOf(houseAt(cell, flatAt(cell)));
+        const slot = kind ? makeupOf(builtAt(cell)).slotOf(wardAt(cell), kind, grid.centres[cell], rollAt(cell), quarter?.zone) : housesAt(cell) && wards.townSlotOf(houseAt(cell, flatAt(cell)));
         if (slot) cells[cell] = own[cell] + SLOT[slot];
       }
       continue;

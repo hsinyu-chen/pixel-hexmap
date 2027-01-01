@@ -193,6 +193,94 @@ describe('a city by what life is like there', () => {
   });
 });
 
+describe('the levers in a quarter with a `kind`', () => {
+  const NAMES = ['wealth', 'crowding', 'bustle', 'disorder', 'grime'] as const;
+  const at = { x: 0, y: -0.3 };
+  /** What is in each cell of the inner part of a quarter of one kind. */
+  const quarterOf = (what: { readonly kind: QuarterKind } | { readonly zone: QuarterZone }, life: readonly TownLife[] = []) => {
+    const world = closerWorld({ map, cellSize: 5, seed: 1, towns: [{ cell: SECOND, across: 10, life, quarters: [{ at, size: 0.4, ...what }] }] });
+    const { middle, size } = world.towns[0];
+    const job = world.job(partAt(world, { x: middle.x + at.x * size, y: middle.y + at.y * size }, Math.ceil(0.7 * size), Math.ceil(0.7 * size)));
+    const laid = furnished(job);
+    const { cells, taken } = laid;
+    const { middle: heart, far } = job.towns.reduce((largest, town) => (town.far > largest.far ? town : largest));
+    const within = [...cells.keys()].filter(cell => { const spot = laid.flatAt(cell); return laid.isInPart(cell) && farFrom({ x: (spot.x - heart.x) / far, y: (spot.y - heart.y) / far }, at) < 0.3; });
+    return { laid, cells, taken, within, own: within.filter(cell => taken[cell] === TAKEN.houses), lookOf: (cell: number) => world.looks[cells[cell]] };
+  };
+  type Quarter = ReturnType<typeof quarterOf>;
+  const changedIn = (one: Quarter, other: Quarter) => one.own.filter(cell => one.cells[cell] !== other.cells[cell]).length / one.own.length;
+  const shareOf = ({ own, lookOf }: Quarter, is: (look: TerrainLook) => boolean) => own.filter(cell => is(lookOf(cell))).length / own.length;
+  const isOf = (kind: string, more: object = {}) => (look: TerrainLook) => {
+    const parts: Readonly<Record<string, unknown>> = typeof look === 'string' ? { kind: look } : { ...look };
+    return Object.entries({ kind, ...more }).every(([key, value]) => parts[key] === value);
+  };
+
+  const shopsIn = ({ within, lookOf }: Quarter) => within.filter(cell => ['shop', 'market', 'inn'].some(building => isOf('structure', { building })(lookOf(cell)))).length;
+  /** Where the buildings are that such a quarter goes around. */
+  const marksIn = ({ within, lookOf }: Quarter) => within.filter(cell => ['warehouse', 'academy', 'library'].some(building => isOf('structure', { building })(lookOf(cell))));
+
+  it.each(['harbour', 'learning'] as const)('change many of its houses either way, and nothing of its squares, its green and its large buildings: %s', kind => {
+    const plain = quarterOf({ kind });
+    expect(marksIn(plain).length).toBeGreaterThan(0);
+    for (const name of NAMES) {
+      for (const value of [-1, 1]) {
+        const now = quarterOf({ kind }, [{ [name]: value }]);
+        expect(plain.within.filter(cell => plain.taken[cell] === TAKEN.ground && now.cells[cell] !== plain.cells[cell] && now.taken[cell] !== TAKEN.road)).toEqual([]);
+        expect(marksIn(now), `${name} ${value}`).toEqual(marksIn(plain));
+        // A school is clean as it is, and where it is calm.
+        const isSoAnyway = kind === 'learning' && value < 0 && (name === 'grime' || name === 'disorder');
+        expect(changedIn(plain, now), `${name} ${value}`).toBeGreaterThan(isSoAnyway ? 0.1 : 0.4);
+        expect(changedIn(plain, now), `${name} ${value}`).toBeLessThan(0.75);
+      }
+    }
+  });
+
+  it('change the more the farther they are moved', () => {
+    const plain = quarterOf({ kind: 'learning' });
+    for (const name of ['disorder', 'grime', 'bustle'] as const) {
+      const shares = [0.25, 0.5, 1].map(value => changedIn(plain, quarterOf({ kind: 'learning' }, [{ [name]: value }])));
+      expect(shares[0], name).toBeGreaterThan(0.05);
+      expect(shares[1], name).toBeGreaterThan(shares[0] + 0.05);
+      expect(shares[2], name).toBeGreaterThan(shares[1] + 0.2);
+    }
+  });
+
+  it('bring what they stand for', () => {
+    const [plain, wild, dirty, rich] = [[], [{ disorder: 1 }], [{ grime: 1 }], [{ wealth: 1 }]].map(life => quarterOf({ kind: 'harbour' }, life));
+    const isShack = isOf('city', { tone: 'dark', size: 'small' });
+    expect(shareOf(wild, isShack)).toBeGreaterThan(shareOf(plain, isShack) + 0.1);
+    const isPoor = isOf('city', { tone: 'dark' });
+    expect(shareOf(rich, isPoor)).toBeLessThan(shareOf(plain, isPoor) - 0.03);
+    const isWork = isOf('industry');
+    expect(shareOf(dirty, isWork)).toBeGreaterThan(shareOf(plain, isWork) + 0.1);
+    expect(shopsIn(quarterOf({ kind: 'harbour' }, [{ bustle: 1 }]))).toBeGreaterThan(2 * shopsIn(plain));
+  });
+
+  it('bring nothing that a kind has as much of anyway, and hardly anything to lawns, fields and ruins', () => {
+    expect(changedIn(quarterOf({ kind: 'market' }), quarterOf({ kind: 'market' }, [{ bustle: 1 }]))).toBeLessThan(0.2);
+    expect(changedIn(quarterOf({ kind: 'works' }), quarterOf({ kind: 'works' }, [{ grime: 1 }]))).toBeLessThan(0.3);
+    for (const kind of ['gardens', 'farms', 'ruined'] as const) {
+      const plain = quarterOf({ kind });
+      for (const value of [-1, 1]) expect(changedIn(plain, quarterOf({ kind }, [{ bustle: value, disorder: value, grime: value }])), `${kind} ${value}`).toBeLessThan(0.15);
+    }
+  });
+
+  it('bring no workshops and no shops to a zone for homes, but ruins', () => {
+    const plain = quarterOf({ zone: 'homes' });
+    const isRuin = isOf('ruins');
+    expect(shareOf(quarterOf({ zone: 'homes' }, [{ grime: 1 }]), isOf('industry'))).toBe(0);
+    expect(shopsIn(quarterOf({ zone: 'homes' }, [{ bustle: 1 }]))).toBe(0);
+    expect(shareOf(quarterOf({ zone: 'homes' }, [{ disorder: 1 }]), isRuin)).toBeGreaterThan(shareOf(plain, isRuin) + 0.05);
+  });
+
+  it('bring as much disorder to the poor where there is less wealth too', () => {
+    const isRuin = isOf('ruins');
+    const [wild, both] = [[{ disorder: 1 }], [{ disorder: 1, wealth: -1 }]].map(life => shareOf(quarterOf({ kind: 'poor' }, life), isRuin));
+    expect(wild).toBeGreaterThan(0.05);
+    expect(both).toBeGreaterThan(0.8 * wild);
+  });
+});
+
 describe('the homes of a city that goes by life', () => {
   interface Parts { readonly kind: string; readonly density?: string; readonly size?: string; readonly layout?: string; readonly tone?: string }
   const partsOf = (look: TerrainLook): Parts => (typeof look === 'string' ? { kind: look } : look as Parts);
