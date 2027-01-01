@@ -5,7 +5,7 @@ import { sentenceOf, worldMap, type World } from './random/index.js';
 import { fittedScope, isTownOfMore, landRadius, scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type PlannedScope, type ToldLand, type ToldWorld } from './world-answer.js';
 import { BETWEEN, MOST, SCALES, coversOf, scopePrompt, worldPrompt } from './world-prompts.js';
 
-const SCOPE = { scale: 'world', map_of: 'The Marches', in_it: ['The Downs', 'Harrowgate'], plan: 'x', climate: 'temperate', age: 'Horses and carts.', style: 'gothic', ways: 'tracks', between: 'farmland', outside: ['The Empire', 'Nowhere'], lands: ['The Downs', 'The Teeth'], places: [{ name: 'Harrowgate', inside: ['The Old School', 'The Docks'] }, { name: 'Saltmouth', inside: [] }, { name: 'High Pass', inside: [] }], lakes: ['Mirror'], rivers: ['Harrow', 'Beck'], sea: ['west'], contradictions: ['The keep is both old and new.'] };
+const SCOPE = { scale: 'world', map_of: 'The Marches', in_it: ['The Downs', 'Harrowgate'], plan: 'x', climate: 'temperate', age: 'Horses and carts.', style: 'gothic', ways: 'tracks', between: 'farmland', outside: ['The Empire', 'Nowhere'], lands: ['The Downs', 'The Teeth'], places: [{ name: 'Harrowgate', inside: ['The Old School', 'The Docks'] }, { name: 'Saltmouth', inside: [] }, { name: 'High Pass', inside: [] }], guessed: ['The Old School'], lakes: ['Mirror'], rivers: ['Harrow', 'Beck'], sea: ['west'], contradictions: ['The keep is both old and new.'] };
 const scope: PlannedScope = { ...scopeFromAnswer(SCOPE)!, across: 300 };
 const where = (from: string, direction: string, distance: number, unit = 'km') => [{ from, direction, unit, distance }];
 const ANSWER = {
@@ -116,7 +116,11 @@ describe('worldFromTold', () => {
 
 describe('scopeFromAnswer', () => {
   it('reads what the map shows', () => {
-    expect(scopeFromAnswer(SCOPE)).toEqual({ mapOf: 'The Marches', across: 800, unit: 'km', sea: ['west'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: 'Horses and carts.', style: 'gothic', lands: SCOPE.lands, places: SCOPE.places, lakes: SCOPE.lakes, rivers: SCOPE.rivers, outside: SCOPE.outside, contradictions: ['The keep is both old and new.'], named: ['The Downs', 'The Teeth', 'Harrowgate', 'Saltmouth', 'High Pass', 'Mirror', 'Harrow', 'Beck'] } satisfies PlannedScope);
+    expect(scopeFromAnswer(SCOPE)).toEqual({ mapOf: 'The Marches', across: 800, unit: 'km', sea: ['west'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: 'Horses and carts.', style: 'gothic', lands: SCOPE.lands, places: SCOPE.places, lakes: SCOPE.lakes, rivers: SCOPE.rivers, outside: SCOPE.outside, contradictions: ['The keep is both old and new.'], guessed: ['The Old School'], named: ['The Downs', 'The Teeth', 'Harrowgate', 'Saltmouth', 'High Pass', 'Mirror', 'Harrow', 'Beck'] } satisfies PlannedScope);
+  });
+
+  it('has as guessed only what is inside of a place', () => {
+    expect(scopeFromAnswer({ ...SCOPE, guessed: ['The Docks', 'Saltmouth', 'The Lost Inn', 3, 'The Docks'] })!.guessed).toEqual(['The Docks']);
   });
 
   it('has the size of the scale, and between the places what goes with that', () => {
@@ -129,7 +133,7 @@ describe('scopeFromAnswer', () => {
   });
 
   it('takes what is usual for what it cannot read, and is null without a place', () => {
-    expect(scopeFromAnswer({ map_of: 'A', scale: 'moon', sea: ['up', 'east', 'east', 3], ways: 'rails', between: 'rails', climate: 'wet', places: [{ name: 'B' }, { name: 'B', inside: ['C'] }, 'D', { name: ' ' }] })).toEqual({ mapOf: 'A', across: 800, unit: 'km', sea: ['east'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: '', style: null, lands: [], places: [{ name: 'B', inside: [] }], lakes: [], rivers: [], outside: [], contradictions: [], named: ['B'] });
+    expect(scopeFromAnswer({ map_of: 'A', scale: 'moon', sea: ['up', 'east', 'east', 3], ways: 'rails', between: 'rails', climate: 'wet', places: [{ name: 'B' }, { name: 'B', inside: ['C'] }, 'D', { name: ' ' }] })).toEqual({ mapOf: 'A', across: 800, unit: 'km', sea: ['east'], climate: 'temperate', ways: 'tracks', between: 'farmland', age: '', style: null, lands: [], places: [{ name: 'B', inside: [] }], lakes: [], rivers: [], outside: [], contradictions: [], guessed: [], named: ['B'] });
     expect(scopeFromAnswer({ ...SCOPE, sea: [] })).toHaveProperty('sea', null);
     for (const style of ['unsaid', 'toString', 'Gothic', 3]) expect(scopeFromAnswer({ ...SCOPE, style })).toHaveProperty('style', null);
     for (const bad of [null, 'x', [], {}, { map_of: 'A', scale: 'town' }, { map_of: 'A', places: [{ name: ' ' }] }]) expect(scopeFromAnswer(bad)).toBeNull();

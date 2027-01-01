@@ -93,7 +93,7 @@ const WAY_SUBJECTS: Readonly<Record<Ways, string>> = {
 const STYLES_SAID = { ...STYLE_SUBJECTS, unsaid: 'nothing in the setting tells what world it is' } as const;
 
 /** The most of each that are asked for and read. */
-export const MOST = { grounds: 14, places: 40, waters: 8, outside: 8, within: 80, inside: 12, relations: 2, through: 6, contradictions: 5 } as const;
+export const MOST = { grounds: 14, places: 40, waters: 8, outside: 8, within: 80, inside: 30, relations: 2, through: 6, contradictions: 5 } as const;
 
 const listed = (subjects: Readonly<Record<string, string>>) => Object.entries(subjects).map(([key, subject]) => `  ${key}: ${subject}`).join('\n');
 const subjectsOf = (all: Readonly<Record<string, { readonly subject: string }>>) => Object.fromEntries(Object.entries(all).map(([key, { subject }]) => [key, subject]));
@@ -167,8 +167,9 @@ between: what is between its places where the setting has no name for it, one of
 ${listed(subjectsOf(BETWEEN))}
 Then the names in the setting, each in one of these lists only, copied letter by letter and never translated. A list with nothing in it is empty.
 outside: what is not in ${it}: what that is itself in, and what lies beside it or farther off.
-lands: what has an area in ${it}: the domains, provinces or quarters it is divided into, a wood, a plain, a range of mountains. On a map with towns on it, a town or a village is not a land but a place, also where it is one of the parts that ${it} is divided into.
-places: what is a point in ${it}, in all of its lands: a town, a village, a building on its own, a pass, a monument. First the one that the protagonist is in, then those of which the setting tells where they are, then the others; of each of these the most important first. inside: the names of what the setting has in it: its quarters, its buildings, its rooms.
+lands: what has an area in ${it}: the domains, provinces or quarters it is divided into, a wood, a plain, a range of mountains. On a map with towns on it no town and no village is a land: each of them is one of the places, and this list is empty where the setting has nothing else.
+places: what is a point in ${it}, in all of its lands: a town, a village, a building on its own, a pass, a monument. First the one that the protagonist is in, which is their town where they are in one, then those of which the setting tells where they are, then the others; of each of these the most important first. inside: the names of what the setting has in it: its quarters, its buildings, its rooms. On a map with towns on it, a street, a shop, an inn, an office or whatever else one finds in a town is inside of its town, and where the setting does not say of which, of the one that it most likely is in. It is a place of its own only where the setting has it out in the land.
+guessed: of what you have put inside of a town or a village, the names of which the setting does not say which one that is.
 lakes, rivers: the waters of ${it}.
 sea: the sides of ${it} that the setting says the sea is on, of ${SIDES.join(', ')}.
 contradictions: what the setting says of places or ways on this map that cannot all be true, each in one sentence in the language of the setting.
@@ -186,6 +187,7 @@ ${JSON_ONLY}`,
       outside: upTo(MOST.outside, text(60)),
       lands: upTo(MOST.grounds, text(60)),
       places: upTo(MOST.places, allOf({ name: text(60), inside: upTo(MOST.inside, text(60)) }), 1),
+      guessed: upTo(MOST.inside, text(60)),
       lakes: upTo(MOST.waters, text(60)),
       rivers: upTo(MOST.waters, text(60)),
       sea: upTo(SIDES.length, oneOf(SIDES)),

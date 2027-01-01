@@ -28,6 +28,8 @@ export interface PlannedScope extends WorldScope {
   readonly style: StyleId | null;
   /** What the setting says of this map that cannot all be true, in sentences with the words of it. */
   readonly contradictions: readonly string[];
+  /** The names `inside` a place that the setting does not say the place of: the model put them where they most likely are. */
+  readonly guessed: readonly string[];
   /**
    * The names of its lands, places, lakes and rivers, and after them what else the model named as in it, of up to 80 names. The others that are not `inside`
    * a place either were too many for the map, or were left out of the lists; a model takes a family or an order for a place at times.
@@ -159,6 +161,7 @@ export function scopeFromAnswer(answer: unknown): PlannedScope | null {
     rivers,
     outside,
     contradictions: namesOf(contradictions, MOST.contradictions),
+    guessed: namesOf(answer['guessed'], MOST.inside).filter(name => places.some(({ inside }) => inside.includes(name))),
     named: [...new Set([...lands, ...places.map(({ name }) => name), ...lakes, ...rivers, ...[...inIt, ...moreListed].filter(name => isOnMap(name) && isPart(name))])],
   };
 }
