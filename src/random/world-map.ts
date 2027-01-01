@@ -11,7 +11,7 @@ import { LAID, LAID_KINDS, levelled, nearIn } from './laid.js';
 import { assertBiomes, assertSeed } from './settings.js';
 import { frameIn, framesIn, sizesOf, stagesOf, type Stage } from './stages.js';
 import { townsOf } from './towns.js';
-import { NEAR, aroundIn, dryLand, frameOf, naturesOf, type Around } from './world-land.js';
+import { NEAR, aroundIn, dryLand, frameOf, holdsOf, naturesOf, type OfCell } from './world-land.js';
 import type { MapProblem } from './world-problem.js';
 import { lieOf, worldWaters } from './world-rivers.js';
 import { worldRoads } from './world-roads.js';
@@ -95,7 +95,8 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const { grid } = stages[stages.length - 1];
   const box = frameIn(frames[0], sizes, cellSize);
   const chance = new Chance(seed);
-  const around = aroundIn(grid, chance);
+  const uneven = aroundIn(grid, chance);
+  const { around } = uneven;
   const problems: MapProblem[] = [];
   const report = (problem: MapProblem) => problems.push(problem);
   const scaled = inCells(world, frames[0], cellSize);
@@ -103,10 +104,11 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
 
   const isLand = dryLand(stages, scaled, around, chance);
   const rough = chance.field(grid, 4, 0.5);
-  const natures = naturesOf(grid, isLand, rough, grounds, climate, around, chance);
+  const holds = holdsOf(grid, grounds, uneven);
+  const natures = naturesOf(grid, isLand, rough, grounds, climate, holds, chance);
   const { height } = natures;
   const laid = LAID[between];
-  const land = laid && levelled(grid, scaled, natures, around);
+  const land = laid && levelled(grid, scaled, natures, holds);
   /** How many of something there are at most in a stage where nobody says it: `first` in the first. */
   const mostIn = (first: number) => (stage: Stage) => Math.round(first * stage.grid.count / stages[0].grid.count);
   const streamsIn = streams !== undefined ? () => streams : mostIn(laid ? 0 : Math.round(grid.span / CELLS_PER.stream));
@@ -142,7 +144,7 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   const isPaved = new Set(ways === 'paved' ? isRoad : ways === 'paved_near_cities' ? sitesFor('city').flatMap(site => [...stepsFrom(grid, site, PAVED).keys()]) : []);
   const patches = chance.field(grid, grid.span / 14, 0.5);
   const isGood = (cell: number) => isWild(cell) && height[cell] < 0.85 && !isShore(cell);
-  const tilled = tilledIn(grid, grounds, around, patches).filter(isGood);
+  const tilled = tilledIn(grid, grounds, holds, patches).filter(isGood);
 
   if (laid && land) {
     const isBase = new Set(cellsWhere(grid, cell => isWild(cell) && land.isBase(cell)));
@@ -177,8 +179,8 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
 }
 
 /** The cells that are farmland by what `grounds` say, `patches` being how uneven that is. */
-function tilledIn(grid: Grid, grounds: readonly WorldGround[], around: Around, patches: Float64Array): number[] {
-  const tilled = grounds.flatMap(({ at, radius, fields = 0 }) => (fields > 0 ? [{ holds: around(at, radius, 0.45), fields }] : []));
+function tilledIn(grid: Grid, grounds: readonly WorldGround[], holdsOfAll: readonly OfCell[], patches: Float64Array): number[] {
+  const tilled = grounds.flatMap(({ fields = 0 }, i) => (fields > 0 ? [{ holds: holdsOfAll[i], fields }] : []));
   return cellsWhere(grid, cell => tilled.some(({ holds, fields }) => holds(cell) * fields + patches[cell] * 0.35 > 0.42));
 }
 
@@ -189,7 +191,7 @@ function inCells(world: World, { left, top }: WorldFrame, cellSize: number): Wor
   return {
     ...world,
     places: world.places.map(place => ({ ...place, at: at(place.at) })),
-    grounds: world.grounds?.map(round),
+    grounds: world.grounds?.map(({ cover, ...ground }) => ({ ...round(ground), ...(cover && { cover: { radius: cover.radius / cellSize, past: cover.past.map(at) } }) })),
     lakes: world.lakes?.map(round),
     rivers: world.rivers?.map(river => ({ ...river, through: river.through.map(at) })),
   };

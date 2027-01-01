@@ -8,7 +8,7 @@ import type { StyleId } from './styles.js';
 import { clamp, isRecord } from './tile-values.js';
 import { BETWEEN, COVERS, HEIGHTS, LENGTHS, MOST, SCALES, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
 import { distanceSaid, isDistance } from './world-said.js';
-import { FARTHEST, USUAL_OFF, apart, guessesOf, harboured, isSamePoint, isWordless, offLand, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
+import { FARTHEST, USUAL_OFF, apart, coverOf, guessesOf, harboured, isSamePoint, isWordless, offLand, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
 
 const DIRECTION_NAMES = Object.keys(DIRECTIONS) as readonly Direction[];
 /** Without the words of the setting for it, and with more than `far` times as far as the map goes, the unit was not meant where the number alone is at least `near` of that. */
@@ -303,7 +303,8 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
   const held = new Map([...known].map(([name, at]) => [all.findIndex(thing => thing.name === name), at] as const).filter(([i]) => i >= 0));
   const usual = laidOut(world, held.size > 0 ? () => undefined : report);
   const { spots, isOn, islands, settled } = held.size > 0 ? laidOut(world, report, held, usual) : usual;
-  const grounds = saidGrounds.map((ground, i) => ({ ...ground, index: places.length + i, radius: ground.island ? all[places.length + i].radius : reachOf(places.length + i, all, spots, scope.across) })).filter(({ index }) => isOn[index]);
+  const grounds = saidGrounds.map((ground, i) => ({ ...ground, index: places.length + i, radius: ground.island ? all[places.length + i].radius : reachOf(places.length + i, all, spots, scope.across),
+    nature: ground.island ? ground.nature : { ...ground.nature, cover: coverOf(places.length + i, all, spots, settled, isOn) } })).filter(({ index }) => isOn[index]);
   for (const [island, lands] of off) {
     const land = lands.find(i => isOn[i] && isOn[island] && farFrom(settled[island], settled[i]) < reachOf(i, all, spots, scope.across) + all[island].radius);
     if (land !== undefined) report({ code: 'no-strait', of: 'land', name: all[island].name, from: all[land].name });

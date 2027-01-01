@@ -1,6 +1,6 @@
 import { farFrom, type MapPoint } from './hex-layout.js';
 import { clamp } from './tile-values.js';
-import { DIRECTIONS, type Direction, type WorldPlace } from './random/world.js';
+import { DIRECTIONS, type Direction, type WorldGround, type WorldPlace } from './random/world.js';
 import type { MapProblem, ThingKind } from './random/world-problem.js';
 
 /** What can be said of where a thing is. */
@@ -45,8 +45,8 @@ const SLACK = { distance: 0.2, direction: 0.92 } as const;
 export const USUAL_OFF = 0.25;
 /** What is farther from the first place than so many times across the map is not on it. */
 export const FARTHEST = 1.5;
-/** How far a land goes past the places in it, how far of the way to the nearest place that is not in it, and how far of the way across the map at least where it goes less far for that. */
-const ROOM = { within: 1.15, toOthers: 0.8, least: 0.05 } as const;
+/** How far a land goes past the places in it, how far of the way to the nearest place that is not in it, how far of the way across the map at least where it goes less far for that, and how many radii out a place can be that it would come to. */
+const ROOM = { within: 1.15, toOthers: 0.8, least: 0.05, past: 2 } as const;
 /** The cosine of how far off a side one still goes toward it. */
 const TOWARD = 0.7;
 /** How far from all other places a point is that a thing which is only rather there still goes to, by how far it is from what it is placed by. */
@@ -255,8 +255,8 @@ export function guessesOf({ by }: Spot, things: readonly Placed[]): WhereField[]
   return [...(hasDirection ? [] : ['direction' as const]), ...(hasDistance ? [] : ['distance' as const])];
 }
 
-/** How far the land with the number `land` goes, which has other land around it: as far as its radius, but not over a place that is not in it. */
-export function reachOf(land: number, things: readonly Placed[], spots: readonly Spot[], across: number): number {
+/** What is in the land with the number `land`, by its number, that land too. */
+function withinOf(land: number, things: readonly Placed[], spots: readonly Spot[]): ReadonlySet<number> {
   const isLand = (i: number) => things[i].of === 'land';
   /** What each thing is in or at. Some models make up a way and a distance from a land for a place that the setting has in it. */
   const holders = spots.map(({ by }, i) => (by ?? []).flatMap(said => (!said.isOut && (said.direction === 'here' || (!isLand(i) && isLand(said.other) && isWordless(said))) ? [said.other] : [])));
@@ -267,8 +267,22 @@ export function reachOf(land: number, things: readonly Placed[], spots: readonly
   for (const i of within) holders.forEach((all, inner) => {
     if (all.includes(i) && (isLand(i) || !isLand(inner))) within.add(inner);
   });
+  return within;
+}
+
+/** How far the land with the number `land` is sure to go, whatever the sea does: as far as its radius, but not over a place that is not in it. */
+export function reachOf(land: number, things: readonly Placed[], spots: readonly Spot[], across: number): number {
+  const within = withinOf(land, things, spots);
   const farOff = (isWithin: boolean) => things.flatMap(({ of }, i) => (of === 'place' && within.has(i) === isWithin ? [farFrom(spots[i].at, spots[land].at)] : []));
   return Math.min(things[land].radius, Math.max(across * ROOM.least, ...farOff(true).map(far => far * ROOM.within), Math.min(...farOff(false)) * ROOM.toOthers));
+}
+
+/** How far what the land with the number `land` is like goes from its middle, all being at `points`: as far as its radius and over all places that are in it, past those of the others that it would come to. What is not `isOn` the map counts for nothing. */
+export function coverOf(land: number, things: readonly Placed[], spots: readonly Spot[], points: readonly MapPoint[], isOn: readonly boolean[]): NonNullable<WorldGround['cover']> {
+  const within = withinOf(land, things, spots);
+  const places = things.flatMap(({ of }, i) => (of === 'place' && isOn[i] ? [{ at: points[i], isIn: within.has(i), far: farFrom(points[i], points[land]) }] : []));
+  const radius = Math.max(things[land].radius, ...places.map(({ isIn, far }) => (isIn ? far * ROOM.within : 0)));
+  return { radius, past: places.flatMap(({ at, isIn, far }) => (!isIn && far < radius * ROOM.past ? [at] : [])) };
 }
 
 /** How much water there is at least between an island and the land that it is off, by how far the island goes. */

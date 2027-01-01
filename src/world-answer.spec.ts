@@ -61,7 +61,7 @@ describe('coversOf', () => {
   it('makes a land that is built over the same as all around it', () => {
     const built = worldFromAnswer({ ...ANSWER, lands: [{ name: 'The Downs', height: 'flat', cover: 'built', where: [{ from: 'Harrowgate', direction: 'south', distance: 100 }] }] }, { ...scope, between: 'streets' })!.world as World & { readonly grounds: readonly object[] };
     expect(built.between).toBe('streets');
-    expect(Object.keys(built.grounds[0]).sort()).toEqual(['at', 'height', 'radius']);
+    expect(Object.keys(built.grounds[0]).sort()).toEqual(['at', 'cover', 'height', 'radius']);
   });
 });
 
@@ -293,8 +293,8 @@ describe('worldFromAnswer', () => {
       { name: 'High Pass', at: { x: 100, y: 0 }, kind: 'pass' },
     ]);
     expect(planned.world.grounds).toEqual([
-      { at: { x: 0, y: 80 }, radius: 50, height: 0.5, moisture: 0.45, temperature: 0.5, fields: 0.95 },
-      { at: { x: 100, y: 0 }, radius: 40, height: 0.95, moisture: 0.06, temperature: 0.42 },
+      { at: { x: 0, y: 80 }, radius: 50, cover: { radius: 50, past: [{ x: 0, y: 0 }] }, height: 0.5, moisture: 0.45, temperature: 0.5, fields: 0.95 },
+      { at: { x: 100, y: 0 }, radius: 40, cover: { radius: 40, past: [] }, height: 0.95, moisture: 0.06, temperature: 0.42 },
     ]);
     expect(planned.world).toMatchObject({ sea: ['west'], ways: 'tracks', lakes: [{ name: 'Mirror', at: { x: 0, y: -72 }, radius: 12 }] });
   });
@@ -462,8 +462,18 @@ describe('worldFromAnswer', () => {
 
   describe('has a land go', () => {
     const harrowgate = { name: 'Harrowgate', kind: 'town', where: where('Harrowgate', 'here', 0) };
-    const radiusOf = (radius: number, places: object[], island = false) => worldFromAnswer({ places: [harrowgate, ...places], lands: [{ name: 'The Downs', where: where('Harrowgate', 'south', 100), radius, height: 'flat', cover: 'grass', island }] }, scope)!.world.grounds![0].radius;
+    const landOf = (radius: number, places: object[], island = false) => worldFromAnswer({ places: [harrowgate, ...places], lands: [{ name: 'The Downs', where: where('Harrowgate', 'south', 100), radius, height: 'flat', cover: 'grass', island }] }, scope)!.world.grounds![0];
+    const radiusOf = (...args: Parameters<typeof landOf>) => landOf(...args).radius;
     const place = (name: string, from: string, direction: string, distance: number, more = {}) => ({ name, kind: 'village', where: [{ ...where(from, direction, distance)[0], ...more }] });
+
+    it('with what it is like as far as it is said to, past the places that are not in it, and over all that are', () => {
+      expect(landOf(120, []).cover).toEqual({ radius: 120, past: [{ x: 0, y: 0 }] });
+      expect(landOf(20, [place('Saltmouth', 'The Downs', 'east', 41)]).cover).toEqual({ radius: 20, past: [] });
+      expect(landOf(120, [place('Saltmouth', 'The Downs', 'east', 40), place('High Pass', 'The Downs', 'here', 0)]).cover).toEqual({ radius: 120, past: [{ x: 0, y: 0 }, { x: 40, y: 100 }] });
+      const wide = landOf(50, [place('Saltmouth', 'The Downs', 'east', 60, { heading: '', said: '' })]).cover!;
+      expect([wide.radius, wide.past]).toEqual([expect.closeTo(69), [{ x: 0, y: 0 }]]);
+      expect(landOf(120, [], true).cover).toBeUndefined();
+    });
 
     it('not over a place that is not in it, but to no less than a small one', () => {
       expect([radiusOf(120, []), radiusOf(50, []), radiusOf(5, [])]).toEqual([80, 50, 5]);

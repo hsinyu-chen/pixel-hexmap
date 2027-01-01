@@ -3,7 +3,7 @@ import type { MapScale, TerrainKind } from '../styles.js';
 import type { Chance } from './chance.js';
 import type { Natures } from './countryside.js';
 import { cellsWhere, lastingNumber, numberIn, stepsFrom, type Grid } from './grid.js';
-import type { Around } from './world-land.js';
+import type { OfCell } from './world-land.js';
 import type { Between, World, WorldGround, WorldPlaceKind } from './world.js';
 
 /** What a map has where people made all of the land, by what that has between its places. */
@@ -90,8 +90,8 @@ export interface LaidLand {
   readonly built: readonly number[];
 }
 
-export function levelled(grid: Grid, { grounds = [] }: World, natures: Natures, around: Around): LaidLand {
-  const lands = grounds.map(ground => ({ ...ground, holds: around(ground.at, ground.radius, 0.45) }));
+export function levelled(grid: Grid, { grounds = [] }: World, natures: Natures, holds: readonly OfCell[]): LaidLand {
+  const lands = grounds.map((ground, i) => ({ ...ground, holds: holds[i] }));
   const [isBase, isBuilt] = [new Uint8Array(grid.count), new Uint8Array(grid.count)];
   for (let cell = 0; cell < grid.count; cell++) {
     const on = lands.reduce<{ readonly land: WorldGround; readonly holds: number } | null>((best, { holds, ...land }) => {

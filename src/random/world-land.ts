@@ -3,7 +3,7 @@ import { clamp } from '../tile-values.js';
 import type { Climate } from './biomes.js';
 import { sharesOf, type Chance } from './chance.js';
 import type { Natures } from './countryside.js';
-import { cellsWhere, isAtOpen, type First, type Grid } from './grid.js';
+import { cellsWhere, isAtOpen, nearestTo, stepsFrom, type First, type Grid } from './grid.js';
 import { heightsOf, placeOf, warmthOf, wetnessOf } from './land.js';
 import type { Stage } from './stages.js';
 import { putCapes } from './world-capes.js';
@@ -18,6 +18,8 @@ interface Round {
 export type OfCell = (cell: number) => number;
 /** From 1 around a point to 0 past `radius` of it, both in cells, with an edge as uneven as `bent`. */
 export type Around = (at: MapPoint, radius: number, bent: number) => OfCell;
+/** How far it is from a point, in cells, along lines that bend by `far` at most. */
+type Off = (at: MapPoint, far: number) => OfCell;
 
 /** How much room there is around the outermost things of a world, and how much more where the sea is, as parts of its shorter side. */
 const ROOM = { land: 0.1, sea: 0.22 } as const;
@@ -41,6 +43,19 @@ const UNEVEN = 0.08;
 const MOST_OFF = 0.17;
 /** How much a ground decides in its middle, and how uneven it is. */
 const SURE = { share: 0.88, uneven: 0.12 } as const;
+/** How uneven the edge of a ground is, by how far it goes. */
+const EDGE = 0.45;
+/** How many radii out from its middle what is {@link Around} a point ends. */
+const FADES = 1.45;
+/** How far from a place that is not in it a ground ends, in cells. */
+const PAST = 2.5;
+/** How many cells there are between all of one ground and all of the next, how wide the edge of one is by how far it goes, where that is more, and how much nearer a smaller one counts, by how much less far it goes: one in the middle of a larger one is seen. It bends by a part of how far it is to the nearest other middle. */
+const BORDER = { wide: 4, smaller: 0.1, fade: 0.25, bent: 0.3 } as const;
+
+/** How large the smaller of two grounds is at least, by the larger one, where neither is one within the other. */
+const ALIKE = 0.8;
+/** Every way from a point, one after the other around it. */
+const AROUND: readonly Way[] = (['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'] as const).map(side => DIRECTIONS[side]);
 
 const smooth = (value: number) => {
   const share = clamp(value, 0, 1);
@@ -64,16 +79,53 @@ export function frameOf({ places, grounds = [], lakes = [], rivers = [], sea = [
   };
 }
 
-export function aroundIn(grid: Grid, chance: Chance): Around {
+export function aroundIn(grid: Grid, chance: Chance): { readonly around: Around; readonly off: Off } {
   const { centres, span } = grid;
   const [bendX, bendY] = [chance.field(grid, span / BENDS.across, 0.55), chance.field(grid, span / BENDS.across, 0.55)];
-  return (at, radius, bent) => {
-    const far = Math.min(radius * bent, span / BENDS.across * BENDS.most);
+  const off: Off = (at, far) => {
+    const most = Math.min(far, span / BENDS.across * BENDS.most);
     return cell => {
       const { x, y } = centres[cell];
-      return smooth(1.45 - farFrom({ x: x + bendX[cell] * far, y: y + bendY[cell] * far }, at) / radius);
+      return farFrom({ x: x + bendX[cell] * most, y: y + bendY[cell] * most }, at);
     };
   };
+  return {
+    off,
+    around: (at, radius, bent) => {
+      const farFromIt = off(at, radius * bent);
+      return cell => smooth(FADES - farFromIt(cell) / radius);
+    },
+  };
+}
+
+/** How much each of `grounds` is what a cell is like, from 0 to 1: where one says how far it covers the land, each up to the next and around what is not in it. */
+export function holdsOf(grid: Grid, grounds: readonly WorldGround[], { around, off }: ReturnType<typeof aroundIn>): readonly OfCell[] {
+  if (!grounds.some(({ cover }) => cover)) return grounds.map(({ at, radius }) => around(at, radius, EDGE));
+  const rounds = grounds.map(({ at, radius, cover = { radius, past: [] } }) => ({ at, ...cover }));
+  const covers = rounds.map(({ at, radius, past }, i) => {
+    const farFromIt = off(at, radius * EDGE);
+    const fade = Math.max(BORDER.wide, radius * BORDER.fade);
+    const share = Float32Array.from({ length: grid.count }, (_, cell) => smooth(0.5 + (radius - farFromIt(cell)) / fade));
+    // Nothing that is at its very middle is outside of it.
+    for (const point of past.filter(point => farFrom(point, at) > PAST * 2)) {
+      const isPast = around(point, PAST, 0);
+      for (const cell of stepsFrom(grid, nearestTo(grid, point, () => true), Math.ceil(PAST * FADES)).keys()) share[cell] *= 1 - isPast(cell);
+    }
+    // Of those in one place and of about one size each has the side that it is put to.
+    const twins = rounds.flatMap((other, k) => (farFrom(other.at, at) < 1 && Math.min(other.radius, radius) > Math.max(other.radius, radius) * ALIKE ? [k] : []));
+    const [toX, toY] = twins.length > 1 ? AROUND[Math.floor(twins.indexOf(i) / twins.length * AROUND.length)] : [0, 0];
+    const from = { x: at.x + toX * BORDER.wide, y: at.y + toY * BORDER.wide };
+    // A border that bends farther than this can have the middle of a ground on the other side.
+    const nearest = rounds.reduce((least, other, k) => (twins.includes(k) ? least : Math.min(least, farFrom(other.at, at))), Infinity);
+    return { share, far: off(from, nearest * BORDER.bent), behind: radius * BORDER.smaller };
+  });
+  const own = covers.map(({ share }) => share.slice());
+  for (let cell = 0; cell < grid.count; cell++) {
+    const on = covers.flatMap((cover, i) => (cover.share[cell] > 0 ? [{ i, share: cover.share[cell], far: cover.far(cell) + cover.behind }] : []));
+    if (on.length < 2) continue;
+    for (const { i, far } of on) for (const other of on) if (other.i !== i) own[i][cell] *= 1 - other.share * smooth(0.5 + (far - other.far) / BORDER.wide);
+  }
+  return own.map(share => cell => share[cell]);
 }
 
 /** By cell, whether it is land: all but what lies toward the sides the sea is on and around the islands, where the grounds, the lakes and the places are on land too, that of the mainland for all that are on no island. All in cells. */
@@ -170,11 +222,10 @@ function inletOf(island: Round, from: MapPoint): Round[] {
   return inlet;
 }
 
-/** What the land is like, `rough` as it is: by `climate`, and in the grounds the more as they say the nearer to their middle. */
-export function naturesOf(grid: Grid, isLand: Uint8Array, rough: Float64Array, grounds: readonly WorldGround[], climate: Climate, around: Around, chance: Chance): Natures {
+/** What the land is like, `rough` as it is: by `climate`, and in the grounds the more as they say the more each `holds`. */
+export function naturesOf(grid: Grid, isLand: Uint8Array, rough: Float64Array, grounds: readonly WorldGround[], climate: Climate, holds: readonly OfCell[], chance: Chance): Natures {
   const dry = cellsWhere(grid, cell => isLand[cell] === 1);
   const uneven = chance.field(grid, grid.span / 12, 0.6);
-  const holds = grounds.map(({ at, radius }) => around(at, radius, 0.45));
   const settled = (natural: Float64Array, of: keyof Natures) => natural.map((value, cell) => clamp(grounds.reduce((so, { [of]: wanted }, i) => {
     if (wanted === undefined) return so;
     const share = holds[i](cell) * SURE.share;

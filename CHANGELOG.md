@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- A land of a told world is as large as the setting says however many places there are: it leaves out a patch around each place that is not in it, where it was smaller before, down to a twentieth of the map, and it ends where the middle of another land is nearer. `worldFromTold` has it as the new `cover` of a ground, which a world of your own can have too. The sea and the size of a map stay as they were, and so does a world without a `cover`.
+
 ## 1.14.0
 
 - The boat of a `ferry` lies in open water, off the shore and off its jetties, also in a river one cell wide, where it was half on land or before a jetty and hard to tell from that. At a jetty that goes across the map it is rather to the north, where no house or mountain hides it.

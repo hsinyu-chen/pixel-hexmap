@@ -31,6 +31,11 @@ export interface WorldGround extends Partial<Readonly<Record<typeof NATURES[numb
   /** Its middle, and how far it goes from there. */
   readonly at: MapPoint;
   readonly radius: number;
+  /**
+   * How far what it is like goes, where that is not `radius`, which then says no more than where it is land whatever the sea does. It goes around the places at
+   * `past`, which are not in it, and ends where the middle of another ground is nearer.
+   */
+  readonly cover?: { readonly radius: number; readonly past: readonly MapPoint[] };
   /** How much of it is farmland, from 0 to 1. */
   readonly fields?: number;
   /** The sea is all around it, on whatever side that is, but where other land keeps the sea of the edge of the map from it. */

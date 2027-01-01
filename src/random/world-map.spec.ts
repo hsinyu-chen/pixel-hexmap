@@ -433,6 +433,47 @@ describe('worldMap', () => {
     });
   });
 
+  describe('takes what a ground is like as far as that covers the land', () => {
+    const sand = { moisture: 0.05, temperature: 0.9, height: 0.3 }, wood = { moisture: 0.75, temperature: 0.5, height: 0.3 };
+    const towns: World['places'] = [{ name: 'Harrowgate', at: at(0, 0), kind: 'town' }, { name: 'Saltmouth', at: at(60, 0), kind: 'town' }, { name: 'Mill', at: at(0, 190), kind: 'village' }];
+    const world = (...grounds: NonNullable<World['grounds']>): World => ({ sea: ['west'], ways: 'none', width: 500, height: 400, places: towns, grounds });
+    const drawn = (seed: number, ...grounds: NonNullable<World['grounds']>) => of(world(...grounds), { cellSize: 5, seed, villages: 0, streams: 0 });
+    const all = (map: WorldMap) => map.map.cells.map((_, cell) => lookAt(map, cell));
+    const numberOf = (map: WorldMap, look: string) => all(map).filter(one => one === look).length;
+
+    it('past what is not in it, with the same sea and the same size', () => {
+      for (const seed of SEEDS) {
+        const small = drawn(seed, { at: at(0, 10), radius: 20, ...sand });
+        const large = drawn(seed, { at: at(0, 10), radius: 20, cover: { radius: 120, past: [towns[1].at] }, ...sand });
+        expect(large.frame).toEqual(small.frame);
+        expect(all(large).map(look => look === 'sea')).toEqual(all(small).map(look => look === 'sea'));
+        expect(numberOf(large, 'desert')).toBeGreaterThan(numberOf(small, 'desert') * 8);
+        expect(share(looksAround(large, large.places[1], 1), 'desert'), `seed ${seed}`).toBe(0);
+        // Harrowgate is at its middle, whatever is said of it.
+        expect(share(looksAround(large, large.places[0], 4), 'desert'), `seed ${seed}`).toBeGreaterThan(0.5);
+      }
+    });
+
+    it('up to where the middle of another is nearer', () => {
+      for (const seed of SEEDS) {
+        const map = drawn(seed, { at: at(-60, 90), radius: 10, cover: { radius: 150, past: [] }, ...sand }, { at: at(60, 90), radius: 10, cover: { radius: 150, past: [] }, ...wood });
+        expect(share(looksAround(map, map.grounds[0], 3), 'desert'), `seed ${seed}`).toBeGreaterThan(0.8);
+        expect(share(looksAround(map, map.grounds[1], 3), 'forest'), `seed ${seed}`).toBeGreaterThan(0.8);
+      }
+    });
+
+    it('each in a part of its own where two have one middle, and the smaller one within a larger', () => {
+      const cover = { radius: 120, past: [] };
+      for (const seed of SEEDS) {
+        const twins = drawn(seed, { at: at(0, 90), radius: 10, cover, ...sand }, { at: at(0, 90), radius: 10, cover, ...wood });
+        const near = looksAround(twins, twins.grounds[0], 12);
+        for (const look of ['desert', 'forest']) expect(share(near, look), `${look}, seed ${seed}`).toBeGreaterThan(0.3);
+        const inner = drawn(seed, { at: at(0, 90), radius: 10, cover: { radius: 30, past: [] }, ...sand }, { at: at(0, 90), radius: 10, cover, ...wood });
+        expect(share(looksAround(inner, inner.grounds[0], 3), 'desert'), `seed ${seed}`).toBeGreaterThan(0.8);
+      }
+    });
+  });
+
   it('tells where the middle of each ground is', () => {
     const grounds: World['grounds'] = [{ at: at(100, 0), radius: 30, height: 0.95 }, { at: at(0, 80), radius: 30, height: 0.2 }];
     const made = of({ places: [COUNTRY.places[0]], grounds }, { cellSize: 5 });
