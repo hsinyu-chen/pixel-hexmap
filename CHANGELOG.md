@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.16.0
 
 - A place of `worldMap` can be a `bridge`, with a `size` or as large as the road over it: it stands in the nearest river, and the roads on both banks go on to it. `no-river` among the `problems` tells of one that has none near and is a `spot`. A world without one gives the same map as before. In TypeScript a `switch` over `WorldPlaceKind` or the codes of `MapProblem` that has to have them all needs these. [More](docs/en/random-maps.md#a-world-that-is-known-already).
 - `worldPrompt` of `pixel-hexmap/prompt` asks which places are a `footbridge`, a `bridge`, a `great_bridge` or a `ferry`, and `worldFromTold` makes a `bridge` of the first three and a `spot` of a `ferry`. `townPrompt` asks the same of the buildings and spots of a town: `townFromAnswer` has it as `crossing`, or null. An object of the type `ToldSite` that you make yourself in TypeScript needs one, and code that has to have every key of `SITES` the four new ones. `CROSSINGS` has what a model is told of each. [More](docs/en/models.md#a-world).
