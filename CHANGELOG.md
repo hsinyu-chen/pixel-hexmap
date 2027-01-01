@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.16.1
 
 - `fittedScope` makes a map of one town one of the world where the setting says of something on it that it is farther off than such a map goes, which left that off the map. Its `askedUnit` has the unit that the model was asked for, by which `toldFromAnswer` reads the answer. Distances that the model has guessed are no reason for it.
 
