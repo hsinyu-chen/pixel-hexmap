@@ -3,7 +3,7 @@ import { bendOf } from './closer-bend.js';
 import { furnished, rowsOf } from './closer-cells.js';
 import { TAKEN } from './closer-taken.js';
 import { spotOf, type Spot } from './closer-drawn.js';
-import type { CloserJob } from './closer-job.js';
+import type { CloserJob, JobQuarter } from './closer-job.js';
 import type { Water } from './closer-towns.js';
 import { enclosed } from './enclosed.js';
 import { cellsWhere, stepsFrom } from './grid.js';
@@ -24,6 +24,8 @@ export interface CloserTownJob {
   readonly land: CloserJob;
   /** The size of the closer map. */
   readonly map: GridSize;
+  /** The cell of the first map that the settings have it by. */
+  readonly cell: number;
   /** Its number in `land`; -1 where there is no settlement. */
   readonly town: number;
   /** Where its middle is and how far that is to its outermost houses, if nothing were bent, in cells of the first map. */
@@ -66,7 +68,7 @@ export interface TownPlan {
   readonly inside: readonly (readonly [row: number, west: number, east: number])[];
   /**
    * The same cells with the one of its `quarters` that each belongs to, by its place among them: the nearest, where water, also under a bridge, counts 12 times as far as land and streets and a wall 6 times. So the far bank of a
-   * river is mostly in another one. In rows from the north, and in these from the west; empty where it has no quarter on the map.
+   * river is mostly in another one. One with a `size` has the cells that it has in {@link closerCells}, and a cell that is in none is left out. In rows from the north, and in these from the west; empty where it has no quarter on the map.
    */
   readonly insideByQuarter: readonly (readonly [row: number, west: number, east: number, quarter: number])[];
   /** The middle of each of its `quarters`, `grounds` and `spots`; null for one that is off the map, for one with nothing but water and small islands around, and for a spot also where each cell that it could be in has one already. */
@@ -87,9 +89,9 @@ export interface TownPlan {
 }
 
 /** What one of the `towns` has where, from what `townJob` of `closerWorld` says of it. */
-export function closerTown({ land, map, town, middle, unit, ...things }: CloserTownJob): TownPlan {
+export function closerTown({ land, map, cell: givenBy, town, middle, unit, ...things }: CloserTownJob): TownPlan {
   const laid = furnished(land);
-  const { grid, cellAt, spotAt, isInPart, cells: looks, taken, isBarred, isDry, waterAt, walls, builtAt, walledAt, townAt, buildings } = laid;
+  const { grid, cellAt, spotAt, isInPart, cells: looks, taken, isBarred, isDry, waterAt, walls, builtAt, walledAt, townAt, quarterAt, buildings } = laid;
   const { bend } = bendOf(land);
   const metersOf = (cells: number) => Math.round(cells * land.cellSize / land.by * 1000);
   const homes = cellsWhere(grid, cell => taken[cell] === TAKEN.houses && town >= 0 && builtAt(cell) === town);
@@ -144,13 +146,19 @@ export function closerTown({ land, map, town, middle, unit, ...things }: CloserT
   const lengthOf = (one: number, other: number) => farFrom(grid.centres[one], grid.centres[other]);
   const costOf = (one: number, other: number) => lengthOf(one, other) * (isStreet(one) && isStreet(other) ? 1 : OFF_STREET);
   const quarters = thingsOf(things.quarters, true);
-  /** The cells inside by the quarter that they belong to. */
+  /** The quarters of this one of the `towns` in `land`, each in the place that it has here. */
+  const inLand = land.quarters.filter(quarter => quarter.town === town && quarter.cell === givenBy);
+  /** The cells inside by the quarter that they belong to: for one that says how far it goes those in its circle, and for any other those of the rest that are the nearest to it. */
   const byQuarter = (): readonly (readonly number[])[] => {
-    const starts = quarters.map(quarter => quarter && cellAt(spotOf(quarter.at)));
+    const inCircle = new Map([...inside].flatMap(cell => { const one = land.quarters[quarterAt(cell, townAt(cell))] as JobQuarter | undefined; return one?.town !== town || one.far === undefined ? [] : [[cell, one] as const]; }));
+    const starts = quarters.map((quarter, i) => (inLand[i]?.far === undefined ? quarter && cellAt(spotOf(quarter.at)) : null));
     const costOver = (one: number, other: number) => lengthOf(one, other) * (waterAt(other) !== null ? OVER_WATER : taken[other] === TAKEN.wall ? OVER_WALL : 1);
     const { startOf } = reach(grid, starts.filter(cell => cell !== null), (far, next, cell) => far + costOver(cell, next));
-    const cells = [...inside];
-    return starts.map((start, quarter) => (start === null || starts.indexOf(start) < quarter ? [] : cells.filter(cell => startOf[cell] === start)));
+    const cells = [...inside].filter(cell => !inCircle.has(cell));
+    return starts.map((start, i) => {
+      if (inLand[i]?.far !== undefined) return [...inCircle].filter(([, one]) => one === inLand[i]).map(([cell]) => cell);
+      return start === null || starts.indexOf(start) < i ? [] : cells.filter(cell => startOf[cell] === start);
+    });
   };
   let last: { readonly start: number; readonly reached: Reach } | null = null;
   const reachedFrom = (start: number) => {

@@ -102,6 +102,25 @@ const quartered = closerWorld({
 });
 // #endregion
 
+// #region life
+const lived = closerWorld({
+  map: realm.map,
+  cellSize: 5,
+  towns: [{
+    cell: harrowgate,
+    across: 10,
+    life: [
+      { wealth: 0.3 },
+      { at: { x: 0.5, y: -0.1 }, size: 0.6, wealth: -1, disorder: 1 },
+    ],
+    quarters: [
+      { at: { x: -0.5, y: -0.4 }, size: 0.3, zone: 'campus' },
+      { at: { x: 0, y: 0.5 }, size: 0.25, kind: 'harbour', by: 'river' },
+    ],
+  }],
+});
+// #endregion
+
 // #region farther
 import { fartherSource, type CellSource, type MapPart } from 'pixel-hexmap';
 
@@ -132,4 +151,4 @@ const around = { west: Math.round(x / 5) - 20, north: 2 * Math.round(y / 10) - 1
 const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), looks: five.looks };
 // #endregion
 
-export { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, map, near, part, quartered, realm, rivers, roads, scene, towns, way, world };
+export { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, lived, map, near, part, quartered, realm, rivers, roads, scene, towns, way, world };

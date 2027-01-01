@@ -2,17 +2,19 @@ import { centerAt, farFrom, type MapPoint } from '../hex-layout.js';
 import { UNSEEN } from '../hex-map.js';
 import type { QuarterKind } from '../quarter-kinds.js';
 import type { TerrainKind } from '../styles.js';
-import { clamp } from '../tile-values.js';
+import { clamp, remembered } from '../tile-values.js';
 import { bendOf } from './closer-bend.js';
 import { crossingsOf, type Crossing } from './closer-crossings.js';
 import { drawnLines, spotOf, throughOneGate, type DrawnLine, type Spot } from './closer-drawn.js';
 import type { CloserJob, JobQuarter } from './closer-job.js';
 import { LandUnder } from './closer-land.js';
 import { addLandmarks } from './closer-landmarks.js';
+import { Lived } from './closer-life.js';
 import { SLOT, type Houses } from './closer-looks.js';
+import type { QuarterPlan } from './closer-quarters.js';
 import { TAKEN, isFreeFor } from './closer-taken.js';
 import { ALONE, WATER, type Kind, type Water } from './closer-towns.js';
-import { Wards, kindOf, type House, type Ward } from './closer-wards.js';
+import { BY_RINGS, Wards, slotIn, type House, type Makeup, type Ward } from './closer-wards.js';
 import { cellsWhere, gridOfPart, stepsFrom, type Grid } from './grid.js';
 
 type SmallerKind = TerrainKind & keyof typeof SLOT;
@@ -41,8 +43,8 @@ export const RIM = 34;
 const TO_WALL = 10;
 /** How far from the middle of a cell of the first map a pond stays, in cells of that. */
 const DRY = 0.3;
-/** How many cells from the middle of a ward there is water where that is by it. */
-const BY_WATER = 3;
+/** How many cells from the middle of a ward there is water or a road where that is by it. */
+const BESIDE = 3;
 /** How far the edge of the ground around a town, and those of its parts, go in and out, as a share of its size. */
 export const RAGGED = 0.15;
 
@@ -57,7 +59,7 @@ export interface CloserCells {
   readonly cells: Int32Array;
   /** The cell of the first map that it is in. */
   readonly within: Int32Array;
-  /** The place in the `quarters` of the job of the one it is in, for streets, walls and water in a town the nearest; -1 outside of towns, and in those without any. */
+  /** The place in the `quarters` of the job of the one it is in, for streets, walls and water in a town too: the nearest of those with a `size` that reaches there, else of those without one; -1 where there is neither, and outside of towns. */
   readonly quarters: Int32Array;
 }
 
@@ -96,10 +98,14 @@ export interface Laid {
   readonly walledAt: (cell: number) => number;
   /** The same as what is built, with walls, and what is inside of them. */
   readonly townAt: (cell: number) => number;
-  /** The place in the `quarters` of the job of the one of a settlement that is nearest to a cell; -1 where it has none. */
+  /** The place in the `quarters` of the job of the one of a settlement that a cell is in: the nearest of those that go as far as there, else of those that do not say how far they go; -1 where it has neither. */
   readonly quarterAt: (cell: number, town: number) => number;
   /** What kind of quarter houses are in; null where only their look is said, and in a town of which nothing is. */
   readonly quarterKindAt: (cell: number) => QuarterKind | null;
+  /** The same for the middle of a quarter. */
+  readonly mainKindOf: (quarter: JobQuarter) => QuarterKind | null;
+  /** The buildings that stand among houses one by one, by the share of the houses that is one. */
+  readonly amongAt: (cell: number) => QuarterPlan['among'];
   readonly wardAt: (cell: number) => Ward;
   /** A value from 0 to 1 for each cell, by where it is on the closer map. */
   readonly rollAt: (cell: number) => number;
@@ -162,6 +168,8 @@ export function laidOut(job: CloserJob): Laid {
     ground[cell] = land.at(within[cell], from);
   }
   const drawn = drawnLines({ rivers: job.rivers, walls: job.walls, roads: job.roads, bend, grid, cellAt });
+  /** The roads of the first map as they are before they have one gate each. */
+  const onRoads = new Set(drawn.roads.keys());
   // A wall cuts the corners of the cells that it goes through: what is on which side of it only the wall itself tells.
   const sides = new Map<number, number>();
   const isOpen = (cell: number) => land.isSeen(within[cell]) && !drawn.walls.has(cell) && !drawn.rivers.has(cell);
@@ -211,51 +219,65 @@ export function laidOut(job: CloserJob): Laid {
   });
 
   // The houses, and what the settings say of the settlements.
-  const wards = new Wards(job.towns, job.cellSize, job.by, chance, at => {
+  const isBeside = (at: MapPoint, is: (cell: number) => boolean) => {
     const middle = cellAt(crookedSpot(at));
-    return middle !== null && [...stepsFrom(grid, middle, BY_WATER).keys()].some(cell => waterAt(cell) !== null);
-  });
-  const [east, south] = [0, 1].map(() => chance.hills(BORDER.size, BORDER.rough));
-  /** A point near that of a cell, so that a border is no straight line. */
-  const nearTo = (cell: number): MapPoint => {
-    const [{ x, y }, at] = [flatAt(cell), grid.centres[cell]];
-    return { x: x + east(at) * MIXED / job.cellSize, y: y + south(at) * MIXED / job.cellSize };
+    return middle !== null && [...stepsFrom(grid, middle, BESIDE).keys()].some(is);
   };
+  const wards = new Wards(job.towns, job.cellSize, job.by, chance, at => isBeside(at, cell => waterAt(cell) !== null));
+  const lived = new Lived(job, (ward, far) => wards.near(ward, far), at => isBeside(at, cell => onRoads.has(cell)));
+  const makeupOf = (town: number): Makeup => (job.towns[town].life ? lived : BY_RINGS);
+  const [east, south] = [0, 1].map(() => chance.hills(BORDER.size, BORDER.rough));
+  /** A point near one that is `at` on the closer map, so that a border is no straight line. */
+  const nearBy = ({ x, y }: MapPoint, at: MapPoint): MapPoint => ({ x: x + east(at) * MIXED / job.cellSize, y: y + south(at) * MIXED / job.cellSize });
+  const nearTo = (cell: number) => nearBy(flatAt(cell), grid.centres[cell]);
   const houseAt = (cell: number, at: MapPoint): House => ({ town: builtAt(cell), at, spot: spotAt(cell), off: fields.rises[cell] * RAGGED });
   /** What stands around a cell with houses; null for something else than houses. */
   const housesAt = (cell: number): Houses | null => {
     const kind = homes.has(cell) ? kinds.get(own[cell]) ?? null : land.kindOf(ground[cell]);
     return kind === 'town' || kind === 'city' ? kind : ALONE.includes(kind) ? job.towns[builtAt(cell)].houses : null;
   };
-  /** The towns with a quarter of a kind. */
-  const mixed = new Set(quarters.filter(({ kind }) => kind !== null).map(({ town }) => town));
+  /** The towns with a quarter of a kind or for something. */
+  const mixed = new Set(quarters.filter(isSaid).map(({ town }) => town));
   const quarterAt = (cell: number, town: number): number => {
-    let [best, least] = [-1, Infinity];
+    /** The nearest of those that reach there, and of those that do not say how far they go. */
+    let [sized, other] = [{ place: -1, off: Infinity }, { place: -1, off: Infinity }];
     if (town >= 0 && quarters.length > 0) {
       const flat = mixed.has(town) ? nearTo(cell) : flatAt(cell);
-      quarters.forEach((quarter, i) => {
-        const far = quarter.town === town ? farFrom(quarter.middle, flat) : Infinity;
-        if (far < least) [best, least] = [i, far];
+      quarters.forEach((quarter, place) => {
+        const off = quarter.town === town ? farFrom(quarter.middle, flat) : Infinity;
+        if (quarter.far === undefined) {
+          if (off < other.off) other = { place, off };
+        } else if (off < quarter.far && off < sized.off) sized = { place, off };
       });
     }
-    return best;
+    return sized.place >= 0 ? sized.place : other.place;
   };
-  const wardAt = (cell: number) => wards.wardAt(houseAt(cell, nearTo(cell)));
+  const wardAt = remembered((cell: number) => wards.wardAt(houseAt(cell, nearTo(cell))));
   const rollAt = (cell: number) => wards.rollAt(spotAt(cell));
-  const quarterKindAt = (cell: number): QuarterKind | null => {
-    const quarter = quarters[quarterAt(cell, builtAt(cell))] as JobQuarter | undefined;
-    return quarter?.kind ?? (quarter && quarter.look >= 0 || housesAt(cell) !== 'city' ? null : kindOf(wardAt(cell)));
+  const quarterOf = (cell: number) => quarters[quarterAt(cell, builtAt(cell))] as JobQuarter | undefined;
+  /** What kind of quarter a cell with houses is in where `quarter` is the one of the settings; null for none. */
+  const kindIn = (quarter: JobQuarter | undefined, cell: number): QuarterKind | null => {
+    if (quarter?.kind) return quarter.kind;
+    if (!quarter?.zone && ((quarter?.look ?? -1) >= 0 || housesAt(cell) !== 'city')) return null;
+    return makeupOf(builtAt(cell)).kindOf(wardAt(cell), quarter?.zone);
   };
+  const quarterKindAt = (cell: number) => kindIn(quarterOf(cell), cell);
+  const amongAt = (cell: number) => {
+    const quarter = quarterOf(cell);
+    const kind = kindIn(quarter, cell);
+    return kind ? makeupOf(builtAt(cell)).amongOf(wardAt(cell), kind, quarter?.zone) : [];
+  };
+  const mainKindOf = ({ kind, zone, town, middle }: JobQuarter) => kind ?? (zone ? makeupOf(town).kindOf(wards.wardAt({ town, at: nearBy(middle, bend.crooked(middle)) }), zone) : null);
   for (let cell = 0; cell < grid.count; cell++) {
     if (isBarred(cell)) continue;
     if (taken[cell] === TAKEN.houses) {
-      const quarter = quarters[quarterAt(cell, builtAt(cell))] as JobQuarter | undefined;
+      const quarter = quarterOf(cell);
       if (quarter && quarter.look >= 0) {
         cells[cell] = own[cell] = quarter.look;
         if (quarter.plain) cells[cell] += SLOT[wards.plainSlotOf(houseAt(cell, flatAt(cell)), quarter.plain)];
       } else {
-        const houses = housesAt(cell);
-        const slot = quarter?.kind ? wards.slotIn(quarter.kind, houseAt(cell, nearTo(cell))) : houses && wards.slotOf(houseAt(cell, houses === 'city' ? nearTo(cell) : flatAt(cell)), houses);
+        const kind = kindIn(quarter, cell);
+        const slot = kind ? slotIn(makeupOf(builtAt(cell)), wardAt(cell), kind, rollAt(cell)) : housesAt(cell) && wards.townSlotOf(houseAt(cell, flatAt(cell)));
         if (slot) cells[cell] = own[cell] + SLOT[slot];
       }
       continue;
@@ -345,7 +367,7 @@ export function laidOut(job: CloserJob): Laid {
     const town = townOn(cell);
     return town >= 0 || !drawn.walls.has(cell) || isBarred(cell) ? town : grid.neighbours[cell].map(townOn).find(one => one >= 0) ?? -1;
   };
-  return { grid, cellAt, spotAt, isInPart, cells, own, within, taken, isBarred, waterAt, isDry, off: fields.rises, rivers: drawn.rivers, walls: drawn.walls, bridges: drawn.bridges, crossings, builtAt, walledAt, townAt, quarterAt, quarterKindAt, wardAt, rollAt, flatAt, crookedSpot, buildings };
+  return { grid, cellAt, spotAt, isInPart, cells, own, within, taken, isBarred, waterAt, isDry, off: fields.rises, rivers: drawn.rivers, walls: drawn.walls, bridges: drawn.bridges, crossings, builtAt, walledAt, townAt, quarterAt, quarterKindAt, mainKindOf, amongAt, wardAt, rollAt, flatAt, crookedSpot, buildings };
 }
 
 /** Cells by their rows on the closer map, from one column to another. */
@@ -358,6 +380,11 @@ export function rowsOf({ spotAt }: Laid, cells: readonly number[]): CloserJob['h
     else rows.push([row, col, col]);
   }
   return rows;
+}
+
+/** Whether the settings say what a quarter is, and not only how its houses look. */
+function isSaid({ kind, zone }: JobQuarter): boolean {
+  return kind !== null || zone !== undefined;
 }
 
 function centreOf(cell: number, cols: number): MapPoint {

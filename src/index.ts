@@ -4,7 +4,7 @@ export { fartherSource, type FartherSource } from './farther-source.js';
 export { cellAt, centerOf, halfHeightAt, mapSpan, neighborsOf, standsEast, type GridSize, type MapPart, type MapPoint } from './hex-layout.js';
 export { UNSEEN, type HexMap } from './hex-map.js';
 export { FILTERS, daylight, type MapFilter, type PartFilter } from './map-filter.js';
-export { QUARTER_KINDS, isQuarterKind, type QuarterKind } from './quarter-kinds.js';
+export { QUARTER_KINDS, QUARTER_ZONES, isQuarterKind, isQuarterZone, type QuarterKind, type QuarterZone } from './quarter-kinds.js';
 export { BUILDING_KINDS, PLACE_KINDS, isBuildingKind, isPlaceKind, type BuildingKind, type PlaceKind } from './place-kinds.js';
 export { LOOK_KINDS, isBuiltinLook, isLookKind, isOwnLook, readLook, type BuiltinLook, type KindLook, type Look, type LookKind, type TerrainLook } from './looks.js';
 export { TILE_PIECES, type TilePiece } from './tile-pieces.js';

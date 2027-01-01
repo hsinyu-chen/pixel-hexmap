@@ -1,16 +1,20 @@
 import { farFrom, type MapPoint } from '../hex-layout.js';
-import type { QuarterKind } from '../quarter-kinds.js';
+import type { QuarterKind, QuarterZone } from '../quarter-kinds.js';
 import { chosen } from '../tile-values.js';
 import type { Chance } from './chance.js';
 import type { Spot } from './closer-drawn.js';
 import type { JobTown } from './closer-job.js';
 import type { Houses, Slot } from './closer-looks.js';
-import { QUARTER_PLANS, counted, type Landmark } from './closer-quarters.js';
+import { QUARTER_PLANS, counted, type Landmark, type QuarterPlan } from './closer-quarters.js';
 
 /** Some of a city that looks alike: the houses that are nearer to its middle than to that of any other. */
 export interface Ward {
   /** The same for one ward of one settlement. */
   readonly key: string;
+  /** The settlement by its number in the job, and how many wards eastward and southward it is from the one in the middle of that. */
+  readonly place: readonly [town: number, col: number, row: number];
+  /** What chance goes on by from one ward to the next. */
+  readonly spot: Spot;
   readonly middle: MapPoint;
   /** How far that is from the middle of the settlement: 1 is for one that the outermost houses are at the edge of. */
   readonly far: number;
@@ -28,6 +32,16 @@ export interface House {
   readonly spot: Spot;
   /** How far the rings of a town are off there, as a share of its size. */
   readonly off: number;
+}
+
+/** How a city tells what its wards are, and what each kind of quarter has in them. */
+export interface Makeup {
+  /** The kind of a ward, or of what is in it of a quarter that is meant for something. */
+  kindOf(ward: Ward, zone?: QuarterZone): QuarterKind;
+  /** What the houses of a kind are in a ward. */
+  housesOf(ward: Ward, kind: QuarterKind): Slot;
+  /** What stands among them there. */
+  amongOf(ward: Ward, kind: QuarterKind, zone?: QuarterZone): QuarterPlan['among'];
 }
 
 /** How many kilometres it is from the middle of a ward to the next in a row, how far apart the rows are beside that, and how far off each is at most. */
@@ -49,22 +63,14 @@ export class Wards {
     this.rolls = { east: chance.rollsAt(), south: chance.rollsAt(), ward: chance.rollsAt(), house: chance.rollsAt(), look: chance.rollsAt(), mark: chance.rollsAt() };
   }
 
-  /** What a house of a city or a town is that nothing is said of: by its ward, or in a town by how far out it is. */
-  slotOf(house: House, houses: Houses): Slot {
-    if (houses === 'city') return this.slotIn(kindOf(this.wardAt(house)), house);
-    return inTown(this.farOf(house), this.rolls.house(...house.spot));
+  /** What a house of a town is that nothing is said of, by how far out it is. */
+  townSlotOf(house: House): Slot {
+    return inTown(this.farOf(house), this.rollAt(house.spot));
   }
 
   /** A value from 0 to 1 for a cell by its column and its row. */
   rollAt(spot: Spot): number {
     return this.rolls.house(...spot);
-  }
-
-  /** What it is in a quarter of a kind. */
-  slotIn(kind: QuarterKind, house: House): Slot {
-    const { houses, between } = QUARTER_PLANS[kind];
-    const roll = this.rollAt(house.spot);
-    return between.find(({ upTo }) => roll < upTo)?.slot ?? chosen(houses, this.wardAt(house).look).one;
   }
 
   /** What it is in a quarter of which only that is said: of no rich, poor or old one, and of no other kind. */
@@ -92,17 +98,24 @@ export class Wards {
     return best;
   }
 
+  /** The other wards of the same settlement whose middles are at most `far` cells of the first map from that of one. */
+  near({ place: [town, col, row], middle }: Ward, far: number): readonly Ward[] {
+    const reach = Math.floor((far / this.across + 2 * OFF + 0.5) / ROW);
+    const offs = Array.from({ length: 2 * reach + 1 }, (_, i) => i - reach);
+    return offs.flatMap(down => offs.map(right => [right, down])).filter(([right, down]) => right !== 0 || down !== 0).map(([right, down]) => this.ward(town, col + right, row + down)).filter(one => farFrom(one.middle, middle) <= far);
+  }
+
   private ward(town: number, i: number, j: number): Ward {
     const key = `${town} ${i} ${j}`;
     let ward = this.wards.get(key);
     if (!ward) {
       const { middle, far, heart: [col, row] } = this.towns[town];
       const { by, across, rolls } = this;
-      const at: Spot = [col * by + i * STEP, row * by + j * STEP];
+      const spot: Spot = [col * by + i * STEP, row * by + j * STEP];
       // The first is right in the middle.
       const off = (roll: number) => (i === 0 && j === 0 ? 0 : (roll - 0.5) * 2 * OFF);
-      const here = { x: middle.x + (i + shift(j) + off(rolls.east(...at))) * across, y: middle.y + (j * ROW + off(rolls.south(...at))) * across };
-      this.wards.set(key, ward = { key, middle: here, far: farFrom(middle, here) / Math.max(far - TO_EDGE * across, TO_EDGE * across), roll: rolls.ward(...at), look: rolls.look(...at), mark: rolls.mark(...at), isByWater: this.isByWater(here) });
+      const here = { x: middle.x + (i + shift(j) + off(rolls.east(...spot))) * across, y: middle.y + (j * ROW + off(rolls.south(...spot))) * across };
+      this.wards.set(key, ward = { key, place: [town, i, j], spot, middle: here, far: farFrom(middle, here) / Math.max(far - TO_EDGE * across, TO_EDGE * across), roll: rolls.ward(...spot), look: rolls.look(...spot), mark: rolls.mark(...spot), isByWater: this.isByWater(here) });
     }
     return ward;
   }
@@ -118,11 +131,20 @@ const RINGS: readonly { readonly to: number; readonly kinds: ReturnType<typeof c
 /** From how far out on there is a harbour or a yard at the water, by the same, and the share of the wards there that are one. */
 const [PORT, HARBOUR, WORKS] = [0.42, 0.25, 0.4];
 
-/** What a ward is that nothing is said of. */
-export function kindOf({ far, roll, isByWater }: Ward): QuarterKind {
-  const isPort = isByWater && far > PORT;
-  if (isPort && roll < WORKS) return roll < HARBOUR ? 'harbour' : 'works';
-  return chosen(RINGS.find(({ to }) => far < to)!.kinds, isPort ? (roll - WORKS) / (1 - WORKS) : roll).one;
+/** Each ward by chance and by how far out it is. */
+export const BY_RINGS: Makeup = {
+  kindOf: ({ far, roll, isByWater }) => {
+    const isPort = isByWater && far > PORT;
+    if (isPort && roll < WORKS) return roll < HARBOUR ? 'harbour' : 'works';
+    return chosen(RINGS.find(({ to }) => far < to)!.kinds, isPort ? (roll - WORKS) / (1 - WORKS) : roll).one;
+  },
+  housesOf: ({ look }, kind) => chosen(QUARTER_PLANS[kind].houses, look).one,
+  amongOf: (_, kind) => QUARTER_PLANS[kind].among,
+};
+
+/** What a house is in a quarter of a kind, by an even value from 0 to 1. */
+export function slotIn(makeup: Makeup, ward: Ward, kind: QuarterKind, roll: number): Slot {
+  return QUARTER_PLANS[kind].between.find(({ upTo }) => roll < upTo)?.slot ?? makeup.housesOf(ward, kind);
 }
 
 /** What stands out in a ward of a kind; null for nothing. */

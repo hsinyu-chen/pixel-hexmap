@@ -3,7 +3,7 @@ import { crossingsIn, middleOf, streetFor } from './closer-bridges.js';
 import type { Laid } from './closer-cells.js';
 import { TAKEN } from './closer-taken.js';
 import { spotOf, type Spot } from './closer-drawn.js';
-import type { CloserJob, JobQuarter } from './closer-job.js';
+import type { CloserJob, JobQuarter, Lever } from './closer-job.js';
 import { ferriesFor } from './closer-ferries.js';
 import { bridgesFor, type BridgeWish } from './closer-named.js';
 import { Stands, type Rows } from './closer-stands.js';
@@ -36,7 +36,9 @@ export interface Plan {
   /** The look that is said of its bridges but the `crossings`; -1 for none. */
   readonly bridgeLook: number;
   readonly crossings: readonly (Place & { readonly look: number; readonly isFerry: boolean })[];
-  readonly quarters: readonly (Place & Pick<JobQuarter, 'look' | 'kind' | 'plain' | 'middle'>)[];
+  readonly quarters: readonly (Place & Omit<JobQuarter, 'cell' | 'quarter' | 'town'>)[];
+  /** What is said of life there; none where the wards go by how far out they are. */
+  readonly life: readonly Lever[] | undefined;
   readonly grounds: readonly (Place & { readonly look: number; readonly middle: MapPoint; readonly far: number })[];
   readonly buildings: readonly (Place & { readonly look: number })[];
   readonly spots: readonly Place[];

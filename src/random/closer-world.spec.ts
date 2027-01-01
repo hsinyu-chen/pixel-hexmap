@@ -46,6 +46,12 @@ const byTheSea = (seed: number) => {
   return { one, world: closerWorld({ map: one, cellSize: 5, seed, towns: [{ cell, quarters: [{ at: { x: -1.2, y: 0 }, look: 'industry' }, { at: { x: 0, y: 0 }, by: 'sea', look: 'city' }], buildings: [{ at: { x: 0.5, y: 0 }, by: 'sea' }, { at: { x: 0, y: -1.2 } }] }] }) };
 };
 
+/** All that a city can have said of the life in it and of what its quarters are for. */
+const LIVED: Pick<CloserTown, 'life' | 'quarters'> = {
+  life: [{ bustle: 0.3 }, { at: { x: 0.4, y: -0.2 }, size: 0.6, disorder: 1, wealth: -0.8 }],
+  quarters: [{ at: { x: -0.5, y: -0.3 }, size: 0.35, zone: 'homes' }, { at: { x: -0.2, y: 0.5 }, size: 0.3, kind: 'harbour', by: 'river' }, { at: { x: 0.2, y: 0.1 }, size: 0.25, zone: 'trade' }],
+};
+
 describe('closerWorld', () => {
   it('has the same land on every part, from a job that went to a worker and back', () => {
     const world = closerWorld({ map, cellSize: 5, seed: 'near', towns: [{ cell: CAPITAL, quarters: [{ at: { x: -0.5, y: 0 }, look: 'city' }, { at: { x: 0.5, y: 0 }, look: 'industry' }], buildings: rowOf(60) }, { cell: SECOND, buildings: rowOf(40) }] });
@@ -67,12 +73,14 @@ describe('closerWorld', () => {
     const first = worldMap({ world, cellSize, seed });
     const grown = worldMap({ world, cellSize, seed, frame: [first.frame, { ...first.frame, left: first.frame.left - 15, top: first.frame.top - 20 }] });
     const frame = [first.frame, grown.frame];
-    const from = ({ map, places }: WorldMap, frames: readonly WorldFrame[]) => closerWorld({ map, cellSize, seed, towns: [{ cell: places[0], buildings: rowOf(3) }], frame: frames });
-    const [before, after] = [from(first, frame.slice(0, 1)), from(grown, frame)];
     const looksOn = (one: CloserWorld, part: MapPart) => Array.from(cellsIn(one, part).cells, look => (look < 0 ? null : one.looks[look]));
-    for (const cell of first.places) {
-      const part = partAt(before, before.closer(centerOf(first.map, cell)), 120, 80);
-      expect(looksOn(after, { ...part, west: part.west + 3 * after.by, north: part.north + 4 * after.by })).toEqual(looksOn(before, part));
+    for (const more of [{}, LIVED]) {
+      const from = ({ map, places }: WorldMap, frames: readonly WorldFrame[]) => closerWorld({ map, cellSize, seed, towns: [{ cell: places[0], buildings: rowOf(3), ...more }], frame: frames });
+      const [before, after] = [from(first, frame.slice(0, 1)), from(grown, frame)];
+      for (const cell of first.places) {
+        const part = partAt(before, before.closer(centerOf(first.map, cell)), 120, 80);
+        expect(looksOn(after, { ...part, west: part.west + 3 * after.by, north: part.north + 4 * after.by })).toEqual(looksOn(before, part));
+      }
     }
   });
 
@@ -100,6 +108,20 @@ describe('closerWorld', () => {
       const world = closerWorld({ map: one, cellSize, seed: 2 });
       expectSame(world, partAt(world, world.closer(centerOf(one, places[0])), 64, 64), 16);
     }
+  });
+
+  it('has the same life on every part of a city, where the cells of the map are small and large, and at the sea', () => {
+    // At 0.68 kilometres those of the closer map are nearly as small as they can be, and so a part sees the least of what is around it.
+    for (const cellSize of [0.68, 1, 5]) {
+      const { map: one, places } = worldMap({ cellSize, seed: 2, world: { width: 60 * cellSize, height: 50 * cellSize, ways: 'paved', places: [{ name: 'A', at: { x: 0, y: 0 }, kind: 'city' }, { name: 'B', at: { x: 20 * cellSize, y: 8 * cellSize }, kind: 'town' }], rivers: [{ name: 'R', through: [{ x: -28 * cellSize, y: 0 }, { x: 28 * cellSize, y: 4 * cellSize }], into: 'edge' }] } });
+      for (const more of [{ life: [] }, LIVED]) {
+        const world = closerWorld({ map: one, cellSize, seed: 2, towns: [{ cell: places[0], ...more }] });
+        expectSame(world, partAt(world, world.towns[0].middle, 72, 72), 12);
+      }
+    }
+    const [one, cell] = COASTS.beach;
+    const coast = closerWorld({ map: one, cellSize: 5, seed: 3, towns: [{ cell, life: [{ grime: 0.4 }] }] });
+    expectSame(coast, partAt(coast, coast.towns[0].middle, 72, 72), 12);
   });
 
   describe('makes the same cells as before, unless `VERSION` goes up,', () => {

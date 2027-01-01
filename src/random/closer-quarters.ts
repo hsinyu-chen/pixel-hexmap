@@ -13,7 +13,7 @@ export interface Landmark {
 }
 
 /** What a kind of quarter is made of. */
-interface QuarterPlan {
+export interface QuarterPlan {
   /** What its houses are, one for each ward: so many of so many wards. */
   readonly houses: Counts<Slot>;
   /** What is there in place of some houses, by the share of them. */
@@ -33,7 +33,8 @@ export function counted<T extends string>(counts: Readonly<Partial<Record<T, num
 const [SMALL, USUAL, WIDE] = [0.21, 0.28, 0.4];
 
 type Shares = Readonly<Partial<Record<Slot, number>>>;
-function summed(shares: Shares): QuarterPlan['between'] {
+/** The same for shares of all that there is. */
+export function summed(shares: Shares): QuarterPlan['between'] {
   let sum = 0;
   return (Object.keys(shares) as Slot[]).map(slot => ({ slot, upTo: (sum += shares[slot]!) }));
 }

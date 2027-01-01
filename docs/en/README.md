@@ -11,6 +11,7 @@ The [introduction](../../README.md) has how to install the package and a first m
 | [Let a model write looks and maps](models.md) | How a language model writes a look, a map, or the world of a setting |
 | [Random maps](random-maps.md) | Maps from a seed, the map of a world that is written down, and maps that grow |
 | [The land from close up](closer.md) | Streets, quarters and buildings of the towns of a map, at 150 metres a cell |
+| [Cities](cities.md) | What a city is like where: rich or poor, lively or quiet, and what its quarters are for |
 | [Day, night, fog and water](light-and-water.md) | Filters for the time of day and for fog, lights, HDR, and water that moves |
 | [Places](places.md) | Small pictures of towns, lighthouses, ruins and other places |
 | [Maps on a page](on-a-page.md) | Clicks, changes, dragging and zooming, and maps of any size |

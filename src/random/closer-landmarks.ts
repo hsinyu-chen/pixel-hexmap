@@ -21,7 +21,7 @@ const RAGGED = 0.3;
 
 /** Puts the landmarks of the quarters and the wards into a part where all else is: they give way to it, and nothing has a place of its own there that the settings do not know. */
 export function addLandmarks(laid: Laid, { quarters, landings, cellSize, by }: Pick<CloserJob, 'quarters' | 'landings' | 'cellSize' | 'by'>): void {
-  const { grid, cellAt, cells, taken, own, builtAt, quarterAt, quarterKindAt, wardAt, rollAt, flatAt, crookedSpot, waterAt, off } = laid;
+  const { grid, cellAt, cells, taken, own, builtAt, quarterAt, quarterKindAt, mainKindOf, amongAt, wardAt, rollAt, flatAt, crookedSpot, waterAt, off } = laid;
   const put = (cell: number, slot: Slot, as: number) => {
     cells[cell] = own[cell] + SLOT[slot];
     taken[cell] = as;
@@ -52,20 +52,21 @@ export function addLandmarks(laid: Laid, { quarters, landings, cellSize, by }: P
     const stand = building && [...stepsFrom(grid, target, OFF).keys()].find(cell => isOurs(cell) && isFreeFor(grid, taken, cell));
     if (building && stand !== undefined) put(stand, building, TAKEN.building);
   };
-  quarters.forEach(({ town, kind, middle }, i) => {
-    const landmark = kind && QUARTER_PLANS[kind].landmarks[0];
+  const mains = quarters.map(mainKindOf);
+  quarters.forEach(({ town, middle }, i) => {
+    const landmark = mains[i] && QUARTER_PLANS[mains[i]].landmarks[0];
     if (landmark) add(town, i, middle, landmark);
   });
   for (const [, [town, ward]] of [...wards].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const at = cellAt(crookedSpot(ward.middle));
     const kind = at === null || taken[at] === TAKEN.ground || builtAt(at) !== town ? null : quarterKindAt(at);
     const landmark = kind && landmarkOf(kind, ward);
-    const isBySaid = quarters.some(quarter => quarter.kind !== null && quarter.town === town && farFrom(quarter.middle, ward.middle) * cellSize < APART);
+    const isBySaid = quarters.some((quarter, i) => mains[i] !== null && quarter.town === town && farFrom(quarter.middle, ward.middle) * cellSize < APART);
     if (landmark && !isBySaid) add(town, quarterAt(at!, town), ward.middle, landmark);
   }
   for (let cell = 0; cell < grid.count; cell++) {
-    const kind = taken[cell] === TAKEN.houses && isFreeFor(grid, taken, cell) ? quarterKindAt(cell) : null;
-    const slot = kind && QUARTER_PLANS[kind].among.find(({ upTo }) => 1 - rollAt(cell) < upTo)?.slot;
+    const among = taken[cell] === TAKEN.houses && isFreeFor(grid, taken, cell) ? amongAt(cell) : [];
+    const slot = among.find(({ upTo }) => 1 - rollAt(cell) < upTo)?.slot;
     if (slot && grid.neighbours[cell].every(beside => rollAt(beside) < rollAt(cell))) put(cell, slot, TAKEN.building);
   }
 }

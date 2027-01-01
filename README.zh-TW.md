@@ -113,6 +113,7 @@ writeFileSync('map.png', PNG.sync.write(png));
 | [讓模型寫圖樣與地圖](docs/zh-TW/models.md) | 讓語言模型寫圖樣、地圖,或照設定寫出世界 |
 | [隨機地圖](docs/zh-TW/random-maps.md) | 用種子做地圖、畫出已經有設定的世界、把地圖變大 |
 | [從近處看](docs/zh-TW/closer.md) | 地圖上的城從近處看:街道、城區和建築,一格 150 公尺 |
+| [城市](docs/zh-TW/cities.md) | 城裡哪裡是什麼樣子:富裕或貧窮、熱鬧或安靜,以及城區的用途與類型 |
 | [日夜、迷霧與水](docs/zh-TW/light-and-water.md) | 時刻與迷霧的濾鏡、燈光、HDR,還有會動的水 |
 | [地點](docs/zh-TW/places.md) | 城鎮、燈塔、遺跡等地點的小圖 |
 | [放在網頁上](docs/zh-TW/on-a-page.md) | 點選、修改、拖曳與縮放,以及任何大小的地圖 |

@@ -1,7 +1,8 @@
 import type { GridSize, MapPart, MapPoint } from '../hex-layout.js';
-import type { QuarterKind } from '../quarter-kinds.js';
+import type { QuarterKind, QuarterZone } from '../quarter-kinds.js';
 import type { DrawnCurve, Spot } from './closer-drawn.js';
 import type { KnownCell, KnownLand } from './closer-land.js';
+import type { Life } from './closer-life.js';
 import type { Houses } from './closer-looks.js';
 import type { Slide } from './closer-slide.js';
 import type { Gathering, Kind } from './closer-towns.js';
@@ -19,9 +20,19 @@ export interface JobQuarter {
   readonly look: number;
   /** What kind of quarter it is; null where that is not said. */
   readonly kind: QuarterKind | null;
+  /** What it is meant for, where that is said. */
+  readonly zone?: QuarterZone;
   /** What houses that has if it does not say how close they stand. */
   readonly plain: Houses | null;
   readonly middle: MapPoint;
+  /** How far it goes from there, in cells of the first map, where that is said. */
+  readonly far?: number;
+}
+
+/** How life in a town is another one than it would be, by how much, in all of it or `around` a point as if nothing were bent, as `far` as that is in cells of the first map. */
+export interface Lever {
+  readonly by: Partial<Life>;
+  readonly around?: { readonly middle: MapPoint; readonly far: number };
 }
 
 /** A settlement of a {@link CloserJob}. */
@@ -33,6 +44,8 @@ export interface JobTown {
   readonly heart: Spot;
   /** What stands around a large building of it. */
   readonly houses: Houses;
+  /** Where its wards go by what life is like there: what the settings say of that. Without it they go by how far out they are. */
+  readonly life?: readonly Lever[];
 }
 
 /** How points go between a map and the closer one, as plain data that goes through `JSON` and to a worker as it is. What it has can be other fields in any version. */
