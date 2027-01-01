@@ -119,6 +119,8 @@ export interface WorldScope {
   /** How far across a model was told that it goes, where `fittedScope` has made it another size since. */
   readonly askedAcross?: number;
   readonly unit: 'km' | 'm';
+  /** The unit that a model was told the map has, where that is another. To ask once more, take the scope without it, and without `askedAcross`. */
+  readonly askedUnit?: 'km' | 'm';
   /** The sides the sea is on; null where nobody said, and then it is where the places by the sea have it. */
   readonly sea: readonly (keyof typeof DIRECTIONS)[] | null;
   readonly climate: ClimateName;

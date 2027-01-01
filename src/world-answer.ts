@@ -170,14 +170,24 @@ export function isTownOfMore({ across, unit, outside }: WorldScope): boolean {
 const BUILDING = 1000;
 
 /**
- * `scope` with a map of one town as large as it has to be for what `answer`, that to `worldPrompt`, says of how far apart things are: finer where a place would
- * lie in one spot with the first one, as in a school or a station, as long as that leaves enough on it.
+ * `scope` with a map of one town as large as it has to be for what `answer`, that to `worldPrompt`, says of how far apart things are: of the world where the setting
+ * has one of them farther off than such a map goes, and finer where a place would lie in one spot with the first one, as in a school or a station, as long as that
+ * leaves enough on it. Nothing is around the halls of a station, which stay one map.
  */
 export function fittedScope<T extends WorldScope>(answer: unknown, scope: T): T {
   if (scope.across !== SCALES.town.across || scope.unit !== SCALES.town.unit) return scope;
+  if (BETWEEN[scope.between] !== BETWEEN.halls && goesFarther(answer, scope)) return { ...scope, across: SCALES.world.across, unit: SCALES.world.unit, between: 'farmland', askedAcross: scope.across, askedUnit: scope.unit };
   const finer: T = { ...scope, across: BUILDING, askedAcross: scope.across };
   const [now, then] = [scope, finer].map(each => ({ planned: worldFromAnswer(answer, each), across: each.across })).map(({ planned, across }) => planned && shownOn(planned.world, across));
   return now?.isCrowded && then && !then.isCrowded && then.shown >= Math.min(LEAST_SHOWN, now.shown) ? finer : scope;
+}
+
+/** Whether something in `answer` is too far off for a map of `scope` by the distances alone that are in the words of the setting. */
+function goesFarther(answer: unknown, scope: WorldScope): boolean {
+  const told = toldFromAnswer(answer, scope);
+  if (!told) return false;
+  const asSaid = <T extends ToldThing>(things: readonly T[]) => things.map((thing): T => ({ ...thing, where: thing.where.filter(({ direction, words }) => direction === 'here' || words?.distance) }));
+  return worldFromTold({ ...told, places: asSaid(told.places), lands: asSaid(told.lands), lakes: asSaid(told.lakes) }, scope).outside.some(({ at }) => at);
 }
 
 /** Whether a place of `world` lies in one spot with the first, and how many things of it lie apart from each other, on a map that goes `across`. What is at the very point of another belongs there. */
@@ -200,6 +210,12 @@ export function worldFromAnswer(answer: unknown, scope: WorldScope): PlannedWorl
 /** What `answer` says of the things of `scope`, for a player or a game to look through and change before `worldFromTold` places it; null as for `worldFromAnswer`. */
 export function toldFromAnswer(answer: unknown, scope: WorldScope): ToldWorld | null {
   if (!isRecord(answer)) return null;
+  const { askedUnit = scope.unit, askedAcross = scope.across } = scope;
+  if (askedUnit !== scope.unit) {
+    const asked: WorldScope = { ...scope, across: askedAcross, unit: askedUnit, askedUnit };
+    const told = toldFromAnswer(answer, asked);
+    return told && inUnitOf(scope, told, asked);
+  }
   const problems: MapProblem[] = [];
   const report = reportOf(scope, problems);
   const given = (key: 'lands' | 'places' | 'lakes' | 'rivers') => eachOnce(answer[key], Math.max(MOST.places, scope[key].length));
@@ -225,6 +241,26 @@ export function toldFromAnswer(answer: unknown, scope: WorldScope): ToldWorld | 
   const whereOf = (thing: ToldThing) => thing.where.filter(relation => !isSaidBack(relation, thing, places[0], others)).map(relation => withDistance(relation, thing, others, lands));
   const placedAnew = <T extends ToldThing>(things: readonly T[]) => things.map((thing): T => ({ ...thing, where: whereOf(thing) }));
   return { places: placedAnew(places), lands: placedAnew(lands), lakes: placedAnew(lakes), rivers, outside, problems };
+}
+
+/**
+ * `told`, which is of the map that was `asked` for, in the unit of `scope`. What nothing tells the place of is as far off as it would be there, and what is
+ * built over in a town is as good as fields beside one.
+ */
+function inUnitOf(scope: WorldScope, told: ToldWorld, asked: WorldScope): ToldWorld {
+  const times = LENGTHS[asked.unit] / LENGTHS[scope.unit];
+  const lost = worldFromTold(told, asked).problems.filter(({ code }) => code === 'unconnected');
+  const somewhere: Relation = { from: told.places[0].name, direction: null, distance: asked.across * USUAL_OFF, words: { direction: '', distance: '' } };
+  const anew = <T extends ToldThing>(of: Placed['of'], things: readonly T[]) => things.map((thing): T => {
+    const where = lost.some(problem => 'of' in problem && problem.of === of && problem.name === thing.name) ? [somewhere] : thing.where;
+    return { ...thing, where: where.map(relation => ({ ...relation, distance: relation.distance * times })) };
+  });
+  return {
+    ...told,
+    places: anew('place', told.places),
+    lands: anew('land', told.lands).map(land => ({ ...land, radius: landRadius(land.radius, asked.across) * times, cover: land.cover === 'built' ? 'some_fields' : land.cover })),
+    lakes: anew('lake', told.lakes).map(lake => ({ ...lake, radius: lake.radius * times })),
+  };
 }
 
 /** One that others are placed by, and how far from it a thing on a side of it is where nobody says that: from a lake it is counted from the shore. */

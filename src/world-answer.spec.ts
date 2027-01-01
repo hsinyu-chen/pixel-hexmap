@@ -147,6 +147,38 @@ describe('fittedScope', () => {
     expect([fitted(town, 40, 60, 90), fitted(town, 300, 500), fitted(town, 40), fitted(town, 40, 2000, 3000, 4000), fitted(town, 5, 8)]).toEqual([1000, 5000, 1000, 5000, 5000]);
   });
 
+  it('has a map of the world where the setting has something farther off than a map of a town goes', () => {
+    const said = (from: string, distance: number, words: string) => [{ from, heading: 'north', direction: 'north', said: words, unit: 'm', distance }];
+    const answer = (words: string) => ({
+      places: [{ name: 'A', kind: 'town' }, { name: 'B', kind: 'pass', where: said('A', 7200, '7.2 km') }, { name: 'C', kind: 'landmark', where: said('B', 4800, words) }],
+      lands: [{ name: 'Docks', where: where('A', 'south', 400, 'm'), radius: 250, height: 'flat', cover: 'built' }],
+      lakes: [{ name: 'Pond', where: where('A', 'east', 900, 'm'), radius: 100 }],
+    });
+    const scope: PlannedScope = { ...town, lands: ['Docks'], lakes: ['Pond'], places: ['A', 'B', 'C'].map(name => ({ name, inside: [] })) };
+    const wide = fittedScope(answer('an hour'), scope);
+    expect(wide).toMatchObject({ across: 800, unit: 'km', between: 'farmland', askedAcross: 5000, askedUnit: 'm' });
+    const told = toldFromAnswer(answer('an hour'), wide)!;
+    expect(told.places.slice(1).map(({ where }) => where[0].distance)).toEqual([7.2, 4.8]);
+    expect([told.lands[0], told.lakes[0]]).toMatchObject([{ where: [{ distance: 0.4 }], radius: 0.25, cover: 'some_fields' }, { where: [{ distance: 0.9 }], radius: 0.1 }]);
+    expect(worldFromTold(told, wide).places.map(({ name }) => name)).toEqual(['A', 'B', 'C']);
+    expect(fittedScope(answer('an hour'), { ...scope, between: 'halls' })).toMatchObject({ across: 5000 });
+  });
+
+  it('does not take what a model has guessed for a reason to have a map of the world', () => {
+    const at = (from: string, distance: number, words: string) => [{ from, heading: 'north', direction: 'north', said: words, unit: 'm', distance }];
+    const fit = (toB: string, toC: string) => fittedScope({ places: [{ name: 'A', kind: 'town' }, { name: 'B', kind: 'pass', where: at('A', 7200, toB) }, { name: 'C', kind: 'landmark', where: at('B', 700, toC) }] }, { ...town, places: ['A', 'B', 'C'].map(name => ({ name, inside: [] })) }).unit;
+    expect([fit('7.2 km', '700 m'), fit('7.2 km', ''), fit('', '700 m')]).toEqual(['km', 'm', 'm']);
+  });
+
+  it('has what nobody says the place of as near to a town as on a map of that, also on one of the world', () => {
+    const at = (from: string, distance: number) => [{ from, heading: 'north', direction: 'north', said: 'far', unit: 'm', distance }];
+    const answer = { places: [{ name: 'A', kind: 'town' }, { name: 'B', kind: 'pass', where: at('A', 9000) }, { name: 'C', kind: 'landmark', where: [] }, { name: 'D', kind: 'landmark', where: at('Nowhere', 50) }, { name: 'E', kind: 'landmark', where: at('D', 50) }] };
+    const wide = fittedScope(answer, { ...town, places: ['A', 'B', 'C', 'D', 'E'].map(name => ({ name, inside: [] })) });
+    const told = toldFromAnswer(answer, wide)!;
+    expect(told.places.map(({ where }) => where.map(({ from, distance }) => `${from} ${distance}`))).toEqual([[], ['A 9'], ['A 1.25'], ['A 1.25'], ['D 0.05']]);
+    expect(worldFromTold(told, wide).places.slice(2).map(({ guesses }) => guesses)).toEqual([['direction', 'distance'], ['direction', 'distance'], []]);
+  });
+
   it('leaves a map of a world and one of any other size as they are', () => {
     const [world, wide] = [{ ...town, across: 800, unit: 'km' as const }, { ...town, across: 3000 }];
     expect([fitted(world, 40, 60), fitted(wide, 40, 60)]).toEqual([800, 3000]);

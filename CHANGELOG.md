@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- `fittedScope` makes a map of one town one of the world where the setting says of something on it that it is farther off than such a map goes, which left that off the map. Its `askedUnit` has the unit that the model was asked for, by which `toldFromAnswer` reads the answer. Distances that the model has guessed are no reason for it.
+
 ## 1.16.0
 
 - A place of `worldMap` can be a `bridge`, with a `size` or as large as the road over it: it stands in the nearest river, and the roads on both banks go on to it. `no-river` among the `problems` tells of one that has none near and is a `spot`. A world without one gives the same map as before. In TypeScript a `switch` over `WorldPlaceKind` or the codes of `MapProblem` that has to have them all needs these. [More](docs/en/random-maps.md#a-world-that-is-known-already).
