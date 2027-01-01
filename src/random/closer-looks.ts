@@ -11,7 +11,7 @@ export const SLOT = {
   slated: 23, grand: 24, warm: 25, dark: 26, rows: 27, terraces: 28, gardens: 29, huts: 30, ruins: 31,
   market: 32, traders: 33, monument: 34, tower: 35, inn: 36, arena: 37, pavilion: 38, factory: 39, warehouse: 40, palace: 41, townhall: 42, temple: 43, academy: 44, library: 45, keep: 46, barracks: 47, mill: 48,
   lanes: 49, jetty: 50, station: 51, stable: 52, shop: 53, cathedral: 54,
-  ferry: 55, villas: 56, estates: 57, parks: 58, avenues: 59, gabled: 60, blocks: 61, cottages: 62, hamlets: 63, crofts: 64, hovels: 65, shacks: 66, slums: 67, alleys: 68,
+  ferry: 55, villas: 56, estates: 57, parks: 58, avenues: 59, gabled: 60, blocks: 61, cottages: 62, hamlets: 63, crofts: 64, hovels: 65, shacks: 66, slums: 67, alleys: 68, lane: 69,
 } as const;
 export type Slot = keyof typeof SLOT;
 const SLOTS = Object.keys(SLOT) as Slot[];
@@ -140,6 +140,8 @@ function madeOf(look: TerrainLook): readonly TerrainLook[] {
     shacks: { ...city, density: 'sparse', size: 'small', layout: 'scattered', tone: 'dark' },
     slums: { ...city, density: 'dense', size: 'small', layout: 'scattered', tone: 'dark' },
     alleys: { ...city, density: 'dense', size: 'small', layout: 'scattered', tone: 'cold' },
+    // Small, and so no road from far away.
+    lane: like({ kind: 'track', size: 'small', width: 'narrow' }),
   };
   return SLOTS.map(slot => (slot === 'own' ? look : Object.keys(made[slot]).length === 1 ? made[slot].kind : made[slot]));
 }

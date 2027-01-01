@@ -105,6 +105,8 @@ export interface CloserJob extends MapPart, CloserBend {
   readonly quarters: readonly JobQuarter[];
   /** The groups of buildings around, where there are any. */
   readonly groups?: readonly JobGroup[];
+  /** The cells of the lanes among small houses, where there are any. */
+  readonly lanes?: readonly Spot[];
   /** Cells that have houses of a settlement where the first map has none of it, in a row from one column to another, and the look of those houses. */
   readonly homes: readonly { readonly town: number; readonly look: number; readonly rows: readonly (readonly [row: number, west: number, east: number])[] }[];
   readonly grounds: readonly { readonly middle: MapPoint; readonly far: number; readonly look: number }[];

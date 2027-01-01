@@ -1,4 +1,4 @@
-import type { Grid } from './grid.js';
+import { pieceFrom, type Grid } from './grid.js';
 
 /** How many cells of a river a bridge goes over at most: a road in more of them goes along it. It is far less than what is known around a part of the map, so that each part has the same bridges. */
 const LONGEST = 8;
@@ -36,11 +36,4 @@ export function isAcross(grid: Grid, over: Iterable<number>, isRoad: (cell: numb
   if (water.length === 0) return false;
   const side = pieceFrom(grid, water[0], cell => around.has(cell));
   return water.some(cell => !side.has(cell));
-}
-
-/** The cells that `isIn` holds for and that hang together with `start`. */
-function pieceFrom({ neighbours }: Grid, start: number, isIn: (cell: number) => boolean): ReadonlySet<number> {
-  const piece = new Set([start]);
-  for (const cell of piece) for (const beside of neighbours[cell]) if (isIn(beside)) piece.add(beside);
-  return piece;
 }

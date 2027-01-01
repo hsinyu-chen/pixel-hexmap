@@ -9,6 +9,7 @@ import { drawnLines, spotOf, throughOneGate, type DrawnLine, type Spot } from '.
 import type { CloserJob, JobQuarter, JobTown } from './closer-job.js';
 import { LandUnder } from './closer-land.js';
 import { addLandmarks } from './closer-landmarks.js';
+import { addLanes } from './closer-lanes.js';
 import { Lived, type Life } from './closer-life.js';
 import { SLOT, type Houses } from './closer-looks.js';
 import { paintOver } from './closer-painting.js';
@@ -136,10 +137,11 @@ export function closerCells(job: CloserJob): CloserCells {
   return part;
 }
 
-/** What {@link laidOut} has, with the landmarks that nothing is said of. */
+/** What {@link laidOut} has, with the landmarks that nothing is said of and the lanes. */
 export function furnished(job: CloserJob): Laid {
   const laid = laidOut(job);
   addLandmarks(laid, job);
+  addLanes(laid, job);
   return laid;
 }
 

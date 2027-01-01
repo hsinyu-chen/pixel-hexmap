@@ -34,7 +34,7 @@ const HALF_BRIDGE = 5;
 const REACH = 2;
 /** What `crossings` can be. */
 const CROSSINGS: readonly Kind[] = ['bridge', 'ferry'];
-const NO_WORK: Work = { bridges: [], unbridged: [], landings: [], crossings: [], homes: [], groups: [], grouped: new Set(), found: new Map() };
+const NO_WORK: Work = { bridges: [], unbridged: [], landings: [], crossings: [], homes: [], groups: [], lanes: [], grouped: new Set(), found: new Map() };
 /** How far from its middle something is still in a town, beside how far its outermost houses are. */
 const IN_TOWN = 1.3;
 /** How many cells from its middle a group of buildings goes at most. */
@@ -386,6 +386,7 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
     const near = (list: readonly PlacedCurve[]) => list.filter(curve => areTouching(curve.flat, wider(flat, 1)) && areTouching(curve.extent(), wider(whole, by / 2))).map(({ drawn }) => drawn);
     const [rivers, walls, roads] = [near(placed.rivers), near(placed.walls), near(placed.roads)];
     const groups = works.flatMap(({ work }) => work.groups).filter(({ at: [col, row] }) => col >= whole.west - GROUP && row >= whole.north - GROUP && col < whole.east + GROUP && row < whole.south + GROUP);
+    const lanes = works.flatMap(({ work }) => work.lanes).filter(isOn);
     const homes = works.map(({ town, work }) => homesOf(town, numberOf(town), work.homes.filter(([row, west, east]) => row >= whole.north && row < whole.south && east >= whole.west && west < whole.east))).filter(({ rows }) => rows.length > 0);
     const seen = inOrder([...cells.map(lookOf), ...[...rivers, ...walls, ...roads].map(([, , , , , , look]) => look), ...homes.map(({ look }) => look)]).filter(look => look >= 0);
     const job: CloserJob = {
@@ -408,6 +409,7 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
       quarters: isBare ? [] : plans.filter(({ town }) => ids.includes(town)).flatMap(plan => quartersOf([plan], numberOf, workOf(plan.town).found, workOf(plan.town).grouped)),
       grounds: plans.flatMap(({ grounds }) => grounds).filter(({ middle, far }) => areTouching(wider(around([middle]), far * (1 + 2 * RAGGED)), flat)).map(({ middle, far, look }) => ({ middle, far, look })),
       ...(groups.length > 0 && { groups }),
+      ...(lanes.length > 0 && { lanes }),
       buildings: buildings.map(({ at, town, look }) => ({ at, town: town === null ? null : numberOf(town), look })),
     };
     return { job, numberOf };

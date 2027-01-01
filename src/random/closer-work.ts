@@ -6,6 +6,7 @@ import { spotOf, type Spot } from './closer-drawn.js';
 import { Ferries, type Ferry } from './closer-ferries.js';
 import { groupsIn, putGroup } from './closer-groups.js';
 import type { CloserJob, JobGroup, JobQuarter, Lever } from './closer-job.js';
+import { lanesIn } from './closer-lanes.js';
 import type { Slot } from './closer-looks.js';
 import { bridgesFor, type BridgeWish } from './closer-named.js';
 import { Stands, type Rows } from './closer-stands.js';
@@ -52,6 +53,7 @@ export interface Work extends Pick<CloserJob, 'bridges' | 'unbridged' | 'landing
   /** Where houses are that the first map does not have. */
   readonly homes: Rows;
   readonly groups: readonly JobGroup[];
+  readonly lanes: readonly Spot[];
   /** The quarters that have one in their middle. */
   readonly grouped: ReadonlySet<Place>;
   /** Where each thing is; null for one that has no room, and none for one that is too far away to tell. */
@@ -201,5 +203,9 @@ export function workOn({ plans, isByWater, middle, radius, ferryLook, meters, la
   settleNamed(stands, place => leaders.has(place));
   // One without water is a name on the land.
   settle(wanted.map(({ place }) => place).filter(place => !found.has(place)), (at, place) => stands.spot(wishOf(at, place)));
-  return { bridges: [...bridges, ...streets], unbridged, landings, crossings, homes, groups: groups.map(({ group }) => group), grouped, found };
+  const thingsAt = [...found.values()].map(spot => spot && laid.cellAt(spot)).filter(cell => cell !== null);
+  // A bridge and a ferry go on to the street beside them, not to a lane.
+  const kept = new Set([...thingsAt, ...besideBridge, ...landings.flatMap(({ at }) => laid.grid.neighbours[laid.cellAt(at)!])]);
+  const lanes = isLived ? lanesIn(laid, town, middle, kept, meters) : [];
+  return { bridges: [...bridges, ...streets], unbridged, landings, crossings, homes, groups: groups.map(({ group }) => group), lanes: lanes.map(laid.spotAt), grouped, found };
 }

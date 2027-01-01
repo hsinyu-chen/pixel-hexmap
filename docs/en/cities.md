@@ -62,7 +62,7 @@ const lived = closerWorld({
 
 - **Where**: a lever without `at` and `size` is for the whole city. With both it is for a circle, all of it in the inner half and less and less to the edge.
 - **More than one**: levers on the same place add up, up to 1 and down to -1. So what you have of your own, such as how safe a part of the city is, can be some of each of several levers.
-- **A ward is changed as a whole**, by where its middle is. So what changes can go on for up to about a kilometre past the edge of a circle, and a circle of less than a kilometre can change nothing. A ward with its middle outside stays of its kind; only a square, a lawn, a [group of buildings](#groups-of-buildings) or a street of a changed one beside it can reach into it.
+- **A ward is changed as a whole**, by where its middle is. So what changes can go on for up to about a kilometre past the edge of a circle, and a circle of less than a kilometre can change nothing. A ward with its middle outside stays of its kind; only a square, a lawn, a [group of buildings](#groups-of-buildings) or a street of a changed one beside it can reach into it, and a lane among its houses that goes on into the changed one can take another way.
 - **Only a `city` has wards.** In a `town` levers change only what is in quarters with a `zone` or a `kind`.
 
 ## Homes
@@ -80,6 +80,7 @@ Which homes there are goes by two of the five values, how rich and how crowded i
 - **By levers alone** it is so in the whole city or in a circle. Shops, workshops and all else that life there asks for are among the homes then.
 - **In a quarter** with the `zone` `homes` there are nearly only homes, and the levers say which. One with the `kind` `fine` has villas, and grand houses where it is crowded.
 - **Little by little**: between two fields of the table a part of the city has some of both, more of the one that it is closer to.
+- **Lanes** run among the small houses that stand by themselves, around blocks of them, and come out at a street or a square, past a few other homes where they have to. Where people are poor they are crooked and some end blind. Other homes have theirs in their own pictures.
 - A city that does not go by life has no `villas`.
 
 ## Quarters

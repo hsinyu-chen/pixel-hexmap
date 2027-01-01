@@ -45,6 +45,13 @@ export function cellsWhere({ count }: Grid, is: (cell: number) => boolean): numb
   return cells;
 }
 
+/** The cells that `isIn` holds for and that hang together with `start`. */
+export function pieceFrom({ neighbours }: Grid, start: number, isIn: (cell: number) => boolean): ReadonlySet<number> {
+  const piece = new Set([start]);
+  for (const cell of piece) for (const beside of neighbours[cell]) if (isIn(beside)) piece.add(beside);
+  return piece;
+}
+
 /** How many cells lie between a cell and the nearest edge of the map. */
 export function offEdge({ cols, rows }: Grid, cell: number): number {
   const [col, row] = [cell % cols, Math.floor(cell / cols)];

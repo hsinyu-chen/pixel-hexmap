@@ -24,7 +24,7 @@ const RAGGED = 0.3;
 
 /** Puts the groups of buildings into a part where all else is, and the landmarks of the quarters and the wards that have none: they give way to it, and nothing has a place of its own there that the settings do not know. */
 export function addLandmarks(laid: Laid, { quarters, groups = [], landings, cellSize, by }: Pick<CloserJob, 'quarters' | 'groups' | 'landings' | 'cellSize' | 'by'>): void {
-  const { grid, cellAt, cells, taken, own, builtAt, quarterAt, quarterKindAt, mainKindOf, amongAt, wardAt, rollAt, flatAt, crookedSpot, waterAt, off } = laid;
+  const { grid, cellAt, cells, taken, own, builtAt, quarterAt, quarterKindAt, mainKindOf, wardAt, rollAt, flatAt, crookedSpot, waterAt, off } = laid;
   const put = (cell: number, slot: Slot, as: number) => {
     cells[cell] = own[cell] + SLOT[slot];
     taken[cell] = as;
@@ -70,8 +70,13 @@ export function addLandmarks(laid: Laid, { quarters, groups = [], landings, cell
     if (landmark && !isBySaid && !isByGroup) add(town, quarterAt(at!, town), ward.middle, landmark);
   }
   for (let cell = 0; cell < grid.count; cell++) {
-    const among = taken[cell] === TAKEN.houses && isFreeFor(grid, taken, cell) ? amongAt(cell) : [];
-    const slot = among.find(({ upTo }) => 1 - rollAt(cell) < upTo)?.slot;
-    if (slot && grid.neighbours[cell].every(beside => rollAt(beside) < rollAt(cell))) put(cell, slot, TAKEN.building);
+    const slot = taken[cell] === TAKEN.houses && isFreeFor(grid, taken, cell) ? amongHouses(laid, cell) : undefined;
+    if (slot) put(cell, slot, TAKEN.building);
   }
+}
+
+/** The building that stands among houses in a cell that is free for one; undefined for none. */
+export function amongHouses({ grid, amongAt, rollAt }: Laid, cell: number): Slot | undefined {
+  const roll = rollAt(cell);
+  return grid.neighbours[cell].every(beside => rollAt(beside) < roll) ? amongAt(cell).find(({ upTo }) => 1 - roll < upTo)?.slot : undefined;
 }

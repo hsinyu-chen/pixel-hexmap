@@ -8,7 +8,7 @@ import type { CloserJob, JobQuarter } from './closer-job.js';
 import { TAKEN } from './closer-taken.js';
 import { closerTown } from './closer-town.js';
 import { closerWorld, type CloserTown, type TownLife } from './closer-world.js';
-import { stepsFrom } from './grid.js';
+import { pieceFrom, stepsFrom } from './grid.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7];
 
@@ -144,7 +144,12 @@ describe('a city by what life is like there', () => {
       const streetsOf = ({ job }: typeof plain) => new Set(job.bridges.map(spot => after.cellAt(spot)));
       const [old, now] = [streetsOf(plain), streetsOf(some)];
       const streets = new Set([...old, ...now].filter(cell => !old.has(cell) || !now.has(cell)));
-      expect(beyond.filter(cell => after.cells[cell] !== before.cells[cell] && !after.grid.neighbours[cell].concat(cell).some(one => streets.has(one)))).toEqual([]);
+      // So can a lane that goes on from one that is changed.
+      const lanesOf = ({ job }: typeof plain) => (job.lanes ?? []).map(spot => after.cellAt(spot)!);
+      const lanes = new Set([...lanesOf(plain), ...lanesOf(some)]);
+      const within = [...after.cells.keys()].filter(cell => lanes.has(cell) && after.cells[cell] !== before.cells[cell] && farFrom(some.pointOf(cell), circle.at) <= circle.size + 0.3);
+      const onward = new Set(within.flatMap(cell => [...pieceFrom(after.grid, cell, one => lanes.has(one))]));
+      expect(beyond.filter(cell => after.cells[cell] !== before.cells[cell] && !onward.has(cell) && !after.grid.neighbours[cell].concat(cell).some(one => streets.has(one)))).toEqual([]);
       for (const [one, other] of [[plain, some], [some, plain]]) {
         const others = (other.job.groups ?? []).map(group => JSON.stringify(group));
         for (const group of (one.job.groups ?? []).filter(own => !others.includes(JSON.stringify(own)))) {

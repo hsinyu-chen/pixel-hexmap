@@ -138,6 +138,14 @@ describe('fartherSource', () => {
     expect(await farWith('small')).toEqual(new Set(['grass']));
   });
 
+  it('has the land and the houses where a small track is, and one of the usual size as a road', async () => {
+    const [cols, rows] = [15, 15];
+    const cells = Array.from({ length: cols * rows }, (_, cell) => (Math.floor(cell / cols) === 7 ? 2 : Number(cell % cols > 6)));
+    const farWith = async (size?: 'small') => new Set(kindsOf(await mapOf(fartherSource(sourceOf({ cols, rows, looks: ['grass', 'city', { kind: 'track', size }], cells }).source, 3))));
+    expect(await farWith()).toEqual(new Set(['grass', 'city', 'track']));
+    expect(await farWith('small')).toEqual(new Set(['grass', 'city']));
+  });
+
   it('has a river go on where a jetty is all of it that is in a cell', async () => {
     const [cols, rows] = [15, 15];
     const river = [[0, 2], [1, 2], [2, 2], [3, 2], [3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [3, 8], [3, 9], [3, 10], [3, 11], [3, 12], [3, 13], [3, 14]].map(([col, row]) => row * cols + col);
