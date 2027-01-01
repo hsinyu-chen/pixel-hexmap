@@ -6,13 +6,14 @@ What there is where in a city on [the map from close up](closer.md): rich street
 
 ## What lies over what
 
-Each of these goes over those above it. All of them but the first are only there where you write them.
+Each of these goes over those above it, but a group of buildings makes room for what you place. Those with something in the last column are only there where you write them.
 
 | | What it says | Where |
 |---|---|---|
 | By itself | wards of all kinds | nothing to write |
 | [Life](#life) | how rich, crowded, lively, wild and dirty it is, in all of the city or in a circle | `life` |
 | [Quarters](#quarters) | what a part of it is for, or which kind it is | `quarters`, with a `zone` or a `kind` |
+| [Groups of buildings](#groups-of-buildings) | a large one in the middle of a quarter, small ones here and there, in a city that goes by life | nothing to write |
 | Grounds and buildings | what is in one place | `grounds`, `buildings` |
 | [Painted by hand](#painted-by-hand) | what single cells are | `painting` |
 
@@ -60,7 +61,7 @@ const lived = closerWorld({
 
 - **Where**: a lever without `at` and `size` is for the whole city. With both it is for a circle, all of it in the inner half and less and less to the edge.
 - **More than one**: levers on the same place add up, up to 1 and down to -1. So what you have of your own, such as how safe a part of the city is, can be some of each of several levers.
-- **A ward is changed as a whole**, by where its middle is. So what changes can go on for up to about a kilometre past the edge of a circle, and a circle of less than a kilometre can change nothing. A ward with its middle outside stays of its kind; only a square or a lawn of a changed one beside it can reach into it.
+- **A ward is changed as a whole**, by where its middle is. So what changes can go on for up to about a kilometre past the edge of a circle, and a circle of less than a kilometre can change nothing. A ward with its middle outside stays of its kind; only a square, a lawn, a [group of buildings](#groups-of-buildings) or a street of a changed one beside it can reach into it.
 - **Only a `city` has wards.** In a `town` levers change only what is in quarters with a `zone` or a `kind`.
 
 ## Quarters
@@ -110,6 +111,8 @@ const quartered = closerWorld({
 
 <img src="../quarters.png" width="1560" alt="A piece of a city of each of the 17 kinds of quarters, with its name.">
 
+This city goes by [life](#by-itself) too, so most of them have a [group of buildings](#groups-of-buildings) in the middle.
+
 | `kind` | What is there |
 |---|---|
 | `fine` | large houses with room around them, trees and ponds |
@@ -131,8 +134,17 @@ const quartered = closerWorld({
 | `ruined` | ruins that trees grow in, and a few huts |
 
 - **Two quarters mix** where they meet: the border goes in and out, and some of each is on the other side. `quarters` of `closerCells` has for each cell the one that it looks like.
-- **The first large building** of a kind stands in the middle of the quarter, and a large quarter has more of them. None is in the way of a street, of the water or of something in `towns` that has a look, none stands beside one of the `buildings`, and one of the `spots` that would be on it goes beside it.
+- **The first large building** of a kind stands in the middle of the quarter, and a large quarter has more of them. None is in the way of a street, of the water or of something in `towns` that has a look, none stands beside one of the `buildings` or, but for those in one [group](#groups-of-buildings), beside another, and one of the `spots` that would be on it goes beside it.
 - `isQuarterKind` says whether a word is one of `QUARTER_KINDS`.
+
+## Groups of buildings
+
+In a city that goes by [life](#by-itself), large buildings stand together as a place of their own: a school with its library around a lawn, a palace behind ponds, a keep and its barracks inside a wall, stalls on a market square. Each group has a main building, a way in and a street to it. All kinds of quarters have some but `ordinary`, `poor`, `farms` and `ruined`. You write nothing for them, and they come in every style.
+
+- **Where they are**: a quarter with a `kind` or a `zone` has a large one in its middle, about a kilometre and a half across. Where that has no room there is a small one, and where that has none either, its first large building alone. Other wards have a small one here and there, and the same one never comes twice side by side.
+- **A building of yours leads**: where a quarter has one of your `buildings` that is what the main one of a group would be, such as an `academy` in a quarter for `learning`, the group lies around it. It stays where it is, and the group has no other one of its sort, but for stalls, storehouses, factories, inns and manors, of which there are several. Of two, the one nearer to the middle of the quarter leads.
+- **They take houses alone**: streets, water, walls, your `grounds` and your other `buildings` and `spots` stay as they are, and a group is never in two quarters.
+- **From far away** the wall and the gate of a group are not shown as those of a town are: they are `size: 'small'`, which [`fartherSource`](on-a-page.md#large-maps) leaves out. `gates` of `closerTown` has those of the town alone.
 
 ## Painted by hand
 

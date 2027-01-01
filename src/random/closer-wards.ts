@@ -38,8 +38,8 @@ export interface House {
 export interface Makeup {
   /** The kind of a ward, or of what is in it of a quarter that is meant for something. */
   kindOf(ward: Ward, zone?: QuarterZone): QuarterKind;
-  /** What the houses of a kind are in a ward. */
-  housesOf(ward: Ward, kind: QuarterKind): Slot;
+  /** What the houses of a kind are in a ward, at a point of the closer map. */
+  housesOf(ward: Ward, kind: QuarterKind, at: MapPoint): Slot;
   /** What stands among them there. */
   amongOf(ward: Ward, kind: QuarterKind, zone?: QuarterZone): QuarterPlan['among'];
 }
@@ -142,9 +142,9 @@ export const BY_RINGS: Makeup = {
   amongOf: (_, kind) => QUARTER_PLANS[kind].among,
 };
 
-/** What a house is in a quarter of a kind, by an even value from 0 to 1. */
-export function slotIn(makeup: Makeup, ward: Ward, kind: QuarterKind, roll: number): Slot {
-  return QUARTER_PLANS[kind].between.find(({ upTo }) => roll < upTo)?.slot ?? makeup.housesOf(ward, kind);
+/** What a house is in a quarter of a kind, at a point of the closer map and by an even value from 0 to 1. */
+export function slotIn(makeup: Makeup, ward: Ward, kind: QuarterKind, at: MapPoint, roll: number): Slot {
+  return QUARTER_PLANS[kind].between.find(({ upTo }) => roll < upTo)?.slot ?? makeup.housesOf(ward, kind, at);
 }
 
 /** What stands out in a ward of a kind; null for nothing. */
@@ -164,6 +164,11 @@ function inTown(far: number, roll: number): Slot {
 
 function inPlainTown(far: number): Slot {
   return far < 0.68 ? 'close' : far < 0.95 ? 'town' : 'outlying';
+}
+
+/** 0, 1 or 2, another one for any two wards beside each other. */
+export function thirdOf({ place: [, col, row] }: Ward): number {
+  return (((col - Math.floor(row / 2) - row) % 3) + 3) % 3;
 }
 
 /** Every other row of wards stands between those of the rows beside it. */

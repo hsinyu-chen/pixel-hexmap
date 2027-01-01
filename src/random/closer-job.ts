@@ -5,6 +5,7 @@ import type { KnownCell, KnownLand } from './closer-land.js';
 import type { Life } from './closer-life.js';
 import type { Houses } from './closer-looks.js';
 import type { JobPainting } from './closer-painting.js';
+import type { Scenes } from './closer-scenes.js';
 import type { Slide } from './closer-slide.js';
 import type { Gathering, Kind } from './closer-towns.js';
 
@@ -28,12 +29,26 @@ export interface JobQuarter {
   readonly middle: MapPoint;
   /** How far it goes from there, in cells of the first map, where that is said. */
   readonly far?: number;
+  /** Whether it has a group of buildings in its middle. */
+  readonly hasGroup?: true;
 }
 
 /** How life in a town is another one than it would be, by how much, in all of it or `around` a point as if nothing were bent, as `far` as that is in cells of the first map. */
 export interface Lever {
   readonly by: Partial<Life>;
   readonly around?: { readonly middle: MapPoint; readonly far: number };
+}
+
+/** A group of buildings in a town. */
+export interface JobGroup {
+  /** The one that it is, by its place among those of a size that quarters of a kind have, and by its place in `TURNS` how it lies. */
+  readonly kind: QuarterKind;
+  readonly size: keyof Scenes;
+  readonly scene: number;
+  readonly turn: number;
+  /** Its middle cell, and the places of the cells that are as without it. */
+  readonly at: Spot;
+  readonly without: readonly number[];
 }
 
 /** A settlement of a {@link CloserJob}. */
@@ -88,6 +103,8 @@ export interface CloserJob extends MapPart, CloserBend {
   readonly crossings: readonly { readonly cells: readonly Spot[]; readonly look: number }[];
   /** The quarters of the towns around: what `quarters` of {@link closerCells} has the places in. */
   readonly quarters: readonly JobQuarter[];
+  /** The groups of buildings around, where there are any. */
+  readonly groups?: readonly JobGroup[];
   /** Cells that have houses of a settlement where the first map has none of it, in a row from one column to another, and the look of those houses. */
   readonly homes: readonly { readonly town: number; readonly look: number; readonly rows: readonly (readonly [row: number, west: number, east: number])[] }[];
   readonly grounds: readonly { readonly middle: MapPoint; readonly far: number; readonly look: number }[];

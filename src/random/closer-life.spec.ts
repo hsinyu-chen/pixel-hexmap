@@ -8,6 +8,7 @@ import type { CloserJob, JobQuarter } from './closer-job.js';
 import { TAKEN } from './closer-taken.js';
 import { closerTown } from './closer-town.js';
 import { closerWorld, type CloserTown, type TownLife } from './closer-world.js';
+import { stepsFrom } from './grid.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7];
 
@@ -81,6 +82,40 @@ describe('a city by what life is like there', () => {
     for (const shares of [high, low]) expect(Math.max(...shares.values())).toBeLessThan(0.62);
   });
 
+  it('has other houses in most wards than in those of the same kind beside them, and nowhere a wide patch of one sort', () => {
+    const shares: number[] = [];
+    let [pairs, alike] = [0, 0];
+    for (const seed of SEEDS) {
+      const { laid, houses, wards } = wardsOf({ life: [] }, seed);
+      const { grid, cells } = laid;
+      const seen = new Set<number>();
+      const own = new Set(houses);
+      let largest = 0;
+      for (const start of houses) {
+        if (seen.has(start)) continue;
+        const patch = new Set([start]);
+        for (const cell of patch) for (const beside of grid.neighbours[cell]) if (own.has(beside) && cells[beside] === cells[start]) patch.add(beside);
+        for (const cell of patch) seen.add(cell);
+        largest = Math.max(largest, patch.size);
+      }
+      shares.push(largest / houses.length);
+      const counts = new Map<string, Map<number, number>>();
+      for (const cell of houses) { const { key } = laid.wardAt(cell); const looks = counts.get(key) ?? new Map<number, number>(); counts.set(key, looks.set(cells[cell], (looks.get(cells[cell]) ?? 0) + 1)); }
+      const mostIn = new Map([...counts].map(([key, looks]) => [key, [...looks].reduce((best, one) => (one[1] > best[1] ? one : best))[0]]));
+      const beside = new Set(houses.flatMap(cell => grid.neighbours[cell].filter(other => own.has(other)).map(other => [laid.wardAt(cell).key, laid.wardAt(other).key]).filter(([one, other]) => one < other).map(pair => pair.join('|'))));
+      for (const [one, other] of [...beside].map(pair => pair.split('|'))) {
+        const { kind } = wards.get(one)!;
+        // Farms have one sort of houses.
+        if (kind !== wards.get(other)!.kind || kind === 'farms') continue;
+        pairs++;
+        alike += Number(mostIn.get(one) === mostIn.get(other));
+      }
+    }
+    expect(shares.reduce((sum, share) => sum + share, 0) / shares.length).toBeLessThan(0.05);
+    expect(pairs).toBeGreaterThan(100);
+    expect(alike / pairs).toBeLessThan(0.2);
+  });
+
   it('adds up what levers say, up to 1 and down to -1', () => {
     const kindsWith = (...life: readonly TownLife[]) => kindsIn(wardsOf({ life }));
     const one = kindsWith({ disorder: 1 });
@@ -92,7 +127,7 @@ describe('a city by what life is like there', () => {
 
   it('has the lever of a circle in its inner half as if it were for the whole city, and nothing of it in a ward outside', () => {
     const circle = { at: { x: 0.35, y: -0.1 }, size: 0.5 };
-    let changed = 0;
+    let [changed, regrouped] = [0, 0];
     for (const seed of SEEDS) {
       const [plain, some, all] = [[], [{ ...circle, disorder: 1, wealth: -1 }], [{ disorder: 1, wealth: -1 }]].map(life => wardsOf({ life }, seed));
       for (const [key, { kind, at }] of some.wards) {
@@ -105,9 +140,22 @@ describe('a city by what life is like there', () => {
       const [before, after] = [plain, some].map(({ job }) => furnished(job));
       const beyond = [...after.cells.keys()].filter(cell => after.isInPart(cell) && farFrom(some.pointOf(cell), circle.at) > circle.size + 0.3);
       expect(beyond.length).toBeGreaterThan(1000);
-      expect(beyond.filter(cell => after.cells[cell] !== before.cells[cell])).toEqual([]);
+      // The street to the door of a group of buildings can go on farther.
+      const streetsOf = ({ job }: typeof plain) => new Set(job.bridges.map(spot => after.cellAt(spot)));
+      const [old, now] = [streetsOf(plain), streetsOf(some)];
+      const streets = new Set([...old, ...now].filter(cell => !old.has(cell) || !now.has(cell)));
+      expect(beyond.filter(cell => after.cells[cell] !== before.cells[cell] && !after.grid.neighbours[cell].concat(cell).some(one => streets.has(one)))).toEqual([]);
+      for (const [one, other] of [[plain, some], [some, plain]]) {
+        const others = (other.job.groups ?? []).map(group => JSON.stringify(group));
+        for (const group of (one.job.groups ?? []).filter(own => !others.includes(JSON.stringify(own)))) {
+          const around = [...stepsFrom(after.grid, after.cellAt(group.at)!, 6).keys()];
+          expect(around.some(cell => plain.laid.quarterKindAt(cell) !== some.laid.quarterKindAt(cell)), `${seed} ${JSON.stringify(group)}`).toBe(true);
+          regrouped++;
+        }
+      }
     }
     expect(changed).toBeGreaterThan(30);
+    expect(regrouped).toBeGreaterThan(10);
   });
 
   it('is changed by what is said of it, and no other town is', () => {

@@ -12,17 +12,18 @@ const [ROUNDS, COLORS] = [2, 3];
 export const RIM = ROUNDS * COLORS + 1;
 
 /** What a cell farther away tells apart in what it stands for. */
-const GROUP = { land: 0, river: 1, road: 2, wall: 3, gate: 4, houses: 5, ferry: 6, jetty: 7 } as const;
+const GROUP = { land: 0, river: 1, road: 2, wall: 3, gate: 4, houses: 5, ferry: 6, jetty: 7, yard: 8 } as const;
 const GROUP_NAMES = Object.keys(GROUP);
 const GROUP_OF: Readonly<Partial<Record<TerrainKind, keyof typeof GROUP>>> = {
   river: 'river', road: 'road', track: 'road', bridge: 'road', wall: 'wall', fence: 'wall', gate: 'gate', ferry: 'ferry',
   town: 'houses', city: 'houses', villas: 'houses', structure: 'houses', manor: 'houses', square: 'houses', industry: 'houses', ruins: 'houses',
 };
-/** A small ferry is a jetty in a harbour and no way across. */
+/** What is no more than a part of its surroundings when it is small: a ferry is a jetty in a harbour and no way across, a wall is around a yard and not around a town. */
+const SMALL_GROUP_OF: Readonly<Partial<Record<TerrainKind, keyof typeof GROUP>>> = { ferry: 'jetty', wall: 'yard', gate: 'yard' };
 const groupOf = (look: TerrainLook): number => {
   const kind = kindOf(look);
-  if (kind === 'ferry' && look && typeof look === 'object' && 'kind' in look && look.size === 'small') return GROUP.jetty;
-  return GROUP[(kind && GROUP_OF[kind]) ?? 'land'];
+  const isSmall = look && typeof look === 'object' && 'kind' in look && look.size === 'small';
+  return GROUP[(kind && (isSmall && SMALL_GROUP_OF[kind] || GROUP_OF[kind])) ?? 'land'];
 };
 /** What a river ends in. */
 const WATER: readonly (TerrainKind | null)[] = ['sea', 'lake'];
@@ -35,9 +36,9 @@ export interface FartherSource extends CellSource {
 }
 
 /**
- * The land of `source` with `by` × `by` of its cells in each: the terrain that most of them have, but rivers, roads, walls, gates and ferries, but for `small` ones, wherever they are, one cell wide unless
- * they were wider than `by`. Houses show where they are a third of a cell, and in a cell that has more of them than any beside it, but for one with a gate or a ferry. It is unseen where most
- * of it is. A part has the same cells whichever others are asked for. For each one `source` is asked anew, for parts of 256 × 256 cells counted from its corner, or less at its edges,
+ * The land of `source` with `by` × `by` of its cells in each: the terrain that most of them have, but rivers and roads, and the walls, gates and ferries that are not `small`, wherever they are,
+ * one cell wide unless they were wider than `by`. Houses show where they are a third of a cell, and in a cell that has more of them than any beside it, but for one with a gate or a ferry. It is unseen
+ * where most of it is. A part has the same cells whichever others are asked for. For each one `source` is asked anew, for parts of 256 × 256 cells counted from its corner, or less at its edges,
  * four at once at most; nothing of them is kept. `by` is an odd number, so that the rows stand as those of `source` do.
  */
 export function fartherSource(source: CellSource, by: number): FartherSource {
@@ -154,7 +155,7 @@ class Tally {
         GROUP.gate, GROUP.ferry, ...isBuilt[cell] ? [GROUP.houses] : [],
         ...road[cell] ? [GROUP.road, GROUP.houses] : [], ...river[cell] ? [GROUP.river] : [], ...wall[cell] ? [GROUP.wall] : [],
         // Where a line is all there is it shows as wide as it is.
-        GROUP.land, GROUP.river, GROUP.road, GROUP.wall, GROUP.houses, GROUP.jetty,
+        GROUP.land, GROUP.river, GROUP.road, GROUP.wall, GROUP.houses, GROUP.jetty, GROUP.yard,
       ];
       return most[shown.find(group => most[group][cell] >= 0)!][cell];
     };

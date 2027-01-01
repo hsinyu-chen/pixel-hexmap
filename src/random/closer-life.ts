@@ -2,10 +2,10 @@ import { farFrom, type MapPoint } from '../hex-layout.js';
 import { QUARTER_ZONES, type QuarterKind, type QuarterZone } from '../quarter-kinds.js';
 import { clamp, recalled } from '../tile-values.js';
 import { Chance } from './chance.js';
-import type { CloserJob, Lever } from './closer-job.js';
+import type { CloserJob, JobQuarter, Lever } from './closer-job.js';
 import type { Slot } from './closer-looks.js';
 import { QUARTER_PLANS, summed, type QuarterPlan } from './closer-quarters.js';
-import type { Makeup, Ward } from './closer-wards.js';
+import { thirdOf, type Makeup, type Ward } from './closer-wards.js';
 
 /** What life is like somewhere in a city, each from 0 to 1: what is there comes of these. */
 export const LIFE = ['wealth', 'crowding', 'bustle', 'disorder', 'grime'] as const;
@@ -56,8 +56,24 @@ const [SHOPS, BUSY] = [summed({ shop: 0.07, inn: 0.02, traders: 0.01 }), 0.45];
 
 /** The wealth and the crowding that the houses of a quarter are for. */
 const HOUSES: Partial<Record<Slot, readonly [wealth: number, crowding: number]>> = {
-  gardens: [0.85, 0.15], grand: [0.8, 0.55], slated: [0.65, 0.6], homes: [0.55, 0.3], warm: [0.5, 0.5], terraces: [0.5, 0.7], city: [0.42, 0.55], rows: [0.35, 0.75], older: [0.3, 0.6], lanes: [0.35, 0.85], dark: [0.22, 0.7], poorer: [0.12, 0.45],
+  gardens: [0.85, 0.15], outlying: [0.8, 0.05], grand: [0.8, 0.55], slated: [0.65, 0.6], homes: [0.55, 0.3], loose: [0.6, 0.35], close: [0.4, 0.35], warm: [0.5, 0.5], terraces: [0.5, 0.7], city: [0.42, 0.55], rows: [0.35, 0.75], older: [0.3, 0.6], lanes: [0.35, 0.85], dark: [0.22, 0.7], poorer: [0.12, 0.45],
 };
+/** What houses there are in quarters of a kind, by the three sorts of wards, of which none is beside another of the same: small ones stand in one of them, so that they are never all there is far around. Any other kind has those of its plan. */
+const HOUSES_IN: Partial<Record<QuarterKind, readonly (readonly Slot[])[]>> = {
+  fine: [['gardens'], ['grand'], ['outlying', 'loose']],
+  ordinary: [['homes', 'terraces'], ['warm', 'rows', 'close'], ['city', 'slated', 'loose']],
+  poor: [['dark'], ['poorer'], ['older']],
+  old: [['lanes'], ['older'], ['rows']],
+  shops: [['grand'], ['warm'], ['slated']],
+  market: [['warm'], ['city'], ['rows']],
+  works: [['works'], ['works', 'dark'], ['works', 'rows']],
+  station: [['rows'], ['city'], ['terraces']],
+  learning: [['slated'], ['grand'], ['terraces']],
+};
+/** How much worse than the best the houses of a ward can suit it, so that it has others than those beside it, and how much is left to chance in that. */
+const [WORSE, CHANCE] = [0.3, 0.2];
+/** There is a second sort of houses where hills and hollows of so many cells across are over this. */
+const [PATCH, OVER] = [10, 0.3];
 
 /** How much of the whole range a lever at its end changes. */
 const MOST = 0.5;
@@ -72,7 +88,9 @@ const MOODS = [30, 22, 26, 30] as const;
 export class Lived implements Makeup {
   private readonly moods;
   private readonly seats;
+  private readonly patches;
   private readonly lifeOf = recalled(Infinity, (ward: Ward) => this.lifeIn(ward));
+  private readonly sortsOf = recalled(Infinity, (ward: Ward) => recalled(Infinity, (kind: QuarterKind) => this.sortsIn(ward, kind)));
   private readonly ownKindOf = recalled(Infinity, (ward: Ward) => this.kindIn(ward));
   private readonly kindsInZones = new Map(QUARTER_ZONES.map(zone => [zone, recalled(Infinity, (ward: Ward) => this.kindAmong(ward, ZONES[zone]))]));
 
@@ -83,23 +101,39 @@ export class Lived implements Makeup {
     const chance = new Chance(`${job.seed} life`, job.corner);
     this.moods = MOODS.map(size => chance.hills(size, 0));
     this.seats = SEATED.map(kind => ({ kind, ...SEATS[kind], rollOf: chance.rollsAt() }));
+    this.patches = chance.hills(PATCH, 0);
   }
 
   kindOf(ward: Ward, zone?: QuarterZone): QuarterKind {
     return (zone ? this.kindsInZones.get(zone)! : this.ownKindOf)(ward);
   }
 
-  housesOf(ward: Ward, kind: QuarterKind): Slot {
-    const { wealth, crowding } = this.lifeOf(ward);
-    return leastOf(QUARTER_PLANS[kind].houses.map(({ one }) => one), (slot, i) => {
-      const [rich, close] = HOUSES[slot] ?? [0.5, 0.5];
-      return farFrom({ x: wealth, y: crowding * 0.8 }, { x: rich, y: close * 0.8 }) + (ward.look * (i + 3) * 7.3) % 1 * 0.3;
-    });
+  housesOf(ward: Ward, kind: QuarterKind, at: MapPoint): Slot {
+    const [first, second] = this.sortsOf(ward)(kind);
+    return first !== second && this.patches(at) > OVER ? second : first;
   }
 
   amongOf(ward: Ward, kind: QuarterKind, zone?: QuarterZone): QuarterPlan['among'] {
     const hasShops = ZONES.homes.includes(kind) && (zone ? zone === 'mixed' : this.lifeOf(ward).bustle > BUSY);
     return hasShops ? SHOPS : QUARTER_PLANS[kind].among;
+  }
+
+  /** The sort that most houses of a kind are of in a ward, another one than in the wards beside it where more than one suits it, and the one that the others are of. */
+  private sortsIn(ward: Ward, kind: QuarterKind): readonly [first: Slot, second: Slot] {
+    const { wealth, crowding } = this.lifeOf(ward);
+    const sorts = HOUSES_IN[kind] ?? QUARTER_PLANS[kind].houses.map(({ one }) => [one]);
+    const all = [...new Set(sorts.flat())];
+    const offs = new Map(all.map(slot => {
+      const [rich, close] = HOUSES[slot] ?? [0.5, 0.5];
+      return [slot, farFrom({ x: wealth, y: crowding * 0.8 }, { x: rich, y: close * 0.8 })];
+    }));
+    const least = Math.min(...offs.values());
+    const fit = all.filter(slot => offs.get(slot)! <= least + WORSE);
+    const suiting = (slots: readonly Slot[]) => leastOf(slots, slot => offs.get(slot)! + (ward.look * (all.indexOf(slot) + 3) * 7.3) % 1 * CHANCE);
+    const own = sorts[thirdOf(ward) % sorts.length].filter(slot => fit.includes(slot));
+    const first = suiting(own.length > 0 ? own : fit);
+    const others = fit.filter(slot => slot !== first);
+    return [first, others.length > 0 ? suiting(others) : first];
   }
 
   /** What the settings have in a town of which it is said what it is. */
@@ -156,6 +190,16 @@ export class Lived implements Makeup {
   }
 }
 
+/** Whether there is only one ward of a kind here and there. */
+export function isSeldom(kind: QuarterKind): boolean {
+  return kind in SEATS;
+}
+
+/** The kinds that a quarter of the settings can have in it, whatever life is like there. */
+export function mayBe({ kind, zone }: Pick<JobQuarter, 'kind' | 'zone'>): readonly QuarterKind[] {
+  return kind ? [kind] : zone ? ZONES[zone] : [];
+}
+
 function lifeFrom(of: (name: typeof LIFE[number]) => number): Life {
   return Object.fromEntries(LIFE.map(name => [name, clamp(of(name), 0, 1)])) as Record<typeof LIFE[number], number>;
 }
@@ -177,6 +221,6 @@ function likest(own: Life, kinds: readonly QuarterKind[]): QuarterKind {
   return leastOf(usual.length > 0 ? usual : kinds, kind => offFrom(own, LIFE_OF[kind]));
 }
 
-function leastOf<T>(items: readonly T[], of: (item: T, at: number) => number): T {
-  return items.map((item, i) => ({ item, value: of(item, i) })).reduce((best, one) => (one.value < best.value ? one : best)).item;
+export function leastOf<T>(items: readonly T[], of: (item: T) => number): T {
+  return items.map(item => ({ item, value: of(item) })).reduce((best, one) => (one.value < best.value ? one : best)).item;
 }

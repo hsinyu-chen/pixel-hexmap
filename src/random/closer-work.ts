@@ -3,8 +3,10 @@ import { crossingsIn, middleOf, streetFor } from './closer-bridges.js';
 import type { Laid } from './closer-cells.js';
 import { TAKEN } from './closer-taken.js';
 import { spotOf, type Spot } from './closer-drawn.js';
-import type { CloserJob, JobQuarter, Lever } from './closer-job.js';
 import { ferriesFor } from './closer-ferries.js';
+import { groupsIn, putGroup } from './closer-groups.js';
+import type { CloserJob, JobGroup, JobQuarter, Lever } from './closer-job.js';
+import type { Slot } from './closer-looks.js';
 import { bridgesFor, type BridgeWish } from './closer-named.js';
 import { Stands, type Rows } from './closer-stands.js';
 import type { Water } from './closer-towns.js';
@@ -40,7 +42,8 @@ export interface Plan {
   /** What is said of life there; none where the wards go by how far out they are. */
   readonly life: readonly Lever[] | undefined;
   readonly grounds: readonly (Place & { readonly look: number; readonly middle: MapPoint; readonly far: number })[];
-  readonly buildings: readonly (Place & { readonly look: number })[];
+  /** Each with what is the same building in a group; null for none. */
+  readonly buildings: readonly (Place & { readonly look: number; readonly slot: Slot | null })[];
   readonly spots: readonly Place[];
 }
 
@@ -48,6 +51,9 @@ export interface Plan {
 export interface Work extends Pick<CloserJob, 'bridges' | 'unbridged' | 'landings' | 'crossings'> {
   /** Where houses are that the first map does not have. */
   readonly homes: Rows;
+  readonly groups: readonly JobGroup[];
+  /** The quarters that have one in their middle. */
+  readonly grouped: ReadonlySet<Place>;
   /** Where each thing is; null for one that has no room, and none for one that is too far away to tell. */
   readonly found: ReadonlyMap<Place, Spot | null>;
 }
@@ -59,13 +65,18 @@ interface Site {
   /** Where its middle is on the closer map, and how far its outermost houses are from there, in cells of that. */
   readonly middle: MapPoint;
   readonly radius: number;
-  /** The land around with houses in further cells, and the number of the settlement there. */
-  readonly layOut: (homes: Rows) => { readonly laid: Laid; readonly town: number };
+  /** Whether it has groups of buildings. */
+  readonly isGrouped: boolean;
+  /** The land around with houses in further cells, and with the quarters where they are if that is known, and the number of the settlement there. */
+  readonly layOut: (homes: Rows, found?: Work['found']) => { readonly laid: Laid; readonly town: number; readonly quarters: readonly JobQuarter[] };
 }
 
-export function workOn({ plans, isByWater, middle, radius, layOut }: Site): Work {
-  let { laid, town } = layOut([]);
+export function workOn({ plans, isByWater, middle, radius, isGrouped, layOut }: Site): Work {
   const found = new Map<Place, Spot | null>();
+  const inOrder = plans.flatMap(plan => plan.quarters);
+  /** Whether groups of buildings have to wait until it is known where the quarters are. */
+  const isWaiting = isGrouped && inOrder.length > 0;
+  let { laid, town, quarters: inJob } = layOut([], isGrouped && !isWaiting ? found : undefined);
   const cellOf = ({ spot }: Place): number | null => {
     const cell = laid.cellAt(spot);
     return cell !== null && laid.isInPart(cell) ? cell : null;
@@ -84,7 +95,6 @@ export function workOn({ plans, isByWater, middle, radius, layOut }: Site): Work
 
   const before = new Stands(laid, town);
   const settledAt: number[] = [];
-  const inOrder = plans.flatMap(plan => plan.quarters);
   const wishAt = (at: number, place: Place) => ({ at, inland: at, by: place.by, isIn: false, isClose: closeFor(place) });
   const ashore = new Set<Place>(inOrder.filter(place => {
     const at = cellOf(place);
@@ -111,13 +121,28 @@ export function workOn({ plans, isByWater, middle, radius, layOut }: Site): Work
     const cell = laid.cellAt(spotOf({ x: own.x + to.x - from.x, y: own.y + to.y - from.y }));
     return cell !== null && laid.isInPart(cell) ? cell : at;
   };
-  const settled = before.hasHouses ? quarters.filter(({ place }) => place.isIn).map(({ cell }) => ({ cell, homes: before.around(cell, AROUND_QUARTER * radius) })) : [];
+  const settled = before.hasHouses ? quarters.filter(({ place }) => place.isIn).map(({ place, cell }) => ({ place, cell, homes: before.around(cell, AROUND_QUARTER * radius) })) : [];
   const homes = before.rowsOf([...new Set([...settled.flatMap(one => one.homes), ...isByWater ? before.toWater() : []])]);
-  if (homes.length > 0) ({ laid, town } = layOut(homes));
+  if (homes.length > 0 || isWaiting) ({ laid, town, quarters: inJob } = layOut(homes, isGrouped ? found : undefined));
+
+  const wishOf = (at: number, place: Place) => ({ at, inland: withQuarter(at, place), by: place.by, isIn: place.isIn, isClose: closeFor(place) });
+  const settleNamed = (stands: Stands, isThere: (place: Place) => boolean) => ({
+    buildings: settle(plans.flatMap(plan => plan.buildings).filter(place => !isThere(place)), (at, place) => stands.building(wishOf(at, place))),
+    spots: settle(plans.flatMap(plan => plan.spots), (at, place) => stands.spot(wishOf(at, place))),
+  });
+  // Where they are without any group is where a group makes room for them.
+  const named = isGrouped ? settleNamed(new Stands({ ...laid, taken: laid.taken.slice() }, town), () => false) : null;
+  const built = [...named?.buildings.map(({ place: { slot }, cell }) => ({ slot, cell })) ?? [], ...laid.buildings.flatMap(one => (one ? [{ slot: null, cell: one.cell }] : []))];
+  const groups = named ? groupsIn(
+    laid, town, inJob.map((quarter, i) => ({ ...quarter, heart: quarters.find(({ place }) => place === inOrder[i])?.cell ?? null })), built, named.spots.map(({ cell }) => cell),
+  ) : [];
+  const grouped = new Set<Place>(groups.flatMap(({ quarter }) => (quarter < 0 ? [] : [inOrder[quarter]])));
+  const leaders = new Map(groups.flatMap(({ leader }) => (leader < 0 ? [] : [[named!.buildings[leader].place as Place, named!.buildings[leader].cell] as const])));
+  const shut = new Set([...groups.flatMap(({ cells }) => cells), ...built.map(({ cell }) => cell)]);
 
   const isStreet = (cell: number) => laid.isInPart(cell) && laid.taken[cell] === TAKEN.road;
   const isBuilt = (cell: number) => laid.builtAt(cell) === town;
-  const wayIn = { isStreet, isBuilt, isDry: (cell: number) => laid.isInPart(cell) && laid.isDry(cell) && !laid.walls.has(cell), isHome: (cell: number) => laid.taken[cell] === TAKEN.houses && isBuilt(cell) };
+  const wayIn = { isStreet, isBuilt, isDry: (cell: number) => laid.isInPart(cell) && laid.isDry(cell) && !laid.walls.has(cell) && !shut.has(cell), isHome: (cell: number) => laid.taken[cell] === TAKEN.houses && isBuilt(cell) };
   const wanted = plans.flatMap(plan => plan.crossings).flatMap(place => {
     const at = cellOf(place);
     return at === null ? [] : [{ place, at }];
@@ -126,21 +151,23 @@ export function workOn({ plans, isByWater, middle, radius, layOut }: Site): Work
   const isFirm = wanted.length > 0 ? new Stands(laid, town).isFirm : () => false;
   const byBridge = wanted.filter(({ place }) => !place.isFerry);
   const over = bridgesFor(laid, byBridge.map(wishFor), isFirm);
-  const named = byBridge.flatMap(({ place }, i) => (over[i] ? [{ place, bridge: over[i] }] : []));
-  for (const { bridge } of named) for (const cell of bridge.over) laid.taken[cell] = TAKEN.road;
+  const asked = byBridge.flatMap(({ place }, i) => (over[i] ? [{ place, bridge: over[i] }] : []));
+  for (const { bridge } of asked) for (const cell of bridge.over) laid.taken[cell] = TAKEN.road;
   const { bridges, unbridged, ways, roads } = town < 0 ? { bridges: [], unbridged: [], ways: [], roads: new Set<number>() } : crossingsIn(
-    laid, town, settled.filter(one => one.homes.length > 0).map(({ cell }) => cell), named.map(({ bridge }) => bridge), plans.find(one => one.bridges !== undefined)?.bridges,
+    laid, town, [...settled.filter(one => one.homes.length > 0 && !grouped.has(one.place)).map(({ cell }) => cell), ...groups.map(({ door }) => door)], asked.map(({ bridge }) => bridge), shut, plans.find(one => one.bridges !== undefined)?.bridges,
   );
   for (const spot of bridges) laid.taken[laid.cellAt(spot)!] = TAKEN.road;
   for (const spot of unbridged) laid.taken[laid.cellAt(spot)!] = TAKEN.river;
+  for (const { group } of groups) putGroup(laid, group);
+  for (const cell of leaders.values()) laid.taken[cell] = TAKEN.building;
   const known = laid.crossings();
   const said = plans.find(one => one.bridgeLook >= 0)?.bridgeLook;
   const sized = known.filter(one => one.over.some(cell => roads.has(cell)) && !one.over.some(cell => laid.bridges.has(cell)));
   // Streets along the river can keep a new one from being known by its roads.
   const unknown = ways.filter(way => !known.some(one => one.over.some(cell => way.over.includes(cell))));
   const others = said === undefined ? unknown : [...ways, ...sized];
-  const crossings = [...named.map(({ place, bridge }) => ({ bridge, look: place.look })), ...others.map(bridge => ({ bridge, look: said ?? -1 }))].map(({ bridge, look }) => ({ cells: bridge.over.map(laid.spotAt), look }));
-  for (const { place, bridge } of named) found.set(place, laid.spotAt(middleOf(bridge.over)));
+  const crossings = [...asked.map(({ place, bridge }) => ({ bridge, look: place.look })), ...others.map(bridge => ({ bridge, look: said ?? -1 }))].map(({ bridge, look }) => ({ cells: bridge.over.map(laid.spotAt), look }));
+  for (const { place, bridge } of asked) found.set(place, laid.spotAt(middleOf(bridge.over)));
 
   const byFerry = wanted.filter(({ place }) => place.isFerry);
   const landings: { readonly at: Spot; readonly look: number }[] = [];
@@ -162,10 +189,8 @@ export function workOn({ plans, isByWater, middle, radius, layOut }: Site): Work
     }
   });
   const stands = new Stands(laid, town);
-  const wishOf = (at: number, place: Place) => ({ at, inland: withQuarter(at, place), by: place.by, isIn: place.isIn, isClose: closeFor(place) });
-  settle(plans.flatMap(plan => plan.buildings), (at, place) => stands.building(wishOf(at, place)));
-  settle(plans.flatMap(plan => plan.spots), (at, place) => stands.spot(wishOf(at, place)));
+  settleNamed(stands, place => leaders.has(place));
   // One without water is a name on the land.
   settle(wanted.map(({ place }) => place).filter(place => !found.has(place)), (at, place) => stands.spot(wishOf(at, place)));
-  return { bridges: [...bridges, ...streets], unbridged, landings, crossings, homes, found };
+  return { bridges: [...bridges, ...streets], unbridged, landings, crossings, homes, groups: groups.map(({ group }) => group), grouped, found };
 }

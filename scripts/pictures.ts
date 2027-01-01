@@ -199,12 +199,12 @@ function lives(): void {
   gallery('docs/life.png', LIVES, 3, { width, height }, ([name]) => [name], (sheet, [, ...life], left, top) => sheet.lay(drawn(life), left, top));
 }
 
-/** Three kilometres of a city by a river, all of one kind. */
+/** Three kilometres of a city by a river, all of one kind, with its groups of buildings. */
 function quarters(): void {
   const { map, places: [cell] } = riverside();
   const [cols, rows] = [20, 16];
   const pieceOf = (kind: QuarterKind) => {
-    const near = closerWorld({ map, cellSize: 5, seed: 3, towns: [{ cell, across: 8, quarters: [{ kind, at: { x: 0.1, y: -0.55 }, ...(kind === 'harbour' && { by: 'river' }) }] }] });
+    const near = closerWorld({ map, cellSize: 5, seed: 3, towns: [{ cell, across: 8, life: [], quarters: [{ kind, at: { x: 0.1, y: -0.55 }, ...(kind === 'harbour' && { by: 'river' }) }] }] });
     const { x, y } = closerTown(near.townJob(0)).quarters[0]!.at;
     // The middle of the harbour is some way from its water.
     const [right, down] = kind === 'harbour' ? [4, 1] : [0, 0];

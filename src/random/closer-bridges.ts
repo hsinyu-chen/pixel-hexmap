@@ -32,10 +32,10 @@ interface Stretch {
 }
 
 /**
- * The bridges in the settlement `town` of a part of the closer map: as many as `asked` where there is room for them, else by how long its banks are, with the roads that join them already. From each of `ends` there is a street to the rest of the town.
+ * The bridges in the settlement `town` of a part of the closer map: as many as `asked` where there is room for them, else by how long its banks are, with the roads that join them already. From each of `ends` there is a street to the rest of the town. No street goes through what is `shut`.
  * The `named` ones, which are roads there already, count among those that it has by its banks, but not among those `asked` for. They have streets to both ends.
  */
-export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, walls, builtAt }: Laid, town: number, ends: readonly number[], named: readonly Crossing[], asked?: number): Crossings {
+export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, walls, builtAt }: Laid, town: number, ends: readonly number[], named: readonly Crossing[], shut: ReadonlySet<number>, asked?: number): Crossings {
   const { neighbours, centres } = grid;
   const isOver = (cell: number) => taken[cell] === TAKEN.road && rivers.has(cell) && !isBarred(cell);
   const isRiver = (cell: number) => taken[cell] === TAKEN.river || isOver(cell);
@@ -149,7 +149,7 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
   function streetFrom(end: number): readonly number[] {
     const bank = bankOf[end];
     const isStreet = (cell: number) => bankOf[cell] === bank && (taken[cell] === TAKEN.road || paved.has(cell));
-    const reached = reach(grid, [end], (far, next) => (near[next] === bank ? far + (bankOf[next] === bank ? 1 : AROUND) : Infinity));
+    const reached = reach(grid, [end], (far, next) => (near[next] === bank && !shut.has(next) ? far + (bankOf[next] === bank ? 1 : AROUND) : Infinity));
     const street = reached.order.find(isStreet);
     if (street !== undefined) return wayBack(reached, street);
     if (bridgeheads.some(other => other !== end && bankOf[other] === bank)) return [end];
@@ -162,13 +162,19 @@ export function crossingsIn({ grid, spotAt, isInPart, taken, isBarred, rivers, w
   function streetOutOf(end: number, bridge?: Crossing): readonly number[] {
     const isStreet = (cell: number) => isInPart(cell) && (taken[cell] === TAKEN.road && !gone.has(cell) || paved.has(cell)) && !bridge?.over.includes(cell);
     const main = houses.reduce((best, many, bank) => (many > (houses[best] ?? 0) ? bank : best), -1);
-    return streetFor(grid, end, { isStreet, isDry, isBuilt: cell => bankOf[cell] >= 0, isHome: cell => bankOf[cell] === main });
+    return streetFor(grid, end, { isStreet, isDry: cell => isDry(cell) && !shut.has(cell), isBuilt: cell => bankOf[cell] >= 0, isHome: cell => bankOf[cell] === main });
   }
 }
 
 /** The street from the cell `end` to the nearest one there is, over dry land and rather where the town is built, or without any to the nearest cell that `isHome`; empty where there is no way to either. */
 export function streetFor(grid: Grid, end: number, { isStreet, isDry, isBuilt, isHome }: Readonly<Record<'isStreet' | 'isDry' | 'isBuilt' | 'isHome', (cell: number) => boolean>>): readonly number[] {
-  const reached = reach(grid, [end], (far, next) => (isStreet(next) || isDry(next) ? far + (isBuilt(next) ? 1 : 2) : Infinity));
+  let nearest = Infinity;
+  const reached = reach(grid, [end], (far, next) => {
+    const isOn = isStreet(next);
+    const at = isOn || isDry(next) ? far + (isBuilt(next) ? 1 : 2) : Infinity;
+    if (isOn) nearest = Math.min(nearest, at);
+    return at <= nearest ? at : Infinity;
+  });
   const to = reached.order.find(isStreet) ?? reached.order.find(isHome);
   return to === undefined ? [] : wayBack(reached, to);
 }

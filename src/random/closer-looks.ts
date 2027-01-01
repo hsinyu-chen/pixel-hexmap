@@ -20,6 +20,10 @@ export type Houses = 'city' | 'town';
 const BUILDINGS = [
   'market', 'traders', 'monument', 'tower', 'inn', 'arena', 'pavilion', 'factory', 'warehouse', 'palace', 'townhall', 'temple', 'academy', 'library', 'keep', 'barracks', 'mill', 'station', 'stable', 'shop', 'cathedral',
 ] as const satisfies readonly (Slot & BuildingKind)[];
+/** Whether a slot is a large building. */
+export function isBuilding(slot: Slot): boolean {
+  return BUILDINGS.some(one => one === slot);
+}
 /** How many of these there are of a look that is said of a town, and of one of {@link plainHouses}. */
 const [OF_TOWNS, OF_PLAIN] = [SLOT.grass, SLOT.manor];
 
@@ -71,7 +75,8 @@ function madeOf(look: TerrainLook): readonly TerrainLook[] {
   const parts = partsOf(look);
   const like = (other: KindLook): KindLook => (parts?.style ? { ...other, style: parts.style } : other);
   const city: KindLook = parts?.kind === 'city' || parts?.kind === 'town' ? { ...parts, kind: 'city' } : like({ kind: 'city' });
-  const ringOf = (kind: 'wall' | 'gate') => (parts && RING.includes(kindOf(parts)) ? { ...parts, kind } : like({ kind }));
+  // Those of a large building are small, and so no walls of a town from far away.
+  const ringOf = (kind: 'wall' | 'gate') => (parts && RING.includes(kindOf(parts)) ? { ...parts, kind } : like({ kind, size: 'small' }));
   const made: Readonly<Record<Exclude<Slot, 'own'>, KindLook>> = {
     road: like({ kind: 'road' }),
     bridge: like({ kind: 'bridge', ...(parts?.kind === 'track' && { size: 'small' }) }),
@@ -115,6 +120,13 @@ function madeOf(look: TerrainLook): readonly TerrainLook[] {
 export function styledAs(beside: TerrainLook, look: 'bridge' | 'ferry' | KindLook): KindLook {
   const [own, style] = [typeof look === 'string' ? { kind: look } : look, partsOf(beside)?.style];
   return style && !own.style ? { ...own, style } : own;
+}
+
+/** The slot that looks the same as a large building does in the style of a town; null for none. */
+export function buildingSlot(look: TerrainLook): Slot | null {
+  const parts = partsOf(look);
+  if (parts?.kind === 'manor') return 'manor';
+  return BUILDINGS.find(one => parts?.kind === 'structure' && parts.building === one) ?? null;
 }
 
 /** What houses a look has that does not say how close they stand; null for any other. */

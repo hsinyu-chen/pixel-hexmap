@@ -43,7 +43,7 @@ export class Stands {
     for (const piece of pieces) sizes.set(piece, (sizes.get(piece) ?? 0) + 1);
     const settled = new Set(pieces.filter((_, cell) => this.isHouse(cell)));
     this.hasHouses = settled.size > 0;
-    this.isFirm = cell => pieces[cell] >= 0 && (sizes.get(pieces[cell])! >= LEAST_LAND || settled.has(pieces[cell])) && !laid.walls.has(cell);
+    this.isFirm = cell => pieces[cell] >= 0 && (sizes.get(pieces[cell])! >= LEAST_LAND || settled.has(pieces[cell])) && !laid.walls.has(cell) && this.taken[cell] !== TAKEN.wall;
   }
 
   /** The cell that something without a building is at; null where nothing is dry. One that is to be by water of which there is none close by is where it would be without. */

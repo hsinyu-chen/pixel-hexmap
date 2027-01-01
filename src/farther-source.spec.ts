@@ -129,6 +129,15 @@ describe('fartherSource', () => {
     }
   });
 
+  it('has the land where a small wall and a small gate are, and a wall and a gate of their usual size wherever they are', async () => {
+    const [cols, rows] = [21, 21];
+    const ring = (cell: number) => Math.max(Math.abs(cell % cols - 10), Math.abs(Math.floor(cell / cols) - 10));
+    const cells = Array.from({ length: cols * rows }, (_, cell) => (ring(cell) !== 6 ? 0 : cell % cols === 10 ? 2 : 1));
+    const farWith = async (size?: 'small') => new Set(kindsOf(await mapOf(fartherSource(sourceOf({ cols, rows, looks: ['grass', { kind: 'wall', size }, { kind: 'gate', size }], cells }).source, 3))));
+    expect(await farWith()).toEqual(new Set(['grass', 'wall', 'gate']));
+    expect(await farWith('small')).toEqual(new Set(['grass']));
+  });
+
   it('has a river go on where a jetty is all of it that is in a cell', async () => {
     const [cols, rows] = [15, 15];
     const river = [[0, 2], [1, 2], [2, 2], [3, 2], [3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [3, 8], [3, 9], [3, 10], [3, 11], [3, 12], [3, 13], [3, 14]].map(([col, row]) => row * cols + col);

@@ -7,11 +7,11 @@ import { assertWhole, clamp, remembered } from '../tile-values.js';
 import { MOST_OFF, TOWN_CELL, bendOf, closerBend, coarserBy, finerBy } from './closer-bend.js';
 import { RAGGED, RIM, laidOut } from './closer-cells.js';
 import { spotOf, type DrawnCurve, type Spot } from './closer-drawn.js';
-import { VERSION, type CloserBend, type CloserJob, type Lever } from './closer-job.js';
+import { VERSION, type CloserBend, type CloserJob, type JobQuarter, type Lever } from './closer-job.js';
 import { FirstLand, terrainUnderBridges, withoutFerries } from './closer-land.js';
 import { LIFE } from './closer-life.js';
 import { WAY, curvesOf, linesOf, riversOf, type Curve } from './closer-lines.js';
-import { CloserLooks, SLOT, plainHouses, styledAs } from './closer-looks.js';
+import { CloserLooks, SLOT, buildingSlot, plainHouses, styledAs } from './closer-looks.js';
 import { ALONE, RING, gatheringsOf, settlementsOf, type Gathering, type Kind, type Settlement, type Water } from './closer-towns.js';
 import { assertPainting, listsOf, paintingsOn, placedPainting, type TownPainting } from './closer-painting.js';
 import { shoresOf } from './closer-shore.js';
@@ -34,9 +34,11 @@ const HALF_BRIDGE = 5;
 const REACH = 2;
 /** What `crossings` can be. */
 const CROSSINGS: readonly Kind[] = ['bridge', 'ferry'];
-const NO_WORK: Work = { bridges: [], unbridged: [], landings: [], crossings: [], homes: [], found: new Map() };
+const NO_WORK: Work = { bridges: [], unbridged: [], landings: [], crossings: [], homes: [], groups: [], grouped: new Set(), found: new Map() };
 /** How far from its middle something is still in a town, beside how far its outermost houses are. */
 const IN_TOWN = 1.3;
+/** How many cells from its middle a group of buildings goes at most. */
+const GROUP = 6;
 /** Points around the middle of a cell that all of it is in between. */
 const OUTLINE: readonly MapPoint[] = [[0, -0.75], [0.3, -0.55], [0.55, -0.37], [0.55, 0], [0.55, 0.37], [0.3, 0.55], [0, 0.75], [-0.3, 0.55], [-0.55, 0.37], [-0.55, 0], [-0.55, -0.37], [-0.3, -0.55]].map(([x, y]) => ({ x, y }));
 
@@ -232,7 +234,7 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
       quarters: quarters.map(one => ({ ...placeFor(one), look: one.look === undefined ? -1 : looks.add(one.look), kind: one.kind ?? null, plain: one.look === undefined ? null : plainHouses(one.look), middle: straightAt(one.at), ...(one.zone !== undefined && { zone: one.zone }), ...(one.size !== undefined && { far: one.size * unit }) })),
       life: life || quarters.some(({ zone, size }) => zone !== undefined || size !== undefined) ? (life ?? []).map(({ at, size, ...by }): Lever => ({ by, ...(at && { around: { middle: straightAt(at), far: size * unit } }) })) : undefined,
       grounds: grounds.map(({ at, look, size: far }) => ({ ...placeFor({ at }), middle: straightAt(at), far: far * unit, look: looks.add(look) })),
-      buildings: buildings.map(one => ({ ...placeFor(one), look: one.look === undefined ? -1 : looks.add(one.look) })),
+      buildings: buildings.map(one => ({ ...placeFor(one), look: one.look === undefined ? -1 : looks.add(one.look), slot: buildingSlot(one.look) })),
       spots: spots.map(placeFor),
       crossings: crossings.map(one => ({ ...placeFor(one), look: crossingOf(one.look), isFerry: kindOf(one.look) === 'ferry' })),
       bridgeLook: bridgeSize === undefined ? -1 : crossingOf({ kind: 'bridge', size: bridgeSize }),
@@ -242,8 +244,8 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
   /** What is painted over each of the `towns`. */
   const paintings = towns.map(({ painting }, place) => painting && placedPainting(painting, middles[place], look => looks.painted(look)));
   const isBuiltOn = new Set(plans.filter(({ buildings }) => buildings.length > 0).map(({ town }) => town));
-  const alone: readonly Building[] = [...kinds.keys()].filter(cell => ALONE.includes(kinds[cell]) && !isBuiltOn.has(settlements.of[cell]))
-    .map(cell => ({ at: spotOf(bend.closer(first.centres[cell])), town: -1, look: lookOf(cell) + SLOT.sized }));
+  const alone: readonly { readonly of: number; readonly building: Building }[] = [...kinds.keys()].filter(cell => ALONE.includes(kinds[cell]) && !isBuiltOn.has(settlements.of[cell]))
+    .map(cell => ({ of: settlements.of[cell], building: { at: spotOf(bend.closer(first.centres[cell])), town: -1, look: lookOf(cell) + SLOT.sized } }));
 
   function placedOf(list: readonly Curve[]): readonly PlacedCurve[] {
     const gathered = list.map(({ from, over, to }) => [from, over, to].map(point => bend.gathered(point)));
@@ -303,11 +305,12 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
     return { west, north, cols: east - west, rows: south - north };
   };
 
-  /** What is said of life in a settlement that is felt in some of it; nothing where its wards do not go by that. */
-  function lifeIn(town: number, flat: Extent): Pick<CloserJob['towns'][number], 'life'> {
+  /** What is said of life in a settlement; undefined where its wards do not go by that. */
+  function lifeOf(town: number): readonly Lever[] | undefined {
     const own = plansOf(town).flatMap(({ life }) => (life ? [life] : []));
-    return own.length === 0 ? {} : { life: own.flat().filter(({ around: circle }) => !circle || areTouching(wider(around([circle.middle]), circle.far), flat)) };
+    return own.length === 0 ? undefined : own.flat();
   }
+  const isFelt = ({ around: circle }: Lever, flat: Extent) => !circle || areTouching(wider(around([circle.middle]), circle.far), flat);
 
   /** What each settlement has for what the settings say. */
   const workOf = remembered((town: number): Work => {
@@ -317,12 +320,23 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
     // No river goes through the middle of a single cell of houses.
     const canHaveRiver = cells.length > 1 || own.some(({ bridges, bridgeLook }) => bridges !== undefined || bridgeLook >= 0);
     const { job, numberOf } = jobOf(areaAround(town), true);
-    if (!isByWater && !own.some(hasPlaces) && !(canHaveRiver && job.rivers.length > 0)) return NO_WORK;
-    return workOn({ plans: own, isByWater, middle: bend.closer(middle), radius: sizeOf({ houses, middle }) * by, layOut: homes => ({ laid: laidOut({ ...job, homes: homes.length > 0 ? [homesOf(town, numberOf(town), homes)] : [] }), town: numberOf(town) }) });
+    const number = numberOf(town);
+    const life = lifeOf(town);
+    const isGrouped = life !== undefined && job.towns[number].houses === 'city';
+    if (!isByWater && !own.some(hasPlaces) && !(canHaveRiver && job.rivers.length > 0) && !isGrouped) return NO_WORK;
+    const buildings = isGrouped ? alone.flatMap(one => (one.of === town ? [one.building] : [])) : [];
+    return workOn({
+      plans: own, isByWater, isGrouped, middle: bend.closer(middle), radius: sizeOf({ houses, middle }) * by,
+      layOut: (homes, found) => {
+        const quarters = found ? quartersOf(own, numberOf, found) : [];
+        const towns = found ? job.towns.map((one, i) => (i === number ? { ...one, life } : one)) : job.towns;
+        return { laid: laidOut({ ...job, quarters, towns, buildings, homes: homes.length > 0 ? [homesOf(town, number, homes)] : [] }), town: number, quarters };
+      },
+    });
   });
   /** The same for one of the `towns` where no settlement is. */
   const workAt = remembered((place: number): Work => (hasPlaces(plans[place])
-    ? workOn({ plans: [plans[place]], isByWater: false, middle: bend.closer(first.centres[plans[place].cell]), radius: 0, layOut: () => ({ laid: laidOut(jobOf(areaOf(-1, [plans[place]]), true).job), town: -1 }) }) : NO_WORK));
+    ? workOn({ plans: [plans[place]], isByWater: false, isGrouped: false, middle: bend.closer(first.centres[plans[place].cell]), radius: 0, layOut: () => ({ laid: laidOut(jobOf(areaOf(-1, [plans[place]]), true).job), town: -1, quarters: [] }) }) : NO_WORK));
 
   function homesOf(town: number, number: number, rows: Rows): CloserJob['homes'][number] {
     const { cells } = settlements.all[town];
@@ -330,9 +344,17 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
   }
 
   /** Where the middle of a quarter is as if nothing were bent. */
-  function middleOf(place: Plan['quarters'][number], { found }: Work): MapPoint {
+  function middleOf(place: Plan['quarters'][number], found: Work['found']): MapPoint {
     const spot = found.get(place);
     return !spot || spot[0] === place.spot[0] && spot[1] === place.spot[1] ? place.middle : bend.straightened(centerAt(...spot));
+  }
+
+  /** The quarters of some of the settings for a job, in which the settlements have the numbers of `numberOf`. */
+  function quartersOf(own: readonly Plan[], numberOf: (town: number) => number, found: Work['found'], grouped: Work['grouped'] = new Set()): readonly JobQuarter[] {
+    return own.flatMap(({ cell, town, quarters }) => quarters.map((place, quarter) => {
+      const { look, kind, plain, zone, far } = place;
+      return { cell, quarter, town: numberOf(town), look, kind, plain, middle: middleOf(place, found), ...(zone && { zone }), ...(far !== undefined && { far }), ...(grouped.has(place) && { hasGroup: true }) };
+    }));
   }
 
   /** The job for a part, bare of what the settlements have for what the settings say if it `isBare`, and the number that a settlement has in it. */
@@ -345,7 +367,7 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
     const buildings = isBare ? [] : [...plans.flatMap(({ town, buildings: own }) => own.flatMap((place): Building[] => {
       const at = works.find(one => one.town === town)?.work.found.get(place);
       return at === null ? [] : [{ at: at ?? place.spot, town: at ? null : town, look: place.look }];
-    })), ...alone].filter(({ at }) => isOn(at));
+    })), ...alone.map(({ building }) => building)].filter(({ at }) => isOn(at));
     const asked = [...extents.keys()].filter(cell => areTouching(extents[cell], flat)).map(land.askedFor);
     const cells = inOrder(asked.flatMap(one => one.cells));
     const ids = inOrder([...cells.flatMap(cell => [settlements.of[cell], settlements.walledIn[cell]]), ...buildings.map(({ town }) => town ?? -1), ...works.filter(({ work }) => work.homes.length > 0).map(({ town }) => town)]).filter(id => id >= 0);
@@ -353,6 +375,7 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
     const lands = new Map(asked.flatMap(one => one.lands).map(one => [`${one[0]} ${one[1]}`, one]));
     const near = (list: readonly PlacedCurve[]) => list.filter(curve => areTouching(curve.flat, wider(flat, 1)) && areTouching(curve.extent(), wider(whole, by / 2))).map(({ drawn }) => drawn);
     const [rivers, walls, roads] = [near(placed.rivers), near(placed.walls), near(placed.roads)];
+    const groups = works.flatMap(({ work }) => work.groups).filter(({ at: [col, row] }) => col >= whole.west - GROUP && row >= whole.north - GROUP && col < whole.east + GROUP && row < whole.south + GROUP);
     const homes = works.map(({ town, work }) => homesOf(town, numberOf(town), work.homes.filter(([row, west, east]) => row >= whole.north && row < whole.south && east >= whole.west && west < whole.east))).filter(({ rows }) => rows.length > 0);
     const seen = inOrder([...cells.map(lookOf), ...[...rivers, ...walls, ...roads].map(([, , , , , , look]) => look), ...homes.map(({ look }) => look)]).filter(look => look >= 0);
     const job: CloserJob = {
@@ -363,7 +386,7 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
       towns: ids.map(id => ({ id, ...settlements.all[id] })).map(({ id, cells: all, middle, houses, heart }) => ({
         middle: bend.gathered(middle), far: sizeOf({ houses, middle }), heart: [heart % first.cols, Math.floor(heart / first.cols)],
         houses: all.some(cell => kinds[cell] === 'town') && !all.some(cell => kinds[cell] === 'city') ? 'town' : 'city',
-        ...(!isBare && lifeIn(id, flat)),
+        ...(!isBare && lifeOf(id) && { life: lifeOf(id)!.filter(lever => isFelt(lever, flat)) }),
       })),
       gatherings: gatherings.filter(gathering => areTouching(gatheringExtent(gathering), wider(flat, REACH))),
       slides: slides.filter(slide => areTouching(slideExtent(slide), wider(flat, REACH))),
@@ -372,11 +395,9 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
       unbridged: works.flatMap(({ work }) => work.unbridged).filter(isOn),
       landings: works.flatMap(({ work }) => work.landings).filter(({ at }) => isOn(at)),
       crossings: works.flatMap(({ work }) => work.crossings).map(({ cells: over, look }) => ({ cells: over.filter(isOn), look })).filter(one => one.cells.length > 0),
-      quarters: isBare ? [] : plans.filter(({ town }) => ids.includes(town)).flatMap(({ cell, town, quarters }) => quarters.map((place, quarter) => {
-        const { look, kind, plain, zone, far } = place;
-        return { cell, quarter, town: numberOf(town), look, kind, plain, middle: middleOf(place, workOf(town)), ...(zone && { zone }), ...(far !== undefined && { far }) };
-      })),
+      quarters: isBare ? [] : plans.filter(({ town }) => ids.includes(town)).flatMap(plan => quartersOf([plan], numberOf, workOf(plan.town).found, workOf(plan.town).grouped)),
       grounds: plans.flatMap(({ grounds }) => grounds).filter(({ middle, far }) => areTouching(wider(around([middle]), far * (1 + 2 * RAGGED)), flat)).map(({ middle, far, look }) => ({ middle, far, look })),
+      ...(groups.length > 0 && { groups }),
       buildings: buildings.map(({ at, town, look }) => ({ at, town: town === null ? null : numberOf(town), look })),
     };
     return { job, numberOf };
