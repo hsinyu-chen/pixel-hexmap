@@ -112,12 +112,13 @@ class Layout {
     const find = (id: string | null | undefined) => left.find(room => room.id !== null && room.id === id);
     const outerOf = ({ id }: WantedRoom) => find(this.floor.ties.insideOf(id));
     const besideOf = ({ id }: WantedRoom) => this.wishOf(id)?.beside;
-    const isTied = (room: WantedRoom, others: readonly Pick<Block, 'id'>[]) => others.some(({ id }) => this.floor.ties.between(room.id, id) !== null);
+    const isTied = ({ id: own }: WantedRoom, others: readonly Pick<Block, 'id'>[]) => others.some(({ id }) => this.floor.ties.between(own, id) !== null);
     const all = [...this.blocks, ...rooms];
+    const isJoined = (room: WantedRoom) => !!room.over || isTied(room, all);
     while (left.length > 0) {
-      let next = left.find(room => ordered.some(({ id }) => id !== null && id === besideOf(room)) && !isTied(room, left)) ?? left.find(room => isTied(room, all)) ?? left[0];
+      let next = left.find(room => ordered.some(({ id }) => id !== null && id === besideOf(room)) && !isTied(room, left)) ?? left.find(isJoined) ?? left[0];
       const seen = new Set<WantedRoom>();
-      for (let at: WantedRoom | undefined = next; at && !seen.has(at); at = outerOf(at) ?? (isTied(at, all) ? undefined : find(besideOf(at)))) seen.add(next = at);
+      for (let at: WantedRoom | undefined = next; at && !seen.has(at); at = outerOf(at) ?? (isJoined(at) ? undefined : find(besideOf(at)))) seen.add(next = at);
       for (let outer = outerOf(next); outer; outer = outerOf(outer)) next = outer;
       left.splice(left.indexOf(next), 1);
       ordered.push(next);

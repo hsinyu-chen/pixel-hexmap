@@ -199,6 +199,8 @@ describe('housePlan', () => {
         expect(wells).toEqual([wells[0], wells[0]]);
         expect(wells[0]).toHaveLength(1);
       }
+      const [living] = roomsOf(housePlan({ rooms: other('0 stairs 3', 'living'), before })).filter(({ id }) => id === '0 stairs 3');
+      expect(living.width * living.height).toBeGreaterThan(9_000);
       const plain = housePlan({ rooms: INN, seed });
       const told = housePlan({ rooms: INN.map(room => (room.id === '1 bedroom 0' ? { ...room, kind: 'stairs' as const } : room)), before: plain });
       expectSound(told);

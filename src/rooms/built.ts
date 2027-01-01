@@ -200,9 +200,9 @@ function clearedFor(stairs: Box | boolean, draft: Draft): Draft {
   return gone.length === 0 ? draft : { ...draft, placed: left, doors: keptDoors({ rooms: placed, doors }, room => left.indexOf(room)), wanted: [...wanted, ...gone.map(unplaced)] };
 }
 
-/** A room that has to go out of the way of another. A corridor that nobody told of is made anew. */
+/** A room that has to go out of the way of another. A corridor that nobody told of is made anew, and so is a room that has become one of another kind. */
 export function unplaced(room: PlacedRoom): UnplacedRoom {
-  return { id: room.id, kind: room.kind, ...(room.id !== null && { was: room }) };
+  return { id: room.id, kind: room.kind, ...(room.id !== null && room.things && { was: room }) };
 }
 
 /** The doors of a floor between rooms that stay, by their new places. */

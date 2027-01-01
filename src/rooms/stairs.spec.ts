@@ -138,6 +138,16 @@ it('leaves a way from each door to the others and to the floor before the stairs
   }
 });
 
+it('are there for a room beside others that are joined by doors', () => {
+  const rooms: readonly HouseRoom[] = [{ id: 'hall', kind: 'hall' }, { id: 'bed', kind: 'bedroom', floor: 1, joins: [stairs('hall')] }, { id: 'library', kind: 'library', floor: 1 }, { id: 'study', kind: 'study', floor: 1, joins: [{ to: 'library', by: 'door' }] }];
+  for (const seed of SEEDS) {
+    for (const beside of [undefined, 'library']) {
+      const plan = housePlan({ rooms: rooms.map(room => (room.id === 'bed' ? { ...room, beside } : room)), seed });
+      expect([missingWays(plan), wellsIn(plan)]).toEqual([[], []]);
+    }
+  }
+});
+
 describe('the stairwell', () => {
   const on = (floor: number, ...ids: readonly string[]): readonly HouseRoom[] => ids.map(id => ({ id, kind: 'room', floor }));
   it('leads to the floors that no stairs were told to, and to those between', () => {
