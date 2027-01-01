@@ -115,6 +115,7 @@ export const OASIS_TILES = {
     roofs: ['#f2d49a', '#e8c384', '#deb272', '#f7dfae', '#d2a264', '#ecca8e'],
     signs: ['#d8573c', '#2f93b0', '#e8b04a'],
     shines: [LAMPLIGHT, '#ffb450'],
+    lanes: { base: '#eedcb4', layers: [{ pattern: 'grains', color: '#f7e9c8', size: 1, amount: 2 }, { pattern: 'bricks', color: '#d3b986', size: 3, amount: 5 }], edge: '#a07c4e' },
     storeys: 2,
     width: 9,
   }, [{ ...MARKET_TENT, amount: 6 }, drawn('domed house', 6, { ...CLAY, ...DOME }, [

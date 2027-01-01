@@ -168,6 +168,7 @@ export const CYBERPUNK_TILES = {
     roofs: ['#343a58', '#3a3f5e', '#2c3150'],
     windows: ['#e9f2ff', '#9fd9e8', '#ffd9a0'],
     signs: ['#2de2e6', '#a03cd8', '#2a86d0', '#ff3f7f', '#ff5a4a', '#47f0a8'],
+    lanes: { base: '#222b40', layers: [{ pattern: 'plates', color: '#33415f', size: 5, amount: 5 }], edge: '#2f6f8a' },
     storeys: 12,
     width: 8,
   }),

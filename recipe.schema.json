@@ -44,10 +44,6 @@
               "color": {
                 "$ref": "#/$defs/color"
               },
-              "lit": {
-                "$ref": "#/$defs/color",
-                "description": "The colour it has instead while a filter whose `lights` are 0.5 or more lies over the whole map, as at night."
-              },
               "size": {
                 "type": "integer",
                 "minimum": 1,
@@ -61,6 +57,10 @@
                 "maximum": 9,
                 "default": 4,
                 "description": "From 1, sparse, to 9, dense."
+              },
+              "lit": {
+                "$ref": "#/$defs/color",
+                "description": "The colour it has instead while a filter whose `lights` are 0.5 or more lies over the whole map, as at night."
               }
             },
             "description": "A pattern of one colour over the ground."
@@ -245,6 +245,67 @@
           },
           "minItems": 1,
           "description": "The colours of the signs of shops, each a lit band over a bright glass front: about every fifth `flat` building has one for its ground floor, and most of the high ones among them. None without it."
+        },
+        "lanes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "base"
+          ],
+          "properties": {
+            "base": {
+              "$ref": "#/$defs/color"
+            },
+            "layers": {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pattern",
+                  "color"
+                ],
+                "properties": {
+                  "pattern": {
+                    "enum": [
+                      "grains",
+                      "blotches",
+                      "waves",
+                      "cracks",
+                      "bricks",
+                      "plates",
+                      "stripes",
+                      "dots"
+                    ]
+                  },
+                  "color": {
+                    "$ref": "#/$defs/color"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16,
+                    "default": 5,
+                    "description": "From 1, fine, to 16, coarse."
+                  },
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9,
+                    "default": 4,
+                    "description": "From 1, sparse, to 9, dense."
+                  }
+                }
+              },
+              "description": "Patterns over the base, the last one on top."
+            },
+            "edge": {
+              "$ref": "#/$defs/color",
+              "description": "The colour of the ground along them, as a kerb; that of all the ground without it."
+            }
+          },
+          "description": "What the lanes between them are paved with; the ground, a little lighter between pitched roofs, without it."
         },
         "storeys": {
           "type": "integer",

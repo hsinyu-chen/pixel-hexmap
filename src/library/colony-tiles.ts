@@ -140,6 +140,7 @@ export const COLONY_TILES = {
       windows: ['#8fe0f0'],
       shines: [LIGHT.window, '#ffd98a', '#c8f0ff'],
       signs: ['#f08a2c'],
+      lanes: { base: '#d2cabe', layers: [{ pattern: 'plates', color: '#b8afa2', size: 5, amount: 5 }], edge: '#d98f4a' },
       storeys: 1,
       width: 12,
     }, [{ ...SOLAR_FIELD, amount: 3 }]),

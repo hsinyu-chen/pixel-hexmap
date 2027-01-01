@@ -101,6 +101,11 @@ export class LanePlan {
     return this.pieceAt(col, row).lane[(y - row * CELL_SIDE) * CELL_SIDE + x - col * CELL_SIDE] === 1;
   }
 
+  /** Whether one of the four pixels around is on a lane. */
+  isBesideLane(x: number, y: number): boolean {
+    return this.isLane(x - 1, y) || this.isLane(x + 1, y) || this.isLane(x, y - 1) || this.isLane(x, y + 1);
+  }
+
   /** The columns and rows of the pieces that have a pixel of `quarter`. */
   piecesOf(quarter: number): readonly { readonly col: number; readonly row: number; readonly index: number }[] {
     const { x, y } = this.layout.middleOf(quarter);

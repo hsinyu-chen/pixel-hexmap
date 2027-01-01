@@ -189,6 +189,7 @@ export const WASTELAND_TILES = {
       roofs: ['#a85c38', '#8f4c2e', '#c07a4a', '#743c26', '#8f8c84', '#a9a69c', '#93795f'],
       shines: [LAMPLIGHT, '#ff9a48'],
       signs: ['#3a302a', '#d8b04a'],
+      lanes: { base: '#57534c', layers: [{ pattern: 'blotches', color: '#68604f', size: 4, amount: 3 }, { pattern: 'cracks', color: '#3b3832', size: 4, amount: 4 }], edge: '#9a8664' },
       storeys: 1,
       width: 9,
     }, [pieceProp({ name: 'tin shack', amount: 6, part: 'hut' }), WATER_TOWER, { ...SCRAP_FENCE, amount: 3 }]),

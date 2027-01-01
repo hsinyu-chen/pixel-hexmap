@@ -53,6 +53,7 @@ export const MEDIEVAL_TILES = {
     roofs: ['#c8603a', '#b5502f', '#cf744b', '#a94a30', '#7d5d44', '#6b4f3d', '#8a6b4e', '#5f4a40', '#74604f'],
     beams: '#5a3f2e',
     shines: ['#ffd98a', '#ffc96b', '#ffb454'],
+    lanes: { base: '#aaa496', layers: [{ pattern: 'grains', color: '#b9b3a5', size: 1, amount: 3 }, { pattern: 'bricks', color: '#8c8577', size: 3, amount: 5 }], edge: '#66594a' },
     storeys: 2,
     width: 10,
   }, [pieceProp({ name: 'tree', amount: 5, part: 'tree' })]),

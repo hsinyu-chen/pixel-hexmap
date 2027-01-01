@@ -35,6 +35,8 @@ export interface TileLook {
   readonly base: Rgb;
   /** How strongly it shines as it is at such a pixel, from 0 to 1; null for a ground that does nowhere. */
   readonly shining: ((x: number, y: number) => number) | null;
+  /** The colour it shines in. */
+  readonly shine: Rgb;
   /** The props spread evenly, and how far apart they stand, in cells. */
   readonly props: readonly LookProp[];
   readonly spacing: number;
@@ -87,6 +89,8 @@ export interface CityLook {
   readonly shines: readonly Rgb[];
   readonly signs: readonly Rgb[];
   readonly shops: readonly Rgb[];
+  /** The colour of a pixel of its lanes and of the ground along them; null where that is the ground. */
+  readonly paving: { readonly lane: TileLook['ground']; readonly edge: Rgb | null } | null;
   /** The light in the lanes, and the outlines. */
   readonly haze: readonly Rgb[];
   readonly line: Rgb;
@@ -240,6 +244,8 @@ const LANES = { width: 7, off: 4.5 / CELL_SIDE, side: CELL_SIDE / 2 } as const;
 const CLIMB_SIDE = CELL_SIDE / 2;
 /** The fewest pixels a cell has for all that a large bridge has on it. */
 const GRAND_SIDE = CELL_SIDE / 2;
+/** The fewest pixels a cell of the plan of a city has for the joints and the edge of a lane, lines of one of 24: with fewer they break into dots or cover all of it. */
+const PAVING_SIDE = 20;
 /** The fewest pixels a battlement and the gap after it take on a wall seen from far away: finer ones would be dark spots on it. */
 const TOOTH = 3;
 /** The ground under a gate, which it hides. */
@@ -268,22 +274,12 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
   const crowding = DENSITY_SCALES[density];
   const base = ink(ground.base);
   const picture = (drawn: TilePicture, scale: number) => drawSized(drawn, base, side, ink, scale);
-  const layers = ground.layers.map(({ pattern, color, size, amount }, i) => ({
-    color: ink(color),
-    covers: PATTERN_COVERS[pattern](size, Math.max(MIN_COVER, amount / MAX_LEVEL), LAYER_SALT * (i + 1)),
-  })).reverse();
   const spread = props.filter(({ grows }) => !grows).map(prop => ({ ...picture(prop, SIZE_SCALES[size] * grows), count: PER_CELL[prop.amount - 1] }));
   const counts = spread.map(({ count }) => count);
   const total = sum(counts);
   const placed = shared(spread, counts);
-  const city = buildings ? cityOf(buildings, base, ink, { density: crowding, size: SIZE_SCALES[size], layout, grows }, placed, total) : null;
-  const soil: TileLook['ground'] = (x, y, frame) => {
-    const moved = liquid ? frame : 0;
-    for (const { covers, color } of layers) {
-      if (covers(x, y, moved)) return color;
-    }
-    return base;
-  };
+  const city = buildings ? cityOf(buildings, base, ink, { density: crowding, size: SIZE_SCALES[size], layout, grows, isFine: side * grows >= PAVING_SIDE }, placed, total) : null;
+  const soil = soilOf(ground, ink);
   const covered = sum(spread.map(({ count, width, height }) => count * width * height));
   let lit: TileLook | null = null;
   return {
@@ -305,12 +301,10 @@ export function lookOf(recipe: TileRecipe, side: number, view: FarView = CLOSE):
     line: mixed(base, BLACK, 0.5),
     rim: mixed(base, [255, 255, 215], 0.3),
     bank: { ...(isStraight ? STONE : EARTH), ...foamOver(base, ground.layers, ink) },
-    ground: city && !city.isEach ? (x, y) => {
-      const [atX, atY] = [Math.floor(x / grows), Math.floor(y / grows)];
-      return city.rule.pave(soil(x, y, 0), atX, atY, city.plan.isLane(atX, atY), city);
-    } : soil,
+    ground: city && !city.isEach ? pavedOver(soil, city, grows) : liquid ? soil : (x, y) => soil(x, y, 0),
     base,
     shining: ground.shines ? () => 1 : shiningLanes(city, grows),
+    shine: buildings?.lanes && !ground.shines ? ink(buildings.lanes.base) : base,
     props: city ? [] : placed,
     spacing: grows / Math.sqrt(total * Math.min(1, MOST_COVERED * grows * grows / covered) * crowding),
     layout: plots ? 'scattered' : layout,
@@ -357,6 +351,32 @@ function litRecipe(recipe: TileRecipe): TileRecipe {
   return { ...recipe, ground: { ...ground, layers: ground.layers.map(({ lit, ...layer }) => (lit === undefined ? layer : { ...layer, color: lit })) } };
 }
 
+/** The ground of `base` with its patterns over it. */
+function soilOf({ base, layers }: Pick<TileRecipe['ground'], 'base' | 'layers'>, ink: Ink): TileLook['ground'] {
+  const color = ink(base);
+  const over = layers.map(({ pattern, color: drawn, size, amount }, i) => ({
+    color: ink(drawn),
+    covers: PATTERN_COVERS[pattern](size, Math.max(MIN_COVER, amount / MAX_LEVEL), LAYER_SALT * (i + 1)),
+  })).reverse();
+  return (x, y, frame) => {
+    for (const { covers, color: drawn } of over) {
+      if (covers(x, y, frame)) return drawn;
+    }
+    return color;
+  };
+}
+
+/** The ground `soil` of `city` with its lanes. */
+function pavedOver(soil: TileLook['ground'], city: CityLook, grows: number): TileLook['ground'] {
+  const { plan, paving, rule } = city;
+  return (x, y) => {
+    const [atX, atY] = [Math.floor(x / grows), Math.floor(y / grows)];
+    const isLane = plan.isLane(atX, atY);
+    const own = isLane ? paving?.lane(x, y, 0) : paving?.edge && plan.isBesideLane(atX, atY) ? paving.edge : null;
+    return rule.pave(own ?? soil(x, y, 0), atX, atY, isLane, city);
+  };
+}
+
 /** How strongly the light in the lanes of `city` shines; null for one without. */
 function shiningLanes(city: CityLook | null, grows: number): TileLook['shining'] {
   if (!city || city.isEach) return null;
@@ -369,10 +389,10 @@ function shiningLanes(city: CityLook | null, grows: number): TileLook['shining']
 
 /** The city of `buildings` on ground of the colour `ground`, with `props` among them, `perCell` of which would stand on a cell. */
 function cityOf(
-  { form, walls, roofs, beams, panels, windows, shines = windows, signs, shops, storeys, width }: TileBuildings,
+  { form, walls, roofs, beams, panels, windows, shines = windows, signs, shops, lanes, storeys, width }: TileBuildings,
   ground: Rgb,
   ink: Ink,
-  { density, size, layout, grows }: { readonly density: number; readonly size: number; readonly layout: TileParamValues['layout']; readonly grows: number },
+  { density, size, layout, grows, isFine }: { readonly density: number; readonly size: number; readonly layout: TileParamValues['layout']; readonly grows: number; readonly isFine: boolean },
   props: readonly LookProp[],
   perCell: number,
 ): CityLook {
@@ -397,6 +417,7 @@ function cityOf(
     shines: (shines ?? []).map(ink),
     signs: inSigns,
     shops: (shops ?? []).map(ink),
+    paving: lanes ? { lane: soilOf(isFine ? lanes : { base: lanes.base, layers: [] }, ink), edge: lanes.edge === undefined || !isFine ? null : ink(lanes.edge) } : null,
     haze: inSigns.length > 0 ? inSigns.slice(0, 3).map(sign => mixed(sign, ground, 0.55)) : [ground],
     line: mixed(LINE, ground, 0.2),
     props,

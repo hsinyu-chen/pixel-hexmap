@@ -333,6 +333,7 @@ export const WESTERN_TILES = {
       roofs: ['#b07a48', '#9a6b40', '#8f7a66', '#a98a6a', '#7f5a40'],
       shines: [LAMPLIGHT, '#ffb454'],
       signs: ['#b23c2c', '#5f8aa0', '#f2c65a'],
+      lanes: { base: '#a07040', layers: [{ pattern: 'grains', color: '#8f6338', size: 4, amount: 4 }, { pattern: 'grains', color: '#b38552', size: 1, amount: 2 }], edge: '#7c5530' },
       storeys: 2,
       width: 10,
     }, [{ ...SALOON, amount: 8 }, { ...STORE, amount: 8 }, { ...WATER_TOWER, amount: 4 }]),

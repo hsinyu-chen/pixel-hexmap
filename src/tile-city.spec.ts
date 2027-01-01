@@ -4,13 +4,15 @@ import { UNSEEN } from './hex-map.js';
 import type { TerrainLook } from './looks.js';
 import { letterMap, type At } from './testing/letter-map.js';
 import { changedBetween, differencesOutside, differingPieces, firstDifference, pixelWords, wholePicture } from './testing/picture-compare.js';
+import { CLOSE, FAR_VIEWS } from './far-view.js';
 import { LanePlan, planOf, type LaneRule } from './tile-lanes.js';
 import { Land } from './tile-land.js';
+import { lookOf } from './tile-look.js';
 import { hash } from './tile-noise.js';
 import { landPainter, paintSample, piecesOf } from './tile-paint.js';
 import { usefulParams } from './tile-params.js';
 import { rgbOf } from './tile-pixels.js';
-import { TILE_PARAMS, CELL_SIDE, readTileRecipe, type TileParams, type TileRecipe } from './tile-recipe.js';
+import { TILE_PARAMS, CELL_SIDE, readTileRecipe, type TileLanes, type TileParams, type TileRecipe } from './tile-recipe.js';
 import { hexScene, wholeBox } from './hex-scene.js';
 
 const paved = (base: string): TileRecipe['ground'] => ({ base, layers: [{ pattern: 'blotches', color: '#777066', size: 5, amount: 3 }] });
@@ -339,6 +341,66 @@ describe('City', () => {
     expect(usefulParams({ ...CITY_LOOKS[form], layout: 'each' })).toEqual(['size', 'layout', 'tone', 'edge', 'spill', 'above']);
     const { ground, height, liquid } = CITY_LOOKS[form];
     expect(firstDifference(paintSample(CITY_LOOKS[form]), paintSample({ ground, height, liquid, props: [] }))).not.toBeNull();
+  });
+});
+
+describe('the lanes of a city', () => {
+  const [BASE, JOINTS, EDGE, SOIL] = ['#a0a0a0', '#606060', '#203040', '#8d7c68'];
+  const lanes = { base: BASE, layers: [{ pattern: 'bricks', color: JOINTS, size: 3, amount: 5 }], edge: EDGE } as const;
+  const city = (form: Form, lanesOf: NonNullable<TileRecipe['buildings']>['lanes']): TileRecipe => ({ ...CITY_LOOKS[form], ground: { base: SOIL, layers: [] }, buildings: { ...CITY_LOOKS[form].buildings, lanes: lanesOf } });
+  /** The colours of the ground of `recipe` on the lanes, beside them and elsewhere, `side` pixels a cell. */
+  const coloursOf = (recipe: TileRecipe, side = CELL_SIDE, view = CLOSE) => {
+    const look = lookOf(recipe, side, view);
+    const found = { lane: new Set<string>(), beside: new Set<string>(), other: new Set<string>() };
+    for (let y = 0; y < 200; y++) {
+      for (let x = 0; x < 200; x++) {
+        const at = [Math.floor(x / view.grows), Math.floor(y / view.grows)] as const;
+        const { plan } = look.city!;
+        found[plan.isLane(...at) ? 'lane' : plan.isBesideLane(...at) ? 'beside' : 'other'].add(look.ground(x, y, 0).join());
+      }
+    }
+    return found;
+  };
+  const setOf = (...colors: string[]) => new Set(colors.map(color => rgbOf(color).join()));
+
+  it.each(['flat', 'spire'] as const)('have the paving of their own, with an edge on the ground along them: %s', form => {
+    expect(coloursOf(city(form, lanes))).toEqual({ lane: setOf(BASE, JOINTS), beside: setOf(EDGE), other: setOf(SOIL) });
+    expect(coloursOf(city(form, { base: BASE, layers: [] }))).toEqual({ lane: setOf(BASE), beside: setOf(SOIL), other: setOf(SOIL) });
+    expect(coloursOf(city(form, undefined))).toEqual({ lane: setOf(SOIL), beside: setOf(SOIL), other: setOf(SOIL) });
+  });
+
+  it('are of one colour without an edge where their lines would break into dots or cover all of them, from far away', () => {
+    for (const { side, view } of FAR_VIEWS.filter(far => far.side < CELL_SIDE)) expect(coloursOf(city('spire', lanes), side, view), `${side}`).toEqual({ lane: setOf(BASE), beside: setOf(SOIL), other: setOf(SOIL) });
+  });
+
+  it('are in the tone of the city', () => {
+    const [dark, plain] = [{ tone: 'dark' as const }, {}].map(tone => coloursOf({ ...city('flat', lanes), ...tone }));
+    for (const where of ['lane', 'beside', 'other'] as const) expect([...dark[where]].some(color => plain[where].has(color)), where).toBe(false);
+  });
+
+  it('are a little lighter between pitched roofs, and have the light between towers over them', () => {
+    const on = (form: Form, lanesOf?: TileLanes) => {
+      const look = lookOf(city(form, lanesOf), CELL_SIDE);
+      const at = Array.from({ length: 40_000 }, (_, i) => [i % 200, Math.floor(i / 200)] as const).filter(([x, y]) => look.city!.plan.isLane(x, y));
+      return at.map(([x, y]) => look.ground(x, y, 0));
+    };
+    const sumOf = (colors: readonly (readonly number[])[]) => colors.flat().reduce((sum, part) => sum + part, 0);
+    for (const form of ['gabled', 'curved', 'tower'] as const) {
+      const [paved, bare] = [on(form, lanes), on(form)];
+      // The specks of signs have most of the colour of the sign.
+      expect(paved.filter((color, i) => color.join() !== bare[i].join()).length, form).toBeGreaterThan(paved.length * 0.95);
+    }
+    const plain = on('flat', { ...lanes, layers: [] });
+    const trodden = on('gabled', { ...lanes, layers: [] });
+    expect(sumOf(trodden) / trodden.length).toBeGreaterThan(sumOf(plain) / plain.length);
+  });
+
+  it('are left out without a colour, and a layer of them has none for the night', () => {
+    const read = (raw: unknown) => readTileRecipe({ ground: { base: SOIL }, buildings: { form: 'flat', walls: ['#808080'], lanes: raw } });
+    expect(read({ layers: [] }).recipe!.buildings).not.toHaveProperty('lanes');
+    expect(read({ layers: [] }).problems).toHaveLength(1);
+    expect(read(lanes)).toMatchObject({ recipe: { buildings: { lanes } }, problems: [] });
+    expect(read({ base: BASE, layers: [{ ...lanes.layers[0], lit: '#ffffff' }] }).problems.map(({ path }) => path.join('.'))).toEqual(['buildings.lanes.layers.0.lit']);
   });
 });
 

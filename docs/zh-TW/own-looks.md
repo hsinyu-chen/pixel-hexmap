@@ -70,7 +70,7 @@ for (const { path, message } of problems) console.warn(path.join('.'), message);
 | `gate` | 門中間的圖:`across`,其他方向另有 `down` 與 `slanted`;比 24 像素窄的門,底下看得到穿過去的路 |
 | `bridge` | 這是一座橋,走的是 `ground` 那個地面;`small`、`normal`、`large` 各寫[怎麼蓋](#自己的橋) |
 | `ferry` | 這是一個渡口,在旁邊的水裡:[船和碼頭的樣子](#自己的渡口) |
-| `buildings` | 像 `city` 一樣用房屋蓋滿整片地,只留巷道:`form`(`gabled` 斜屋頂、`curved` 翹簷瓦頂、`flat` 平屋頂、`tower` 高樓、`spire` 尖塔);`walls`、`roofs`、亮燈的 `windows`、`signs`、`shops`(部分平屋頂房屋一樓商店的發光招牌)各最多 12 色,`beams` 一色,`panels` 是平屋頂上太陽能板的顏色,也是一色;`storeys` 1–12 層;`width` 是房屋寬幾個像素,4–16;`props` 偶爾會取代一棟房屋 |
+| `buildings` | 像 `city` 一樣用房屋蓋滿整片地,只留巷道:`form`(`gabled` 斜屋頂、`curved` 翹簷瓦頂、`flat` 平屋頂、`tower` 高樓、`spire` 尖塔);`walls`、`roofs`、亮燈的 `windows`、`signs`、`shops`(部分平屋頂房屋一樓商店的發光招牌)各最多 12 色,`beams` 一色,`panels` 是平屋頂上太陽能板的顏色,也是一色;`storeys` 1–12 層;`width` 是房屋寬幾個像素,4–16;`lanes` 是巷道的鋪面:和 `ground` 一樣寫 `base` 與 `layers`,`edge` 是巷道旁那一線地面的顏色;拉遠時只看得到 `base`;`props` 偶爾會取代一棟房屋 |
 | `above` | 飄在上面的東西:[設定](terrain.md#設定)裡那幾個字之一,或寫 `kind`(`ribbons` `puffs` `streaks` `rain` `snow` `smoke` `birds` `drones` `lights`)、`amount` 1–9、`colors` 1–4 色 |
 
 [設定](terrain.md#設定)裡的那幾項也可以寫進配方。[`recipe.schema.json`](../../recipe.schema.json) 用 JSON Schema 列出每個欄位與範圍,給編輯器用。給語言模型的是[另一份比較簡單的](models.md)。

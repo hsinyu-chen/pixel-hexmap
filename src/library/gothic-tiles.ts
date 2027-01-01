@@ -167,6 +167,7 @@ export const GOTHIC_TILES = {
     roofs: ['#524d6b', '#474263', '#3d3955', '#625c80', '#343048', '#454a70'],
     beams: '#4a3a3e',
     windows: ['#ffc65c'],
+    lanes: { base: '#8a8797', layers: [{ pattern: 'grains', color: '#9794a3', size: 1, amount: 2 }, { pattern: 'bricks', color: '#625e70', size: 3, amount: 5 }], edge: '#433f4f' },
     storeys: 3,
     width: 8,
   }, [

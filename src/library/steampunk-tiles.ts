@@ -160,6 +160,7 @@ export const STEAMPUNK_TILES = {
     beams: '#c08c40',
     windows: ['#ffd98a', '#ffc65a'],
     signs: ['#f0c878'],
+    lanes: { base: '#94897c', layers: [{ pattern: 'grains', color: '#a1968a', size: 1, amount: 2 }, { pattern: 'bricks', color: '#6f6459', size: 3, amount: 5 }], edge: '#4e443b' },
     storeys: 3,
     width: 10,
   }, [{ ...BRICK_HOUSE, amount: 5 }, CLOCK_TOWER, drawn('chimney', 6, { ...BRICK, ...SMOKE, o: '#24170f', d: '#c9a070' }, [

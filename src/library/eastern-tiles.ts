@@ -143,6 +143,7 @@ export const EASTERN_TILES = {
     roofs: ['#6f818f', '#7d8e9c', '#5c6d7b', '#8797a3', '#566673', '#4a5a67', '#64757f'],
     beams: '#8a3a2c',
     shines: [LAMPLIGHT, '#ffc46a', RED_LANTERN],
+    lanes: { base: '#d3c8ae', layers: [{ pattern: 'grains', color: '#dfd5be', size: 1, amount: 2 }, { pattern: 'plates', color: '#b3a78c', size: 4, amount: 5 }], edge: '#82775f' },
     storeys: 1,
     width: 12,
   }, [{ ...HOUSE, amount: 5 }, { ...PAGODA, amount: 1 }, pieceProp({ name: 'tree', amount: 4, part: 'tree' })]),

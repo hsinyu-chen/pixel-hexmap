@@ -212,6 +212,7 @@ export const IRONFAITH_TILES = {
     walls: ['#6c7a8b', '#465262', '#8c98a4', '#343e4c', '#a69c88'],
     roofs: ['#55606f', '#3a4250', '#6b7685', '#7a2f36'],
     windows: ['#ffc861', '#ffe6ae'],
+    lanes: { base: '#5d5e65', layers: [{ pattern: 'grains', color: '#686970', size: 1, amount: 2 }, { pattern: 'plates', color: '#3c3d43', size: 4, amount: 5 }], edge: '#75694a' },
     storeys: 12,
     width: 10,
   }, [

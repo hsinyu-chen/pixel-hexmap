@@ -149,13 +149,14 @@ export const MODERN_TILES = {
     ],
   },
   city: {
-    ...builtOver(['#4a4c52', '#45474d', '#54565c'], {
+    ...builtOver(['#85878a', '#7b7d80', '#919395'], {
       form: 'flat',
       walls: ['#8d9092', '#9c9a94', '#7c8083', '#a8a59c', '#8a6f63', '#b0b2b0'],
       roofs: ['#c9cdd0', '#b4b9bc', '#dfe1df', '#a4aaa8', '#b9c9bd', '#9db5a8', '#8f9496', '#b8433a', '#8c4a3f', '#cfc8b8', '#a9bcc6'],
       shines: [LAMPLIGHT, '#ffcf7a', FLOODLIGHT],
       signs: ['#a34b3c', '#3e6f63', '#c9b878'],
       shops: ['#e03c8a', '#18b4b0', '#8a5cf0'],
+      lanes: { base: '#3a3c42', layers: [{ pattern: 'grains', color: '#43454b', size: 1, amount: 3 }], edge: '#c9cbc6' },
       storeys: 3,
       width: 11,
     }),

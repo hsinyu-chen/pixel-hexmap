@@ -131,6 +131,7 @@ export const SPACE_TILES = {
     windows: ['#2f8fb8', '#3fc6d6', '#27507a'],
     shines: [LIGHT.strip, '#4fb8e8', LIGHT.window],
     signs: ['#6ff2ff', '#4aa0ff', '#3fd0e0'],
+    lanes: { base: '#5d6a86', layers: [{ pattern: 'plates', color: '#4a556f', size: 5, amount: 5 }], edge: '#8fe2ec' },
     storeys: 7,
     width: 8,
   }, [pieceProp({ name: 'dome', amount: 8, part: 'dome' }), { ...LIVING_TOWER, amount: 4 }]),

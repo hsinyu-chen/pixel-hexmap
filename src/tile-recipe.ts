@@ -146,6 +146,15 @@ export interface TileGate {
   readonly slanted?: TilePicture;
 }
 
+/** What the lanes of a city are paved with. */
+export interface TileLanes {
+  readonly base: string;
+  /** Patterns over the base, the last one on top. */
+  readonly layers: readonly Omit<TileLayer, 'lit'>[];
+  /** The colour of the ground along them, as a kerb; that of all the ground without it. */
+  readonly edge?: string;
+}
+
 /** The buildings of a city, which cover all of its land but the lanes between them. */
 export interface TileBuildings {
   /** `gabled`: with a pitched roof, about half of them their gable to the front. `curved`: with a tiled roof that is flatter towards its upturned eaves, some with a second one over it. `flat`: with a flat roof. `tower`: high, the more so the further inside, with a haze of light at the foot. `spire`: as high, but slender and dark at the foot, most of them running to a point. */
@@ -166,6 +175,8 @@ export interface TileBuildings {
   readonly signs?: readonly string[];
   /** The colours of the signs of shops, each a lit band over a bright glass front: about every fifth `flat` building has one for its ground floor, and most of the high ones among them. None without it. */
   readonly shops?: readonly string[];
+  /** What the lanes between them are paved with; the ground, a little lighter between pitched roofs, without it. */
+  readonly lanes?: TileLanes;
   /** About how many storeys a building has. */
   readonly storeys: number;
   /** About how wide a building is, in pixels; a cell is 24. */
@@ -286,13 +297,13 @@ export interface TileRecipe extends Omit<WrittenRecipe, 'material'> {
   readonly above?: TileAbove;
 }
 
-const LAYER = mapping<TileLayer>('A layer', {
+const LANE_LAYER = mapping<Omit<TileLayer, 'lit'>>('A layer', {
   pattern: oneOf(TILE_PATTERNS),
   color: color(),
-  lit: optional(color()),
   size: whole(1, 16, 5),
   amount: whole(1, MAX_LEVEL, 4),
 });
+const LAYER = mapping<TileLayer>('A layer', { ...LANE_LAYER.fields, lit: optional(color()) });
 
 /** The characters of a pixel row that draw nothing. */
 const BLANK = '. ';
@@ -435,6 +446,7 @@ const ACROSS: Field<TilePicture> = {
 const GATE = mapping<TileGate>('`gate`', { down: optional(named('gatePicture', GATE_PICTURE)), slanted: optional(named('gatePicture', GATE_PICTURE)), across: ACROSS });
 
 const colors = (none: string) => someOf(color(), TILE_LIMITS.colors, none);
+const PAVING = mapping<TileLanes>('`lanes`', { base: color(), layers: list(LANE_LAYER, TILE_LIMITS.layers), edge: optional(color()) });
 const BUILDINGS = mapping<TileBuildings>('`buildings`', {
   form: oneOf(BUILDING_FORMS),
   walls: colors('Buildings need a colour for their `walls`, so `buildings` is left out.'),
@@ -445,6 +457,7 @@ const BUILDINGS = mapping<TileBuildings>('`buildings`', {
   shines: optional(colors('`shines` has no colour, so the windows shine as they look by day.')),
   signs: optional(colors('`signs` has no colour, so there are none.')),
   shops: optional(colors('`shops` has no colour, so there are none.')),
+  lanes: optional(PAVING),
   storeys: whole(1, 12, 2),
   width: whole(4, 16, 9),
 });

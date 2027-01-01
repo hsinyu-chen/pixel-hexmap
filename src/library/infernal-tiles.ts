@@ -138,6 +138,7 @@ export const INFERNAL_TILES = {
     roofs: ['#574454', '#6b2a2c', '#4a3848'],
     windows: ['#ffe08a', '#ff8a2c'],
     signs: ['#ff7a2c', '#c8321c', '#ff5020'],
+    lanes: { base: '#4a3440', layers: [{ pattern: 'cracks', color: '#d8602c', size: 4, amount: 3 }], edge: '#7a2f2e' },
     storeys: 6,
     width: 9,
   }, [

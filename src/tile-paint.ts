@@ -326,12 +326,12 @@ class Painter {
       const { isPlain, kinds } = land.around(cell);
       if (kinds.every(kind => !looks[kind].shining)) return;
       const border = isPlain ? null : land.borderAt(cell, px, py);
-      const { shining, liquid, base } = looks[border ? border.terrain : ground[cell]];
+      const { shining, liquid, shine } = looks[border ? border.terrain : ground[cell]];
       if (!shining) return;
       const lip = (border?.lip ?? Infinity) * CELL_SIDE;
       // Of the bank of a liquid only the foam is its own; the earth is lit by it.
       const strength = liquid && lip < BANK.foot ? glowAt(BANK.foot - lip) : shining(Math.floor((px + 0.5) * scale), Math.floor((py + 0.5) * scale));
-      if (strength > 0) (this.shining ??= emptyPixels(this.width, this.height)).data.set([...base, strength * 255], at * 4);
+      if (strength > 0) (this.shining ??= emptyPixels(this.width, this.height)).data.set([...shine, strength * 255], at * 4);
     });
   }
 
