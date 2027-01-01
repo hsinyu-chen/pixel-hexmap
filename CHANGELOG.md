@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.17.0
 
 - The lanes of a `city` are paved, in each style in its own way, such as cobbles, flagstones or asphalt with a kerb, and no longer look like the ground that the houses stand on. `lanes` of the `buildings` of a recipe does it for a city of your own. [More](docs/en/own-looks.md#a-look-of-your-own).
 - The rough picture that a view shows at once is about as bright as the map where that has a `city`, seen from far away; it was darker.
