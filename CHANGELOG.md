@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.20.0
 
 - A room of `housePlan` can be told what stands in it: `things`, such as four tables with four chairs each, a hearth and a counter. It has just those, in the look of its style, and is as large as they need. `missingIn` says what has no place. With `before`, a changed list moves nothing that is still in it. [More](docs/en/rooms.md#what-stands-in-a-room).
 - Rooms can be told how they are joined: `joins` puts a door, one of iron, an arch, no wall at all or stairs between two of them, and `inside` is the one room that one gets into another from. Stairs stand in the two rooms that they lead to, and a floor that has them needs no stairwell. `missingWays` says what could not be had. [More](docs/en/rooms.md#ways-between-rooms).
