@@ -1,12 +1,9 @@
 import { hash } from '../tile-noise.js';
 import type { Side } from './furnishings.js';
-import { FACE, WALL } from './house-plan.js';
+import { COLLAR, FACE, OUTER_FACE, WALL } from './house-plan.js';
 import { TREAD, treads } from './pictures-to-climb.js';
 import { lit, toned, type Color, type RoomCanvas, type Texture } from './room-canvas.js';
 import type { RoomLook } from './room-looks.js';
-
-/** How much of the south wall of a house is seen from outside. */
-export const OUTER_FACE = 14;
 
 /** A door in front view, `high` from its upper edge to the ground. */
 function leaf(canvas: RoomCanvas, x: number, y: number, width: number, high: number, { door: { form, color, trim } }: RoomLook): void {
@@ -74,7 +71,7 @@ export function doorDown(canvas: RoomCanvas, x: number, y: number, length: numbe
 
 /** What a craft is made fast to, outside of a door in an outer wall; `side` is where the outside is. */
 export function collar(canvas: RoomCanvas, { x, y, length }: { readonly x: number; readonly y: number; readonly length: number }, side: Side, { paint: { metal }, door: { trim } }: RoomLook): void {
-  const deep = 8;
+  const deep = COLLAR;
   const isAcross = side === 'north' || side === 'south';
   const [left, top] = isAcross ? [x - 4, side === 'north' ? y - deep : y + WALL + OUTER_FACE] : [side === 'west' ? x - deep : x + WALL, y - 4];
   const [width, height] = isAcross ? [length + 8, deep] : [deep, length + 8];

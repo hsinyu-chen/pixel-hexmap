@@ -24,16 +24,15 @@ interface Holes {
 }
 
 /**
- * The ways out of a room that are no doors: a hole in the floor, or one in the wall in the back where there is some of it left. Those that there are stay, if they still have room.
+ * The ways out of a room that are no doors: a hole in the floor, or one in the wall in the back where there is some of it left. Those that there are stay, if they still have room. A stairwell has none for them.
  * @param taken What has to stay free for its doors and its stairs.
  */
 export function holesIn(room: BareSpace, exits: readonly RoomExit[], taken: readonly Way[], before: readonly RoomThing[]): Holes {
   const own = { ...room, x: 0, y: 0 };
   const things: RoomThing[] = [];
   const ways: Way[] = [];
-  for (const exit of exits) {
-    if (isByDoor(exit)) continue;
-    const was = before.find(thing => isHole(thing) && thing.exit === exit.to);
+  const known = room.kind === 'stairs' ? [] : exits.filter(exit => !isByDoor(exit)).map(exit => ({ exit, was: before.find(thing => isHole(thing) && thing.exit === exit.to) }));
+  for (const { exit, was } of [...known.filter(one => one.was), ...known.filter(one => !one.was)]) {
     const all = [...taken, ...ways];
     const x = exit.by === 'tunnel' && !SPACES[room.kind].isOutside ? columnOf(room.width, all, was?.name === 'tunnel' ? was.x : null) : null;
     if (x !== null) {
@@ -46,7 +45,7 @@ export function holesIn(room: BareSpace, exits: readonly RoomExit[], taken: read
     things.push({ name: 'hatch', x: at.x, y: at.y + PIECES.hatch[1], look: 0, exit: exit.to });
     ways.push(...waysTo(at, own));
   }
-  return { things, ways };
+  return { things: known.flatMap(({ exit }) => things.filter(thing => thing.exit === exit.to)), ways };
 }
 
 /** What has to stay free for a way out that is there. */

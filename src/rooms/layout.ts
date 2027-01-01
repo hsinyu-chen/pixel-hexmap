@@ -3,7 +3,7 @@ import type { RoomKind } from '../room-kinds.js';
 import { clamp } from '../tile-values.js';
 import { around, canJoin, doorIn, hasRoomForDoor, isOver, overlap, sharedWall, type Block, type Box, type SharedWall } from './blocks.js';
 import { MAIN_KINDS, SPACES, type Space } from './spaces.js';
-import { isByDoor, type Ties } from './ties.js';
+import type { Ties } from './ties.js';
 
 export interface WantedRoom {
   /** null for a corridor that nobody told of and that lost its place. */
@@ -21,6 +21,8 @@ export interface WantedFloor {
   readonly isGround: boolean;
   /** Which rooms were told to be joined. */
   readonly ties: Ties;
+  /** How many doors to other places a room is still to get, by its `id`. */
+  readonly doorsToOpen: ReadonlyMap<string, number>;
   /** What has its place already. */
   readonly placed: readonly Block[];
   readonly wanted: readonly WantedRoom[];
@@ -68,6 +70,7 @@ class Layout {
     this.rollAt = chance.rollsAt();
     this.blocks = [...floor.placed];
     this.free = [...floor.free];
+    for (const block of this.blocks) this.keepExits(block);
     const wanted = this.insideLast([...floor.wanted].sort((a, b) => Number(!a.over) - Number(!b.over) || SPACES[a.kind].rank - SPACES[b.kind].rank));
     this.begin(wanted);
     this.addStairs();
@@ -137,8 +140,9 @@ class Layout {
 
   private add(room: WantedRoom): void {
     const own = room.id === null ? -1 : this.blocks.findIndex(({ id, kind }) => id === null && kind === room.kind);
-    if (own >= 0) this.blocks[own] = { ...this.blocks[own], id: room.id };
-    else this.place(room);
+    if (own < 0) return this.place(room);
+    this.blocks[own] = { ...this.blocks[own], id: room.id };
+    this.keepExits(this.blocks[own]);
   }
 
   /** As long as half of the rooms that are to lie along it, of which there are some on both sides, and as it takes for its things. */
@@ -198,8 +202,7 @@ class Layout {
   /** Keeps ground free for each door of a room that leads to another place, best in the south. */
   private keepExits({ id, x, y, w, h }: Block): void {
     const along = (from: number, long: number) => Array.from({ length: Math.max(0, long - DOOR_GROUND + 1) }, (_, i) => from + i);
-    for (const exit of this.floor.ties.exitsOf(id)) {
-      if (!isByDoor(exit)) continue;
+    for (let left = id === null ? 0 : this.floor.doorsToOpen.get(id) ?? 0; left > 0; left--) {
       const corners = [...along(x, w).map(at => [at, y + h]), ...[x + w, x - DOOR_GROUND].flatMap(at => along(y + 4, h - 4).map(row => [at, row])), ...along(x, w).map(at => [at, y - DOOR_GROUND])];
       const ground = corners.map(([left, top]): Box => ({ x: left, y: top, w: DOOR_GROUND, h: DOOR_GROUND })).find(box => this.isFree(box));
       if (ground) this.exits.push(ground);

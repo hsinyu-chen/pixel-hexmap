@@ -10,6 +10,8 @@ export const STEP = 8;
 export const WALL = 6;
 /** How much of the north wall of a room is seen from the front. */
 export const FACE = 22;
+/** How much of the south wall of a house is seen from outside, and how deep the collar is that a craft is made fast to. */
+export const [OUTER_FACE, COLLAR] = [14, 8];
 
 /** The plan of a house: plain data that can be kept as JSON and given back as `before`. All lengths are in pixels, 16 to a metre. They can be below 0, for a house grows to all sides. */
 export interface HousePlan {
@@ -87,20 +89,42 @@ export function roomAt({ rooms }: FloorPlan, { x, y }: PlanPoint): PlannedRoom |
   return rooms.find(room => x >= room.x && y >= room.y && x < room.x + room.width && y < room.y + room.height) ?? null;
 }
 
-/** How far beside a way out a point still is on it, in pixels: a door is no more than its wall is thick. */
-const BESIDE = 5;
+/** A way out that is at a point of the plan. */
+export interface ExitFound {
+  /** The `id` of the room that it leads out of. */
+  readonly room: string;
+  /** Where it leads, by the `to` of the room's `exits`. */
+  readonly to: string;
+}
 
-/** Where the way out leads that is at a point of the plan, by the `to` of the room's `exits`; null where there is none. */
-export function exitAt({ rooms, doors }: FloorPlan, { x, y }: PlanPoint): string | null {
-  const isAt = (left: number, top: number, width: number, height: number) => x >= left - BESIDE && y >= top - BESIDE && x < left + width + BESIDE && y < top + height + BESIDE;
-  const door = doors.find(one => one.exit !== undefined && isAt(one.x, one.y, one.isAcross ? one.length : WALL, one.isAcross ? WALL : one.length));
-  if (door) return door.exit!;
+/** How far beside the picture of a way out a point still is on it, in pixels. */
+const BESIDE = 4;
+
+/** The way out of a house that is at a point of the plan, null where there is none. */
+export function exitAt({ rooms, doors }: FloorPlan, { x, y }: PlanPoint): ExitFound | null {
+  const isAt = ([left, top, right, bottom]: Edges) => x >= left - BESIDE && y >= top - BESIDE && x < right + BESIDE && y < bottom + BESIDE;
+  const door = doors.find(one => one.exit !== undefined && isAt(seenOf(one, rooms[one.between[0]])));
+  if (door) return { room: rooms[door.between[0]].id!, to: door.exit! };
   for (const room of rooms) {
     for (const { name, x: left, y: foot, exit } of room.things) {
-      if (exit === undefined || !isPieceName(name)) continue;
+      if (exit === undefined || room.id === null || !isPieceName(name)) continue;
       const [wide, deep, above] = PIECES[name];
-      if (isAt(room.x + left, room.y + foot - deep - above, wide, deep + above)) return exit;
+      if (isAt([room.x + left, room.y + foot - deep - above, room.x + left + wide, room.y + foot])) return { room: room.id, to: exit };
     }
   }
   return null;
+}
+
+type Edges = readonly [left: number, top: number, right: number, bottom: number];
+
+/** Where a door to the outside is seen: in a wall that goes across also under it, and a dock with its collar on the outside. */
+function seenOf({ isAcross, x, y, length, look }: PlannedDoor, room: PlannedRoom): Edges {
+  const collar = look === 'dock' ? COLLAR : 0;
+  if (!isAcross) return [x < room.x ? x - collar : x, y, x + WALL + (x < room.x ? 0 : collar), y + length];
+  return y < room.y ? [x, y - collar, x + length, y + WALL + FACE] : [x, y, x + length, y + WALL + OUTER_FACE + collar];
+}
+
+/** Which floor of a house is on the ground, or the nearest to it. */
+export function groundFloor(floors: readonly number[]): number {
+  return floors.reduce((near, floor) => (Math.abs(floor) < Math.abs(near) || floor === -near && floor > near ? floor : near), Infinity);
 }

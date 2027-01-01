@@ -81,12 +81,14 @@ export function doorsOf(blocks: readonly Block[], kept: readonly PlannedDoor[], 
     }
     return false;
   };
+  const groundsOf = (some: readonly PlannedDoor[]) => some.flatMap(one => (one.between[1] === null ? [groundBefore(one, blocks[one.between[0]])] : []));
   const isOut = (i: number) => doors.some(({ between: [a, b], exit }) => a === i && b === null && exit === undefined);
   /** Gives a room a door to the outside, which a yard needs none for, and tells whether one gets out by it then. */
   const open = (i: number): boolean => {
     const width = outerWidth(blocks[i].kind);
     if (width === null) return true;
-    const isGood = (ground: Box) => isFree(blocks, i, ground);
+    const taken = groundsOf(doors.filter(({ exit }) => exit !== undefined));
+    const isGood = (ground: Box) => isFree(blocks, i, ground) && !taken.some(box => overlap(box, ground));
     const door = isOut(i) ? null : outerDoor(blocks[i], i, width, isGood, isClear) ?? outerDoor(blocks[i], i, width, isGood, () => true);
     if (door) doors.push(door);
     return isOut(i);
@@ -121,7 +123,7 @@ export function doorsOf(blocks: readonly Block[], kept: readonly PlannedDoor[], 
     for (const { to, by } of ties.exitsOf(block.id)) {
       const width = EXITS[by];
       if (width === undefined || doors.some(({ between: [a], exit }) => a === i && exit === to)) continue;
-      const taken = [...blocks, ...doors.flatMap(one => (one.between[1] === null ? [groundBefore(one, blocks[one.between[0]])] : []))];
+      const taken = [...blocks, ...groundsOf(doors)];
       const door = outerDoor(block, i, width, ground => !taken.some(box => overlap(box, ground)), isClear);
       if (door) doors.push({ ...door, exit: to, ...(by === 'dock' && { look: 'dock' as const }) });
     }

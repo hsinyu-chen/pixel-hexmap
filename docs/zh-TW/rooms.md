@@ -144,7 +144,7 @@ const tavern = housePlan({
   ],
   seed: 3,
 });
-const leadsTo = (x: number, y: number) => exitAt(tavern.floors[0], { x, y });   // 'old mill' on the hole in the wall, null on no way out
+const found = exitAt(tavern.floors[0], { x: 70, y: 10 });   // the way out at a point: { room: 'Cellar', to: 'old mill' }, or null
 ```
 
 <img src="../ways-out.png" width="702" alt="地面層的廚房有自己對外的門。地窖後面的牆上有一個黑色的洞口,地上有一個放著梯子的洞。太空船的貨艙有兩個帶接環的對接口。">
@@ -157,9 +157,9 @@ const leadsTo = (x: number, y: number) => exitAt(tavern.floors[0], { x, y });   
 | `dock` | 外牆上的鐵門,外面有接住船艦的接環 |
 
 - 一間可以有好幾個,哪一層都可以。同一間裡,每個地方寫一次就好。
-- `exitAt` 告訴你一個點在哪個出口上。它不知道哪些房間是[黑掉的](#放在網頁上):不想透露出口的房間,先用 `roomAt` 查是哪一間。
-- 戶外的地方沒有後面的牆,`tunnel` 在那裡會是地上的洞。
-- 四面都是別的房間時,沒有外牆可以開門。這種出口會在 `missingWays` 裡,帶著 `isExit: true`。
+- `exitAt` 告訴你一個點在哪一間的哪個出口上。它不知道哪些房間是[黑掉的](#放在網頁上):那些房間的出口不會畫出來,要走之前先看 `room` 是哪一間。
+- 後面沒有牆,或牆上沒有空位的時候,`tunnel` 會是地上的洞。
+- 四面都是別的房間時,沒有外牆可以開門;樓梯間的地上也放不下洞口。這種出口會在 `missingWays` 裡,帶著 `isExit: true`。
 - 出口不算進房子的路,門也不會開向房子自己的中庭。
 
 ## 會長大的房子

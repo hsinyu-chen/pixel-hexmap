@@ -7,7 +7,7 @@ export { moveRoom } from './move-room.js';
 export { readHousePlan } from './kept-plan.js';
 export { missingIn, type MissingThing } from './furnish-told.js';
 export { missingWays, type MissingExit, type MissingJoin, type MissingWay } from './missing-ways.js';
-export { exitAt, roomAt, type FloorPlan, type HousePlan, type PlanPoint, type PlannedDoor, type PlannedRoom, type RoomThing } from './house-plan.js';
+export { exitAt, roomAt, type ExitFound, type FloorPlan, type HousePlan, type PlanPoint, type PlannedDoor, type PlannedRoom, type RoomThing } from './house-plan.js';
 export type { PieceName } from './pieces.js';
 export { ROOM_KINDS, isRoomKind, type RoomKind } from '../room-kinds.js';
 export { EXIT_NAMES, JOIN_NAMES, type ExitName, type JoinName, type RoomExit, type RoomJoin } from '../room-ways.js';

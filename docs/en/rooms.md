@@ -144,7 +144,7 @@ const tavern = housePlan({
   ],
   seed: 3,
 });
-const leadsTo = (x: number, y: number) => exitAt(tavern.floors[0], { x, y });   // 'old mill' on the hole in the wall, null on no way out
+const found = exitAt(tavern.floors[0], { x: 70, y: 10 });   // the way out at a point: { room: 'Cellar', to: 'old mill' }, or null
 ```
 
 <img src="../ways-out.png" width="702" alt="On the ground the kitchen of the tavern has a door of its own to the outside. The cellar has a dark opening in the wall in the back and a hole in the floor with a ladder. The hold of a ship has two docks with a collar around them.">
@@ -157,9 +157,9 @@ const leadsTo = (x: number, y: number) => exitAt(tavern.floors[0], { x, y });   
 | `dock` | An iron door in an outer wall, with what a craft is made fast to |
 
 - A room can have several, and a room on any floor can. Each place is told once for a room.
-- `exitAt` tells which way out a point of the plan is on. It does not know what is [hidden](#on-a-page): ask `roomAt` first where a room is not to give away its ways out.
-- A place outside has no wall in the back, so a `tunnel` is a hole in the floor there.
-- A room with others on all sides has no outer wall for a door. `missingWays` has such a way out with `isExit: true`.
+- `exitAt` tells which way out a point of the plan is on, and of which room. It does not know what is [hidden](#on-a-page): the ways out of such a room are not drawn, so look at `room` before you follow one.
+- Where there is no wall in the back, or none of it is free, a `tunnel` is a hole in the floor.
+- A room with others on all sides has no outer wall for a door, and a stairwell no floor for a hole. `missingWays` has such a way out with `isExit: true`.
 - They do not count as a way into the house, and a door never leads to the courtyard of the house itself.
 
 ## A house that grows

@@ -73,7 +73,7 @@ const tavern = housePlan({
   ],
   seed: 3,
 });
-const leadsTo = (x: number, y: number) => exitAt(tavern.floors[0], { x, y });   // 'old mill' on the hole in the wall, null on no way out
+const found = exitAt(tavern.floors[0], { x: 70, y: 10 });   // the way out at a point: { room: 'Cellar', to: 'old mill' }, or null
 // #endregion
 
 // #region kept
@@ -83,4 +83,4 @@ const kept = JSON.stringify(larger);
 const again = readHousePlan(JSON.parse(kept));   // null where it is no plan
 // #endregion
 
-export { again, apart, diner, inn, lair, larger, leadsTo, missing, moved, pixels, tavern };
+export { again, apart, diner, found, inn, lair, larger, missing, moved, pixels, tavern };

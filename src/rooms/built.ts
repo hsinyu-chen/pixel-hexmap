@@ -5,7 +5,7 @@ import { doorsAlong, doorsOf, groundBefore } from './doors.js';
 import { EAVES, furnished, type Way } from './furnish.js';
 import { spaceFor, toldThings, type Want } from './furnish-told.js';
 import type { Family, Side } from './furnishings.js';
-import { FACE, STEP, WALL, type FloorPlan, type HousePlan, type PlanPoint, type PlannedDoor, type PlannedRoom, type RoomThing } from './house-plan.js';
+import { FACE, STEP, WALL, groundFloor, type FloorPlan, type HousePlan, type PlanPoint, type PlannedDoor, type PlannedRoom, type RoomThing } from './house-plan.js';
 import { holesIn, isHole, waysToHole } from './holes.js';
 import { laidOut, type WantedRoom } from './layout.js';
 import { ROOM_FAMILIES } from './room-families.js';
@@ -49,14 +49,15 @@ export function builtFrom(drafts: readonly Draft[], style: StyleId, seed: string
   const ties = new Ties(toldRooms);
   const told = new Map(toldRooms.flatMap(room => (room.id === null ? [] : [[room.id, room] as const])));
   const all = flightsOf(drafts.map(({ floor, placed, wanted }) => ({ floor, ids: [...placed, ...wanted].map(({ id }) => id) })), ties);
+  const holes = heldByHoles(drafts, ties);
   let flights = all;
   for (;;) {
     const floors = laidFrom(drafts, { style, seed, ties, told, flights });
-    const placed = placedFlights(flights, floors, drafts);
+    const placed = placedFlights(flights, floors, drafts, holes);
     const fine = placed.filter(({ at }) => at);
     if (fine.length === placed.length) {
       // What was left out may have room in the end, as it would when the house is laid out again from its plan.
-      const late = placedFlights(all.filter(flight => !flights.includes(flight)), floors, drafts, placed);
+      const late = placedFlights(all.filter(flight => !flights.includes(flight)), floors, drafts, holes, placed);
       const whole = all.flatMap(({ lower, upper }) => late.filter(one => one.lower === lower && one.upper === upper));
       return { style, seed, floors: floors.map(floor => furnishedFloor(floor, whole, { style, seed, ties, told })) };
     }
@@ -76,7 +77,7 @@ interface House {
 
 /** The floors, from the lowest to the highest. */
 function laidFrom(drafts: readonly Draft[], { style, seed, ties, told, flights }: House): readonly LaidFloor[] {
-  const ground = drafts.reduce((near, { floor }) => (Math.abs(floor) < Math.abs(near) || floor === -near && floor > near ? floor : near), Infinity);
+  const ground = groundFloor(drafts.map(({ floor }) => floor));
   const levels = drafts.map(({ floor }) => floor).sort((a, b) => a - b);
   /** The floors that the stairwell leads to. */
   const wells = new Set(levels.slice(1).flatMap((above, i) => (flights.some(({ floor }) => floor === levels[i]) ? [] : [levels[i], above])));
@@ -85,7 +86,7 @@ function laidFrom(drafts: readonly Draft[], { style, seed, ties, told, flights }
   let under: Box | null = null;
   const floors: LaidFloor[] = [];
   // What is there counts for the others: first the floors with a stairwell, then any with rooms, then the one on the ground.
-  const held = heldIn(drafts, flights, ties);
+  const held = [...heldByFlights(drafts, flights), ...heldByHoles(drafts, ties)];
   const isClear = (door: Omit<PlannedDoor, 'between' | 'exit'>, room: BareSpace) => !held.some(({ id, box }) => id === room.id && overlap(box, inPlan(wayBefore(door, room), room)));
   const canOpen = (wall: SharedWall, block: Block) => !held.some(({ id }) => id === block.id) || doorsAlong(wall, block).some(door => isClear(door, roomOf(block)));
   const order = [...drafts].sort((a, b) => rankOf(b) - rankOf(a) || Math.abs(a.floor - ground) - Math.abs(b.floor - ground) || a.floor - b.floor);
@@ -100,7 +101,7 @@ function laidFrom(drafts: readonly Draft[], { style, seed, ties, told, flights }
       const many = flights.filter(({ lower, upper }) => room.id === lower || room.id === upper).length + ties.exitsOf(room.id).filter(exit => !isByDoor(exit)).length;
       return { id: room.id, kind: room.kind, ...sizeOf(room, room.id === null ? undefined : told.get(room.id)?.wants, ROOM_FAMILIES[style], many), ...(over.length > 0 && { over }) };
     });
-    const blocks = laidOut({ isGround, ties, placed: placed.map(blockOf), wanted: sized, stairs, free: kept.flatMap(door => (door.between[1] === null ? [groundBefore(door, blockOf(placed[door.between[0]]))] : [])), canOpen, under }, chance);
+    const blocks = laidOut({ isGround, ties, placed: placed.map(blockOf), wanted: sized, stairs, free: kept.flatMap(door => (door.between[1] === null ? [groundBefore(door, blockOf(placed[door.between[0]]))] : [])), canOpen, under, doorsToOpen: new Map([...told.keys()].map(id => [id, ties.exitsOf(id).filter(exit => isByDoor(exit) && !kept.some(door => door.exit === exit.to && placed[door.between[0]].id === id)).length])) }, chance);
     for (const block of blocks) if (block.id !== null) boxes.set(block.id, block);
     const rooms = blocks.map(roomOf);
     floors.push({ floor, placed, blocks, rooms, doors: doorsOf(blocks, kept, isGround, ties, chance, door => door.between.every(i => i === null || isClear(door, rooms[i]))) });
@@ -111,15 +112,24 @@ function laidFrom(drafts: readonly Draft[], { style, seed, ties, told, flights }
   return floors.sort((a, b) => a.floor - b.floor);
 }
 
-/** What the stairs and the holes take that there are in rooms which have their place, by the `id` of the room: new doors are to be clear of them. */
-function heldIn(drafts: readonly Draft[], flights: readonly Flight[], ties: Ties): readonly { readonly id: string; readonly box: Box }[] {
+/** What has to stay free in a room, in the pixels of the plan. */
+interface Held {
+  readonly id: string;
+  readonly box: Box;
+}
+
+/** What the stairs take that there are in rooms which have their place: new doors are to be clear of them. */
+function heldByFlights(drafts: readonly Draft[], flights: readonly Flight[]): readonly Held[] {
   const rooms = drafts.flatMap(({ placed }) => placed);
-  const climbs = flights.flatMap(({ lower, upper }) => {
+  return flights.flatMap(({ lower, upper }) => {
     const [at, other] = [flightBefore(rooms, lower, upper), flightBefore(rooms, upper, lower)];
     return at && other && at.x === other.x && at.y === other.y ? [lower, upper].flatMap(id => waysTo(at, { x: 0, y: 0 }).map(box => ({ id, box }))) : [];
   });
-  const holes = rooms.flatMap(room => (room.things ?? []).flatMap(thing => (room.id !== null && isHole(thing) && ties.exitsOf(room.id).some(({ to }) => to === thing.exit) ? waysToHole(thing).map(box => ({ id: room.id!, box: inPlan(box, room) })) : [])));
-  return [...climbs, ...holes];
+}
+
+/** What the holes that lead out take in such rooms: new doors and new stairs are to be clear of them. */
+function heldByHoles(drafts: readonly Draft[], ties: Ties): readonly Held[] {
+  return drafts.flatMap(({ placed }) => placed).flatMap(room => (room.things ?? []).flatMap(thing => (room.id !== null && isHole(thing) && ties.exitsOf(room.id).some(({ to }) => to === thing.exit) ? waysToHole(thing).map(box => ({ id: room.id!, box: inPlan(box, room) })) : [])));
 }
 
 /** What is at a place of a room, by where it is in the plan. */
@@ -128,7 +138,7 @@ function inPlan(box: Box, { x, y }: PlanPoint): Box {
 }
 
 /** The stairs that were told, each in both of its rooms, clear of the doors and of each other, after those that are `placed`. Those that there were come first. */
-function placedFlights(flights: readonly Flight[], floors: readonly LaidFloor[], drafts: readonly Draft[], before: readonly PlacedFlight[] = []): readonly PlacedFlight[] {
+function placedFlights(flights: readonly Flight[], floors: readonly LaidFloor[], drafts: readonly Draft[], holes: readonly Held[], before: readonly PlacedFlight[] = []): readonly PlacedFlight[] {
   const placed = [...before];
   const rooms = drafts.flatMap(draft => draft.placed);
   const known = flights.map(flight => ({ flight, was: flightBefore(rooms, flight.lower, flight.upper) }));
@@ -136,7 +146,7 @@ function placedFlights(flights: readonly Flight[], floors: readonly LaidFloor[],
   for (const { flight, was } of [...known.filter(one => one.was), ...known.filter(one => !one.was)]) {
     const both = [spaceOf(flight.lower), spaceOf(flight.upper)] as const;
     const beside = placed.filter(({ lower, upper }) => [lower, upper].some(id => id === flight.lower || id === flight.upper));
-    const taken = [...both.flatMap(({ room, ways }) => ways.map(way => inPlan(way, room))), ...beside.flatMap(({ at }) => (at ? waysTo(at, { x: 0, y: 0 }) : []))];
+    const taken = [...both.flatMap(({ room, ways }) => ways.map(way => inPlan(way, room))), ...holes.flatMap(({ id, box }) => (id === flight.lower || id === flight.upper ? [box] : [])), ...beside.flatMap(({ at }) => (at ? waysTo(at, { x: 0, y: 0 }) : []))];
     placed.push({ ...flight, at: placeOfFlight([both[0].room, both[1].room], taken, was) });
   }
   return placed;

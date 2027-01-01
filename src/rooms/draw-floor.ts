@@ -19,6 +19,8 @@ export function drawFloor(plan: HousePlan, floor: number, marks: FloorMarks = {}
   const levels = plan.floors.map(one => one.floor);
   const found = plan.floors.find(one => one.floor === floor);
   if (!found) throw new Error(`${String(floor)}: The house has no such floor; there are ${levels.join(', ')}.`);
-  const { pixels, lights, west, north } = new FloorPainter(found, ROOM_LOOKS[plan.style], JOKES[plan.style], `${plan.seed} jokes ${floor}`, { isUnder: floor < 0, isUp: !!floorByWell(plan.floors, floor, 'above'), isDown: !!floorByWell(plan.floors, floor, 'under') }).painted(marks);
+  // A way out of a room of which nothing shows is not seen from outside either.
+  const doors = found.doors.filter(({ between: [a], exit }) => exit === undefined || !marks.hidden?.includes(found.rooms[a].id ?? ''));
+  const { pixels, lights, west, north } = new FloorPainter({ ...found, doors }, ROOM_LOOKS[plan.style], JOKES[plan.style], `${plan.seed} jokes ${floor}`, { isUnder: floor < 0, isUp: !!floorByWell(plan.floors, floor, 'above'), isDown: !!floorByWell(plan.floors, floor, 'under') }).painted(marks);
   return { pixels, lights, west, north };
 }

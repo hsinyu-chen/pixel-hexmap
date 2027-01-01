@@ -1,4 +1,4 @@
-import type { FloorPlan, HousePlan, PlannedRoom } from './house-plan.js';
+import { groundFloor, type FloorPlan, type HousePlan, type PlannedRoom } from './house-plan.js';
 import { SPACES } from './spaces.js';
 
 /** The floor next to another, above it or under it, if the stairwell leads there from it. */
@@ -11,7 +11,8 @@ export function floorByWell(floors: readonly FloorPlan[], floor: number, side: '
 
 /** The rooms that one cannot get to from outside the house, by doors, by stairs and by the stairwell. */
 export function cutOff({ floors }: HousePlan): readonly PlannedRoom[] {
-  const ground = floors.reduce((near, one) => (Math.abs(one.floor) < Math.abs(near.floor) ? one : near), floors[0]);
+  const level = groundFloor(floors.map(({ floor }) => floor));
+  const ground = floors.find(({ floor }) => floor === level)!;
   const ways = new Map<PlannedRoom, PlannedRoom[]>(floors.flatMap(({ rooms }) => rooms.map(room => [room, []] as const)));
   const byId = new Map([...ways.keys()].map(room => [room.id, room]));
   for (const { floor, rooms, doors } of floors) {

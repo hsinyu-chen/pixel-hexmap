@@ -1,14 +1,14 @@
 import { Chance } from '../random/chance.js';
 import { hash } from '../tile-noise.js';
 import { clamp } from '../tile-values.js';
-import { FACE, WALL, type FloorPlan, type PlannedDoor, type PlannedRoom } from './house-plan.js';
+import { FACE, OUTER_FACE, WALL, type FloorPlan, type PlannedDoor, type PlannedRoom } from './house-plan.js';
 import { PICTURES } from './piece-pictures.js';
 import { PIECES, isPieceName } from './pieces.js';
 import { RoomCanvas, rgb, toned, type Texture } from './room-canvas.js';
 import type { RoomLook } from './room-looks.js';
 import { SPACES } from './spaces.js';
 import type { WallJoke } from './wall-jokes.js';
-import { OUTER_FACE, collar, daylight, doorAcross, doorDown, flight, gate, opening, wallLight, wallPicture, windowAside, windowNorth, windowSouth } from './wall-pictures.js';
+import { collar, daylight, doorAcross, doorDown, flight, gate, opening, wallLight, wallPicture, windowAside, windowNorth, windowSouth } from './wall-pictures.js';
 
 /** What a picture of a floor shows besides the rooms, by the ids of these. One that this floor does not have is left out. */
 export interface FloorMarks {

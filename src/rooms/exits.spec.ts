@@ -25,11 +25,12 @@ function exitsIn({ floors }: HousePlan): readonly string[] {
   ]).sort();
 }
 
-/** A point in the middle of a door, and one on the ground outside of it. */
+/** A point in the middle of a door, one on what is seen of it, one on the collar of a dock, and one on the ground outside of it. */
 function pointsOf({ isAcross, x, y, length, between: [a] }: PlannedDoor, { rooms }: FloorPlan) {
   const room = rooms[a];
-  if (isAcross) return { on: { x: x + length / 2, y: y + 3 }, out: { x: x + length / 2, y: y > room.y ? y + 16 : y - 10 } };
-  return { on: { x: x + 3, y: y + length / 2 }, out: { x: x > room.x ? x + 16 : x - 10, y: y + length / 2 } };
+  const [column, row] = [x + length / 2, y + length / 2];
+  if (isAcross) return { on: { x: column, y: y + 3 }, leaf: { x: column, y: y + 14 }, collar: { x: column, y: y > room.y ? y + 24 : y - 4 }, out: { x: column, y: y > room.y ? y + 16 : y - 10 } };
+  return { on: { x: x + 3, y: row }, leaf: { x: x + 3, y: row }, collar: { x: x > room.x ? x + 10 : x - 4, y: row }, out: { x: x > room.x ? x + 16 : x - 10, y: row } };
 }
 
 describe('the ways out of a house', () => {
@@ -87,9 +88,13 @@ describe('the ways out of a house', () => {
     for (const rooms of [INN, SHIP]) {
       const plan = housePlan({ rooms, seed: 3 });
       for (const floor of plan.floors) {
-        for (const door of floor.doors) expect(exitAt(floor, pointsOf(door, floor).on)).toBe(door.exit ?? null);
+        for (const door of floor.doors) {
+          const { on, leaf, collar } = pointsOf(door, floor);
+          const room = floor.rooms[door.between[0]].id;
+          for (const point of [on, ...(door.exit === undefined ? [] : [leaf, ...(door.look === 'dock' ? [collar] : [])])]) expect(exitAt(floor, point), `${door.exit}`).toEqual(door.exit === undefined ? null : { room, to: door.exit });
+        }
         for (const room of floor.rooms) {
-          for (const { name, x, y, exit } of room.things) if (exit !== undefined) expect(exitAt(floor, { x: room.x + x + PIECES[name][0] / 2, y: room.y + y - 8 })).toBe(exit);
+          for (const { name, x, y, exit } of room.things) if (exit !== undefined) expect(exitAt(floor, { x: room.x + x + PIECES[name][0] / 2, y: room.y + y - 8 })).toEqual({ room: room.id, to: exit });
         }
         expect(exitAt(floor, { x: -9999, y: 0 })).toBeNull();
       }
@@ -110,6 +115,36 @@ describe('the ways out of a house', () => {
         expect(exitsIn(moved)).toEqual(exitsIn(before));
       }
     }
+  });
+
+  it('keep their place from new ones, from new stairs and from the front door', () => {
+    for (const seed of SEEDS) {
+      const store = (exits: HouseRoom['exits'], joins?: HouseRoom['joins']): readonly HouseRoom[] => [{ id: 'hall', kind: 'hall' }, { id: 'store', kind: 'storage', exits, joins }, { id: 'up', kind: 'bedroom', floor: 1 }];
+      const holesIn = (plan: HousePlan) => plan.floors.flatMap(({ rooms }) => rooms.flatMap(({ things }) => things.filter(({ exit }) => exit === 'mill' || exit === 'sewer')));
+      const [mill, sewer] = [{ to: 'mill', by: 'tunnel' }, { to: 'sewer', by: 'stairs' }] as const;
+      const before = housePlan({ rooms: store([mill, sewer]), seed });
+      expect(holesIn(before)).toHaveLength(2);
+      expect(holesIn(housePlan({ rooms: store([{ to: 'quay', by: 'tunnel' }, { to: 'well', by: 'stairs' }, mill, sewer]), before }))).toEqual(holesIn(before));
+      expect(holesIn(housePlan({ rooms: store([mill, sewer], [{ to: 'up', by: 'stairs' }]), before }))).toEqual(holesIn(before));
+
+      const kitchen: HouseRoom = { id: 'kitchen', kind: 'kitchen', exits: [{ to: 'alley', by: 'door' }] };
+      const alone = housePlan({ rooms: [kitchen], before: housePlan({ rooms: [{ id: 'hall', kind: 'hall' }, kitchen], seed }) });
+      const [front, alley] = [undefined, 'alley'].map(exit => alone.floors[0].doors.find(door => door.between[1] === null && door.exit === exit)!);
+      expect(Math.abs(front.x - alley.x) + Math.abs(front.y - alley.y)).toBeGreaterThan(20);
+    }
+  });
+
+  it('have an outer wall kept for them while the house grows, and with a room that is moved', () => {
+    const many = Array.from({ length: 6 }, (_, i): HouseRoom => ({ id: `new ${i}`, kind: 'storage' }));
+    for (const seed of SEEDS) {
+      const before = housePlan({ rooms: [{ id: 'kitchen', kind: 'kitchen' }], seed });
+      expect(missingWays(housePlan({ rooms: [{ id: 'kitchen', kind: 'kitchen', exits: [{ to: 'alley', by: 'door' }, { to: 'lane', by: 'door' }] }, ...many], before }))).toEqual([]);
+    }
+  });
+
+  it('are none in a stairwell, which has no floor for a hole', () => {
+    const plan = housePlan({ rooms: [{ id: 'hall', kind: 'hall' }, { id: 'well', kind: 'stairs', exits: [{ to: 'sewer', by: 'stairs' }, { to: 'lane', by: 'door' }] }, { id: 'up', kind: 'bedroom', floor: 1 }], seed: 1 });
+    expect([missingWays(plan), exitsIn(plan)]).toEqual([[{ room: 'well', to: 'sewer', by: 'stairs', isExit: true }], ['well door lane']]);
   });
 
   it('come and go as they are told', () => {
@@ -134,6 +169,19 @@ describe('the ways out of a house', () => {
     expect(() => housePlan({ rooms: [{ id: 'a', kind: 'room', exits: [{ to: 'b', by: 'window' as 'door' }] }] })).toThrow('"a": "window" is no way out to "b"; there are door, tunnel, stairs, dock.');
     expect(() => housePlan({ rooms: [{ id: 'a', kind: 'room', exits: [{ to: 3 as unknown as string, by: 'door' }] }] })).toThrow('"a": `exits` names "3"; the id of a place is a string.');
   });
+});
+
+it('draws no way out of a room that is hidden, and each of those on a balcony', () => {
+  const plan = housePlan({ rooms: INN, seed: 1 });
+  const without = (id: string): HousePlan => ({ ...plan, floors: plan.floors.map(floor => ({ ...floor, doors: floor.doors.filter(({ between: [a], exit }) => exit === undefined || floor.rooms[a].id !== id) })) });
+  for (const id of ['kitchen', 'yard']) {
+    expect(drawFloor(plan, 0, { hidden: [id] }).pixels.data).toEqual(drawFloor(without(id), 0, { hidden: [id] }).pixels.data);
+    expect(drawFloor(plan, 0).pixels.data).not.toEqual(drawFloor(without(id), 0).pixels.data);
+  }
+  const balcony = housePlan({ rooms: [{ id: 'bed', kind: 'bedroom', floor: 1 }, { id: 'balcony', kind: 'balcony', floor: 1, exits: [{ to: 'roofs', by: 'door' }, { to: 'street', by: 'stairs' }] }], seed: 1 });
+  expect(exitsIn(balcony)).toEqual(['balcony door roofs', 'balcony hatch street']);
+  const bare: HousePlan = { ...balcony, floors: balcony.floors.map(floor => ({ ...floor, doors: floor.doors.filter(({ exit }) => exit === undefined) })) };
+  expect(drawFloor(balcony, 1).pixels.data).not.toEqual(drawFloor(bare, 1).pixels.data);
 });
 
 it('draws each way out', () => {

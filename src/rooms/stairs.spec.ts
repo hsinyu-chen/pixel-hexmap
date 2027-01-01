@@ -115,6 +115,28 @@ it('leaves the floor before a door free of stairs', () => {
   }
 });
 
+it('leaves a way from each door to the others and to the floor before the stairs, which goes over none of them', () => {
+  for (const rooms of [INN, TOWER, TWO]) {
+    for (const seed of SEEDS) {
+      for (const { rooms: all, doors } of housePlan({ rooms, seed }).floors) {
+        all.forEach((room, i) => {
+          const taken = room.things.filter(({ name, to }) => to !== undefined || PIECES[name][2] > 0).map(thing => footOf(thing));
+          const isFree = (x: number, y: number) => x >= 0 && y >= FACE && x < room.width && y < room.height && !taken.some(({ x: left, y: top, w, h }) => x >= left && x < left + w && y >= top && y < top + h);
+          const ends = [
+            ...doors.filter(({ between }) => between.includes(i)).map(({ isAcross, x, y, length }) => (isAcross ? [x - room.x + Math.round(length / 2), y < room.y ? FACE + 2 : room.height - 3] : [x < room.x ? 2 : room.width - 3, y - room.y + Math.round(length / 2)])),
+            ...room.things.filter(({ to }) => to !== undefined).map(({ x, y }) => [x + 13, y + 3]),
+          ];
+          if (ends.length < 2) return;
+          const found = new Set([ends[0].join()]);
+          const open = [ends[0]];
+          for (const [x, y] of open) for (const [next, row] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (!found.has(`${next},${row}`) && isFree(next, row)) { found.add(`${next},${row}`); open.push([next, row]); }
+          for (const end of ends) expect(found.has(end.join()), `${room.id} ${seed}`).toBe(true);
+        });
+      }
+    }
+  }
+});
+
 describe('the stairwell', () => {
   const on = (floor: number, ...ids: readonly string[]): readonly HouseRoom[] => ids.map(id => ({ id, kind: 'room', floor }));
   it('leads to the floors that no stairs were told to, and to those between', () => {
