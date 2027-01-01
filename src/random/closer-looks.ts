@@ -23,13 +23,15 @@ const BUILDINGS = [
 /** How many of these there are of a look that is said of a town, and of one of {@link plainHouses}. */
 const [OF_TOWNS, OF_PLAIN] = [SLOT.grass, SLOT.manor];
 
-/** The looks of a closer map: those of the first one with what is made of each, then those that are said of towns. A look keeps its number when it is drawn another way, and when others come after it. */
+/** The looks of a closer map: those of the first one with what is made of each, then those that are said of towns, then those that are only painted. A look keeps its number when it is drawn another way, and when others come after it. */
 export class CloserLooks {
-  readonly all: TerrainLook[];
+  readonly all: TerrainLook[] = [];
+  /** By what it says, the first number that each look has. */
+  private readonly numbers = new Map<string, number>();
   private readonly ofTowns = new Map<string, number>();
 
   constructor(looks: readonly TerrainLook[]) {
-    this.all = looks.flatMap(look => madeOf(look));
+    for (const look of looks) this.push(madeOf(look));
   }
 
   /** The number of the look in `place` on the first map. */
@@ -43,9 +45,24 @@ export class CloserLooks {
     let number = this.ofTowns.get(key);
     if (number === undefined) {
       this.ofTowns.set(key, number = this.all.length);
-      this.all.push(...madeOf(look).slice(0, plainHouses(look) ? OF_PLAIN : OF_TOWNS));
+      this.push(madeOf(look).slice(0, plainHouses(look) ? OF_PLAIN : OF_TOWNS));
     }
     return number;
+  }
+
+  /** The number of a look that is painted over all else, with nothing made of it: that of the first one that says the same, or a new one. To be asked for after all that towns say, so that it moves no other. */
+  painted(look: TerrainLook): number {
+    const key = keyOf(look);
+    if (!this.numbers.has(key)) this.push([look]);
+    return this.numbers.get(key)!;
+  }
+
+  private push(looks: readonly TerrainLook[]): void {
+    for (const look of looks) {
+      const key = keyOf(look);
+      if (!this.numbers.has(key)) this.numbers.set(key, this.all.length);
+      this.all.push(look);
+    }
   }
 }
 

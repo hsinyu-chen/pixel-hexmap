@@ -121,6 +121,31 @@ const lived = closerWorld({
 });
 // #endregion
 
+// #region painting
+const painted = closerWorld({
+  map: realm.map,
+  cellSize: 5,
+  towns: [{
+    cell: harrowgate,
+    across: 6,
+    spots: [{ at: { x: 0, y: 0 } }],
+    painting: {
+      west: -4,
+      north: -2,
+      looks: { g: 'grass', f: 'forest', w: 'lake', r: 'road', t: { kind: 'structure', building: 'temple' } },
+      rows: [
+        '.rrrrrr.',
+        'rfggggfr',
+        'rgwwtggr',
+        'rfggggfr',
+        '.rrrrrr.',
+      ],
+      places: { spots: [[0, 0]] },   // the temple
+    },
+  }],
+});
+// #endregion
+
 // #region farther
 import { fartherSource, type CellSource, type MapPart } from 'pixel-hexmap';
 
@@ -151,4 +176,4 @@ const around = { west: Math.round(x / 5) - 20, north: 2 * Math.round(y / 10) - 1
 const farOff: HexMap = { cols: 40, rows: 32, cells: await five.cellsIn(around), looks: five.looks };
 // #endregion
 
-export { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, lived, map, near, part, quartered, realm, rivers, roads, scene, towns, way, world };
+export { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, lived, map, near, painted, part, quartered, realm, rivers, roads, scene, towns, way, world };

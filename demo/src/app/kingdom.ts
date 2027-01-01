@@ -1,8 +1,7 @@
 import { readLook, type HexMap, type MapPoint } from 'pixel-hexmap';
-import type { CloserTown, CloserWorldSettings } from 'pixel-hexmap/random';
+import type { CloserTown, CloserWorldSettings, TownPainting } from 'pixel-hexmap/random';
 import { read, type MapFile } from './map-file';
 import type { NewMap } from './map-state';
-import type { Painting } from './near-map/paintings';
 import type { NameIn, NearPlan } from './ready-maps';
 
 interface Place {
@@ -29,10 +28,16 @@ interface Country extends MapFile {
   readonly others: readonly Place[];
 }
 
+/** What is painted over the town that has the place `town` in the list of the country. */
+interface PaintedTown extends TownPainting {
+  readonly town: number;
+}
+
 export async function kingdom(): Promise<NewMap & { readonly near: NearPlan }> {
-  const [{ default: country }, { default: paintings }] = await Promise.all([import('../maps/kingdom.json'), import('../maps/kingdom-towns.json')]);
+  const [{ default: country }, { default: painted }] = await Promise.all([import('../maps/kingdom.json'), import('../maps/kingdom-towns.json')]);
   const { cellSize, towns, others, ...file } = country as unknown as Country;
   const map: NewMap = { ...read(file), style: 'medieval' };
-  const settings: CloserWorldSettings = { map: map as HexMap, cellSize, towns: towns as readonly CloserTown[] };
-  return { ...map, walked: [towns[0].cell], near: { settings, paintings: (paintings as unknown as readonly Painting[]).map(painting => ({ ...painting, looks: Object.fromEntries(Object.entries(painting.looks).map(([letter, look]) => [letter, readLook(look).look])) })), places: [...towns.map((town, i) => ({ ...town, town: i })), ...others] } };
+  const paintings = new Map((painted as unknown as readonly PaintedTown[]).map(({ town, ...painting }): [number, TownPainting] => [town, { ...painting, looks: Object.fromEntries(Object.entries(painting.looks).map(([letter, look]) => [letter, readLook(look).look])) }]));
+  const settings: CloserWorldSettings = { map: map as HexMap, cellSize, towns: (towns as readonly CloserTown[]).map((town, i) => ({ ...town, painting: paintings.get(i) })) };
+  return { ...map, walked: [towns[0].cell], near: { settings, places: [...towns.map((town, i) => ({ ...town, town: i })), ...others] } };
 }

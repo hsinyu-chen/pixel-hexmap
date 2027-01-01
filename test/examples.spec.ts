@@ -6,7 +6,7 @@ import { PNG } from 'pngjs';
 import { UNSEEN, cellAt, centerOf, daylight } from 'pixel-hexmap';
 import { WATER_CANVASES, hexScene, paintMap, type Pixels } from 'pixel-hexmap/draw';
 import { LOOK_PROMPTS, mapPrompt, scopeFromAnswer, scopePrompt, worldPrompt } from 'pixel-hexmap/prompt';
-import { closerTown, type CloserCells } from 'pixel-hexmap/random';
+import { closerCells, closerTown, type CloserCells } from 'pixel-hexmap/random';
 import { firstDifference, joinedPicture, mockCanvases, type CanvasPut } from 'pixel-hexmap/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ISLAND, VILLAGE } from '../examples/maps.ts';
@@ -125,7 +125,7 @@ describe('the examples', () => {
   });
 
   it('random: makes a map, and one with biomes of its own', async () => {
-    const { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, lived, map, near, part, rivers, roads, scene, towns, way } = await import('../examples/random.ts');
+    const { biomes, cathedral, city, farOff, fifteen, foodAt, island, keyFive, lived, map, near, painted, part, rivers, roads, scene, towns, way } = await import('../examples/random.ts');
     expect(paintMap(scene).width).toBe(40.5 * 24);
     expect(towns.length).toBeGreaterThan(1);
     expect([...rivers, ...roads].flat().every(cell => cell < map.cells.length)).toBe(true);
@@ -143,6 +143,9 @@ describe('the examples', () => {
     const { insideByQuarter, quarters } = closerTown(lived.townJob(0));
     expect(new Set(insideByQuarter.map(([, , , quarter]) => quarter))).toEqual(new Set([0, 1]));
     expect(quarters[1]!.water).toBeLessThan(1000);
+    const temple = cellAt(painted, closerTown(painted.townJob(0)).spots[0]!.at)!;
+    const { cells: [onTemple] } = closerCells(painted.job({ west: temple % painted.cols, north: Math.floor(temple / painted.cols), cols: 1, rows: 1 }));
+    expect(painted.looks[onTemple]).toEqual({ kind: 'structure', building: 'temple' });
   });
 
   it('closer-worker, closer-page: has the world in a worker, and points at once on the page', async () => {

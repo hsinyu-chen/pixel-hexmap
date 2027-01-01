@@ -4,6 +4,7 @@ import { furnished, rowsOf } from './closer-cells.js';
 import { TAKEN } from './closer-taken.js';
 import { spotOf, type Spot } from './closer-drawn.js';
 import type { CloserJob, JobQuarter } from './closer-job.js';
+import type { Things } from './closer-painting.js';
 import type { Water } from './closer-towns.js';
 import { enclosed } from './enclosed.js';
 import { cellsWhere, stepsFrom } from './grid.js';
@@ -36,6 +37,8 @@ export interface CloserTownJob {
   readonly spots: readonly (Settled | null)[];
   readonly buildings: readonly (Settled | null)[];
   readonly crossings: readonly (Settled | null)[];
+  /** Where its painting has those that it says something of, as far as each list goes. */
+  readonly painted?: Readonly<Partial<Record<Things, readonly (Settled | null)[]>>>;
 }
 
 /** Where something is, and where it was said to be. */
@@ -49,7 +52,7 @@ interface Settled {
 export interface TownThing {
   /** The middle of the cell that it is in. */
   readonly at: MapPoint;
-  /** What it stands on: the number of the terrain in the `looks` of the world, for a building of what would be there without it. Null for something that is more than 100 cells outside of the town, of which only `at` is known. */
+  /** What it stands on: the number of the terrain in the `looks` of the world, for a building of what would be there without it. Null for something that is more than 100 cells outside of the town, or that a `painting` has far from all that is said of the town, of which only `at` and `moved` are known. */
   readonly on: number | null;
   /** How many metres it is from where it was said to be. */
   readonly moved: number;
@@ -71,7 +74,7 @@ export interface TownPlan {
    * river is mostly in another one. One with a `size` has the cells that it has in {@link closerCells}, and a cell that is in none is left out. In rows from the north, and in these from the west; empty where it has no quarter on the map.
    */
   readonly insideByQuarter: readonly (readonly [row: number, west: number, east: number, quarter: number])[];
-  /** The middle of each of its `quarters`, `grounds` and `spots`; null for one that is off the map, for one with nothing but water and small islands around, and for a spot also where each cell that it could be in has one already. */
+  /** The middle of each of its `quarters`, `grounds` and `spots`; null for one that its `painting` has nowhere on the map, as in the lists after these, for one that is off the map, for one with nothing but water and small islands around, and for a spot also where each cell that it could be in has one already. */
   readonly quarters: readonly (TownThing | null)[];
   readonly grounds: readonly (TownThing | null)[];
   readonly spots: readonly (TownThing | null)[];
@@ -89,7 +92,7 @@ export interface TownPlan {
 }
 
 /** What one of the `towns` has where, from what `townJob` of `closerWorld` says of it. */
-export function closerTown({ land, map, cell: givenBy, town, middle, unit, ...things }: CloserTownJob): TownPlan {
+export function closerTown({ land, map, cell: givenBy, town, middle, unit, painted = {}, ...things }: CloserTownJob): TownPlan {
   const laid = furnished(land);
   const { grid, cellAt, spotAt, isInPart, cells: looks, taken, isBarred, isDry, waterAt, walls, builtAt, walledAt, townAt, quarterAt, buildings } = laid;
   const { bend } = bendOf(land);
@@ -108,13 +111,21 @@ export function closerTown({ land, map, cell: givenBy, town, middle, unit, ...th
     named.add(aside);
     return aside;
   };
-  const thingsOf = (list: readonly (Settled | null)[], areQuarters = false) => list.map((one): TownThing | null => {
-    if (!one) return null;
-    const settled = cellAt(one.at);
-    const cell = settled === null ? null : besideFound(settled, areQuarters);
+  /** What there is to tell of something in `cell`, which is null where that is too far away. */
+  const thingIn = (cell: number | null, one: Settled): TownThing => {
     const at = cell === null ? centerAt(...one.at) : grid.centres[cell];
     const moved = metersOf(farFrom(at, centerAt(...one.asked)));
     return cell === null ? { at, on: null, moved, houses: null, water: null } : { at, on: stood.get(cell) ?? looks[cell], moved, houses: farTo(at, homes), water: waterAt(cell) !== null ? 0 : farTo(at, one.by ? waters.filter(water => waterAt(water) === one.by) : waters) };
+  };
+  const thingsOf = (list: readonly (Settled | null)[], areQuarters = false) => list.map(one => {
+    if (!one) return null;
+    const settled = cellAt(one.at);
+    return thingIn(settled === null ? null : besideFound(settled, areQuarters), one);
+  });
+  /** What was `made` of a list, with those that the painting says something of where that has them. */
+  const asPainted = (kind: Things, made: readonly (TownThing | null)[]) => made.map((thing, i) => {
+    const one = painted[kind]?.[i];
+    return one === undefined ? thing : one && thingIn(cellAt(one.at), one);
   });
   const isOnMap = (cell: number) => {
     const [col, row] = spotAt(cell);
@@ -180,11 +191,11 @@ export function closerTown({ land, map, cell: givenBy, town, middle, unit, ...th
     gates: gates.filter((cell, i) => !gates.slice(0, i).some(other => stepsFrom(grid, cell, 1).has(other))).map(cell => grid.centres[cell]),
     inside: rowsOf(laid, [...inside]),
     insideByQuarter: byQuarter().flatMap((cells, quarter) => rowsOf(laid, cells).map(row => [...row, quarter] as const)).sort(([a, west], [b, other]) => a - b || west - other),
-    quarters,
-    grounds: thingsOf(things.grounds),
-    spots: thingsOf(things.spots),
-    buildings: thingsOf(things.buildings),
-    crossings: thingsOf(things.crossings),
+    quarters: asPainted('quarters', quarters),
+    grounds: asPainted('grounds', thingsOf(things.grounds)),
+    spots: asPainted('spots', thingsOf(things.spots)),
+    buildings: asPainted('buildings', thingsOf(things.buildings)),
+    crossings: asPainted('crossings', thingsOf(things.crossings)),
     at: point => {
       const { x, y } = bend.straightened(point);
       return { x: (x - middle.x) / unit, y: (y - middle.y) / unit };

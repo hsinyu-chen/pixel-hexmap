@@ -162,8 +162,8 @@ export class NearMap {
     this.tiers = tiers;
   }
 
-  /** Begins with the map of `settings` with `paintings` over it, and gives it once anything of it can show. Rejects where no worker can begin, and once `signal` is aborted. */
-  static async open({ settings, paintings = [] }: Pick<NearPlan, 'settings' | 'paintings'>, startWorker: () => Worker, workers: number, signal: AbortSignal): Promise<NearMap> {
+  /** Begins with the map of `settings`, and gives it once anything of it can show. Rejects where no worker can begin, and once `signal` is aborted. */
+  static async open({ settings }: Pick<NearPlan, 'settings'>, startWorker: () => Worker, workers: number, signal: AbortSignal): Promise<NearMap> {
     signal.throwIfAborted();
     const hands = Array.from({ length: workers }, () => new Hand(startWorker()));
     const end = () => { for (const hand of hands) hand.end(); };
@@ -171,7 +171,7 @@ export class NearMap {
       end();
       reject(signal.reason);
     }, { once: true }));
-    const worlds = hands.map(hand => hand.ask({ kind: 'world', settings, paintings }));
+    const worlds = hands.map(hand => hand.ask({ kind: 'world', settings }));
     let map: NearMap;
     try {
       map = new NearMap(await Promise.race([Promise.any(worlds), stopped]), hands);

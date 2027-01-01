@@ -4,6 +4,7 @@ import type { DrawnCurve, Spot } from './closer-drawn.js';
 import type { KnownCell, KnownLand } from './closer-land.js';
 import type { Life } from './closer-life.js';
 import type { Houses } from './closer-looks.js';
+import type { JobPainting } from './closer-painting.js';
 import type { Slide } from './closer-slide.js';
 import type { Gathering, Kind } from './closer-towns.js';
 
@@ -62,7 +63,7 @@ export interface CloserBend {
 
 /**
  * All that a part of a closer map depends on, as plain data that goes through `JSON` and to a worker as it is: the same job always gives the same cells, and
- * what changes somewhere else on the map changes nothing in it, but for the numbers of the looks that are said of towns: a look that none of the `towns` before it has, and a further one of the map, move those of the towns after it. Settlements have numbers of their own in it. All but the part, `version` and `quarters` can be other fields in any version.
+ * what changes somewhere else on the map changes nothing in it, but for the numbers of the looks that are said of towns: a look that none of the `towns` before it has, and a further one of the map, move those of the towns after it and of looks that are only painted. Settlements have numbers of their own in it. All but the part, `version` and `quarters` can be other fields in any version.
  */
 export interface CloserJob extends MapPart, CloserBend {
   /** That of what makes the cells: another one makes others. */
@@ -92,4 +93,6 @@ export interface CloserJob extends MapPart, CloserBend {
   readonly grounds: readonly { readonly middle: MapPoint; readonly far: number; readonly look: number }[];
   /** The large buildings in their order: where each is, the settlement whose houses it takes the place of if there is no room right there, -1 for any and null for one that has room, and its look, -1 for a large `structure`. */
   readonly buildings: readonly { readonly at: Spot; readonly town: number | null; readonly look: number }[];
+  /** What is painted on the part, over all else and each over those before it; not there where nothing is. */
+  readonly paintings?: readonly JobPainting[];
 }

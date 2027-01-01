@@ -13,6 +13,7 @@ import { LIFE } from './closer-life.js';
 import { WAY, curvesOf, linesOf, riversOf, type Curve } from './closer-lines.js';
 import { CloserLooks, SLOT, plainHouses, styledAs } from './closer-looks.js';
 import { ALONE, RING, gatheringsOf, settlementsOf, type Gathering, type Kind, type Settlement, type Water } from './closer-towns.js';
+import { assertPainting, listsOf, paintingsOn, placedPainting, type TownPainting } from './closer-painting.js';
 import { shoresOf } from './closer-shore.js';
 import { reachOf, type Slide } from './closer-slide.js';
 import type { Rows } from './closer-stands.js';
@@ -113,6 +114,11 @@ export interface CloserTown {
   readonly bridges?: number;
   /** How large these others are, but for those that are bridges on the map itself; without it each goes by its road. The first that says it for a settlement counts. */
   readonly bridgeSize?: TileParamValues['size'];
+  /**
+   * Cells that somebody painted by hand, over all else that is there; where two paintings lie over each other, that of the later one of the `towns` is seen. Nothing else goes by it: `within` and `quarters` of `closerCells` are as without it, and `closerTown`
+   * has the things in its `places` where these say, and tells all about them and the town by the land as it would be without it.
+   */
+  readonly painting?: TownPainting;
 }
 
 export interface CloserWorldSettings {
@@ -213,9 +219,9 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
   /** How far the houses of a settlement go in its real size, in cells of the first map. */
   const sizeOf = ({ houses, middle }: Pick<Settlement, 'houses' | 'middle'>) => houses * bend.scaleAt(middle);
 
-  const plans = towns.map(({ cell, quarters = [], grounds = [], buildings = [], spots = [], crossings = [], bridges, bridgeSize, across, life }): Plan => {
+  const plans = towns.map(({ cell, quarters = [], grounds = [], buildings = [], spots = [], crossings = [], bridges, bridgeSize, across, life, painting }): Plan => {
     const town = settlements.of[cell];
-    if (town < 0 && (quarters.length > 0 || grounds.length > 0 || buildings.length > 0 || crossings.length > 0 || [bridges, bridgeSize, across, life].some(said => said !== undefined))) throw new Error(`\`towns\` has the cell ${cell}, where there is no settlement: it can have \`spots\` alone.`);
+    if (town < 0 && (quarters.length > 0 || grounds.length > 0 || buildings.length > 0 || crossings.length > 0 || [bridges, bridgeSize, across, life, painting].some(said => said !== undefined))) throw new Error(`\`towns\` has the cell ${cell}, where there is no settlement: it can have \`spots\` alone.`);
     const middle = bend.gathered(first.centres[cell]);
     const unit = town < 0 ? 1 / cellSize : sizeOf(settlements.all[town]);
     const straightAt = ({ x, y }: MapPoint): MapPoint => ({ x: middle.x + x * unit, y: middle.y + y * unit });
@@ -232,6 +238,9 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
       bridgeLook: bridgeSize === undefined ? -1 : crossingOf({ kind: 'bridge', size: bridgeSize }),
     };
   });
+  const middles = plans.map(({ middle }) => bend.crooked(middle));
+  /** What is painted over each of the `towns`. */
+  const paintings = towns.map(({ painting }, place) => painting && placedPainting(painting, middles[place], look => looks.painted(look)));
   const isBuiltOn = new Set(plans.filter(({ buildings }) => buildings.length > 0).map(({ town }) => town));
   const alone: readonly Building[] = [...kinds.keys()].filter(cell => ALONE.includes(kinds[cell]) && !isBuiltOn.has(settlements.of[cell]))
     .map(cell => ({ at: spotOf(bend.closer(first.centres[cell])), town: -1, look: lookOf(cell) + SLOT.sized }));
@@ -375,12 +384,13 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
 
   return {
     ...size, by, looks: looks.all,
-    towns: plans.map(({ middle, unit }) => ({ middle: bend.crooked(middle), size: unit * by })),
+    towns: plans.map(({ unit }, place) => ({ middle: middles[place], size: unit * by })),
     bend: bending,
     ...closerBend(bending),
     job: part => {
       assertPart(part, size);
-      return jobOf(part).job;
+      const painted = paintingsOn(part, paintings.filter(painting => painting !== undefined));
+      return { ...jobOf(part).job, ...(painted.length > 0 && { paintings: painted }) };
     },
     townJob: place => {
       const plan = plans[place] as Plan | undefined;
@@ -388,11 +398,14 @@ export function closerWorld({ map: given, cellSize, seed = 0, towns = [], frame 
       const { cell, town, middle, unit } = plan;
       const { found } = town < 0 ? workAt(place) : workOf(town);
       const { job, numberOf } = jobOf(town < 0 ? areaOf(town, [plan]) : areaOfAll(town));
-      const placesOf = (list: readonly Place[]) => list.map(({ spot, by: water }, i) => {
-        const at = found.get(list[i]);
-        return at === null || !isOnMap(spot) ? null : { asked: spot, at: at ?? spot, ...(water && { by: water }) };
+      const settledAt = ({ spot, by: water }: Place, at: Spot) => ({ asked: spot, at, ...(water && { by: water }) });
+      const placesOf = (list: readonly Place[]) => list.map(one => {
+        const at = found.get(one);
+        return at === null || !isOnMap(one.spot) ? null : settledAt(one, at ?? one.spot);
       });
-      return { land: job, map: size, cell, town: numberOf(town), middle, unit, quarters: placesOf(plan.quarters), grounds: placesOf(plan.grounds), spots: placesOf(plan.spots), buildings: placesOf(plan.buildings), crossings: placesOf(plan.crossings) };
+      const painting = paintings[place];
+      const painted = painting && listsOf(painting.places, (spots, kind) => spots.map((at, i) => (at && isOnMap(at) ? settledAt(plan[kind][i], at) : null)));
+      return { land: job, map: size, cell, town: numberOf(town), middle, unit, quarters: placesOf(plan.quarters), grounds: placesOf(plan.grounds), spots: placesOf(plan.spots), buildings: placesOf(plan.buildings), crossings: placesOf(plan.crossings), ...(painted && { painted }) };
     },
   };
 
@@ -424,7 +437,7 @@ function pointsOn({ from, over, to }: Curve): readonly MapPoint[] {
 
 function assertTowns(towns: readonly CloserTown[], map: GridSize): void {
   const assertSize = (size: number) => { if (!(size > 0 && size < Infinity)) throw new Error(`\`size\` is ${String(size)}; it takes a number above 0.`); };
-  for (const { cell, quarters = [], grounds = [], buildings = [], spots = [], crossings = [], bridges = 0, across = 1, life = [] } of towns) {
+  for (const { cell, quarters = [], grounds = [], buildings = [], spots = [], crossings = [], bridges = 0, across = 1, life = [], painting } of towns) {
     if (!Number.isInteger(cell) || cell < 0 || cell >= map.cols * map.rows) throw new Error(`\`towns\` has the cell ${cell}; the cells of the map go from 0 to ${map.cols * map.rows - 1}.`);
     for (const { at } of [...quarters, ...grounds, ...buildings, ...spots, ...crossings, ...life]) if (at && !Number.isFinite(at.x + at.y)) throw new Error(`\`at\` is ${JSON.stringify(at)}; it takes two numbers, \`x\` and \`y\`.`);
     for (const { kind, zone, look, size } of quarters) {
@@ -445,6 +458,7 @@ function assertTowns(towns: readonly CloserTown[], map: GridSize): void {
     for (const { look } of crossings) if (!CROSSINGS.includes(kindOf(look))) throw new Error(`\`crossings\` has the look ${JSON.stringify(look)}; it takes a \`bridge\` or a \`ferry\`.`);
     assertWhole({ bridges }, 0);
     if (!(across > 0 && across < Infinity)) throw new Error(`\`across\` is ${String(across)}; it takes a number of kilometres above 0.`);
+    if (painting) assertPainting(painting, { quarters, grounds, buildings, spots, crossings });
   }
 }
 

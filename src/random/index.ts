@@ -3,6 +3,7 @@ export { CLIMATES, DEFAULT_BIOMES, type Biome, type BiomeRange, type Climate, ty
 export { closerBend } from './closer-bend.js';
 export { closerCells, type CloserCells } from './closer-cells.js';
 export type { CloserBend, CloserJob } from './closer-job.js';
+export type { TownPainting } from './closer-painting.js';
 export { closerTown, type CloserTownJob, type TownPlan, type TownThing } from './closer-town.js';
 export { CLOSER_CELL, closerWorld, type CloserTown, type CloserWorld, type CloserWorldSettings, type CrossingLook, type TownLife, type TownPlace } from './closer-world.js';
 export { LANDS, type Land } from './land.js';

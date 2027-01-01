@@ -14,6 +14,7 @@ Each of these goes over those above it. All of them but the first are only there
 | [Life](#life) | how rich, crowded, lively, wild and dirty it is, in all of the city or in a circle | `life` |
 | [Quarters](#quarters) | what a part of it is for, or which kind it is | `quarters`, with a `zone` or a `kind` |
 | Grounds and buildings | what is in one place | `grounds`, `buildings` |
+| [Painted by hand](#painted-by-hand) | what single cells are | `painting` |
 
 Places and sizes are as anywhere in `towns`: 1 is from the middle of the city to its outermost houses, `x` is eastward and `y` southward.
 
@@ -132,3 +133,41 @@ const quartered = closerWorld({
 - **Two quarters mix** where they meet: the border goes in and out, and some of each is on the other side. `quarters` of `closerCells` has for each cell the one that it looks like.
 - **The first large building** of a kind stands in the middle of the quarter, and a large quarter has more of them. None is in the way of a street, of the water or of something in `towns` that has a look, none stands beside one of the `buildings`, and one of the `spots` that would be on it goes beside it.
 - `isQuarterKind` says whether a word is one of `QUARTER_KINDS`.
+
+## Painted by hand
+
+For a place that is to be just so, a square with its temple or all of a capital, you say cell by cell what is there. A `painting` lies over everything else that the town has: its cells are as they are painted, and all others as they would be without it. Any town can have one, a castle that stands alone too.
+
+<!-- examples/random.ts#painting -->
+```ts
+const painted = closerWorld({
+  map: realm.map,
+  cellSize: 5,
+  towns: [{
+    cell: harrowgate,
+    across: 6,
+    spots: [{ at: { x: 0, y: 0 } }],
+    painting: {
+      west: -4,
+      north: -2,
+      looks: { g: 'grass', f: 'forest', w: 'lake', r: 'road', t: { kind: 'structure', building: 'temple' } },
+      rows: [
+        '.rrrrrr.',
+        'rfggggfr',
+        'rgwwtggr',
+        'rfggggfr',
+        '.rrrrrr.',
+      ],
+      places: { spots: [[0, 0]] },   // the temple
+    },
+  }],
+});
+```
+
+- **`rows`** have a letter for each cell, and `looks` says what each letter is: any look, [one of your own](own-looks.md) too. A dot leaves the cell as it is.
+- **Where it is**: `west` and `north` are the column and the row of the first letter, counted from column `Math.round(middle.x)` and row `2 * Math.round(middle.y / 2)` of the closer map, with the `middle` that the `towns` of the world have of the town. `north` is even, so that the rows are shifted against each other as you painted them.
+- **`places`** says where things of the town are on it, as `[column, row]` counted from the same cell: for `quarters`, `grounds`, `buildings`, `spots` and `crossings` a list in their order in the town. `closerTown` has them there, and null for one that is null. What is past the end of a list, or in no list, is where it would be without the painting.
+- **Nothing else goes by it**: streets, bridges and buildings do not make way for it or join it, so see to its edge yourself. `within` and `quarters` of `closerCells` are as without it, and `closerTown` goes by the land as it would be without it: `on`, `houses` and `water` of a thing tell what would be there and how far it would be from houses and water, and `walk` goes through painted water or houses as if they were not there. Of a thing that `places` has far outside of the town these three can be null.
+- **Where two lie over each other** the one of the later of the `towns` is seen.
+- **What you keep**: the job of a part has only what is painted there, and without that it is the same as before. Where a look is painted that neither the map nor a town has, that part is made anew when any of the `towns`, also a later one, gets a new look, or the map one more.
+- **Another land**: a painting stays as it is when the map, the seed or the town under it changes. So look at its edge again then.

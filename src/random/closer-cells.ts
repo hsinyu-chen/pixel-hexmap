@@ -11,6 +11,7 @@ import { LandUnder } from './closer-land.js';
 import { addLandmarks } from './closer-landmarks.js';
 import { Lived } from './closer-life.js';
 import { SLOT, type Houses } from './closer-looks.js';
+import { paintOver } from './closer-painting.js';
 import type { QuarterPlan } from './closer-quarters.js';
 import { TAKEN, isFreeFor } from './closer-taken.js';
 import { ALONE, WATER, type Kind, type Water } from './closer-towns.js';
@@ -129,6 +130,7 @@ export function closerCells(job: CloserJob): CloserCells {
     part.within[at] = within[cell];
     part.quarters[at] = quarterAt(cell, townAt(cell));
   }
+  if (job.paintings) paintOver(job, job.paintings, part.cells);
   return part;
 }
 

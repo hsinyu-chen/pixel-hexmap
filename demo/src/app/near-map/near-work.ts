@@ -1,6 +1,5 @@
 import { cellAt, centerOf, fartherSource, mapSpan, type GridSize, type MapPart, type MapPoint, type TerrainLook } from 'pixel-hexmap';
 import { closerCells, closerTown, closerWorld, type CloserWorld, type CloserWorldSettings } from 'pixel-hexmap/random';
-import { Paintings, type Painting } from './paintings';
 
 /** The cells of a part of a map, each the place of its look in those of {@link NearWorld}. */
 export type Cells = Uint16Array<ArrayBuffer>;
@@ -21,7 +20,7 @@ export type TownThings = Readonly<Record<'quarters' | 'grounds' | 'buildings', r
 
 /** What a worker is asked, by its kind; `world` comes before all others. */
 interface NearQuestions {
-  readonly world: { readonly settings: CloserWorldSettings; readonly paintings: readonly Painting[] };
+  readonly world: { readonly settings: CloserWorldSettings };
   readonly cells: { readonly part: MapPart };
   readonly town: { readonly place: number };
   /** A part with cells `across` as many, before those from close up are there: what the first map has in the middle of each. */
@@ -45,7 +44,6 @@ export type NearReply = { readonly answer: NearAnswers[NearKind] } | { readonly 
 /** Answers questions about one world. */
 export class NearWork {
   private world: CloserWorld | null = null;
-  private paintings: Paintings | null = null;
   /** For each look of the world its place among those that are each there once. */
   private places: readonly number[] = [];
   private first: GridSize & { readonly cells: Cells } = { cols: 0, rows: 0, cells: new Uint16Array() };
@@ -53,34 +51,25 @@ export class NearWork {
   async answer(question: NearQuestion): Promise<NearAnswers[NearKind]> {
     if (question.kind === 'world') return this.begin(question);
     if (question.kind === 'farther') return farther(question);
-    if (!this.world || !this.paintings) throw new Error('There is no world yet.');
+    if (!this.world) throw new Error('There is no world yet.');
     switch (question.kind) {
-      case 'cells': {
-        const cells = Uint16Array.from(closerCells(this.world.job(question.part)).cells, look => this.places[look]);
-        this.paintings.layOver(question.part, cells);
-        return cells;
-      }
+      case 'cells': return Uint16Array.from(closerCells(this.world.job(question.part)).cells, look => this.places[look]);
       case 'rough': return this.rough(this.world, question.across, question.part);
       case 'town': {
-        const { place } = question;
-        const { quarters, grounds, buildings } = closerTown(this.world.townJob(place));
-        const made = (things: typeof quarters) => things.map(thing => thing && thing.at);
-        return {
-          quarters: this.paintings.spotsOf(place, 'quarters') ?? made(quarters), grounds: this.paintings.spotsOf(place, 'grounds') ?? made(grounds),
-          buildings: this.paintings.spotsOf(place, 'buildings') ?? made(buildings),
-        };
+        const { quarters, grounds, buildings } = closerTown(this.world.townJob(question.place));
+        const placesOf = (things: typeof quarters) => things.map(thing => thing && thing.at);
+        return { quarters: placesOf(quarters), grounds: placesOf(grounds), buildings: placesOf(buildings) };
       }
     }
   }
 
-  private begin({ settings, paintings }: NearQuestion<'world'>): NearWorld {
+  private begin({ settings }: NearQuestion<'world'>): NearWorld {
     const world = this.world = closerWorld(settings);
     const { cols, rows, towns, bend } = world;
     const { map } = settings;
-    const names = [...new Set([...world.looks, ...paintings.flatMap(painting => Object.values(painting.looks))].map(look => JSON.stringify(look)))];
+    const names = [...new Set(world.looks.map(look => JSON.stringify(look)))];
     const placeOf = (look: TerrainLook) => names.indexOf(JSON.stringify(look));
     this.places = world.looks.map(placeOf);
-    this.paintings = new Paintings(world, paintings, placeOf);
     const looks = names.map(name => JSON.parse(name) as TerrainLook);
     const firstPlaces = map.looks.map(placeOf);
     this.first = { cols: map.cols, rows: map.rows, cells: Uint16Array.from(map.cells, look => firstPlaces[look]) };

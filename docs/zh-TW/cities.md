@@ -14,6 +14,7 @@
 | [生活](#生活) | 有多富裕、擁擠、熱鬧、混亂、髒污,整座城或一個圓圈 | `life` |
 | [城區](#城區) | 一塊地方是做什麼用的,或是哪一類 | `quarters` 的 `zone` 或 `kind` |
 | 場地與建築 | 一個地點上有什麼 | `grounds`、`buildings` |
+| [手繪](#手繪) | 一格一格是什麼 | `painting` |
 
 位置和大小的單位跟 `towns` 的其他設定一樣:1 是城中心到最外圈房子的距離,`x` 往東、`y` 往南。
 
@@ -132,3 +133,41 @@ const quartered = closerWorld({
 - **兩區交界會混在一起**:邊界彎彎曲曲,兩邊都有一些對方的房子。`closerCells` 的 `quarters` 寫的是每一格看起來屬於的那一區。
 - **每一類的第一棟大建築**在城區中央,城區大就會有更多棟。它們不會擋到街道、水和 `towns` 裡有畫出來的東西,也不會緊鄰 `buildings` 裡的建築;`spots` 如果剛好落在這種建築上,會移到旁邊。
 - `isQuarterKind` 判斷一個字是不是 `QUARTER_KINDS` 裡的類型。
+
+## 手繪
+
+有些地方一定要是你要的樣子,例如一座神殿廣場,或整座首都,就一格一格自己畫。`painting` 蓋過那座城的其他一切:畫了的格子照你畫的,其他格子跟沒畫時一樣。每一種城鎮都可以有,單獨一座的城堡也可以。
+
+<!-- examples/random.ts#painting -->
+```ts
+const painted = closerWorld({
+  map: realm.map,
+  cellSize: 5,
+  towns: [{
+    cell: harrowgate,
+    across: 6,
+    spots: [{ at: { x: 0, y: 0 } }],
+    painting: {
+      west: -4,
+      north: -2,
+      looks: { g: 'grass', f: 'forest', w: 'lake', r: 'road', t: { kind: 'structure', building: 'temple' } },
+      rows: [
+        '.rrrrrr.',
+        'rfggggfr',
+        'rgwwtggr',
+        'rfggggfr',
+        '.rrrrrr.',
+      ],
+      places: { spots: [[0, 0]] },   // the temple
+    },
+  }],
+});
+```
+
+- **`rows`** 是一格一個字母,`looks` 寫每個字母是什麼地形,[自己做的地形](own-looks.md)也可以。點(`.`)表示那一格不動。
+- **畫在哪裡**:`west` 和 `north` 是第一個字母的欄和列,從細圖的第 `Math.round(middle.x)` 欄、第 `2 * Math.round(middle.y / 2)` 列算起,`middle` 用 `closerWorld` 的 `towns` 給那座城鎮的。`north` 要是偶數,上下兩列錯開的方向才會跟你畫的一樣。
+- **`places`** 寫城裡的東西在畫上的哪裡,寫成 `[欄, 列]`,從同一格算起:`quarters`、`grounds`、`buildings`、`spots`、`crossings` 各一個列表,順序跟城鎮的設定一樣。`closerTown` 給的就是這個位置,寫 null 的給 null。列表比設定短時,後面沒寫到的,還有整個列表都沒寫的,位置跟沒畫時一樣。
+- **其他東西不會配合它**:街道、橋和建築不會讓開,也不會接上去,所以邊緣要自己接好。`closerCells` 的 `within` 和 `quarters` 跟沒畫時一樣,`closerTown` 看的也是沒畫時的土地:一樣東西的 `on`、`houses`、`water` 說的是那個位置原本是什麼、離原本的房子和水多遠;你畫的水和房子,`walk` 會當作不存在,直接走過去。`places` 把東西放到離城很遠的地方時,這三個值可能是 null。
+- **兩張畫重疊時**,看到的是在 `towns` 裡排後面的那一張。
+- **保存格子**:一塊的 job 只帶畫在那一塊上的部分,沒有畫到的塊,job 跟以前一樣。畫了地圖和城鎮都沒有的地形的塊,只要 `towns` 裡任何一座城(排在後面的也算)多了一種地形,或地圖的 `looks` 多了一種,就要重算。
+- **底下的土地變了**:地圖、種子或城鎮的設定改了,畫還是原來的樣子,所以邊緣要再看一次。
