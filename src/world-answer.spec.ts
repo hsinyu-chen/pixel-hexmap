@@ -49,6 +49,41 @@ describe('the prompts for a world', () => {
   });
 });
 
+describe('the land that a place is in', () => {
+  const told = (name: string, more: object) => toldFromAnswer({ ...ANSWER, places: ANSWER.places.map(place => (place.name === name ? { ...place, ...more } : place)) }, scope)!.places.find(place => place.name === name)!;
+
+  it('is asked for where there are lands, as one of them or none', () => {
+    const fieldsOf = (lands: readonly string[]) => (worldPrompt({ ...scope, lands }).schema as { properties: { places: { items: { properties: Record<string, { enum?: string[] }>; required: string[] } } } }).properties.places.items;
+    expect([fieldsOf(scope.lands).properties['in'].enum, fieldsOf(scope.lands).required.includes('in')]).toEqual([['The Downs', 'The Teeth', 'none'], true]);
+    expect([fieldsOf([]).properties['in'], worldPrompt({ ...scope, lands: [] }).system.includes('- in:')]).toEqual([undefined, false]);
+  });
+
+  it('is told beside where the place is from others, which says the same as without it', () => {
+    for (const more of [{}, { where: [{ from: 'Harrowgate', heading: '', direction: 'unsaid', said: '', unit: 'km', distance: 0 }] }]) {
+      const { in: into, ...place } = told('Saltmouth', { ...more, in: 'The Downs' });
+      expect([into, place]).toEqual(['The Downs', told('Saltmouth', more)]);
+    }
+  });
+
+  it('is null where that is none of them, and left out for a name that there is no land of', () => {
+    expect(told('Saltmouth', { in: 'none' }).in).toBeNull();
+    for (const into of ['The Moon', 'Harrowgate', 7, undefined]) expect('in' in told('Saltmouth', { in: into })).toBe(false);
+  });
+
+  it('takes the place as its own, and no more ground along for one that lies past it', () => {
+    const lands = [{ name: 'The Downs', where: where('Harrowgate', 'here', 0), radius: 90, height: 'flat', cover: 'grass' }];
+    const coverOf = (into: string | undefined, distance: number, more: object = { where: where('Harrowgate', 'west', distance) }) => {
+      const places = [ANSWER.places[0], { ...ANSWER.places[1], by: 'none', in: into, ...more }];
+      return (worldFromAnswer({ places, lands }, { ...scope, lands: ['The Downs'] })!.world.grounds![0] as unknown as { cover: { radius: number; past: unknown[] } }).cover;
+    };
+    expect([coverOf('none', 85).past.length, coverOf('The Downs', 85).past.length, coverOf('The Downs', 120).past.length]).toEqual([1, 0, 0]);
+    expect([coverOf('none', 85).radius, coverOf('The Downs', 85).radius > 90, coverOf('The Downs', 120).radius]).toEqual([90, true, 90]);
+    // A way and a distance from a land that the setting has no words for put a place in it, unless it is in none.
+    const guessed = { where: [{ from: 'The Downs', heading: '', direction: 'west', said: '', unit: 'km', distance: 60 }] };
+    expect([coverOf(undefined, 60, guessed).past.length, coverOf('none', 60, guessed).past.length]).toEqual([0, 1]);
+  });
+});
+
 describe('coversOf', () => {
   it('has lands that are built over only where people made all of the land, and the second prompt offers no more', () => {
     for (const between of Object.keys(BETWEEN) as (keyof typeof BETWEEN)[]) {

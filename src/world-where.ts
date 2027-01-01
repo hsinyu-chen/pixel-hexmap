@@ -23,6 +23,8 @@ export interface Placed {
   /** A point that is at a lake, or that a lake is at, is on its shore and not under it. */
   readonly of: Exclude<ThingKind, 'river'>;
   readonly where: readonly Relation[];
+  /** The name of the land that a place is in, whatever it is said to be from, or null for none. */
+  readonly in?: string | null;
   /** How far it goes from its middle; 0 for a point. */
   readonly radius: number;
   /** The sides it is rather on where nobody says which way it is. */
@@ -51,6 +53,8 @@ const ROOM = { within: 1.15, toOthers: 0.8, least: 0.05, past: 2 } as const;
 const TOWARD = 0.7;
 /** How far from all other places a point is that a thing which is only rather there still goes to, by how far it is from what it is placed by. */
 const ROOMY = 0.5;
+/** How far out in a land those of its places are that nobody says more of, in lengths of its radius. */
+const HALF_OUT = 0.5;
 /** Ways all around, even enough: those to the cells along the edge of a square. */
 const AROUND = Array.from({ length: 32 }, (_, i) => {
   const [side, at] = [Math.floor(i / 8), i % 8 - 4];
@@ -73,6 +77,9 @@ const moved = (from: MapPoint, way: MapPoint, far: number): MapPoint => ({ x: fr
 const shoresOf = (...things: readonly Placed[]) => things.reduce((sum, { of, radius }) => (of === 'lake' ? sum + radius : sum), 0);
 /** How far apart the middles of two things are that are at each other: a point is on the shore of a lake. 0 for all others. */
 const shoreOf = (one: Placed, other: Placed) => (one.radius === 0 || other.radius === 0 ? shoresOf(one, other) : 0);
+
+/** The number of the land that a place is in by its `in`; -1 for none. */
+const landOf = ({ in: land }: Placed, things: readonly Placed[]) => (typeof land !== 'string' ? -1 : things.findIndex(({ of, name }) => of === 'land' && name === land));
 
 /**
  * Where each of `things` is, in their order, by what is said of where they are from each other: what the first of them is placed by in the end, or
@@ -115,13 +122,15 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     const misses = missesOf(point, said, thing);
     return Math.max(misses.distance, misses.direction);
   };
-  /** Whether a thing is not where the setting has it, which says no more than it has words for. */
-  const isBroken = (said: Said, i: number) => {
-    const isIn = said.direction === 'here' && things[said.other].of !== 'place';
-    if (!isIn && isWordless(said)) return false;
-    const { distance, direction } = missesOf(points[i]!, said, things[i]);
-    return direction > 1 || (distance > 1 && (said.direction === 'here' || said.words?.distance !== ''));
+  /** Whether the setting says it, and not a model alone. */
+  const isSure = (said: Said) => (said.direction === 'here' && things[said.other].of !== 'place') || !isWordless(said);
+  /** The same by no more than the setting has words for. */
+  const missSure = (point: MapPoint, said: Said, thing: Placed) => {
+    const { distance, direction } = missesOf(point, said, thing);
+    return Math.max(direction, said.direction === 'here' || said.words?.distance !== '' ? distance : 0);
   };
+  /** Whether a thing is not where the setting has it. */
+  const isBroken = (said: Said, i: number) => isSure(said) && missSure(points[i]!, said, things[i]) > 1;
   /** Whether a thing is farther from the one that it is said to be in or at than that goes. */
   const isOut = (said: Said, i: number) => (said.direction === 'here' ? missesOf(points[i]!, said, things[i]).distance > 1 : farFrom(points[said.other]!, points[i]!) > Math.max(things[said.other].radius, farOf(said, things[i]) * (1 + SLACK.distance)));
   /** How far a point is from each of the other places. */
@@ -148,7 +157,7 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     }
     if (far > 0) return somewhere(from, far, thing);
     // Several places in one land do not all stand in its middle.
-    const within = things[other].radius / 2;
+    const within = things[other].radius * HALF_OUT;
     return radius > 0 || within === 0 || Math.min(...offPlaces(from)) > within / 2 ? from : somewhere(from, within, thing);
   };
   const byAll = (said: readonly Said[], i: number): Spot => {
@@ -182,6 +191,48 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     return { at, by: [kept] };
   };
 
+  /** What was put where it is with its land there, or is told of for that. */
+  const homed = new Set<number>();
+  /** That a place is in the land of its `in`, where that has a point. */
+  const homeOf = (i: number): Said | null => {
+    const other = landOf(things[i], things);
+    return points[other] ? { from: things[other].name, direction: 'here', distance: 0, words: { direction: '', distance: '' }, other } : null;
+  };
+  /**
+   * `spot`, where `said` has the thing, or where it is in its land as well. What the setting says stands, and what it does not gives way: how far a land goes is a guess
+   * more often than the way to a town in it, which can be up to {@link ROOM} past it.
+   */
+  const atHome = (spot: Spot, said: readonly Said[], i: number): Spot => {
+    const [home, thing] = [homeOf(i), things[i]];
+    if (!home) return spot;
+    const offHome = (point: MapPoint) => missBy(point, home, thing);
+    const isAtPlace = said.some(({ other, direction }) => direction === 'here' && things[other].of === 'place');
+    if (offHome(spot.at) <= (isAtPlace ? ROOM.past : 1)) return spot;
+    const sure = said.slice(0, 2).filter(isSure);
+    if (sure.length === 0) return { at: byOne(home, thing), by: [home] };
+    const isFixed = sure.some(one => one.direction !== 'here' && saidWay(one) !== null && one.words?.distance !== '');
+    const at = isFixed ? spot.at : inHome(home, sure, spot.at, thing);
+    if (offHome(at) <= ROOM.past) return { at, by: spot.by };
+    report({ code: 'contradiction', of: thing.of, name: thing.name, from: sure[0].from, other: home.from });
+    homed.add(i);
+    return spot;
+  };
+  /** The point nearest to the middle of `home` that is where `sure` has the thing, or `otherwise`; where another place is near that, the one with the most room around it of those half way out at most. */
+  const inHome = (home: Said, sure: readonly Said[], otherwise: MapPoint, thing: Placed): MapPoint => {
+    const [middle, { radius }] = [points[home.other]!, things[home.other]];
+    const around = (from: MapPoint, far: number) => AROUND.map(way => moved(from, way, far));
+    const bySaid = sure.flatMap(one => {
+      const [from, way] = [points[one.other]!, saidWay(one)];
+      if (way === null || way === 'here') return around(from, farOf(one, thing));
+      const { x, y } = along(DIRECTIONS[way]), far = (middle.x - from.x) * x + (middle.y - from.y) * y;
+      return [-HALF_OUT, 0, HALF_OUT].map(part => far + part * radius).filter(length => length > 0).map(length => moved(from, { x, y }, length));
+    });
+    const fit = [middle, ...around(middle, radius * HALF_OUT), ...bySaid].filter(point => sure.every(one => missSure(point, one, thing) <= 1));
+    const nearest = fit.reduce((best, point) => (missBy(point, home, thing) < missBy(best, home, thing) ? point : best), otherwise);
+    const within = fit.filter(point => missBy(point, home, thing) <= HALF_OUT + 1e-9);
+    return within.length === 0 || Math.min(...offPlaces(nearest)) > radius * HALF_OUT / 2 ? nearest : roomiest(within);
+  };
+
   /** What all is counted from: the point of the first. */
   let origin: MapPoint = { x: 0, y: 0 };
   const isUsual = (i: number, point = points[i]) => i in usual && point !== null && isSamePoint(point, usual[i], across);
@@ -197,6 +248,8 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     const { at: point, by } = spotOf();
     reasons[i] = by;
     points[i] = given ?? point;
+    const home = homeOf(i);
+    if (home && (!given || isUsual(home.other))) homed.add(i);
   };
   const isFree = (i: number) => saidOf(i).length === 0;
   const chain = new Set(things.length > 0 ? [0] : []);
@@ -215,14 +268,19 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     const waiting = things.flatMap((_, i) => {
       const said = saidOf(i);
       const placedBy = said.filter(({ other }) => points[other]);
-      return points[i] ? [] : [{ i, placedBy, isWhole: placedBy.length === said.length && placedBy.length > 0, isGuess: placedBy.every(one => saidWay(one) === null) }];
+      const land = landOf(things[i], things);
+      return points[i] ? [] : [{ i, placedBy, isWhole: placedBy.length === said.length && placedBy.length > 0, isGuess: placedBy.every(one => saidWay(one) === null), hasLand: land < 0 || points[land] !== null }];
     });
-    // What has a direction first, so that a guess goes to where there is still room.
-    const next = waiting.find(({ isWhole, isGuess }) => isWhole && !isGuess) ?? waiting.find(({ isWhole }) => isWhole) ?? waiting.find(({ placedBy }) => placedBy.length > 0);
-    if (next) put(next.i, next.placedBy, () => byAll(next.placedBy, next.i));
+    const whole = waiting.filter(({ isWhole }) => isWhole), ready = whole.filter(({ hasLand }) => hasLand);
+    // What has a direction first, so that a guess goes to where there is still room, and a land before what is in it.
+    const next = ready.find(({ isGuess }) => !isGuess) ?? ready[0] ?? whole.find(({ isGuess }) => !isGuess) ?? whole[0] ?? waiting.find(({ placedBy }) => placedBy.length > 0);
+    if (next) put(next.i, next.placedBy, () => atHome(byAll(next.placedBy, next.i), next.placedBy, next.i));
     else {
-      const { i } = waiting.find(one => isFree(one.i)) ?? waiting[0];
+      const free = waiting.filter(one => isFree(one.i));
+      const { i } = free.find(({ hasLand }) => hasLand) ?? free[0] ?? waiting[0];
       put(i, [], () => {
+        const home = homeOf(i);
+        if (home) return { at: byOne(home, things[i]), by: [home] };
         report({ code: 'unconnected', of: things[i].of, name: things[i].name });
         return { at: somewhere(points[0] ?? origin, across * USUAL_OFF + shoresOf(things[i]), things[i]), by: [] };
       });
@@ -231,6 +289,8 @@ export function placed(things: readonly Placed[], across: number, report: (probl
   things.forEach((thing, i) => {
     const isFirst = i === start && !hasBase;
     const said = saidOf(i).slice(0, 2);
+    const home = homeOf(i), isTold = (isFirst || known.has(i)) && said.some(({ other }) => other === home?.other);
+    if (home && !homed.has(i) && !isTold && missBy(points[i]!, home, thing) > ROOM.past) report({ code: 'not-as-said', of: thing.of, name: thing.name, from: home.from });
     if (!isFirst && (!known.has(i) || (settled.has(i) && said.every(({ other }) => isUsual(other))))) return;
     if (!isFirst) reasons[i] = said.map(one => ({ ...one, isOut: isOut(one, i) }));
     for (const one of said) if (isBroken(one, i)) report({ code: 'not-as-said', of: thing.of, name: thing.name, from: one.from });
@@ -258,8 +318,13 @@ export function guessesOf({ by }: Spot, things: readonly Placed[]): WhereField[]
 /** What is in the land with the number `land`, by its number, that land too. */
 function withinOf(land: number, things: readonly Placed[], spots: readonly Spot[]): ReadonlySet<number> {
   const isLand = (i: number) => things[i].of === 'land';
-  /** What each thing is in or at. Some models make up a way and a distance from a land for a place that the setting has in it. */
-  const holders = spots.map(({ by }, i) => (by ?? []).flatMap(said => (!said.isOut && (said.direction === 'here' || (!isLand(i) && isLand(said.other) && isWordless(said))) ? [said.other] : [])));
+  const isHome = (i: number) => landOf(things[i], things) === land && farFrom(spots[i].at, spots[land].at) <= things[land].radius * ROOM.past;
+  const isIn = (said: NonNullable<Spot['by']>[number], i: number) => (things[i].in === null && isLand(said.other) ? said.direction === 'here' && !isWordless(said) : said.direction === 'here' || (!isLand(i) && isLand(said.other) && isWordless(said)));
+  /** What each thing is in or at. Some models make up a way and a distance from a land for a place that the setting has in it, and some for one that is in none. */
+  const holders = spots.map(({ by }, i) => [
+    ...(by ?? []).flatMap(said => (!said.isOut && isIn(said, i) ? [said.other] : [])),
+    ...(isHome(i) ? [land] : []),
+  ]);
   // A set goes on to what is added to it meanwhile.
   const within = new Set([land]);
   for (const i of within) for (const other of holders[i]) if (!isLand(other)) within.add(other);
@@ -277,11 +342,14 @@ export function reachOf(land: number, things: readonly Placed[], spots: readonly
   return Math.min(things[land].radius, Math.max(across * ROOM.least, ...farOff(true).map(far => far * ROOM.within), Math.min(...farOff(false)) * ROOM.toOthers));
 }
 
-/** How far what the land with the number `land` is like goes from its middle, all being at `points`: as far as its radius and over all places that are in it, past those of the others that it would come to. What is not `isOn` the map counts for nothing. */
+/**
+ * How far what the land with the number `land` is like goes from its middle, all being at `points`: as far as its radius and over all places that are in it, past those of the
+ * others that it would come to. One that its `in` has farther out is in it too, and takes no more ground around the land along. What is not `isOn` the map counts for nothing.
+ */
 export function coverOf(land: number, things: readonly Placed[], spots: readonly Spot[], points: readonly MapPoint[], isOn: readonly boolean[]): NonNullable<WorldGround['cover']> {
   const within = withinOf(land, things, spots);
-  const places = things.flatMap(({ of }, i) => (of === 'place' && isOn[i] ? [{ at: points[i], isIn: within.has(i), far: farFrom(points[i], points[land]) }] : []));
-  const radius = Math.max(things[land].radius, ...places.map(({ isIn, far }) => (isIn ? far * ROOM.within : 0)));
+  const places = things.flatMap(({ of }, i) => (of === 'place' && isOn[i] ? [{ at: points[i], isIn: within.has(i), isOwn: landOf(things[i], things) === land, far: farFrom(points[i], points[land]) }] : []));
+  const radius = Math.max(things[land].radius, ...places.map(({ isIn, isOwn, far }) => (isIn && (!isOwn || far <= things[land].radius) ? far * ROOM.within : 0)));
   return { radius, past: places.flatMap(({ at, isIn, far }) => (!isIn && far < radius * ROOM.past ? [at] : [])) };
 }
 
@@ -331,6 +399,8 @@ export function offLand(things: readonly Placed[], islands: readonly number[], a
 interface Island {
   readonly index: number;
   readonly radius: number;
+  /** The numbers of the places that are in it by their `in`. */
+  readonly holds: readonly number[];
 }
 
 /** How far an island goes at most toward the middle of the nearest other one: there is water between them. */
@@ -338,12 +408,16 @@ const TO_NEXT = 0.4;
 /** How far out on an island its harbours are, in lengths of its radius, and how far out one already is so. */
 const ON_SHORE = { at: 0.85, from: 0.6 } as const;
 
-/** `islands`, none of which goes as far as the next one. */
+/** `islands`, none of which goes as far as the next one. One that holds a place farther out than half of the way there goes to that, where the next one leaves it the room. */
 export function apart(islands: readonly Island[], points: readonly MapPoint[]): Island[] {
-  return islands.map(({ index, radius }) => {
-    const toOthers = islands.map(other => farFrom(points[other.index], points[index])).filter(far => far > 0);
-    return { index, radius: Math.min(radius, ...toOthers.map(far => far * TO_NEXT)) };
-  });
+  const othersOf = (index: number) => islands.map(other => ({ other, far: farFrom(points[other.index], points[index]) })).filter(({ far }) => far > 0);
+  const all = islands.map((island): Island => ({ ...island, radius: Math.min(island.radius, ...othersOf(island.index).map(({ far }) => far * TO_NEXT)) }));
+  for (const [i, { index, radius, holds }] of islands.entries()) {
+    const wanted = Math.max(0, ...holds.map(place => farFrom(points[place], points[index]) * ROOM.within));
+    const room = othersOf(index).map(({ other, far }) => far * 2 * TO_NEXT - all.find(one => one.index === other.index)!.radius);
+    all[i] = { ...all[i], radius: Math.max(all[i].radius, Math.min(radius, wanted, ...room)) };
+  }
+  return all;
 }
 
 /**
@@ -352,7 +426,8 @@ export function apart(islands: readonly Island[], points: readonly MapPoint[]): 
  */
 export function harboured(points: readonly MapPoint[], places: readonly Pick<WorldPlace, 'kind' | 'bySea'>[], islands: readonly Island[], known: ReadonlyMap<number, MapPoint> = new Map()): MapPoint[] {
   const settled = points.map((point, i) => known.get(i) ?? point);
-  for (const { index, radius } of islands) {
+  for (const island of islands) {
+    const { index, radius } = island;
     const on = places.flatMap((place, i) => (farFrom(points[i], points[index]) <= radius ? [{ ...place, i }] : []));
     for (const { i, kind, bySea } of on) {
       if (!bySea || kind === 'spot') continue;
@@ -362,9 +437,18 @@ export function harboured(points: readonly MapPoint[], places: readonly Pick<Wor
       const others = on.flatMap(other => (other.bySea || farFrom(settled[other.i], harbour) === 0 ? [] : [settled[other.i]]));
       const inland = others.length > 0 ? along([others.reduce((sum, { x }) => sum + x - harbour.x, 0), others.reduce((sum, { y }) => sum + y - harbour.y, 0)]) : { x: 0, y: -1 };
       if (known.has(i === 0 ? index : i)) continue;
-      if (i === 0) settled[index] = moved(harbour, inland, radius * ON_SHORE.at);
+      if (i === 0) settled[index] = middleBy(harbour, inland, island, islands, settled);
       else settled[i] = moved(middle, out > 0 ? along([harbour.x - middle.x, harbour.y - middle.y]) : inland, radius * (out > 0 ? 1 : -1) * ON_SHORE.at);
     }
   }
   return settled;
+}
+
+/** The middle of `island` with `harbour` on its shore, the way `inland` from there, or the nearest way to that which leaves none of what it holds off it and water before the other islands. */
+function middleBy(harbour: MapPoint, inland: MapPoint, { index, radius, holds }: Island, islands: readonly Island[], points: readonly MapPoint[]): MapPoint {
+  const faultsOf = (middle: MapPoint) => holds.filter(place => farFrom(points[place], middle) > radius).length
+    + islands.filter(other => other.index !== index && farFrom(points[other.index], middle) * 2 * TO_NEXT < radius + other.radius).length;
+  const closeTo = (way: MapPoint) => way.x * inland.x + way.y * inland.y;
+  const ways = holds.length > 0 ? [inland, ...[...AROUND].sort((a, b) => closeTo(b) - closeTo(a))] : [inland];
+  return ways.map(way => moved(harbour, way, radius * ON_SHORE.at)).reduce((best, one) => (faultsOf(one) < faultsOf(best) ? one : best));
 }

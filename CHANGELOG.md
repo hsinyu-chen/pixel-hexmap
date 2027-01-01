@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## 1.22.0
+
+- `worldPrompt` asks of each place which of the lands it is in, or `none`, and `toldFromAnswer` has it as the new `in` of a place: the name of a land, null for none of them, and left out where the answer does not say. `worldFromTold` puts a place with an `in` into that land as far as its `where` lets it: what that has words for stands, up to two radii from the middle of the land, and a place that nobody says more of is in the land and no longer just anywhere. So the capital of a country is in that country. An island goes out to the places that are in it where the next one leaves it the room. A table without an `in` gives the same world as before. [More](docs/en/models.md#a-world).
+
 ## 1.21.0
 
 - `manor`, a new kind of place in a `World`: one large house to live in, which looks like the `manor` of the style. [More](docs/en/random-maps.md).

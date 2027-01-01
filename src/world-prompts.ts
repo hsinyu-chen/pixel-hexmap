@@ -103,6 +103,8 @@ const upTo = (maxItems: number, items: object, minItems = 0) => ({ type: 'array'
 const SIDES = Object.keys(DIRECTIONS);
 /** What water a place can be at, in the words of a model. */
 export const WATERS = ['sea', 'river', 'lake', 'none'] as const;
+/** What a model has for the land of a place that is in none of them. */
+export const NO_LAND = 'none';
 const named = (names: readonly string[]) => names.join(', ') || 'none';
 
 /** A place on a map, and what the map does not show of it. */
@@ -214,7 +216,7 @@ places: ${named(sites)}. Each has:
 - kind: one of
 ${listed(subjectsOf(SITES))}
 - about: what the setting says of it, in one short sentence in the language of the setting.
-- by: the water that the setting has it at, one of ${WATERS.join(', ')}.
+${lands.length > 0 ? `- in: the land that it is in, one of those above, or ${NO_LAND}. The capital of a land is in it, and so is all that the setting counts to that land. In none is what it counts to no land, or to a people or a realm that is not above, and what it has only near a land or on the way there.\n` : ''}- by: the water that the setting has it at, one of ${WATERS.join(', ')}.
 lakes: ${named(lakes)}. Each has its radius in ${unit}.
 rivers: ${named(rivers)}. Each has:
 - through: the lands and places that it passes, from its spring on.
@@ -231,7 +233,7 @@ outside: ${named(outside)}. Each has the direction in which one leaves the map f
 ${JSON_ONLY}`,
     schema: allOf({
       lands: each(lands, { land: text(100), where, island: yesOrNo, radius: wholeFrom(1), height: oneOf(Object.keys(HEIGHTS)), cover: oneOf(coversOf(between)) }),
-      places: each(sites, { kind: oneOf(Object.keys(SITES)), about: text(160), where, by: oneOf(WATERS) }),
+      places: each(sites, { kind: oneOf(Object.keys(SITES)), about: text(160), ...(lands.length > 0 && { in: oneOf([...new Set([...lands, NO_LAND])]) }), where, by: oneOf(WATERS) }),
       lakes: each(lakes, { where, radius: wholeFrom(1) }),
       rivers: each(rivers, { through: upTo(MOST.through, oneOf(solid), 1), into: oneOf([...new Set([...lakes, ...rivers, 'sea', 'edge'])]) }),
       outside: each(outside, { direction: oneOf([...SIDES, 'unsaid']) }),

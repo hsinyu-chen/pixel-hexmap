@@ -6,7 +6,7 @@ import { DIRECTIONS, WAYS, type Direction, type World, type WorldPlace, type Wor
 import type { MapProblem } from './random/world-problem.js';
 import type { StyleId } from './styles.js';
 import { clamp, isRecord } from './tile-values.js';
-import { BETWEEN, COVERS, HEIGHTS, LENGTHS, MOST, SCALES, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
+import { BETWEEN, COVERS, HEIGHTS, LENGTHS, MOST, NO_LAND, SCALES, SITES, SIZES, WATERS, coversOf, type ScopedPlace, type WorldScope } from './world-prompts.js';
 import { distanceSaid, isDistance } from './world-said.js';
 import { FARTHEST, USUAL_OFF, apart, coverOf, guessesOf, harboured, isSamePoint, isWordless, offLand, placed, reachOf, type KnownPoints, type Placed, type Relation, type Spot, type WhereField } from './world-where.js';
 
@@ -58,6 +58,8 @@ interface ToldThing {
   readonly where: readonly Relation[];
 }
 export interface ToldPlace extends ToldThing {
+  /** The land that it is in, by the name of that, or null for none of them; left out where nobody says. It says nothing of where in that it is: that is for `where`. */
+  readonly in?: string | null;
   readonly kind: keyof typeof SITES;
   /** The water that it is at. */
   readonly by: typeof WATERS[number];
@@ -224,11 +226,12 @@ export function toldFromAnswer(answer: unknown, scope: WorldScope): ToldWorld | 
     const thing = thingOf('land', land, scope, solid, report);
     return thing && isKeyOf(HEIGHTS, land['height']) && isKeyOf(COVERS, land['cover']) ? [{ ...thing, height: land['height'], cover: land['cover'], island: land['island'] === true, about: textOf(land['land']) }] : [];
   });
+  const landSaid = (land: string, place: string): Pick<ToldPlace, 'in'> => (land !== place && lands.some(({ name }) => name === land) ? { in: land } : land === NO_LAND ? { in: null } : {});
   const places = given('places').flatMap((place): ToldPlace[] => {
     const thing = thingOf('place', place, scope, solid, report);
     if (!thing || !isKeyOf(SITES, place['kind'])) return [];
-    const { name, where } = thing;
-    return [{ name, where, kind: place['kind'], by: isOneOf(WATERS)(place['by']) ? place['by'] : 'none', about: textOf(place['about']) }];
+    const { name, where } = thing, into = textOf(place['in']);
+    return [{ name, where, ...landSaid(into, name), kind: place['kind'], by: isOneOf(WATERS)(place['by']) ? place['by'] : 'none', about: textOf(place['about']) }];
   });
   if (places.length === 0) return null;
   const lakes = given('lakes').map(lake => thingOf('lake', lake, scope, solid, report)).filter(lake => lake !== null);
@@ -320,10 +323,10 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
   const saidGrounds = told.lands.map(({ name, where, radius, height, cover, island }) => ({
     thing: { name, of: 'land' as const, where, radius: radiusOf(landRadius(radius, scope.across), scope) }, island: island && scope.sea?.length !== 0, nature: { height: HEIGHTS[height], ...COVERS[fits(cover) ? cover : OTHER_COVER] },
   }));
-  const places = told.places.map(({ name, where, kind: site, by, about }) => {
+  const places = told.places.map(({ name, where, in: into, kind: site, by, about }) => {
     const { kind, walled, size }: Pick<WorldPlace, 'kind' | 'walled' | 'size'> = SITES[site];
     const bySea = by === 'sea';
-    return { name, of: 'place' as const, where, radius: 0, ...(bySea && scope.sea && { toward: scope.sea }), kind, walled, size, bySea, about };
+    return { name, of: 'place' as const, where, ...(into !== undefined && { in: into }), radius: 0, ...(bySea && scope.sea && { toward: scope.sea }), kind, walled, size, bySea, about };
   });
   const saidLakes = told.lakes.map(({ name, where, radius }): Placed => ({ name, of: 'lake', where, radius: radiusOf(radius, scope) }));
 
@@ -334,7 +337,7 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
     if (!named.has(name)) report({ code: 'unplaced', of, name });
     named.add(name);
   }
-  const world = { all, places, across: scope.across, islands: saidGrounds.flatMap(({ island }, i) => (island ? [{ index: places.length + i, radius: all[places.length + i].radius }] : [])) };
+  const world = { all, places, across: scope.across, islands: saidGrounds.flatMap(({ island, thing: { name } }, i) => (island ? [{ index: places.length + i, radius: all[places.length + i].radius, holds: places.flatMap((place, at) => (place.in === name ? [at] : [])) }] : [])) };
   // Of a place, a land and a lake of one name it is the point of the first, as a river has it.
   const held = new Map([...known].map(([name, at]) => [all.findIndex(thing => thing.name === name), at] as const).filter(([i]) => i >= 0));
   const usual = laidOut(world, held.size > 0 ? () => undefined : report);

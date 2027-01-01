@@ -162,22 +162,98 @@ describe('placed', () => {
   });
 });
 
+describe('a place that is in a land', () => {
+  /** What the setting has words for, `way` and `far` being those that it has. */
+  const said = (from: string, direction: Relation['direction'], distance: number, way = true, far = true): Relation => ({ ...by(from, direction, distance), words: { direction: way ? 'so' : '', distance: far ? 'so' : '' } });
+  const inRealm = (...where: Relation[]): Placed => ({ ...thing('B', ...where), in: 'Realm' });
+  const realm = (radius: number, far: number) => land('Realm', radius, by('A', 'east', far));
+  const offRealm = (...things: Placed[]) => {
+    const { points, problems } = put(...things), [middle, place] = ['Realm', 'B'].map(name => points[things.findIndex(one => one.name === name)]);
+    return { off: far(middle, place), problems, place, points };
+  };
+
+  it('is where the setting has it, up to as far past the land as that goes', () => {
+    for (const radius of [150, 60, 51]) expect(put(thing('A'), realm(radius, 0), inRealm(said('A', 'east', 100)))).toMatchObject({ at: { B: [100, 0] }, problems: [] });
+    expect(put(thing('A'), realm(49, 0), inRealm(said('A', 'east', 100)))).toMatchObject({ at: { B: [100, 0] }, problems: ['B cannot be both where it is said to be from A and from Realm; it is placed by A.'] });
+  });
+
+  it('has the way that the setting says and not the distance that it does not, and the other way round', () => {
+    const along = offRealm(thing('A'), realm(30, 200), inRealm(said('A', 'east', 60, true, false)));
+    expect([along.off, along.place.y, along.problems]).toEqual([expect.closeTo(0), 0, []]);
+    const around = offRealm(thing('A'), realm(40, 100), inRealm(said('A', 'north', 110, false)));
+    expect([around.off <= 20.001, far(around.points[0], around.place) > 87, around.problems]).toEqual([true, true, []]);
+    // Nothing to the west of it is anywhere near that land.
+    expect(offRealm(thing('A'), realm(30, 200), inRealm(said('A', 'west', 60, true, false)))).toMatchObject({ place: { x: -60, y: 0 }, problems: [expect.stringContaining('from A and from Realm')] });
+  });
+
+  it('is anywhere in it where the setting says no more', () => {
+    for (const where of [[], [said('A', 'north', 60, false, false)]]) {
+      const things = [thing('A'), inRealm(...where), { ...inRealm(...where), name: 'C' }, realm(40, 200)];
+      const { off, points, problems } = offRealm(...things);
+      expect([off <= 20.001, far(points[2], points[3]) <= 20.001, far(points[1], points[2]) > 10, problems]).toEqual([true, true, true, []]);
+    }
+  });
+
+  it('is in the town that it is said to be in, as long as that is near the land', () => {
+    const inn = inRealm(said('Town', 'here', 0, false, false)), town = (distance: number) => thing('Town', said('A', 'east', distance));
+    expect(put(thing('A'), realm(40, 0), town(70), inn).at['B']).toEqual([70, 0]);
+    expect(offRealm(thing('A'), realm(40, 0), town(100), inn).off).toBeLessThan(40);
+  });
+
+  it('is what its land is counted from where the setting has it so, and as without the land where there is none of that name', () => {
+    expect(put(thing('A'), inRealm(said('A', 'east', 100)), land('Realm', 40, by('B', 'here'))).at).toEqual({ A: [0, 0], B: [100, 0], Realm: [100, 0] });
+    expect(put(thing('A'), inRealm(said('A', 'east', 60, false, false))).points).toEqual(put(thing('A'), thing('B', said('A', 'east', 60, false, false))).points);
+  });
+
+  it('is told of where its land is counted from it, or from what is, and is far off', () => {
+    const offs = [100, 50].map(far => put(thing('A'), inRealm(said('A', 'east', 100)), land('Realm', 30, said('B', 'east', far))));
+    expect(offs.map(({ at, problems }) => [at['B'], problems])).toEqual([[[100, 0], ['B is not where it is said to be from Realm.']], [[100, 0], []]]);
+    // Also where the setting has it right there.
+    expect(put(thing('A'), inRealm(said('A', 'east', 100), said('Realm', 'here', 0)), land('Realm', 30, said('B', 'east', 100))).problems).toEqual(['B is not where it is said to be from Realm.']);
+  });
+
+  it('is told of where it is known to be far out of it', () => {
+    const problemsAt = (x: number) => putWith({ B: [x, 0] }, thing('A'), realm(40, 0), inRealm(said('A', 'east', 60, false, false))).problems;
+    expect([problemsAt(79), problemsAt(81)]).toEqual([[], ['B is not where it is said to be from Realm.']]);
+  });
+
+  it('is told of once where its land is known to be far from there', () => {
+    const things = [thing('A'), realm(30, 100), inRealm(said('A', 'east', 100))], usual = placed(things, 240, () => undefined).map(({ at }) => at), problems: string[] = [];
+    placed(things, 240, problem => problems.push(sentenceOf(problem)), new Map([[1, { x: 0, y: 200 }], [2, usual[2]]]), usual);
+    expect(problems.filter(one => one.startsWith('B '))).toHaveLength(1);
+  });
+});
+
 describe('islands', () => {
   const at = (x: number, y: number) => ({ x, y });
+  const isle = (index: number, radius: number, ...holds: number[]) => ({ index, radius, holds });
   const [town, port, rock] = [{ kind: 'town' }, { kind: 'town', bySea: true }, { kind: 'spot', bySea: true }] as const;
 
   it('do not go as far as the next one', () => {
-    expect(apart([{ index: 0, radius: 120 }, { index: 1, radius: 20 }, { index: 2, radius: 90 }], [at(0, 0), at(-60, 0), at(0, 100)]).map(({ radius }) => radius)).toEqual([24, 20, 40]);
-    expect(apart([{ index: 0, radius: 9 }], [at(0, 0)])).toEqual([{ index: 0, radius: 9 }]);
+    expect(apart([isle(0, 120), isle(1, 20), isle(2, 90)], [at(0, 0), at(-60, 0), at(0, 100)]).map(({ radius }) => radius)).toEqual([24, 20, 40]);
+    expect(apart([isle(0, 9)], [at(0, 0)])).toEqual([isle(0, 9)]);
+  });
+
+  it('go as far as a place that they hold, where the next one leaves the room', () => {
+    const radii = (size: number, next: number, ...holds: number[]) => apart([isle(0, size, ...holds), isle(1, next)], [at(0, 0), at(0, -90), at(50, 0)]).map(({ radius }) => Math.round(radius));
+    expect([radii(70, 15), radii(70, 15, 2), radii(55, 15, 2), radii(70, 40, 2)]).toEqual([[36, 15], [57, 15], [55, 15], [36, 36]]);
   });
 
   it('go to the harbour that all is counted from, on the side away from what is inland', () => {
-    const [harbour, volcano, needle, island] = harboured([at(0, 0), at(0, -15), at(0, 20), at(0, 0)], [port, town, rock], [{ index: 3, radius: 20 }]);
+    const [harbour, volcano, needle, island] = harboured([at(0, 0), at(0, -15), at(0, 20), at(0, 0)], [port, town, rock], [isle(3, 20)]);
     expect([harbour, volcano, needle, island]).toEqual([at(0, 0), at(0, -15), at(0, 20), at(0, -17)]);
   });
 
+  it('have all that they hold on them, and water before the next one, with that harbour on the shore', () => {
+    const middle = (...islands: ReturnType<typeof isle>[]) => harboured([at(0, 0), at(30, 0), at(0, 0), at(0, -45)], [port, rock], islands)[2];
+    expect(middle(isle(2, 20))).toEqual(at(0, -17));
+    expect(far(middle(isle(2, 20, 1)), at(30, 0))).toBeLessThanOrEqual(20);
+    const beside = middle(isle(2, 20, 1), isle(3, 20));
+    expect([far(beside, at(30, 0)) <= 20, far(beside, at(0, -45)) >= 50]).toEqual([true, true]);
+  });
+
   it('have their other harbours on the shore, and those that are near it as they are', () => {
-    const points = harboured([at(0, 0), at(100, 0), at(108, 0), at(83, 0), at(100, 0)], [town, port, port, port], [{ index: 4, radius: 20 }]);
+    const points = harboured([at(0, 0), at(100, 0), at(108, 0), at(83, 0), at(100, 0)], [town, port, port, port], [isle(4, 20)]);
     expect(points.slice(1).map(({ x, y }) => [Math.round(x), Math.round(y)])).toEqual([[100, 17], [117, 0], [83, 0], [100, 0]]);
   });
 });
