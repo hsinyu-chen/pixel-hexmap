@@ -135,7 +135,7 @@ describe('the ways out of a house', () => {
     }
   });
 
-  it('have an outer wall kept for them while the house grows, and with a room that is moved', () => {
+  it('have an outer wall kept for them while the house grows', () => {
     const many = Array.from({ length: 6 }, (_, i): HouseRoom => ({ id: `new ${i}`, kind: 'storage' }));
     for (const seed of SEEDS) {
       const before = housePlan({ rooms: [{ id: 'kitchen', kind: 'kitchen' }], seed });

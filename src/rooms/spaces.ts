@@ -69,7 +69,11 @@ const SQUARE = 0.25;
 /** The space of a room of about as many square metres, as broad for its depth as is usual for its kind, and no side shorter than `least`. */
 export function sizedSpace(kind: RoomKind, size: number, least: readonly [across: number, deep: number]): Pick<Space, 'across' | 'deep'> {
   const { across, deep } = SPACES[kind];
-  const sides = ([from, , to]: Lengths, short: number) => Array.from({ length: (from === to ? to : to * LARGER) - from + 1 }, (_, i) => from + i).filter(side => side >= short);
+  const sides = ([from, , to]: Lengths, short: number) => {
+    const most = from === to ? to : to * LARGER;
+    const first = Math.min(Math.max(from, short), most);
+    return Array.from({ length: most - first + 1 }, (_, i) => first + i);
+  };
   const off = (a: number, b: number) => Math.max(a, b) / Math.min(a, b);
   // The walls around it, half of which are in its steps, are no floor.
   const floor = (w: number, h: number) => (w - 0.75) * (h - 0.75) * SQUARE;

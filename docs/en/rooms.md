@@ -117,6 +117,9 @@ const upstairs = drawFloor(manor, 1, { around: 'street' });
 | `beside` | The `id` of a room that it is to lie next to, with a door or without. `side` is then a side of that room |
 
 - `side` and `beside` are wishes: a room that cannot be there lies somewhere else. So are they for the `middle`, which the largest room mostly has.
+- `beside` takes a room of the same floor. For one of another floor it says nothing, and neither does the `side` with it.
+- What is told of [ways](#ways-between-rooms) goes before both: a room has its door or its stairs first.
+- A corridor of another `size` is longer or shorter, and no broader. A stairwell has one size, and a room with stairs is large enough for these.
 - `size` goes before `things`: what has no place in a small room is in what `missingIn` gives.
 - They count when a room gets its place. One that has it in `before` stays as it is.
 

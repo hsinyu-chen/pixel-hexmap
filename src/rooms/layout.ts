@@ -12,11 +12,13 @@ export interface WantedRoom {
   readonly kind: RoomKind;
   /** How large it is to be, unless it is as any of its kind. */
   readonly space?: Pick<Space, 'across' | 'deep'>;
+  /** Whether that is what it was told to be, and not what it needs for its things. */
+  readonly isSized?: boolean;
   /** What lies above or under it that stairs lead to, and so has to be over or under a part of it. */
   readonly over?: readonly Box[];
 }
 
-/** Where a room was told to be: next to another, on a side of that, or on a side of the house. */
+/** Where a room was told to be: next to another, on a side of that, or on a side of the house. Nothing is in the `middle` beside another. */
 export interface Wish {
   readonly beside?: string;
   readonly side?: RoomSide;
@@ -30,7 +32,7 @@ export interface WantedFloor {
   readonly ties: Ties;
   /** How many doors to other places a room is still to get, by its `id`. */
   readonly doorsToOpen: ReadonlyMap<string, number>;
-  /** What was told of where its rooms are, by their `id`. */
+  /** What was told of where the rooms are that are wanted, by their `id`. */
   readonly wishes: ReadonlyMap<string, Wish>;
   /** What has its place already. */
   readonly placed: readonly Block[];
@@ -51,8 +53,8 @@ const DOORS: Partial<Record<RoomKind, number>> = { corridor: 99, courtyard: 7, h
 const MANY = 5;
 /** How long the stretch is by which a corridor grows. */
 const STRETCH = 12;
-/** What a place costs, in steps of the outside of the house: for each step that the house gets wider or deeper, that the room is not as large as usual, and that is left to chance; for a gap too narrow for anything; for a wall that is nearly in line with another; for a balcony behind the house, where nothing of its rail is seen, and an entrance there; and for a door to what it is not best beside. A place between parts of the floor that have no way to each other, as after a room was dropped somewhere, is worth a long way. So is a room that is not where it was told to be. */
-const COST = { wish: 90, wider: 0.7, size: 0.55, chance: 2.5, gap: 9, uneven: 2.2, other: 5, down: 1.5, behind: 8, between: 40, tied: 60 } as const;
+/** What a place costs, in steps of the outside of the house: for each step that the house gets wider or deeper, that the room is not as large as usual, and that is left to chance; for a gap too narrow for anything; for a wall that is nearly in line with another; for a balcony behind the house, where nothing of its rail is seen, and an entrance there; and for a door to what it is not best beside. A place between parts of the floor that have no way to each other, as after a room was dropped somewhere, is worth a long way. So is a room that is not where it was told to be, and far more one without its door to another that it was told to be joined to. */
+const COST = { wider: 0.7, size: 0.55, chance: 2.5, gap: 9, uneven: 2.2, other: 5, down: 1.5, behind: 8, between: 40, wish: 90, tied: 500 } as const;
 const NARROW = 4;
 /** How long the sides of a small room are. */
 const SMALL = 8;
@@ -84,7 +86,7 @@ class Layout {
     this.blocks = [...floor.placed];
     this.free = [...floor.free];
     for (const block of this.blocks) this.keepExits(block);
-    const wanted = this.insideLast([...floor.wanted].sort((a, b) => Number(!a.over) - Number(!b.over) || SPACES[a.kind].rank - SPACES[b.kind].rank));
+    const wanted = this.inOrder([...floor.wanted].sort((a, b) => Number(!a.over) - Number(!b.over) || SPACES[a.kind].rank - SPACES[b.kind].rank));
     this.begin(wanted);
     this.addStairs();
     if (!this.has('corridor') && !wanted.some(({ kind }) => kind === 'corridor') && this.isLarge()) this.addCorridor();
@@ -104,18 +106,21 @@ class Layout {
     return all.filter(room => !MAIN_KINDS.some(main => main === room.kind) && room.kind !== 'stairs' && !isTied(room)).length >= MANY;
   }
 
-  /** Rooms in their order, but each after the one that it is inside, and right after the one that it is to lie next to. */
-  private insideLast(rooms: readonly WantedRoom[]): WantedRoom[] {
-    const ordered = new Set<WantedRoom>();
-    const add = (room: WantedRoom, within: readonly WantedRoom[]) => {
-      const first = [this.floor.ties.insideOf(room.id), this.wishOf(room.id)?.beside];
-      for (const outer of rooms) if (outer.id !== null && first.includes(outer.id) && !within.includes(outer)) add(outer, [...within, room]);
-      if (ordered.has(room)) return;
-      ordered.add(room);
-      for (const next of rooms) if (room.id !== null && this.wishOf(next.id)?.beside === room.id) add(next, [...within, room]);
-    };
-    for (const room of rooms) add(room, []);
-    return [...ordered];
+  /** Rooms in their order, but each after the one that it is inside, and right after the one that it is to lie next to where that is not inside of it. */
+  private inOrder(rooms: readonly WantedRoom[]): WantedRoom[] {
+    const [left, ordered] = [[...rooms], [] as WantedRoom[]];
+    const find = (id: string | null | undefined) => left.find(room => room.id !== null && room.id === id);
+    const outerOf = ({ id }: WantedRoom) => find(this.floor.ties.insideOf(id));
+    const besideOf = ({ id }: WantedRoom) => this.wishOf(id)?.beside;
+    while (left.length > 0) {
+      let next = left.find(room => ordered.some(({ id }) => id !== null && id === besideOf(room))) ?? left[0];
+      const seen = new Set<WantedRoom>();
+      for (let at: WantedRoom | undefined = next; at && !seen.has(at); at = outerOf(at) ?? find(besideOf(at))) seen.add(next = at);
+      for (let outer = outerOf(next); outer; outer = outerOf(outer)) next = outer;
+      left.splice(left.indexOf(next), 1);
+      ordered.push(next);
+    }
+    return ordered;
   }
 
   /** Whether a room is not next to the one that it was told to be next to, or on another side of it. */
@@ -123,6 +128,14 @@ class Layout {
     const { beside, side } = this.wishOf(id) ?? {};
     const other = this.blocks.find(block => beside !== undefined && block.id === beside);
     return !!other && (!sharedWall(own, other) || !!side && offSide(own, other, side, 1) > 0);
+  }
+
+  /** A place next to the room that it was told to be next to, if its first one is not there and it loses none of its ties by that: these go before a wish. */
+  private nearer(room: WantedRoom, first: Block): Block {
+    if (!this.isOffWish(first)) return first;
+    const wished = this.bestFor(room, 'wish', room.over?.filter(box => isOver(first, box)));
+    const tiesAt = (block: Block) => this.blocks.filter(other => this.floor.ties.between(room.id, other.id) !== null && doorIn(block, other)).length;
+    return wished && tiesAt(wished) >= tiesAt(first) ? wished : first;
   }
 
   private wishOf(id: string | null): Wish | undefined {
@@ -170,8 +183,9 @@ class Layout {
     this.keepExits(this.blocks[own]);
   }
 
-  /** As long as half of the rooms that are to lie along it, of which there are some on both sides, and as it takes for its things. */
-  private corridorLength({ space }: WantedRoom): number {
+  /** As long as it was told, or as half of the rooms that are to lie along it, of which there are some on both sides, and as it takes for its things. */
+  private corridorLength({ space, isSized }: WantedRoom): number {
+    if (space && isSized) return space.across[1];
     const along = this.floor.wanted.filter(({ kind }) => !SPACES[kind].leadsOn).reduce((sum, room) => sum + spaceOf(room).across[1], 0);
     const [least, , most] = SPACES.corridor.across;
     return Math.max(space?.across[1] ?? 0, clamp(Math.ceil(along / 2) + 2, least, most));
@@ -195,7 +209,7 @@ class Layout {
       best = this.bestFor(room, true);
     }
     best ??= this.bestFor(room, false) ?? this.alone(room);
-    if (this.isOffWish(best)) best = this.bestFor(room, 'wish') ?? best;
+    best = this.nearer(room, best);
     this.blocks.push(best);
     if (room.kind === 'entrance' || room.kind === 'airlock') this.keepFront(best);
     this.keepExits(best);
@@ -336,9 +350,10 @@ class Layout {
   /** How many rooms that are still to lie on a side of this one would have no room there. */
   private shutOut(block: Block): number {
     return [...this.floor.wishes].filter(([id, { beside, side }]) => {
-      if (block.id === null || beside !== block.id || !side || side === 'middle' || this.blocks.some(other => other.id === id)) return false;
+      if (block.id === null || beside !== block.id || !side || this.blocks.some(other => other.id === id)) return false;
       const isAcross = ['left', 'right', 'east', 'west'].includes(side);
-      return !Array.from({ length: (isAcross ? block.h : block.w) - SMALL + 1 }, (_, off): Box => ({
+      const spare = (isAcross ? block.h : block.w) - SMALL;
+      return !Array.from({ length: Math.abs(spare) + 1 }, (_, i) => Math.min(0, spare) + i).map((off): Box => ({
         x: side === 'right' || side === 'east' ? block.x + block.w : isAcross ? block.x - SMALL : block.x + off,
         y: side === 'front' || side === 'south' ? block.y + block.h : isAcross ? block.y + off : block.y - SMALL,
         w: SMALL, h: SMALL,

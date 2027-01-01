@@ -115,6 +115,10 @@ describe('a room that was told what it has', () => {
 });
 
 describe('a list that changes', () => {
+  it('stands in a yard that is all there is, which has no door', () => {
+    for (const seed of SEEDS) expect(missingIn(roomOf(housePlan({ rooms: houseWith([many('tank', 5)], [], 'courtyard'), seed }), 'it'))).toEqual([]);
+  });
+
   const grown = (from: readonly WantedThing[], to: readonly WantedThing[], seed: number) => {
     const before = housePlan({ rooms: houseWith(from, [KITCHEN]), style: 'medieval', seed });
     const after = housePlan({ rooms: houseWith(to, [KITCHEN]), before: JSON.parse(JSON.stringify(before)) as HousePlan });

@@ -3,6 +3,7 @@ import type { WantedThing } from '../room-things.js';
 import type { RoomExit, RoomJoin } from '../room-ways.js';
 import type { StyleId } from '../styles.js';
 import { PIECES, isPieceName, type PieceName } from './pieces.js';
+import { SPACES } from './spaces.js';
 
 /** How many pixels of a plan make a step of its rooms, half a metre. */
 export const STEP = 8;
@@ -103,7 +104,7 @@ const BESIDE = 4;
 /** The way out of a house that is at a point of the plan, null where there is none. */
 export function exitAt({ rooms, doors }: FloorPlan, { x, y }: PlanPoint): ExitFound | null {
   const isAt = ([left, top, right, bottom]: Edges) => x >= left - BESIDE && y >= top - BESIDE && x < right + BESIDE && y < bottom + BESIDE;
-  const door = doors.find(one => one.exit !== undefined && isAt(seenOf(one, rooms[one.between[0]])));
+  const door = doors.find(one => one.exit !== undefined && rooms[one.between[0]].id !== null && isAt(seenOf(one, rooms[one.between[0]])));
   if (door) return { room: rooms[door.between[0]].id!, to: door.exit! };
   for (const room of rooms) {
     for (const { name, x: left, y: foot, exit } of room.things) {
@@ -117,8 +118,9 @@ export function exitAt({ rooms, doors }: FloorPlan, { x, y }: PlanPoint): ExitFo
 
 type Edges = readonly [left: number, top: number, right: number, bottom: number];
 
-/** Where a door to the outside is seen: in a wall that goes across also under it, and a dock with its collar on the outside. */
+/** Where a door to the outside is seen: in a wall that goes across also under it, and a dock with its collar on the outside. A place outside has a gate with its posts. */
 function seenOf({ isAcross, x, y, length, look }: PlannedDoor, room: PlannedRoom): Edges {
+  if (SPACES[room.kind].isOutside) return isAcross ? [x - 2, y - 3, x + length + 2, y + 8] : [x, y - 2, x + WALL, y + length + 2];
   const collar = look === 'dock' ? COLLAR : 0;
   if (!isAcross) return [x < room.x ? x - collar : x, y, x + WALL + (x < room.x ? 0 : collar), y + length];
   return y < room.y ? [x, y - collar, x + length, y + WALL + FACE] : [x, y, x + length, y + WALL + OUTER_FACE + collar];

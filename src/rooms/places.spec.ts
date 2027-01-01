@@ -54,11 +54,32 @@ describe('where a room is told to be', () => {
     expect(onSide).toBeGreaterThan(29);
   });
 
+  it('goes after the stairs, the doors and the room that it is inside', () => {
+    for (const seed of SEEDS) {
+      const upstairs: readonly HouseRoom[] = [{ id: 'hall', kind: 'hall' }, { id: 'study', kind: 'study', floor: 1 }];
+      for (const side of ['left', 'right', 'back', 'middle'] as const) {
+        expect(missingWays(housePlan({ rooms: [...upstairs, { id: 'bed', kind: 'bedroom', floor: 1, joins: [{ to: 'hall', by: 'stairs' }], beside: 'study', side }], seed })), `${side} ${seed}`).toEqual([]);
+        expect(missingWays(housePlan({ rooms: withRoom('bath', { joins: [{ to: 'hall', by: 'arch' }], beside: 'store', side }), seed })), `${side} ${seed}`).toEqual([]);
+        expect(missingWays(housePlan({ rooms: withRoom('bath', { inside: 'bed', beside: 'store', side }), seed })), `${side} ${seed}`).toEqual([]);
+      }
+      const office = housePlan({ rooms: [{ id: 'hall', kind: 'hall' }, { id: 'office', kind: 'office', beside: 'bed' }, { id: 'bed', kind: 'bedroom', inside: 'office' }], seed });
+      expect(office.floors[0].rooms).toHaveLength(3);
+    }
+  });
+
+  it('can be told of each other, and of one that is inside of it, in any number of rooms', () => {
+    const chain = Array.from({ length: 24 }, (_, i): HouseRoom => ({ id: `${i}`, kind: 'storage', ...(i > 0 && { inside: `${i - 1}` }), beside: `${(i + 22) % 24}`, side: 'left' }));
+    expect(cutOff(housePlan({ rooms: chain, seed: 1 }))).toEqual([]);
+    expect(cutOff(housePlan({ rooms: withRoom('bath', { beside: 'bed' }).map(room => (room.id === 'bed' ? { ...room, beside: 'bath' } : room)), seed: 1 }))).toEqual([]);
+  });
+
   it('changes nothing for a room that has its place, and waits for no room of another floor', () => {
     const before = housePlan({ rooms: ROOMS, seed: 1 });
     expect(housePlan({ rooms: withRoom('bath', { beside: 'kitchen', side: 'left', size: 90 }), before })).toEqual(before);
     const apart: readonly HouseRoom[] = [...ROOMS, { id: 'up', kind: 'bedroom', floor: 1, beside: 'hall', side: 'left' }];
     expect(cutOff(housePlan({ rooms: apart, seed: 1 }))).toEqual([]);
+    const more: readonly HouseRoom[] = [{ id: 'den', kind: 'living' }, { id: 'attic', kind: 'storage' }];
+    expect(housePlan({ rooms: [...withRoom('bath', { beside: 'kitchen', side: 'left' }), ...more], before })).toEqual(housePlan({ rooms: [...ROOMS, ...more], before }));
   });
 });
 
@@ -77,6 +98,15 @@ describe('how large a room is told to be', () => {
     expect([least.width, least.height, most.width, most.height]).toEqual([66, 74, 202, 202]);
   });
 
+  it('is how long a corridor is, however many rooms are at it', () => {
+    const rooms: readonly HouseRoom[] = [{ id: 'way', kind: 'corridor', size: 20 }, ...Array.from({ length: 8 }, (_, i): HouseRoom => ({ id: `${i}`, kind: 'bedroom' }))];
+    for (const seed of SEEDS) {
+      const plan = housePlan({ rooms, seed });
+      expect(metresOf(roomIn(plan, 'way'))).toBeLessThan(24);
+      expect(cutOff(plan)).toEqual([]);
+    }
+  });
+
   it('goes before what it was told to have, and leaves room for stairs', () => {
     const things = Array.from({ length: 3 }, () => ({ what: 'long_table', count: 4 }) as const);
     const small = roomIn(housePlan({ rooms: [{ id: 'a', kind: 'dining', size: 30, things }], seed: 1 }), 'a');
@@ -84,6 +114,8 @@ describe('how large a room is told to be', () => {
     for (const seed of SEEDS) {
       const plan = housePlan({ rooms: [{ id: 'bed', kind: 'bedroom', floor: 1, joins: [{ to: 'balcony', by: 'stairs' }] }, { id: 'hall', kind: 'hall' }, { id: 'balcony', kind: 'balcony', size: 5 }], seed });
       expect(missingWays(plan)).toEqual([]);
+      const between: readonly HouseRoom[] = [{ id: 'hall', kind: 'hall' }, { id: 'up', kind: 'bedroom', floor: 1 }, { id: 'store', kind: 'storage', size: 12, joins: [{ to: 'up', by: 'stairs' }, { to: 'low', by: 'stairs' }] }, { id: 'low', kind: 'storage', floor: -1 }];
+      expect(missingWays(housePlan({ rooms: between, seed }))).toEqual([]);
     }
   });
 });

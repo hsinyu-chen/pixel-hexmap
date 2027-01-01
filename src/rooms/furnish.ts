@@ -425,7 +425,8 @@ export class Furnisher {
     const doors = this.doorways.map(way => this.squaresOf(way, 0));
     for (const cell of doors.flat()) taken[cell] = 0;
     const from = new Int32Array(taken.length).fill(-1);
-    const open = [...doors[0]];
+    // A yard that is all there is has no door.
+    const open = [...doors[0] ?? []];
     for (const cell of open) from[cell] = cell;
     for (const cell of open) {
       const col = cell % cols;
