@@ -37,9 +37,20 @@ export function numberIn(words: string): number | null {
 const MOST_DISTANCE = 1e9;
 export const isDistance = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= MOST_DISTANCE;
 
-/** `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with `unit` left as it was. */
+/** How many hours of a day one is on the road, where nobody says it. A ship sails on through the night. */
+const HOURS_A_DAY = 8;
+const BY_ROAD: readonly string[] = ['days_on_foot', 'days_by_carriage', 'days_on_horseback'] satisfies (keyof typeof LENGTHS)[];
+/** How many hours each of what `words` count is; 0 where that is no hours. */
+const hoursEach = (words: string): number => (/時辰|时辰/.test(words) ? 2 : /小時|小时|時間|鐘頭|钟头|(?<![a-z])h(?:(?:ou)?rs?)?\b/i.test(words) ? 1 : 0);
+
+/**
+ * `distance`, or the number in the words of the setting where it is that one worked out, in kilometres or metres, with `unit` left as it was. Of hours that are
+ * written as a part of a whole day and night, as 0.125 for three of them, it is the part of a day on the road.
+ */
 export function distanceSaid(distance: number, unit: keyof typeof LENGTHS, said: string): number {
   const number = numberIn(said);
+  const hours = number !== null && BY_ROAD.includes(unit) ? number * hoursEach(said) : 0;
+  if (hours > 0 && hours < 24 && Math.abs(distance * 24 - hours) < hours * WORKED_OUT.length) return hours / HOURS_A_DAY;
   const slack = /_(on|by)_/.test(unit) ? WORKED_OUT.travel : WORKED_OUT.length;
   const isWorkedOut = (far: number) => Math.abs(distance - far) < far * slack;
   return number !== null && number !== distance && [1, 1000].some(per => isWorkedOut(number * LENGTHS[unit] * per)) ? number : distance;

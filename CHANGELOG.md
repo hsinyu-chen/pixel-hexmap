@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Unreleased
+
+- Three hours by carriage in a setting, which models write as 0.125 of a day, a whole one with the night, are 15 km and no longer 5: a day on foot, by carriage or on horseback has 8 hours on the road.
+
 ## 1.24.0
 
 - `worldMap` has the sea right beside each place that is `bySea`, in the next cell, and no longer a few cells away from most of them; where a map has such places, its coast is another than before. A map without them is the same. `not-by-sea` tells of one that the sea is not right beside, and no longer only of one more than five cells off.
