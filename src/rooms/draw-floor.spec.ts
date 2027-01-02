@@ -50,6 +50,13 @@ describe('drawFloor', () => {
     expect(differences(drawFloor(INN, 0, { here: 'room', hidden: ['cellar', 'nowhere'], chosen: 'nowhere' }), plain)).toEqual([]);
   });
 
+  it('draws nothing of what stands in a hidden room, which can be higher than its wall', () => {
+    const drawn = vi.spyOn(PICTURES, 'wardrobe');
+    const plan = housePlan({ rooms: [{ id: 'hall', kind: 'hall', things: [{ what: 'wardrobe' }] }, { id: 'kitchen', kind: 'kitchen', things: [{ what: 'wardrobe' }] }] });
+    const timesWith = (hidden: readonly string[]) => (drawn.mockClear(), drawFloor(plan, 0, { hidden }), drawn.mock.calls.length);
+    expect([timesWith([]), timesWith(['kitchen']), timesWith(['kitchen', 'hall'])]).toEqual([2, 1, 0]);
+  });
+
   it('shows a room that is both picked and the one somebody is in with both frames', () => {
     const [here, both] = [drawFloor(INN, 0, { here: 'hall' }), drawFloor(INN, 0, { here: 'hall', chosen: 'hall' })];
     const { x, y } = roomOf(INN, 'hall');

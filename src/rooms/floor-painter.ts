@@ -89,7 +89,7 @@ export class FloorPainter {
     rooms.forEach(({ id }, i) => this.isOutside(i) || this.paintOpenings(i, noJokes !== true && (id === null || !noJokes.includes(id))));
     for (const door of doors) this.paintDoor(door);
     for (const room of rooms) if (room.kind === 'stairs') this.paintStairs(room);
-    this.paintThings();
+    this.paintThings(hidden);
     for (const room of rooms) {
       if (room.id === null) continue;
       if (hidden.includes(room.id)) canvas.rect(room.x, room.y, room.width, room.height, '#000000');
@@ -300,9 +300,10 @@ export class FloorPainter {
     if (isDown) flight(this.canvas, x + width - 26, y + FACE + 3, false, this.look);
   }
 
-  private paintThings(): void {
+  private paintThings(hidden: readonly string[]): void {
     const { canvas, look: { paint } } = this;
-    const things = this.rooms.flatMap(room => room.things.flatMap(({ name, x, y, look }) => (isPieceName(name) ? [{ name, look, x: room.x + x, y: room.y + y, isFlat: PIECES[name][2] === 0 }] : [])));
+    // What is higher than a wall would be seen behind a hidden room.
+    const things = this.rooms.filter(({ id }) => id === null || !hidden.includes(id)).flatMap(room => room.things.flatMap(({ name, x, y, look }) => (isPieceName(name) ? [{ name, look, x: room.x + x, y: room.y + y, isFlat: PIECES[name][2] === 0 }] : [])));
     for (const { name, x, y, look } of things.sort((a, b) => Number(b.isFlat) - Number(a.isFlat) || a.y - b.y)) PICTURES[name](canvas, x, y, paint, look);
     this.rooms.forEach((room, i) => this.isOutside(i) && this.paintRail(room));
     for (const door of this.doors) if (door.exit !== undefined && this.isOutside(door.between[0])) gate(canvas, door, door.by === 'dock' ? paint.metal : paint.wood);
