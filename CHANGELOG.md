@@ -4,6 +4,7 @@ From 1.0 on the format of maps and looks and the functions change only with a ne
 
 ## Next
 
+- `pixel-hexmap/prompt` exports `USUAL_OFF`: how far one place is from another where nobody says it, by how far it is across the map.
 - A `HexView` no longer reports an `AbortError` as an error that nobody caught: a source or a filter that is called off while the map is there says with it that something else is on its way.
 
 ## 1.23.0

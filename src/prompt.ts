@@ -17,5 +17,5 @@ export { EXIT_NAMES, JOIN_NAMES, ROOM_SIDES, type ExitName, type JoinName, type 
 export { THING_SUBJECTS } from './thing-subjects.js';
 export { CROSSINGS, GROUND_SIZES, OUTS, QUARTER_SUBJECTS, REST_KINDS, TOWN_COVERS, townPrompt } from './town-prompts.js';
 export { fittedScope, isTownOfMore, landRadius, scopeFromAnswer, toldFromAnswer, worldFromAnswer, worldFromTold, type Located, type PlannedPlace, type PlannedScope, type PlannedWorld, type ToldLake, type ToldLand, type ToldPlace, type ToldRiver, type ToldWorld } from './world-answer.js';
-export type { KnownPoints, Relation, WhereField } from './world-where.js';
+export { USUAL_OFF, type KnownPoints, type Relation, type WhereField } from './world-where.js';
 export { BETWEEN, COVERS, HEIGHTS, SCALES, SITES, SIZES, WATERS, coversOf, scopePrompt, worldPrompt, type ScaleName, type ScopedPlace, type WorldScope } from './world-prompts.js';
