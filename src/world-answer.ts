@@ -332,7 +332,7 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
   const places = told.places.map(({ name, where, in: into, kind: site, by, about }) => {
     const { kind, walled, size, afloat = false }: Pick<WorldPlace, 'kind' | 'walled' | 'size' | 'afloat'> = SITES[site];
     const [bySea, byLake] = [by === 'sea', by === 'lake'];
-    return { name, of: 'place' as const, where, ...(into !== undefined && { in: into }), radius: 0, ...(bySea && scope.sea && { toward: scope.sea }), kind, walled, size, bySea, byLake, afloat: afloat && by !== 'none', about };
+    return { name, of: 'place' as const, where, ...(into !== undefined && { in: into }), radius: 0, ...(bySea && scope.sea && { toward: scope.sea }), kind, walled, size, bySea, byLake, afloat: afloat && by !== 'none', onLake: afloat && byLake, about };
   });
   const saidLakes = told.lakes.map(({ name, where, radius }): Placed => ({ name, of: 'lake', where, radius: radiusOf(radius, scope) }));
 

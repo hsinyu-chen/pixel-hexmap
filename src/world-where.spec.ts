@@ -80,6 +80,23 @@ describe('placed', () => {
     expect(far(points[2], points[3])).toBeGreaterThan(25);
   });
 
+  it('puts a ship that is at a lake in the middle of it, and the next one out on it too, away from the first', () => {
+    const ship = (name: string): Placed => ({ ...thing(name, by('Mere', 'here')), onLake: true });
+    const { points, problems } = put(thing('A'), { ...land('Mere', 24, by('A', 'south', 120)), of: 'lake' as const }, ship('Punt'), ship('Skiff'));
+    expect([far(points[2], points[1]), far(points[3], points[1]), problems]).toEqual([0, 12, []]);
+  });
+
+  it('has a lake around the ship that it is placed by, also where that is not in its middle, and a ship on its lake by something else too', () => {
+    const mere = (...where: Relation[]): Placed => ({ ...land('Mere', 20, ...where), of: 'lake' as const });
+    const around = put(thing('A'), { ...thing('Punt', by('A', 'east', 50)), onLake: true }, mere(by('Punt', 'here'), by('A', 'east', 15)));
+    expect(around.problems).toEqual([]);
+    expect(far(around.points[2], around.points[1])).toBeLessThanOrEqual(20);
+    expect(Math.abs(far(around.points[2], around.points[0]) - 35)).toBeLessThanOrEqual(7);
+    const on = put(thing('A'), mere(by('A', 'east', 30)), { ...thing('Punt', by('Mere', 'here'), by('A', 'east', 40)), onLake: true });
+    expect([on.problems, far(on.points[2], on.points[1]) <= 20]).toEqual([[], true]);
+    expect(putWith({ Punt: [50, 20] }, thing('A'), mere(by('A', 'east', 30)), { ...thing('Punt', by('Mere', 'here')), onLake: true }).problems).toEqual([]);
+  });
+
   it('counts how far a lake is, and what is off it, to the shore', () => {
     const lake = (name: string, radius: number, ...where: Relation[]) => ({ ...land(name, radius, ...where), of: 'lake' as const });
     const { at, problems } = put(thing('A'), lake('Mere', 25, by('A', 'east', 2)), thing('Tower', by('Mere', 'north', 1)), thing('Pier', by('Mere', 'south', 0)), lake('Tarn', 10, by('Mere', 'east', 5)), land('Downs', 40, by('Mere', 'south', 60)));

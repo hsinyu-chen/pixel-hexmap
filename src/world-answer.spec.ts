@@ -378,6 +378,14 @@ describe('worldFromAnswer', () => {
     expect(world.sea).toEqual(['north']);
   });
 
+  it('has a ship on a lake with the lake all around it', () => {
+    const at = (name: string, kind: string, by: string, from: string, direction: string, distance: number) => ({ name, kind, by, about: '', where: [{ from, direction, heading: direction, said: `${distance} km`, unit: 'km', distance }] });
+    const spots = [at('Reed Landing', 'town', 'lake', 'Reed Landing', 'here', 0), at('The Punt', 'ship', 'lake', 'Mere', 'here', 0)];
+    const of = { ...scope, sea: null, lands: [], lakes: ['Mere'], rivers: [], outside: [], places: spots.map(({ name }) => ({ name, inside: [] })) };
+    const { world } = worldFromAnswer({ places: spots, lands: [], lakes: [{ name: 'Mere', where: [{ from: 'Reed Landing', direction: 'east', heading: 'east', said: '15 km', unit: 'km', distance: 15 }], radius: 'small' }], rivers: [] }, of)!;
+    expect(world.places[1].at).toEqual(world.lakes![0].at);
+  });
+
   it('has a ship that it says is at no water be a spot like others, and so has a table with one', () => {
     const at = (name: string, by: string, distance: number) => ({ name, kind: 'ship', by, about: '', where: [{ from: 'Petrel', direction: distance > 0 ? 'east' : 'here', heading: 'east', said: `${distance} km`, unit: 'km', distance }] });
     const spots = [at('Petrel', 'sea', 0), at('The Long Night', 'none', 60)];

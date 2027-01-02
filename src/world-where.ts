@@ -20,13 +20,15 @@ export interface Relation {
 
 export interface Placed {
   readonly name: string;
-  /** A point that is at a lake, or that a lake is at, is on its shore and not under it. */
+  /** A point that is at a lake, or that a lake is at, is on its shore and not under it, unless it is {@link Placed.onLake}. */
   readonly of: Exclude<ThingKind, 'river'>;
   readonly where: readonly Relation[];
   /** The name of the land that a place is in, whatever it is said to be from, or null for none. */
   readonly in?: string | null;
   /** How far it goes from its middle; 0 for a point. */
   readonly radius: number;
+  /** It is out on the lake that it is at, as a ship is, and not on the shore of that. */
+  readonly onLake?: boolean;
   /** The sides it is rather on where nobody says which way it is. */
   readonly toward?: readonly Direction[];
 }
@@ -75,8 +77,8 @@ const moved = (from: MapPoint, way: MapPoint, far: number): MapPoint => ({ x: fr
 
 /** How far it is from the middles of those of two things that are lakes to their shores, where what is said to be off them is counted from. All other land is counted from its middle. */
 const shoresOf = (...things: readonly Placed[]) => things.reduce((sum, { of, radius }) => (of === 'lake' ? sum + radius : sum), 0);
-/** How far apart the middles of two things are that are at each other: a point is on the shore of a lake. 0 for all others. */
-const shoreOf = (one: Placed, other: Placed) => (one.radius === 0 || other.radius === 0 ? shoresOf(one, other) : 0);
+/** How far apart the middles of two things are that are at each other: a point on land is on the shore of a lake. 0 for all others. */
+const shoreOf = (one: Placed, other: Placed) => ([one, other].some(({ radius, onLake }) => radius === 0 && !onLake) ? shoresOf(one, other) : 0);
 
 /** The number of the land that a place is in by its `in`; -1 for none. */
 const landOf = ({ in: land }: Placed, things: readonly Placed[]) => (typeof land !== 'string' ? -1 : things.findIndex(({ of, name }) => of === 'land' && name === land));
@@ -110,7 +112,9 @@ export function placed(things: readonly Placed[], across: number, report: (probl
     const direction = saidWay(said);
     const from = points[other]!;
     const [far, wantedFar] = [farFrom(from, point), farOf(said, thing)];
-    if (direction === 'here') return { distance: wantedFar > 0 ? Math.abs(far - wantedFar) / (wantedFar * SLACK.distance) : far / Math.max(things[other].radius, 1e-9), direction: 0 };
+    // What a ship is in goes around that as far as it is wide itself.
+    const reach = things[other].onLake ? thing.radius : things[other].radius;
+    if (direction === 'here') return { distance: wantedFar > 0 ? Math.abs(far - wantedFar) / (wantedFar * SLACK.distance) : far / Math.max(reach * (1 + 1e-9), 1e-9), direction: 0 };
     const slack = Math.max(wantedFar, things[other].radius) * SLACK.distance;
     // What is off a lake is not in it.
     const off = Math.abs(far - wantedFar) / Math.max(far < wantedFar && shoresOf(thing, things[other]) > 0 ? Math.min(slack, distance) : slack, wantedFar * 1e-9, 1e-9);
