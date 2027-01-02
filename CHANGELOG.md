@@ -2,7 +2,7 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Unreleased
+## 1.24.1
 
 - Three hours by carriage in a setting, which models write as 0.125 of a day, a whole one with the night, are 15 km and no longer 5: a day on foot, by carriage or on horseback has 8 hours on the road.
 - A ship that the setting has on a lake, and says no more of, is out in the middle of that, or half way there where another is in the middle. It was at the shore, as a village there is.
