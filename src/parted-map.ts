@@ -188,7 +188,7 @@ export class PartedMap {
     const [cover, room] = [this.coverOf(region), this.roomAt(spot.level)];
     if (!cover || room === null) return false;
     const [source, rect] = [this.sourceOf(spot), this.levels.cellsOfBlock(spot, room)];
-    return cover.failureIn(source, rect) !== null && !cover.hasAll(source, rect);
+    return cover.failuresIn(source, rect).length > 0 && !cover.hasAll(source, rect);
   }
 
   /** Whether a chunk can be another than it is once what was asked for is there. */
@@ -202,19 +202,19 @@ export class PartedMap {
   /** Whether nothing comes of a chunk any more: something it is painted from is not there, or it could not be painted. */
   isGivenUp(spot: ChunkSpot): boolean {
     const room = this.roomAt(spot.level);
-    if (room === null) return this.failureOf(spot) !== null;
+    if (room === null) return this.failuresOf(spot).length > 0;
     const [source, rect] = [this.sourceOf(spot), this.levels.cellsOfBlock(spot, room)];
-    return this.hasFailed(spot) || (this.cells.failureIn(source, rect) !== null && !this.cells.hasAll(source, rect));
+    return this.hasFailed(spot) || (this.cells.failuresIn(source, rect).length > 0 && !this.cells.hasAll(source, rect));
   }
 
-  /** What went wrong with a chunk, or with something it is painted from. */
-  failureOf(spot: ChunkSpot): Failure | null {
+  /** All that went wrong with a chunk, and then with what it is painted from: the land first, and the filters as they lie over it. */
+  failuresOf(spot: ChunkSpot): readonly Failure[] {
     const room = this.rooms.get(spot.level) ?? null;
-    if (room === null) return null;
-    if (typeof room !== 'number') return room;
+    if (room === null) return [];
+    if (typeof room !== 'number') return [room];
     const [source, rect] = [this.sourceOf(spot), this.levels.cellsOfBlock(spot, room)];
-    const own = (this.hasFailed(spot) ? this.failures.get(keyOf(spot)) : null) ?? this.cells.failureIn(source, rect);
-    return this.wanted.reduce((failure, name) => failure ?? this.coverOf(name)!.failureIn(source, rect), own ?? null);
+    const own = this.hasFailed(spot) ? [this.failures.get(keyOf(spot))!] : [];
+    return [...own, ...[this.cells, ...this.wanted.map(name => this.coverOf(name)!)].flatMap(held => held.failuresIn(source, rect))];
   }
 
   /** Has what failed of a chunk tried again. */

@@ -49,6 +49,7 @@ interface Look {
 
 const mapOf = ({ isLit }: Look) => (isLit ? LIT : DAY);
 const partsOf = (look: Look) => [mapOf(look), ...look.regions.map(({ name }) => name)];
+const isCalledOff = (error: unknown) => (error as { name?: unknown } | null | undefined)?.name === 'AbortError';
 
 /**
  * Shows a map of any size in `box`, an element as large as the map is to look, in whatever scrolls on the page. Give the box another width and height to zoom, and scroll as on any page: only what is in sight is
@@ -170,6 +171,7 @@ export class HexView {
   /**
    * Lays `filters` over this map and every one after it in place of those before, the first at the bottom; a null among them is passed over. Those over the whole map lie there at once, those over some `cells` once
    * they are painted for all that is in sight, and so do the `lit` colours of patterns; keep the array of the cells to have it painted only once. A {@link PartFilter} lies over a map of `levels`, a {@link MapFilter} with `cells` over any other; what does not fit the map that is shown is left out. Throws with nothing changed where a filter is wrong. Cells that the map does not have count for nothing.
+   * Once `show` is through, `reportError` tells the first error after that and after each change of the filters over some cells, be it of the map or of a filter, but for an `AbortError`: whoever gives the cells has called those off.
    */
   setFilters(filters: readonly (MapFilter | PartFilter | null)[]): void {
     this.filters = shownFilters(filters);
@@ -611,15 +613,13 @@ export class HexView {
   /** Tells the first time since the last map or the last filters that something in sight cannot be had. */
   private tell(): void {
     if (!this.parted || this.hasTold) return;
-    for (const spot of this.seen) {
-      const failure = this.parted.failureOf(spot);
-      if (!failure) continue;
-      this.hasTold = true;
-      if (this.showing) this.showing.reject(failure.error);
-      else reportError(failure.error);
-      this.showing = null;
-      return;
-    }
+    const { parted, showing } = this;
+    const failure = this.seen.flatMap(spot => parted.failuresOf(spot)).find(({ error }) => showing || !isCalledOff(error));
+    if (!failure) return;
+    this.hasTold = true;
+    if (showing) showing.reject(failure.error);
+    else reportError(failure.error);
+    this.showing = null;
   }
 
   private ask(): void {

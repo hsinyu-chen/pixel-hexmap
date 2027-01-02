@@ -93,9 +93,9 @@ export class HeldParts<T extends CellList> {
     return all.some(held => isLacking(held, isNeeded)) && !all.some(({ failure }) => failure);
   }
 
-  /** What went wrong in `rect`, if anything did and nothing came since. */
-  failureIn(source: number, rect: CellRect): { readonly error: unknown } | null {
-    return this.on(source, rect).find(({ failure }) => failure)?.failure ?? null;
+  /** All that went wrong in `rect` and that nothing came for since. */
+  failuresIn(source: number, rect: CellRect): readonly { readonly error: unknown }[] {
+    return this.on(source, rect).flatMap(({ failure }) => failure ?? []);
   }
 
   /** The last version that something in `rect` is another since; 0 for none. */

@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## Next
+
+- A `HexView` no longer reports an `AbortError` as an error that nobody caught: a source or a filter that is called off while the map is there says with it that something else is on its way.
+
 ## 1.23.0
 
 - `scopePrompt` has every town and village of a map with towns on it as a place, never as a land, and whatever one finds in a town `inside` of its town: also where the setting does not say of which, for which there is the new `guessed` of `PlannedScope`, the names of those that the model put where they most likely are. An object of the type `PlannedScope` that you make yourself in TypeScript needs one. [More](docs/en/models.md#a-world).

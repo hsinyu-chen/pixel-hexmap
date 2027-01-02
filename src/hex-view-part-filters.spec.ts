@@ -154,6 +154,29 @@ describe('HexView with a map of levels under a filter that gives its cells a par
     await eventually(() => expect(reportError).toHaveBeenCalledOnce());
   });
 
+  const callOff = () => Promise.reject(new DOMException('The next map comes.', 'AbortError'));
+
+  it('has nobody told that its cells were called off once the map is there, and still tells what else goes wrong', async () => {
+    bench.open(inWorkers, 24, LAND);
+    await bench.view.show(levelsOf(near));
+    vi.stubGlobal('reportError', vi.fn());
+    const cells = vi.fn<PartFilter['cells']>(({ west }) => (west > 0 ? Promise.reject(new Error('No fog.')) : callOff()));
+    bench.view.setFilters([{ ...OTHER, cells }]);
+    await eventually(() => expect(cells).toHaveBeenCalled());
+    await bench.untilStill();
+    expect(reportError).not.toHaveBeenCalled();
+    bench.page.scrollTo(400 * 24, 0);
+    await eventually(() => expect(reportError).toHaveBeenCalledExactlyOnceWith(new Error('No fog.')));
+  });
+
+  it('tells what goes wrong with one that lies over another whose cells were called off', async () => {
+    bench.open(inWorkers, 24, LAND);
+    await bench.view.show(map);
+    vi.stubGlobal('reportError', vi.fn());
+    bench.view.setFilters([{ ...OTHER, cells: callOff }, { ...THIRD, cells: () => Promise.reject(new Error('No fog.')) }]);
+    await eventually(() => expect(reportError).toHaveBeenCalledExactlyOnceWith(new Error('No fog.')));
+  });
+
   it('is asked again on another map of the same size where it failed', async () => {
     let isBroken = true;
     bench.open(inWorkers, 24, LAND);
