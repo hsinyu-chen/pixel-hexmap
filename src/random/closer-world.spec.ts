@@ -130,7 +130,7 @@ describe('closerWorld', () => {
 
     it('of towns that nothing is said to be at a water in, also with things in the water and on each other', () => {
       const world = closerWorld({ map, cellSize: 5, seed: 'fixed', towns: [{ cell: SECOND, quarters: [{ at: { x: 0, y: 0 }, look: 'city' }], buildings: rowOf(3) }] });
-      expect(numberOf(world, [CAPITAL, SECOND, CASTLE].map(cell => world.closer(centerOf(map, cell))))).toBe('ef4c1a8c');
+      expect(numberOf(world, [CAPITAL, SECOND, CASTLE].map(cell => world.closer(centerOf(map, cell))))).toBe('418a0d1d');
       expect(world.job(partAt(world, world.closer(centerOf(map, SECOND)), 80, 60)).bridges.length).toBeGreaterThan(5);
       const [one, cell] = COASTS.beach;
       const inWater = { x: 1.25, y: 0 };

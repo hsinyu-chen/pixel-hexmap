@@ -146,11 +146,12 @@ const ACROSS = [{ at: at(-0.6, 0.2) }, { at: at(0.6, 0.2) }];
 describe('closerTown', () => {
   it('has the quarters, the grounds and the buildings of a town where they are said to be, and the cells have them there', () => {
     const [west, east]: TerrainLook[] = [{ kind: 'town', density: 'dense' }, 'industry'];
-    const world = worldOf(map, 1, { cell: CAPITAL, quarters: [{ at: at(-0.6, 0), look: west }, { at: at(0.6, 0.2), look: east }], grounds: [{ at: at(0, 1.4), size: 0.3, look: 'graveyard' }], buildings: [{ at: at(0.5, 0) }, { at: at(-0.5, 0.2), look: 'ruins' }] });
+    const world = worldOf(map, 1, { cell: CAPITAL, quarters: [{ at: at(-0.4, -0.4), look: west }, { at: at(0.6, 0.2), look: east }], grounds: [{ at: at(0, 1.4), size: 0.3, look: 'graveyard' }], buildings: [{ at: at(0.5, 0) }, { at: at(-0.5, 0.2), look: 'ruins' }] });
     const plan = planOf(world);
     const { one, on } = around(world, plan);
     const lookAt = (thing: TownThing | null) => one.looks[one.cells[on(thing!.at)!]];
-    expect(plan.quarters.map(lookAt)).toEqual([west, east]);
+    // A street can begin in the middle of a quarter.
+    expect(plan.quarters.map(quarter => [...stepsFrom(gridOf(one), on(quarter!.at)!, 1).keys()].map(cell => one.looks[one.cells[cell]]).find(look => look !== 'road'))).toEqual([west, east]);
     expect(plan.quarters[0]!.at.x).toBeLessThan(plan.quarters[1]!.at.x);
     expect(plan.grounds.map(lookAt)).toEqual(['graveyard']);
     expect(plan.buildings.map(lookAt)).toEqual([{ kind: 'structure', size: 'large' }, 'ruins']);
@@ -179,7 +180,7 @@ describe('closerTown', () => {
   });
 
   it('tells where a spot is and leaves the land there as it is, and where in the town a point is', () => {
-    const spots = [at(0, 0), at(-0.7, 0.2), at(0.4, -0.8), at(900, 0)].map(point => ({ at: point }));
+    const spots = [at(0, 0), at(-0.4, -0.4), at(0.4, -0.8), at(900, 0)].map(point => ({ at: point }));
     const [world, plain] = [worldOf(map, 3, { cell: CAPITAL, spots }), worldOf(map, 3)];
     const plan = planOf(world);
     const part = partAt(world, plan.middle, 80, 60);
@@ -300,10 +301,12 @@ describe('closerTown', () => {
       return { plan, one, all, grid: gridOf(one) };
     };
 
-    it.each<[string, HexMap, number]>([['a capital by the sea', map, CAPITAL], ['a city inland', map, SECOND], ['one with a river in it', ...WALLED.river], ['one with fields inside its walls', ...FIELDS.field]])('is all between the walls with these, and nothing outside: %s', (_case, country, cell) => {
+    const isWall = ({ kind }: { readonly kind: string | null }) => kind === 'wall' || kind === 'gate';
+    const wallsLeftOut = ({ all, grid }: ReturnType<typeof insideOf>) => all.filter(one => isWall(one) && !one.isIn && grid.neighbours[one.on].some(on => all[on].isIn));
+
+    it.each<[string, HexMap, number]>([['a city inland', map, SECOND], ['one with a river in it', ...WALLED.river], ['one with fields inside its walls', ...FIELDS.field]])('is all between the walls with these, and nothing outside: %s', (_case, country, cell) => {
       for (const seed of [1, 2]) {
-        const { all, grid } = insideOf(worldOf(country, seed, { cell }));
-        const isWall = ({ kind }: { readonly kind: string | null }) => kind === 'wall' || kind === 'gate';
+        const town = insideOf(worldOf(country, seed, { cell })), { all, grid } = town;
         // A river goes through a gap in the wall.
         const isShut = (on: number) => isWall(all[on]) || ['sea', 'lake', 'river', 'ferry'].includes(all[on].kind!);
         const outside = new Set(all.map(({ on }) => on).filter(on => grid.neighbours[on].length < 6 && !isShut(on)));
@@ -311,7 +314,7 @@ describe('closerTown', () => {
         const near = all.filter(({ on }) => !isShut(on));
         expect(near.filter(({ on, isIn }) => isIn === outside.has(on))).toEqual([]);
         expect(near.some(({ isIn }) => isIn)).toBe(true);
-        expect(all.filter(one => isWall(one) && !one.isIn && grid.neighbours[one.on].some(on => all[on].isIn))).toEqual([]);
+        expect(wallsLeftOut(town)).toEqual([]);
         // Away from the walls the river is in it where the land on both sides is.
         const rivers = all.filter(({ kind }) => kind === 'river').flatMap(({ on, isIn }) => {
           const banks = new Set(grid.neighbours[on].filter(one => !isShut(one)).map(one => all[one].isIn));
@@ -322,15 +325,19 @@ describe('closerTown', () => {
       }
     });
 
-    it('ends in a short line where the walls are open', () => {
-      const isDry = ({ kind }: { readonly kind: string | null }) => !['wall', 'gate', 'river'].includes(kind!);
+    // The last piece of a wall on the shore can have nothing of the town beside it but another.
+    it.each<[string, HexMap, number, { readonly open: number; readonly least: number; readonly leftOut: number }]>([['without a gate', ...FIELDS.open, { open: 60, least: 4, leftOut: 0 }], ['by the sea, where they end on the shore', map, CAPITAL, { open: 20, least: 0, leftOut: 1 }]])('ends in a short line where the walls are open: %s', (_case, country, cell, { open, least, leftOut }) => {
+      const isDry = ({ kind }: { readonly kind: string | null }) => !['wall', 'gate', 'river', 'sea', 'ferry'].includes(kind!);
       for (const seed of [1, 2]) {
-        const { one, all, grid } = insideOf(worldOf(FIELDS.open[0], seed, { cell: FIELDS.open[1] }));
+        const town = insideOf(worldOf(country, seed, { cell })), { one, all, grid } = town;
+        const ashore = wallsLeftOut(town);
+        expect(ashore.length).toBeLessThanOrEqual(leftOut);
+        expect(ashore.flatMap(({ on }) => grid.neighbours[on]).filter(on => all[on].isIn && !isWall(all[on]))).toEqual([]);
         const isHouse = ({ kind }: { readonly kind: string | null }) => kind === 'city' || kind === 'town';
-        expect(all.filter(({ isIn, ...cell }) => isIn && isDry(cell) && !isHouse(cell) && cell.kind !== 'road').length).toBeGreaterThan(60);
+        expect(all.filter(({ isIn, ...cell }) => isIn && isDry(cell) && !isHouse(cell) && cell.kind !== 'road').length).toBeGreaterThan(open);
         const ends = all.filter(cell => cell.isIn && isDry(cell) && grid.neighbours[cell.on].some(on => !all[on].isIn && isDry(all[on]))).map(({ on }) => centerOf(one, on));
         const long = Math.max(...ends.flatMap(end => ends.map(other => farFrom(end, other))));
-        expect(ends.length).toBeGreaterThan(4);
+        expect(ends.length).toBeGreaterThan(least);
         expect(ends.length).toBeLessThan(1.3 * long + 2);
       }
     });

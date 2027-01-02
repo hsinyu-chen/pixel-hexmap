@@ -14,7 +14,7 @@ describe('sentenceOf', () => {
     [{ code: 'unknown-size', of: 'land', name: 'The Downs', taken: 'medium' }, 'How large The Downs is cannot be read, so it is taken for medium.'],
     [{ code: 'unfit-cover', of: 'land', name: 'The Downs', taken: 'grass' }, 'What covers The Downs does not go with this map, so it is taken for grass.'],
     [{ code: 'no-strait', of: 'land', name: 'The Bar', from: 'The Downs' }, 'There is no room for water between The Bar, which is an island, and The Downs.'],
-    [{ code: 'moved', of: 'place', name: 'Mill', units: 12.4 }, 'Mill is 12 from where it was to be: there is water, or another place, all around there.'],
+    [{ code: 'moved', of: 'place', name: 'Mill', units: 12.4 }, 'Mill is 12 from where it was to be, as it could not be put there.'],
   ])('says %o', (problem, sentence) => {
     expect(sentenceOf(problem)).toBe(sentence);
   });

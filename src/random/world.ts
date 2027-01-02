@@ -51,6 +51,10 @@ export interface WorldPlace {
   readonly walled?: boolean;
   /** The sea comes up to it. */
   readonly bySea?: boolean;
+  /** A lake comes up to it: the nearest of the world, or a small one of its own where none is near. */
+  readonly byLake?: boolean;
+  /** It is out on the water, as a ship is: on the sea with `bySea`, which comes in over the nearest edge where no side has it, for the places by the sea as well, and on a lake or a river near it without. It stays on land where there is no water. */
+  readonly afloat?: boolean;
   /** How large a `bridge` is. Without it one of a track is `small`, and one of a road `normal`. */
   readonly size?: TileParamValues['size'];
 }

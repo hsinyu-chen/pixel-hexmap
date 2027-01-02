@@ -38,8 +38,9 @@ export const SITES = {
   bridge: { kind: 'bridge', size: 'normal', walled: false, subject: 'a bridge over a river, as they mostly are' },
   great_bridge: { kind: 'bridge', size: 'large', walled: false, subject: 'a bridge over a river that the setting has as far larger, longer or grander than others' },
   ferry: { kind: 'spot', walled: false, subject: 'where a boat takes people over a river and back' },
+  ship: { kind: 'spot', afloat: true, walled: false, subject: 'a ship, a boat or a raft that is out on the water, and not one that lies in a harbour' },
   landmark: { kind: 'spot', walled: false, subject: 'any other spot with a name and no buildings' },
-} as const satisfies Readonly<Record<string, Pick<WorldPlace, 'kind' | 'size'> & { readonly walled: boolean; readonly subject: string }>>;
+} as const satisfies Readonly<Record<string, Pick<WorldPlace, 'kind' | 'size' | 'afloat'> & { readonly walled: boolean; readonly subject: string }>>;
 
 /** How many kilometres each of the lengths is that a setting is written in. */
 export const LENGTHS = { m: 0.001, km: 1, miles: 1.6, li: 0.5, leagues: 5, minutes_on_foot: 0.08, hours_on_foot: 4.5, days_on_foot: 30, days_by_carriage: 40, days_on_horseback: 50, hours_by_car: 70, days_by_ship: 150 } as const;

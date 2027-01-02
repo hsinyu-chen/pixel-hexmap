@@ -3,12 +3,15 @@ import type { Chance } from './chance.js';
 import { cellsWhere, isOff, nearestTo, offEdge, type Grid } from './grid.js';
 import { reach, wayBack } from './reach.js';
 import { flowOf, watersOf, type Waters } from './rivers.js';
-import { NEAR, type Around } from './world-land.js';
+import { NEAR, channelIn, wayOff, type Around, type Round } from './world-land.js';
 import type { MapProblem } from './world-problem.js';
-import type { WorldLake, WorldRiver } from './world.js';
+import type { WorldLake, WorldPlace, WorldRiver } from './world.js';
 
 type OfCell = (cell: number) => boolean;
-
+/** How far off the shore of a lake a place can be that it comes up to, and the radius of the one that a place farther off has of its own, in cells. */
+const LAKESIDE = { far: 8, radius: 2.5 } as const;
+/** How much of what is around a point in a lake is in that. */
+const WET = 0.42;
 /** What a step into a cell costs a river: over plain land from 1 to 5 where it bends, up to the highest mountains `climb` more. */
 const COST = { climb: 10, bend: 1.5 } as const;
 /** How far from the first of its points a river rises, as parts of the shorter side of the map. */
@@ -28,17 +31,39 @@ export interface Lie {
   readonly isLake: ReadonlySet<number>;
 }
 
-export function lieOf(grid: Grid, isLand: Uint8Array, height: Float64Array, rough: Float64Array, lakes: readonly WorldLake[], around: Around, chance: Chance, report: (problem: MapProblem) => void): Lie {
-  const isLake = new Set(lakes.flatMap(({ name, at, radius }) => {
+export function lieOf(grid: Grid, isLand: Uint8Array, height: Float64Array, rough: Float64Array, lakes: readonly WorldLake[], places: readonly WorldPlace[], around: Around, chance: Chance, report: (problem: MapProblem) => void): Lie {
+  const named = lakes.flatMap(({ name, at, radius }) => {
     const holds = around(at, Math.max(1, radius), 0.8);
-    const cells = cellsWhere(grid, cell => isLand[cell] === 1 && holds(cell) > 0.42);
+    const cells = cellsWhere(grid, cell => isLand[cell] === 1 && holds(cell) > WET);
     if (cells.length > 0) return cells;
     const nearest = nearestTo(grid, at, cell => isLand[cell] === 1);
     if (farFrom(grid.centres[nearest], at) <= Math.max(1, radius)) return [nearest];
     report({ code: isOff(grid, at) ? 'off-map' : 'under-sea', of: 'lake', name });
     return [];
-  }));
+  });
+  const isSite = new Set(places.filter(({ afloat }) => !afloat).map(({ at }) => nearestTo(grid, at, () => true)));
+  const atLake = places.filter(({ byLake }) => byLake).map(place => ({ place, from: grid.centres[nearestTo(grid, place.at, () => true)] }));
+  const ofShips = atLake.filter(({ place, from }) => place.afloat && !lakeNear(from, lakes)).map(({ from }) => ({ at: from, radius: LAKESIDE.radius }));
+  const beside = [...ofShips.map(own => ownLake(own.at, around)), ...atLake.filter(({ place }) => !place.afloat).flatMap(({ place, from }) => lakesideOf(grid, from, lakeNear(from, [...lakes, ...ofShips]), places.filter(one => one !== place), around))];
+  const isLake = new Set([...named, ...cellsWhere(grid, cell => isLand[cell] === 1 && !isSite.has(cell) && beside.some(holds => holds(cell) > WET))]);
   return { isLand, height, rough, bends: chance.field(grid, grid.span / 12, 0.6), isLake };
+}
+
+/** The one of `lakes` whose shore is nearest to `from`, where that is near enough to come up to it. */
+function lakeNear(from: MapPoint, lakes: readonly Round[]): Round | undefined {
+  const toShore = ({ at, radius }: Round) => farFrom(at, from) - radius;
+  return lakes.filter(lake => toShore(lake) <= LAKESIDE.far).sort((a, b) => toShore(a) - toShore(b))[0];
+}
+
+/** What is in a small lake around `at` that the world does not have. */
+const ownLake = (at: MapPoint, around: Around) => around(at, LAKESIDE.radius, 0.3);
+
+/** The water from right beside a place in the cell around `from` to the lake `near`, or that of its own lake without one, on the side away from the nearest of `others`. */
+function lakesideOf(grid: Grid, from: MapPoint, near: Round | undefined, others: readonly WorldPlace[], around: Around): ReturnType<Around>[] {
+  if (near) return [channelIn(grid, from, wayOff(from, near.at), farFrom(near.at, from))];
+  const [other] = [...others].sort((a, b) => farFrom(a.at, from) - farFrom(b.at, from));
+  const way = wayOff(other?.at ?? from, from), far = LAKESIDE.radius + 1;
+  return [channelIn(grid, from, way, far), ownLake({ x: from.x + way[0] * far, y: from.y + way[1] * far }, around)];
 }
 
 /** The lakes and the rivers of a world, first those with a name in their order, and at most `streams` more. All in cells. */

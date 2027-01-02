@@ -234,7 +234,10 @@ export function toldFromAnswer(answer: unknown, scope: WorldScope): ToldWorld | 
     const thing = thingOf('place', place, scope, solid, report);
     if (!thing || !isKeyOf(SITES, place['kind'])) return [];
     const { name, where } = thing, into = textOf(place['in']);
-    return [{ name, where, ...landSaid(into, name), kind: place['kind'], by: isOneOf(WATERS)(place['by']) ? place['by'] : 'none', about: textOf(place['about']) }];
+    const by = isOneOf(WATERS)(place['by']) ? place['by'] : 'none';
+    // What is at no water is not out on any: a ship of the air or among the stars.
+    const kind = place['kind'] === 'ship' && by === 'none' ? 'landmark' : place['kind'];
+    return [{ name, where, ...landSaid(into, name), kind, by, about: textOf(place['about']) }];
   });
   if (places.length === 0) return null;
   const lakes = given('lakes').map(lake => thingOf('lake', lake, scope, solid, report)).filter(lake => lake !== null);
@@ -327,9 +330,9 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
     thing: { name, of: 'land' as const, where, radius: radiusOf(landRadius(radius, scope.across), scope) }, island: island && scope.sea?.length !== 0, nature: { height: HEIGHTS[height], ...COVERS[fits(cover) ? cover : OTHER_COVER] },
   }));
   const places = told.places.map(({ name, where, in: into, kind: site, by, about }) => {
-    const { kind, walled, size }: Pick<WorldPlace, 'kind' | 'walled' | 'size'> = SITES[site];
-    const bySea = by === 'sea';
-    return { name, of: 'place' as const, where, ...(into !== undefined && { in: into }), radius: 0, ...(bySea && scope.sea && { toward: scope.sea }), kind, walled, size, bySea, about };
+    const { kind, walled, size, afloat = false }: Pick<WorldPlace, 'kind' | 'walled' | 'size' | 'afloat'> = SITES[site];
+    const [bySea, byLake] = [by === 'sea', by === 'lake'];
+    return { name, of: 'place' as const, where, ...(into !== undefined && { in: into }), radius: 0, ...(bySea && scope.sea && { toward: scope.sea }), kind, walled, size, bySea, byLake, afloat: afloat && by !== 'none', about };
   });
   const saidLakes = told.lakes.map(({ name, where, radius }): Placed => ({ name, of: 'lake', where, radius: radiusOf(radius, scope) }));
 
@@ -357,7 +360,7 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
   const sites = places.filter((_, i) => isOn[i]);
   // The setting says the same of a thing wherever that is now.
   const located = usual.spots.map((spot, i): Located => locatedAt(all[i].name, spot, all)).filter((_, i) => isOn[i]);
-  const harbours = points.filter((_, i) => sites[i]?.bySea);
+  const ashore = points.filter((_, i) => sites[i]?.bySea && !sites[i].afloat), harbours = ashore.length > 0 ? ashore : points.filter((_, i) => sites[i]?.bySea);
   const sea = scope.sea ?? (harbours.length === 0 ? [] : [openSideOf(harbours, points.filter((_, i) => !sites[i]?.bySea))]);
   const pointOf = new Map(things.map(({ name }, i) => [name, points[i]] as const).reverse());
   const isBeyond = (name: string) => beyond.some(other => other.name === name);
@@ -382,7 +385,7 @@ export function worldFromTold(told: Omit<ToldWorld, 'problems'>, scope: WorldSco
       ways: scope.ways,
       between: scope.between,
       climate: CLIMATES[scope.climate],
-      places: sites.map(({ name, kind, walled, size, bySea }, i) => ({ name, at: points[i], kind, ...(walled && { walled }), ...(size && { size }), ...(bySea && { bySea }) })),
+      places: sites.map(({ name, kind, walled, size, bySea, byLake, afloat }, i) => ({ name, at: points[i], kind, ...(walled && { walled }), ...(size && { size }), ...(bySea && { bySea }), ...(byLake && { byLake }), ...(afloat && { afloat }) })),
       grounds: grounds.map(({ radius, nature, index }, i) => {
         const island = islands.find(other => other.index === index);
         return { at: points[sites.length + i], ...nature, ...(island ? { island: true, radius: island.radius } : { radius }) };

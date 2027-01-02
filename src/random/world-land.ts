@@ -3,15 +3,15 @@ import { clamp } from '../tile-values.js';
 import type { Climate } from './biomes.js';
 import { sharesOf, type Chance } from './chance.js';
 import type { Natures } from './countryside.js';
-import { cellsWhere, isAtOpen, nearestTo, stepsFrom, type First, type Grid } from './grid.js';
+import { cellsWhere, isAtOpen, isOff, nearestTo, stepsFrom, type First, type Grid } from './grid.js';
 import { heightsOf, placeOf, warmthOf, wetnessOf } from './land.js';
 import { reach } from './reach.js';
 import type { Stage } from './stages.js';
 import { putCapes } from './world-capes.js';
-import { DIRECTIONS, type World, type WorldFrame, type WorldGround } from './world.js';
+import { DIRECTIONS, type World, type WorldFrame, type WorldGround, type WorldPlace } from './world.js';
 
-type Way = readonly [x: number, y: number];
-interface Round {
+export type Way = readonly [x: number, y: number];
+export interface Round {
   readonly at: MapPoint;
   readonly radius: number;
 }
@@ -34,6 +34,12 @@ const BENDS = { across: 5, most: 0.45 } as const;
 export const NEAR = 3;
 /** How far from a place the land is firm, whatever the sea does, in cells. */
 const FIRM = 2.5;
+/** The water right beside a place that is at it: how far off it begins, how far from there land of other places can not be across it, and its radius, in cells. It leaves the cell of the place dry and takes the next one. */
+const BASIN = { off: 1.7, long: 2.5, radius: 1.3 } as const;
+/** How much wider a bay gets with each cell toward a side the sea is on; on a slant as much less as it is longer. */
+const WIDER = 0.35;
+/** How far the sea around a ship goes at least, in cells. */
+const DRIFT = 4;
 /** What the radius of an island is taken times for its firm land, which so ends at about that radius, and how many radii out the farthest of it can be. */
 const ISLAND = { firm: 1.47, most: 1.5 } as const;
 /** How much nearer an island is than other land where the sea between them is deep, in cells, and how much more where its own land can begin. */
@@ -57,12 +63,22 @@ const BORDER = { wide: 4, smaller: 0.1, fade: 0.25, bent: 0.3 } as const;
 const ALIKE = 0.8;
 /** Every way from a point, one after the other around it. */
 const AROUND: readonly Way[] = (['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'] as const).map(side => DIRECTIONS[side]);
+/** The way to each edge of a map. */
+const EDGES: readonly Way[] = (['north', 'east', 'south', 'west'] as const).map(side => DIRECTIONS[side]);
 
 const smooth = (value: number) => {
   const share = clamp(value, 0, 1);
   return share * share * (3 - 2 * share);
 };
 const most = (of: readonly OfCell[], cell: number) => of.reduce((best, one) => Math.max(best, one(cell)), 0);
+
+/** From 1 to 0 for what is right beside a place in the cell around `from` and on the `way` from there, `far` cells on at most: open from end to end, with straight edges. */
+export function channelIn({ centres }: Grid, from: MapPoint, [toX, toY]: Way, far: number): OfCell {
+  return cell => {
+    const [x, y] = [centres[cell].x - from.x, centres[cell].y - from.y], along = clamp(x * toX + y * toY, BASIN.off, Math.max(BASIN.off, far));
+    return smooth(FADES - farFrom({ x, y }, { x: toX * along, y: toY * along }) / BASIN.radius);
+  };
+}
 
 /** What a map shows of a world: all that is in it, with room around that. */
 export function frameOf({ places, grounds = [], lakes = [], rivers = [], sea = [], width = 0, height = 0 }: World, cellSize: number): WorldFrame {
@@ -188,30 +204,41 @@ export function dryLand(stages: readonly Stage[], { sea = [], places, grounds = 
   const islands = grounds.filter(({ island }) => island);
   // Drawn where there is no sea too: what is left to chance after it stays the same when a world gets its first island.
   const lie = chance.field(grid, grid.span / 2.2, 0.55);
-  if (sea.length === 0 && islands.length === 0) return new Uint8Array(grid.count).fill(1);
+  const ships = places.filter(({ afloat, bySea }) => afloat && bySea).map(({ at }) => ({ at, radius: DRIFT }));
+  if (sea.length === 0 && islands.length === 0 && ships.length === 0) return new Uint8Array(grid.count).fill(1);
   const ways = sea.map(side => DIRECTIONS[side]);
   // A bay goes straight out where that is no farther than aslant.
   const sides = [...ways.filter(way => !isSlanting(way)), ...ways.filter(isSlanting)];
   const shore = shoreOf(grid, sides, lie);
-  const [mainland, sites] = [grounds.filter(({ island }) => !island), places.map(place => ({ ...place, radius: FIRM }))];
+  // Where no side has the sea, that of a ship comes in over the nearest edge.
+  const out = sides.length === 0 && ships.length > 0 ? EDGES : sides;
+  const [mainland, sites] = [grounds.filter(({ island }) => !island), places.filter(({ afloat }) => !afloat).map(place => ({ ...place, radius: FIRM }))], own = new Set(sites.filter(({ at }) => !isOff(grid, at)).map(({ at }) => nearestTo(grid, at, () => true)));
+  const beside = ({ at }: Pick<WorldPlace, 'at'>) => grid.centres[nearestTo(grid, at, () => true)];
   const onNone = ({ at }: Round, margin: number) => islands.every(island => farFrom(island.at, at) > island.radius + margin);
   // A rock in the sea is a spot too: no other land is around it for that.
   const others = [...[...mainland, ...lakes].filter(land => onNone(land, 0)), ...sites.filter(({ kind, ...site }) => kind !== 'spot' && onNone(site, FIRM))];
   const nearer = nearerTo(grid, islands, others, lie);
   const waters = (all: readonly Round[]) => all.map(({ at, radius }) => around(at, radius, 0.5));
-  const bays = sides.length === 0 ? [] : waters(sites.filter(({ bySea, ...site }) => bySea && onNone(site, FIRM)).flatMap(({ at }) => bayOf(grid, at, sides)));
+  const harbours = sites.filter(({ bySea, ...site }) => bySea && onNone(site, FIRM)).flatMap(site => [...bayFrom(grid, site.at, sides, ships), ...bayFrom(grid, site.at, out, [])].slice(0, 1).map(bay => ({ at: beside(site), ...bay })));
+  const routes = ships.flatMap(ship => bayFrom(grid, ship.at, out, []).map(bay => ({ at: beside(ship), ...bay })));
+  const onIsles = islands.flatMap(island => sites.filter(({ at, bySea }) => bySea && farFrom(island.at, at) <= island.radius + FIRM).map(site => ({ at: beside(site), way: wayOff(island.at, site.at), from: site.at, island })));
+  const [ofHarbours, ofShips] = [harbours, routes].map(all => all.map(({ at, way, most }) => channelIn(grid, at, way, most)));
+  const basins = [...[...harbours, ...onIsles].map(({ at, way }) => channelIn(grid, at, way, BASIN.off + BASIN.long)), ...ofShips];
+  const channels = [...ofHarbours, ...ofShips, ...waters(ships)];
+  const bays = [...basins, ...channels, ...waters([...harbours, ...routes].flatMap(({ rounds }) => rounds))];
   const isles = islands.map(island => ({
     land: around(island.at, island.radius * ISLAND.firm, 0.3),
-    inlets: waters(sites.filter(({ at, bySea }) => bySea && farFrom(island.at, at) <= island.radius + FIRM).flatMap(({ at }) => inletOf(island, at))),
+    inlets: onIsles.filter(one => one.island === island).flatMap(({ at, from, way }) => [channelIn(grid, at, way, island.radius * ISLAND.most - farFrom(island.at, from)), ...waters(inletOf(island, from, way))]),
   }));
   const wide = mainland.map(({ at, radius }) => around(at, radius * 0.8, 0.3));
-  const firm = [...lakes.map(({ at, radius }) => around(at, radius * 1.5, 0.3)), ...[...sites, ...mainland].map(({ at }) => around(at, FIRM, 0))];
+  const firm = [...lakes.map(({ at, radius }) => around(at, radius * 1.5, 0.3)), ...sites.map(({ at }) => around(at, FIRM, 0))], middles = mainland.map(({ at }) => around(at, FIRM, 0));
   const isDry = (cell: number) => {
+    if (own.has(cell)) return true;
     const straits = nearer(cell) / STRAIT;
     const island = isles.reduce((best, { land, inlets }) => Math.max(best, land(cell) * (1 - most(inlets, cell))), 0) * smooth(straits - 1);
     // A bay goes into a ground, short of its middle.
     const bay = most(bays, cell);
-    return 0.55 - 1.5 * Math.max(shore(cell), smooth(straits), bay) + 1.1 * Math.max(island, most(wide, cell) * (1 - bay), most(firm, cell)) > 0;
+    return 0.55 - 1.5 * Math.max(shore(cell), smooth(straits), bay) + 1.1 * Math.max(island, most(wide, cell) * (1 - bay), most(middles, cell) * (1 - most(channels, cell)), most(firm, cell) * (1 - most(basins, cell))) > 0;
   };
   // A bay that land lies across is none.
   const open = cellsWhere(grid, cell => !isDry(cell) && isAtOpen(grid, cell));
@@ -256,21 +283,32 @@ function nearerTo({ centres, span }: Grid, islands: readonly Round[], others: re
   return cell => offOf(others, cell) - offOf(islands, cell) + Math.max(0, lie[cell]) * span * UNEVEN;
 }
 
-/** A bay from beside `from` to the nearest of the sides the sea is on, wider toward it. */
-function bayOf({ cols, rows, first }: Grid, from: MapPoint, sides: readonly Way[]): Round[] {
-  const farIn = (size: GridSize, before: Pick<First, 'left' | 'top'>, [x, y]: Way) => Math.min(x === 0 ? Infinity : x > 0 ? size.cols - before.left - from.x : before.left + from.x, y === 0 ? Infinity : y > 0 ? size.rows - before.top - from.y : before.top + from.y);
-  const farTo = (side: Way) => farIn(first, { left: 0, top: 0 }, side);
-  const [toX, toY] = sides.reduce((best, side) => (farTo(side) < farTo(best) ? side : best));
-  const most = farIn({ cols, rows }, first, [toX, toY]);
-  const bay: Round[] = [];
-  for (let far = 4, radius = 2; far < most + radius; far += radius, radius *= 1.35) bay.push({ at: { x: from.x + toX * far, y: from.y + toY * far }, radius });
-  return bay;
+const farIn = ({ cols, rows }: GridSize, before: Pick<First, 'left' | 'top'>, from: MapPoint, [x, y]: Way) =>
+  Math.min(x === 0 ? Infinity : x > 0 ? cols - before.left - from.x : before.left + from.x, y === 0 ? Infinity : y > 0 ? rows - before.top - from.y : before.top + from.y);
+
+/** The way from `from` to the nearest of the sides the sea is on and of the `ships`, how far it is at most, and the bay that goes there from beside it, wider toward the end; none where there is neither. */
+function bayFrom({ cols, rows, first }: Grid, from: MapPoint, sides: readonly Way[], ships: readonly Round[]): { readonly way: Way; readonly most: number; readonly rounds: readonly Round[] }[] {
+  const toSides = sides.map(side => {
+    const [x, y] = side, length = Math.sqrt(x * x + y * y);
+    return { way: [x / length, y / length] as const, far: farIn(first, { left: 0, top: 0 }, from, side), most: farIn({ cols, rows }, first, from, side) * length, wider: WIDER / length };
+  });
+  const toShips = ships.map(({ at }) => ({ at, far: farFrom(from, at) })).filter(({ far }) => far > 0).map(({ at, far }) => ({ way: [(at.x - from.x) / far, (at.y - from.y) / far] as const, far, most: far, wider: WIDER }));
+  const [nearest] = [...toSides, ...toShips].sort((a, b) => a.far - b.far);
+  if (!nearest) return [];
+  const { way, most, wider } = nearest, [toX, toY] = way, rounds: Round[] = [];
+  for (let far = 4, radius = 2; far < most + radius; far += radius, radius *= 1 + wider) rounds.push({ at: { x: from.x + toX * far, y: from.y + toY * far }, radius });
+  return [{ way, most, rounds }];
 }
 
-/** An inlet from beside `from`, on `island`, straight out to the sea around that; from its very middle southward. */
-function inletOf(island: Round, from: MapPoint): Round[] {
+/** The way straight on from `behind` at `from`, of length 1; southward where both are one point. */
+export function wayOff(behind: MapPoint, from: MapPoint): Way {
+  const out = farFrom(behind, from);
+  return out > 0 ? [(from.x - behind.x) / out, (from.y - behind.y) / out] : [0, 1];
+}
+
+/** An inlet from beside `from`, on `island`, out to the sea around that. */
+function inletOf(island: Round, from: MapPoint, [toX, toY]: Way): Round[] {
   const out = farFrom(island.at, from);
-  const [toX, toY] = out > 0 ? [(from.x - island.at.x) / out, (from.y - island.at.y) / out] : [0, 1];
   const inlet: Round[] = [];
   for (let far = 4; out + far < island.radius * ISLAND.most; far += 2) inlet.push({ at: { x: from.x + toX * far, y: from.y + toY * far }, radius: 2 });
   return inlet;

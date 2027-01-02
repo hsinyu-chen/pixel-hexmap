@@ -370,6 +370,24 @@ describe('worldFromAnswer', () => {
     expect(planned.world).toMatchObject({ sea: ['west'], ways: 'tracks', lakes: [{ name: 'Mirror', at: { x: 0, y: -72 }, radius: 12 }] });
   });
 
+  it('has a ship on the water that it is by, and the side of the sea by the harbours and not by that', () => {
+    const at = (name: string, kind: string, by: string, direction: string, distance: number) => ({ name, kind, by, about: '', where: [{ from: 'Petrel', direction, heading: direction, said: `${distance} km`, unit: 'km', distance }] });
+    const spots = [at('Petrel', 'ship', 'sea', 'here', 0), at('Saltmouth', 'town', 'sea', 'south', 60), at('Reed Landing', 'village', 'lake', 'south', 140), at('The Punt', 'ship', 'lake', 'south', 150), at('The Hulk', 'ship', 'none', 'south', 120)];
+    const { world } = worldFromAnswer({ places: spots, lands: [], lakes: [], rivers: [] }, { ...scope, sea: null, lands: [], lakes: [], rivers: [], outside: [], places: spots.map(({ name }) => ({ name, inside: [] })) })!;
+    expect(world.places.map(({ kind, bySea, byLake, afloat }) => ({ kind, bySea, byLake, afloat }))).toEqual([{ kind: 'spot', bySea: true, afloat: true }, { kind: 'town', bySea: true }, { kind: 'village', byLake: true }, { kind: 'spot', byLake: true, afloat: true }, { kind: 'spot' }]);
+    expect(world.sea).toEqual(['north']);
+  });
+
+  it('has a ship that it says is at no water be a spot like others, and so has a table with one', () => {
+    const at = (name: string, by: string, distance: number) => ({ name, kind: 'ship', by, about: '', where: [{ from: 'Petrel', direction: distance > 0 ? 'east' : 'here', heading: 'east', said: `${distance} km`, unit: 'km', distance }] });
+    const spots = [at('Petrel', 'sea', 0), at('The Long Night', 'none', 60)];
+    const of = { ...scope, lands: [], lakes: [], rivers: [], outside: [], places: spots.map(({ name }) => ({ name, inside: [] })) };
+    const table = toldFromAnswer({ places: spots, lands: [], lakes: [], rivers: [] }, of)!;
+    expect(table.places.map(({ kind, by }) => [kind, by])).toEqual([['ship', 'sea'], ['landmark', 'none']]);
+    const { world } = worldFromTold({ ...table, places: table.places.map(place => ({ ...place, kind: 'ship' })) }, of);
+    expect(world.places.map(({ kind, afloat }) => [kind, afloat])).toEqual([['spot', true], ['spot', undefined]]);
+  });
+
   it('leads the rivers by what is on the map, into the lake or the sea', () => {
     expect(planned.world.rivers).toEqual([
       { name: 'Harrow', through: [{ x: 100, y: 0 }, { x: 0, y: 0 }], into: 'sea' },

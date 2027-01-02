@@ -85,7 +85,7 @@ for (const problem of realm.problems) console.warn(sentenceOf(problem));
 
 | 世界裡的 | |
 |---|---|
-| `places` | 每個地點的 `name`、位置與 `kind`:`city`、`town`、`village`、`castle`、`manor`(單獨一座宅邸)、`pass`(穿過山的路)、`bridge`(河上的橋,可以用 `size` 說多大)、`spot`(沒有建築的地方)。`walled` 讓城市圍上城牆,有路穿過的地方開城門;`bySea` 讓海靠到它旁邊。 |
+| `places` | 每個地點的 `name`、位置與 `kind`:`city`、`town`、`village`、`castle`、`manor`(單獨一座宅邸)、`pass`(穿過山的路)、`bridge`(河上的橋,可以用 `size` 說多大)、`spot`(沒有建築的地方)。`walled` 讓城市圍上城牆,有路穿過的地方開城門;`bySea` 讓海靠到它旁邊,`byLake` 讓湖靠到它旁邊;`afloat` 是像船一樣停在水上的地點。 |
 | `grounds` | 有自己樣子的一塊地,範圍到 `radius` 為止:`height`、`moisture`、`temperature`,以及有多少是田(`fields`),都是 0 到 1。邊緣會漸漸變成周圍的樣子。設了 `cover`(`{ radius, past }`),它的樣子就改成蓋到那個 `radius` 為止,`past` 的每個點周圍留一小塊不蓋(正好在它中間的點不算),兩塊碰在一起時各分一半;它自己的 `radius` 則只表示不管海在哪,這個範圍一定是陸地。設了 `island` 就是一座島,不論海在哪一邊,四周都是海。 |
 | `rivers`、`lakes` | 河從第一個點附近、背向去路的那一側發源,依序經過其他的點;`into` 寫 `sea` 流進海,寫 `edge` 流出地圖,不寫就流到最近的水或地圖邊緣。 |
 | `sea` | 哪幾邊是海。會被海隔開的地點、`grounds` 和湖,都有陸地伸過去連著;在 `island` 上或緊鄰島的例外。 |
@@ -97,7 +97,8 @@ for (const problem of realm.problems) console.warn(sentenceOf(problem));
 回來的是地圖,以及東西在哪一格:`places` 依原本的順序列出每個地點的格子,`grounds` 是離每塊土地中間最近的陸地格子,`rivers` 先列世界裡寫的那幾條。`problems` 列出哪裡跟寫的不一樣,例如有座城鎮得從湖裡移開:`code` 說是什麼事,`of` 和 `name` 說是世界裡的哪個東西。這是給遊戲用的資料,`sentenceOf` 會把它寫成英文句子;`readTileRecipe` 的 `problems` 則不同,是指向配方某處的 `path` 加上寫好的 `message`。`seed`、`biomes` 和 `looks` 的順序跟隨機地圖一樣,圖樣另外多了 `track`、`city`、`wall`、`gate`;用 `streets`、`yards`、`halls` 時還有 `grass`、`void`、`square`、`garden`;世界裡有 `manor` 時它接在後面;有橋的話,每一種大小的 `bridge` 排在最後。
 
 - 落在海裡的地點,陸地會伸過去;落在湖或河裡的,移到最近的乾地,超過三格才會列出 `moved`。
-- `bySea` 會把海帶到離城鎮幾格的地方,不會貼著房子;做不到時列出 `not-by-sea`。
+- `bySea` 會把海帶到地點旁邊的那一格;做不到時列出 `not-by-sea`。`byLake` 對最近的湖做一樣的事,附近沒有湖時會多出一個小湖。
+- `afloat` 的地點加上 `bySea` 就在海上。地圖哪一邊都沒有海時,海會從最近的邊緣進來到它那裡,再通到 `bySea` 的地點。加上 `byLake` 是在湖上;兩個都沒有時,停在十格以內的河或湖上。附近沒有水就留在陸地上。
 - 用 `streets`、`yards`、`halls` 時,只寫了 `height` 的土地會跟周圍一樣蓋滿,高到 0.7 左右才會變成丘陵。`worldMap` 要給畫圖時用的 `scale`,例如 `worldMap({ world, cellSize: 10, scale: 'village' })`:這時 `streets` 是一棟棟房子組成的街廓,院子和廳室的地面是 `square`;不給的話,`streets` 是整片城市,地面是 `road`。`walled` 的地點在這三種裡沒有城牆。
 - `bridge` 架在最近的、兩岸都是乾地的河上,一條路從這一岸通到那一岸,再接上兩邊其他的路;`ways` 是 `none` 或附近沒有路時就不接。它在 `places` 裡的格子是河的那一格。它離說的位置最遠是地圖短邊的八分之一,至少三格;附近沒有這樣的河就當成 `spot`,`problems` 裡有 `no-river`。路在別處過河的地方還是 `road` 或 `track`。
 - `pass` 留在原本說的位置,周圍補上山(上面那三種除外)。有沒有路經過、附近有沒有別的山,都不會說。

@@ -34,7 +34,7 @@ export type MapProblem =
   | Told<'too-far', Solid> & { readonly times: number; readonly from: string; readonly direction: Direction; readonly distance: number }
   /** Nothing says where it is from anything else on the map; it is on it all the same. */
   | Told<'unconnected', Solid>
-  /** It is so many `units` of the world from where it was to be: there is water, or another place, all around there. */
+  /** It is so many `units` of the world from where it was to be: there is water, or another place, all around there, or for what is `afloat` no water. */
   | Told<'moved', 'place'> & { readonly units: number }
   /** It is outside of the `frame` that was given: a place is at the edge of the map then, a lake is not on it, and a river goes along the edge. */
   | Told<'off-map', 'place' | 'lake' | 'river'>
@@ -65,7 +65,7 @@ export function sentenceOf(problem: MapProblem): string {
     case 'no-strait': return `There is no room for water between ${name}, which is an island, and ${problem.from}.`;
     case 'too-far': return `${name} is about ${Math.round(problem.distance)} from ${problem.from}, to the ${problem.direction}: too far away to be on the map.`;
     case 'unconnected': return `Nothing says where ${name} is from anything else on the map.`;
-    case 'moved': return `${name} is ${Math.round(problem.units)} from where it was to be: there is water, or another place, all around there.`;
+    case 'moved': return `${name} is ${Math.round(problem.units)} from where it was to be, as it could not be put there.`;
     case 'off-map': return `${name} is outside of the map.`;
     case 'not-as-said': return `${name} is not where it is said to be from ${problem.from}.`;
     case 'no-river': return `${name} is a bridge, and no river near it can have one.`;

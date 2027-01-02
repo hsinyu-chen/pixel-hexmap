@@ -61,7 +61,7 @@ describe('worldMap', () => {
   it('is the same for the same settings, today as when this was written, and another for another seed', () => {
     expect(of(COUNTRY, { cellSize: 5, seed: 2 })).toEqual(countries[2]);
     const numbers = [...countries, of(ISLES, { cellSize: 1 })].flatMap(({ map, places, rivers, roads }) => [...map.cells, ...places, ...rivers.flat(), ...roads.flat()]);
-    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('36f93372');
+    expect(numbers.reduce((sum, number) => hash(number, 1, sum) * 4294967296, 0).toString(16)).toBe('c3c4450');
     expect(new Set(countries.map(({ map }) => map.cells.join())).size).toBe(SEEDS.length);
   });
 
@@ -926,6 +926,95 @@ describe('worldMap', () => {
       expect(problems).toEqual([]);
       expect(map.looks[map.cells[grounds[0]]]).not.toBe('sea');
     }
+  });
+
+  describe('by the water', () => {
+    /** How many steps it is from each place to the nearest cell of `kind`, up to 20. */
+    const stepsTo = (made: WorldMap, kind: string) => made.places.map(place => Array.from({ length: 20 }, (_, far) => far).find(far => looksAround(made, place, far).includes(kind)));
+    const dry: WorldPlace = { name: 'The Row', at: at(40, -60), kind: 'town' };
+    const seaShareOf = ({ map }: WorldMap) => map.cells.filter(look => map.looks[look] === 'sea').length / map.cells.length;
+
+    it.each<[string, World]>([
+      ['straight on', { sea: ['south'], places: [{ name: 'Saltmouth', at: at(0, 0), kind: 'city', bySea: true }, { name: 'Gull', at: at(-60, 20), kind: 'village', bySea: true }, dry] }],
+      ['on a slant', { sea: ['northwest'], places: [{ name: 'Saltmouth', at: at(0, 0), kind: 'city', walled: true, bySea: true }, { name: 'Gull', at: at(-60, 90), kind: 'village', bySea: true }, dry] }],
+      ['deep in a ground', { sea: ['east'], places: [{ name: 'Saltmouth', at: at(0, 0), kind: 'town', bySea: true }, dry], grounds: [{ at: at(10, 0), radius: 90 }] }],
+      ['on an island', { sea: ['west'], places: [{ name: 'Saltmouth', at: at(-110, 10), kind: 'town', bySea: true }, dry], grounds: [{ at: at(-100, 0), radius: 30, island: true }] }],
+    ])('has the sea right beside a harbour: %s', (_where, world) => {
+      for (const seed of SEEDS) {
+        const made = of(world, { cellSize: 5, seed });
+        expect([made.problems, stepsTo(made, 'sea').filter((_, i) => world.places[i].bySea)], `seed ${seed}`).toEqual([[], world.places.filter(({ bySea }) => bySea).map(() => 1)]);
+        expect(stepsTo(made, 'sea').at(-1) ?? 20, `seed ${seed}`).toBeGreaterThan(2);
+      }
+    });
+
+    it('has no more sea for a side on a slant than for one straight on', () => {
+      const harbour = (sea: World['sea']): World => ({ sea, width: 600, height: 600, places: [{ name: 'Saltmouth', at: at(0, 0), kind: 'town', bySea: true }] });
+      const shares = (['north', 'northwest'] as const).map(side => SEEDS.reduce((sum, seed) => sum + seaShareOf(of(harbour([side]), { cellSize: 5, seed })), 0) / SEEDS.length);
+      expect(shares[1]).toBeLessThan(shares[0] * 1.35);
+    });
+
+    it('has a harbour at the sea also where others stand at the same point', () => {
+      const places = ['Saltmouth', 'The Quay', 'The Light'].map((name, i): WorldPlace => ({ name, at: at(0, 0), kind: i === 2 ? 'spot' : 'town', bySea: true }));
+      for (const seed of SEEDS) expect(stepsTo(of({ sea: ['west'], places: [...places, dry] }, { cellSize: 5, seed }), 'sea').slice(0, 3), `seed ${seed}`).toEqual([1, 1, 1]);
+    });
+
+    it.each<[string, World['sea']]>([['on no side', []], ['in the north', ['north']]])('has a ship on the sea, which goes to the harbours around it: %s', (_where, sea) => {
+      const places: WorldPlace[] = [{ name: 'Petrel', at: at(0, 0), kind: 'spot', bySea: true, afloat: true }, { name: 'Saltmouth', at: at(0, 120), kind: 'town', bySea: true }, { name: 'Gull', at: at(130, 30), kind: 'village', bySea: true }, { ...dry, at: at(60, 200) }];
+      for (const seed of SEEDS) {
+        const made = of({ sea, places }, { cellSize: 5, seed });
+        expect([made.problems, stepsTo(made, 'sea').slice(0, 3)], `seed ${seed}`).toEqual([[], [0, 1, 1]]);
+        expect(looksAround(made, made.places[0], 2).every(look => look === 'sea')).toBe(true);
+      }
+    });
+
+    it('brings the lake that is near to a place by one, and makes a small one where none is', () => {
+      const broad = { name: 'The Broad', at: at(0, 0), radius: 25 };
+      const places: WorldPlace[] = [{ name: 'Reed Landing', at: at(45, 0), kind: 'town', byLake: true }, { name: 'The Mere', at: at(-30, 90), kind: 'village', byLake: true }, { name: 'The Punt', at: at(45, 8), kind: 'spot', byLake: true, afloat: true }, { ...dry, at: at(60, -90) }, { name: 'Far End', at: at(-120, 170), kind: 'village' }];
+      for (const seed of SEEDS) {
+        const made = of({ places, lakes: [broad], between: 'wilderness' }, { cellSize: 5, seed });
+        expect([made.problems.filter(({ code }) => code !== 'moved'), stepsTo(made, 'lake').slice(0, 3)], `seed ${seed}`).toEqual([[], [1, 1, 0]]);
+        expect(stepsTo(made, 'lake')[3] ?? 20).toBeGreaterThan(2);
+        const lakeOf = (place: number) => { const cells = new Set(around(made, place, 1).filter(cell => lookAt(made, cell) === 'lake')); for (const cell of cells) for (const next of neighborsOf(made.map, cell)) if (lookAt(made, next) === 'lake') cells.add(next); return cells; };
+        const [first, second] = [lakeOf(made.places[0]), lakeOf(made.places[1])];
+        expect([first.has(made.places[2]), first.size > second.size, second.size > 5], `seed ${seed}`).toEqual([true, true, true]);
+      }
+    });
+
+    const petrel: WorldPlace = { name: 'Petrel', at: at(0, 0), kind: 'spot', bySea: true, afloat: true };
+    it.each<[string, World]>([
+      ['in the middle of a large map', { places: [petrel, dry], width: 700, height: 700 }],
+      ['just off a harbour', { places: [petrel, { name: 'Saltmouth', at: at(2, 1), kind: 'town', bySea: true }, dry], width: 700, height: 700 }],
+      ['where a harbour is', { places: [petrel, { name: 'Saltmouth', at: at(0, 0), kind: 'town', bySea: true }, dry], width: 700, height: 700 }],
+      ['in the middle of a land', { places: [petrel, dry], grounds: [{ at: at(0, 0), radius: 150 }] }],
+      ['behind a town', { places: [petrel, { name: 'Harrowgate', at: at(0, -20), kind: 'city' }, { name: 'High Keep', at: at(0, 22), kind: 'castle' }, { name: 'The Gap', at: at(-20, 0), kind: 'pass' }, { name: 'Millbrook', at: at(21, 0), kind: 'village' }, { ...dry, at: at(60, -90) }] }],
+    ])('has a ship on a sea that comes in over an edge where no side has one: %s', (_where, world) => {
+      for (const seed of SEEDS) {
+        const made = of(world, { cellSize: 5, seed });
+        expect([made.problems, stepsTo(made, 'sea').filter((_, i) => world.places[i].bySea)], `seed ${seed}`).toEqual([[], world.places.filter(({ bySea }) => bySea).map(({ afloat }) => (afloat ? 0 : 1))]);
+        const sea = new Set([made.places[0]]);
+        for (const cell of sea) for (const next of neighborsOf(made.map, cell)) if (lookAt(made, next) === 'sea') sea.add(next);
+        const { cols, rows } = made.map;
+        expect([...sea].some(cell => [0, cols - 1].includes(cell % cols) || [0, rows - 1].includes(Math.floor(cell / cols))), `seed ${seed}`).toBe(true);
+      }
+    });
+
+    it('has a ship in the middle of a lake of its own where none is near, which is that of a village beside it too', () => {
+      const places: WorldPlace[] = [{ name: 'The Punt', at: at(0, 0), kind: 'spot', byLake: true, afloat: true }, { name: 'Reed Landing', at: at(25, 5), kind: 'village', byLake: true }, { ...dry, at: at(60, -90) }];
+      for (const seed of SEEDS) {
+        const made = of({ places, between: 'wilderness', width: 400, height: 400 }, { cellSize: 5, seed });
+        expect([made.problems, apart(between(made, 0, 1, 5), places[1].at) < 10, looksAround(made, made.places[0], 1).every(look => look === 'lake')], `seed ${seed}`).toEqual([[], true, true]);
+        const lake = new Set([made.places[0]]);
+        for (const cell of lake) for (const next of neighborsOf(made.map, cell)) if (lookAt(made, next) === 'lake') lake.add(next);
+        expect(neighborsOf(made.map, made.places[1]).some(cell => lake.has(cell)), `seed ${seed}`).toBe(true);
+      }
+    });
+
+    it.each<[string, number, boolean, string]>([['is put on the sea around a small one', 50, true, 'moved'], ['stays on land on a large one', 120, false, 'not-by-sea']])('tells of a ship that is said to be in the middle of an island, which %s', (_what, radius, isAfloat, code) => {
+      for (const seed of SEEDS) {
+        const made = of({ sea: ['south'], places: [petrel, { ...dry, at: at(300, -60) }], grounds: [{ at: at(0, 0), radius, island: true }] }, { cellSize: 5, seed });
+        expect([lookAt(made, made.places[0]) === 'sea', made.problems.flatMap(problem => (problem.name === 'Petrel' ? [problem.code] : []))], `seed ${seed}`).toEqual([isAfloat, [code]]);
+      }
+    });
   });
 
   it('makes no sea of a bay that other land lies across', () => {

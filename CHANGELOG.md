@@ -2,8 +2,11 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
-## Next
+## 1.24.0
 
+- `worldMap` has the sea right beside each place that is `bySea`, in the next cell, and no longer a few cells away from most of them; where a map has such places, its coast is another than before. A map without them is the same. `not-by-sea` tells of one that the sea is not right beside, and no longer only of one more than five cells off.
+- A place of a world can be `byLake`: the nearest lake comes up to it, or a small one of its own where none is near. It can also be `afloat`, as a ship is, and is then on the water. The sea for one that is `bySea` comes in over the nearest edge where no side of the map has it. [More](docs/en/random-maps.md#a-world-that-is-known-already).
+- `worldPrompt` has `ship` among the kinds of places, for one that is out on the water, which becomes a `spot` that is `afloat`; `toldFromAnswer` has one that the answer puts at no water, such as a ship among the stars, as a `landmark`. A place that the setting has `by` a `lake` is `byLake`.
 - `pixel-hexmap/prompt` exports `USUAL_OFF`: how far one place is from another where nobody says it, by how far it is across the map.
 - A `HexView` no longer reports an `AbortError` as an error that nobody caught: a source or a filter that is called off while the map is there says with it that something else is on its way.
 

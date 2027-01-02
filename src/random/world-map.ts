@@ -70,8 +70,10 @@ type Put = (kind: typeof BUILT[number] | 'manor', where: Iterable<number>) => vo
 const MOST_CELLS = 1_000_000;
 /** How far a village that the world does not name is from its places at least, in cells: out of their walls and fields. */
 const OUTSKIRTS = 4.5;
-/** How far from the shore a place by the sea can be, in steps. */
-const BY_SEA = 5;
+/** How far from where it is to be the water is at most that something afloat goes to, in cells. */
+const TO_WATER = 10;
+/** How far from where it is to be a place at a water goes to touch that at most, in cells, and how much farther than to the nearest cell that is free: where others stand at the same point, one of them is there before it. */
+const TO_SHORE = { most: 2, more: 1 } as const;
 /** How far from a large town the roads are paved, in steps. */
 const PAVED = 5;
 /** The shorter side of a map is this many cells for each village and for each stream it has besides those of the world. */
@@ -113,17 +115,18 @@ export function worldMap({ world, cellSize, seed = 0, biomes = DEFAULT_BIOMES, v
   /** How many of something there are at most in a stage where nobody says it: `first` in the first. */
   const mostIn = (first: number) => (stage: Stage) => Math.round(first * stage.grid.count / stages[0].grid.count);
   const streamsIn = streams !== undefined ? () => streams : mostIn(laid ? 0 : Math.round(grid.span / CELLS_PER.stream));
-  const lie = lieOf(grid, isLand, height, rough, lakes, around, chance, report);
+  const lie = lieOf(grid, isLand, height, rough, lakes, places, around, chance, report);
   const waters = stages.length > 1 ? grownWaters(stages, lie, named, streamsIn, report) : worldWaters(grid, lie, named, streamsIn(stages[0]), report);
   const extra = laid ? LAID_KINDS.filter(kind => !BUILT.some(built => built === kind) && !biomes.some(({ look }) => look === kind)) : [];
   const { groundOf, isShore, isWater, isWild, roadLand, put, map } = countrysideOf(grid, isLand, waters, natures, rough, biomes, [...BUILT, ...extra, ...(places.some(({ kind }) => kind === 'manor') ? ['manor' as const] : [])]);
 
-  const { sites, spans } = sitesOf(grid, places, isWater, (at, isFree, isLoose) => spanNear(grid, stages, roadLand, at, isFree, isLoose), cellSize, report);
+  const isSea = (cell: number) => isLand[cell] === 0 && waters.isLake[cell] === 0;
+  const { sites, spans } = sitesOf(grid, places, isWater, { isSea, isLake: cell => waters.isLake[cell] === 1 }, (at, isFree, isLoose) => spanNear(grid, stages, roadLand, at, isFree, isLoose), cellSize, report);
   /** What each place is on the map: a bridge without a river is a spot. */
   const kinds = places.map(({ kind }, i) => (kind === 'bridge' && !spans.has(sites[i]) ? 'spot' : kind));
   const sitesFor = (...wanted: readonly WorldPlaceKind[]) => sites.filter((_, i) => wanted.includes(kinds[i]));
-  places.forEach(({ name, bySea }, i) => {
-    if (bySea && ![...stepsFrom(grid, sites[i], BY_SEA).keys()].some(isShore)) report({ code: 'not-by-sea', of: 'place', name });
+  places.forEach(({ name, bySea, afloat }, i) => {
+    if (bySea && !isSea(sites[i]) && (afloat || !grid.neighbours[sites[i]].some(isSea))) report({ code: 'not-by-sea', of: 'place', name });
   });
   const isAway = (cell: number) => sites.every(site => farFrom(grid.centres[cell], grid.centres[site]) > Math.max(OUTSKIRTS, grid.span / CELLS_PER.stream));
   const villageSites = cellsWhere(grid, cell => !isWater(cell) && height[cell] < 0.7 && isAway(cell));
@@ -204,12 +207,20 @@ function inCells(world: World, { left, top }: WorldFrame, cellSize: number): Wor
 }
 
 /** The cell of each of `places`: the nearest to it that is dry and not taken, and for a bridge that of the river it goes over. `spans` has what each bridge joins, by its cell. */
-function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: number) => boolean, spanAt: (at: MapPoint, isFree: (cell: number) => boolean, isLoose: (cell: number) => boolean) => Span | null, cellSize: number, report: (problem: MapProblem) => void): { readonly sites: readonly number[]; readonly spans: ReadonlyMap<number, Span> } {
+function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: number) => boolean, { isSea, isLake }: Readonly<Record<'isSea' | 'isLake', (cell: number) => boolean>>, spanAt: (at: MapPoint, isFree: (cell: number) => boolean, isLoose: (cell: number) => boolean) => Span | null, cellSize: number, report: (problem: MapProblem) => void): { readonly sites: readonly number[]; readonly spans: ReadonlyMap<number, Span> } {
   const taken = new Set<number>();
   const spans = new Map<number, Span>();
   /** What no road but its own goes to. */
   const shut = new Set<number>();
-  const sites = places.map(({ name, at, kind }) => {
+  const placeAt = ({ at, bySea, byLake }: WorldPlace) => {
+    const isFree = (cell: number) => !isWater(cell) && !taken.has(cell), isIn = bySea ? isSea : isLake;
+    const isOnShore = (cell: number) => isFree(cell) && grid.neighbours[cell].some(isIn);
+    const free = nearestTo(grid, at, isFree), ashore = bySea || byLake ? nearestTo(grid, at, isOnShore) : free;
+    const farTo = (cell: number) => farFrom(grid.centres[cell], at);
+    return ashore !== free && isOnShore(ashore) && farTo(ashore) <= Math.max(TO_SHORE.most, farTo(free) + TO_SHORE.more) ? ashore : free;
+  };
+  const sites = places.map(place => {
+    const { name, at, kind, afloat, bySea, byLake } = place;
     const span = kind === 'bridge' ? spanAt(at, cell => !taken.has(cell), cell => !shut.has(cell)) : null;
     if (span) {
       // Two that are side by side would be drawn as one.
@@ -220,7 +231,8 @@ function sitesOf(grid: Grid, places: readonly WorldPlace[], isWater: (cell: numb
       return span.river;
     }
     if (kind === 'bridge') report({ code: 'no-river', of: 'place', name });
-    const site = nearestTo(grid, at, cell => !isWater(cell) && !taken.has(cell));
+    const water = afloat ? nearestTo(grid, at, cell => isWater(cell) && (bySea ? isSea(cell) : !byLake || isLake(cell)) && !taken.has(cell)) : null;
+    const site = water !== null && isWater(water) && farFrom(grid.centres[water], at) <= TO_WATER ? water : placeAt(place);
     taken.add(site);
     if (kind === 'bridge' || kind === 'spot') shut.add(site);
     const off = farFrom(grid.centres[site], at);
