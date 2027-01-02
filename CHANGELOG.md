@@ -2,6 +2,10 @@
 
 From 1.0 on the format of maps and looks and the functions change only with a new major version. How something is drawn can change with a minor one, which is written here.
 
+## 1.24.2
+
+- What is higher than the wall of a `hidden` room, such as the mirror over a sink, is not seen behind it any more.
+
 ## 1.24.1
 
 - Three hours by carriage in a setting, which models write as 0.125 of a day, a whole one with the night, are 15 km and no longer 5: a day on foot, by carriage or on horseback has 8 hours on the road.
